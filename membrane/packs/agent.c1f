@@ -284,6 +284,23 @@ Agent.go on-setter agent-start:
     membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
     this.mid = id
     this.started = True
+ChatMessage.cb_ready getter: this.said != None and this.sent_by == 'agent' and this.mirror != True and this.aborted != True and (this.tstate == 'done' or this.tstate == 'error')
+ChatMessage.cb_ready on-setter agent-callback:
+  WHEN this.cb_ready == True and this.cb != True:
+    this.cb = True
+    id = words(replace(str(clock * 1000), '.', ' '))[0] + '-' + after(str(this.mid), '-')
+    say = 'The agent "' + str(this.agent) + '" ' + ('has finished' if this.tstate == 'done' else 'failed') + '. Its message is ' + str(this.mid) + ', and this is its answer:\n' + clip(str(this.said or ''), 900)
+    membrane::Chat:main = Chat(name: 'main')
+    membrane::Chat:main:message[id] = ChatMessage(text: say, at: clock, sent_by: 'seat')
+    FOR p IN [x for x in [${'membrane::Chat:main'}['last']] if x != None]:
+      membrane::Chat:main:message[id].prev = p
+      (p).next = 'membrane::Chat:main:message:' + id
+    membrane::Chat:main.last = 'membrane::Chat:main:message:' + id
+    membrane::Chat:main:message[id]:body = SemText(text: say)
+    membrane::Chat:main:message[id]:body.mention = True
+    membrane::Chat:main:message[id]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + id, queued_at: clock)
+    membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
+    membrane::Chat:main:message[id].queued = True
 Agent.mid on-setter agent-local:
   WHEN this.mid != None and this.wurl == None:
     membrane::Chat:main:message[this.mid].agent_prompt = this.prompt

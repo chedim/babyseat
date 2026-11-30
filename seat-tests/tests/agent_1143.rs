@@ -350,3 +350,49 @@ fn a_read_block_that_builds_a_dict_around_a_pending_query_waits_for_the_rows_ins
     let row = wait("the agent's message to end", || history(port).into_iter().find(|m| m["sent_by"] == "agent" && (m["state"] == "done" || m["state"] == "error")));
     assert_eq!(row["response"], "query_ok was true", "the agent waited for the rows: {row}");
 }
+
+#[test]
+fn a_finished_agent_calls_the_model_back_with_a_message_from_the_seat_that_starts_a_turn() {
+    // the planner, the call that writes the results out, then the model's own turn on the callback
+    let fake = Fake::start(|n, _| match n {
+        1 => completion("```run\n```\n```read\n{'found': 'forty-two'}\n```"),
+        2 => completion("The answer is forty-two."),
+        _ => Reply::Sse(words(&["Noted: the agent ", "found forty-two."]), 0),
+    });
+    let (_run, port, _d) = seat_on("agent-callback", &fake, &["--fact", "seat_default=gpt-fake"]);
+    let (text, is_err) = call(port, "run_agent", json!({"short_task_desc": "find the answer", "prompt": "what is the answer to everything?"}));
+    assert!(!is_err && text.contains("agent started"), "{text}");
+    let cb = wait("the callback turn to end", || history(port).into_iter().find(|m| m["sent_by"] == "seat" && (m["state"] == "done" || m["state"] == "error")));
+    assert_eq!(cb["state"], "done", "{cb}");
+    let said = cb["text"].as_str().unwrap();
+    assert!(said.contains("find the answer") && said.contains("forty-two"), "the message names the agent and carries its answer: {said}");
+    assert_eq!(cb["response"], "Noted: the agent found forty-two.", "the model answers the callback in a turn of its own: {cb}");
+    assert_eq!(fake.calls(), 3, "the planner, the results, and the model's turn on the callback");
+    let turn = fake.body(2).to_string();
+    assert!(turn.contains("find the answer") && turn.contains("forty-two"), "the model is shown which agent finished and what it found: {turn}");
+}
+
+#[test]
+fn a_stopped_agent_does_not_call_the_model_back_and_one_that_ends_by_itself_does() {
+    // two agent messages made by hand (a message and its turn), each ended by a write of the turn's state: the one the model stopped (`aborted`) is not called back, the other is
+    let fake = Fake::start(|_, _| Reply::Sse(words(&["Noted."]), 0));
+    let (_run, port, _d) = seat_on("agent-nocallback", &fake, &["--fact", "seat_default=gpt-fake"]);
+    for (k, aborted) in [("1", true), ("2", false)] {
+        let m = format!("membrane::Chat:main:message:1700000000{k}-00000001");
+        let mut props = json!({"text": "", "sent_by": "agent", "agent": format!("agent {k}"), "parents": ["cls:chat", "cls:chatmessage"]});
+        if aborted { props["aborted"] = json!(true); }
+        let (t, e) = call(port, "entity_create", json!({"spec": m, "props": props}));
+        assert!(!e, "{t}");
+        let (t, e) = call(port, "entity_create", json!({"spec": format!("{m}:turn"), "props": {"message": m, "state": "running", "backend": "agent", "parents": ["cls:chat", "cls:chatturn"]}}));
+        assert!(!e, "{t}");
+        let (t, e) = call(port, "entity_update", json!({"spec": format!("{m}:turn"), "props": {"state": "done"}}));
+        assert!(!e, "{t}");
+        let (t, e) = call(port, "entity_create", json!({"spec": format!("{m}:turn:response"), "props": {"text": format!("result {k}")}}));
+        assert!(!e, "{t}");
+    }
+    let cb = wait("the callback for the agent that ended by itself", || history(port).into_iter().find(|m| m["sent_by"] == "seat"));
+    assert!(cb["text"].as_str().unwrap().contains("agent 2"), "the agent that ended by itself is called back: {cb}");
+    std::thread::sleep(Duration::from_secs(2));
+    let seat_msgs: Vec<J> = history(port).into_iter().filter(|m| m["sent_by"] == "seat").collect();
+    assert!(seat_msgs.iter().all(|m| !m["text"].as_str().unwrap().contains("agent 1")), "the stopped agent is not: {seat_msgs:?}");
+}

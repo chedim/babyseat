@@ -301,7 +301,7 @@ fn a_read_the_owner_could_not_evaluate_is_repaired_like_a_local_one() {
     assert!(!call(wport, "run_agent", json!({"short_task_desc": "repair me", "prompt": "what is the vault code?"})).1);
     let row = wait("the agent's message to end", || history(wport).into_iter().find(|m| m["agent"] == "repair me" && (m["state"] == "done" || m["state"] == "error")));
     assert_eq!(row["response"], "final saw: 7421", "{row}");
-    assert_eq!(fake.calls(), 3, "planner, one repair, the reply");
+    assert_eq!(fake.calls(), 4, "planner, one repair, the reply, and the model's turn on the callback");
 }
 
 #[test]
