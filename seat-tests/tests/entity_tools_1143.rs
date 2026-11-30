@@ -427,3 +427,25 @@ fn a_channel_is_opened_driven_and_closed_through_entity_write_and_each_reply_car
     let (t, _) = w("send", json!({"id": "s3", "text": "echo nope"}));
     assert!(t.contains("open"), "a send after close says to open it: {t}");
 }
+
+#[test]
+fn entity_query_finds_stored_entities_by_their_text_with_a_snippet_in_one_call() {
+    let fake = Fake::start(|_, _| completion("x"));
+    let (_run, port, _d) = seat_on("ent-text", &fake, &["--fact", "seat_default=gpt-fake"]);
+    for (k, t) in [("a", "The Harbour Light was seen from the quay at dusk"), ("b", "a note about the market and the bread"), ("c", "the harbour light again, now from the pier")] {
+        let (r, e) = call(port, "entity_create", json!({"spec": format!("Doc:{k}"), "props": {"text": t}}));
+        assert!(!e, "{r}");
+    }
+    let (t, e) = call(port, "entity_query", json!({"q": "kind:Doc & text~:harbour light"}));
+    assert!(!e, "{t}");
+    assert!(t.contains("Doc:a") && t.contains("Doc:c") && !t.contains("Doc:b"), "only the texts that hold it, whatever their case: {t}");
+    assert!(t.contains("Harbour Light was seen"), "each row carries a snippet around the hit: {t}");
+    let (t, _) = call(port, "entity_query", json!({"q": "kind:Doc & text~:harbour light", "count": true}));
+    assert!(t.starts_with("2 entity(ies)"), "the count counts the texts that hold it: {t}");
+    let (t, _) = call(port, "entity_query", json!({"q": "text~:bread"}));
+    assert!(t.contains("Doc:b"), "a text term alone searches every stored entity: {t}");
+    let (t, e) = call(port, "entity_query", json!({"q": "kind:Doc & text~:nothing like this anywhere"}));
+    assert!(!e && t.starts_with("0 entity(ies)"), "no hit says so: {t}");
+    let (t, _) = call(port, "entity_query", json!({"q": "bogus:1 & text~:bread"}));
+    assert!(t.contains("unsupported term bogus:1"), "the other terms are still checked: {t}");
+}

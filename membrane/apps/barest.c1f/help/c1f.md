@@ -423,9 +423,10 @@ joined with `&`; an empty `q` (or `kind:*`) is every entity. The terms:
 - `kind:<Class>`: the entities whose class is `<Class>` or that carry it on their `parents` list (`kind:ChatMessage` finds the messages, whose id names the class `Chat`);
 - `kind!:<Class>`: every entity except those (neither its class nor on its `parents`);
 - `name~:<eid prefix>`: the entities whose id starts with that text (a prefix, letter for letter).
+- `text~:<words>`: the stored entities whose `text` holds those words, whatever their case. It goes LAST in the line (everything after it is the words), and each row then carries a snippet around the hit: `entity_query {q: "kind:ChatMessage & text~:harbour light"}` finds what was said in one call, in place of paging through the messages.
 
 The first term of each form counts. Any other term is answered with `entity_query: unsupported term <the term> (...)` and the forms. The rows come in id order, one line each, `<eid> (<class>)`; `k` is the
-number of rows (20 unless you say, at most 100), `offset` skips that many (the next page), a row is only its id and its class, never a value: a value is read with `run_cliff` (`<entity>[name]`, and `${ids}[name]` reads one property of many rows), and `entity_read {spec}` names what an entity holds (its class, parents, properties, getters and setters) without a value, `count: true` answers only the number (`12 entity(ies)`).
+number of rows (20 unless you say, at most 100), `offset` skips that many (the next page), a row is only its id and its class (with `text~:`, a snippet of the hit), never a value: a value is read with `run_cliff` (`<entity>[name]`, and `${ids}[name]` reads one property of many rows), and `entity_read {spec}` names what an entity holds (its class, parents, properties, getters and setters) without a value, `count: true` answers only the number (`12 entity(ies)`).
 
 ```
 entity_query {q: "kind:Note"}                                      every Note
