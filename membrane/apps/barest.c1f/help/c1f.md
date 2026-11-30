@@ -345,6 +345,38 @@ Four writes, each receipt landing on the same entity as `<verb>_result`:
 
 Channels end when the seat restarts: open them again. At most 8 are open at once.
 
+### Verbs: a shortcut you name
+
+When a look or an action will happen twice, make it a verb: an entity of a class you define, named for what it does, that carries its own description. Then use it in one read or one write, in place of the several calls it stands for.
+
+- A READ verb is a getter: the look happens when the entity is read (`read`, `stat`, `listdir`, a `match`), with no Command row and no agent.
+- A DO verb is a setter in front of a port: one write sets a `Command` (or a `Channel`) going, and the receipt is read back from the same verb.
+- A verb describes itself. Its `doc` is data on the entity, so a fresh seat reads the vocabulary (`entity_query {q: "kind:Verb"}`, then `Verb:<name>.help`) in place of being briefed.
+
+Keep a getter that reads a file or a program's output uncached: a `lazy cached` getter keeps its value until a cell it read changes, and a file or an output is not a cell.
+
+```c1f
+RESIDENT Verb
+Verb.help getter: this.name + ': ' + this.doc
+Verb.out getter: join([i.text for i in instances('Idea') if i.status == 'open'], '; ')
+-- given Verb:open {"name": "open", "doc": "the ideas still open, in one read"}
+-- given Idea:a {"text": "links make a question answerable", "status": "open"}
+-- given Idea:b {"text": "a note is enough", "status": "settled"}
+-- reads Verb:open.help = "open: the ideas still open, in one read"
+-- reads Verb:open.out = "links make a question answerable"
+```
+
+A do verb names a port and hands it its call:
+
+```c1f
+IMPORT proc 1
+Verb.say on-setter say-verb:
+  WHEN this.say != None:
+    ('Command:' + this.name).cmd = this.cmd
+    ('Command:' + this.name).run = {'id': this.say, 'args': this.args or []}
+Verb.out getter: ${'Command:' + this.name}['output']
+```
+
 `File:<name>.write` and `Store:<name>.run` follow the same shape: write, then read the receipt back.
 
 ## Fetch: an outbound http call

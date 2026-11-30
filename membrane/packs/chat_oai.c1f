@@ -44,7 +44,7 @@ ChatMessage.oai_cfg getter:
   WHEN this.over: None
   ELSE WHEN this.oai_entry == None and not this.oai_local: None
   ELSE WHEN this.oai_root == '': {'refuse': 'The model ' + this.model_eff + ' is not a claude rung, and its cloud_models entry names no base_url. Add "base_url": "<the endpoint, e.g. https://api.example.com>" (and "api_key_env": "<the NAME of the environment variable that holds its key>") to the entry in the cloud_models fact, restart the seat, then send the message again.'}
-  ELSE: {'url': this.oai_root + str(${this.oai_entry}['chat_path'] or '/v1/chat/completions'), 'model': this.model_eff, 'bearer_env': ${this.oai_entry}['api_key_env'], 'timeout_s': this.turn_timeout_s, 'max_turns': this.max_turns, 'mcp': 'http://127.0.0.1:' + str(this.port) + '/mcp', 'admin_env': 'MEMBRANE_ADMIN_TOKEN' if this.admin_file != None else None}
+  ELSE: {'url': this.oai_root + str(${this.oai_entry}['chat_path'] or '/v1/chat/completions'), 'model': this.model_eff, 'bearer_env': ${this.oai_entry}['api_key_env'], 'timeout_s': this.turn_timeout_s, 'reasoning': ${this.oai_entry}['reasoning'], 'max_turns': this.max_turns, 'mcp': 'http://127.0.0.1:' + str(this.port) + '/mcp', 'admin_env': 'MEMBRANE_ADMIN_TOKEN' if this.admin_file != None else None}
 ChatMessage.oai_plan getter: {'refuse': ${this.oai_cfg}['refuse']} if ${this.oai_cfg}['refuse'] != None else {'start': this.oai_cfg}
 
 -- THE TURN'S NOTE (`turn.note`, operator 2026-11-29: a turn that works showed nothing of what it was doing): one short line, written at each step (listing the tools, asking the model, running the tool calls); the page shows it under "Working on it…"
@@ -86,7 +86,7 @@ ChatRound.messages getter:
   ELSE: ${${this.prev}['oai_next']}['messages']
 ChatRound.oai_req getter:
   WHEN this.go != True or this.messages == None or this.cfg == None or ${this.turn_e}['oai_tools'] == None: None
-  ELSE: {'id': {'mid': this.cp, 'n': this.n}, 'url': ${this.cfg}['url'], 'method': 'POST', 'headers': {'Content-Type': 'application/json', 'Accept': 'text/event-stream'}, 'body': {'model': ${this.cfg}['model'], 'messages': this.messages, 'tools': ${this.turn_e}['oai_tools'], 'stream': True}, 'stream': True, 'lines': True, 'keep': True, 'bearer_env': ${this.cfg}['bearer_env'], 'timeout_s': ${this.cfg}['timeout_s']}
+  ELSE: {'id': {'mid': this.cp, 'n': this.n}, 'url': ${this.cfg}['url'], 'method': 'POST', 'headers': {'Content-Type': 'application/json', 'Accept': 'text/event-stream'}, 'body': ({'model': ${this.cfg}['model'], 'messages': this.messages, 'tools': ${this.turn_e}['oai_tools'], 'stream': True} if ${this.cfg}['reasoning'] == None else {'model': ${this.cfg}['model'], 'messages': this.messages, 'tools': ${this.turn_e}['oai_tools'], 'stream': True, 'reasoning': ${this.cfg}['reasoning']}), 'stream': True, 'lines': True, 'keep': True, 'bearer_env': ${this.cfg}['bearer_env'], 'timeout_s': ${this.cfg}['timeout_s']}
 Chat.oai_req on-setter oai-send:
   WHEN this.oai_req != None:
     ('Fetch:oai:' + this.cp + ':' + str(this.n)).request = this.oai_req
@@ -195,8 +195,13 @@ ChatRound.names_before getter: ${this.prev}['names'] or []
 ChatRound.ids getter: concat(this.ids_before, [c['id'] for c in this.calls])
 ChatRound.names getter: concat(this.names_before, [c['name'] for c in this.calls])
 -- the endpoint's own numbers, summed over the rounds: `seen` says whether any round reported usage (an endpoint that never does leaves the turn's usage empty)
-ChatRound.cum getter: {'in': (${${this.prev}['cum']}['in'] or 0) + (${this.usage}['prompt_tokens'] or 0), 'out': (${${this.prev}['cum']}['out'] or 0) + (${this.usage}['completion_tokens'] or 0), 'rs': (${${this.prev}['cum']}['rs'] or 0) + (${${this.usage}['completion_tokens_details']}['reasoning_tokens'] or 0), 'rseen': ${${this.prev}['cum']}['rseen'] == True or ${${this.usage}['completion_tokens_details']}['reasoning_tokens'] != None, 'seen': ${${this.prev}['cum']}['seen'] == True or this.usage != None}
-ChatRound.usage_out getter: ({'input_tokens': ${this.cum}['in'], 'output_tokens': ${this.cum}['out'], 'reasoning_tokens': ${this.cum}['rs']} if ${this.cum}['rseen'] == True else {'input_tokens': ${this.cum}['in'], 'output_tokens': ${this.cum}['out']}) if ${this.cum}['seen'] == True else None
+ChatRound.cum getter: {'in': (${${this.prev}['cum']}['in'] or 0) + (${this.usage}['prompt_tokens'] or 0), 'out': (${${this.prev}['cum']}['out'] or 0) + (${this.usage}['completion_tokens'] or 0), 'rs': (${${this.prev}['cum']}['rs'] or 0) + (${${this.usage}['completion_tokens_details']}['reasoning_tokens'] or 0), 'rseen': ${${this.prev}['cum']}['rseen'] == True or ${${this.usage}['completion_tokens_details']}['reasoning_tokens'] != None, 'cs': (${${this.prev}['cum']}['cs'] or 0) + (${${this.usage}['prompt_tokens_details']}['cached_tokens'] or 0), 'cseen': ${${this.prev}['cum']}['cseen'] == True or ${${this.usage}['prompt_tokens_details']}['cached_tokens'] != None, 'seen': ${${this.prev}['cum']}['seen'] == True or this.usage != None}
+ChatRound.usage_out getter:
+  WHEN ${this.cum}['seen'] != True: None
+  ELSE WHEN ${this.cum}['rseen'] == True and ${this.cum}['cseen'] == True: {'input_tokens': ${this.cum}['in'], 'output_tokens': ${this.cum}['out'], 'reasoning_tokens': ${this.cum}['rs'], 'cached_tokens': ${this.cum}['cs']}
+  ELSE WHEN ${this.cum}['rseen'] == True: {'input_tokens': ${this.cum}['in'], 'output_tokens': ${this.cum}['out'], 'reasoning_tokens': ${this.cum}['rs']}
+  ELSE WHEN ${this.cum}['cseen'] == True: {'input_tokens': ${this.cum}['in'], 'output_tokens': ${this.cum}['out'], 'cached_tokens': ${this.cum}['cs']}
+  ELSE: {'input_tokens': ${this.cum}['in'], 'output_tokens': ${this.cum}['out']}
 
 -- THE TURN'S MODEL CALLS DO NOT STAY (`Fetch` is RESIDENT: every row is loaded at every boot; Memo's 5,322 `Fetch:oai:` rows were 132 MB, one of them 9 MB): once the turn is over, `Fetch:oai:<chat>` and every
 -- call under it (a colon path owns its children: the rounds' streams, the tools' replies, the tool list) are retired. What the turn keeps is in the ChatResponse, the ChatTool rows, its numbers and the ModelChat log.

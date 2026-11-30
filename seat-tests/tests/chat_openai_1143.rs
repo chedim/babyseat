@@ -106,7 +106,9 @@ fn tool_round(id: &str, name: &str, args: &str) -> Vec<J> {
 }
 
 // ---- the seat ----------------------------------------------------------------------------------------------------------------------------------
-fn seat(tag: &str, base_url: &str, key_env: Option<(&str, &str)>, extra: &[&str]) -> (Run, u16, std::path::PathBuf) {
+fn seat(tag: &str, base_url: &str, key_env: Option<(&str, &str)>, extra: &[&str]) -> (Run, u16, std::path::PathBuf) { seat_entry(tag, base_url, key_env, extra, None) }
+/// the same, with keys added to the model's `cloud_models` entry (`patch`, an object)
+fn seat_entry(tag: &str, base_url: &str, key_env: Option<(&str, &str)>, extra: &[&str], patch: Option<J>) -> (Run, u16, std::path::PathBuf) {
     let dir = tmp(tag);
     let pd = dir.join("packs");
     std::fs::create_dir_all(&pd).unwrap();
@@ -117,6 +119,7 @@ fn seat(tag: &str, base_url: &str, key_env: Option<(&str, &str)>, extra: &[&str]
         Some((var, _)) => json!([{"name": "gpt-fake", "backend": "openai", "base_url": base_url, "api_key_env": var}]),
         None => json!([{"name": "gpt-fake", "backend": "openai", "base_url": base_url}]),
     };
+    let entry = match patch { Some(p) => { let mut e = entry; for (k, v) in p.as_object().unwrap() { e[0][k] = v.clone(); } e } None => entry };
     let mut cmd = Command::new(cliffvm_bin());
     cmd.current_dir(&dir)
         .args(["run", pd.join("boot.c1f").to_str().unwrap(), pd.to_str().unwrap(), "--store", dir.join("field.sqlite3").to_str().unwrap(), "--port", "0", "--ui-dir", dir.to_str().unwrap()])
@@ -240,6 +243,36 @@ fn the_reasoning_tokens_an_endpoint_reports_are_kept_on_the_turn_summed_over_its
     let v = ended(port, &id);
     assert_eq!(v["state"], "done", "{v}");
     assert_eq!(v["turn"]["usage"], json!({"input_tokens": 11, "output_tokens": 30, "reasoning_tokens": 22}), "{v}");
+    assert!(terminate(&mut run));
+}
+
+#[test]
+fn a_models_reasoning_setting_rides_in_the_request_and_is_absent_when_the_entry_has_none() {
+    let fake = Fake::start(|_, _| { let mut ev = words(&["ok"]); ev.push(json!({"choices": [], "usage": {"prompt_tokens": 1, "completion_tokens": 1}})); Reply::Sse(ev, 0) });
+    let (mut run, port, _d) = seat_entry("oai-effort", &format!("http://127.0.0.1:{}", fake.port), Some(("FAKE_OAI_KEY", KEY)), &[], Some(json!({"reasoning": {"effort": "low"}})));
+    let id = send(port, "hi");
+    assert_eq!(ended(port, &id)["state"], "done");
+    assert_eq!(fake.body(0)["reasoning"], json!({"effort": "low"}), "the entry's reasoning setting is the request's: {}", fake.body(0));
+    assert!(terminate(&mut run));
+    let fake2 = Fake::start(|_, _| { let mut ev = words(&["ok"]); ev.push(json!({"choices": [], "usage": {"prompt_tokens": 1, "completion_tokens": 1}})); Reply::Sse(ev, 0) });
+    let (mut run2, port2, _d2) = seat_on("oai-noeffort", &fake2, &[]);
+    let id2 = send(port2, "hi");
+    assert_eq!(ended(port2, &id2)["state"], "done");
+    assert!(fake2.body(0).get("reasoning").is_none(), "no setting, no field: {}", fake2.body(0));
+    assert!(terminate(&mut run2));
+}
+
+#[test]
+fn the_cached_tokens_an_endpoint_reports_are_kept_on_the_turn_beside_the_reasoning_ones() {
+    let fake = Fake::start(|_, _| {
+        let mut ev = words(&["ok"]);
+        ev.push(json!({"choices": [], "usage": {"prompt_tokens": 100, "completion_tokens": 30, "completion_tokens_details": {"reasoning_tokens": 22}, "prompt_tokens_details": {"cached_tokens": 80}}}));
+        Reply::Sse(ev, 0)
+    });
+    let (mut run, port, _d) = seat_on("oai-cached", &fake, &[]);
+    let id = send(port, "hi");
+    let v = ended(port, &id);
+    assert_eq!(v["turn"]["usage"], json!({"input_tokens": 100, "output_tokens": 30, "reasoning_tokens": 22, "cached_tokens": 80}), "{v}");
     assert!(terminate(&mut run));
 }
 

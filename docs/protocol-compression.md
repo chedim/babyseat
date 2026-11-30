@@ -17,6 +17,7 @@ Everything that follows is one of: a table entry (define once), a reference (cal
 | a getter, a method, a port (`Command`, `Channel`) | a table entry: defined once, then a short reference (`entity_read X.report`, `Command:git.run {args}`) | `Help:c1f`, `proc.c1f`, `cliffvm:src/channel.rs` |
 | `Channel` | a port that stays open: state lives in the program, so a send carries only the new input and a receipt only the new output | `docs/cliffvm.md`, "Channels" |
 | `match` with `count`, `collect`, `sum`, grouping | the question travels, not the rows | `docs/cliffvm.md`, "`match`" |
+| a verb | a table entry with a name: a read verb is a getter, a do verb a setter in front of a port, and it describes itself; a convention taught in `Help:c1f` ("Verbs: a shortcut you name"), no class or pack ships for it | `Help:c1f` |
 | a cached lazy getter (`lazy cached`) | a table entry kept consistent: a change of anything it read drops it, and the next read computes it again | `docs/cliffvm.md`, "Lazy getters" |
 | the banner and recall | the history, compressed and lossy: what is kept is the lines closest to the ask | `Help:banner`, `Help:semtext` |
 | unloading from memory | the table's hot part kept small (memory only; nothing on disk is aged out) | `docs/cliffvm.md`, "EAGER UNLOAD" |
@@ -27,19 +28,21 @@ Consistency is the part that makes the rest safe: a reference to a stale entry c
 
 From the stored turns of one live seat (2,789 turns with usage; the call counts and the split below are the turns that record them). Estimates are by characters, about 3.2 per token for call arguments and 4 for text.
 
-- Input per model call: median 4.3k tokens, mean 6k to 8k, p90 11k to 16k. The seat does not resend history, so a call is a small part of what a runner that resends the whole transcript would send. It records no cached tokens: the banner and recall change on every message, so every call pays full price for its input.
+- Input per model call: median 4.3k tokens, mean 6k to 8k, p90 11k to 16k. The seat does not resend history, so a call is a small part of what a runner that resends the whole transcript would send. (An earlier version of this note said the seat records no cached tokens and so pays full price for its input. That was wrong for the provider measured below: the seat did not keep the count. It keeps it now.)
 - A turn is calls times context: the median turn makes 2 calls and the p90 turn 23, the largest 122 (2.2M input tokens in one turn).
 - Output per model call: median 69 tokens over all turns, 915 over the latest 150. Of the recorded output of those 150 turns, about 10% is tool-call arguments, 4% is the final answer and 86% is neither. That 86% is hidden reasoning, narration between calls, or both; the turn did not record which.
 - A reference is cheap and a brief is not: a read by a defined getter is about 21 tokens of arguments, a `run_agent` brief about 550.
 
-The `reasoning_tokens` the endpoint reports are now kept on a turn beside `input_tokens` and `output_tokens` (`chat_oai.c1f`, `ChatRound.usage_out`; the field is absent when the endpoint does not report it), so the next turns say how much of the 86% is reasoning.
+One live turn measured directly from its stored reply streams (46 rounds, one provider): of the 64,760 completion tokens the endpoint reported, 55,921 were reasoning (86%, which confirms the estimate above); tool-call arguments were about 6% of the streamed characters and no visible text was streamed between calls. Of the 941,712 prompt tokens, 898,777 (95%) were served from the provider's cache. So within a turn the input is mostly cheap, and the output, mostly reasoning, is the cost to act on.
 
-## What is proposed, not built
+The `reasoning_tokens` and `cached_tokens` an endpoint reports are now kept on a turn beside `input_tokens` and `output_tokens` (`chat_oai.c1f`, `ChatRound.usage_out`; each field is absent when the endpoint does not report it).
+
+## What is proposed, and what is built but off
 
 Each is a decision for the operator; the numbers in them are not chosen.
 
-1. **Send deltas, not snapshots.** The banner is a full snapshot with every message. A delta against the part the model already saw would shrink it; so would putting the parts that never change first, where a prompt cache can hold them.
-2. **A reasoning-effort dial.** The request carries no reasoning or effort setting, so the model decides. A setting (low for a tool-driven turn, higher for a design question) would act on the largest part of the output. It needs the measurement above first.
+1. **A reasoning-effort setting (built, off).** A model's `cloud_models` entry may carry `reasoning` (any JSON, for example `{"effort": "low"}`); it goes into the request unchanged, and with none the request has no such field. Which value, for which turns, and what it does to quality and cost are not measured and are the operator's decision.
+2. **Send deltas, not snapshots.** The banner is a full snapshot with every message. Within a turn the provider's cache covers it (95% hits above); across turns the hit rate is not measured, and this item waits for that measurement.
 3. **A bound on a receipt.** A command keeps its whole output for ever (the seat's own measurement, reported by the model that runs on it and not re-checked: 5 rows were 512 MB of 524 MB of command bodies). A channel receipt is bounded by its buffer (4096 KB, flagged), which is still large for a row that is stored.
 4. **A cold tier.** The store keeps everything verbatim and nothing on disk is aged out. Past some age a large receipt could keep its head, its tail and its size, a closed chat could be summarised, and the vectors of old texts could be dropped or quantised.
 5. **No bound on the cached-getter store.** What a `lazy cached` getter keeps is dropped when its inputs change or its entity leaves the engine; nothing else limits it.
