@@ -8,6 +8,7 @@ IMPORT fs 1
 IMPORT proc 1
 IMPORT fetch 1
 IMPORT store 1
+IMPORT semtext 1
 -- THE AGENT: `run_agent {short_task_desc, prompt}`, a tool of the door (door_tools.c1f) that DETACHES a piece of work from the flat chat turn that asked for it (operator 2026-11-29). The call answers at once ("agent started"); the work goes on
 -- in a message of its own, which has no person's words and no model turn: its `agent` is the short description (the page shows it as the title), its turn is `running` while the agent works, the agent's call tree is its tool rows
 -- (`script`, `script/a`, ...: Scr.lines), and when the agent is done ITS LAST CALL (`r1`, the one that writes the results out in words) becomes the message's answer. The flat turn that started the agent has ended or goes on: nothing waits for it.

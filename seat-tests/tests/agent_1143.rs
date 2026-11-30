@@ -396,3 +396,22 @@ fn a_stopped_agent_does_not_call_the_model_back_and_one_that_ends_by_itself_does
     let seat_msgs: Vec<J> = history(port).into_iter().filter(|m| m["sent_by"] == "seat").collect();
     assert!(seat_msgs.iter().all(|m| !m["text"].as_str().unwrap().contains("agent 1")), "the stopped agent is not: {seat_msgs:?}");
 }
+
+#[test]
+fn a_finished_agent_callback_message_carries_its_semtext_body() {
+    // Memo 2026-11-30: the callback message's body is a SemText written by packs/agent.c1f:299-300,
+    // which needs `IMPORT semtext`. Read the SemText DIRECTLY (the history route returns no `body`).
+    let fake = Fake::start(|n, _| match n {
+        1 => completion("```run\n```\n```read\n{'found': 'forty-two'}\n```"),
+        2 => completion("The answer is forty-two."),
+        _ => Reply::Sse(words(&["Noted."]), 0),
+    });
+    let (_run, port, _d) = seat_on("agent-body", &fake, &["--fact", "seat_default=gpt-fake"]);
+    assert!(!call(port, "run_agent", json!({"short_task_desc": "find the answer", "prompt": "what is the answer to everything?"})).1);
+    let cb = wait("the seat's callback message", || history(port).into_iter().find(|m| m["sent_by"] == "seat"));
+    let id = cb["id"].as_str().unwrap().to_string();
+    let (body, berr) = call(port, "entity_read", json!({"spec": format!("membrane::Chat:main:message:{id}:body"), "props": ["mention", "text"]}));
+    assert!(!berr, "{body}");
+    assert!(body.contains("forty-two"), "the callback message's SemText must carry its words: {body}");
+    assert!(body.contains("mention = True"), "and be mentioned: {body}");
+}
