@@ -104,7 +104,7 @@ fn the_mcp_door_speaks_the_handshake_lists_the_field_tools_and_runs_them() {
     let (st, body) = http(port, "POST", "/mcp", &json!({"jsonrpc": "2.0", "method": "notifications/initialized"}).to_string());
     assert_eq!((st, body.as_str()), (202, ""));
     let names: Vec<String> = rpc(port, 2, "tools/list", json!({}))["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect();
-    assert_eq!(names, ["entity_query", "entity_read", "entity_write", "run_cliff"]);
+    assert_eq!(names, ["entity_query", "entity_read", "entity_write", "run_cliff", "run_agent", "list_agents", "kill_agent", "entity_create", "entity_update", "entity_delete", "add_watch", "remove_watch", "list_watches"]);
     assert_eq!(http(port, "GET", "/mcp", "").0, 405);
 
     // a Command made and run by two writes; the receipt is read back by property
@@ -889,7 +889,7 @@ fn a_clifflet_reads_and_joins_several_entities_in_one_call_and_its_errors_say_wh
     assert_eq!(cliff(port, "None"), ("null".to_string(), false), "a plain null prints null");
     // the error shapes: a block that does not load says the loader's words, a null with a reason says it, an empty block says what is needed
     let (t, e) = cliff(port, "[x for x in");
-    assert!(e && t.contains("the block did not load") && t.contains("not an expression"), "{t}");
+    assert!(e && t.starts_with("Error: ") && t.contains("not an expression"), "a block that does not run says why: {t}");
     let (t, e) = cliff(port, "None('nothing here yet')");
     assert!(!e && t == "null: nothing here yet", "a null with a reason says it and is not an error (operator 2026-11-13): {t}");
     let (t, e) = cliff(port, "1 / 0");
@@ -1082,6 +1082,11 @@ fn a_running_command_reads_as_running_with_its_id_and_start_and_a_pending_reply_
     assert_eq!(s, "running");
     let (s, _) = call(port, "run_cliff", json!({"code": "${'Command:r'}['running']"}));
     assert!(s.contains("r9") && s.contains("started"), "{s}");
+    // what the run will give is NOT YET, not absent: output, errors and rc read as a null that says pending (a script waits on it; it never delivers it as a result)
+    for prop in ["output", "errors", "rc"] {
+        let (w, _) = call(port, "run_cliff", json!({"code": format!("str(why(${{'Command:r'}}['{prop}']))")}));
+        assert!(w.contains("pending") && w.contains("r9"), "a command in flight: {prop} says pending: {w}");
+    }
     wait("the receipt", || (call(port, "run_cliff", json!({"code": "${'Command:r'}['status']"})).0 == "ok").then_some(()));
     // a rerun reads running again until its own receipt lands
     let (_, _) = put(port, "Command:r", "run", json!({"id": "r9", "args": []}));
@@ -1225,9 +1230,9 @@ fn the_history_route_pages_the_newest_turns_oldest_first_with_their_tools_and_a_
     assert_eq!((last["id"].clone(), last["state"].clone(), last["response"].clone()), (json!(ids[59]), json!("done"), json!("Answer to m59")), "{last}");
     assert_eq!(calls_of(last), json!([{"name": "entity_read", "input": {"spec": "Q:m59"}}]), "the page route carries an id, the name and the input only: {last}");
     assert_eq!(last["tools"], json!(["entity_read"]), "the view's own `tools` stay the names");
-    // the history page also carries the marks the page draws: `interrupted` and `kept` (a failed turn's kept words) and `sent_by` (a message the seat sent): null for an ordinary turn; the per-message view does not (operator 2026-11-15)
+    // the history page also carries the marks the page draws: `interrupted` and `kept` (a failed turn's kept words) and `sent_by` (a message the seat sent) and `agent` (the title of an agent's message, packs/agent.c1f): null for an ordinary turn; the per-message view does not (operator 2026-11-15)
     let mut page_row = last.as_object().unwrap().clone();
-    for k in ["interrupted", "kept", "sent_by"] { assert_eq!(page_row.remove(k), Some(J::Null), "an ordinary turn that ended well carries no mark ({k})"); }
+    for k in ["interrupted", "kept", "sent_by", "agent"] { assert_eq!(page_row.remove(k), Some(J::Null), "an ordinary turn that ended well carries no mark ({k})"); }
     assert_eq!(J::Object(page_row), view(port, &ids[59]).as_object().map(|v| { let mut v = v.clone(); v.insert("tool_calls".into(), last["tool_calls"].clone()); J::Object(v) }).unwrap(), "the per-message view plus tool_calls (name, input)");
     // `before` pages to older turns, across the boundary, to the very first
     let h2 = history(port, &format!("?before={}", ids[40]));
@@ -1243,6 +1248,99 @@ fn the_history_route_pages_the_newest_turns_oldest_first_with_their_tools_and_a_
     assert_eq!(history(port, &format!("?limit=5&before={}", ids[5]))["messages"].as_array().unwrap().len(), 5);
     assert_eq!(http(port, "GET", "/membrane/chat/messages?before=nope", "").0, 404);
     assert_eq!(http(port, "POST", "/membrane/chat/messages", "{}").0, 405);
+    assert!(terminate(&mut run));
+}
+
+/// the page's history draws each tool's name and input, never its result (a result can be megabytes): so loading the history must not LOAD the tool entities (Memo 2026-11-27: a cold history load
+/// faulted in 1,001 ChatTool entities, results and all, each getter-computed on arrival, 12 s, every time they were dropped). The rows come from one sql of the request.
+#[test]
+fn the_pages_history_of_a_restarted_seat_loads_no_tool_entity() {
+    let (mut run, port, dir) = fake_seat_script("historylazy", &[], &[], QUICK);
+    let ids = fill(port, 3);
+    assert!(terminate(&mut run));
+    let (mut run, port) = launch(&dir, &dir.join("fake-claude"), &["--fact", "warm_rows=0"]);   // a restart that warms nothing: the stored rows are not loaded
+    let h = history(port, "");
+    assert_eq!(texts(&h), vec!["m00", "m01", "m02"], "{h}");
+    for (i, id) in ids.iter().enumerate() {
+        let m = h["messages"].as_array().unwrap().iter().find(|m| m["id"] == json!(id)).unwrap();
+        assert_eq!(calls_of(m), json!([{"name": "entity_read", "input": {"spec": format!("Q:m{i:02}")}}]), "the page still draws each tool's name and input: {m}");
+    }
+    let (n, _) = call(port, "run_cliff", json!({"code": "len(instances('ChatTool'))"}));
+    assert_eq!(n.trim(), "0", "the history of finished turns read the tools from their stored rows: no ChatTool entity was loaded for it (loaded: {n})");
+    assert!(terminate(&mut run));
+}
+
+/// a turn of 300 tool calls (Memo's longest) comes back from the history route whole and in CALL order, under the default eval budget: ordering the rows is the sql's work, not a scan of every row per id
+/// (a scan per id is 300 x 1,000 comparisons: past the budget, and the page got `"messages": null`)
+const MANY: &str = r#"#!/usr/bin/env python3
+import json, os, sys
+prompt = json.loads(sys.stdin.readline())["message"]["content"][-1]["text"]
+def out(o):
+    sys.stdout.write(json.dumps(o) + "\n"); sys.stdout.flush()
+out({"type": "system", "subtype": "init", "session_id": "m-1"})
+n = 300 if prompt.startswith("many") else 1
+for i in range(n):
+    out({"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "tm%03d" % (n - 1 - i), "name": "mcp__membrane__entity_read", "input": {"spec": "Q:%d" % i}}]}})
+    out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "tm%03d" % (n - 1 - i), "content": "read " + str(i)}]}})
+out({"type": "result", "subtype": "success", "is_error": False, "result": "Answer to " + prompt, "num_turns": 1, "duration_ms": 1, "total_cost_usd": 0.0, "usage": {"input_tokens": 1, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 1}})
+"#;
+
+#[test]
+fn a_turn_of_three_hundred_tool_calls_is_in_the_history_whole_and_in_call_order() {
+    let (mut run, port, _dir) = fake_seat_script("manytools", &[], &[], MANY);
+    let ids = fill(port, 1);
+    let id = send(port, "many tools");
+    wait("the long turn done", || (view(port, &id)["state"] == "done").then_some(()));
+    let h = history(port, "");
+    let m = h["messages"].as_array().unwrap_or_else(|| panic!("the page's messages are not a list: {h}")).iter().find(|m| m["id"] == json!(id)).unwrap_or_else(|| panic!("the long turn is not in the page: {h}"));
+    let calls = m["tool_calls"].as_array().unwrap_or_else(|| panic!("tool_calls: {m}"));
+    assert_eq!(calls.len(), 300, "all the calls");
+    // call order: the i-th call read `Q:<i>`, whatever order the ids sort in (the ids run backwards: tm299 .. tm000)
+    for (i, c) in calls.iter().enumerate() { assert_eq!(c["input"], json!({"spec": format!("Q:{i}")}), "call {i}: {c}"); }
+    let _ = ids;
+    assert!(terminate(&mut run));
+}
+
+/// a message from before `tool_ids` existed (its tool rows are found by one sql) read through the session route: the route answers with its tool parts and the seat does NOT go on asking that sql
+/// (Memo 2026-11-27: a lazy getter holding the sql was read once per tool, each read took the answer and asked again, each arrival re-ran it: 170 queries a second, a core of CPU, for ever)
+fn cpu_seconds(pid: u32) -> f64 {
+    let o = Command::new("ps").args(["-o", "time=", "-p", &pid.to_string()]).output().unwrap();
+    let t = String::from_utf8_lossy(&o.stdout).trim().to_string();
+    let (m, s) = t.split_once(':').unwrap_or(("0", "0"));
+    m.parse::<f64>().unwrap_or(0.0) * 60.0 + s.parse::<f64>().unwrap_or(0.0)
+}
+#[test]
+fn an_old_message_without_tool_ids_is_read_through_the_session_route_without_a_query_storm() {
+    let ds = std::fs::read_to_string(format!("{}/../membrane/packs/door_session.c1f", env!("CARGO_MANIFEST_DIR"))).unwrap();
+    let (mut run, port, dir) = fake_seat_script("oldtools", &[], &[("door_session.c1f", ds.as_str())], QUICK);
+    let (st, s1) = http(port, "POST", "/session", r#"{"title":"old"}"#);
+    assert_eq!(st, 200, "{s1}");
+    let sid = serde_json::from_str::<J>(&s1).unwrap()["id"].as_str().unwrap().to_string();
+    let (st, b) = http(port, "POST", "/membrane/chat/message", &json!({"text": "quick a", "sid": sid}).to_string());
+    assert_eq!(st, 202, "{b}");
+    let id = serde_json::from_str::<J>(&b).unwrap()["id"].as_str().unwrap().to_string();
+    wait("the message done", || { let (st, t) = http(port, "GET", &format!("/membrane/chat/message/{id}?sid={sid}"), ""); (st == 200 && serde_json::from_str::<J>(&t).unwrap()["state"] == "done").then_some(()) });
+    assert!(terminate(&mut run));
+    // the message of an older seat: no `tool_ids` in its stored row
+    {
+        let db = rusqlite::Connection::open(dir.join("field.sqlite3")).unwrap();
+        let n = db.execute("UPDATE c_field SET body = json_remove(body, '$.props.tool_ids') WHERE k LIKE ?1 AND k NOT LIKE ?2", [format!("membrane::Chat:session:{sid}:message:%"), format!("membrane::Chat:session:{sid}:message:%:%")]).unwrap();
+        assert!(n >= 1, "the message row was found");
+    }
+    let (mut run, port) = launch(&dir, &dir.join("fake-claude"), &["--fact", "warm_rows=0"]);
+    // the first read may find the one sql still out; the route converges to the whole answer
+    let tools = wait("the old message's tool parts", || {
+        let (st, rows) = http(port, "GET", &format!("/session/{sid}/message"), "");
+        let n = rows.matches("\"type\":\"tool\"").count();
+        (st == 200 && n == 1).then_some(n)
+    });
+    assert_eq!(tools, 1, "the old message's tool part is in the session route's answer");
+    // then the seat is quiet: a query storm burns about a core
+    std::thread::sleep(Duration::from_secs(1));
+    let (a, t0) = (cpu_seconds(run.child.id()), Instant::now());
+    std::thread::sleep(Duration::from_secs(4));
+    let used = cpu_seconds(run.child.id()) - a;
+    assert!(used < 1.5, "the seat used {used:.1} s of CPU in {:.1} s of idle: it keeps asking", t0.elapsed().as_secs_f64());
     assert!(terminate(&mut run));
 }
 
@@ -1487,11 +1585,11 @@ fn a_timed_out_commands_result_props_are_errors_that_tell_the_remedy_and_the_par
     let want = "Command:t2 timed out after 1 s (killed); start it again with a bigger timeout_s, e.g. run = {id, cmd, timeout_s: 600}";
     for p in ["output", "ok", "rc"] {
         let (t, e) = cliff(port, &format!("${{'Command:t2'}}['{p}']"));
-        assert!(e && t == format!("Error: {want}"), "{p}: {t}");
+        assert!(e && t.starts_with("Error: ") && t.contains(want), "{p}: {t}");
     }
     // entity_read shows the kind too, and says it is an error
     let (t, e) = call(port, "run_cliff", json!({"code": "${'Command:t2'}['output']"}));
-    assert!(e && t == format!("Error: {want}"), "entity_read: {t}");
+    assert!(e && t.starts_with("Error: ") && t.contains(want), "entity_read: {t}");
     // a model-style getter over it keeps the Error and the reason
     let pack = "PACK shx 1\nSh.out getter: ${'Command:t2'}['output']\nSh.len getter: this.out + '!'\n";
     put(port, "Pack:shx", "text", json!(pack));
@@ -2015,5 +2113,45 @@ fn a_turn_the_cli_stops_on_its_own_limit_says_why_in_its_error() {
     let r = view(port, &id)["response"].as_str().unwrap_or("").to_string();
     assert!(r.contains("error_max_turns"), "the reason is named: {r}");
     assert!(!r.ends_with("None"), "{r}");
+    assert!(terminate(&mut run));
+}
+
+/// the messages of a chat are a two-way list (operator 2026-11-28): each message holds `prev` and `next`, the entity ids of its neighbours, so "the message before this one" is a read, not a query over keys
+#[test]
+fn messages_are_a_two_way_list_prev_and_next() {
+    let (mut run, port, _dir) = fake_seat("links", &[]);
+    let (a, b, c) = (send(port, "first"), send(port, "second"), send(port, "third"));
+    let eid = |id: &str| format!("membrane::Chat:main:message:{id}");
+    let read = |id: &str, prop: &str| call(port, "run_cliff", json!({"code": format!("str(${{'{}'}}['{}'])", eid(id), prop)})).0;
+    wait("the chain", || if read(&c, "prev").contains(&b) { Some(()) } else { None });
+    assert!(read(&b, "prev").contains(&a), "the second points back at the first: {}", read(&b, "prev"));
+    assert!(read(&a, "next").contains(&b), "the first points forward at the second: {}", read(&a, "next"));
+    assert!(read(&b, "next").contains(&c), "the second points forward at the third: {}", read(&b, "next"));
+    assert!(!read(&a, "prev").contains("membrane::"), "the first has no previous: {}", read(&a, "prev"));
+    assert!(!read(&c, "next").contains("membrane::"), "the last has no next: {}", read(&c, "next"));
+    assert!(terminate(&mut run));
+}
+
+#[test]
+fn a_running_turns_rows_carry_their_result_on_the_history_route_and_a_finished_turns_do_not() {
+    // a script turn writes what it is waiting for into its rows' `result` while it works (packs/script, the live state): the page's list shows it for a RUNNING turn; a finished turn's list stays lean (id, name, input)
+    let (mut run, port, dir) = fake_seat_script("liverows", &[], &[], QUICK);
+    let id = send(port, "hold on");
+    wait("the message running", || (view(port, &id)["state"] == "running").then_some(()));
+    let key = format!("membrane::Chat:main:message:{id}:turn:tool:script");
+    put(port, &key, "name", json!("script"));
+    put(port, &key, "input", json!({"ask": "hold on"}));
+    put(port, &key, "result", json!("command 1 running: sleep 20"));
+    let lines = json!([{"i": 0, "st": "done", "text": "command 1 done: ls"}, {"i": 1, "st": "running", "text": "command 2 running: sleep 20"}, {"i": 2, "st": "error", "text": "attempt 1 refused: a name that does not exist"}]);
+    put(port, &key, "lines", lines.clone());
+    let h = history(port, "");
+    let row = h["messages"].as_array().unwrap().iter().find(|m| m["id"] == json!(id)).unwrap_or_else(|| panic!("{h}"))["tool_calls"][0].clone();
+    assert_eq!(row["result"], json!("command 1 running: sleep 20"), "a running turn's row says what it is doing: {row}");
+    assert_eq!(row["lines"], lines, "and each of its lines says whether it is running, done or an error (the page colours them): {row}");
+    std::fs::write(dir.join(format!("go.{}", tag_of("hold on"))), "").unwrap();
+    wait("done", || (view(port, &id)["state"] == "done").then_some(()));
+    let h = history(port, "");
+    let m = h["messages"].as_array().unwrap().iter().find(|m| m["id"] == json!(id)).unwrap_or_else(|| panic!("{h}")).clone();
+    assert!(m["tool_calls"].as_array().unwrap().iter().all(|t| t.get("result").is_none() && t.get("lines").is_none()), "a finished turn's list rows carry no result and no lines: {m}");
     assert!(terminate(&mut run));
 }

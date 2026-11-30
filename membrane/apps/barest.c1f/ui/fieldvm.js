@@ -121,12 +121,13 @@ export async function start(root, { packs = {}, wasm } = {}) {
 
 /**
  * THE GRAPH LINK, the host's part (#1143, docs/graph-link.md "Slice 2: built"). The engine names what the page reads of the seat (`drain()` `subs` / `unsubs`, 15b); this takes those notices,
- * posts ONE frame per flush to `/ui/link` and feeds what the seat answers (`feed_vals`, `feed_refused`). It decides nothing: the seat (packs/link_route.c1f) owns the values, the policy and the caps.
+ * posts ONE frame per flush to `/ui/link` and feeds what the seat answers (`feed_vals`, `feed_refused`). It decides nothing: the seat (cliffvm src/pagelink.rs) owns the values, the policy and the caps.
  *   - ONE frame per flush: notes are queued and sent when the schedule runs (a microtask: every flush of one task is one frame). A frame carries `n` (its counter), `ack` (the highest seat frame it applied),
  *     `hidden`, `epoch` (the seat's, last seen), `subs` / `unsubs` as [[eid, prop], ...], and `resync: true` when the page comes back from hidden.
  *   - the LONG POLL: a frame with no news is the poll, held by the seat up to its hold (25 s) and answered at once when a value is due: one request in flight while idle (the keepalive is the hold running out);
  *     news while a poll is held is a second request (the seat releases the old one with `superseded`).
- *   - a HIDDEN page sends ONE frame (`hidden: true`) and nothing more; visible again, one frame with `resync` and everything the engine named meanwhile.
+ *   - a HIDDEN page says so in one frame (`hidden: true`) and keeps its held poll like any page (the seat can only reach a page through its poll: a script that reads the page must work while the tab is in the background);
+ *     the seat sends a hidden page no value. Visible again, one frame with `resync`.
  *   - a changed epoch, or a reply with `reset` (the seat does not know this page: a restart, an expired lease): `link_reset()`, ack 0, the engine announces every live subscription again.
  *   - a failed POST is sent again (the SAME frame: the seat drops a duplicate by `n`) after a jitter of 0 to 3 s, growing to 30 s while it keeps failing (decision 24).
  *   - 500 replicas a page (decision 8): the 501st entity the seat sends is refused here, never fed.
@@ -142,6 +143,9 @@ export class Link {
     this.random = o.random || Math.random;
     this.cap = o.max_replicas ?? 500;
     this.n = 0; this.ack = 0; this.epoch = null; this.hidden = false; this.changed = false; this.resync = false;
+    this.served = new Map(); this.vals = []; this.lists = new Map(); this.metas = new Map(); this.absent = new Set();   // + the served entities known to be gone (so `gone` is said once) // + the lists served (class -> the JSON last sent) and the names served (eid -> the JSON last sent)
+                          // what the seat reads of this page (eid -> the props wanted) and the values not yet sent
+    this.res = []; this.verdicts = new Map();                      // the seat's writes: the verdicts not yet sent, and the verdict of each write seen (by wid), so a repeated one is answered, never applied twice
     this.subs = []; this.unsubs = []; this.inflight = 0; this.fails = 0; this.waiting = false; this.soon = false;
     this.started = false; this.held = new Set(); this.upState = undefined;
     this.follow_placed = !!o.follow_placed; this.followed = new Set(); this.waiting_packs = new Map();   // the packs placed on this page (docs/graph-link.md, section 16)
@@ -187,7 +191,7 @@ export class Link {
     if (this.started && ((out.subs || []).length || (out.unsubs || []).length)) this.later();
   }
 
-  /** The page's visibility: hidden sends one frame and then nothing; visible sends one frame that asks for a resync. */
+  /** The page's visibility: hidden says so in one frame (the poll goes on); visible sends one frame that asks for a resync. */
   visibility(hidden) {
     if (hidden === this.hidden) return;
     this.hidden = hidden;
@@ -200,8 +204,7 @@ export class Link {
 
   kick() {
     if (!this.started || this.waiting) return;
-    if (this.hidden && !this.changed) return;
-    const news = this.subs.length || this.unsubs.length || this.changed || this.resync;
+    const news = this.subs.length || this.unsubs.length || this.changed || this.resync || this.res.length || this.vals.length;
     if (news || this.inflight === 0) this.send();
   }
 
@@ -209,6 +212,8 @@ export class Link {
     const flat = (l) => l.flatMap((s) => (s.props || []).map((p) => [s.eid, p]));
     const frame = { v: 1, ns: this.ns, n: ++this.n, ack: this.ack, hidden: this.hidden, epoch: this.epoch ?? '', subs: flat(this.subs), unsubs: flat(this.unsubs) };
     if (this.resync) frame.resync = true;
+    if (this.res.length) { frame.res = this.res; this.res = []; }
+    if (this.vals.length) { frame.vals = this.vals; this.vals = []; }
     this.subs = []; this.unsubs = []; this.changed = false; this.resync = false;
     this.post(frame);
   }
@@ -228,6 +233,89 @@ export class Link {
       this.after(() => { this.waiting = false; this.post(frame); }, lo + this.random() * (cap - lo));
     } finally { this.inflight--; }
     if (ok && this.inflight === 0) this.kick();
+  }
+
+  /** What the seat reads of this page's entities (`want`: [{eid, props}], ids as the page spells them): the SET the page serves. The values of what is newly wanted go in the next frame (`vals`), a missing entity as
+   *  {id, gone: true}; each change after goes by `touched`. What is not wanted is never sent, and a prop that is no longer wanted stops. */
+  serve(want) {
+    const next = new Map(), out = [];
+    for (const w of want) if (w && typeof w.eid === 'string') next.set(w.eid, new Set((Array.isArray(w.props) ? w.props : []).filter((p) => typeof p === 'string')));
+    for (const [eid, props] of next) {
+      const old = this.served.get(eid), fresh = [...props].filter((p) => !old || !old.has(p));
+      if (old && !fresh.length) continue;
+      if (eid.startsWith('#meta:')) { const id = eid.slice(6), m = this.names(id); if (fresh.includes('meta')) out.push(m === null ? { id: eid, gone: true } : { id: eid, prop: 'meta', value: m }); continue; }   // `meta('<ns>::Class:id')`: the page's own names of that entity
+      if (eid.startsWith('#list:')) { if (fresh.includes('ids')) out.push({ id: eid, prop: 'ids', value: this.list(eid.slice(6)) }); continue; }   // `instances('<ns>::Class')`: the page's own entities of that class
+      const obj = this.host.get(eid);
+      if (obj === null || obj === undefined) { out.push({ id: eid, gone: true }); this.absent.add(eid); continue; }
+      this.absent.delete(eid);
+      for (const p of fresh) out.push({ id: eid, prop: p, value: obj[p] ?? null });
+    }
+    this.served = next;
+    for (const cls of [...this.lists.keys()]) if (!next.has(`#list:${cls}`)) this.lists.delete(cls);
+    for (const id of [...this.metas.keys()]) if (!next.has(`#meta:${id}`)) this.metas.delete(id);   // a list nobody asks for is not followed
+    if (out.length) { this.vals.push(...out); this.later(); }
+  }
+
+  /** The ids of the page's entities of a class (what `instances('<ns>::Class')` on the seat lists), remembered so a change is noticed. */
+  list(cls) { const ids = JSON.parse(this.host.f.list(cls)); this.lists.set(cls, JSON.stringify(ids)); return ids; }
+
+  /** The names of one entity of this page (its class, parents, properties, getters, setters), null when there is none; remembered so a change is noticed. */
+  names(id) { const m = JSON.parse(this.host.f.meta(id)); this.metas.set(id, JSON.stringify(m)); return m; }
+
+  /** Entities were born or went, or got a new property: a list or the names the seat asks for are sent again when they are no longer the ones it was given. */
+  refreshLists() {
+    for (const [eid, props] of this.served) {                                                  // an entity the seat reads that went (said once), or came back (its values again)
+      if (eid.startsWith('#')) continue;
+      const obj = this.host.get(eid), was_gone = this.absent.has(eid);
+      if (obj === null || obj === undefined) { if (!was_gone) { this.absent.add(eid); this.vals.push({ id: eid, gone: true }); this.later(); } continue; }
+      if (was_gone) { this.absent.delete(eid); for (const p of props) this.vals.push({ id: eid, prop: p, value: obj[p] ?? null }); this.later(); }
+    }
+    for (const [id, last] of [...this.metas]) {
+      if (!this.served.get(`#meta:${id}`)?.has('meta')) continue;
+      const m = JSON.parse(this.host.f.meta(id));
+      if (JSON.stringify(m) === last) continue;
+      this.metas.set(id, JSON.stringify(m));
+      this.vals.push(m === null ? { id: `#meta:${id}`, gone: true } : { id: `#meta:${id}`, prop: 'meta', value: m });
+      this.later();
+    }
+    for (const [cls, last] of [...this.lists]) {
+      if (!this.served.get(`#list:${cls}`)?.has('ids')) continue;
+      const ids = JSON.parse(this.host.f.list(cls));
+      if (JSON.stringify(ids) === last) continue;
+      this.lists.set(cls, JSON.stringify(ids));
+      this.vals.push({ id: `#list:${cls}`, prop: 'ids', value: ids });
+      this.later();
+    }
+  }
+
+  /** A property of this page's engine changed (a pack's write, the person's click, a value the seat wrote): the seat gets it when it reads it. */
+  touched(eid, prop, value) {
+    if (!this.served.get(eid)?.has(prop)) return;
+    this.vals.push({ id: eid, prop, value: value ?? null });
+    this.later();
+  }
+
+  /** The seat's writes into this page (`wr`: [{wid, id, prop, value}], ids as the page spells them, bare for its own): each is applied once as the page's own outside write,
+   *  and answered by `res` in the next frame ({wid, ok: true} or {wid, refused: why}); a wid seen before is answered again with its verdict, never applied again. */
+  writes(rows) {
+    for (const r of Array.isArray(rows) ? rows : []) {
+      if (typeof r?.wid !== 'string' || typeof r.id !== 'string' || typeof r.prop !== 'string') continue;
+      let v = this.verdicts.get(r.wid);
+      if (!v) {
+        try {
+          if (r.prop === '') {                                                                  // a birth ({cls, props}) or a death (null) of an entity of this page
+            if (r.value === null) this.host.drop(r.id);
+            else this.host.feed(r.id, typeof r.value?.cls === 'string' ? r.value.cls : r.id.split(':')[0], r.value?.props || {}, false);
+          } else this.host.write(r.id, r.prop, r.value);
+          v = { wid: r.wid, ok: true };
+        }
+        catch (e) { v = { wid: r.wid, refused: `refused: ${e && e.message ? e.message : e}` }; }
+        this.verdicts.set(r.wid, v);
+        if (this.verdicts.size > 500) this.verdicts.delete(this.verdicts.keys().next().value);
+      }
+      this.res.push(v);
+    }
+    if (this.res.length) this.later();
   }
 
   mark(up) { if (up === this.upState) return; this.upState = up; this.host.feed('Link:page', 'Link', { up }, true); }
@@ -254,6 +342,8 @@ export class Link {
     }
     for (const [id, props] of groups) f.feed_vals(id, JSON.stringify(props), rev, now);
     this.placed(groups);
+    this.writes(rep.wr);
+    if (Array.isArray(rep.want)) this.serve(rep.want);
     if (rev > this.ack) this.ack = rev;
     this.host.flush();
   }
@@ -322,6 +412,7 @@ class Host {
   write(eid, prop, value) {
     this.f.write(eid, prop, JSON.stringify(value ?? null), this.now());
     this.fetches([{ eid, prop, new: value }]);                    // W2: an outside write is not in drain(); a pack's is
+    if (this.graph) this.graph.touched(eid, prop, value);         // and the seat reads it too
     this.flush();
   }
 
@@ -368,6 +459,7 @@ class Host {
       this.pending.push(...out.writes);
       if (this.graph && ((out.subs && out.subs.length) || (out.unsubs && out.unsubs.length))) this.graph.note(out);   // the link (docs/graph-link.md 15b): what the page now reads of the seat
       this.fetches(out.writes);                                   // W2: a write of Fetch:<x>.request / .abort
+      if (this.graph) { for (const w of out.writes) if (w.prop !== undefined) this.graph.touched(w.eid, w.prop, w.new); this.graph.refreshLists(); }   // what the seat reads of this page, and the lists it asks for
       const gone = out.writes.filter(w => w.prop === 'retire' && w.new === true).map(w => w.eid);
       for (const eid of gone) this.retire(eid);                   // the seat's engine removes a retired entity (docs/cliffvm.md): so does the page's; what that changes is drained again
       if (!gone.length) break;

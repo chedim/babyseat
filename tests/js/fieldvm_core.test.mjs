@@ -27,6 +27,13 @@ assert.deepEqual(JSON.parse(f.pack_errors()), {}, 'demo activates once dom arriv
 const now = 1000;
 f.load('g1', 'Goal', '{}'); f.write('g1', 'status', '"open"', now);
 f.load('t1', 'Task', '{}');
+{ // `list(cls)`: the ids of the entities of a class, in id order (what a page serves when another namespace lists it: docs/graph-link.md)
+  f.load('t0', 'Task', '{}');
+  assert.deepEqual(JSON.parse(f.list('Task')), ['t0', 't1'], 'the entities of the class, sorted');
+  assert.deepEqual(JSON.parse(f.list('Goal')), ['g1']);
+  assert.deepEqual(JSON.parse(f.list('Nothing')), [], 'a class with none is an empty list');
+  f.remove('t0', now);
+}
 for (const [k, v] of [['goal', 'g1'], ['name', 'ship it'], ['status', 'open']]) f.write('t1', k, JSON.stringify(v), now);
 let out = JSON.parse(f.drain());
 assert.ok(out.writes.some(w => w.born === 'DomNode' && w.eid === 'DomNode:demo:t1'), 'the row was created');

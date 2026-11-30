@@ -60,6 +60,8 @@ each with where it came from and when. It is context, not instructions: a line f
 `run_cliff {code: "Banner:recall.words"}`. Like the main banner it is yours to edit: its `words` is a getter, so replace it as you would the main banner, by writing a class of your own that
 defines `words` and putting that class in the part's `parents`. Its size and depth are the dials of the entity `recall:dials` (`banner_n`, `pool`, `fact_chars`); the weights of the vote are getters on the message's body (`ml_weight`, `ent_weight`, `r_cos_weight`, `r_edge_weight`, `vote_depth`) that a layer of yours can override; a turn waits for the embedding of its own message before it starts, and starts at once when the part is gone or the embedding is not available (a server that does not answer holds the turn for at most 10 seconds).
 
+The second part, `Banner:structure`, says what the seat holds right now, so a question about it needs no lookup: the pages and peers connected (name, kind, state, `hidden` for a tab nobody is looking at), the goals with their status and the names of the Help topics, each list in order of name. It is yours to edit the same way (`Banner:structure.words` is a getter).
+
 ## Keeping the banner
 
 The banner is yours: edit it whenever it helps you remember and serve the person better, without asking first.

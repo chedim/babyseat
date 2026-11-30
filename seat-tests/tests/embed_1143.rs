@@ -191,31 +191,20 @@ fn a_sentence_said_twice_in_a_pass_makes_no_second_request() {
 }
 
 #[test]
-fn nothing_is_sent_while_a_turn_runs_a_request_in_flight_finishes_and_the_queue_resumes_after() {
+fn a_text_the_chat_just_wrote_is_sent_at_once_while_a_turn_runs() {
+    // the pause is for the BACKLOG crawl (a turn of a local model shares the model server with it); a text the chat has just written (it has an ask) is one small request and is not held back:
+    // the answer of the turn that just ended must have its vectors before the next message is recalled (operator 2026-11-28)
     let h = seat();
     box_(&h);
     h.write("Box:a", "turn", json!("t1"), "person");
     h.pump();
     h.write("membrane::Chat:main:message:t1:turn", "state", json!("running"), "person");
     h.pump();
-    say(&h, "m1", "Asked while a turn runs.", true);
-    assert_eq!(request(&h), J::Null, "paused: no request while a turn runs");
-    assert_eq!(state(&h), json!("paused"));
-    h.write("membrane::Chat:main:message:t1:turn", "state", json!("done"), "person");
-    h.pump();
-    assert_eq!(inputs(&h), ["Asked while a turn runs."], "the turn is over: the queue went on by itself");
-    // a turn starts while the request is out: the request finishes, the next waits
-    h.write("membrane::Chat:main:message:t1:turn", "state", json!("running"), "person");
-    h.pump();
-    say(&h, "m2", "Second one.", true);
-    let first = seq(&h);
+    assert_eq!(h.get(Q, "busy"), json!(true));
+    say(&h, "m1", "Written while a turn runs.", true);
+    assert_eq!(inputs(&h), ["Written while a turn runs."], "a fresh text is not held back by a running turn");
     answer(&h);
-    assert_ne!(h.get(&vec_eid("m1", 0), "v"), J::Null, "the request in flight was finished");
-    assert_eq!(seq(&h), first, "the next request waits for the turn");
-    assert_eq!(request(&h), J::Null);
-    h.write("membrane::Chat:main:message:t1:turn", "state", json!("done"), "person");
-    h.pump();
-    assert_eq!(inputs(&h), ["Second one."]);
+    assert_ne!(h.get(&vec_eid("m1", 0), "v"), J::Null, "its vectors landed with the turn still running");
 }
 
 fn assert_stuck(h: &Host, needle: &str) -> String {
@@ -244,11 +233,10 @@ fn a_model_server_that_is_not_running_is_a_visible_state_and_a_retry_waits_for_t
     h.pump();
     h.write("membrane::Chat:main:message:t1:turn", "state", json!("running"), "person");
     h.pump();
-    assert_eq!(seq(&h), n, "not while the turn runs");
+    assert_ne!(request(&h)["id"], first, "a fresh text tries again at the chat event, a running turn does not hold it back");
+    assert_eq!(seq(&h), json!(n.as_i64().unwrap() + 1));
     h.write("membrane::Chat:main:message:t1:turn", "state", json!("done"), "person");
     h.pump();
-    assert_ne!(request(&h)["id"], first, "tried again when idle");
-    assert_eq!(seq(&h), json!(n.as_i64().unwrap() + 1));
     answer(&h);
     assert_eq!(state(&h), json!("idle"));
     assert_eq!(h.get(Q, "reason"), J::Null, "the reason is cleared with the success");
@@ -414,19 +402,17 @@ fn the_backlog_of_the_store_is_embedded_oldest_first_once_the_seat_starts() {
 const STURN: &str = "membrane::Chat:session:s1:message:t9:turn";
 
 #[test]
-fn a_turn_of_a_session_pauses_too_and_a_turn_that_ends_in_error_lets_the_queue_go_on() {
+fn a_turn_of_a_session_is_a_running_turn_too_and_a_turn_that_ends_in_error_ends_it() {
     let h = seat();
     box_(&h);
     h.write("Box:a", "sturn", json!("t9"), "person");
     h.pump();
     h.write(STURN, "state", json!("running"), "person");
     h.pump();
-    say(&h, "m1", "Asked while a session turn runs.", true);
-    assert_eq!(request(&h), J::Null);
-    assert_eq!(state(&h), json!("paused"));
+    assert_eq!(h.get(Q, "busy"), json!(true), "a session turn counts");
     h.write(STURN, "state", json!("error"), "person");
     h.pump();
-    assert_eq!(inputs(&h), ["Asked while a session turn runs."], "an error ends the turn as done does");
+    assert_eq!(h.get(Q, "busy"), json!(false), "an error ends the turn as done does");
 }
 
 #[test]

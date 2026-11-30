@@ -257,7 +257,7 @@
   ]
  },
  {
-  "name": "tools/list names exactly the four tools (three field tools and run_cliff), each with an input schema",
+  "name": "tools/list names exactly the thirteen tools (three field tools, run_cliff, the agent tools, the entity tools and the watch tools), each with an input schema",
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
@@ -324,7 +324,52 @@
    },
    {
     "eid": "Request:1",
-    "prop": "reply.body.result.tools.4",
+    "prop": "reply.body.result.tools.4.name",
+    "equals": "run_agent"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.tools.5.name",
+    "equals": "list_agents"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.tools.6.name",
+    "equals": "kill_agent"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.tools.7.name",
+    "equals": "entity_create"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.tools.8.name",
+    "equals": "entity_update"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.tools.9.name",
+    "equals": "entity_delete"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.tools.10.name",
+    "equals": "add_watch"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.tools.11.name",
+    "equals": "remove_watch"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.tools.12.name",
+    "equals": "list_watches"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.tools.13",
     "none": true
    },
    {

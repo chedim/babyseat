@@ -5,7 +5,7 @@
 A pack is a text of getters and setters over entities. A getter is a cached value that recomputes when what it read changes. A
 setter runs when its property is written. Acting is writing. Every code block below is loaded and run by a test, so it is real.
 
-The help is a set of entities, one per topic: `entity_query` `kind:Help` lists them and `run_cliff {code: "Help:<topic>.text"}` reads one (`entity_read {spec: "Help:<topic>"}` says what it holds, without a value). `Help:start` is the first minutes (what to read on arrival, when to act and when to ask), `Help:c1f` (this page) is the language, `Help:packs` writing and loading a pack, `Help:banner` your banner, `Help:cliff` a block of the language run in one call (the `run_cliff` tool), `Help:semtext` a text read by its sentences, words and the things it mentions, `Help:sql` a second SQLite file read and written as entities, `Help:legacy` the previous store kept as a read-only source, `Help:ha` the house through Home Assistant (calls, the allow-list, the catalog), `Help:settings` the settings of the seat (what is shown, what is changed by one write), `Help:environment` the environment variables of the seat, `Help:page` the page the person talks through, `Help:edit` a change to a file by a hunk (apply, revert), `Help:peers` the programs and seats linked to this one (how they show up, how to read their nodes), `Help:brain` answering a person when a brain program has the chat (which change is a person, the one write that answers), `Help:chat-backends` which program answers a message and how its turn goes (the backend, the plan, the live text, the one finish), `Help:upgrade` what is new. The tools you hold are entity_query (find entities: `kind:<Class>`, `kind!:<Class>` and `name~:<eid prefix>`, joined with `&`; "Finding entities" below), entity_read (one entity, its getters included) and entity_write (write a property: the write is the effect); `run_cliff` (one call: a small block of the language that reads, filters, joins and may write; `Help:cliff`); everything else is an entity you make and write to.
+The help is a set of entities, one per topic: `entity_query` `kind:Help` lists them and `run_cliff {code: "Help:<topic>.text"}` reads one (`entity_read {spec: "Help:<topic>"}` says what it holds, without a value). `Help:start` is the first minutes (what to read on arrival, when to act and when to ask), `Help:c1f` (this page) is the language, `Help:packs` writing and loading a pack, `Help:banner` your banner, `Help:cliff` a block of the language run in one call (the `run_cliff` tool), `Help:semtext` a text read by its sentences, words and the things it mentions, `Help:sql` a second SQLite file read and written as entities, `Help:legacy` the previous store kept as a read-only source, `Help:ha` the house through Home Assistant (calls, the allow-list, the catalog), `Help:settings` the settings of the seat (what is shown, what is changed by one write), `Help:environment` the environment variables of the seat, `Help:page` the page the person talks through, `Help:edit` a change to a file by a hunk (apply, revert), `Help:peers` the programs and seats linked to this one (how they show up, how to read their nodes), `Help:brain` answering a person when a brain program has the chat (which change is a person, the one write that answers), `Help:chat-backends` which program answers a message and how its turn goes (the backend, the plan, the live text, the one finish), `Help:script` worked examples of an answer written as a script (a `run` block and a `read` block), `Help:upgrade` what is new. The tools you hold are entity_query (find entities: `kind:<Class>`, `kind!:<Class>` and `name~:<eid prefix>`, joined with `&`; "Finding entities" below), entity_read (one entity, its getters included) and entity_write (write a property: the write is the effect); `run_cliff` (one call: a small block of the language that reads, filters, joins and may write; `Help:cliff`); everything else is an entity you make and write to.
 
 ## Getters
 
@@ -201,7 +201,7 @@ unspeak dot norm distance unit vsum vmean near log fit clip ago epoch localtime 
 refused when the pack loads:
 
 ```c1f-error
--- error: not allowed
+-- error: is not an operator here
 Box.rest getter: this.a % 2
 ```
 
@@ -282,8 +282,8 @@ Shelf.add on-setter add-book:
 
 ## Effects are writes
 
-A driver is an entity class whose verb property is the effect; its receipt lands as `<verb>_result` on the same entity. A command is
-two writes: its `cmd` (an argument list, or a text that `sh -c` runs) first, then `run`:
+A driver is an entity class whose verb property is the effect; its receipt lands as `<verb>_result` on the same entity. A `Command` is a PORT to a program, not a record of one call: name it for its purpose (`Command:git`, `Command:backup`) and define it once, its `cmd` (an argument list, or a text that `sh -c` runs)
+being the fixed part. Each call is a `run` write on the same port, with a new `id` and its `args`, and its receipt comes back on that port. Give a Command to each purpose, not to each call:
 
 ```c1f
 IMPORT proc 1
@@ -324,6 +324,26 @@ ONE write starts a command: the `cmd` rides in the run value (it is kept on the 
 -- write Command:solo.run = {"id": "s1", "cmd": ["echo", "one", "write"]}
 -- receipt Command:solo.run_result.stdout = "one write\n"
 ```
+
+### Channels: a port that stays open
+
+A `Command` runs one program per `run`. A `Channel:<name>` starts a program ONCE and keeps it open, so what the program remembers (a shell's working directory and variables, an interpreter's state) lasts between calls. Use a Command for one call; use a Channel when later calls depend on earlier ones.
+Four writes, each receipt landing on the same entity as `<verb>_result`:
+
+- `open = {id, cmd?, cwd?}` starts the program (`cmd` is an argument list, or a text that `sh -c` runs; or set `Channel:<name>.cmd` first). Receipt `{id, status, rc, pid}`; it is refused when already open, with no `cmd`, or when the program does not start.
+- `send = {id, text, until?, quiet_ms?, timeout_s?}` writes `text` and a newline (`raw: true` for no newline). The receipt holds what the program said since the last receipt (`stdout`, `stderr`, `matched`, `ms`). It returns when the output contains `until`, or when the program is quiet for `quiet_ms` (400), or after `timeout_s` (30; the channel stays open). A slow answer needs `until` or a bigger `quiet_ms`. If the program exits, `status` is `exited`.
+- `read = {id, until?, quiet_ms?, timeout_s?}` collects what the program said on its own, without writing.
+- `close = {id}` ends the program; the channel can be opened again.
+
+```c1f-run
+-- write Channel:shell.open = {"id": "o1", "cmd": "sh"}
+-- write Channel:shell.send = {"id": "s1", "text": "cd /"}
+-- write Channel:shell.send = {"id": "s2", "text": "pwd"}
+-- receipt Channel:shell.send_result.stdout = "/\n"
+-- write Channel:shell.close = {"id": "c1"}
+```
+
+Channels end when the seat restarts: open them again. At most 8 are open at once.
 
 `File:<name>.write` and `Store:<name>.run` follow the same shape: write, then read the receipt back.
 
@@ -382,6 +402,8 @@ entity_query {q: "name~:Stop:"}                                    the ids that 
 entity_query {q: "kind:ChatMessage", k: 50, offset: 50}              the second page of 50 messages
 entity_query {q: "kind:Memory", count: true}                       how many notes you keep
 ```
+
+For a question over links, `q` may instead be a `match` pattern (Cypher-shaped, `Help:cliff`, "A pattern: `match`"): `entity_query {q: "match (a:Task)-[:after]->(b:Task) where b.state == 'open' return a.name, b.name as next order by a.name limit 10"}` answers its rows as JSON, one list. It runs as a `run_cliff` block does, so it lists the loaded entities and needs the same verified token.
 
 ## Where things live
 

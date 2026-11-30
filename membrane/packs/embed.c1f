@@ -17,8 +17,8 @@ RESIDENT Embed
 -- THE QUEUE is the entity `Embed:queue` (EmbedQueue): `state` (idle | working | paused | stuck), `reason` (why it is stuck, as text), `line` (the sentence the Settings row `import.embeddings` shows:
 -- done and total texts), `cur` (the text in work), `inflight` (the last request sent; `landed` is the last one whose receipt was taken), `cache`, `pass_n`, `hold`. A model reads it like any entity: a stuck queue is visible, never silent.
 -- ONE REQUEST AT A TIME, one text per request, at most 64 sentences (a request is `POST <seat_backend>/api/embed {model: <embed_model>, input: [<sentences>]}`, 120 s limit): one request in flight is
--- within the existing worker limit (`effect_workers`: the Fetch effect takes a slot of its own, no second limit is made here). A request is sent only while NO chat turn is running (a `ChatTurn` in
--- state `running`); a request in flight finishes, then the queue waits for the turn to end: it pauses between requests and resumes by itself, because `go` is a getter that reads the turns.
+-- within the existing worker limit (`effect_workers`: the Fetch effect takes a slot of its own, no second limit is made here). The BACKLOG is sent only while NO chat turn is running (a `ChatTurn` in
+-- state `running`); a fresh ask (a text the chat has just written) is sent at once; a request in flight finishes, then the backlog waits for the turn to end: it pauses between requests and resumes by itself, because `go` is a getter that reads the turns.
 -- A PASS is 256 sentences: the same-pass cache (`cache`, at most 64 [text, vector eid] pairs) lets a sentence said twice make no second request; it is emptied when the pass ends, and the next pass follows at once.
 -- WHEN IT FAILS (the model server is not running, the model is not installed, a timeout, a wrong answer): `fail` says why (the reason is in `reason`, `line` and `state`), the pending sentences stay pending, and
 -- the queue is held (`hold`) until the next change that is not its own: a chat event (a message, a turn starting or ending) or a new ask. Then, with no turn running, it tries again. No timer, no loop.
@@ -132,7 +132,10 @@ EmbedQueue.job getter:
   ELSE: {'eid': this.cur, 'upto': (${this.cur}['emb_n'] or 0) + len(this.todo), 'url': str(this.backend) + '/api/embed', 'model': this.model, 'n': len(this.todo), 'hit': [{'eid': x['eid'], 'start': x['start'], 'veid': x['veid'], 'src': [c[1] for c in this.cache if c[0] == x['text']][0]} for x in this.todo if x['text'] in this.ctexts], 'unc': [{'eid': x['eid'], 'start': x['start'], 'veid': x['veid'], 'text': x['text'], 'r': len([y for y in this.unc if y['o'] < x['o']])} for x in this.unc]}
 -- a request is in flight from the send until its receipt is taken: the queue never clears `inflight` (a property is written once in a cascade, and the receipt's cascade goes on to the next send); `landed` names the last request whose receipt was taken
 EmbedQueue.flying getter: this.inflight != None and ${this.inflight}['run'] == this.run and this.landed != ${this.inflight}['id']
-EmbedQueue.ready getter: not this.flying and not this.busy and this.backend != None and this.model != None and this.hold != this.sig
+-- A RUNNING TURN HOLDS THE BACKLOG, NOT A FRESH ASK (operator 2026-11-28): the text the chat has just written (an answer, a message) is one small request and goes at once, so the answer of the turn that ended is
+-- embedded before the next message is recalled; the crawl through the stored history waits for the turn (a turn of a local model shares the model server with it).
+EmbedQueue.fresh getter: this.cur != None and this.cur in this.asks
+EmbedQueue.ready getter: not this.flying and (not this.busy or this.fresh) and this.backend != None and this.model != None and this.hold != this.sig
 EmbedQueue.go getter: this.job if this.ready and this.job != None else None
 EmbedQueue.go on-setter embed-send:
   WHEN this.go != None:

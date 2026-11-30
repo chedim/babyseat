@@ -37,6 +37,15 @@ ChatMessage.queued on-setter chat-bell-posted:
 ChatTurn.state on-setter chat-bell-turn:
   ALWAYS:
     ('Doorbell:chat').at = clock
+-- THE BELL ALSO RINGS FOR WHAT THE PAGE SHOWS INSIDE A TURN (operator 2026-11-29: the chat stopped rendering updates until a reload): the turn's status `note` and a tool row appearing. Each is a plain write of a stored property,
+-- so it costs one bell write. (A first try rang from a setter on `ChatMessage.page_vals`, the list of everything the page renders: it made that eager getter recompute at EVERY tool-row write, and a long turn's `oai-next` loop
+-- ran out of its 100,000 steps on Memo, 2026-11-29: eight rounds, then a quiet empty answer.)
+ChatTurn.note on-setter chat-bell-note:
+  WHEN this.note != None:
+    ('Doorbell:chat').at = clock
+ChatTool.name on-setter chat-bell-tool:
+  WHEN this.name != None:
+    ('Doorbell:chat').at = clock
 
 Chat.title getter: 'main'
 -- the model of the seat's own pick (the launcher's `minds.seat_default`; NONE ('') unless the developer mode names `claude`): a session or a message with no pick of its own runs on it
@@ -58,7 +67,12 @@ ChatMessage.said getter: ${this.resp_eid}['text']
 -- `kept` the words (chat_turn.c1f); both none for any other turn
 ChatMessage.cut getter: ${this.resp_eid}['reason'] if ${this.resp_eid}['interrupted'] == True else None
 ChatMessage.kept_words getter: ${this.resp_eid + ':body'}['text'] if ${this.resp_eid}['interrupted'] == True else None
-ChatMessage.turn_view getter: {'state': this.tstate, 'started': ${this.turn_eid}['started'], 'ended': ${this.turn_eid}['ended'], 'usage': ${this.turn_eid}['usage'], 'cost': ${this.turn_eid}['cost'], 'calls': ${this.turn_eid}['calls'], 'duration': ${this.turn_eid}['duration']}
+ChatMessage.turn_view getter: {'state': this.tstate, 'started': ${this.turn_eid}['started'], 'ended': ${this.turn_eid}['ended'], 'usage': ${this.turn_eid}['usage'], 'cost': ${this.turn_eid}['cost'], 'calls': ${this.turn_eid}['calls'], 'duration': ${this.turn_eid}['duration'], 'note': ${this.turn_eid}['note'] or this.wait_note}
+-- why a QUEUED turn has not started (shown by the page as the turn's note): its recall is being read
+ChatMessage.wait_note getter:
+  WHEN this.tstate != 'queued': None
+  ELSE WHEN this.recall_wait == True: 'reading its memory for your message'
+  ELSE: None
 ChatMessage.view getter: {'id': this.mid, 'text': this.text, 'state': this.tstate or 'queued', 'response': this.said, 'tools': this.tools_run or [], 'turn': this.turn_view}
 -- what the event stream sends: the view, but while the turn runs `response` is the partial answer (chat_turn.c1f `partial_text`, null until a word is out)
 -- and `tools` the names of the tool blocks started so far; once the turn has finished they are the final ones
@@ -68,15 +82,31 @@ ChatMessage.stream_view getter: {'id': this.mid, 'text': this.text, 'state': thi
 -- the answer). Separate from the route: another adapter lists the same view.
 -- the tools in the order they were called: `tool_ids` (written when the turn finishes, chat_turn.c1f) names them; a message from before that has none, and its tools
 -- are the stored `...:turn:tool:*` rows in the order they were written (`updated`, then the id). Each tool is READ by its eid, so an unloaded one loads.
+-- (an ordinary getter, NOT lazy: its sql is asked once per message and the answer kept; a lazy one is evaluated at every read, a sql answer is taken by the first read, and the next asks again: a storm)
 ChatMessage.tool_keys getter:
   WHEN this.tool_ids != None: [this.turn_eid + ':tool:' + i for i in words(this.tool_ids)]
   ELSE WHEN this.tstate in ['done', 'error']: [${r}['k'] for r in (sql('SELECT k FROM c_field WHERE k LIKE ? ORDER BY updated, k', this.turn_eid + ':tool:%') or [])]
   ELSE: []
 -- `id` is the call's own entity key (distinct per call), so a page keys its rows by it: two identical calls are two lines
-ChatMessage.tool_rows getter: [{'id': k, 'name': replace(str(${k}['name']), 'mcp__membrane__', ''), 'input': ${k}['input'], 'result': ${k}['result']} for k in this.tool_keys]
-ChatMessage.history_view getter: {'id': this.mid, 'text': this.text, 'state': this.tstate or 'queued', 'response': this.said, 'tools': this.tools_run or [], 'turn': this.turn_view, 'tool_calls': this.tool_rows, 'interrupted': this.cut, 'kept': this.kept_words}
+ChatMessage.tool_rows lazy getter: [{'id': k, 'name': replace(str(${k}['name']), 'mcp__membrane__', ''), 'input': ${k}['input'], 'result': ${k}['result']} for k in this.tool_keys]
+ChatMessage.history_view lazy getter: {'id': this.mid, 'text': this.text, 'state': this.tstate or 'queued', 'response': this.said, 'tools': this.tools_run or [], 'turn': this.turn_view, 'tool_calls': this.tool_rows, 'interrupted': this.cut, 'kept': this.kept_words}
 -- THE PAGE'S VIEW: history_view with each tool as {id, name, input} only (the page shows no result; a result can be megabytes). The route sends this one; `history_view` keeps the whole result for other adapters.
-ChatMessage.page_view getter: {'id': this.mid, 'text': this.text, 'state': this.tstate or 'queued', 'response': this.said, 'tools': this.tools_run or [], 'turn': this.turn_view, 'sent_by': this.sent_by, 'interrupted': this.cut, 'kept': this.kept_words, 'tool_calls': [{'id': t['id'], 'name': t['name'], 'input': t['input']} for t in this.tool_rows]}
+ChatMessage.page_view lazy getter: {'id': this.mid, 'text': this.text, 'state': this.tstate or 'queued', 'response': this.said, 'tools': this.tools_run or [], 'turn': this.turn_view, 'sent_by': this.sent_by, 'agent': this.agent, 'interrupted': this.cut, 'kept': this.kept_words, 'tool_calls': [{'id': t['id'], 'name': t['name'], 'input': t['input']} for t in this.tool_rows]}
+-- THE HISTORY ROUTE READS THE TOOL ROWS OF ITS WHOLE PAGE WITH ONE SQL, never through the ChatTool entities: reading an entity loads it, results and all (Memo 2026-11-27: a history load loaded about a thousand of
+-- them, 12 s). One sql for the request (a sql answer is per ASKER, a getter instance, and a request is new each time, so it never reads a stale answer): the rows of every message of the page by a key range each
+-- (`json_each` of the page's message ids, joined to `c_field` on the key range `<id>:turn:tool:`), in the order the tools were written; a message that has `tool_ids` is put in CALL order. None while the sql is pending.
+-- The page's values of a message (`page_vals`, an ordinary getter: `cut` and `kept_words` come from what the turn left when it ended, which a later read no longer finds) are the page_view without its tool rows, in the order the route names them.
+ChatMessage.page_vals getter: [this.mid, this.text, this.tstate or 'queued', this.said, this.tools_run or [], this.turn_view, this.sent_by, this.cut, this.kept_words, this.eid, this.tool_ids, (this.page_view if this.brain_has else None), this.agent]
+Request.hs_vals getter: [${r['eid']}['page_vals'] for r in this.hs_page] if this.hs_page != None else None
+Request.hs_tools getter:
+  WHEN not this.hs_on or this.hs_bad or this.hs_vals == None: None
+  ELSE: sql('SELECT f.k AS k, json_extract(f.body, \'$.props.name\') AS name, json_extract(f.body, \'$.props.input\') AS input, json_type(f.body, \'$.props.input\') AS it, json_extract(f.body, \'$.props.result\') AS result, json_type(f.body, \'$.props.result\') AS rt, json_extract(f.body, \'$.props.lines\') AS lines, json_extract(j.value, \'$.e\') AS msg FROM json_each(?) j JOIN c_field f ON f.k >= json_extract(j.value, \'$.e\') || \':turn:tool:\' AND f.k < json_extract(j.value, \'$.e\') || \':turn:tool;\' ORDER BY json_extract(j.value, \'$.e\'), instr(\' \' || json_extract(j.value, \'$.i\') || \' \', \' \' || substr(f.k, length(json_extract(j.value, \'$.e\')) + 12) || \' \'), f.updated, f.k', str([{'e': v[9], 'i': str(v[10] or '')} for v in this.hs_vals]))
+-- A RUNNING turn's rows carry their `result` and `lines` (each {i, st: running|done|error, text}: the page colours them) too (a script turn writes what it is waiting for there while it works, packs/script: the page shows the state of the turn as it is); a finished turn's list stays lean (its result is read from the message).
+-- the rows grouped by message in ONE builtin step (a scan of every row per message, or per tool id, is past the eval budget for a turn of hundreds of calls: the page got `"messages": null`); the sql already put each message's rows in call order
+Request.hs_groups getter: group_by(this.hs_tools, 'msg') if this.hs_tools != None else None
+Request.hs_msgs getter:
+  WHEN this.hs_groups == None or this.hs_vals == None: None
+  ELSE: [(v[11] if v[11] != None else {'id': v[0], 'text': v[1], 'state': v[2], 'response': v[3], 'tools': v[4], 'turn': v[5], 'sent_by': v[6], 'agent': v[12], 'interrupted': v[7], 'kept': v[8], 'tool_calls': ([{'id': ${u}['k'], 'name': replace(str(${u}['name']), 'mcp__membrane__', ''), 'input': (None if ${u}['input'] == None else (${u}['input'] if ${u}['it'] == 'text' else json(${u}['input']))), 'result': (None if ${u}['result'] == None else (${u}['result'] if ${u}['rt'] == 'text' else json(${u}['result']))), 'lines': (None if ${u}['lines'] == None else json(${u}['lines']))} for u in (([g['rows'] for g in this.hs_groups if g['key'] == v[9]] or [[]])[0])] if v[2] == 'running' else [{'id': ${u}['k'], 'name': replace(str(${u}['name']), 'mcp__membrane__', ''), 'input': (None if ${u}['input'] == None else (${u}['input'] if ${u}['it'] == 'text' else json(${u}['input'])))} for u in (([g['rows'] for g in this.hs_groups if g['key'] == v[9]] or [[]])[0])])}) for v in this.hs_vals]
 ChatResponse.kind getter: 'response'
 -- a response's summary is its whole text (nearer class than the root `Entity.summary`, packs/entity.c1f): the banner's error line shows it.
 ChatResponse.summary getter: str(this.text or '')
@@ -114,6 +144,11 @@ Request.cm_at on-setter chat-message:
     id = words(replace(str(this.cm_at * 1000), '.', ' '))[0] + '-' + tail('00000000' + replace(this.eid, 'Request:', ''), 8)
     membrane::Chat:main = Chat(name: 'main')
     membrane::Chat:main:message[id] = ChatMessage(text: this.cm_text, at: this.cm_at)
+    -- the messages are a two-way list: this one points back at the chat's last (`prev`), that one forward at this (`next`), and the chat's `last` is this one
+    FOR p IN [x for x in [${'membrane::Chat:main'}['last']] if x != None]:
+      membrane::Chat:main:message[id].prev = p
+      (p).next = 'membrane::Chat:main:message:' + id
+    membrane::Chat:main.last = 'membrane::Chat:main:message:' + id
     membrane::Chat:main:message[id]:body = SemText(text: this.cm_text)
     membrane::Chat:main:message[id]:body.mention = True
     membrane::Chat:main:message[id]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + id, queued_at: this.cm_at)
@@ -204,7 +239,8 @@ Request.hs_get getter:
   WHEN this.hs_bad: {'status': 400, 'body': {'error': 'sid and before must not contain a colon'}}
   ELSE WHEN this.hs_rows == None or this.hs_cut == None: None
   ELSE WHEN this.hs_before != None and len(this.hs_cut) == 0: {'status': 404, 'body': {'error': 'no such message'}}
-  ELSE: {'status': 200, 'body': {'messages': [${r['eid']}['page_view'] for r in this.hs_page], 'more': this.hs_more, 'next': this.hs_page[0]['id'] if this.hs_more else None, 'import': ${'membrane::Legacy:cutover'}['line']}}
+  ELSE WHEN this.hs_msgs == None: None   -- the page's tool rows are one sql that answers a round later: the page waits for it (none = not ready)
+  ELSE: {'status': 200, 'body': {'messages': this.hs_msgs, 'more': this.hs_more, 'next': this.hs_page[0]['id'] if this.hs_more else None, 'import': ${'membrane::Legacy:cutover'}['line']}}
 
 Request.r_session getter:
   WHEN this.route == '/membrane/chat/message': this.cm_post

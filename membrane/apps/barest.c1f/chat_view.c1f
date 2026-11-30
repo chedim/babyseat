@@ -57,6 +57,10 @@ View.open on-setter chat-draw:
     ('DomNode:chat:list').parent = 'DomNode:chat:log'
     ('DomNode:chat:list').tag = 'ol'
     ('DomNode:chat:list').class = 'rows'
+    ('DomNode:chat:dock').parent = 'DomNode:chat:root'
+    ('DomNode:chat:dock').tag = 'div'
+    ('DomNode:chat:dock').class = 'dock'
+    ('DomNode:chat:dock').role = 'status'
     ('DomNode:chat:import').parent = 'DomNode:chat:root'
     ('DomNode:chat:import').tag = 'div'
     ('DomNode:chat:import').class = 'importnote'
@@ -122,10 +126,12 @@ ChatRow.who getter:
 -- a turn that ended in an error after the model had said something (packs/chat.c1f `page_view`: `interrupted` = the error's reason, `kept` = the words): the words are the answer shown,
 -- and a small muted mark under them says it was interrupted and why, so an incomplete message is never read as a complete one
 ChatRow.cut getter: ${this.raw}['interrupted'] if ${this.raw}['kept'] else None
+-- what the turn says it is doing (packs/chat_oai.c1f `turn.note`), or why a queued one waits
+ChatRow.note getter: str(${${this.raw}['turn']}['note'] or '')
 ChatRow.ans_text getter:
   WHEN this.cut != None: str(${this.raw}['kept'])
   ELSE WHEN ${this.raw}['response']: str(${this.raw}['response'])
-  ELSE WHEN not this.done: 'Waiting for a turn…' if this.state == 'queued' else 'Working on it…'
+  ELSE WHEN not this.done: ('Waiting for a turn…' if this.state == 'queued' else 'Working on it…') + ((' ' + this.note) if this.note != '' else '')
   ELSE: ''
 -- the finished tools (a page row carries `tool_calls`, [] while the turn runs: as the legacy chat, that wins) else the names
 ChatRow.tool_list getter: ${this.raw}['tool_calls'] if ${this.raw}['tool_calls'] != None else [{'name': x} for x in (${this.raw}['tools'] or [])]
@@ -133,14 +139,14 @@ ChatRow.tool_list getter: ${this.raw}['tool_calls'] if ${this.raw}['tool_calls']
 -- A tool is keyed by its call id (the history route's `id`; a name-only list has none, so its key is the name and its whole input). `res` is the tool's result when the row carries one (a brain turn's running rows do), else ''.
 ChatRow.tool_rows getter:
   tc = ${'View:chat'}['tool_chars'] or 0
-  [{'k': str(${x}['id'] or ((${x}['name'] or ${x}['eid'] or '') + '|' + (str(${x}['input']) if ${x}['input'] != None else ''))), 'name': str(${x}['name'] or ${x}['eid'] or ''), 'in': ((' ' + (head(str(${x}['input']), tc - 1) + '…' if tc > 0 and len(str(${x}['input'])) > tc else str(${x}['input']))) if ${x}['input'] != None else ''), 'res': str(${x}['result']) if ${x}['result'] != None else ''} for x in this.tool_list]
+  [{'k': str(${x}['id'] or ((${x}['name'] or ${x}['eid'] or '') + '|' + (str(${x}['input']) if ${x}['input'] != None else ''))), 'name': str(${x}['name'] or ${x}['eid'] or ''), 'in': ((' ' + (head(str(${x}['input']), tc - 1) + '…' if tc > 0 and len(str(${x}['input'])) > tc else str(${x}['input']))) if ${x}['input'] != None else ''), 'res': str(${x}['result']) if ${x}['result'] != None else '', 'lines': ${x}['lines'] or [], 'depth': len(str(${x}['name'] or '')) - len(replace(str(${x}['name'] or ''), '/', ''))} for x in this.tool_list]
 -- what the answer bubble holds: the answer is MARKDOWN (markdown.c1f draws it into `ans:md`); the pending line is plain text (`ans:ph`) and is there only while there is no answer
 ChatRow.ans_src getter: str(${this.raw}['kept']) if this.cut != None else str(${this.raw}['response'] or '')
 ChatRow.ph getter: '' if this.ans_src != '' else this.ans_text
 -- a turn the person stopped (the seat ends it with this line, packs/chat_turn.c1f) is a neutral note, not an error
 ChatRow.stopped getter: tail(this.ans_src, 23) == '(stopped from the page)'
 ChatRow.ans_class getter: ('bubble seat stopped' if this.stopped else ('bubble note' if this.state == 'error' else 'bubble seat')) if ${this.raw}['response'] else 'bubble seat pending'
-ChatRow.view getter: {'id': this.rid, 'text': str(${this.raw}['text'] or ''), 'state': this.state, 'who': this.who, 'ans_text': this.ans_text, 'ans_src': this.ans_src, 'ph': this.ph, 'ans_class': this.ans_class, 'ans_hidden': this.ans_text == '', 'by': 'sent by the seat' if ${this.raw}['sent_by'] == 'seat' else '', 'cut': ('interrupted: ' + str(this.cut)) if this.cut != None else '', 'tools_n': len(this.tool_list), 'tools': this.tool_rows, 'running': this.state == 'running', 'live': str(${this.raw}['live'] or '')} if this.raw != None else None
+ChatRow.view getter: {'id': this.rid, 'text': str(${this.raw}['text'] or ''), 'state': this.state, 'who': this.who, 'ans_text': this.ans_text, 'ans_src': this.ans_src, 'ph': this.ph, 'ans_class': this.ans_class, 'ans_hidden': this.ans_text == '', 'by': ('sent by the seat' if ${this.raw}['sent_by'] == 'seat' else (('agent: ' + str(${this.raw}['agent'])) if ${this.raw}['sent_by'] == 'agent' else '')), 'mine': str(${this.raw}['text'] or '') != '', 'agent': ${this.raw}['sent_by'] == 'agent', 'fold_sum': (('agent: ' + str(${this.raw}['agent'])) + ' — ' + (this.ph if this.state in ['running', 'queued'] else str(this.who))) if ${this.raw}['sent_by'] == 'agent' else '', 'cut': ('interrupted: ' + str(this.cut)) if this.cut != None else '', 'tools_n': len(this.tool_list), 'tools': this.tool_rows, 'running': this.state == 'running', 'live': str(${this.raw}['live'] or '')} if this.raw != None else None
 
 ChatRow.view on-setter chat-draw-row:
   WHEN this.view != None:
@@ -152,6 +158,8 @@ ChatRow.view on-setter chat-draw-row:
     (base + ':me').parent = base
     (base + ':me').tag = 'div'
     (base + ':me').class = 'bubble me'
+    -- an agent's message (packs/agent.c1f) has no person's words: no person bubble
+    (base + ':me').hidden = not ${this.view}['mine']
     (base + ':me:md').parent = base + ':me'
     (base + ':me:md').tag = 'div'
     (base + ':me:md').class = 'md'
@@ -161,13 +169,90 @@ ChatRow.view on-setter chat-draw-row:
     (base + ':by').parent = base
     (base + ':by').tag = 'div'
     (base + ':by').class = 'who'
-    (base + ':by').hidden = ${this.view}['by'] == ''
+    (base + ':by').hidden = ${this.view}['by'] == '' or ${this.view}['agent']
     (base + ':by').text = ${this.view}['by']
-    (base + ':who').parent = base
+    -- AN AGENT'S MESSAGE FOLDS LIKE A TOOL CALL (operator 2026-11-29): a closed `details` whose summary is the title and the state or what it is doing; the call tree and the report are its children, so the person opens
+    -- it to read them. An ordinary message has the fold hidden and its parts under the row, as before.
+    (base + ':fold').parent = base
+    (base + ':fold').tag = 'details'
+    (base + ':fold').class = 'agentfold'
+    (base + ':fold').hidden = not ${this.view}['agent']
+    (base + ':fold:sum').parent = base + ':fold'
+    (base + ':fold:sum').tag = 'summary'
+    (base + ':fold:sum').text = ${this.view}['fold_sum']
+    -- THE ORDER IS THE ORDER OF THE TURN (operator 2026-11-29: the answer sat above its tools and read in reverse): the shell has no ordered children, so a node is placed where it is made: the person's words, then the
+    -- thinking and the tools (running, then folded), then the interrupted mark, the answer's caption and the answer bubble LAST.
+    -- WHILE THE TURN RUNS (operator 2026-11-19): what the model is writing now (`live`, a brain turn: the seat reads the brain's `Loop:main.live`) and the tools so far, ALWAYS VISIBLE under the pending line (a `details`
+    -- cannot be opened by a pack: `open` is not in the DOM allow-list); each tool with its whole input and, once it has one, its result. A finished turn folds them (below).
+    (base + ':think').parent = (base + ':fold') if ${this.view}['agent'] else base
+    (base + ':think').tag = 'div'
+    (base + ':think').class = 'who think'
+    (base + ':think').hidden = not (${this.view}['running'] and ${this.view}['live'] != '')
+    (base + ':think').text = ${this.view}['live']
+    (base + ':live').parent = (base + ':fold') if ${this.view}['agent'] else base
+    (base + ':live').tag = 'ul'
+    (base + ':live').class = 'tools-run'
+    (base + ':live').hidden = not (${this.view}['running'] and ${this.view}['tools_n'] > 0)
+    FOR tl IN ${this.view}['tools']:
+      (base + ':live:t:' + ${tl}['k']).parent = base + ':live'
+      (base + ':live:t:' + ${tl}['k']).tag = 'li'
+      (base + ':live:t:' + ${tl}['k']).class = 'tool' + (' tdone' if len([x for x in ${tl}['lines'] if ${x}['st'] == 'running']) == 0 and ${tl}['res'] != '' else '')
+      (base + ':live:t:' + ${tl}['k'] + ':name').parent = base + ':live:t:' + ${tl}['k']
+      (base + ':live:t:' + ${tl}['k'] + ':name').tag = 'code'
+      (base + ':live:t:' + ${tl}['k'] + ':name').class = 'tname'
+      (base + ':live:t:' + ${tl}['k'] + ':name').text = ${tl}['name']
+      (base + ':live:t:' + ${tl}['k'] + ':in').parent = base + ':live:t:' + ${tl}['k']
+      (base + ':live:t:' + ${tl}['k'] + ':in').tag = 'span'
+      (base + ':live:t:' + ${tl}['k'] + ':in').class = 'tin'
+      (base + ':live:t:' + ${tl}['k'] + ':in').text = ${tl}['in']
+      (base + ':live:t:' + ${tl}['k'] + ':res').parent = base + ':live:t:' + ${tl}['k']
+      (base + ':live:t:' + ${tl}['k'] + ':res').tag = 'div'
+      (base + ':live:t:' + ${tl}['k'] + ':res').class = 'tres'
+      (base + ':live:t:' + ${tl}['k'] + ':res').hidden = ${tl}['res'] == '' or len(${tl}['lines']) > 0 or (${tl}['res'] != '' and len([x for x in ${tl}['lines'] if ${x}['st'] == 'running']) == 0)
+      (base + ':live:t:' + ${tl}['k'] + ':res').text = ${tl}['res']
+      -- the state lines of a running script, one each: white = running, gray = done, red = an error or a refused script (`st` of each line, packs/script)
+      FOR ln IN ${tl}['lines']:
+        (base + ':live:t:' + ${tl}['k'] + ':l:' + str(${ln}['i'])).parent = base + ':live:t:' + ${tl}['k']
+        (base + ':live:t:' + ${tl}['k'] + ':l:' + str(${ln}['i'])).tag = 'div'
+        (base + ':live:t:' + ${tl}['k'] + ':l:' + str(${ln}['i'])).class = 'tline ' + str(${ln}['st'])
+        (base + ':live:t:' + ${tl}['k'] + ':l:' + str(${ln}['i'])).text = ${ln}['text']
+    (base + ':tools').parent = (base + ':fold') if ${this.view}['agent'] else base
+    (base + ':tools').tag = 'details'
+    (base + ':tools').class = 'tools-run'
+    (base + ':tools').hidden = ${this.view}['tools_n'] == 0 or ${this.view}['running']
+    (base + ':tools:sum').parent = base + ':tools'
+    (base + ':tools:sum').tag = 'summary'
+    (base + ':tools:sum').text = str(${this.view}['tools_n']) + (' tool call' if ${this.view}['tools_n'] == 1 else ' tool calls')
+    (base + ':tools:list').parent = base + ':tools'
+    (base + ':tools:list').tag = 'ul'
+    FOR tl IN ${this.view}['tools']:
+      (base + ':tools:t:' + ${tl}['k']).parent = base + ':tools:list'
+      (base + ':tools:t:' + ${tl}['k']).tag = 'li'
+      (base + ':tools:t:' + ${tl}['k']).class = 'tool d' + str(${tl}['depth'])
+      (base + ':tools:t:' + ${tl}['k'] + ':name').parent = base + ':tools:t:' + ${tl}['k']
+      (base + ':tools:t:' + ${tl}['k'] + ':name').tag = 'code'
+      (base + ':tools:t:' + ${tl}['k'] + ':name').class = 'tname'
+      (base + ':tools:t:' + ${tl}['k'] + ':name').text = ${tl}['name']
+      (base + ':tools:t:' + ${tl}['k'] + ':in').parent = base + ':tools:t:' + ${tl}['k']
+      (base + ':tools:t:' + ${tl}['k'] + ':in').tag = 'span'
+      (base + ':tools:t:' + ${tl}['k'] + ':in').class = 'tin'
+      (base + ':tools:t:' + ${tl}['k'] + ':in').text = ${tl}['in']
+      (base + ':tools:t:' + ${tl}['k'] + ':res').parent = base + ':tools:t:' + ${tl}['k']
+      (base + ':tools:t:' + ${tl}['k'] + ':res').tag = 'pre'
+      (base + ':tools:t:' + ${tl}['k'] + ':res').class = 'tcode'
+      (base + ':tools:t:' + ${tl}['k'] + ':res').hidden = ${tl}['res'] == ''
+      (base + ':tools:t:' + ${tl}['k'] + ':res').text = ${tl}['res']
+    -- the interrupted mark, in the same muted line as `who` (hidden unless the turn was interrupted)
+    (base + ':cut').parent = (base + ':fold') if ${this.view}['agent'] else base
+    (base + ':cut').tag = 'div'
+    (base + ':cut').class = 'who'
+    (base + ':cut').hidden = ${this.view}['cut'] == ''
+    (base + ':cut').text = ${this.view}['cut']
+    (base + ':who').parent = (base + ':fold') if ${this.view}['agent'] else base
     (base + ':who').tag = 'div'
     (base + ':who').class = 'who'
     (base + ':who').text = ${this.view}['who']
-    (base + ':ans').parent = base
+    (base + ':ans').parent = (base + ':fold') if ${this.view}['agent'] else base
     (base + ':ans').tag = 'div'
     (base + ':ans').class = ${this.view}['ans_class']
     (base + ':ans').hidden = ${this.view}['ans_hidden']
@@ -181,59 +266,15 @@ ChatRow.view on-setter chat-draw-row:
     (base + ':ans:md').class = 'md'
     ('Md:' + ${this.view}['id'] + ':ans').into = base + ':ans:md'
     ('Md:' + ${this.view}['id'] + ':ans').src = ${this.view}['ans_src']
-    -- WHILE THE TURN RUNS (operator 2026-11-19): what the model is writing now (`live`, a brain turn: the seat reads the brain's `Loop:main.live`) and the tools so far, ALWAYS VISIBLE under the pending line (a `details`
-    -- cannot be opened by a pack: `open` is not in the DOM allow-list); each tool with its whole input and, once it has one, its result. A finished turn folds them (below).
-    (base + ':think').parent = base
-    (base + ':think').tag = 'div'
-    (base + ':think').class = 'who think'
-    (base + ':think').hidden = not (${this.view}['running'] and ${this.view}['live'] != '')
-    (base + ':think').text = ${this.view}['live']
-    (base + ':live').parent = base
-    (base + ':live').tag = 'ul'
-    (base + ':live').class = 'tools-run'
-    (base + ':live').hidden = not (${this.view}['running'] and ${this.view}['tools_n'] > 0)
-    FOR tl IN ${this.view}['tools']:
-      (base + ':live:t:' + ${tl}['k']).parent = base + ':live'
-      (base + ':live:t:' + ${tl}['k']).tag = 'li'
-      (base + ':live:t:' + ${tl}['k'] + ':name').parent = base + ':live:t:' + ${tl}['k']
-      (base + ':live:t:' + ${tl}['k'] + ':name').tag = 'code'
-      (base + ':live:t:' + ${tl}['k'] + ':name').class = 'tname'
-      (base + ':live:t:' + ${tl}['k'] + ':name').text = ${tl}['name']
-      (base + ':live:t:' + ${tl}['k'] + ':in').parent = base + ':live:t:' + ${tl}['k']
-      (base + ':live:t:' + ${tl}['k'] + ':in').tag = 'span'
-      (base + ':live:t:' + ${tl}['k'] + ':in').class = 'tin'
-      (base + ':live:t:' + ${tl}['k'] + ':in').text = ${tl}['in']
-      (base + ':live:t:' + ${tl}['k'] + ':res').parent = base + ':live:t:' + ${tl}['k']
-      (base + ':live:t:' + ${tl}['k'] + ':res').tag = 'div'
-      (base + ':live:t:' + ${tl}['k'] + ':res').class = 'tres'
-      (base + ':live:t:' + ${tl}['k'] + ':res').hidden = ${tl}['res'] == ''
-      (base + ':live:t:' + ${tl}['k'] + ':res').text = ${tl}['res']
-    -- the interrupted mark, in the same muted line as `who` (hidden unless the turn was interrupted)
-    (base + ':cut').parent = base
-    (base + ':cut').tag = 'div'
-    (base + ':cut').class = 'who'
-    (base + ':cut').hidden = ${this.view}['cut'] == ''
-    (base + ':cut').text = ${this.view}['cut']
-    (base + ':tools').parent = base
-    (base + ':tools').tag = 'details'
-    (base + ':tools').class = 'tools-run'
-    (base + ':tools').hidden = ${this.view}['tools_n'] == 0 or ${this.view}['running']
-    (base + ':tools:sum').parent = base + ':tools'
-    (base + ':tools:sum').tag = 'summary'
-    (base + ':tools:sum').text = str(${this.view}['tools_n']) + (' tool call' if ${this.view}['tools_n'] == 1 else ' tool calls')
-    (base + ':tools:list').parent = base + ':tools'
-    (base + ':tools:list').tag = 'ul'
-    FOR tl IN ${this.view}['tools']:
-      (base + ':tools:t:' + ${tl}['k']).parent = base + ':tools:list'
-      (base + ':tools:t:' + ${tl}['k']).tag = 'li'
-      (base + ':tools:t:' + ${tl}['k'] + ':name').parent = base + ':tools:t:' + ${tl}['k']
-      (base + ':tools:t:' + ${tl}['k'] + ':name').tag = 'code'
-      (base + ':tools:t:' + ${tl}['k'] + ':name').class = 'tname'
-      (base + ':tools:t:' + ${tl}['k'] + ':name').text = ${tl}['name']
-      (base + ':tools:t:' + ${tl}['k'] + ':in').parent = base + ':tools:t:' + ${tl}['k']
-      (base + ':tools:t:' + ${tl}['k'] + ':in').tag = 'span'
-      (base + ':tools:t:' + ${tl}['k'] + ':in').class = 'tin'
-      (base + ':tools:t:' + ${tl}['k'] + ':in').text = ${tl}['in']
+
+-- A RUNNING AGENT IS DOCKED (operator 2026-11-30): under the log, outside what scrolls, one line for each agent that is working, the same line as its fold's summary; it is hidden once the agent is done
+ChatRow.view on-setter chat-dock-agent:
+  WHEN this.view != None and ${this.view}['agent']:
+    (('DomNode:chat:dock:' + ${this.view}['id'])).parent = 'DomNode:chat:dock'
+    (('DomNode:chat:dock:' + ${this.view}['id'])).tag = 'div'
+    (('DomNode:chat:dock:' + ${this.view}['id'])).class = 'dockrow'
+    (('DomNode:chat:dock:' + ${this.view}['id'])).hidden = not (${this.view}['state'] in ['running', 'queued'])
+    (('DomNode:chat:dock:' + ${this.view}['id'])).text = ${this.view}['fold_sum']
 
 -- the log is kept at the bottom: after a row is drawn, unless the person scrolled up (`near` false; no scroll seen yet counts as near). The shell scrolls
 -- after the round's other writes, so the new row is already in the log.

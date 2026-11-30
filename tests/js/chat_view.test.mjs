@@ -80,6 +80,94 @@ scenario('a message the seat sent and an interrupted answer are marked, and an o
   assert.equal(row(w, '2000-1', ':cut').hidden, true);
 });
 
+// 1c. an agent's message (run_agent, packs/agent.c1f): no person's words, so no person bubble; its short description is the title, in the same muted line as the seat's mark
+scenario('an agent message shows its title and no person bubble while it works, then its answer', () => {
+  const w = world(); w.open();
+  const run = { id: '3000-1', text: '', state: 'running', response: null, turn: { state: 'running', started: 5, ended: null }, tools: [], tool_calls: [{ id: 'k1', name: 'script', input: {}, result: 'waiting for the model (call c0)', lines: [] }], sent_by: 'agent', agent: 'find the answer' };
+  w.reply('history', 200, page([run, MSGS[0]]));
+  assert.equal(row(w, '3000-1', ':by').text, 'agent: find the answer'); assert.equal(row(w, '3000-1', ':by').hidden, true, 'the title is the fold summary now');
+  assert.ok(w.text('DomNode:chat:row:3000-1:fold:sum').startsWith('agent: find the answer'), 'the summary names the agent: ' + w.text('DomNode:chat:row:3000-1:fold:sum'));
+  assert.equal(row(w, '3000-1', ':me').hidden, true, 'no person words: no person bubble');
+  assert.equal(row(w, '1000-1', ':me').hidden, false, 'an ordinary row keeps its person bubble');
+  assert.equal(row(w, '1000-1', ':by').hidden, true);
+});
+
+// 1c2. a finished tool of a running turn folds to one line as it finishes; a tool still working stays open
+scenario('a finished tool of a running turn is folded, a working one is not', () => {
+  const w = world(); w.open();
+  const run = { id: '3100-1', text: 'go', state: 'running', response: null, turn: { state: 'running', started: 5, ended: null }, tools: ['a', 'b'], tool_calls: [
+    { id: 'k1', name: 'entity_query', input: { q: 'kind:Pack' }, result: 'Pack:a (Pack)', lines: [] },
+    { id: 'k2', name: 'run_cliff', input: { code: '1' }, result: '', lines: [] }] };
+  w.reply('history', 200, page([run]));
+  const k1 = row(w, '3100-1', ':live:t:k1'), k2 = row(w, '3100-1', ':live:t:k2');
+  assert.ok(String(k1.class).includes('tdone'), 'the finished tool is folded: ' + k1.class);
+  assert.equal(row(w, '3100-1', ':live:t:k1:res').hidden, true, 'its result is hidden');
+  assert.ok(!String(k2.class).includes('tdone'), 'the working tool stays open: ' + k2.class);
+});
+
+// 1c3. WITHIN A TURN THE WORK COMES BEFORE THE ANSWER (operator 2026-11-29: the answer sat above its tools and read in reverse): the person's words, then the thinking and the tools, then the
+// answer's caption and the answer bubble LAST. (The shell has no ordered children: a node is placed in the order it is made, so the order of the `parent` writes is the order on the page.)
+scenario('in a turn the tools and the thinking come above the answer', () => {
+  const w = world(); w.open();
+  const t = { id: '3200-1', text: 'go', state: 'done', response: 'the answer', turn: { state: 'done', started: 5, ended: 9 }, tools: ['a'], tool_calls: [{ id: 'k1', name: 'run_cliff', input: { code: '1' }, result: 'ok', lines: [] }] };
+  w.reply('history', 200, page([t]));
+  const kids = w.log.filter((e) => e.prop === 'parent' && e.new === 'DomNode:chat:row:3200-1').map((e) => e.eid.split(':').pop());
+  const at = (n) => kids.indexOf(n);
+  assert.ok(at('me') >= 0 && at('ans') >= 0 && at('tools') >= 0 && at('live') >= 0 && at('think') >= 0 && at('who') >= 0, 'the parts exist: ' + kids);
+  assert.equal(at('me'), 0, 'the person\'s words first: ' + kids);
+  for (const part of ['think', 'live', 'tools', 'who']) assert.ok(at(part) < at('ans'), part + ' is above the answer: ' + kids);
+  assert.equal(at('ans'), kids.length - 1, 'the answer bubble is last: ' + kids);
+});
+
+// 1c5. RUNNING AGENTS ARE DOCKED (operator 2026-11-30: "stick running agents to the bottom of the chat so that they are always visible"): under the log, outside what scrolls, a line for each agent that is working (its
+// summary: the title and what it is doing), hidden once it is done; a message that is not an agent's has no line.
+scenario('a running agent has a line in the dock under the log, a finished one and an ordinary message do not show one', () => {
+  const w = world(); w.open();
+  const done = { id: '3400-1', text: '', state: 'done', response: 'the report', turn: { state: 'done', started: 5, ended: 12 }, tools: [], tool_calls: [], sent_by: 'agent', agent: 'find the vault' };
+  const run = { id: '3401-2', text: '', state: 'running', response: null, turn: { state: 'running', started: 20, ended: null, note: 'round 2: asking the model' }, tools: [], tool_calls: [], sent_by: 'agent', agent: 'read the banners' };
+  const plain = { id: '3402-3', text: 'hi', state: 'done', response: 'hello', turn: { state: 'done', started: 1, ended: 2 }, tools: [], tool_calls: [] };
+  w.reply('history', 200, page([done, run, plain]));
+  const dock = w.get('DomNode:chat:dock');
+  assert.equal(dock.parent, 'DomNode:chat:root', 'the dock is under the log, not inside what scrolls'); assert.equal(dock.class, 'dock');
+  const chip = w.get('DomNode:chat:dock:3401-2');
+  assert.equal(chip.parent, 'DomNode:chat:dock'); assert.equal(chip.hidden, false, 'a running agent is shown');
+  assert.ok(String(w.text('DomNode:chat:dock:3401-2')).includes('read the banners') && String(w.text('DomNode:chat:dock:3401-2')).includes('round 2'), 'its line says which agent and what it is doing: ' + w.text('DomNode:chat:dock:3401-2'));
+  assert.equal((w.get('DomNode:chat:dock:3400-1') || {}).hidden, true, 'a finished agent is not shown');
+  assert.equal(w.get('DomNode:chat:dock:3402-3'), null, 'an ordinary message has no line at all');
+  // the agent finishes: its line goes
+  w.reply('history', 200, page([done, { ...run, state: 'done', response: 'found', turn: { state: 'done', started: 20, ended: 30 } }, plain]));
+  assert.equal(w.get('DomNode:chat:dock:3401-2').hidden, true, 'a finished agent leaves the dock');
+});
+
+// 1c4. AN AGENT'S MESSAGE FOLDS LIKE A TOOL CALL (operator 2026-11-29: "make the agent reports collapse as tools"): one summary line (the title and the state or what it is doing), the report and its call tree inside a
+// `details` that is closed until the person opens it; an ordinary message is drawn as before.
+scenario('an agent message is one folded line with its report inside, an ordinary message is not folded', () => {
+  const w = world(); w.open();
+  const done = { id: '3300-1', text: '', state: 'done', response: 'the report', turn: { state: 'done', started: 5, ended: 12 }, tools: ['a'], tool_calls: [{ id: 'k1', name: 'script', input: {}, result: 'ok', lines: [] }], sent_by: 'agent', agent: 'find the vault' };
+  const run = { id: '3301-2', text: '', state: 'running', response: null, turn: { state: 'running', started: 20, ended: null, note: 'round 2: asking the model' }, tools: [], tool_calls: [], sent_by: 'agent', agent: 'read the banners' };
+  const plain = { id: '3302-3', text: 'hi', state: 'done', response: 'hello', turn: { state: 'done', started: 1, ended: 2 }, tools: [], tool_calls: [] };
+  w.reply('history', 200, page([done, run, plain]));
+  assert.equal(row(w, '3300-1', ':fold').tag, 'details', 'an agent row has a fold'); assert.equal(row(w, '3300-1', ':fold').hidden, false);
+  assert.ok(String(w.text('DomNode:chat:row:3300-1:fold:sum')).startsWith('agent: find the vault'), 'the summary names the agent: ' + w.text('DomNode:chat:row:3300-1:fold:sum'));
+  assert.equal(row(w, '3300-1', ':fold:sum').tag, 'summary');
+  assert.equal(row(w, '3300-1', ':ans').parent, 'DomNode:chat:row:3300-1:fold', 'the report is inside the fold');
+  assert.equal(row(w, '3300-1', ':tools').parent, 'DomNode:chat:row:3300-1:fold', 'and its call tree');
+  assert.equal(row(w, '3300-1', ':by').hidden, true, 'the title is in the summary, not on a line of its own');
+  assert.ok(w.text('DomNode:chat:row:3301-2:fold:sum').includes('round 2'), 'a running agent says what it is doing in the summary: ' + w.text('DomNode:chat:row:3301-2:fold:sum'));
+  assert.equal(row(w, '3302-3', ':fold').hidden, true, 'an ordinary message has no fold');
+  assert.equal(row(w, '3302-3', ':ans').parent, 'DomNode:chat:row:3302-3', 'and its answer is where it was');
+});
+
+// 1d. a turn that works says WHAT it is doing (the turn's `note`, packs/chat_oai.c1f), under "Working on it…"; one with no note keeps the plain line
+scenario('a running turn shows what it is doing', () => {
+  const w = world(); w.open();
+  const noted = { id: '4000-1', text: 'look around', state: 'running', response: null, turn: { state: 'running', started: 5, ended: null, note: 'round 2: running 3 tool calls: entity_query, entity_read' }, tools: [], tool_calls: [] };
+  const plain = { id: '4001-2', text: 'and this', state: 'running', response: null, turn: { state: 'running', started: 6, ended: null }, tools: [], tool_calls: [] };
+  w.reply('history', 200, page([noted, plain, MSGS[0]]));
+  assert.equal(w.text('DomNode:chat:row:4000-1:ans:ph'), 'Working on it… round 2: running 3 tool calls: entity_query, entity_read');
+  assert.equal(w.text('DomNode:chat:row:4001-2:ans:ph'), 'Working on it…', 'no note: the plain line');
+});
+
 // 2. a page of turns: who / bubbles / pending / tools, as the legacy chat draws them
 scenario('a page of turns is drawn as the legacy chat draws it', () => {
   const w = world(); w.open(); w.reply('history', 200, page(MSGS));
@@ -107,6 +195,21 @@ scenario('a page of turns is drawn as the legacy chat draws it', () => {
   assert.deepEqual(order, ['1000-1', '1001-2', '1002-3', '1003-4']);
 });
 
+// 2a. Tool calls as a tree: a call named `parent/child` hangs under `parent` (class d<depth>), and its result is a code block
+scenario('tool calls are a tree by name path and show their result as code', () => {
+  const w = world(); w.open();
+  const m = { id: '3000-1', text: 'q', state: 'done', response: 'a', turn: { state: 'done', started: 1, ended: 2 }, tools: ['script'],
+    tool_calls: [{ id: 'script', name: 'script', input: { setup: '[]', read: "'hi'" }, result: 'hi' },
+                 { id: 'script/call:a', name: 'script/call:a', input: { prompt: 'p' }, result: 'reply a' },
+                 { id: 'script/call:a/call:b', name: 'script/call:a/call:b', input: { prompt: 'q' }, result: '' }] };
+  w.reply('history', 200, page([m]));
+  const t = (k, sfx = '') => (w.get(`DomNode:chat:row:3000-1:tools:t:${k}${sfx}`) || {});
+  assert.equal(t('script').class, 'tool d0'); assert.equal(t('script/call:a').class, 'tool d1'); assert.equal(t('script/call:a/call:b').class, 'tool d2');
+  assert.equal(t('script', ':res').tag, 'pre'); assert.equal(t('script', ':res').class, 'tcode'); assert.equal(t('script', ':res').text, 'hi');
+  assert.equal(t('script/call:a', ':res').text, 'reply a');
+  assert.equal(t('script/call:a/call:b', ':res').hidden, true, 'no result, no block');
+});
+
 // 2b. A RUNNING turn: its tools are an always-visible list under the pending line (whole input, the result once there), the brain's live text is a muted block; a finished turn folds them
 scenario('a running turn shows its tools and the live text; finishing folds them', () => {
   const w = world(); w.open();
@@ -126,6 +229,21 @@ scenario('a running turn shows its tools and the live text; finishing folds them
   w.reply('history', 200, page([{ ...run, state: 'done', response: 'ok', live: '', turn: { state: 'done', started: 1, ended: 2 } }]));
   assert.equal(row(w, r, ':live').hidden, true); assert.equal(row(w, r, ':think').hidden, true);
   assert.equal(row(w, r, ':tools').hidden, false); assert.equal(row(w, r, ':tools:sum').text, '2 tool calls');
+});
+
+// 2b2. A running script's state lines: one element each, the class says running (white), done (gray) or error (red); the plain result text steps aside
+scenario('a running script shows its lines with a class each: running, done, error', () => {
+  const w = world(); w.open();
+  const lines = [{ i: 'e0', st: 'error', text: 'attempt 1 refused: x' }, { i: 'c1', st: 'done', text: 'command 1 done: ls' }, { i: 'c2', st: 'running', text: 'command 2 running: sleep 9' }];
+  const run = { id: '3100-1', text: 'go', state: 'running', response: null, live: '', turn: { state: 'running', started: 1 }, tools: ['script'],
+    tool_calls: [{ id: 'm:turn:tool:script', name: 'script', input: { ask: 'go' }, result: 'plain text of the same', lines }] };
+  w.reply('history', 200, page([run]));
+  const k = 'm:turn:tool:script';
+  const at = (i) => w.log.filter((e) => e.eid === 'DomNode:chat:row:3100-1:live:t:' + k + ':l:' + i && (e.prop === 'class' || e.prop === 'text')).map((e) => e.new);
+  assert.deepEqual(at('e0'), ['tline error', 'attempt 1 refused: x']);
+  assert.deepEqual(at('c1'), ['tline done', 'command 1 done: ls']);
+  assert.deepEqual(at('c2'), ['tline running', 'command 2 running: sleep 9']);
+  assert.equal(row(w, '3100-1', ':live:t:' + k + ':res').hidden, true, 'the lines replace the plain text');
 });
 
 // 3. the composer: typing is a write, Enter or Send is one POST, the guard

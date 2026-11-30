@@ -258,8 +258,8 @@ fn a_peer_writes_code_and_gets_the_value_back_on_the_same_node() {
 fn a_block_that_fails_writes_error_text_not_a_result() {
     let (run, _n, mut peer) = seat_with_grants("lc-cliff-err", Some(json!(["*"])), &[]);
     assert_eq!(ask(&mut peer, "membrane::Cliff:kitchen:bad", "code", json!("this is not a block ((")), None);
-    let e = wait_for(&run, "membrane::Cliff:kitchen:bad", "error", "did not load", 60);
-    assert!(e.contains("did not load"), "{e}");
+    let e = wait_for(&run, "membrane::Cliff:kitchen:bad", "error", "Error:", 60);
+    assert!(e.starts_with("Error: ") && e.contains("eval"), "{e}");
     assert!(read(&run, "membrane::Cliff:kitchen:bad", "result").starts_with("null"));
 }
 
@@ -383,8 +383,9 @@ fn a_running_brain_turn_carries_the_results_and_the_brains_live_text_and_a_finis
     assert_eq!(ask(&mut peer, &eid(&id, ":turn:tool:c1"), "input", json!("{\"spec\":\"a\"}")), None);
     assert_eq!(ask(&mut peer, &eid(&id, ":turn:tool:c1"), "result", json!("the whole result")), None);
     assert_eq!(ask(&mut peer, &eid(&id, ""), "tool_ids", json!("c1")), None);
-    // the brain's live text: its own cell `<ns>::Loop:main.live` (the test stands in for the replica; see the report)
-    put(&run, "kitchen::Loop:main", "live", json!("so far the model wrote this"));
+    // the brain's live text: its own cell `<ns>::Loop:main.live`, PUBLISHED the way a peer publishes (a write to another namespace's entity goes to its owner, so a write through the door cannot stand in for the replica)
+    let mut mine = graphlink_shm::cells::Cells::create(format!("/gl-{}-pc", _n.0), 64, 128, 1024, 1).unwrap();
+    for (k, v) in [("", json!(true)), ("live", json!("so far the model wrote this"))] { mine.put(&format!("kitchen::Loop:main\u{1}{k}"), 1.0, &v).unwrap(); }
     let end = Instant::now() + Duration::from_secs(30);
     let row = loop { let r = page_row(&run, &id); if (r["live"] == "so far the model wrote this" && r["tool_calls"][0]["result"] == "the whole result") || Instant::now() > end { break r; } std::thread::sleep(Duration::from_millis(100)); };
     assert_eq!(row["live"], "so far the model wrote this", "{row}");
@@ -395,3 +396,54 @@ fn a_running_brain_turn_carries_the_results_and_the_brains_live_text_and_a_finis
     assert!(row["live"].is_null() || row["live"] == "", "the live text goes with the turn: {row}");
     assert!(row["tool_calls"][0]["result"].is_null(), "a finished turn folds the rows as today (no result in the page row): {row}");
 }
+
+// ---- the seat WRITES to a peer's entity: a write to an id of another namespace goes to its owner over the link (`wr`), and the owner's verdict (`res`) comes back to the writer ---------------------------------
+const WRITER_PACK: &str = "PACK outw 1\nBox.k getter: 1\nBox.go on-setter outw:\n  ALWAYS:\n    ('kitchen::Lamp:desk').power = 'on'\n";
+fn wr_seen(peer: &mut PeerEnd) -> Option<(String, String, String, J)> {
+    peer.events.iter().find_map(|e| if let Event::Op(Op::Wr { wid, id, prop, value }) = e { Some((wid.clone(), id.clone(), prop.clone(), value.clone())) } else { None })
+}
+fn read_prop(run: &Run, eid: &str, prop: &str) -> String {
+    let token = std::fs::read_to_string(run.dir.join("admin.token")).unwrap();
+    let body = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "run_cliff", "arguments": {"code": format!("${{'{eid}'}}['{prop}']")}}}).to_string();
+    let mut s = TcpStream::connect(("127.0.0.1", run.port)).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
+    s.write_all(format!("POST /mcp HTTP/1.1\r\nHost: t\r\nAuthorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", token.trim(), body.len()).as_bytes()).unwrap();
+    let mut out = vec![]; let _ = s.read_to_end(&mut out);
+    String::from_utf8_lossy(&out).to_string()
+}
+
+#[test]
+fn a_write_to_a_peers_entity_reaches_the_peer_and_its_refusal_comes_back_to_the_writer() {
+    let (run, _n, mut peer) = seat_with_grants("lc-wr-out", Some(json!(["*"])), &[]);
+    link_up(&run);
+    put(&run, "Pack:outw", "text", json!(WRITER_PACK));
+    put(&run, "Box:a", "go", json!(1));
+    assert!(peer.until(30_000, |ev| wr_seen_in(ev).is_some()), "the write never reached the peer: {:?}", peer.events);
+    let (wid, id, prop, value) = wr_seen(&mut peer).unwrap();
+    assert_eq!((id.as_str(), prop.as_str(), &value), ("kitchen::Lamp:desk", "power", &json!("on")), "the write as the owner spells it");
+    say(&mut peer, vec![Op::Res { wid, refused: Some("no such lamp".into()) }]);
+    let end = Instant::now() + Duration::from_secs(30);
+    let mut got = String::new();
+    while Instant::now() < end { got = read_prop(&run, "Box:a", "refused"); if got.contains("no such lamp") { break; } std::thread::sleep(Duration::from_millis(150)); }
+    assert!(got.contains("refused") && got.contains("no such lamp"), "the peer's refusal is the writer's, as any refused write: {got}");
+}
+
+#[test]
+fn a_write_the_peer_accepts_leaves_the_writer_alone_and_a_namespace_nobody_owns_is_refused_at_once() {
+    let (run, _n, mut peer) = seat_with_grants("lc-wr-ok", Some(json!(["*"])), &[]);
+    link_up(&run);
+    put(&run, "Pack:outw", "text", json!(WRITER_PACK));
+    put(&run, "Box:a", "go", json!(1));
+    assert!(peer.until(30_000, |ev| wr_seen_in(ev).is_some()), "the write never reached the peer");
+    let (wid, ..) = wr_seen(&mut peer).unwrap();
+    say(&mut peer, vec![Op::Res { wid, refused: None }]);
+    std::thread::sleep(Duration::from_millis(1500));
+    assert!(!read_prop(&run, "Box:a", "refused").contains("refused: "), "accepted: nothing is said to the writer: {}", read_prop(&run, "Box:a", "refused"));
+    put(&run, "Pack:nobodyw", "text", json!("PACK nobodyw 1\nCrate.k getter: 1\nCrate.go on-setter nobodyw:\n  ALWAYS:\n    ('nobody::X:y').p = 1\n"));
+    put(&run, "Crate:a", "go", json!(1));
+    let end = Instant::now() + Duration::from_secs(20);
+    let mut got = String::new();
+    while Instant::now() < end { got = read_prop(&run, "Crate:a", "refused"); if got.contains("nobody is not connected") { break; } std::thread::sleep(Duration::from_millis(150)); }
+    assert!(got.contains("nobody is not connected"), "refused in the round of the write: {got}");
+}
+fn wr_seen_in(ev: &[Event]) -> Option<()> { ev.iter().find_map(|e| if let Event::Op(Op::Wr { .. }) = e { Some(()) } else { None }) }

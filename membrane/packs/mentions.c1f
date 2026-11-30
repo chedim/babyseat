@@ -133,9 +133,9 @@ Word.texts getter: len(this.mentioned_in or [])
 Identifier.texts getter: len(this.mentioned_in or [])
 Path.texts getter: len(this.mentioned_in or [])
 -- the edges of an entity as JSON rows (`SemText.related` below): built ONCE per entity, when its `mentioned_in` changes, not once per ask; `w` = 1 / the number of its entries
-Word.edge_rows getter: join([str({'key': e['text'] + '#' + str(e['sentence']), 'text': e['text'], 'sent': e['sentence'], 'w': 1 / len(this.mentioned_in)}) for e in this.mentioned_in], ',') if this.mentioned_in else ''
-Identifier.edge_rows getter: join([str({'key': e['text'] + '#' + str(e['sentence']), 'text': e['text'], 'sent': e['sentence'], 'w': 1 / len(this.mentioned_in)}) for e in this.mentioned_in], ',') if this.mentioned_in else ''
-Path.edge_rows getter: join([str({'key': e['text'] + '#' + str(e['sentence']), 'text': e['text'], 'sent': e['sentence'], 'w': 1 / len(this.mentioned_in)}) for e in this.mentioned_in], ',') if this.mentioned_in else ''
+Word.edge_rows getter: join([str({'key': e['text'] + '#' + str(e['sentence']), 'text': e['text'], 'sent': e['sentence'], 'w': 1 / this.texts}) for e in this.mentioned_in], ',') if this.mentioned_in else ''
+Identifier.edge_rows getter: join([str({'key': e['text'] + '#' + str(e['sentence']), 'text': e['text'], 'sent': e['sentence'], 'w': 1 / this.texts}) for e in this.mentioned_in], ',') if this.mentioned_in else ''
+Path.edge_rows getter: join([str({'key': e['text'] + '#' + str(e['sentence']), 'text': e['text'], 'sent': e['sentence'], 'w': 1 / this.texts}) for e in this.mentioned_in], ',') if this.mentioned_in else ''
 
 -- ---- RECALL BY EDGES: `SemText.related` ----------------------------------------------------------------------------------------------
 -- Which OTHER sentences, in other texts, mention the same things? Ask by writing the dial on a text:  `<semtext>.related_n = 5`  and read  `<semtext>.related`
@@ -191,7 +191,7 @@ SemText.r_mine getter: this.r_msg + (' 1' if tail(this.eid, 19) == ':turn:respon
 SemText.r_older getter:
   WHEN this.recall_on != True or not this.r_chat: []
   ELSE: sql('SELECT k FROM c_field WHERE cls = \'Chat\' AND k >= ?1 AND k < ?2 AND instr(substr(k, length(?1) + 1), \':\') = 0 ORDER BY k DESC LIMIT ?3', before(this.eid, ':message:') + ':message:', this.r_msg, len(this.r_weights))
-SemText.r_win getter:
+SemText.r_win lazy cached getter:
   WHEN this.recall_on != True: None
   ELSE WHEN not this.r_chat or this.r_older is Error: [{'t': this.eid, 'w': 1}]
   ELSE WHEN this.r_older == None: None
@@ -205,7 +205,7 @@ SemText.r_win getter:
 -- comprehension): each row of an entity's `edge_rows` gets its part of the score `p` (the weight of the window text that mentions the entity x the entity's own weight `w`, the
 -- same for all its rows) and whether that text is the ask (`d`). `group_by` totals `p` and `d` per sentence (one step however many rows), so only the best are made rows: the
 -- `entity_pool_max` best plus as many as the ask has sentences (the ask's own are left out after the sort; the sort is stable, so the order is the one of all of them).
-SemText.r_edge getter:
+SemText.r_edge lazy cached getter:
   WHEN this.r_win == None: []
   ELSE:
     parts = [join([replace(${m}['edge_rows'], '{"key":', '{"p":' + str(x['w'] * (1 / ${m}['texts'])) + ',"d":' + ('1' if x['t'] == this.eid else '0') + ',"key":') for m in (${x['t']}['mentions'] or []) if (${m}['edge_rows'] or '') != ''], ',') for x in this.r_win]
@@ -214,8 +214,8 @@ SemText.r_edge getter:
     pool = ${'recall:dials'}['entity_pool_max'] or 0
     best = head(sort_by(sort_by(group_by(hits, 'key', ['p', 'd']), 'key'), 'p', True), pool + len(this.sentences or []))
     head([{'k': g['key'], 'text': g['rows'][0]['text'], 'sent': g['rows'][0]['sent'], 'd': g['d'], 'score': g['p']} for g in best if g['rows'][0]['text'] != this.eid], pool)
-SemText.r_edge_keyed getter: [{'key': r['text'] + '#' + str(${${r['text']}['sentences'][r['sent']]}['start']), 'of': r['text'], 'text': ${${r['text']}['sentences'][r['sent']]}['text'], 'd': r['d']} for r in this.r_edge]
-SemText.r_edge_rows getter:
+SemText.r_edge_keyed lazy cached getter: [{'key': r['text'] + '#' + str(${${r['text']}['sentences'][r['sent']]}['start']), 'of': r['text'], 'text': ${${r['text']}['sentences'][r['sent']]}['text'], 'd': r['d']} for r in this.r_edge]
+SemText.r_edge_rows lazy cached getter:
   ej = '|' + join([x['key'] for x in this.r_edge_keyed], '|') + '|'
   n = len(this.mentions or [])
   [{'key': x['key'], 'of': x['of'], 'text': x['text'], 'rank': len(before(ej, '|' + x['key'] + '|')) - len(replace(before(ej, '|' + x['key'] + '|'), '|', '')) + 1, 'sim': 0, 'ov': x['d'] / n if n > 0 else 0} for x in this.r_edge_keyed]
@@ -269,9 +269,9 @@ SemText.r_query getter:
     vsum([unit(vsum(r['vs'])) for r in ok], [r['w'] for r in ok]) if len(ok) > 0 else None
 
 -- THE COSINE LANE: `near` answers a reasoned null (no vectors yet) or an Error (a wrong dimension) or a list; a missing lane is an empty one, never an error
-SemText.r_cos_raw getter: near(this.r_query, 'Vector', ${'recall:dials'}['pool']) if this.r_query != None and ${'recall:dials'}['pool'] != None else []
-SemText.r_cos_keyed getter: [{'key': ${h['eid']}['of'] + '#' + str(${h['eid']}['start']), 'of': ${h['eid']}['of'], 'start': ${h['eid']}['start'], 'sim': h['score']} for h in ([] if (this.r_cos_raw is Error or this.r_cos_raw == None) else this.r_cos_raw) if ${h['eid']}['of'] != this.eid]
-SemText.r_cos_rows getter:
+SemText.r_cos_raw lazy cached getter: near(this.r_query, 'Vector', ${'recall:dials'}['pool']) if this.r_query != None and ${'recall:dials'}['pool'] != None else []
+SemText.r_cos_keyed lazy cached getter: [{'key': ${h['eid']}['of'] + '#' + str(${h['eid']}['start']), 'of': ${h['eid']}['of'], 'start': ${h['eid']}['start'], 'sim': h['score']} for h in ([] if (this.r_cos_raw is Error or this.r_cos_raw == None) else this.r_cos_raw) if ${h['eid']}['of'] != this.eid]
+SemText.r_cos_rows lazy cached getter:
   cj = '|' + join([x['key'] for x in this.r_cos_keyed], '|') + '|'
   [{'key': x['key'], 'of': x['of'], 'text': ([s['text'] for s in ${x['of']}['sentences'] if s['start'] == x['start']] or [''])[0], 'rank': len(before(cj, '|' + x['key'] + '|')) - len(replace(before(cj, '|' + x['key'] + '|'), '|', '')) + 1, 'sim': x['sim'], 'ov': 0} for x in this.r_cos_keyed]
 
@@ -288,7 +288,7 @@ SemText.vote_depth getter: 20
 SemText.r_cos_weight getter: 0.125
 SemText.r_edge_weight getter: 0.125
 -- the ballots as one list of rows {key, of, text, p: the points, sim, ov}; a voter's place is counted by the fold (`len(acc)`)
-SemText.r_ballots getter:
+SemText.r_ballots lazy cached getter:
   WHEN this.r_win == None: None
   ELSE:
     d = this.vote_depth or 0
@@ -303,7 +303,7 @@ SemText.r_ballots getter:
     lanes = concat([{'key': x['key'], 'of': x['of'], 'text': x['text'], 'p': ew * (d - x['rank'] + 1) if x['rank'] <= d else 0, 'sim': x['sim'], 'ov': x['ov']} for x in ed], [{'key': x['key'], 'of': x['of'], 'text': x['text'], 'p': cw * (d - x['rank'] + 1) if x['rank'] <= d else 0, 'sim': x['sim'], 'ov': x['ov']} for x in co])
     voted = concat(fold([], [concat(acc, [{'key': x['key'], 'of': x['of'], 'text': x['text'], 'p': mw * (d - len(acc)), 'sim': 0, 'ov': 0}]) for x in ml]), fold([], [concat(acc, [{'key': x['key'], 'of': x['of'], 'text': x['text'], 'p': nw * (d - len(acc)), 'sim': 0, 'ov': 0}]) for x in er]))
     [x for x in concat(lanes, voted) if x['of'] != this.eid]
-SemText.r_voted getter:
+SemText.r_voted lazy cached getter:
   WHEN this.r_ballots == None: None
   ELSE:
     rows = [{'key': g['key'], 'of': g['rows'][0]['of'], 'text': ([x['text'] for x in g['rows'] if x['text'] != ''] or [''])[0], 'score': dot(pluck(g['rows'], 'p'), [1 for x in g['rows']]), 'sim': dot(pluck(g['rows'], 'sim'), [1 for x in g['rows']]), 'ov': dot(pluck(g['rows'], 'ov'), [1 for x in g['rows']])} for g in group_by(this.r_ballots, 'key')]
@@ -312,7 +312,7 @@ SemText.r_voted getter:
 -- it was fitted with neither the reply features nor `bge`, the closest to what this seat has)
 SemText.r_rw getter: ${${'recall:dials'}['weights']}['legacy'] if this.recall_on == True else None
 SemText.r_rn getter: (${'recall:dials'}['rerank_top'] if ${'recall:dials'}['rerank'] != False else 0) if this.recall_on == True else None
-SemText.r_ranked getter:
+SemText.r_ranked lazy cached getter:
   WHEN this.r_voted == None: None
   ELSE WHEN this.r_rw == None or this.r_rn == None or this.r_rn < 1: this.r_voted
   ELSE:
@@ -323,7 +323,7 @@ SemText.r_ranked getter:
     concat(sort_by(top, 'z', True), tail(this.r_voted, len(this.r_voted) - rn) if len(this.r_voted) > rn else [])
 -- each hit with its place (`o`, from 0), its distinct words `ws` and their number `n`, for the merge of near duplicates (a sentence with no word gets its own key as its one word: it is
 -- never anybody's duplicate). The shared words of two hits are counted with builtins only (|A| + |B| - |A and B together, distinct|): a pair costs a few steps, so full pools fit one evaluation.
-SemText.r_words getter:
+SemText.r_words lazy cached getter:
   WHEN this.r_ranked == None: None
   ELSE:
     rj = '|' + join([x['key'] for x in this.r_ranked], '|') + '|'
@@ -334,18 +334,18 @@ SemText.r_words getter:
 -- (shared - dup_share x n(x)) or (shared - dup_share x n(y)) is >= 0. The `fold` walks the hits in order with `acc` = the keep-mask so far (1 kept, 0 dropped, one entry per hit before x):
 -- a hit that was dropped has (n(x) + n(y) + 1) taken off both terms, which makes them negative (shared <= n(x) + n(y)), so only the KEPT hits can make x a duplicate. Each step is a few vector operations.
 -- (two evaluations, each with its own step budget: the pairs' counts, then the fold)
-SemText.r_pairs getter:
+SemText.r_pairs lazy cached getter:
   WHEN this.r_words == None: None
   ELSE:
     ws = this.r_words
     [{'o': x['o'], 'n': x['n'], 'u': [len(distinct(concat(x['ws'], y['ws']))) for y in head(ws, x['o'])], 'm': [y['n'] for y in head(ws, x['o'])]} for x in ws]
-SemText.r_kept getter:
+SemText.r_kept lazy cached getter:
   WHEN this.r_pairs == None: None
   ELSE:
     s = this.dup_share
     keep = fold([], [concat(acc, [1 if d['o'] == 0 or max(max(d['m'] + d['n'] - d['u'] - s * d['n'] - (1 - acc) * (d['m'] + d['n'] + 1)), max(d['m'] * (1 - s) + d['n'] - d['u'] - (1 - acc) * (d['m'] + d['n'] + 1))) < 0 else 0]) for d in this.r_pairs])
     [x for x in this.r_words if keep[x['o']] == 1]
-SemText.recall getter:
+SemText.recall lazy cached getter:
   WHEN this.r_kept == None: None
   ELSE: [{'semtext': x['of'], 'start': num(after(x['key'], '#')), 'text': x['text'], 'score': x['score'], 'sim': x['sim'], 'overlap': x['ov']} for x in this.r_kept]
 

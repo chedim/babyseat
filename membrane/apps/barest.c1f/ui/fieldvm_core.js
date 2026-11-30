@@ -162,6 +162,26 @@ export class Field {
         wasm.field_link_reset(this.__wbg_ptr);
     }
     /**
+     * The ids of the entities of a class (its own class, or a kind in its `parents`; `Entity` is every one), in id order, as a JSON list: what a page serves as the list another namespace asks of it
+     * (`instances('<ns>::Class')`, docs/graph-link.md). An entity with `scratch = true` is not listed, as in `instances`.
+     * @param {string} cls
+     * @returns {string}
+     */
+    list(cls) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ptr0 = passStringToWasm0(cls, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.field_list(this.__wbg_ptr, ptr0, len0);
+            deferred2_0 = ret[0];
+            deferred2_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
+        }
+    }
+    /**
      * An entity into the mirror (a reload of a known one counts its changed fields as written).
      * @param {string} eid
      * @param {string} cls
@@ -185,6 +205,25 @@ export class Field {
         const ret = wasm.field_load(this.__wbg_ptr, ptr0, len0, ptr1, len1, ptr2, len2);
         if (ret[1]) {
             throw takeFromExternrefTable0(ret[0]);
+        }
+    }
+    /**
+     * The names of an entity (its class, parents, properties, getters and setters) as JSON, `null` when there is no such entity: what a page serves when another namespace asks (`meta('<ns>::Class:id')`, docs/graph-link.md).
+     * @param {string} eid
+     * @returns {string}
+     */
+    meta(eid) {
+        let deferred2_0;
+        let deferred2_1;
+        try {
+            const ptr0 = passStringToWasm0(eid, wasm.__wbindgen_malloc, wasm.__wbindgen_realloc);
+            const len0 = WASM_VECTOR_LEN;
+            const ret = wasm.field_meta(this.__wbg_ptr, ptr0, len0);
+            deferred2_0 = ret[0];
+            deferred2_1 = ret[1];
+            return getStringFromWasm0(ret[0], ret[1]);
+        } finally {
+            wasm.__wbindgen_free(deferred2_0, deferred2_1, 1);
         }
     }
     /**

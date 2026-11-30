@@ -56,7 +56,7 @@ assert.match(get('DomNode:log:chat').text, /nothing yet/);
 w('Link:page', 'up', true);
 w('Shell:main', 'tick', 100, 100);
 const ask = post('Fetch:log:n');
-assert.ok(ask && ask.params.name === 'entity_write' && ask.params.arguments.spec === `${NS}::LogAsk:main` && ask.params.arguments.prop === 'n', 'the log is asked in the page\'s own namespace, by a write');
+assert.ok(ask && ask.params.name === 'entity_write' && ask.params.arguments.spec === `LogAsk:${NS}` && ask.params.arguments.prop === 'n', 'the log is asked in the page\'s own namespace, by a write');
 assert.equal(get('Fetch:log:n').request.url, '/mcp');
 assert.ok(!post('Fetch:log:read'), 'no read is a request any more');
 assert.ok(!post('Fetch:logchat:read'), 'nor the raw chat');
@@ -79,7 +79,7 @@ assert.equal(get('LogTab:main').last, -1);
 // the next tick asks from the line after the last one shown (two writes, chained by their receipts), and the rows come by the link
 w('Shell:main', 'tick', 200, 200);
 const from = post('Fetch:log:from');
-assert.ok(from && from.params.arguments.spec === `${NS}::LogAsk:main` && from.params.arguments.prop === 'from' && from.params.arguments.value === 0);
+assert.ok(from && from.params.arguments.spec === `LogAsk:${NS}` && from.params.arguments.prop === 'from' && from.params.arguments.value === 0);
 w('Fetch:log:from', 'request_result', receipt(), 200.001);
 const n2 = post('Fetch:log:n');
 assert.equal(n2.params.arguments.prop, 'n');

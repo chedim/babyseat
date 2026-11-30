@@ -66,7 +66,7 @@ fn caps() -> J { json!({"protocol": 1, "encodings": ["json"], "provides": [{"pac
 fn report() -> J { json!({"view": "chat", "hidden": false, "load_errors": {}, "packs": {"shell_view": 1234}}) }
 fn tell(port: u16, ns: &str) {
     call(port, "entity_write", json!({"spec": format!("Vm:{ns}"), "prop": "caps", "value": caps()}));
-    call(port, "entity_write", json!({"spec": format!("{ns}::Page:main"), "prop": "report", "value": report()}));
+    call(port, "entity_write", json!({"spec": format!("Page:{ns}"), "prop": "report", "value": report()}));
 }
 
 #[test]
@@ -93,7 +93,7 @@ fn what_the_page_tells_is_readable_by_the_model_and_the_seat_stamps_the_time() {
     assert!(read(run.port, &format!("Vm:{ns}"), "connected_at").parse::<f64>().is_ok());
     // the report of the page is held by its Vm: it is still there after other rounds, and says what the page wrote
     std::thread::sleep(Duration::from_millis(200));
-    let rep = read(run.port, &format!("{ns}::Page:main"), "report");
+    let rep = read(run.port, &format!("Page:{ns}"), "report");
     assert!(rep.contains("shell_view") && rep.contains("chat"), "{rep}");
     let whole = call(run.port, "entity_read", json!({"spec": format!("Vm:{ns}")}));
     assert!(whole.contains("caps"), "the Vm index names the property that holds what the page can do: {whole}");

@@ -196,20 +196,20 @@ ChatMessage.oc_usage getter: ${this.turn_eid}['usage'] or {}
 ChatMessage.oc_tokens getter: {'total': (${this.oc_usage}['input_tokens'] or 0) + (${this.oc_usage}['output_tokens'] or 0) + (${this.oc_usage}['cache_creation_input_tokens'] or 0) + (${this.oc_usage}['cache_read_input_tokens'] or 0), 'input': ${this.oc_usage}['input_tokens'] or 0, 'output': ${this.oc_usage}['output_tokens'] or 0, 'reasoning': 0, 'cache': {'read': ${this.oc_usage}['cache_read_input_tokens'] or 0, 'write': ${this.oc_usage}['cache_creation_input_tokens'] or 0}}
 ChatMessage.oc_error getter: str(this.said or 'the turn failed') if this.tstate == 'error' else None
 ChatMessage.oc_assist_info getter: {'id': this.oc_aid, 'sessionID': this.sid, 'role': 'assistant', 'parentID': this.oc_uid, 'modelID': this.model_shown, 'providerID': 'membrane', 'mode': 'build', 'agent': 'build', 'path': {'cwd': this.oc_cwd, 'root': this.oc_cwd}, 'cost': ${this.turn_eid}['cost'] or 0.0, 'tokens': this.oc_tokens, 'time': {'created': this.oc_t0, 'completed': this.oc_t1}, 'madeBy': 'claude-agent', 'finish': 'stop' if this.tstate == 'done' else None, 'error': ({'name': ('MessageAbortedError' if this.aborted == True else 'Error'), 'data': {'message': this.oc_error}} if this.oc_error != None else None)}
-ChatMessage.oc_tids getter: [replace(k, this.turn_eid + ':tool:', '') for k in this.tool_keys]
-ChatMessage.oc_tool_parts getter: [{'id': 'prt_' + this.oc_b + '2' + tail('0' + str(i), 2), 'sessionID': this.sid, 'messageID': this.oc_aid, 'type': 'tool', 'callID': this.oc_tids[i], 'tool': this.tool_rows[i]['name'], 'madeBy': 'claude-agent', 'state': {'status': 'completed', 'input': this.tool_rows[i]['input'] or {}, 'title': this.tool_rows[i]['name'], 'time': {'start': this.oc_t0, 'end': this.oc_t1}, 'output': str(this.tool_rows[i]['result'] or '')}, 'time': {'start': this.oc_t0, 'end': this.oc_t1}} for i in this.oc_idx if i < len(this.tool_rows)]
+ChatMessage.oc_tids lazy getter: [replace(k, this.turn_eid + ':tool:', '') for k in this.tool_keys]
+ChatMessage.oc_tool_parts lazy getter: [{'id': 'prt_' + this.oc_b + '2' + tail('0' + str(i), 2), 'sessionID': this.sid, 'messageID': this.oc_aid, 'type': 'tool', 'callID': this.oc_tids[i], 'tool': this.tool_rows[i]['name'], 'madeBy': 'claude-agent', 'state': {'status': 'completed', 'input': this.tool_rows[i]['input'] or {}, 'title': this.tool_rows[i]['name'], 'time': {'start': this.oc_t0, 'end': this.oc_t1}, 'output': str(this.tool_rows[i]['result'] or '')}, 'time': {'start': this.oc_t0, 'end': this.oc_t1}} for i in this.oc_idx if i < len(this.tool_rows)]
 ChatMessage.oc_text_part getter: [{'id': 'prt_' + this.oc_b + '100', 'sessionID': this.sid, 'messageID': this.oc_aid, 'type': 'text', 'text': t, 'time': {'start': this.oc_t0, 'end': this.oc_t1}} for t in [this.said] if t != None and t != '']
 -- while the turn runs: the turn's live source (chat_turn.c1f `live_acc`) holds the words, the tool names (`tools`) and, for the claude CLI, written by the stream's setter below, the tool ids (`tids`)
 ChatMessage.oc_acc getter: this.live_acc
 ChatMessage.oc_live_text getter: [{'id': 'prt_' + this.oc_b + '100', 'sessionID': this.sid, 'messageID': this.oc_aid, 'type': 'text', 'text': t, 'time': {'start': this.oc_t0}} for t in [this.partial_text] if t != None and t != '']
 ChatMessage.oc_live_ids getter: words(str(${this.oc_acc}['tids'] or ''))
 ChatMessage.oc_live_tools getter: [{'id': 'prt_' + this.oc_b + '2' + tail('0' + str(i), 2), 'sessionID': this.sid, 'messageID': this.oc_aid, 'type': 'tool', 'callID': (this.oc_live_ids[i] if i < len(this.oc_live_ids) else ''), 'tool': this.partial_tools[i], 'madeBy': 'claude-agent', 'state': {'status': 'running', 'input': {}, 'title': this.partial_tools[i], 'time': {'start': this.oc_t0}}, 'time': {'start': this.oc_t0}} for i in this.oc_idx if i < len(this.partial_tools)]
-ChatMessage.oc_parts getter:
+ChatMessage.oc_parts lazy getter:
   WHEN this.over: concat(this.oc_tool_parts, this.oc_text_part)
   ELSE: concat(this.oc_live_text, this.oc_live_tools)
 ChatMessage.oc_urow getter: {'info': this.oc_user_info, 'parts': [this.oc_user_part]}
-ChatMessage.oc_arow getter: {'info': this.oc_assist_info, 'parts': this.oc_parts} if this.tstate in ['running', 'done', 'error'] else None
-ChatMessage.oc_rows getter: concat([this.oc_urow], [this.oc_arow] if this.oc_arow != None else [])
+ChatMessage.oc_arow lazy getter: {'info': this.oc_assist_info, 'parts': this.oc_parts} if this.tstate in ['running', 'done', 'error'] else None
+ChatMessage.oc_rows lazy getter: concat([this.oc_urow], [this.oc_arow] if this.oc_arow != None else [])
 
 -- GET /session/<sid>/message[?limit=N&before=<message id>]: the rows oldest first; `limit` the newest N rows, `before` only the messages older than the one that row belongs to
 Request.ml_on getter: this.ss_route == 'message' and this.method == 'GET' and this.ss_view != None
@@ -284,7 +284,7 @@ Chat.queued on-setter oc-start:
 -- PRODUCER 2, the turn ends (done or error: the answer, an interruption, an abort): the final parts (the same ids the live ones had, so the page's rows are replaced, not
 -- doubled), the message completed, idle (the status and the idle event), the session. `oc_fin` is a getter, so the setter on it sees the message as it is NOW (a setter on the turn's
 -- `state` would see the message's getters as they were before the write); it is none until the turn is over and its answer is there, and none for a turn refused before it started.
-ChatMessage.oc_fin_parts getter: [{'type': 'message.part.updated', 'id': 'evt_' + replace(p['id'], 'prt_', ''), 'properties': {'part': p, 'time': this.oc_t1, 'sessionID': this.sid}} for p in this.oc_parts]
+ChatMessage.oc_fin_parts getter: [{'type': 'message.part.updated', 'id': 'evt_' + replace(p['id'], 'prt_', ''), 'properties': {'part': p, 'time': this.oc_t1, 'sessionID': this.sid}} for p in this.oc_parts] if this.sid != None and this.over else []
 ChatMessage.oc_fin_ends getter: [{'type': 'message.updated', 'id': 'evt_' + this.oc_b + '020', 'properties': {'sessionID': this.sid, 'info': this.oc_assist_info}}, {'type': 'session.status', 'id': 'evt_' + this.oc_b + '021', 'properties': {'status': {'type': 'idle'}, 'sessionID': this.sid}}, {'type': 'session.idle', 'id': 'evt_' + this.oc_b + '022', 'properties': {'sessionID': this.sid}}, {'type': 'session.updated', 'id': 'evt_' + this.oc_b + '023', 'properties': {'sessionID': this.sid, 'info': ${'membrane::Chat:session:' + this.sid}['view']}}]
 ChatMessage.oc_fin getter:
   WHEN this.sid != None and this.over and this.said != None and ${this.turn_eid}['started'] != None: concat(this.oc_fin_parts, this.oc_fin_ends)

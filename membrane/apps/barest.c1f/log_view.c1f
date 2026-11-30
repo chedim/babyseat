@@ -10,7 +10,7 @@ IMPORT shell_view 1
 -- to `DomNode:log:root` while `Nav:log` is active, and reads its own cells by the door. It never writes `Nav:log` or a node of this pack's. With no peer there is no extra section and nothing is missing.
 -- THE PAGE READS BY ITS LINK (#1143, operator 2026-11-24): `membrane::LogView:<its ns>` (its `head` and `rows`) and `membrane::ModelChat:main` (its `text`) are VALUES the seat pushes to the page (docs/graph-link.md,
 -- the allow-list `LinkAllow:logview` and `LinkAllow:modelchat`); the page polls nothing. It still ASKS with the door (`POST /mcp`, `entity_write`, as link_view.c1f does: a page's write is not on the link yet): it writes
--- `<its ns>::LogAsk:main` (`from`, then `n`, a count: the cache breaker), and the rows of that ask arrive as the view's `rows`.
+-- `LogAsk:<its ns>` (an entity of the seat: the page writes the seat's namespace, never its own) (`from`, then `n`, a count: the cache breaker), and the rows of that ask arrive as the view's `rows`.
 --   on open       one ask (`n` only, from 0), read `head`; then ask from max(0, head - (200 - 1)), so the page shows the last 200 lines
 --   on the tick   the shell's own (`Shell.tick`, at the shell's `status_ms`), only while the tab is active: ask from the line after the last one shown (a new `n`), read `rows`, append, keep the last 200
 -- 200 is the seat's own page size (packs/logview.c1f). The two writes of an ask are `Fetch:log:from` and `Fetch:log:n`, one POST each, chained by their receipts; the answer is the `rows` the link brings. A call that fails is `LogTab:main.note`,
@@ -75,7 +75,7 @@ DomNode.clicked on-setter log-view-older-click:
     ('LogTab:main').older_out = True
     ('LogTab:main').holding = True
     ('LogTab:main').step = 'from'
-    ('Fetch:log:from').request = {'timeout_s': 10, 'id': 'log-from-' + str(n), 'url': '/mcp', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': str({'jsonrpc': '2.0', 'id': n, 'method': 'tools/call', 'params': {'name': 'entity_write', 'arguments': {'spec': ${'LogTab:main'}['ns'] + '::LogAsk:main', 'prop': 'from', 'value': max(0, ${'LogTab:main'}['first'] - 200)}}})}
+    ('Fetch:log:from').request = {'timeout_s': 10, 'id': 'log-from-' + str(n), 'url': '/mcp', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': str({'jsonrpc': '2.0', 'id': n, 'method': 'tools/call', 'params': {'name': 'entity_write', 'arguments': {'spec': 'LogAsk:' + ${'LogTab:main'}['ns'], 'prop': 'from', 'value': max(0, ${'LogTab:main'}['first'] - 200)}}})}
 
 -- the receipt of a call, read once: ok = the seat answered 2xx and the call has no error; `text` is what the door's tool answered
 Fetch.mq getter:
@@ -101,13 +101,13 @@ Shell.tick on-setter log-view-poll:
     ('LogTab:main').polling = True
     ('LogTab:main').phase = 'head'
     ('LogTab:main').step = 'n'
-    ('Fetch:log:n').request = {'timeout_s': 10, 'id': 'log-n-' + str(n), 'url': '/mcp', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': str({'jsonrpc': '2.0', 'id': n, 'method': 'tools/call', 'params': {'name': 'entity_write', 'arguments': {'spec': ${'LogTab:main'}['ns'] + '::LogAsk:main', 'prop': 'n', 'value': n}}})}
+    ('Fetch:log:n').request = {'timeout_s': 10, 'id': 'log-n-' + str(n), 'url': '/mcp', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': str({'jsonrpc': '2.0', 'id': n, 'method': 'tools/call', 'params': {'name': 'entity_write', 'arguments': {'spec': 'LogAsk:' + ${'LogTab:main'}['ns'], 'prop': 'n', 'value': n}}})}
   ELSE WHEN this.open and ${'Nav:log'}['active'] == True and ${'LogTab:main'}['ns'] != None and ${'Link:page'}['up'] == True and not ${'LogTab:main'}['polling'] and not ${'Conn:page'}['hidden'] and this.tick - (${'LogTab:main'}['last_poll'] or 0) >= this.status_ms / 1000 and ${'LogTab:main'}['phase'] == 'follow':
     n = (${'LogTab:main'}['seq'] or 0) + 1
     ('LogTab:main').seq = n
     ('LogTab:main').polling = True
     ('LogTab:main').step = 'from'
-    ('Fetch:log:from').request = {'timeout_s': 10, 'id': 'log-from-' + str(n), 'url': '/mcp', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': str({'jsonrpc': '2.0', 'id': n, 'method': 'tools/call', 'params': {'name': 'entity_write', 'arguments': {'spec': ${'LogTab:main'}['ns'] + '::LogAsk:main', 'prop': 'from', 'value': ${'LogTab:main'}['last'] + 1}}})}
+    ('Fetch:log:from').request = {'timeout_s': 10, 'id': 'log-from-' + str(n), 'url': '/mcp', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': str({'jsonrpc': '2.0', 'id': n, 'method': 'tools/call', 'params': {'name': 'entity_write', 'arguments': {'spec': 'LogAsk:' + ${'LogTab:main'}['ns'], 'prop': 'from', 'value': ${'LogTab:main'}['last'] + 1}}})}
 
 -- the two writes of an ask, one after the other, by their receipts; the answer is the view's `rows` (below)
 Fetch.mq on-setter log-view-step:
@@ -117,7 +117,7 @@ Fetch.mq on-setter log-view-step:
     ('LogTab:main').last_poll = clock
   ELSE WHEN this.eid == 'Fetch:log:from' and this.mq != None and ${'LogTab:main'}['step'] == 'from':
     ('LogTab:main').step = 'n'
-    ('Fetch:log:n').request = {'timeout_s': 10, 'id': 'log-n-' + str(${'LogTab:main'}['seq']), 'url': '/mcp', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': str({'jsonrpc': '2.0', 'id': ${'LogTab:main'}['seq'], 'method': 'tools/call', 'params': {'name': 'entity_write', 'arguments': {'spec': ${'LogTab:main'}['ns'] + '::LogAsk:main', 'prop': 'n', 'value': ${'LogTab:main'}['seq']}}})}
+    ('Fetch:log:n').request = {'timeout_s': 10, 'id': 'log-n-' + str(${'LogTab:main'}['seq']), 'url': '/mcp', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': str({'jsonrpc': '2.0', 'id': ${'LogTab:main'}['seq'], 'method': 'tools/call', 'params': {'name': 'entity_write', 'arguments': {'spec': 'LogAsk:' + ${'LogTab:main'}['ns'], 'prop': 'n', 'value': ${'LogTab:main'}['seq']}}})}
   ELSE WHEN this.eid == 'Fetch:log:n' and this.mq != None and ${'LogTab:main'}['step'] == 'n' and ${'LogTab:main'}['phase'] == 'head':
     ('LogTab:main').step = None
     ('LogTab:main').note = None

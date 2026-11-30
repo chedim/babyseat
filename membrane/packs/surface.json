@@ -47,6 +47,57 @@
     "claims": [],
     "boot_facts": []
   },
+  "agent": {
+    "imports": [
+      "door",
+      "chat",
+      "chat_turn",
+      "door_tools",
+      "llm",
+      "fs",
+      "proc",
+      "fetch",
+      "store"
+    ],
+    "classes": [
+      "Agent",
+      "Ans",
+      "ChatMessage",
+      "Eval",
+      "Fetch",
+      "LlmCall",
+      "Request",
+      "Scr"
+    ],
+    "members": 92,
+    "writes": [
+      "*.[]",
+      "*.aborted",
+      "*.retire",
+      "*.stop",
+      "Agent:*.go",
+      "Doorbell:chat.at",
+      "Fetch:*.request",
+      "membrane:*.agent_prompt",
+      "membrane:*.input",
+      "membrane:*.lines",
+      "membrane:*.outcome",
+      "membrane:*.result",
+      "membrane:*.via",
+      "membrane:*=ChatLine()",
+      "membrane:*=ChatMessage()",
+      "membrane:*=ChatTool()",
+      "membrane:*=ChatTurn()",
+      "membrane::Chat:main=Chat()",
+      "membrane::llm.call"
+    ],
+    "claims": [],
+    "boot_facts": [
+      "memo_token_env",
+      "memo_url",
+      "workers"
+    ]
+  },
   "attention": {
     "imports": [
       "boot"
@@ -128,15 +179,18 @@
       "ChatTurn",
       "Request"
     ],
-    "members": 69,
+    "members": 77,
     "writes": [
+      "*.next",
       "Doorbell:chat.at",
       "membrane:*.mention",
+      "membrane:*.prev",
       "membrane:*.queued",
       "membrane:*=ChatLine()",
       "membrane:*=ChatMessage()",
       "membrane:*=ChatTurn()",
       "membrane:*=SemText()",
+      "membrane::Chat:main.last",
       "membrane::Chat:main=Chat()"
     ],
     "claims": [
@@ -213,14 +267,16 @@
       "ChatRound",
       "Chunk"
     ],
-    "members": 69,
+    "members": 72,
     "writes": [
       "*.request",
+      "*.retire",
       "*.text",
       "*.tools",
       "Fetch:*.request",
       "ModelChat:*.add",
       "membrane:*.go",
+      "membrane:*.note",
       "membrane:*.oai",
       "membrane:*.oai_tools",
       "membrane:*.outcome",
@@ -252,7 +308,7 @@
       "Chunk",
       "Request"
     ],
-    "members": 91,
+    "members": 94,
     "writes": [
       "Chunk:*.text",
       "Chunk:*.tools",
@@ -286,6 +342,7 @@
       "chat_auth",
       "chat_claude_bin",
       "chat_max_turns",
+      "chat_tools",
       "chat_turn_timeout_s",
       "started"
     ],
@@ -317,6 +374,26 @@
     "resident": [
       "Component"
     ]
+  },
+  "context": {
+    "imports": [
+      "semtext",
+      "mentions",
+      "vector"
+    ],
+    "classes": [
+      "Context",
+      "SemText"
+    ],
+    "members": 7,
+    "writes": [
+      "*.n",
+      "*.prefix",
+      "*.t",
+      "*.v"
+    ],
+    "claims": [],
+    "boot_facts": []
   },
   "cron": {
     "imports": [
@@ -694,16 +771,9 @@
       "Request",
       "Return"
     ],
-    "members": 118,
+    "members": 145,
     "writes": [
       "*.[]",
-      "*.births_to",
-      "*.go",
-      "*.privileged",
-      "*.retire",
-      "*.scratch",
-      "*.seed",
-      "*.text",
       "Return:*=Return()"
     ],
     "claims": [
@@ -781,7 +851,7 @@
       "Fetch",
       "SemText"
     ],
-    "members": 45,
+    "members": 46,
     "writes": [
       "*.cache",
       "*.emb_n",
@@ -1154,7 +1224,7 @@
       "Peers",
       "Vm"
     ],
-    "members": 31,
+    "members": 30,
     "writes": [
       "*.retire",
       "Peers:seat.born",
@@ -1194,60 +1264,42 @@
     ],
     "classes": [
       "Boot",
-      "LinkPeer",
       "Request"
     ],
-    "members": 47,
+    "members": 4,
     "writes": [
-      "*.ackd",
-      "*.capped",
-      "*.live",
-      "*.ns",
-      "*.retire",
-      "*.sent_n",
-      "*.sent_sig",
-      "*.sid",
-      "*.sprop",
-      "*.wid",
       "LinkAllow:doorbell.prefixes",
       "LinkAllow:log.prefixes",
       "LinkAllow:logview.prefixes",
       "LinkAllow:modelchat.prefixes",
       "LinkAllow:placed.prefixes",
       "LinkAllow:seed.done",
-      "LinkAllow:setting.prefixes",
-      "LinkPeer:*.ack",
-      "LinkPeer:*.cur",
-      "LinkPeer:*.heard",
-      "LinkPeer:*.hidden",
-      "LinkPeer:*.last_n",
-      "LinkPeer:*.ns",
-      "LinkPeer:*.out_n",
-      "LinkPeer:*.up",
-      "Vm:*.connected_at",
-      "Vm:*.heard",
-      "Vm:*.peer",
-      "Vm:*.was_hidden"
+      "LinkAllow:setting.prefixes"
     ],
     "claims": [
       "/ui/link"
     ],
-    "boot_facts": [
-      "lk_epoch",
-      "lk_hold",
-      "lk_lease",
-      "lk_lease_hidden",
-      "lk_max_frame",
-      "lk_max_links",
-      "lk_max_subs",
-      "lk_max_value",
-      "lk_window"
-    ],
-    "virtual": [
-      "LinkPeer"
-    ],
+    "boot_facts": [],
     "resident": [
       "LinkAllow"
+    ]
+  },
+  "llm": {
+    "imports": [
+      "fetch"
+    ],
+    "classes": [
+      "Fetch",
+      "LlmCall"
+    ],
+    "members": 21,
+    "writes": [
+      "Fetch:*.request"
+    ],
+    "claims": [],
+    "boot_facts": [
+      "cloud_models",
+      "seat_default"
     ]
   },
   "logview": {
@@ -1479,7 +1531,8 @@
       "command_timeout_s"
     ],
     "resident": [
-      "Command"
+      "Command",
+      "Channel"
     ]
   },
   "router": {
@@ -1663,6 +1716,26 @@
     ],
     "members": 2,
     "writes": [],
+    "claims": [],
+    "boot_facts": []
+  },
+  "watch": {
+    "imports": [
+      "door",
+      "door_tools",
+      "agent",
+      "chat"
+    ],
+    "classes": [
+      "Request",
+      "Watch"
+    ],
+    "members": 7,
+    "writes": [
+      "Agent:*.go",
+      "Watch:*.healthy",
+      "Watch:*.retire"
+    ],
     "claims": [],
     "boot_facts": []
   },

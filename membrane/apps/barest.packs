@@ -23,8 +23,12 @@ chat_turn
 chat_oai
 chat_membrama
 brain_tools
+llm
+agent
+watch
 vector
 embed
+context
 field
 entityrecall
 movelog

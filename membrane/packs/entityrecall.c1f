@@ -48,14 +48,14 @@ SemText.ent_qc getter:
 -- candidates read only a list, so a missing or failed search is an empty one and the votes are empty, never an error
 SemText.ent_near_states getter: near(this.ent_q, 'FieldState', this.ent_over * this.ent_k) if this.ent_q is List else None
 SemText.ent_near_eps getter: near(this.ent_q, 'FieldEpisode', this.ent_over * this.ent_k) if this.ent_q is List else None
-SemText.ent_cands getter:
+SemText.ent_cands lazy cached getter:
   WHEN this.recall_on != True: None
   ELSE:
     of_s = [${h['eid']}['of'] for h in this.ent_near_states] if this.ent_near_states is List else []
     of_e = [${h['eid']}['of'] for h in this.ent_near_eps] if this.ent_near_eps is List else []
     distinct([e for e in concat(of_s, of_e) if e != None and ${'FieldState:' + e}['v'] is List])
 -- what each candidate is: old (mature, with an episode) or young; whether its mean is one of its points
-SemText.ent_info getter:
+SemText.ent_info lazy cached getter:
   WHEN this.ent_cands == None: None
   ELSE:
     mat = this.field_mature
@@ -67,15 +67,15 @@ SemText.ent_info getter:
 -- each text keeps the vector ids of its APPLIED sentences by sentence number (`ent_vids`, recomputed when the field moves on: once per text, not per ask), so a candidate's
 -- mentions become vector ids by one `props` (the id at each mention's sentence; a sentence not applied yet is past the end: a null) and its mean is one `vmean` (the mean of
 -- the unit vectors; a mention with no vector is skipped): a few steps a candidate however many mentions it has. A candidate with no vector has no mean.
-SemText.ent_vids getter: ['Vector:of:' + this.skey + ':s:' + str(s['start']) for s in head(this.sentences or [], this.field_n or 0)]
-SemText.ent_means getter:
+SemText.ent_vids lazy cached getter: ['Vector:of:' + this.skey + ':s:' + str(s['start']) for s in head(this.sentences or [], this.field_n or 0)]
+SemText.ent_means lazy cached getter:
   WHEN this.ent_info == None: None
   ELSE:
     ms = [{'e': r['e'], 'mi': ${r['e']}['mentioned_in'] or []} for r in this.ent_info if r['mean']]
     [x for x in [{'e': r['e'], 'm': vmean(${pluck(r['mi'], 'text')}.ent_vids[pluck(r['mi'], 'sentence')])} for r in ms] if x['m'] is List]
 
 -- ---- the score of each candidate: its best point, centred; the `ent_k` best entities -----------------------------------------------------------------------------------
-SemText.ent_scored getter:
+SemText.ent_scored lazy cached getter:
   WHEN this.ent_info == None or this.ent_means == None: None
   ELSE:
     q = this.ent_qc
@@ -84,20 +84,20 @@ SemText.ent_scored getter:
     rows = [{'e': r['e'], 'old': r['old'], 'ep': concat([${x['e']}['v'] for x in r['eps']], [${r['st']}['run_acc'] / r['rk']] if r['rk'] > 0 and ${r['st']}['run_acc'] is List else []) if r['old'] else [], 'own': [m['m'] for m in means if m['e'] == r['e']] if r['mean'] else [], 'v': ${r['st']}['v']} for r in this.ent_info]
     pts = [{'e': r['e'], 'p': [p for p in (concat(r['ep'], r['own']) if r['old'] else (r['own'] if len(r['own']) > 0 else [r['v']])) if p is List]} for r in rows]
     [{'e': x['e'], 's': max([dot(unit(p - bg) if bg != None else unit(p), q) for p in x['p']])} for x in pts if len(x['p']) > 0]
-SemText.entity_hits getter:
+SemText.entity_hits lazy cached getter:
   WHEN this.ent_scored == None: None
   ELSE: head(sort_by(sort_by(this.ent_scored, 'e'), 's', True), this.ent_k)
 
 -- ---- the evidence: the texts that moved those entities, by the sum of (score x move) --------------------------------------------------------------------------------------
 -- (entity, text) pairs: each text of the entity's `mentioned_in` once, the ask left out
-SemText.ent_pairs getter:
+SemText.ent_pairs lazy cached getter:
   WHEN this.entity_hits == None: None
   ELSE: fold([], [concat(acc, [{'e': h['e'], 's': h['s'], 't': t} for t in distinct([x['text'] for x in (${h['e']}['mentioned_in'] or [])]) if t != this.eid]) for h in this.entity_hits])
 -- each move a text made of a hit entity, as its part of the text's score
-SemText.ent_parts getter:
+SemText.ent_parts lazy cached getter:
   WHEN this.ent_pairs == None: None
   ELSE: fold([], [concat(acc, [{'k': p['t'] + '#' + str(r['s']), 't': p['t'], 'n': r['s'], 'w': p['s'] * r['m']} for r in (${p['t']}['field_moves'] or []) if r['e'] == p['e'] and r['m'] != None]) for p in this.ent_pairs])
-SemText.entity_votes getter:
+SemText.entity_votes lazy cached getter:
   WHEN this.ent_parts == None: None
   ELSE:
     sents = [{'t': g['rows'][0]['t'], 'n': g['rows'][0]['n'], 'w': dot([x['w'] for x in g['rows']], [1 for x in g['rows']])} for g in group_by(this.ent_parts, 'k')]

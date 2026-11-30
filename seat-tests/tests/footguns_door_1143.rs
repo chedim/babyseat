@@ -165,13 +165,12 @@ fn a_block_of_writes_says_what_was_refused_and_when_nothing_was_written() {
     let t = cliff(port, "Thing:e1.n = 1\nThing:e1.n = 2");
     assert!(t.contains("refused") && t.contains("Thing:e1") && t.contains("already written this round"), "{t}");
     assert!(!t.contains("Thing.refused x1"), "a refusal is told whole, not counted: {t}");
-    // a block whose writes are all already true changes nothing, and says so
+    // a block whose last line is a write answers what the property holds; one whose writes are all already true changes nothing (no reactions) and the answer is still that value
     let t = cliff(port, "Thing:e2.n = 5");
     assert!(t.contains("Thing:e2"), "{t}");
     let t = cliff(port, "Thing:e2.n = 5");
-    assert!(t.contains("nothing was written") && t.contains("already"), "{t}");
-    assert!(!t.starts_with("ran the writes of the block\nreactions: []"), "{t}");
+    assert_eq!(t.trim(), "5", "{t}");
     // a pack written by a block is a write that took effect: the reply says the pack loaded, never that nothing was written
     let t = cliff(port, "Pack:fgz.text = 'PACK fgz 1\\nFgz.shown getter: this.eid\\n'");
-    assert!(t.contains("pack fgz loaded") && !t.contains("nothing was written"), "{t}");
+    assert!(t.contains("pack fgz loaded"), "{t}");
 }

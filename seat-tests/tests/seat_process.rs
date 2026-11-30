@@ -203,7 +203,9 @@ fn a_message_posted_to_the_chat_is_answered_by_the_fake_and_found_through_the_mc
     let (page2, _) = call(port, "entity_query", json!({"q": "name~:membrane::", "k": 100, "offset": 1}));
     assert_eq!(page2.lines().collect::<Vec<_>>(), rows[1..].to_vec(), "offset skips rows");
     let (page, _) = call(port, "entity_query", json!({"q": "name~:membrane::", "k": 2, "offset": 2}));
-    assert_eq!(page.lines().collect::<Vec<_>>(), rows[2..4].to_vec(), "k and offset page");
+    let pl: Vec<&str> = page.lines().collect();
+    assert_eq!(pl[..2].to_vec(), rows[2..4].to_vec(), "k and offset page");
+    assert!(pl.len() == 3 && pl[2].contains("there may be more"), "and a full page says it may not be all: {page}");
     // a Request is VIRTUAL: live in the engine (a block sees it through `instances`), never a row (the query does not list it)
     let (every, _) = call(port, "entity_query", json!({"q": "", "k": 100}));
     assert!(!every.lines().any(|l| l.ends_with("(Request)")), "the requests are not rows: {every}");
@@ -341,9 +343,9 @@ fn request_rows_of_an_earlier_run_are_retired_when_the_seat_starts() {
 #[test]
 fn help_topics_are_entities_the_model_lists_and_reads() {
     let (mut run, port) = seat("help", true);
-    let (list, _) = wait("the help topics", || { let (l, e) = call(port, "entity_query", json!({"q": "kind:Help"})); (l.lines().count() == 16).then_some((l, e)) });
-    for t in ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "ha", "settings", "page", "environment", "edit", "peers", "brain"] { assert!(list.contains(&format!("Help:{t} (Help)")), "{list}"); }
-    for t in ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "ha", "settings", "page", "environment", "edit", "peers", "brain"] {
+    let (list, _) = wait("the help topics", || { let (l, e) = call(port, "entity_query", json!({"q": "kind:Help"})); (l.lines().count() == 18).then_some((l, e)) });
+    for t in ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "ha", "settings", "page", "environment", "edit", "peers", "brain", "chat-backends", "script"] { assert!(list.contains(&format!("Help:{t} (Help)")), "{list}"); }
+    for t in ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "ha", "settings", "page", "environment", "edit", "peers", "brain", "chat-backends", "script"] {
         let disk = std::fs::read_to_string(repo().join(format!("membrane/apps/barest.c1f/help/{t}.md"))).unwrap();
         let (text, err) = wait("the topic's text", || { let (x, e) = call(port, "run_cliff", json!({"code": format!("${{'{}'}}['{}']", format!("Help:{t}"), "text")})); (x.len() > 100).then_some((x, e)) });
         assert!(!err && text == disk, "Help:{t}.text is the file's text");

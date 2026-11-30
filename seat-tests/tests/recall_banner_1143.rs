@@ -438,3 +438,53 @@ fn a_message_with_no_body_entity_does_not_hold_the_queue() {
     until(&h, "the bare message starts", |h| started(h, "w1"));
     until(&h, "the person's message starts", |h| started(h, "m2"));
 }
+
+// ---- THE RUNNING CONTEXT (operator 2026-11-28): a vector per scope that follows where the conversation is, half-life 30 minutes ----------------------
+fn landed(h: &Host, id: &str) { h.write(&format!("{M}{id}:body"), "embedded", json!(true), "person"); h.pump(); }
+fn vec_of(h: &Host, eid: &str) -> Vec<f64> { h.get(eid, "dir").as_array().unwrap_or_else(|| panic!("{eid} has no direction: {:?}", h.get(eid, "dir"))).iter().map(|x| x.as_f64().unwrap()).collect() }
+
+#[test]
+fn a_text_whose_vectors_landed_moves_its_chats_context_and_the_old_ones_fade_by_the_half_life() {
+    let h = seat();
+    said(&h, "m1", "Quokkas eat grass.", 1_700_000_000.0);
+    said(&h, "m2", "The marsupial slept.", 1_700_000_000.0 + 1800.0);
+    born_vec(&h, "m1", 0, &[1.0, 0.0]); landed(&h, "m1");
+    let c = "membrane::Context:main";
+    let d = vec_of(&h, c);
+    assert!((d[0] - 1.0).abs() < 1e-3 && d[1].abs() < 1e-3, "the first text IS the context: {d:?}");
+    born_vec(&h, "m2", 0, &[0.0, 1.0]); landed(&h, "m2");
+    let v = vec_of(&h, c);
+    assert!((v[0] - 0.4472).abs() < 2e-3 && (v[1] - 0.8944).abs() < 2e-3, "one half-life later the old pull is halved (the sum is [0.5, 1]): {v:?}");
+    assert_eq!(h.get(c, "n"), json!(2));
+}
+
+#[test]
+fn a_context_a_model_defines_follows_only_the_texts_under_its_prefix() {
+    let h = seat();
+    said(&h, "m1", "Quokkas eat grass.", 1_700_000_000.0);
+    said(&h, "m2", "The marsupial slept.", 1_700_000_000.0);
+    h.born("membrane::Context:two", "Context", props(json!({"prefix": format!("{M}m2"), "half_life_s": 3600})), "person"); h.pump();
+    born_vec(&h, "m1", 0, &[1.0, 0.0]); landed(&h, "m1");
+    born_vec(&h, "m2", 0, &[0.0, 1.0]); landed(&h, "m2");
+    let d = vec_of(&h, "membrane::Context:two");
+    assert!(d[0].abs() < 1e-3 && (d[1] - 1.0).abs() < 1e-3, "only m2's text is under its prefix: {d:?}");
+    assert_eq!(h.get("membrane::Context:two", "n"), json!(1));
+}
+
+#[test]
+fn the_cosine_query_leans_on_the_chats_context_so_a_terse_ask_keeps_the_thread() {
+    let h = seat();
+    said(&h, "m1", "Quokkas eat grass.", 1_700_000_000.0);
+    ask(&h, "m3", "How about now?", 1_700_000_100.0);
+    receipt(&h, "m3", json!([1.0, 0.0]));
+
+
+    let before = h.get(&format!("{M}m3:body"), "r_query");
+    let before: Vec<f64> = before.as_array().unwrap_or_else(|| panic!("{before:?}")).iter().map(|x| x.as_f64().unwrap()).collect();
+    assert!(before[1].abs() < 1e-3, "no context: the query is the ask's own vector: {before:?}");
+    h.born("membrane::Context:main", "Context", props(json!({"prefix": "membrane::Chat:main:", "half_life_s": 1800, "n": 1})), "person");
+    h.write("membrane::Context:main", "v", json!([0.0, 1.0]), "person"); h.pump();
+    let after = h.get(&format!("{M}m3:body"), "r_query");
+    let after: Vec<f64> = after.as_array().unwrap_or_else(|| panic!("{after:?}")).iter().map(|x| x.as_f64().unwrap()).collect();
+    assert!(after[1] > 0.5, "the context pulls the query toward the thread: {after:?}");
+}

@@ -39,6 +39,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [doctrine-barest.md](doctrine-barest.md) | the doctrine (the system prompt), the banner and the message: what the model gets, and what it promises |
 | [ui-rebuild-plan.md](ui-rebuild-plan.md) | the page as c1f view packs: status per slice, the shell and view-pack contract, markdown and Stop |
 | [graph-link.md](graph-link.md) | joining graphs: the page's and the seat's (slices 1 and 2 built: the page reports, the engine hooks), the seat's local peers over shared memory and the bridge to other machines (section 18, built in 0.7.63: `peers`, `peer_writes`, tokens, supervision, TLS, two seats), the rest design |
+| [protocol-compression.md](protocol-compression.md) | the seat as a protocol compressor: the graph as the table both ends hold, which pieces are built, what one live seat measured (input, output, reasoning), and what is proposed (deltas, an effort dial, receipt bounds, a cold tier) |
 | [waves.md](waves.md) | wavelink: getters as a wave, setters as transactions, the algorithm threads of one VM would use (a design, not built), and what it means for the graph link |
 
 ## Measurements and design notes (dated; not part of the release surface)
@@ -55,5 +56,5 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 
 ## The model's own pages
 
-The topics the model reads with `entity_read Help:<topic>` are files in `membrane/apps/barest.c1f/help/` (`start`, `c1f`, `packs`, `upgrade`, `banner`, `cliff`, `semtext`, `sql`, `legacy`, `ha`, `settings`, `environment`, `page`, `edit`, `peers`, `brain`, `chat-backends`);
+The topics the model reads with `entity_read Help:<topic>` are files in `membrane/apps/barest.c1f/help/` (`start`, `c1f`, `packs`, `upgrade`, `banner`, `cliff`, `semtext`, `sql`, `legacy`, `ha`, `settings`, `environment`, `page`, `script`, `edit`, `peers`, `brain`, `chat-backends`);
 every code block in them is a test (`seat-tests/tests/help_1143.rs`).

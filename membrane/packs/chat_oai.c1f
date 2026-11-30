@@ -47,11 +47,13 @@ ChatMessage.oai_cfg getter:
   ELSE: {'url': this.oai_root + str(${this.oai_entry}['chat_path'] or '/v1/chat/completions'), 'model': this.model_eff, 'bearer_env': ${this.oai_entry}['api_key_env'], 'timeout_s': this.turn_timeout_s, 'max_turns': this.max_turns, 'mcp': 'http://127.0.0.1:' + str(this.port) + '/mcp', 'admin_env': 'MEMBRANE_ADMIN_TOKEN' if this.admin_file != None else None}
 ChatMessage.oai_plan getter: {'refuse': ${this.oai_cfg}['refuse']} if ${this.oai_cfg}['refuse'] != None else {'start': this.oai_cfg}
 
+-- THE TURN'S NOTE (`turn.note`, operator 2026-11-29: a turn that works showed nothing of what it was doing): one short line, written at each step (listing the tools, asking the model, running the tool calls); the page shows it under "Working on it…"
 -- ---- start: the door's tool list, then round 1 -------------------------------------------------------------------------------------------------------------
 -- (the peer rung, packs/chat_membrama.c1f, starts the same way: the door tool list first, read by the same Fetch; its own setter opens round 1)
 Chat.plan on-setter oai-start:
   WHEN ${this.plan}['backend'] in ['oai', 'peer'] and ${this.plan}['start'] != None:
     membrane::Chat[this.cp]:turn.oai = ${this.plan}['start']
+    membrane::Chat[this.cp]:turn.note = 'starting: listing the tools'
     ('Fetch:oai:' + this.cp + ':tools').request = {'id': {'mid': this.cp, 'n': 0}, 'url': ${${this.plan}['start']}['mcp'], 'method': 'POST', 'headers': {'Content-Type': 'application/json', 'X-Turn': 'membrane::Chat:' + this.cp}, 'body': {'jsonrpc': '2.0', 'id': 1, 'method': 'tools/list', 'params': {}}, 'bearer_env': ${${this.plan}['start']}['admin_env'], 'timeout_s': ${${this.plan}['start']}['timeout_s']}
 ChatMessage.oai_trr getter: ${'Fetch:oai:' + this.cp + ':tools'}['request_result']
 ChatMessage.oai_tj getter: ([j for j in [json(str(${this.oai_trr}['body'] or ''))] if j is not Error] or [{}])[0]
@@ -63,9 +65,10 @@ ChatMessage.oai_tools getter:
 Chat.oai_tools on-setter oai-first:
   WHEN ${this.oai_tools}['tools'] != None and not this.over and this.mb_cfg == None:
     membrane::Chat[this.cp]:turn.oai_tools = ${this.oai_tools}['tools']
-    membrane::Chat[this.cp]:turn:round[1] = ChatRound(cp: this.cp, n: 1, messages: [{'role': 'system', 'content': join([this.note, this.banner_slot], '\n\n')}, {'role': 'user', 'content': this.text}])
+    membrane::Chat[this.cp]:turn:round[1] = ChatRound(cp: this.cp, n: 1, seed: [{'role': 'system', 'content': join([this.note, this.banner_slot], '\n\n')}, {'role': 'user', 'content': this.text}])
     membrane::Chat[this.cp]:turn:round[1].go = True
     membrane::Chat[this.cp]:turn.round = 1
+    membrane::Chat[this.cp]:turn.note = 'round 1: asking the model'
 
 -- (a birth runs no setter: each entity made below is told `go = True` AFTER it is born, and the send waits for it, as the message's `queued`)
 -- ---- a round: one streamed call ---------------------------------------------------------------------------------------------------------------------------
@@ -73,6 +76,14 @@ ChatRound.kind getter: 'round'
 ChatRound.turn_e getter: 'membrane::Chat:' + this.cp + ':turn'
 ChatRound.rq getter: 'Fetch:oai:' + this.cp + ':' + str(this.n)
 ChatRound.cfg getter: ${this.turn_e}['oai']
+-- A ROUND STORES NO COPY OF THE CONVERSATION (Memo 2026-11-27: round n+1 held rounds 1..n again, n(n+1)/2 messages for a turn of n rounds; 3,970 stored rounds were 180 MB, one 6.9 MB, and every history load computed them all).
+-- Round 1 stores its `seed` (the doctrine+banner and the message); every round's `messages` is DERIVED: the seed, or the previous round's conversation plus what it said and what its calls returned (`oai_next`).
+-- A getter's value is held in memory only, never stored. A FINISHED turn's rounds are `over`: they derive nothing (the turn keeps the answer, the tools, the numbers), so loading an old round costs nothing.
+ChatRound.over getter: ${this.turn_e}['status'] in ['done', 'error']
+ChatRound.messages getter:
+  WHEN this.over: None
+  ELSE WHEN this.n == 1: this.seed
+  ELSE: ${${this.prev}['oai_next']}['messages']
 ChatRound.oai_req getter:
   WHEN this.go != True or this.messages == None or this.cfg == None or ${this.turn_e}['oai_tools'] == None: None
   ELSE: {'id': {'mid': this.cp, 'n': this.n}, 'url': ${this.cfg}['url'], 'method': 'POST', 'headers': {'Content-Type': 'application/json', 'Accept': 'text/event-stream'}, 'body': {'model': ${this.cfg}['model'], 'messages': this.messages, 'tools': ${this.turn_e}['oai_tools'], 'stream': True}, 'stream': True, 'lines': True, 'keep': True, 'bearer_env': ${this.cfg}['bearer_env'], 'timeout_s': ${this.cfg}['timeout_s']}
@@ -99,7 +110,9 @@ Chunk.oapart on-setter oai-in:
     (this.oacc).tools = str(${this.oacc}['tools'] or '') + ' ' + ${this.oapart}['started']
 
 -- ---- what a round said, from its receipt: the calls assembled from their deltas (an index, an id once, the name and the arguments in pieces) ------------------------------------
-ChatRound.rcpt getter: ${this.rq}['request_result']
+ChatRound.rcpt getter:
+  WHEN this.over: None
+  ELSE: ${this.rq}['request_result']
 ChatRound.rbody getter: str(${this.rcpt}['body'] or '')
 ChatRound.revs getter: [e for e in [json(strip(after(l, 'data:'))) for l in lines(this.rbody) if startswith(l, 'data:')] if e is not Error and e is Dict]
 ChatRound.rchs getter: [(${e}['choices'] or [None])[0] for e in this.revs]
@@ -131,6 +144,7 @@ Chat.step on-setter oai-calls:
     FOR c IN this.calls:
       membrane::Chat[this.cp]:turn:round[str(this.n)]:call[str(c['i'])] = ChatCall(cp: this.cp, n: this.n, i: c['i'], id: c['id'], name: c['name'], args: c['args'])
       membrane::Chat[this.cp]:turn:round[str(this.n)]:call[str(c['i'])].go = True
+    membrane::Chat[this.cp]:turn.note = 'round ' + str(this.n) + ': running ' + str(len(this.calls)) + ' tool call' + ('s' if len(this.calls) != 1 else '') + ': ' + join([c['name'] for c in this.calls], ', ')
 ChatCall.kind getter: 'call'
 ChatCall.rq getter: 'Fetch:oai:' + this.cp + ':' + str(this.n) + ':' + str(this.i)
 ChatCall.cfg getter: ${'membrane::Chat:' + this.cp + ':turn'}['oai']
@@ -160,18 +174,19 @@ ChatRound.results getter:
   WHEN ${this.step}['calls'] != True: None
   ELSE: ([r for r in [[${e}['out'] for e in this.call_eids]] if len([x for x in r if x == None]) == 0] or [None])[0]
 ChatRound.assistant getter: {'role': 'assistant', 'content': (this.said or None), 'tool_calls': [{'id': c['id'], 'type': 'function', 'function': {'name': c['name'], 'arguments': c['args'] or '{}'}} for c in this.calls]}
-ChatRound.oai_next getter: {'raw': this.raw, 'messages': concat(concat(this.messages, [this.assistant]), [{'role': 'tool', 'tool_call_id': r['id'], 'content': r['text']} for r in this.results])} if this.results != None else None
+ChatRound.oai_next getter: None if this.over else {'raw': this.raw, 'messages': concat(concat(this.messages, [this.assistant]), [{'role': 'tool', 'tool_call_id': r['id'], 'content': r['text']} for r in this.results])} if this.results != None else None
 Chat.oai_next on-setter oai-next:
   WHEN this.oai_next != None:
     ('ModelChat:' + before(this.cp, ':message:')).add = ${this.oai_next}['raw']
     FOR r IN this.results:
       membrane::Chat[this.cp]:turn:tool[r['id']] = ChatTool(name: r['name'], input: r['input'], result: r['text'])
-    membrane::Chat[this.cp]:turn:round[str(this.n + 1)] = ChatRound(cp: this.cp, n: this.n + 1, messages: ${this.oai_next}['messages'])
+    membrane::Chat[this.cp]:turn:round[str(this.n + 1)] = ChatRound(cp: this.cp, n: this.n + 1)
     membrane::Chat[this.cp]:turn:round[str(this.n + 1)].go = True
     membrane::Chat[this.cp]:turn.round = this.n + 1
+    membrane::Chat[this.cp]:turn.note = 'round ' + str(this.n + 1) + ': asking the model'
 
 -- ---- the raw exchange of the round, for `ModelChat:<chat>` (packs/model_chat.c1f): the prompt (round 1), the reply as the stream said it, each call, each result, the error ----------------------------------------
-ChatRound.raw getter: '── ' + str(this.cp) + ' round ' + str(this.n) + ' ──\n' + (join(['[' + str(m['role']) + ']\n' + str(${m}['content'] or '') + '\n' for m in this.messages], '') if this.n == 1 else '') + (('[assistant]\n' + this.said + '\n') if this.said != '' else '') + join(['[call] ' + str(c['name']) + ' ' + str(c['args'] or '{}') + '\n' for c in this.calls], '') + join(['[tool]\n' + str(r['text']) + '\n' for r in (this.results or [])], '') + (('[error]\n' + str(${this.step}['fail']) + '\n') if ${this.step}['fail'] != None else '')
+ChatRound.raw getter: None if this.over else '── ' + str(this.cp) + ' round ' + str(this.n) + ' ──\n' + (join(['[' + str(m['role']) + ']\n' + str(${m}['content'] or '') + '\n' for m in this.messages], '') if this.n == 1 else '') + (('[assistant]\n' + this.said + '\n') if this.said != '' else '') + join(['[call] ' + str(c['name']) + ' ' + str(c['args'] or '{}') + '\n' for c in this.calls], '') + join(['[tool]\n' + str(r['text']) + '\n' for r in (this.results or [])], '') + (('[error]\n' + str(${this.step}['fail']) + '\n') if ${this.step}['fail'] != None else '')
 
 -- ---- what the turn has used, over its rounds (explicit, round by round) -----------------------------------------------------------------------------------------------
 ChatRound.prev getter: 'membrane::Chat:' + this.cp + ':turn:round:' + str(this.n - 1) if this.n > 1 else None
@@ -180,8 +195,15 @@ ChatRound.names_before getter: ${this.prev}['names'] or []
 ChatRound.ids getter: concat(this.ids_before, [c['id'] for c in this.calls])
 ChatRound.names getter: concat(this.names_before, [c['name'] for c in this.calls])
 -- the endpoint's own numbers, summed over the rounds: `seen` says whether any round reported usage (an endpoint that never does leaves the turn's usage empty)
-ChatRound.cum getter: {'in': (${${this.prev}['cum']}['in'] or 0) + (${this.usage}['prompt_tokens'] or 0), 'out': (${${this.prev}['cum']}['out'] or 0) + (${this.usage}['completion_tokens'] or 0), 'seen': ${${this.prev}['cum']}['seen'] == True or this.usage != None}
-ChatRound.usage_out getter: {'input_tokens': ${this.cum}['in'], 'output_tokens': ${this.cum}['out']} if ${this.cum}['seen'] == True else None
+ChatRound.cum getter: {'in': (${${this.prev}['cum']}['in'] or 0) + (${this.usage}['prompt_tokens'] or 0), 'out': (${${this.prev}['cum']}['out'] or 0) + (${this.usage}['completion_tokens'] or 0), 'rs': (${${this.prev}['cum']}['rs'] or 0) + (${${this.usage}['completion_tokens_details']}['reasoning_tokens'] or 0), 'rseen': ${${this.prev}['cum']}['rseen'] == True or ${${this.usage}['completion_tokens_details']}['reasoning_tokens'] != None, 'seen': ${${this.prev}['cum']}['seen'] == True or this.usage != None}
+ChatRound.usage_out getter: ({'input_tokens': ${this.cum}['in'], 'output_tokens': ${this.cum}['out'], 'reasoning_tokens': ${this.cum}['rs']} if ${this.cum}['rseen'] == True else {'input_tokens': ${this.cum}['in'], 'output_tokens': ${this.cum}['out']}) if ${this.cum}['seen'] == True else None
+
+-- THE TURN'S MODEL CALLS DO NOT STAY (`Fetch` is RESIDENT: every row is loaded at every boot; Memo's 5,322 `Fetch:oai:` rows were 132 MB, one of them 9 MB): once the turn is over, `Fetch:oai:<chat>` and every
+-- call under it (a colon path owns its children: the rounds' streams, the tools' replies, the tool list) are retired. What the turn keeps is in the ChatResponse, the ChatTool rows, its numbers and the ModelChat log.
+ChatMessage.oai_sweep getter: ('Fetch:oai:' + this.cp) if this.over and ${this.turn_eid}['backend'] == 'oai' else None
+ChatMessage.oai_sweep on-setter oai-sweep:
+  WHEN this.oai_sweep != None:
+    (this.oai_sweep).retire = True
 
 -- ---- the end of the turn ------------------------------------------------------------------------------------------------------------------------------------------
 ChatMessage.oai_round getter: 'membrane::Chat:' + this.cp + ':turn:round:' + str(${this.turn_eid}['round'] or 0)
@@ -192,6 +214,8 @@ ChatMessage.oai_res getter:
   WHEN this.over: None
   ELSE WHEN ${this.oai_tools}['fail'] != None: {'fail': ${this.oai_tools}['fail']}
   ELSE WHEN ${this.oai_step}['fail'] != None: {'fail': ${this.oai_step}['fail']}
+  -- a round whose own setter was refused (a step budget, a refused write) cannot go on: the turn ends HERE, saying which round and why, and never as a quiet empty `done` (Memo, 2026-11-29)
+  ELSE WHEN ${this.oai_round}['refused'] != None: {'fail': 'round ' + str(${this.turn_eid}['round']) + ' could not go on: ' + clip(str(${this.oai_round}['refused']), 300)}
   ELSE WHEN ${this.oai_step}['final'] != None: {'text': ${this.oai_step}['final']}
   ELSE WHEN ${this.oai_step}['capped'] == True: {'text': ${this.oai_round}['said'] + '\n\n(stopped at the ceiling of ' + str(this.max_turns) + ' turns)'}
   ELSE: None

@@ -228,6 +228,22 @@ fn a_plain_answer_turn_is_one_streamed_call_with_the_doctrine_the_message_and_th
 }
 
 #[test]
+fn the_reasoning_tokens_an_endpoint_reports_are_kept_on_the_turn_summed_over_its_rounds_and_absent_when_it_says_none() {
+    // the endpoint says how much of the completion was hidden reasoning (`completion_tokens_details.reasoning_tokens`): the turn keeps it beside the input and the output, so the output can be told apart
+    let fake = Fake::start(|_, _| {
+        let mut ev = words(&["ok"]);
+        ev.push(json!({"choices": [], "usage": {"prompt_tokens": 11, "completion_tokens": 30, "completion_tokens_details": {"reasoning_tokens": 22}}}));
+        Reply::Sse(ev, 0)
+    });
+    let (mut run, port, _dir) = seat_on("oai-reasoning", &fake, &[]);
+    let id = send(port, "think about it");
+    let v = ended(port, &id);
+    assert_eq!(v["state"], "done", "{v}");
+    assert_eq!(v["turn"]["usage"], json!({"input_tokens": 11, "output_tokens": 30, "reasoning_tokens": 22}), "{v}");
+    assert!(terminate(&mut run));
+}
+
+#[test]
 fn a_tool_call_runs_through_the_doors_own_tool_logic_and_its_result_goes_back_to_the_model() {
     let fake = Fake::start(|n, _| if n == 1 {
         Reply::Sse(tool_round("call_a1", "entity_write", r#"{"spec":"Thing:probe","prop":"x","value":5}"#), 0)
@@ -272,6 +288,63 @@ fn the_answer_is_streamed_into_the_event_stream_as_it_arrives() {
     assert!(partial.iter().any(|p| !p.is_empty() && p.len() < "one two three".len() && "one two three".starts_with(p)), "a running event shows a part of the answer: {partial:?}");
     let last = evs.last().unwrap();
     assert_eq!((last["state"].as_str(), last["response"].as_str()), (Some("done"), Some("one two three")), "{last}");
+    assert!(terminate(&mut run));
+}
+
+/// a round is stored without the conversation: round n+1 used to hold a copy of everything before it (messages of rounds 1..n again), so a turn of n rounds stored n(n+1)/2 messages; Memo's
+/// 3,970 round rows were 180 MB of that, one of them 6.9 MB. The conversation of a RUNNING turn is derived from the previous round (the request still carries all of it, the test above), and a
+/// finished turn's rounds compute nothing (their numbers are in the turn).
+#[test]
+fn a_round_stores_no_copy_of_the_conversation_and_a_finished_turns_rounds_compute_nothing() {
+    let fake = Fake::start(|n, _| if n == 1 {
+        Reply::Sse(tool_round("call_a1", "entity_write", r#"{"spec":"Thing:probe","prop":"x","value":5}"#), 0)
+    } else { Reply::Sse(words(&["It is ", "written."]), 0) });
+    let (mut run, port, dir) = seat_on("oai-rounds", &fake, &["--fact", FULL]);
+    let id = send(port, "write it");
+    let v = ended(port, &id);
+    assert_eq!(v["state"], "done", "{v}");
+    let m = fake.body(1)["messages"].as_array().unwrap().clone();
+    assert_eq!(m.len(), 4, "round two still sends the whole conversation: {m:?}");
+    // the stored rows: no `messages` anywhere on a round
+    let round = |n: u32| format!("membrane::Chat:main:message:{id}:turn:round:{n}");
+    let stored = wait("the round rows stored", || {
+        let db = rusqlite::Connection::open_with_flags(dir.join("field.sqlite3"), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+        let body = |k: String| db.query_row("SELECT body FROM c_field WHERE k = ?1", [k], |r| r.get::<_, String>(0)).ok();
+        Some((body(round(1))?, body(round(2))?))
+    });
+    for (n, body) in [(1, &stored.0), (2, &stored.1)] {
+        let j: J = serde_json::from_str(body).unwrap();
+        assert!(j["props"].get("messages").map_or(true, |x| x.is_null()), "round {n} stores the conversation: {} bytes", body.len());
+    }
+    assert!(stored.1.len() < 2000, "round 2's row is {} bytes: it carries no copy of what came before", stored.1.len());
+    // a finished turn's round computes none of its stream getters
+    let (said, _) = call(port, "run_cliff", json!({"code": format!("${{'{}'}}['said']", round(1))}));
+    assert!(said == "" || said == "None" || said.starts_with("null"), "a finished turn's round still computes what it said: {said}");
+    assert!(terminate(&mut run));
+}
+
+/// `Fetch` is a RESIDENT class (every row is loaded at every boot): the model calls of a finished turn (its streams, its tool replies) are retired with it, not kept for ever. Memo's 5,322
+/// `Fetch:oai:` rows were 132 MB loaded at each start, one of them 9 MB. What the turn keeps is in its answer, its ChatTool rows, its numbers and the ModelChat log.
+#[test]
+fn the_fetch_rows_of_a_finished_turn_are_retired_and_the_turn_keeps_its_answer_tools_and_log() {
+    let fake = Fake::start(|n, _| if n == 1 {
+        Reply::Sse(tool_round("call_a1", "entity_write", r#"{"spec":"Thing:probe","prop":"x","value":5}"#), 0)
+    } else { Reply::Sse(words(&["It is ", "written."]), 0) });
+    let (mut run, port, dir) = seat_on("oai-sweep", &fake, &["--fact", FULL]);
+    let id = send(port, "write it");
+    let v = ended(port, &id);
+    assert_eq!(v["state"], "done", "{v}");
+    let rows = || {
+        let db = rusqlite::Connection::open_with_flags(dir.join("field.sqlite3"), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).unwrap();
+        db.query_row("SELECT count(*) FROM c_field WHERE k LIKE ?1", [format!("Fetch:oai:main:message:{id}%")], |r| r.get::<_, i64>(0)).unwrap()
+    };
+    wait("the finished turn's Fetch rows retired", || (rows() == 0).then_some(()));
+    // what the turn keeps
+    let v = view(port, &id);
+    assert_eq!((v["response"].clone(), v["tools"].clone()), (json!("It is written."), json!(["entity_write"])), "{v}");
+    let (t, _) = call(port, "run_cliff", json!({"code": format!("${{'membrane::Chat:main:message:{id}:turn:tool:call_a1'}}['name']")}));
+    assert_eq!(t, "entity_write", "the tool row stays");
+    assert!(model_chat(port).contains("write it"), "the ModelChat log stays");
     assert!(terminate(&mut run));
 }
 
@@ -510,6 +583,24 @@ fn a_seat_that_offers_one_tool_shows_only_it_to_the_model_and_refuses_the_others
     let (_, tl) = http(port, "POST", "/mcp", &json!({"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}}).to_string());
     let tl: J = serde_json::from_str(&tl).unwrap();
     let all: Vec<&str> = tl["result"]["tools"].as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap()).collect();
-    assert_eq!(all, ["entity_query", "entity_read", "entity_write", "run_cliff"], "the page and a person see the door's whole list");
+    assert_eq!(all, ["entity_query", "entity_read", "entity_write", "run_cliff", "run_agent", "list_agents", "kill_agent", "entity_create", "entity_update", "entity_delete", "add_watch", "remove_watch", "list_watches"], "the page and a person see the door's whole list");
     assert!(terminate(&mut run));
+}
+
+#[test]
+fn a_running_turn_says_what_it_is_doing_in_its_turn_note_for_the_page() {
+    // round 1 asks for a tool (the model is held for a moment), round 2 answers (held too): the note names the step each time
+    let fake = Fake::start(|n, _| {
+        std::thread::sleep(Duration::from_millis(1800));
+        if n == 1 { Reply::Sse(tool_round("c1", "entity_query", r#"{"q": "kind:Boot"}"#), 0) } else { Reply::Sse(words(&["done"]), 0) }
+    });
+    let (_run, port, _d) = seat_on("oai-note", &fake, &[r#"--fact"#, r#"chat_tools=["entity_query","run_cliff"]"#]);
+    let id = send(port, "look");
+    let note = |port: u16| -> String { let (_, b) = http(port, "GET", &format!("/membrane/chat/message/{id}"), ""); let v: J = serde_json::from_str(&b).unwrap(); v["turn"]["note"].as_str().unwrap_or("").to_string() };
+    let first = wait("the note of round 1", || { let n = note(port); n.contains("round 1").then_some(n) });
+    assert!(first.contains("asking the model"), "{first}");
+    let second = wait("the note of round 2", || { let n = note(port); n.contains("round 2").then_some(n) });
+    assert!(second.contains("asking the model"), "{second}");
+    let v = ended(port, &id);
+    assert_eq!(v["response"], "done");
 }
