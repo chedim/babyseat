@@ -267,7 +267,7 @@
       "ChatRound",
       "Chunk"
     ],
-    "members": 72,
+    "members": 73,
     "writes": [
       "*.request",
       "*.retire",

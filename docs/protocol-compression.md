@@ -35,7 +35,7 @@ From the stored turns of one live seat (2,789 turns with usage; the call counts 
 
 One live turn measured directly from its stored reply streams (46 rounds, one provider): of the 64,760 completion tokens the endpoint reported, 55,921 were reasoning (86%, which confirms the estimate above); tool-call arguments were about 6% of the streamed characters and no visible text was streamed between calls. Of the 941,712 prompt tokens, 898,777 (95%) were served from the provider's cache. So within a turn the input is mostly cheap, and the output, mostly reasoning, is the cost to act on.
 
-The `reasoning_tokens` and `cached_tokens` an endpoint reports are now kept on a turn beside `input_tokens` and `output_tokens` (`chat_oai.c1f`, `ChatRound.usage_out`; each field is absent when the endpoint does not report it).
+The `reasoning_tokens` and `cached_tokens` an endpoint reports are now kept on a turn beside `input_tokens` and `output_tokens` (`chat_oai.c1f`, `ChatRound.usage_out`; each field is absent when the endpoint does not report it). Each round keeps its own numbers too (`used` on the round row), so the per-round shape of the reasoning can be measured: the first live measurement above could not be split by round, because the reply streams are collected when a turn ends.
 
 ## What is proposed, and what is built but off
 

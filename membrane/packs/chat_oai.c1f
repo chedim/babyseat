@@ -195,6 +195,10 @@ ChatRound.names_before getter: ${this.prev}['names'] or []
 ChatRound.ids getter: concat(this.ids_before, [c['id'] for c in this.calls])
 ChatRound.names getter: concat(this.names_before, [c['name'] for c in this.calls])
 -- the endpoint's own numbers, summed over the rounds: `seen` says whether any round reported usage (an endpoint that never does leaves the turn's usage empty)
+ChatRound.ut getter: {'in': ${this.usage}['prompt_tokens'], 'out': ${this.usage}['completion_tokens'], 'think': ${${this.usage}['completion_tokens_details']}['reasoning_tokens'], 'cached': ${${this.usage}['prompt_tokens_details']}['cached_tokens']} if this.usage != None else None
+ChatRound.ut on-setter keep-round-usage:
+  WHEN this.ut != None:
+    this.used = this.ut
 ChatRound.cum getter: {'in': (${${this.prev}['cum']}['in'] or 0) + (${this.usage}['prompt_tokens'] or 0), 'out': (${${this.prev}['cum']}['out'] or 0) + (${this.usage}['completion_tokens'] or 0), 'rs': (${${this.prev}['cum']}['rs'] or 0) + (${${this.usage}['completion_tokens_details']}['reasoning_tokens'] or 0), 'rseen': ${${this.prev}['cum']}['rseen'] == True or ${${this.usage}['completion_tokens_details']}['reasoning_tokens'] != None, 'cs': (${${this.prev}['cum']}['cs'] or 0) + (${${this.usage}['prompt_tokens_details']}['cached_tokens'] or 0), 'cseen': ${${this.prev}['cum']}['cseen'] == True or ${${this.usage}['prompt_tokens_details']}['cached_tokens'] != None, 'seen': ${${this.prev}['cum']}['seen'] == True or this.usage != None}
 ChatRound.usage_out getter:
   WHEN ${this.cum}['seen'] != True: None

@@ -504,6 +504,7 @@
       "ChatRound.turn_e": "Text?",
       "ChatRound.usage": "Any",
       "ChatRound.usage_out": "Dict?",
+      "ChatRound.ut": "Dict?",
       "Chunk.oacc": "Text",
       "Chunk.oapart": "Dict?",
       "Chunk.ochs": "List(Any)",
@@ -520,6 +521,7 @@
       "Chat.oai_tools": "Any",
       "Chat.outcome": "Any",
       "Chat.round": "Num?",
+      "ChatRound.used": "Dict?",
       "ModelChat.add": "Any"
     },
     "findings": []

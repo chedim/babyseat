@@ -324,6 +324,29 @@ fn the_answer_is_streamed_into_the_event_stream_as_it_arrives() {
     assert!(terminate(&mut run));
 }
 
+/// each ROUND keeps its own numbers (`used`: {in, out, think, cached}), so the turn's reasoning can be told round by round after the reply streams are collected (a turn's `usage` is only the sum)
+#[test]
+fn each_round_keeps_its_own_token_numbers_on_its_row() {
+    let fake = Fake::start(|n, _| {
+        let mut ev = if n == 1 { tool_round("call_u1", "entity_write", r#"{"spec":"Thing:probe","prop":"x","value":5}"#) } else { words(&["done"]) };
+        let (out, think, cached) = if n == 1 { (40, 30, 5) } else { (12, 2, 60) };
+        ev.push(json!({"choices": [], "usage": {"prompt_tokens": 100 * n, "completion_tokens": out, "completion_tokens_details": {"reasoning_tokens": think}, "prompt_tokens_details": {"cached_tokens": cached}}}));
+        Reply::Sse(ev, 0)
+    });
+    let (mut run, port, dir) = seat_on("oai-used", &fake, &["--fact", FULL]);
+    let id = send(port, "write it");
+    assert_eq!(ended(port, &id)["state"], "done");
+    let round = |n: u32| format!("membrane::Chat:main:message:{id}:turn:round:{n}");
+    let used = wait("the rounds' numbers stored", || {
+        let db = rusqlite::Connection::open_with_flags(dir.join("field.sqlite3"), rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY).ok()?;
+        let u = |k: String| -> Option<J> { let b = db.query_row("SELECT body FROM c_field WHERE k = ?1", [k], |r| r.get::<_, String>(0)).ok()?; let j: J = serde_json::from_str(&b).ok()?; j["props"].get("used").filter(|x| !x.is_null()).cloned() };
+        Some((u(round(1))?, u(round(2))?))
+    });
+    assert_eq!(used.0, json!({"in": 100, "out": 40, "think": 30, "cached": 5}), "round 1: {used:?}");
+    assert_eq!(used.1, json!({"in": 200, "out": 12, "think": 2, "cached": 60}), "round 2: {used:?}");
+    assert!(terminate(&mut run));
+}
+
 /// a round is stored without the conversation: round n+1 used to hold a copy of everything before it (messages of rounds 1..n again), so a turn of n rounds stored n(n+1)/2 messages; Memo's
 /// 3,970 round rows were 180 MB of that, one of them 6.9 MB. The conversation of a RUNNING turn is derived from the previous round (the request still carries all of it, the test above), and a
 /// finished turn's rounds compute nothing (their numbers are in the turn).
