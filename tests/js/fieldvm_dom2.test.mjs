@@ -1,5 +1,5 @@
 // DOM v2 of the browser VM (fieldvm.js), in headless Chrome over the DevTools protocol: form and SVG tags, the attribute
-// allow-list (one table, DOM_ALLOW), refused names with a visible reason, events written back as entity writes, and a pack's
+// attributes as given (no table), events written back as entity writes, and a pack's
 // writes onto the element (value, disabled, focused) without an echo loop.
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -42,8 +42,8 @@ try {
   // each new tag is an element of its own tag, SVG in the SVG namespace; an unknown one is a div with a visible reason
   for (const t of ['input', 'textarea', 'select', 'option', 'form', 'label', 'button']) assert.deepEqual(r.tags[t], [t, HTML], t);
   for (const t of ['svg', 'g', 'circle', 'line', 'path', 'text', 'rect']) assert.deepEqual(r.tags[t], [t, SVG], t);
-  assert.equal(r.script.tag, 'div');
-  assert.match(r.script.refused.tag, /allow-list/);
+  assert.equal(r.script.tag, 'script', 'any tag is made: nothing is refused');
+  assert.equal(r.script.refused, undefined);
 
   // each new attribute lands
   assert.deepEqual(r.attrs, { placeholder: 'ph', disabled: true, type: 'text', name: 'n', for: 'x', tabindex: '3', rows: '4',
@@ -51,10 +51,9 @@ try {
   assert.deepEqual(r.geo, { cx: '1', cy: '2', r: '3', x: '4', y: '5', x1: '6', y1: '7', x2: '8', y2: '9', d: 'M0 0L1 1', width: '10',
     height: '11', viewBox: '0 0 10 10', points: '0,0 1,1', fill: 'red', stroke: 'blue', 'stroke-width': '2', transform: 'rotate(5)' });
 
-  // style, an event handler, src and a javascript: href are refused, and the refusal is visible (on the entity and on the element)
-  assert.deepEqual([r.bad.style, r.bad.onclick, r.bad.src, r.bad.href], [null, null, null, null]);
-  for (const k of ['style', 'onclick', 'src', 'href']) assert.ok(r.bad.refused[k], `${k} has a reason`);
-  assert.match(r.bad.marked, /style/);
+  // style, an event handler, src and any href scheme are the element's own, applied as given (the element has no `src` or `href` property, so those are attributes)
+  assert.match(r.bad.style, /color:\s*red/); assert.deepEqual([r.bad.onclick, r.bad.src, r.bad.href], ['alert(1)', 'x.png', 'javascript:alert(1)']);
+  assert.equal(r.bad.refused, undefined, 'nothing is refused, so nothing is recorded'); assert.equal(r.bad.marked, null);
 
   // events as writes on the DomNode
   assert.equal(r.input, 'hello');

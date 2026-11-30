@@ -148,29 +148,17 @@ binding `cliffvm:src/web.rs`) and runs in the babyseat client (`membrane/apps/ba
   declare on), then applies each `field.write` and `field.pack` event from `/ui/serve/event`. When the stream drops it
   reconnects and takes a fresh snapshot. Toward the seat the page is read-only: what its packs write stays in the page.
 - **View packs:** packs importing `dom` wait on the seat and run in the page. `DomNode:<key>` entities are elements:
-  `tag` (allow-listed), `text` (textContent only, never HTML), `parent`, and allow-listed attributes (`href` http(s)
-  only). A click writes `clicked`. A round's DOM writes are applied together, once per frame.
-- **DOM v2 (W1, #1143):** `DOM_ALLOW` in `fieldvm.js` is the ONE table of what a pack may put in the page: tags (the
-  old ones plus `input textarea select option form label button`), SVG tags (`svg g circle line path text rect`, made in
-  the SVG namespace), attributes (`value placeholder disabled type name for tabindex rows checked selected multiple`, the SVG geometry names, and
-  the `aria-*` / `data-*` prefixes). Refused, with a visible reason (`data-refused` on the element, `refused` {name:
-  reason} on the DomNode): `style`, `src`, `srcdoc`, `formaction`, every `on*`, a `href` that is not http(s), and a tag
-  outside the table (made a div). Events are written back as entity writes: `input`/`change` -> `value` (the text),
-  `submit` -> `submitted` (time; the default navigation is cancelled), `keydown` -> `key` `{key, shift, ctrl, composing, time}` (`composing` = `isComposing`: an IME's Enter)
-  (Enter without Shift in a textarea is `preventDefault`ed: that is how a chat sends), `focus`/`blur` -> `focused`
-  (bool), `scroll` -> `scroll` `{top, height, client}`, `click` -> `clicked`. The other direction: a pack's write of
-  `value`, `disabled` or `focused` (a `focus()` / `blur()` call) updates the element; an event whose value or flag the
-  field already holds writes nothing, and a `value` equal to the element's own is not set (the caret and the user's
-  typing stay). Page elements (`link`) get the same events. Test: `tests/js/fieldvm_dom2.test.mjs` (headless Chrome).
-- **Shell gaps closed (w60, #1143):** a pack's write of `scroll` `{top: n}` or `'end'` scrolls the element (after the round's other writes, so
-  the rows written in the same round are there; the measured `{top, height, client}` is written back, so the field holds what is true; an
-  event's own `{top, height, client}` is no command). `before` (a sibling DomNode eid) puts a node above that sibling when it is made; writing
-  it again moves the node; any other write never reorders. The shell's explicit drivers, called by the mount (nothing starts by itself):
-  `host.run_clock(ms)` / `host.stop_clock()` (one `setInterval` that ticks the field; `host.timers` is the seam a test fakes) and
-  `host.track_hidden()` (`Conn:page.hidden`, a bool, at start and on `visibilitychange`). Test: `tests/js/fieldvm_shell.test.mjs`.
+  `tag` (any tag), `text` (textContent), `parent`, and every other property is the element's own (below). A click writes
+  `clicked`. A round's DOM writes are applied together, once per frame.
+- **The DOM and JavaScript as entities and methods** (operator 2026-11-30: "the model should be able to do through cliff anything that JS can"; `membrane/apps/barest.c1f/ui/fieldvm.js`, `tests/js/fieldvm_jsmap.test.mjs`, `fieldvm_dom2.test.mjs`). There is NO allow-list and nothing is refused: the old table `DOM_ALLOW` is gone.
+  - **Any tag, any property.** `tag` may be any tag; `svg` and `math` start their own namespace and everything under them inherits it (a `foreignObject` hands its children back to HTML), also when `parent` arrives a round after `tag`. Every other property of a DomNode is the element's: its own property where it has a writable one and the written value has that property's type (`style`, `innerHTML`, `className`, `hidden`, `width` of a canvas), else its attribute (always in SVG and MathML; `class`, `data-*`, `aria-*`, `onclick` as text, `spellcheck: 'false'`). A null or false removes the attribute. A failure is the node's `error`. The host keeps `tag`, `parent`, `before`, `text`, `focused`, `scroll`, `reload`, `copy` and the event props (`clicked`, `key`, `pointer`, ...) for itself.
+  - **Methods are writes.** `call = {id, method, args}` on a DomNode runs that method on its element; `get = {id, path}` reads a dotted path; `set = {id, prop, value}` assigns; each answers on `<verb>_result` as `{id, ok, value | error, ms}`; a Promise is awaited and a failure is a receipt, not a crash.
+  - **Objects are entities.** `Js:<name>` is a page global (`Js:window`, `Js:document`, `Js:Math`, `Js:JSON`, `Js:Promise`, anything on `globalThis`). A value a call returns is plain data by value, an element a pack made as `{"$ref": "DomNode:<key>"}`, and anything else a new entity `{"$ref": "Js:h<n>"}` that stands for the object: `canvas.getContext('webgl')` is an entity, and `Js:h1.call = {method: 'clearColor', args: [0, 0, 0, 1]}` is the next call. An argument `{"$ref": eid}` is the object behind that entity. `retire = true` on a Js entity lets the object go.
+  - **Events are writes.** `listen = ['pointerdown', 'keyup', ...]` on a DomNode or a Js entity (`Js:window` for `resize`) makes each event of that type a write `event` {type, at, key, code, button, clientX, clientY, deltaX, deltaY, pointerId, value, ...}; asking twice is one listener. The events the shell already wrote (`clicked`, `key`, `pointer`, `wheel`, `scroll`, `focused`, `value`, `submitted`) are unchanged.
+  - **The authority is the page's.** What a pack may do is what JavaScript in that page may do, including what the page's cookie and token reach. The caps the page tells the seat (`Vm:<ns>.caps.dom`, `dom_map_report()`) are `{mode: 'reflect', tags: 'any', attrs: 'any', verbs}` and a hash. The page's `Fetch` driver (same origin, no authorization header, below) is its own limit and is not changed here: `Js:window.call = {method: 'fetch', ...}` is the unrestricted route.
 - **The page's own DOM:** `link(document.body)` puts every page element (open shadow roots included) in the field as
-  `DomNode:page:#<id>` (`DomNode:page:<n>` without an id) with `page=true`, its tag, parent, id, own text and the
-  allow-listed attributes. A new element is born whole, a change is written (only what differs from the field, so a
+  `DomNode:page:#<id>` (`DomNode:page:<n>` without an id) with `page=true`, its tag, parent, id, own text and all its
+  attributes. A new element is born whole, a change is written (only what differs from the field, so a
   pack's own write never echoes), a removed element leaves the field (`Fields::remove`: what read or referenced it
   recalculates). Packs read page elements, put their nodes in them (`parent = 'DomNode:page:#chat'`) and write to them;
   writing `text` replaces the element's content.

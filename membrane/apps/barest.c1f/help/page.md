@@ -41,3 +41,26 @@ List the pages, then read the newest one. A page is fine when `state` is `connec
 -- write Page:p3fa91c0e.report = {"view": "settings", "hidden": false, "load_errors": {}}
 -- reads Vm:p3fa91c0e.state = "connected"
 ```
+
+## Any element, any method, any object of the page
+
+A view pack in the page is held to no list of tags or attributes. A `DomNode` is any element (`tag: 'canvas'`, `'video'`, `'svg'`, `'math'`; an element under an `svg` is an SVG element), and every other property of it is the element's own: `style`, `innerHTML`, `className`, `width`, `src`, `onclick`, `data-x`.
+
+A method is a write. `<DomNode>.call = {id, method, args}` runs the method on the element, and the receipt lands on `call_result` as `{id, ok, value | error, ms}`. `get = {id, path}` reads a property (a dotted path), `set = {id, prop, value}` assigns one, and `listen = ['pointerdown', 'keyup']` makes each event of those types a write on `event`.
+
+An object a call returns is an entity, `{"$ref": "Js:h1"}`, and the same four writes work on it. The page's globals are entities too: `Js:window`, `Js:document`, `Js:Math`, `Js:JSON`. Plain data comes back by value, and an argument written as an entity is the object behind it.
+
+```c1f
+View.draw on-setter draw-view:
+  WHEN this.draw == True:
+    ('DomNode:demo:canvas').tag = 'canvas'
+    ('DomNode:demo:canvas').width = 120
+    ('DomNode:demo:canvas').call = {'id': 'ctx', 'method': 'getContext', 'args': ['2d']}
+View.ctx getter: ${${'DomNode:demo:canvas'}['call_result']}['value']
+View.paint on-setter paint-view:
+  WHEN this.ctx != None:
+    (this.ctx).set = {'id': 'f', 'prop': 'fillStyle', 'value': 'teal'}
+    (this.ctx).call = {'id': 'r', 'method': 'fillRect', 'args': [0, 0, 60, 60]}
+-- given View:demo {"draw": false}
+-- reads View:demo.ctx = null
+```

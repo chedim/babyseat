@@ -86,7 +86,7 @@ try {
   assert.deepEqual(a.writes().map((x) => `${x.spec} ${x.prop}`).sort(), [`Page:${ns} report`, `Vm:${ns} caps`].sort(), 'the load: one caps write and one report write');
   assert.equal(a.posts.length, 2, 'no other POST of any kind');
   const caps = await call(seat, 'run_cliff', { code: "${'" + `Vm:${ns}` + "'}['caps']" });
-  for (const must of ['shell_view', 'chat_view', 'settings_view', 'link_view', 'dom', 'fetch', 'closure', 'button', 'svgTags', 'hash', 'protocol', 'json', 'desktop', 'write-request', 'subscriptions']) assert.ok(caps.includes(must), `caps tell ${must}: ${caps.slice(0, 300)}`);
+  for (const must of ['shell_view', 'chat_view', 'settings_view', 'link_view', 'dom', 'fetch', 'closure', 'reflect', 'listen', 'hash', 'protocol', 'json', 'desktop', 'write-request', 'subscriptions']) assert.ok(caps.includes(must), `caps tell ${must}: ${caps.slice(0, 300)}`);
   const rep = await call(seat, 'run_cliff', { code: "${'" + `Page:${ns}` + "'}['report']" });
   assert.ok(/chat/.test(rep) && /cliffvm-/.test(rep) && /shell_view/.test(rep) && /wide/.test(rep), `the report: ${rep.slice(0, 300)}`);
   assert.equal(await call(seat, 'run_cliff', { code: "${'" + `Vm:${ns}` + "'}['state']" }), 'connected');
