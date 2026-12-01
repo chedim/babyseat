@@ -64,7 +64,12 @@ A batch script is not a reporter: its `run` does the work (the doctrine in `agen
   It answers at once and works in a message of its own; it sees the banner but none of the conversation, so the whole task goes in `prompt`. **Only the top-level script that
   answers a person starts one**: a script that is itself working inside an agent (the message it answers has `sent_by` = `agent`) does the task itself, and the launch is refused
   (`Agent.from_agent`, `agent.c1f`) — an agent does not start another agent, so a task cannot pass agent to agent for ever (operator 2026-12-01: it cascaded into ten agents,
-  each regenerating the same task).
+  each regenerating the same task). **An agent is detach-only**: it answers in a NEW callback message, never readable from the script, so a script must not put its answer in
+  `read` (that waits for ever and sticks the message `queued`); to wait for a result in this turn, the script uses a **sub-script**, not an agent.
+
+A script is ONE model turn, so a task with several steps is done by **recursion** in that one `run`: split it into its parts and give each part its own sub-script, all
+started together (`Scr:...-a`, `-b`, ...), whose answers the `read` waits for; each sub-script does the same for its part. "a task with SEVERAL STEPS is done by RECURSION
+... five sub-scripts, not one" (operator 2026-12-01: an agent did one `ls`/`find` and answered "blocked on time").
 
 `agent.c1f` `IMPORT`s `edit` (so an `Edit:` from a script is allowed): a script runs under the `agent` pack, and a pack may only write a class it owns, imports, or
 declares — without the import, `Edit:` was refused ("pack agent can't write Edit").
