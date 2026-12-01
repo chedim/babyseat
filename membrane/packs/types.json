@@ -253,12 +253,13 @@
   },
   "batch": {
     "getters": {
-      "Batch.banner": "Any",
+      "Batch.banner": "Text",
       "Batch.call": "Dict?",
       "Batch.err": "Text?",
       "Batch.fan": "Any",
       "Batch.kind": "Text",
       "Batch.model": "Any",
+      "Batch.name": "Text",
       "Batch.prompt": "Text?",
       "Batch.reply": "Text?",
       "Batch.sys": "Text?",

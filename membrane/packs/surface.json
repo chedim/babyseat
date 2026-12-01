@@ -159,7 +159,7 @@
       "Fetch",
       "LlmCall"
     ],
-    "members": 17,
+    "members": 18,
     "writes": [
       "*.[]",
       "*.held",
@@ -173,6 +173,7 @@
     "boot_facts": [
       "batch_chat",
       "seat_default",
+      "seat_name",
       "started"
     ]
   },

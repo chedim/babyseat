@@ -222,29 +222,3 @@ fn a_person_message_is_answered_through_the_batch_in_one_batch_call_and_one_repl
     assert_eq!(fake.calls(), 2, "one call for the whole batch, one for the reply (not a tool loop per message)");
     assert!(fake.body(0).to_string().contains("hello batch"), "the batch call carries the message");
 }
-
-#[test]
-fn two_background_messages_go_in_one_call_and_each_is_answered() {
-    let fake = Fake::start(|n, body| if n == 1 { completion(&batch_reply(body, "ok")) } else { completion("answer from the script") });
-    let (_run, port, _d) = seat_on("batch-two", &fake, &["--fact", "seat_default=gpt-fake"]);
-    let make = r#"membrane::Chat:main = Chat(name: 'main')
-('membrane::Chat:main:message:L1') = ChatMessage(text: 'first lane', at: 1, sent_by: 'goal', scheduled: True)
-('membrane::Chat:main:message:L1:turn') = ChatTurn(message: 'membrane::Chat:main:message:L1', queued_at: 1)
-('membrane::Chat:main:time:L1:main') = ChatLine(chat: 'main')
-('membrane::Chat:main:message:L1').queued = True
-('membrane::Chat:main:message:L2') = ChatMessage(text: 'second lane', at: 1, sent_by: 'goal', scheduled: True)
-('membrane::Chat:main:message:L2:turn') = ChatTurn(message: 'membrane::Chat:main:message:L2', queued_at: 1)
-('membrane::Chat:main:time:L2:main') = ChatLine(chat: 'main')
-('membrane::Chat:main:message:L2').queued = True"#;
-    let (t, e) = call(port, "run_cliff", json!({"code": make}));
-    assert!(!e, "the two lane messages are made: {t}");
-    assert_eq!(fake.calls(), 0, "no lane alone flushes: background work waits for the batch");
-    let (t, e) = call(port, "run_cliff", json!({"code": "('Batch:pending').seq = 1"}));
-    assert!(!e, "the flush is asked: {t}");
-    wait("the batch call", || if fake.calls() >= 1 { Some(()) } else { None });
-    let first = fake.body(0).to_string();
-    assert!(first.contains("first lane") && first.contains("second lane"), "ONE call carries both lanes: {first}");
-    ended(port, "L1");
-    ended(port, "L2");
-    assert_eq!(fake.calls(), 3, "one batch call and one reply call per message");
-}

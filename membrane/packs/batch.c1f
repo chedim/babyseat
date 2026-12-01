@@ -18,18 +18,23 @@ IMPORT chat_turn 1
 -- cannot share a property). Gather makes a held script (`held`, `mid` = its message id); the drain takes every held script not yet taken (`bm`), sends their one
 -- call, and marks them taken.
 --
--- AN EMPTY BATCH MAKES NO CALL. The drain reads the held scripts first; with none it writes nothing.
+-- AN EMPTY BATCH MAKES NO CALL. The drain reads the held scripts first; with none it writes nothing. ONE CALL AT A TIME: nothing goes while a batch is in
+-- flight (holds set, not yet fanned), so the seat never stacks batch calls.
 --
 --   Batch:pending.seq     the flush request: a rising token; a person's message raises it at once, the tick on its schedule
 --   Batch:pending.add     gather a plain text line (no message): a headless held script
 --   Batch:pending.n       how many batches have been sent (absent until the first)
 --   Batch:<n>.holds       the held scripts of that batch (their eids, oldest first)
 --
--- A PERSON'S MESSAGE FLUSHES AT ONCE (operator 2026-12-01): the gather below raises `seq` for it, so a burst of chat and background work goes in one call the
--- moment a person speaks; a background lane alone waits for `Cron:batch`.
+-- WHEN A FLUSH IS ASKED (operator 2026-12-01): the tick asks every 10 s (`Cron:batch` = `@every 10s`); a PERSON's message asks at once; and the gather asks at
+-- once when the batch reaches its UPPER BOUND -- 16 held scripts, or 90,000 characters of message text (both placeholders for the operator), so a burst goes
+-- before it is too big for one call. The seat's NAME (chat_turn.c1f `ChatMessage.note`) rides in every held script's banner: a script never sees that note.
 Batch.kind getter: 'batch'
 Batch.model getter: ([b.seat_default for b in instances('Boot') if b.seat_default != None] or [None])[0]
-Batch.banner getter: ${'membrane::Banner:admin:main'}['text']
+-- the seat's name (chat_turn.c1f `ChatMessage.note` says it to the chat; a SCRIPT never sees that note, so the name rides in the script's banner instead)
+-- and the banner with it on top: both the script's `run` call and its reply call read the banner
+Batch.name getter: str(${'Setting:chat.name'}['current'] or ([b.seat_name for b in instances('Boot') if b.seat_name != None] or ['Bob'])[0])
+Batch.banner getter: 'Your name is ' + this.name + '.\n\n' + str(${'membrane::Banner:admin:main'}['text'] or '')
 
 -- gather a plain text line: a headless held script (no message of its own)
 Batch.add on-setter batch-add:
@@ -46,13 +51,21 @@ ChatMessage.queued on-setter batch-enqueue:
     this.batched = True
     this.scheduled = True
     k = 'b-' + replace(this.cp, ':', '-')
-    ('Scr:' + k) = Scr(key: k, cp: this.cp, ask: str(this.text), mid: this.mid, banner: ${'Batch:pending'}['banner'], model: ${'Batch:pending'}['model'], t0: clock, round: 0, held: True)
-    FOR p IN [x for x in [this.sent_by] if x == None or x == '']:
+    ('Scr:' + k) = Scr(key: k, cp: this.cp, ask: str(this.text), mid: this.mid, banner: ('Your name is ' + str(${'Setting:chat.name'}['current'] or ([b.seat_name for b in instances('Boot') if b.seat_name != None] or ['Bob'])[0]) + '.\n\n' + str(${'membrane::Banner:admin:main'}['text'] or '')), model: ([b.seat_default for b in instances('Boot') if b.seat_default != None] or [None])[0], t0: clock, round: 0, held: True)
+    -- flush at once when: a PERSON's message (never delayed), the batch is at its UPPER BOUND (16 scripts or 90,000 characters: placeholders for the operator),
+    -- or NOTHING ELSE IS COMING (no turn running, no other message gathered yet unbatched, no batch in flight): a lone background event does not wait the tick
+    held = [s for s in instances('Scr') if s.held == True and s.bm != True]
+    running = [m for m in instances('ChatMessage') if m.tstate == 'running']
+    waiting = [m for m in instances('ChatMessage') if m.tstate == 'queued' and m.batched != True and m.lane != True and m.text != None]
+    inflight = [b for b in instances('Batch') if b.holds != None and b.fanned != True]
+    want = (this.sent_by == None or this.sent_by == '') or len(held) >= 16 or len(join([str(s.ask) for s in held], '')) >= 90000 or (len(running) == 0 and len(waiting) == 0 and len(inflight) == 0)
+    FOR p IN [x for x in [want] if x]:
       ('Batch:pending').seq = (${'Batch:pending'}['seq'] or 0) + 1
 
--- the flush: take every held script not yet taken into a fresh `Batch:<n>` (its own call)
+-- the flush: take every held script not yet taken into a fresh `Batch:<n>` (its own call). Nothing goes while a batch is IN FLIGHT (holds set, not yet fanned):
+-- one call at a time, so the seat never stacks batch calls (the tick tries again)
 Batch.seq on-setter batch-drain:
-  WHEN this.seq != None and len([s for s in instances('Scr') if s.held == True and s.bm != True]) > 0:
+  WHEN this.seq != None and len([s for s in instances('Scr') if s.held == True and s.bm != True]) > 0 and len([b for b in instances('Batch') if b.holds != None and b.fanned != True]) == 0:
     hs = sort_by([s for s in instances('Scr') if s.held == True and s.bm != True], 't0')
     bid = (this.n or 0) + 1
     this.n = bid
@@ -60,13 +73,13 @@ Batch.seq on-setter batch-drain:
     FOR s IN hs:
       s.bm = True
 
--- the tick asks for a flush; boot arms it once
+-- the tick asks for a flush; boot arms it once (0.1 Hz: every 10 s)
 Cron.fired on-setter batch-tick:
   WHEN this.eid == 'Cron:batch':
     ('Batch:pending').seq = (${'Batch:pending'}['seq'] or 0) + 1
 Boot.started on-setter batch-seed:
   WHEN this.started != None and len([c for c in instances('Cron') if c.eid == 'Cron:batch']) == 0:
-    ('Cron:batch').schedule = '@every 30s'
+    ('Cron:batch').schedule = '@every 10s'
 
 -- ---- ONE CALL for the whole batch --------------------------------------------------------------------------------------------------------------
 -- each item is tagged with its message id, then its held script's own prompt: the model knows each message and answers each

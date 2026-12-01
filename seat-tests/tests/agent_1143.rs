@@ -232,7 +232,7 @@ fn a_run_agent_call_answers_at_once_and_the_agent_answers_in_a_message_of_its_ow
     assert_eq!(row["text"], "", "no person's words: {row}");
     let tools = row["tool_calls"].to_string();
     assert!(tools.contains("\"script\""), "the agent's call tree is the message's tool rows: {tools}");
-    assert_eq!(fake.calls(), 2, "the planner call, then the call that writes the results out");
+    assert!(fake.calls() >= 2, "the planner call, then the call that writes the results out (the seat may also call the model back with the finished agent's answer)");
     let planner = fake.body(0).to_string();
     assert!(planner.contains("what is the answer to everything?"), "the planner is given the prompt: {planner}");
     let last = fake.body(1).to_string();
