@@ -24,6 +24,13 @@ Batch.add on-setter batch-add:
   WHEN this.add != None:
     this.items = concat(this.items or [], [this.add])
     this.add = None
+-- ROUTING A LANE THROUGH THE BATCH (operator 2026-12-01: every background lane goes through the batch): a message written `scheduled = true` -- a goalgraph
+-- planner/worker/report, an agent kickoff, a watch's triage -- starts NO turn of its own (chat_turn.c1f `ChatMessage.plan` skips it), so when it is queued its text
+-- is gathered here instead, and the tick below sends ONE turn for all of them. A person's message carries no `scheduled` and starts its own turn as always.
+ChatMessage.queued on-setter batch-enqueue:
+  WHEN this.queued == True and this.scheduled == True and this.batched != True and this.text != None:
+    this.batched = True
+    ('Batch:pending').add = '[' + str(this.sent_by or 'lane') + '] ' + str(this.text)
 -- drain: the tick turns the gathered lines into ONE message in the main chat (chat_turn.c1f answers it as any message). Nothing pending: nothing happens.
 Cron.fired on-setter batch-drain:
   WHEN this.eid == 'Cron:batch' and len(${'Batch:pending'}['items'] or []) > 0:

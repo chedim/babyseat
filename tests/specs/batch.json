@@ -23,5 +23,15 @@
  "packs": ["membrane/packs/boot.c1f", "membrane/packs/fs.c1f", "membrane/packs/proc.c1f", "membrane/packs/banner.c1f", "membrane/packs/door.c1f", "membrane/packs/semtext.c1f", "membrane/packs/chat.c1f", "membrane/packs/cron.c1f", "membrane/packs/batch.c1f"],
  "given": [{"eid": "Boot:seat", "class": "Boot", "props": {}}],
  "writes": [{"eid": "Boot:seat", "prop": "started", "value": 5}],
- "expect": [{"eid": "Cron:batch", "prop": "schedule", "equals": "@every 30s"}]}
+ "expect": [{"eid": "Cron:batch", "prop": "schedule", "equals": "@every 30s"}]},
+{"name": "batch: a scheduled lane message is gathered, not turned",
+ "packs": ["membrane/packs/boot.c1f", "membrane/packs/fs.c1f", "membrane/packs/proc.c1f", "membrane/packs/banner.c1f", "membrane/packs/door.c1f", "membrane/packs/semtext.c1f", "membrane/packs/chat.c1f", "membrane/packs/model_chat.c1f", "membrane/packs/chat_turn.c1f", "membrane/packs/cron.c1f", "membrane/packs/batch.c1f"],
+ "given": [{"eid": "Batch:pending", "class": "Batch", "props": {"items": []}}, {"eid": "membrane::Chat:main:message:1-1", "class": "Chat", "props": {"parents": ["cls:chat", "cls:chatmessage"], "text": "nightly check", "scheduled": true, "sent_by": "goal"}}],
+ "writes": [{"eid": "membrane::Chat:main:message:1-1", "prop": "queued", "value": true}],
+ "expect": [{"eid": "Batch:pending", "prop": "count", "equals": 1}, {"eid": "Batch:pending", "prop": "items", "equals": ["[goal] nightly check"]}, {"eid": "membrane::Chat:main:message:1-1", "prop": "batched", "equals": true}]},
+{"name": "batch: a person's message is not gathered (it keeps its own turn)",
+ "packs": ["membrane/packs/boot.c1f", "membrane/packs/fs.c1f", "membrane/packs/proc.c1f", "membrane/packs/banner.c1f", "membrane/packs/door.c1f", "membrane/packs/semtext.c1f", "membrane/packs/chat.c1f", "membrane/packs/model_chat.c1f", "membrane/packs/chat_turn.c1f", "membrane/packs/cron.c1f", "membrane/packs/batch.c1f"],
+ "given": [{"eid": "Batch:pending", "class": "Batch", "props": {"items": []}}, {"eid": "membrane::Chat:main:message:1-2", "class": "Chat", "props": {"parents": ["cls:chat", "cls:chatmessage"], "text": "hi"}}],
+ "writes": [{"eid": "membrane::Chat:main:message:1-2", "prop": "queued", "value": true}],
+ "expect": [{"eid": "Batch:pending", "prop": "count", "equals": 0}]}
 ]

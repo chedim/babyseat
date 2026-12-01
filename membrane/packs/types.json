@@ -257,12 +257,13 @@
       "Batch.kind": "Text"
     },
     "writes": {
-      "Batch.add": "None",
+      "Batch.add": "Text?",
       "Batch.items": "List(Any)",
       "Batch.last_msg": "Text?",
       "Batch.last_text": "Any",
       "Batch.n": "Num?",
       "Chat.queued": "Bool",
+      "ChatMessage.batched": "Bool",
       "Cron.schedule": "Text"
     },
     "findings": [],

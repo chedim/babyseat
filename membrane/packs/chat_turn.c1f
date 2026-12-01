@@ -178,7 +178,7 @@ ChatMessage.backend_plan getter:
 -- THE PLAN of a message ready to start: `{backend, refuse}` or `{backend, start}`. ONE setter, `turn-start` below, ends a refused turn (its `turn.outcome`) or marks the turn running
 -- (`state`, `started`, `backend`); then the backend's own start setter (`<backend>-start`, WHEN the plan's backend is its name) does only its effect.
 ChatMessage.plan getter:
-  WHEN this.queued != True or this.tstate != 'queued' or this.text == None or this.recall_wait == True or this.backend_plan == None: None
+  WHEN this.queued != True or this.tstate != 'queued' or this.text == None or this.recall_wait == True or this.scheduled == True or this.backend_plan == None: None
   ELSE WHEN ${this.backend_plan}['refuse'] != None: {'backend': this.backend, 'refuse': ${this.backend_plan}['refuse']}
   ELSE WHEN ${this.backend_plan}['start'] != None: {'backend': this.backend, 'start': ${this.backend_plan}['start']}
   ELSE: None

@@ -150,10 +150,12 @@
     "classes": [
       "Batch",
       "Boot",
+      "ChatMessage",
       "Cron"
     ],
-    "members": 6,
+    "members": 7,
     "writes": [
+      "Batch:pending.add",
       "Batch:pending.items",
       "Batch:pending.last_msg",
       "Batch:pending.last_text",

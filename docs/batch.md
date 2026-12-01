@@ -20,8 +20,8 @@ The drain posts ONE message in the main chat (`membrane::Chat:main:message:<cloc
 
 ## What feeds it
 
-`Batch:pending.add` is the door: a watch that fires, an agent that finishes, a lane that moves can enqueue instead of starting a turn. Each caller chooses to route a *background* event here; a person's message still starts its own turn (one answer each), so batching never delays a reply.
+A background lane marks its message `scheduled = true`. Such a message starts **no** turn of its own (`chat_turn.c1f` `ChatMessage.plan` skips it); when it is queued, `batch.c1f`'s `ChatMessage.queued on-setter batch-enqueue` gathers its text (`[<sent_by>] <text>`) and sets `batched`, so the tick above sends it in the one turn. The goal graph's report-to-chat (`Goal.tell`) and an agent's answer are marked; a person's message carries no mark, so it still starts its own turn — batching never delays a reply. A request/reply lane (goalgraph's planner and worker) reads its answer back from **its own** message's turn, so it is not marked until the batch routes each answer back to its source.
 
 ## Tests
 
-`tests/specs/batch.json`: an empty tick makes no call and leaves the batch untouched; a tick with lines sends one message carrying them and clears the batch; a tick for another cron does nothing; `add` appends.
+`tests/specs/batch.json`: an empty tick makes no call and leaves the batch untouched; a tick with lines sends one message carrying them and clears the batch; a tick for another cron does nothing; `add` appends; boot arms the tick once; a `scheduled` lane message is gathered and not turned; a person's message is not gathered.
