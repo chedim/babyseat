@@ -1,0 +1,22 @@
+[
+{"name": "batch: a tick with nothing pending makes NO call (no message, no drain)",
+ "packs": ["membrane/packs/boot.c1f", "membrane/packs/fs.c1f", "membrane/packs/proc.c1f", "membrane/packs/banner.c1f", "membrane/packs/door.c1f", "membrane/packs/semtext.c1f", "membrane/packs/chat.c1f", "membrane/packs/cron.c1f", "membrane/packs/batch.c1f"],
+ "given": [{"eid": "Batch:pending", "class": "Batch", "props": {"items": []}}, {"eid": "Cron:batch", "class": "Cron", "props": {"schedule": "@every 30s"}}],
+ "writes": [{"eid": "Cron:batch", "prop": "fired", "value": {"id": 1, "at": 100}}],
+ "expect": [{"eid": "Batch:pending", "prop": "n", "none": true}, {"eid": "Batch:pending", "prop": "last_msg", "none": true}]},
+{"name": "batch: a tick with updates sends ONE message and clears the batch",
+ "packs": ["membrane/packs/boot.c1f", "membrane/packs/fs.c1f", "membrane/packs/proc.c1f", "membrane/packs/banner.c1f", "membrane/packs/door.c1f", "membrane/packs/semtext.c1f", "membrane/packs/chat.c1f", "membrane/packs/cron.c1f", "membrane/packs/batch.c1f"],
+ "given": [{"eid": "Batch:pending", "class": "Batch", "props": {"items": ["first change", "second change"]}}, {"eid": "Cron:batch", "class": "Cron", "props": {"schedule": "@every 30s"}}],
+ "writes": [{"eid": "Cron:batch", "prop": "fired", "value": {"id": 1, "at": 100}}],
+ "expect": [{"eid": "Batch:pending", "prop": "n", "equals": 1}, {"eid": "Batch:pending", "prop": "items", "equals": []}, {"eid": "Batch:pending", "prop": "last_msg", "contains": "membrane::Chat:main:message:"}, {"eid": "Batch:pending", "prop": "last_text", "contains": "first change"}, {"eid": "Batch:pending", "prop": "last_text", "contains": "second change"}]},
+{"name": "batch: a tick for another cron does nothing",
+ "packs": ["membrane/packs/boot.c1f", "membrane/packs/fs.c1f", "membrane/packs/proc.c1f", "membrane/packs/banner.c1f", "membrane/packs/door.c1f", "membrane/packs/semtext.c1f", "membrane/packs/chat.c1f", "membrane/packs/cron.c1f", "membrane/packs/batch.c1f"],
+ "given": [{"eid": "Batch:pending", "class": "Batch", "props": {"items": ["a change"]}}, {"eid": "Cron:other", "class": "Cron", "props": {"schedule": "@every 5s"}}],
+ "writes": [{"eid": "Cron:other", "prop": "fired", "value": {"id": 1, "at": 100}}],
+ "expect": [{"eid": "Batch:pending", "prop": "n", "none": true}, {"eid": "Batch:pending", "prop": "items", "equals": ["a change"]}]},
+{"name": "batch: add appends one line",
+ "packs": ["membrane/packs/boot.c1f", "membrane/packs/fs.c1f", "membrane/packs/proc.c1f", "membrane/packs/banner.c1f", "membrane/packs/door.c1f", "membrane/packs/semtext.c1f", "membrane/packs/chat.c1f", "membrane/packs/cron.c1f", "membrane/packs/batch.c1f"],
+ "given": [{"eid": "Batch:pending", "class": "Batch", "props": {"items": ["a"]}}],
+ "writes": [{"eid": "Batch:pending", "prop": "add", "value": "b"}],
+ "expect": [{"eid": "Batch:pending", "prop": "items", "equals": ["a", "b"]}]}
+]

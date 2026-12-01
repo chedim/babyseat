@@ -28,6 +28,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [chat-backends.md](chat-backends.md) | one interface for every program that answers a message (the claude CLI, OpenAI-compatible, peers, the brain): choose, plan, start, live progress, finish; how to add a backend |
 | [membrama-chat.md](membrama-chat.md) | a chat turn answered by a peer over shared memory (the local model peer membrama, or a Claude peer), as a rung beside `chat_oai`: the entry, the peer, the nodes of a round, retirement, errors, what is tested and what is not built |
 | [model-chat.md](model-chat.md) | the raw exchange with the model, one entity per chat (`ModelChat:<chat>`), the same shape whichever rung answered: the prompt, the reply with its thinking, each call and result; how a rung feeds it, the bound, what the Log tab shows |
+| [batch.md](batch.md) | the batch lane: background events gathered into ONE scheduled turn, and no call when the batch is empty |
 | [logview.md](logview.md) | the boundary log as a view: what entered the VM (the journal's outside writes), read by a peer from its own cursor as small records, the cursor in the peer's namespace |
 | [c1f-layers.md](c1f-layers.md) | apps and layers, trust by position, privilege, class ownership, storage-mode header lines |
 | [goalgraph.md](goalgraph.md) | the goal graph: goals, tasks, waits and cards, the plan, the planner and worker lanes as chat messages, the reflex, the report to the chat, the planner ceiling (in progress: branch `goalgraph-auto`) |

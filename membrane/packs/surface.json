@@ -57,7 +57,8 @@
       "fs",
       "proc",
       "fetch",
-      "store"
+      "store",
+      "semtext"
     ],
     "classes": [
       "Agent",
@@ -137,6 +138,37 @@
     "writes": [],
     "claims": [],
     "boot_facts": []
+  },
+  "batch": {
+    "imports": [
+      "boot",
+      "cron",
+      "chat",
+      "semtext",
+      "proc"
+    ],
+    "classes": [
+      "Batch",
+      "Cron"
+    ],
+    "members": 5,
+    "writes": [
+      "Batch:pending.items",
+      "Batch:pending.last_msg",
+      "Batch:pending.last_text",
+      "Batch:pending.n",
+      "membrane:*.queued",
+      "membrane:*=ChatLine()",
+      "membrane:*=ChatMessage()",
+      "membrane:*=ChatTurn()",
+      "membrane:*=SemText()",
+      "membrane::Chat:main=Chat()"
+    ],
+    "claims": [],
+    "boot_facts": [],
+    "resident": [
+      "Batch"
+    ]
   },
   "boot": {
     "imports": [],

@@ -1,0 +1,42 @@
+PACK batch 1
+IMPORT boot 1
+IMPORT cron 1
+IMPORT chat 1
+IMPORT semtext 1
+IMPORT proc 1
+RESIDENT Batch
+-- THE BATCH LANE (operator 2026-12-01): background events (a watch that fired, an agent that finished, a lane that moved) are GATHERED here and sent to the
+-- model as ONE turn on a schedule, instead of each starting a turn of its own. That is what keeps the number of calls down, not the size of each.
+--
+-- AN EMPTY BATCH MAKES NO CALL. The drain below fires on a tick (`Cron:batch`), but its guard reads the pending list: with nothing gathered it writes
+-- NOTHING -- no message, no turn, no model request. A tick is a look at the batch, never a call in itself.
+--
+--   Batch:pending.add = <text>   gather one line (any pack or the model may write it; `membrane: batch <text>` is the frame)
+--   Batch:pending.items          what is gathered and not yet sent (the list, oldest first)
+--   Batch:pending.digest         the lines joined, the body of the one message the drain posts
+--   Batch:pending.n              how many batches have been sent (absent until the first)
+--   Batch:pending.last_msg       the main-chat message of the last batch (absent until the first)
+Batch.kind getter: 'batch'
+Batch.count getter: len(this.items or [])
+Batch.digest getter: join(this.items or [], '\n\n')
+-- gather: writing `add` appends one line; the write clears itself so the batch does not re-add on every later round
+Batch.add on-setter batch-add:
+  WHEN this.add != None:
+    this.items = concat(this.items or [], [this.add])
+    this.add = None
+-- drain: the tick turns the gathered lines into ONE message in the main chat (chat_turn.c1f answers it as any message). Nothing pending: nothing happens.
+Cron.fired on-setter batch-drain:
+  WHEN this.eid == 'Cron:batch' and len(${'Batch:pending'}['items'] or []) > 0:
+    d = ${'Batch:pending'}['digest']
+    n = (${'Batch:pending'}['n'] or 0) + 1
+    id = words(replace(str(clock * 1000), '.', ' '))[0] + '-' + tail('00000000' + str(n), 8)
+    ('Batch:pending').n = n
+    ('Batch:pending').items = []
+    ('Batch:pending').last_text = d
+    ('Batch:pending').last_msg = 'membrane::Chat:main:message:' + id
+    membrane::Chat:main = Chat(name: 'main')
+    membrane::Chat:main:message[id] = ChatMessage(text: 'since the last batch (' + str(n) + '):\n\n' + d, at: clock)
+    membrane::Chat:main:message[id]:body = SemText(text: 'since the last batch (' + str(n) + '):\n\n' + d)
+    membrane::Chat:main:message[id]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + id, queued_at: clock)
+    membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
+    membrane::Chat:main:message[id].queued = True

@@ -26,6 +26,7 @@ brain_tools
 llm
 agent
 watch
+batch
 vector
 embed
 context
