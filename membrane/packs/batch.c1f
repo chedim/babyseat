@@ -40,3 +40,7 @@ Cron.fired on-setter batch-drain:
     membrane::Chat:main:message[id]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + id, queued_at: clock)
     membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
     membrane::Chat:main:message[id].queued = True
+-- boot: the tick exists (once). `@every 30s` is the operator-delegated default; the operator may change `Cron:batch.schedule` or disarm it (`enabled = false`)
+Boot.started on-setter batch-seed:
+  WHEN this.started != None and len([c for c in instances('Cron') if c.eid == 'Cron:batch']) == 0:
+    ('Cron:batch').schedule = '@every 30s'

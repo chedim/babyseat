@@ -262,7 +262,8 @@
       "Batch.last_msg": "Text?",
       "Batch.last_text": "Any",
       "Batch.n": "Num?",
-      "Chat.queued": "Bool"
+      "Chat.queued": "Bool",
+      "Cron.schedule": "Text"
     },
     "findings": [],
     "resident": [

@@ -149,14 +149,16 @@
     ],
     "classes": [
       "Batch",
+      "Boot",
       "Cron"
     ],
-    "members": 5,
+    "members": 6,
     "writes": [
       "Batch:pending.items",
       "Batch:pending.last_msg",
       "Batch:pending.last_text",
       "Batch:pending.n",
+      "Cron:batch.schedule",
       "membrane:*.queued",
       "membrane:*=ChatLine()",
       "membrane:*=ChatMessage()",
@@ -165,7 +167,9 @@
       "membrane::Chat:main=Chat()"
     ],
     "claims": [],
-    "boot_facts": [],
+    "boot_facts": [
+      "started"
+    ],
     "resident": [
       "Batch"
     ]
