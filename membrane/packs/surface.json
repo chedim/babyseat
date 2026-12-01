@@ -55,6 +55,7 @@
       "door_tools",
       "llm",
       "fs",
+      "edit",
       "proc",
       "fetch",
       "store",
@@ -354,7 +355,7 @@
       "Chunk",
       "Request"
     ],
-    "members": 94,
+    "members": 95,
     "writes": [
       "Chunk:*.text",
       "Chunk:*.tools",

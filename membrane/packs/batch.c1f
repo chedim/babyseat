@@ -93,9 +93,9 @@ Boot.started on-setter batch-seed:
 -- each item is tagged with its message id, then its held script's own prompt: the model knows each message and answers each
 Batch.prompt getter: join([('===== ' + str(${e}['mid']) + ' =====\n' + str(${e}['prompt0'])) for e in this.holds or []], '\n\n') if len(this.holds or []) > 0 else None
 -- the doctrine: the single-message script contract (the first held script's own `sys`), preceded by what changes for a batch
--- the memory doctrine (`ChatMessage.note`: who the seat is, that its memory IS the graph, to search the ChatMessage entities, to keep the banner fresh, to act on
--- the graph): a script never sees it, so it rides here, before the script contract
-Batch.note getter: str(${'membrane::Chat:' + str(${(this.holds or [])[0]}['cp'])}['note']) if len(this.holds or []) > 0 and ${(this.holds or [])[0]}['cp'] != None else ''
+-- the memory doctrine, the SCRIPT's copy of it (`ChatMessage.memory_note`): who the seat is, that its memory IS the graph, to search the ChatMessage entities,
+-- to keep the banner fresh, to act on the graph -- WITHOUT the agents-only sentences (`agent_text`: run_agent, entity_*): a batch script has none of those tools
+Batch.note getter: str(${'membrane::Chat:' + str(${(this.holds or [])[0]}['cp'])}['memory_note']) if len(this.holds or []) > 0 and ${(this.holds or [])[0]}['cp'] != None else ''
 Batch.sys getter: 'You answer SEVERAL messages in ONE turn. Below them, one after another, each introduced by a line ===== <its id> ===== and then that message and its surroundings. For EACH message write its OWN script: the same two fenced blocks ```run and ```read as for one message, and NOTHING else between them. Put the line ===== <that message\'s id> ===== immediately before that message\'s blocks (the id is the one the message was introduced with, copied exactly). Answer EVERY message, in order, and do not merge two. Your memory and your role, then the contract for one script:\n\n' + str(this.note) + '\n\n' + str(${(this.holds or [])[0]}['sys']) if len(this.holds or []) > 0 else None
 Batch.call getter: {'id': 'b0', 'about': this.eid, 'model': this.model, 'system': this.sys, 'reasoning': {'enabled': True}, 'prompt': this.prompt} if len(this.holds or []) > 0 and this.sent != True and this.sys != None and this.prompt != None else None
 Batch.call on-setter batch-send:

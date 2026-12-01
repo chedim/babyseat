@@ -17,7 +17,7 @@ fn cliffvm_bin() -> &'static str { common::bin("cliffvm") }
 // the door's whole tool list, for the tests that run the other tools through a model (the default offer to a model is `run_cliff` alone)
 const FULL: &str = r#"chat_tools=["entity_query","entity_read","entity_write","run_cliff"]"#;
 const KEY: &str = "sk-oai-PLANTED-0123456789-abcdefghij";
-const PACKS: &[&str] = &["boot.c1f", "fs.c1f", "proc.c1f", "fetch.c1f", "sql.c1f", "store.c1f", "door.c1f", "door_tools.c1f", "semtext.c1f", "mentions.c1f", "router.c1f", "chat.c1f", "chat_turn.c1f", "chat_oai.c1f", "model_chat.c1f", "llm.c1f", "agent.c1f", "cron.c1f", "batch.c1f"];
+const PACKS: &[&str] = &["boot.c1f", "fs.c1f", "edit.c1f", "proc.c1f", "fetch.c1f", "sql.c1f", "store.c1f", "door.c1f", "door_tools.c1f", "semtext.c1f", "mentions.c1f", "router.c1f", "chat.c1f", "chat_turn.c1f", "chat_oai.c1f", "model_chat.c1f", "llm.c1f", "agent.c1f", "cron.c1f", "batch.c1f"];
 
 struct Run { child: Child, _lines: Receiver<String>, dir: std::path::PathBuf }
 impl Drop for Run { fn drop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); let _ = std::fs::remove_dir_all(&self.dir); } }
@@ -221,4 +221,66 @@ fn a_person_message_is_answered_through_the_batch_in_one_batch_call_and_one_repl
     assert!(v["response"].as_str().unwrap_or("").contains("the batched answer"), "the reply from the script's results lands on the message: {v}");
     assert_eq!(fake.calls(), 2, "one call for the whole batch, one for the reply (not a tool loop per message)");
     assert!(fake.body(0).to_string().contains("hello batch"), "the batch call carries the message");
+}
+
+/// the chat's messages (the page's own list), newest first
+fn history(port: u16) -> Vec<J> {
+    let (st, body) = http(port, "GET", "/membrane/chat/messages?limit=20", "");
+    assert_eq!(st, 200, "{body}");
+    let v: J = serde_json::from_str(&body).unwrap();
+    v.as_array().cloned().or_else(|| v["messages"].as_array().cloned()).unwrap_or_default()
+}
+/// the batch reply the fake gives: for every id it was asked about, THIS `run` and this `read`
+fn batch_reply_run(body: &J, run: &str, read: &str) -> String {
+    let mut s = String::new();
+    for m in mids(body) { s.push_str(&format!("===== {m} =====\n```run\n{run}\n```\n```read\n{read}\n```\n\n")); }
+    if s.is_empty() { s = format!("```run\n{run}\n```\n```read\n{read}\n```"); }
+    s
+}
+
+#[test]
+fn a_batched_script_does_the_work_itself_and_its_file_edit_lands() {
+    let probe = std::env::temp_dir().join(format!("membrane-batch-edit-{}-{}.txt", std::process::id(), common::unique()));
+    std::fs::write(&probe, "hello world\n").unwrap();
+    let path = probe.to_string_lossy().to_string();
+    let run = format!("('Edit:' + this.run + '-a').path = '{path}'\n('Edit:' + this.run + '-a').old = 'hello'\n('Edit:' + this.run + '-a').new = 'goodbye'\n('Edit:' + this.run + '-a').apply = {{'id': 'e1'}}");
+    let read = "None if ${'Edit:' + this.run + '-a'}['status'] != 'applied' else {'edited': 'the file'}".to_string();
+    let fake = Fake::start(move |n, body| if n == 1 { completion(&batch_reply_run(body, &run, &read)) } else { completion("the batch edited the file") });
+    let (_run, port, _d) = seat_on("batch-work", &fake, &["--fact", "seat_default=gpt-fake", "--fact", "batch_chat=true"]);
+    let id = send(port, "edit the file");
+    let v = ended(port, &id);
+    assert!(v["response"].as_str().unwrap_or("").contains("the batch edited the file"), "{v}");
+    let after = std::fs::read_to_string(&probe).unwrap_or_default();
+    let _ = std::fs::remove_file(&probe);
+    assert_eq!(after, "goodbye world\n", "the batched script's `run` edited a real file");
+}
+
+#[test]
+fn a_batched_script_can_start_an_agent() {
+    let run = "('Agent:' + this.run + '-a') = Agent(title: 'probe agent', prompt: 'say done', n: this.run, model: this.model, banner: ${this.scr}['ban'])";
+    let go = "('Agent:' + this.run + '-a').go = True";
+    let code = format!("{run}\n{go}");
+    let fake = Fake::start(move |n, body| match n {
+        1 => completion(&batch_reply_run(body, &code, "{'started': 'probe agent'}")),
+        2 => completion("started an agent"),
+        3 => completion("```run\n```\n```read\n{'ok': 1}\n```"),
+        _ => completion("the agent is done"),
+    });
+    let (_run, port, _d) = seat_on("batch-agent", &fake, &["--fact", "seat_default=gpt-fake", "--fact", "batch_chat=true"]);
+    let id = send(port, "start an agent for me");
+    let _ = ended(port, &id);
+    let m = wait("the agent message", || history(port).into_iter().find(|m| m["sent_by"] == "agent" && m["agent"] == "probe agent"));
+    assert_eq!(m["sent_by"], "agent", "the script wrote an Agent and set `go`: {m}");
+}
+
+#[test]
+fn the_batch_prompt_is_the_memory_doctrine_without_the_agents_only_tools() {
+    let fake = Fake::start(|n, body| if n == 1 { completion(&batch_reply(body, "batched")) } else { completion("answer") });
+    let (_run, port, _d) = seat_on("batch-note", &fake, &["--fact", "seat_default=gpt-fake", "--fact", "batch_chat=true", "--fact", r#"chat_tools=["run_agent","entity_write"]"#]);
+    let id = send(port, "hello");
+    let _ = ended(port, &id);
+    let sys = fake.body(0)["messages"][0]["content"].as_str().unwrap().to_string();
+    assert!(sys.contains("an AGENT") && sys.contains("Edit:") && sys.contains("commit and push"), "a script is told it may do the work and start agents: {sys}");
+    assert!(!sys.contains("you work through agents"), "the agents-only tool doctrine never reaches a script (no run_agent/entity_* here): {sys}");
+    assert!(sys.contains("search the ChatMessage entities"), "the memory doctrine rides along: {sys}");
 }

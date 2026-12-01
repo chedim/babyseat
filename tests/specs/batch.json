@@ -1270,5 +1270,82 @@
     "contains": "search the ChatMessage entities"
    }
   ]
+ },
+ {
+  "name": "batch: the batch's doctrine lets a script do the work itself and start agents, with no tools it lacks",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/proc.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/semtext.c1f",
+   "membrane/packs/mentions.c1f",
+   "membrane/packs/model_chat.c1f",
+   "membrane/packs/chat.c1f",
+   "membrane/packs/chat_turn.c1f",
+   "membrane/packs/llm.c1f",
+   "membrane/packs/agent.c1f",
+   "membrane/packs/cron.c1f",
+   "membrane/packs/banner.c1f",
+   "membrane/packs/batch.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "batch_chat": true,
+     "seat_name": "Memo",
+     "chat_tools": [
+      "run_agent",
+      "entity_write"
+     ]
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:1-1",
+    "class": "Chat",
+    "props": {
+     "parents": [
+      "cls:chat",
+      "cls:chatmessage"
+     ],
+     "text": "build the module"
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "membrane::Chat:main:message:1-1",
+    "prop": "queued",
+    "value": true
+   }
+  ],
+  "expect": [
+   {
+    "eid": "Batch:1",
+    "prop": "sys",
+    "contains": "an AGENT"
+   },
+   {
+    "eid": "Batch:1",
+    "prop": "sys",
+    "contains": "Edit:"
+   },
+   {
+    "eid": "Batch:1",
+    "prop": "sys",
+    "contains": "commit and push"
+   },
+   {
+    "eid": "Batch:1",
+    "prop": "sys",
+    "contains": "search the ChatMessage entities"
+   }
+  ]
  }
 ]

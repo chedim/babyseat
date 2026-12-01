@@ -620,6 +620,7 @@
       "ChatMessage.mcp_json": "Text?",
       "ChatMessage.mcp_server": "Dict?",
       "ChatMessage.mcp_url": "Text?",
+      "ChatMessage.memory_note": "Text?",
       "ChatMessage.model_args": "List(Any)",
       "ChatMessage.model_eff": "Any",
       "ChatMessage.no_model_text": "Text",

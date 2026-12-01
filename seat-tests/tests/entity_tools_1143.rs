@@ -15,7 +15,7 @@ fn cliffvm_bin() -> &'static str { common::bin("cliffvm") }
 // the door's whole tool list, for the tests that run the other tools through a model (the default offer to a model is `run_cliff` alone)
 const FULL: &str = r#"chat_tools=["entity_query","entity_read","entity_write","run_cliff"]"#;
 const KEY: &str = "sk-oai-PLANTED-0123456789-abcdefghij";
-const PACKS: &[&str] = &["boot.c1f", "fs.c1f", "proc.c1f", "fetch.c1f", "sql.c1f", "store.c1f", "door.c1f", "door_tools.c1f", "semtext.c1f", "mentions.c1f", "router.c1f", "chat.c1f", "chat_turn.c1f", "chat_oai.c1f", "model_chat.c1f", "llm.c1f", "agent.c1f", "watch.c1f"];
+const PACKS: &[&str] = &["boot.c1f", "fs.c1f", "edit.c1f", "proc.c1f", "fetch.c1f", "sql.c1f", "store.c1f", "door.c1f", "door_tools.c1f", "semtext.c1f", "mentions.c1f", "router.c1f", "chat.c1f", "chat_turn.c1f", "chat_oai.c1f", "model_chat.c1f", "llm.c1f", "agent.c1f", "watch.c1f"];
 
 struct Run { child: Child, _lines: Receiver<String>, dir: std::path::PathBuf }
 impl Drop for Run { fn drop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); let _ = std::fs::remove_dir_all(&self.dir); } }

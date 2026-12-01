@@ -40,9 +40,31 @@ reason, loudly (each script's turn ends `error` with that text).
 
 A `Scr` never sees `ChatMessage.note` or the chat's banner assembly, so a bundled message used to be answered with only the tiny `Banner:admin:main` — it lost
 `Banner:recall`, `Banner:structure` and `Banner:work`, and so seemed to forget. Now each held script's banner is **the message's whole banner**
-(`ChatMessage.banner_slot`: the main banner *and* every other `Banner`) with `Your name is <name>.` on top, and the batch system prompt carries `ChatMessage.note`
-(the memory doctrine: "your memory IS the graph, search the ChatMessage entities, keep the banner fresh"). Both the script's `run` call and its reply call read
-the banner. A headless `add` script has no message, so it uses the seat-wide banner (`Batch.banner` = the name, the main banner and every other `Banner`).
+(`ChatMessage.banner_slot`: the main banner *and* every other `Banner`) with `Your name is <name>.` on top, and the batch system prompt carries
+`ChatMessage.memory_note` (the memory doctrine: "your memory IS the graph, search the ChatMessage entities, keep the banner fresh"). Both the script's `run` call
+and its reply call read the banner. A headless `add` script has no message, so it uses the seat-wide banner (`Batch.banner` = the name, the main banner and every
+other `Banner`).
+
+`ChatMessage.memory_note` is `ChatMessage.note` **without the agents-only sentences** (`agent_text`). For a seat offered `run_agent` and not `run_cliff`
+(`ChatMessage.agents_only`, `chat_turn.c1f`), `note` appends those sentences ("running things ... you work through agents, you do none of it yourself; you change
+the graph yourself with `entity_create`/`entity_update`/`entity_write`/`entity_delete`", `chat_turn.c1f:107`). They name *tool calls a script cannot make*, so a
+bundled message was told to use tools it has none of and — reading that over its own contract — answered with research and questions instead of doing the work
+(operator 2026-12-01: Memo "does only read-only things"). The bare CLI, which *has* those tools, still gets the whole `note`.
+
+## The script does the work itself, or starts an agent
+
+A batch script is not a reporter: its `run` does the work (the doctrine in `agent.c1f`, `Scr.sys_top`/`sys_worker`/`sys_leaf`):
+
+- **Files** — read one with `read('<path>')` in the results; change one with an `Edit:` entity (`Help:edit`): set `path`, `old`, `new`, then `apply = {id}`.
+- **Commands** — `('Command:' + this.run + '-1').cmd = ...` then `.run = {id}`; builds, tests, `git` and `gh` (commit and push included) are the script's to run.
+  Only a destructive or irreversible act on the person's machine (stopping or restarting their live seats, deleting data) is flagged in the reply first.
+- **The graph** — `('Class:id').prop = value` creates or changes an entity (the class must be owned by a pack `agent.c1f` imports, or declared by it).
+- **An agent** — for work too big for one turn or that it will not wait for:
+  `('Agent:' + this.run + '-a') = Agent(title: '...', prompt: '...', n: this.run, model: this.model, banner: ${this.scr}['ban'])` then `('Agent:' + this.run + '-a').go = True`.
+  It answers at once and works in a message of its own; it sees the banner but none of the conversation, so the whole task goes in `prompt`.
+
+`agent.c1f` `IMPORT`s `edit` (so an `Edit:` from a script is allowed): a script runs under the `agent` pack, and a pack may only write a class it owns, imports, or
+declares — without the import, `Edit:` was refused ("pack agent can't write Edit").
 
 ## Requests
 
@@ -55,5 +77,7 @@ the banner. A headless `add` script has no message, so it uses the seat-wide ban
 
 `tests/specs/batch.json`: an empty tick makes no call; boot arms the tick (`@every 10s`); a person's message becomes a held script (its banner carries the name)
 and flushes at once; a lone background message flushes at once; one waits while a turn is running; a goalgraph lane is not gathered; the upper bound flushes at
-the sixteenth held script; nothing goes while a batch is in flight; one reply splits back into each held script.
-`seat-tests/tests/batch_1143.rs`: a person's message is answered in one batch call and one reply call.
+the sixteenth held script; nothing goes while a batch is in flight; one reply splits back into each held script; a bundled script's banner carries every other
+banner (the memory); the batch's doctrine lets a script do the work itself and start agents.
+`seat-tests/tests/batch_1143.rs`: a person's message is answered in one batch call and one reply call; a batched script's `run` edits a real file (through `Edit:`);
+a batched script starts an agent (an `Agent` with `go`, a message of its own); the batch prompt is the memory doctrine without the agents-only tools.
