@@ -284,3 +284,23 @@ fn the_batch_prompt_is_the_memory_doctrine_without_the_agents_only_tools() {
     assert!(!sys.contains("you work through agents"), "the agents-only tool doctrine never reaches a script (no run_agent/entity_* here): {sys}");
     assert!(sys.contains("search the ChatMessage entities"), "the memory doctrine rides along: {sys}");
 }
+
+#[test]
+fn an_agent_does_not_start_another_agent_the_same_task_cannot_cascade() {
+    let outer = "('Agent:' + this.run + '-a') = Agent(title: 'outer agent', prompt: 'do the task', n: this.run, model: this.model, banner: ${this.scr}['ban'])\n('Agent:' + this.run + '-a').go = True";
+    let inner = "('Agent:' + this.run + '-b') = Agent(title: 'inner agent', prompt: 'do the task again', n: this.run, model: this.model, banner: ${this.scr}['ban'])\n('Agent:' + this.run + '-b').go = True";
+    let fake = Fake::start(move |n, body| match n {
+        1 => completion(&batch_reply_run(body, outer, "{'started': 'outer'}")),
+        2 => completion("started the outer agent"),
+        3 => completion(&format!("```run\n{inner}\n```\n```read\n{{'delegated': 'inner'}}\n```")),
+        _ => completion("the agent did what it could"),
+    });
+    let (_run, port, _d) = seat_on("batch-noagents", &fake, &["--fact", "seat_default=gpt-fake", "--fact", "batch_chat=true"]);
+    let id = send(port, "start one agent");
+    let _ = ended(port, &id);
+    let outer_msg = wait("the outer agent", || history(port).into_iter().find(|m| m["agent"] == "outer agent" && (m["state"] == "done" || m["state"] == "error")));
+    assert_eq!(outer_msg["sent_by"], "agent", "{outer_msg}");
+    std::thread::sleep(Duration::from_secs(2));
+    let inner_msg = history(port).into_iter().find(|m| m["agent"] == "inner agent");
+    assert!(inner_msg.is_none(), "an agent does not start another agent: {inner_msg:?}");
+}

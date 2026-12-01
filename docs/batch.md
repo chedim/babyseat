@@ -61,7 +61,10 @@ A batch script is not a reporter: its `run` does the work (the doctrine in `agen
 - **The graph** — `('Class:id').prop = value` creates or changes an entity (the class must be owned by a pack `agent.c1f` imports, or declared by it).
 - **An agent** — for work too big for one turn or that it will not wait for:
   `('Agent:' + this.run + '-a') = Agent(title: '...', prompt: '...', n: this.run, model: this.model, banner: ${this.scr}['ban'])` then `('Agent:' + this.run + '-a').go = True`.
-  It answers at once and works in a message of its own; it sees the banner but none of the conversation, so the whole task goes in `prompt`.
+  It answers at once and works in a message of its own; it sees the banner but none of the conversation, so the whole task goes in `prompt`. **Only the top-level script that
+  answers a person starts one**: a script that is itself working inside an agent (the message it answers has `sent_by` = `agent`) does the task itself, and the launch is refused
+  (`Agent.from_agent`, `agent.c1f`) — an agent does not start another agent, so a task cannot pass agent to agent for ever (operator 2026-12-01: it cascaded into ten agents,
+  each regenerating the same task).
 
 `agent.c1f` `IMPORT`s `edit` (so an `Edit:` from a script is allowed): a script runs under the `agent` pack, and a pack may only write a class it owns, imports, or
 declares — without the import, `Edit:` was refused ("pack agent can't write Edit").
@@ -80,4 +83,5 @@ and flushes at once; a lone background message flushes at once; one waits while 
 the sixteenth held script; nothing goes while a batch is in flight; one reply splits back into each held script; a bundled script's banner carries every other
 banner (the memory); the batch's doctrine lets a script do the work itself and start agents.
 `seat-tests/tests/batch_1143.rs`: a person's message is answered in one batch call and one reply call; a batched script's `run` edits a real file (through `Edit:`);
-a batched script starts an agent (an `Agent` with `go`, a message of its own); the batch prompt is the memory doctrine without the agents-only tools.
+a batched script starts an agent (an `Agent` with `go`, a message of its own); the batch prompt is the memory doctrine without the agents-only tools; an agent does
+not start another agent (the cascade is refused).

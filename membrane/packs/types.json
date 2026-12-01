@@ -20,7 +20,9 @@
   },
   "agent": {
     "getters": {
+      "Agent.bad_launch": "Bool?",
       "Agent.dreq": "Dict?",
+      "Agent.from_agent": "Bool",
       "Agent.workers": "Any",
       "Agent.wurl": "Text?",
       "Ans.kind": "Text",
@@ -44,6 +46,7 @@
       "Fetch.rem_raw": "Text?",
       "Fetch.rem_rr": "Any",
       "Fetch.rem_val": "Text?",
+      "Scr.agent_src": "Bool?",
       "Scr.answer": "Any",
       "Scr.bad_format": "Text?",
       "Scr.ban": "Any",
@@ -112,8 +115,10 @@
       "*.request": "Dict?",
       "*.retire": "Bool",
       "*.stop": "Dict",
+      "Agent.bad": "Bool",
       "Agent.go": "Bool",
       "Agent.mid": "Text?",
+      "Agent.refused": "Text",
       "Agent.started": "Bool",
       "Ans.ran": "Any",
       "Ans.rtry": "Num?",

@@ -4,6 +4,7 @@
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
+   "membrane/packs/edit.c1f",
    "membrane/packs/proc.c1f",
    "membrane/packs/fetch.c1f",
    "membrane/packs/sql.c1f",
@@ -53,6 +54,7 @@
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
+   "membrane/packs/edit.c1f",
    "membrane/packs/proc.c1f",
    "membrane/packs/fetch.c1f",
    "membrane/packs/sql.c1f",
@@ -97,6 +99,7 @@
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
+   "membrane/packs/edit.c1f",
    "membrane/packs/proc.c1f",
    "membrane/packs/fetch.c1f",
    "membrane/packs/sql.c1f",
@@ -200,6 +203,7 @@
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
+   "membrane/packs/edit.c1f",
    "membrane/packs/proc.c1f",
    "membrane/packs/fetch.c1f",
    "membrane/packs/sql.c1f",
@@ -266,6 +270,7 @@
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
+   "membrane/packs/edit.c1f",
    "membrane/packs/proc.c1f",
    "membrane/packs/fetch.c1f",
    "membrane/packs/sql.c1f",
@@ -345,6 +350,7 @@
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
+   "membrane/packs/edit.c1f",
    "membrane/packs/proc.c1f",
    "membrane/packs/fetch.c1f",
    "membrane/packs/sql.c1f",
@@ -406,6 +412,7 @@
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
+   "membrane/packs/edit.c1f",
    "membrane/packs/proc.c1f",
    "membrane/packs/fetch.c1f",
    "membrane/packs/sql.c1f",
@@ -513,6 +520,7 @@
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
+   "membrane/packs/edit.c1f",
    "membrane/packs/proc.c1f",
    "membrane/packs/fetch.c1f",
    "membrane/packs/sql.c1f",
@@ -580,6 +588,7 @@
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
+   "membrane/packs/edit.c1f",
    "membrane/packs/proc.c1f",
    "membrane/packs/fetch.c1f",
    "membrane/packs/sql.c1f",
@@ -1008,6 +1017,7 @@
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
+   "membrane/packs/edit.c1f",
    "membrane/packs/proc.c1f",
    "membrane/packs/fetch.c1f",
    "membrane/packs/sql.c1f",
@@ -1124,6 +1134,7 @@
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
+   "membrane/packs/edit.c1f",
    "membrane/packs/proc.c1f",
    "membrane/packs/fetch.c1f",
    "membrane/packs/sql.c1f",
@@ -1194,6 +1205,7 @@
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
+   "membrane/packs/edit.c1f",
    "membrane/packs/proc.c1f",
    "membrane/packs/fetch.c1f",
    "membrane/packs/sql.c1f",
@@ -1276,6 +1288,7 @@
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
+   "membrane/packs/edit.c1f",
    "membrane/packs/proc.c1f",
    "membrane/packs/fetch.c1f",
    "membrane/packs/sql.c1f",
