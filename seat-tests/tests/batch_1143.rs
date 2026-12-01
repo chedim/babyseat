@@ -283,6 +283,7 @@ fn the_batch_prompt_is_the_memory_doctrine_without_the_agents_only_tools() {
     assert!(sys.contains("an AGENT") && sys.contains("Edit:") && sys.contains("commit and push"), "a script is told it may do the work and start agents: {sys}");
     assert!(!sys.contains("you work through agents"), "the agents-only tool doctrine never reaches a script (no run_agent/entity_* here): {sys}");
     assert!(sys.contains("search the ChatMessage entities"), "the memory doctrine rides along: {sys}");
+    assert!(sys.contains("done by RECURSION") && sys.contains("five sub-scripts, not one"), "a multi-step task is done by recursion, in one run: {sys}");
 }
 
 #[test]
