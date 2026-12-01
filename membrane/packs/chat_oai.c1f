@@ -174,7 +174,22 @@ ChatRound.results getter:
   WHEN ${this.step}['calls'] != True: None
   ELSE: ([r for r in [[${e}['out'] for e in this.call_eids]] if len([x for x in r if x == None]) == 0] or [None])[0]
 ChatRound.assistant getter: {'role': 'assistant', 'content': (this.said or None), 'tool_calls': [{'id': c['id'], 'type': 'function', 'function': {'name': c['name'], 'arguments': c['args'] or '{}'}} for c in this.calls]}
-ChatRound.oai_next getter: None if this.over else {'raw': this.raw, 'messages': concat(concat(this.messages, [this.assistant]), [{'role': 'tool', 'tool_call_id': r['id'], 'content': r['text']} for r in this.results])} if this.results != None else None
+-- A LOOP'S TOOL RESULT IS CUT, not kept whole (operator 2026-12-01: a long turn re-sent every tool result on every round): the message the next round sees is at
+-- most `oai_tool_cap` characters (a boot fact, default 8000); the WHOLE result stays on the round's `ChatTool` row (`<turn>:tool:<call id>`), named in the note, so the
+-- model can read it again. The conversation is bounded too, by `oai_keep` (below).
+ChatRound.oai_tool_cap getter: ([b.oai_tool_cap for b in instances('Boot') if b.oai_tool_cap != None] or [8000])[0]
+ChatRound.oai_tool_msgs getter:
+  WHEN this.results == None: None
+  ELSE: [{'role': 'tool', 'tool_call_id': r['id'], 'content': ([head(str(r['text']), this.oai_tool_cap) + '\n\n[trimmed: ' + str(len(str(r['text']))) + ' chars; the full result is on membrane::Chat:' + this.cp + ':turn:tool:' + r['id'] + ']'] if len(str(r['text'])) > this.oai_tool_cap else [str(r['text'])])[0]} for r in this.results]
+ChatRound.oai_keep getter: ([b.oai_keep for b in instances('Boot') if b.oai_keep != None] or [12])[0]
+ChatRound.oai_next getter:
+  WHEN this.over: None
+  ELSE WHEN this.results == None: None
+  ELSE:
+    full = concat(concat(this.messages, [this.assistant]), this.oai_tool_msgs)
+    cand = tail(tail(full, len(full) - 2), this.oai_keep + len(this.results))
+    win = fold([], [concat(acc, [x]) for x in cand if len(acc) > 0 or x['role'] == 'assistant'])
+    {'raw': this.raw, 'messages': concat(head(full, 2), win)}
 Chat.oai_next on-setter oai-next:
   WHEN this.oai_next != None:
     ('ModelChat:' + before(this.cp, ':message:')).add = ${this.oai_next}['raw']

@@ -14,6 +14,8 @@ This page is the contract for someone who changes a backend or adds one. The mod
 | `oai` | any other `cloud_models` entry that is not `claude-agent`, or a model the local Ollama lists | `chat_oai.c1f` | `oai_plan` | `oai-start` | `oai_live` (the current round's `Chunk:Fetch:oai:<cp>:<round>:acc`) |
 | `claude` | everything else: the claude CLI | `chat_turn.c1f` | `claude_plan` | `claude-start` | `claude_live` (the CLI command's `Chunk:<command>:acc`) |
 
+The `oai` and `peer` rungs run a tool loop: each round re-sends the conversation so far plus every tool result, so a long turn grew without bound. Two boot facts bound it (`chat_oai.c1f`, `ChatRound.oai_next`): `oai_tool_cap` (default 8000 characters) is how much of ONE tool result the next round sees — a longer one is cut with a note naming the `<turn>:tool:<call id>` row that holds it whole — and `oai_keep` (default 12 messages) is how many messages of the conversation after the seed survive, older whole rounds dropping (never an assistant's own tool results).
+
 ## 1. Choose: `ChatMessage.backend`
 
 One getter names the backend, first match wins: `brain` (a brain has the chat), `none` (`model_eff` is empty), `peer` (`mb_cfg` is set), `oai` (`oai_cfg` is set), else `claude`. The order matters: a brain that has the chat answers even when a peer model is chosen (`tests/specs/chat_start.json` has a spec with both).
