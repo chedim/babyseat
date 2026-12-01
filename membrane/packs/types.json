@@ -79,6 +79,7 @@
       "Scr.owner_err": "Text?",
       "Scr.path": "Text",
       "Scr.progress": "Bool",
+      "Scr.prompt0": "Text",
       "Scr.raw_text": "Text?",
       "Scr.read_txt": "Text?",
       "Scr.reasons": "List(Text)",
@@ -252,24 +253,36 @@
   },
   "batch": {
     "getters": {
-      "Batch.count": "Int",
-      "Batch.digest": "Text",
-      "Batch.kind": "Text"
+      "Batch.banner": "Any",
+      "Batch.call": "Dict?",
+      "Batch.err": "Text?",
+      "Batch.fan": "Any",
+      "Batch.kind": "Text",
+      "Batch.model": "Any",
+      "Batch.prompt": "Text?",
+      "Batch.reply": "Text?",
+      "Batch.sys": "Text?",
+      "Batch.usage": "Any"
     },
     "writes": {
-      "Batch.add": "Text?",
-      "Batch.items": "List(Any)",
-      "Batch.last_msg": "Text?",
-      "Batch.last_text": "Any",
+      "*.['llm_' + str(this.id or this.n)]": "Dict?",
+      "*.[this.llm_prop]": "Dict?",
+      "*.held": "None",
+      "*.llm_c0": "Dict",
+      "*.sent": "Bool",
+      "Batch.add": "None",
+      "Batch.fanned": "Bool",
       "Batch.n": "Num?",
-      "Chat.queued": "Bool",
+      "Batch.sent": "Bool",
+      "Batch.seq": "Num?",
       "ChatMessage.batched": "Bool",
-      "Cron.schedule": "Text"
+      "ChatMessage.scheduled": "Bool",
+      "Cron.schedule": "Text",
+      "Fetch.retire": "Bool",
+      "LlmCall.retire": "Bool",
+      "Scr.bm": "Bool"
     },
-    "findings": [],
-    "resident": [
-      "Batch"
-    ]
+    "findings": []
   },
   "boot": {
     "getters": {

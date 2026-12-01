@@ -70,7 +70,7 @@
       "Request",
       "Scr"
     ],
-    "members": 93,
+    "members": 94,
     "writes": [
       "*.[]",
       "*.aborted",
@@ -145,35 +145,35 @@
       "cron",
       "chat",
       "semtext",
-      "proc"
+      "proc",
+      "fetch",
+      "llm",
+      "agent",
+      "chat_turn"
     ],
     "classes": [
       "Batch",
       "Boot",
       "ChatMessage",
-      "Cron"
+      "Cron",
+      "Fetch",
+      "LlmCall"
     ],
-    "members": 7,
+    "members": 17,
     "writes": [
-      "Batch:pending.add",
-      "Batch:pending.items",
-      "Batch:pending.last_msg",
-      "Batch:pending.last_text",
-      "Batch:pending.n",
+      "*.[]",
+      "*.held",
+      "*.llm_c0",
+      "*.sent",
+      "Batch:pending.seq",
       "Cron:batch.schedule",
-      "membrane:*.queued",
-      "membrane:*=ChatLine()",
-      "membrane:*=ChatMessage()",
-      "membrane:*=ChatTurn()",
-      "membrane:*=SemText()",
-      "membrane::Chat:main=Chat()"
+      "membrane::llm.call"
     ],
     "claims": [],
     "boot_facts": [
+      "batch_chat",
+      "seat_default",
       "started"
-    ],
-    "resident": [
-      "Batch"
     ]
   },
   "boot": {

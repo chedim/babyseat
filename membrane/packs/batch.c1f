@@ -1,53 +1,106 @@
-PACK batch 1
+PACK batch 2
 IMPORT boot 1
 IMPORT cron 1
 IMPORT chat 1
 IMPORT semtext 1
 IMPORT proc 1
-RESIDENT Batch
--- THE BATCH LANE (operator 2026-12-01): background events (a watch that fired, an agent that finished, a lane that moved) are GATHERED here and sent to the
--- model as ONE turn on a schedule, instead of each starting a turn of its own. That is what keeps the number of calls down, not the size of each.
+IMPORT fetch 1
+IMPORT llm 1
+IMPORT agent 1
+IMPORT chat_turn 1
+-- THE BATCH (operator 2026-12-01): a message does not start a turn of its own; it becomes a HELD script (a `Scr` with `held = true`, so `Scr.first` makes no
+-- call), and the batch sends ONE model call for many of them. The model answers each with its own pair of fenced blocks (`run`, `read`) under a
+-- `===== <the message id> =====` line; the batch SPLITS that one reply back into the scripts and hands each its own, clearing `held`. From there each script is
+-- an ordinary `Scr` (packs/agent.c1f): it runs its `run`, evaluates its `read`, writes its reply, and the reply lands on ITS OWN message's turn. They run at
+-- once, each independent of the others.
 --
--- AN EMPTY BATCH MAKES NO CALL. The drain below fires on a tick (`Cron:batch`), but its guard reads the pending list: with nothing gathered it writes
--- NOTHING -- no message, no turn, no model request. A tick is a look at the batch, never a call in itself.
+-- THE QUEUE IS THE HELD SCRIPTS THEMSELVES (not a list on one entity: the engine writes a property once per round, so an appending queue and a draining clear
+-- cannot share a property). Gather makes a held script (`held`, `mid` = its message id); the drain takes every held script not yet taken (`bm`), sends their one
+-- call, and marks them taken.
 --
---   Batch:pending.add = <text>   gather one line (any pack or the model may write it; `membrane: batch <text>` is the frame)
---   Batch:pending.items          what is gathered and not yet sent (the list, oldest first)
---   Batch:pending.digest         the lines joined, the body of the one message the drain posts
---   Batch:pending.n              how many batches have been sent (absent until the first)
---   Batch:pending.last_msg       the main-chat message of the last batch (absent until the first)
+-- AN EMPTY BATCH MAKES NO CALL. The drain reads the held scripts first; with none it writes nothing.
+--
+--   Batch:pending.seq     the flush request: a rising token; a person's message raises it at once, the tick on its schedule
+--   Batch:pending.add     gather a plain text line (no message): a headless held script
+--   Batch:pending.n       how many batches have been sent (absent until the first)
+--   Batch:<n>.holds       the held scripts of that batch (their eids, oldest first)
+--
+-- A PERSON'S MESSAGE FLUSHES AT ONCE (operator 2026-12-01): the gather below raises `seq` for it, so a burst of chat and background work goes in one call the
+-- moment a person speaks; a background lane alone waits for `Cron:batch`.
 Batch.kind getter: 'batch'
-Batch.count getter: len(this.items or [])
-Batch.digest getter: join(this.items or [], '\n\n')
--- gather: writing `add` appends one line; the write clears itself so the batch does not re-add on every later round
+Batch.model getter: ([b.seat_default for b in instances('Boot') if b.seat_default != None] or [None])[0]
+Batch.banner getter: ${'membrane::Banner:admin:main'}['text']
+
+-- gather a plain text line: a headless held script (no message of its own)
 Batch.add on-setter batch-add:
   WHEN this.add != None:
-    this.items = concat(this.items or [], [this.add])
+    k = 'a-' + replace(str(clock * 1000), '.', '-')
+    ('Scr:' + k) = Scr(key: k, ask: str(this.add), mid: 'add-' + k, banner: this.banner, model: this.model, t0: clock, round: 0, held: True)
     this.add = None
--- ROUTING A LANE THROUGH THE BATCH (operator 2026-12-01: every background lane goes through the batch): a message written `scheduled = true` -- a goalgraph
--- planner/worker/report, an agent kickoff, a watch's triage -- starts NO turn of its own (chat_turn.c1f `ChatMessage.plan` skips it), so when it is queued its text
--- is gathered here instead, and the tick below sends ONE turn for all of them. A person's message carries no `scheduled` and starts its own turn as always.
+
+-- gather: a queued message becomes a HELD script; it starts no turn of its own (chat_turn.c1f `ChatMessage.plan` skips a `scheduled` message). Three are left out:
+-- a goalgraph request/reply lane (`lane = true`: its turn carries the verdict the lane reads back), a message the brain takes (chat_turn.c1f `brain`), and a
+-- PERSON's message unless the seat opts in (`Boot.batch_chat`): a seat that has not opted in answers the chat on its own backend, as before
 ChatMessage.queued on-setter batch-enqueue:
-  WHEN this.queued == True and this.scheduled == True and this.batched != True and this.text != None:
+  WHEN this.queued == True and this.batched != True and this.lane != True and this.brain == '' and this.text != None and strip(str(this.text)) != '' and ((this.sent_by != None and this.sent_by != '') or ([b.batch_chat for b in instances('Boot') if b.batch_chat != None] or [False])[0] == True):
     this.batched = True
-    ('Batch:pending').add = '[' + str(this.sent_by or 'lane') + '] ' + str(this.text)
--- drain: the tick turns the gathered lines into ONE message in the main chat (chat_turn.c1f answers it as any message). Nothing pending: nothing happens.
-Cron.fired on-setter batch-drain:
-  WHEN this.eid == 'Cron:batch' and len(${'Batch:pending'}['items'] or []) > 0:
-    d = ${'Batch:pending'}['digest']
-    n = (${'Batch:pending'}['n'] or 0) + 1
-    id = words(replace(str(clock * 1000), '.', ' '))[0] + '-' + tail('00000000' + str(n), 8)
-    ('Batch:pending').n = n
-    ('Batch:pending').items = []
-    ('Batch:pending').last_text = d
-    ('Batch:pending').last_msg = 'membrane::Chat:main:message:' + id
-    membrane::Chat:main = Chat(name: 'main')
-    membrane::Chat:main:message[id] = ChatMessage(text: 'since the last batch (' + str(n) + '):\n\n' + d, at: clock)
-    membrane::Chat:main:message[id]:body = SemText(text: 'since the last batch (' + str(n) + '):\n\n' + d)
-    membrane::Chat:main:message[id]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + id, queued_at: clock)
-    membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
-    membrane::Chat:main:message[id].queued = True
--- boot: the tick exists (once). `@every 30s` is the operator-delegated default; the operator may change `Cron:batch.schedule` or disarm it (`enabled = false`)
+    this.scheduled = True
+    k = 'b-' + replace(this.cp, ':', '-')
+    ('Scr:' + k) = Scr(key: k, cp: this.cp, ask: str(this.text), mid: this.mid, banner: ${'Batch:pending'}['banner'], model: ${'Batch:pending'}['model'], t0: clock, round: 0, held: True)
+    FOR p IN [x for x in [this.sent_by] if x == None or x == '']:
+      ('Batch:pending').seq = (${'Batch:pending'}['seq'] or 0) + 1
+
+-- the flush: take every held script not yet taken into a fresh `Batch:<n>` (its own call)
+Batch.seq on-setter batch-drain:
+  WHEN this.seq != None and len([s for s in instances('Scr') if s.held == True and s.bm != True]) > 0:
+    hs = sort_by([s for s in instances('Scr') if s.held == True and s.bm != True], 't0')
+    bid = (this.n or 0) + 1
+    this.n = bid
+    ('Batch:' + str(bid)) = Batch(holds: [s.eid for s in hs], banner: this.banner, model: this.model)
+    FOR s IN hs:
+      s.bm = True
+
+-- the tick asks for a flush; boot arms it once
+Cron.fired on-setter batch-tick:
+  WHEN this.eid == 'Cron:batch':
+    ('Batch:pending').seq = (${'Batch:pending'}['seq'] or 0) + 1
 Boot.started on-setter batch-seed:
   WHEN this.started != None and len([c for c in instances('Cron') if c.eid == 'Cron:batch']) == 0:
     ('Cron:batch').schedule = '@every 30s'
+
+-- ---- ONE CALL for the whole batch --------------------------------------------------------------------------------------------------------------
+-- each item is tagged with its message id, then its held script's own prompt: the model knows each message and answers each
+Batch.prompt getter: join([('===== ' + str(${e}['mid']) + ' =====\n' + str(${e}['prompt0'])) for e in this.holds or []], '\n\n') if len(this.holds or []) > 0 else None
+-- the doctrine: the single-message script contract (the first held script's own `sys`), preceded by what changes for a batch
+Batch.sys getter: 'You answer SEVERAL messages in ONE turn. Below them, one after another, each introduced by a line ===== <its id> ===== and then that message and its surroundings. For EACH message write its OWN script: the same two fenced blocks ```run and ```read as for one message, and NOTHING else between them. Put the line ===== <that message\'s id> ===== immediately before that message\'s blocks (the id is the one the message was introduced with, copied exactly). Answer EVERY message, in order, and do not merge two. Here is the contract for one:\n\n' + str(${(this.holds or [])[0]}['sys']) if len(this.holds or []) > 0 else None
+Batch.call getter: {'id': 'b0', 'about': this.eid, 'model': this.model, 'system': this.sys, 'reasoning': {'enabled': True}, 'prompt': this.prompt} if len(this.holds or []) > 0 and this.sent != True and this.sys != None and this.prompt != None else None
+Batch.call on-setter batch-send:
+  WHEN this.call != None:
+    membrane::llm.call = this.call
+    this.sent = True
+
+-- the receipt, written on this batch (the ids echo the call: about = this, cid = b0); packs/llm.c1f computes it
+Fetch.llm_res on-setter batch-llm-deliver:
+  WHEN this.llm_res != None and startswith(str(this.llm_about), 'Batch:'):
+    (this.llm_about).[this.llm_prop] = this.llm_res
+    this.retire = True
+LlmCall.early on-setter batch-llm-early:
+  WHEN this.early != None and startswith(str(this.about), 'Batch:'):
+    (this.about).['llm_' + str(this.id or this.n)] = this.early
+    this.retire = True
+
+-- ---- THE SPLIT: one reply, back into the held scripts ------------------------------------------------------------------------------------------
+Batch.reply getter: str(${this.eid}['llm_b0']['text']) if ${this.eid}['llm_b0'] != None and ${this.eid}['llm_b0']['status'] == 'ok' else None
+Batch.usage getter: ${this.eid}['llm_b0']['usage']
+Batch.err getter: ('the batch call failed: ' + str(${this.eid}['llm_b0']['text'])) if ${this.eid}['llm_b0'] != None and ${this.eid}['llm_b0']['status'] != 'ok' else None
+-- fan out: each item's slice becomes its script; a slice that does not hold the blocks makes that script repair itself one by one (Scr.bad_format); a failed
+-- batch call ends every script with the reason, loudly
+Batch.fan getter: this.holds if (this.reply != None or this.err != None) and this.fanned != True else None
+Batch.fan on-setter batch-fan:
+  WHEN this.fan != None:
+    FOR e IN this.holds or []:
+      s = before(after(str(this.reply or ''), '===== ' + str(${e}['mid']) + ' ====='), '=====')
+      (e).llm_c0 = {'id': 'c0', 'status': ('ok' if this.reply != None else 'error'), 'text': (s if this.reply != None else this.err), 'usage': this.usage}
+      (e).sent = True
+      (e).held = None
+    this.fanned = True
