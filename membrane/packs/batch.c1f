@@ -21,7 +21,7 @@ IMPORT chat_turn 1
 -- AN EMPTY BATCH MAKES NO CALL. The drain reads the held scripts first; with none it writes nothing. ONE CALL AT A TIME: nothing goes while a batch is in
 -- flight (holds set, not yet fanned), so the seat never stacks batch calls.
 --
---   Batch:pending.seq     the flush request: a rising token; a person's message raises it at once, the tick on its schedule
+--   Batch:pending.want    the gather's flush request (a rising token); Batch:pending.tick the tick's; their getter `poke` fires the drain (two askers, two properties)
 --   Batch:pending.add     gather a plain text line (no message): a headless held script
 --   Batch:pending.n       how many batches have been sent (absent until the first)
 --   Batch:<n>.holds       the held scripts of that batch (their eids, oldest first)
@@ -58,14 +58,18 @@ ChatMessage.queued on-setter batch-enqueue:
     running = [m for m in instances('ChatMessage') if m.tstate == 'running']
     waiting = [m for m in instances('ChatMessage') if m.tstate == 'queued' and m.batched != True and m.lane != True and m.text != None]
     inflight = [b for b in instances('Batch') if b.holds != None and b.fanned != True]
-    want = (this.sent_by == None or this.sent_by == '') or len(held) >= 16 or len(join([str(s.ask) for s in held], '')) >= 90000 or (len(running) == 0 and len(waiting) == 0 and len(inflight) == 0)
-    FOR p IN [x for x in [want] if x]:
-      ('Batch:pending').seq = (${'Batch:pending'}['seq'] or 0) + 1
+    go = (this.sent_by == None or this.sent_by == '') or len(held) >= 16 or len(join([str(s.ask) for s in held], '')) >= 90000 or (len(running) == 0 and len(waiting) == 0 and len(inflight) == 0)
+    FOR p IN [x for x in [go] if x]:
+      ('Batch:pending').want = (${'Batch:pending'}['want'] or 0) + 1
 
+-- THE FLUSH TRIGGER IS ONE GETTER over the two askers (the gather's `want`, the tick's `tick`), so a tick and a message in the SAME round never write one property
+-- twice -- that refusal left a message un-answered (operator 2026-12-01: the engine writes a property once per round, so two setters on `seq` collided and the lost
+-- flush stuck the message). Each asker writes only its own property; the getter changes and the drain below reads the held scripts itself.
+Batch.poke getter: str(this.want or 0) + ':' + str(this.tick or 0)
 -- the flush: take every held script not yet taken into a fresh `Batch:<n>` (its own call). Nothing goes while a batch is IN FLIGHT (holds set, not yet fanned):
 -- one call at a time, so the seat never stacks batch calls (the tick tries again)
-Batch.seq on-setter batch-drain:
-  WHEN this.seq != None and len([s for s in instances('Scr') if s.held == True and s.bm != True]) > 0 and len([b for b in instances('Batch') if b.holds != None and b.fanned != True]) == 0:
+Batch.poke on-setter batch-drain:
+  WHEN this.poke != None and len([s for s in instances('Scr') if s.held == True and s.bm != True]) > 0 and len([b for b in instances('Batch') if b.holds != None and b.fanned != True]) == 0:
     hs = sort_by([s for s in instances('Scr') if s.held == True and s.bm != True], 't0')
     bid = (this.n or 0) + 1
     this.n = bid
@@ -76,7 +80,7 @@ Batch.seq on-setter batch-drain:
 -- the tick asks for a flush; boot arms it once (0.1 Hz: every 10 s)
 Cron.fired on-setter batch-tick:
   WHEN this.eid == 'Cron:batch':
-    ('Batch:pending').seq = (${'Batch:pending'}['seq'] or 0) + 1
+    ('Batch:pending').tick = (${'Batch:pending'}['tick'] or 0) + 1
 Boot.started on-setter batch-seed:
   WHEN this.started != None and len([c for c in instances('Cron') if c.eid == 'Cron:batch']) == 0:
     ('Cron:batch').schedule = '@every 10s'
@@ -117,3 +121,5 @@ Batch.fan on-setter batch-fan:
       (e).sent = True
       (e).held = None
     this.fanned = True
+    -- a batch just cleared: ask once more, so what gathered while it was in flight goes now instead of waiting the tick
+    ('Batch:pending').tick = (${'Batch:pending'}['tick'] or 0) + 1

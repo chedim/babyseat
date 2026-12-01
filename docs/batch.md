@@ -26,7 +26,12 @@ the scripts and hands each its own. It is the lever for the *number* of calls (`
 - **The lower bound** — the gather asks at once when **nothing else is coming**: no turn running, no other message queued and not yet gathered, no batch in
   flight. A lone background event does not wait the tick.
 
-**One call at a time**: nothing goes while a batch is in flight (holds set, not yet fanned), so the seat never stacks batch calls; the tick tries again.
+**One call at a time**: nothing goes while a batch is in flight (holds set, not yet fanned), so the seat never stacks batch calls; when a batch clears it asks once
+more, so what gathered while it was in flight goes now; the tick tries again.
+
+The flush has **two askers** — the gather (`Batch:pending.want`) and the tick (`Batch:pending.tick`) — and they write **different** properties; a getter over both
+(`Batch.poke`) fires the drain. The engine writes a property once per round, so one shared token would collide when a tick and a message fall in the same round and
+the lost flush would leave the message un-answered (operator 2026-12-01: it did).
 
 **An empty batch makes no call.** The drain reads the held scripts first; with none it writes nothing. A batch call that fails ends every held script with the
 reason, loudly (each script's turn ends `error` with that text).
@@ -39,7 +44,7 @@ A `Scr` never sees `ChatMessage.note` (the chat doctrine that says "Your name is
 ## Requests
 
 - `Batch:pending.add = <text>` — gather a plain text line (no message): a headless held script.
-- `Batch:pending.seq` — raise it to ask for a flush.
+- `Batch:pending.want` / `Batch:pending.tick` — raise either (their getter `poke`) to ask for a flush.
 - `Batch:pending.n` — how many batches have been sent (absent until the first).
 - `Batch:<n>.holds` — the held scripts of that batch (their eids, oldest first).
 

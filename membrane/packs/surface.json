@@ -165,7 +165,8 @@
       "*.held",
       "*.llm_c0",
       "*.sent",
-      "Batch:pending.seq",
+      "Batch:pending.tick",
+      "Batch:pending.want",
       "Cron:batch.schedule",
       "membrane::llm.call"
     ],

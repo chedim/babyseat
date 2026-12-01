@@ -530,43 +530,43 @@
    "membrane/packs/banner.c1f",
    "membrane/packs/batch.c1f"
   ],
-  "given": [
-   {
-    "eid": "Batch:pending",
-    "class": "Batch",
-    "props": {
-     "seq": 1
+   "given": [
+    {
+     "eid": "Batch:pending",
+     "class": "Batch",
+     "props": {
+      "tick": 1
+     }
+    },
+    {
+     "eid": "Batch:1",
+     "class": "Batch",
+     "props": {
+      "holds": [
+       "Scr:h1"
+      ],
+      "sent": true
+     }
+    },
+    {
+     "eid": "Scr:h1",
+     "class": "Scr",
+     "props": {
+      "held": true,
+      "cp": "main:message:9-9",
+      "ask": "one",
+      "mid": "9-9",
+      "round": 0
+     }
     }
-   },
-   {
-    "eid": "Batch:1",
-    "class": "Batch",
-    "props": {
-     "holds": [
-      "Scr:h1"
-     ],
-     "sent": true
+   ],
+   "writes": [
+    {
+     "eid": "Batch:pending",
+     "prop": "tick",
+     "value": 2
     }
-   },
-   {
-    "eid": "Scr:h1",
-    "class": "Scr",
-    "props": {
-     "held": true,
-     "cp": "main:message:9-9",
-     "ask": "one",
-     "mid": "9-9",
-     "round": 0
-    }
-   }
-  ],
-  "writes": [
-   {
-    "eid": "Batch:pending",
-    "prop": "seq",
-    "value": 2
-   }
-  ],
+   ],
   "expect": [
    {
     "eid": "Batch:pending",
@@ -1118,5 +1118,75 @@
     "contains": "Scr:b-main-message-B"
    }
   ]
- }
+ },
+{
+ "name": "batch: the tick flushes the held scripts (the tick and the gather are two askers, two properties)",
+ "packs": [
+  "membrane/packs/boot.c1f",
+  "membrane/packs/fs.c1f",
+  "membrane/packs/proc.c1f",
+  "membrane/packs/fetch.c1f",
+  "membrane/packs/sql.c1f",
+  "membrane/packs/store.c1f",
+  "membrane/packs/door.c1f",
+  "membrane/packs/door_tools.c1f",
+  "membrane/packs/semtext.c1f",
+  "membrane/packs/mentions.c1f",
+  "membrane/packs/model_chat.c1f",
+  "membrane/packs/chat.c1f",
+  "membrane/packs/chat_turn.c1f",
+  "membrane/packs/llm.c1f",
+  "membrane/packs/agent.c1f",
+  "membrane/packs/cron.c1f",
+  "membrane/packs/banner.c1f",
+  "membrane/packs/batch.c1f"
+ ],
+ "given": [
+  {
+   "eid": "Batch:pending",
+   "class": "Batch",
+   "props": {}
+  },
+  {
+   "eid": "Cron:batch",
+   "class": "Cron",
+   "props": {
+    "schedule": "@every 10s"
+   }
+  },
+  {
+   "eid": "Scr:h1",
+   "class": "Scr",
+   "props": {
+    "held": true,
+    "cp": "main:message:9-9",
+    "ask": "one",
+    "mid": "9-9",
+    "round": 0
+   }
+  }
+ ],
+ "writes": [
+  {
+   "eid": "Cron:batch",
+   "prop": "fired",
+   "value": {
+    "id": 1,
+    "at": 100
+   }
+  }
+ ],
+ "expect": [
+  {
+   "eid": "Batch:pending",
+   "prop": "n",
+   "equals": 1
+  },
+  {
+   "eid": "Batch:1",
+   "prop": "holds",
+   "contains": "Scr:h1"
+  }
+ ]
+}
 ]
