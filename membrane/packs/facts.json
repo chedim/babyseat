@@ -165,14 +165,6 @@
    "wired": false,
    "why": "the bare chat's ceiling: the CLI's --max-turns for one answer (chat_turn.c1f; default 2048 in the pack, a threshold the operator approves); told by `--fact chat_max_turns=<n>`"
   },
-  "oai_tool_cap": {
-   "wired": false,
-   "why": "how many characters of ONE tool result a chat turn re-sends in the loop (chat_oai.c1f; default 8000 in the pack): a longer result is cut with a note, and the whole result stays on its ChatTool row (<turn>:tool:<call id>); told by `--fact oai_tool_cap=<chars>`"
-  },
-  "oai_keep": {
-   "wired": false,
-   "why": "how many messages of a long turn's conversation are re-sent in the loop beside the seed (chat_oai.c1f; default 12 in the pack): older whole rounds drop, never an assistant's own tool results; told by `--fact oai_keep=<messages>`"
-  },
   "request_keep_s": {
    "wired": false,
    "why": "ACCEPTED AND IGNORED since the garbage collection of virtual entities (docs/cliffvm.md): a door request is collected by the engine as soon as nothing holds it, nothing is kept for a while; the fact stays so a launch line that passes it does not break"

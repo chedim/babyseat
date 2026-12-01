@@ -57,8 +57,7 @@
       "fs",
       "proc",
       "fetch",
-      "store",
-      "semtext"
+      "store"
     ],
     "classes": [
       "Agent",
@@ -274,7 +273,7 @@
       "ChatRound",
       "Chunk"
     ],
-    "members": 76,
+    "members": 73,
     "writes": [
       "*.request",
       "*.retire",
@@ -295,8 +294,6 @@
     "claims": [],
     "boot_facts": [
       "cloud_models",
-      "oai_keep",
-      "oai_tool_cap",
       "seat_backend"
     ]
   },
