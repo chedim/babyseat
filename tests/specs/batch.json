@@ -530,43 +530,43 @@
    "membrane/packs/banner.c1f",
    "membrane/packs/batch.c1f"
   ],
-   "given": [
-    {
-     "eid": "Batch:pending",
-     "class": "Batch",
-     "props": {
-      "tick": 1
-     }
-    },
-    {
-     "eid": "Batch:1",
-     "class": "Batch",
-     "props": {
-      "holds": [
-       "Scr:h1"
-      ],
-      "sent": true
-     }
-    },
-    {
-     "eid": "Scr:h1",
-     "class": "Scr",
-     "props": {
-      "held": true,
-      "cp": "main:message:9-9",
-      "ask": "one",
-      "mid": "9-9",
-      "round": 0
-     }
+  "given": [
+   {
+    "eid": "Batch:pending",
+    "class": "Batch",
+    "props": {
+     "tick": 1
     }
-   ],
-   "writes": [
-    {
-     "eid": "Batch:pending",
-     "prop": "tick",
-     "value": 2
+   },
+   {
+    "eid": "Batch:1",
+    "class": "Batch",
+    "props": {
+     "holds": [
+      "Scr:h1"
+     ],
+     "sent": true
     }
-   ],
+   },
+   {
+    "eid": "Scr:h1",
+    "class": "Scr",
+    "props": {
+     "held": true,
+     "cp": "main:message:9-9",
+     "ask": "one",
+     "mid": "9-9",
+     "round": 0
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "Batch:pending",
+    "prop": "tick",
+    "value": 2
+   }
+  ],
   "expect": [
    {
     "eid": "Batch:pending",
@@ -1119,74 +1119,156 @@
    }
   ]
  },
-{
- "name": "batch: the tick flushes the held scripts (the tick and the gather are two askers, two properties)",
- "packs": [
-  "membrane/packs/boot.c1f",
-  "membrane/packs/fs.c1f",
-  "membrane/packs/proc.c1f",
-  "membrane/packs/fetch.c1f",
-  "membrane/packs/sql.c1f",
-  "membrane/packs/store.c1f",
-  "membrane/packs/door.c1f",
-  "membrane/packs/door_tools.c1f",
-  "membrane/packs/semtext.c1f",
-  "membrane/packs/mentions.c1f",
-  "membrane/packs/model_chat.c1f",
-  "membrane/packs/chat.c1f",
-  "membrane/packs/chat_turn.c1f",
-  "membrane/packs/llm.c1f",
-  "membrane/packs/agent.c1f",
-  "membrane/packs/cron.c1f",
-  "membrane/packs/banner.c1f",
-  "membrane/packs/batch.c1f"
- ],
- "given": [
-  {
-   "eid": "Batch:pending",
-   "class": "Batch",
-   "props": {}
-  },
-  {
-   "eid": "Cron:batch",
-   "class": "Cron",
-   "props": {
-    "schedule": "@every 10s"
+ {
+  "name": "batch: the tick flushes the held scripts (the tick and the gather are two askers, two properties)",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/proc.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/semtext.c1f",
+   "membrane/packs/mentions.c1f",
+   "membrane/packs/model_chat.c1f",
+   "membrane/packs/chat.c1f",
+   "membrane/packs/chat_turn.c1f",
+   "membrane/packs/llm.c1f",
+   "membrane/packs/agent.c1f",
+   "membrane/packs/cron.c1f",
+   "membrane/packs/banner.c1f",
+   "membrane/packs/batch.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Batch:pending",
+    "class": "Batch",
+    "props": {}
+   },
+   {
+    "eid": "Cron:batch",
+    "class": "Cron",
+    "props": {
+     "schedule": "@every 10s"
+    }
+   },
+   {
+    "eid": "Scr:h1",
+    "class": "Scr",
+    "props": {
+     "held": true,
+     "cp": "main:message:9-9",
+     "ask": "one",
+     "mid": "9-9",
+     "round": 0
+    }
    }
-  },
-  {
-   "eid": "Scr:h1",
-   "class": "Scr",
-   "props": {
-    "held": true,
-    "cp": "main:message:9-9",
-    "ask": "one",
-    "mid": "9-9",
-    "round": 0
+  ],
+  "writes": [
+   {
+    "eid": "Cron:batch",
+    "prop": "fired",
+    "value": {
+     "id": 1,
+     "at": 100
+    }
    }
-  }
- ],
- "writes": [
-  {
-   "eid": "Cron:batch",
-   "prop": "fired",
-   "value": {
-    "id": 1,
-    "at": 100
+  ],
+  "expect": [
+   {
+    "eid": "Batch:pending",
+    "prop": "n",
+    "equals": 1
+   },
+   {
+    "eid": "Batch:1",
+    "prop": "holds",
+    "contains": "Scr:h1"
    }
-  }
- ],
- "expect": [
-  {
-   "eid": "Batch:pending",
-   "prop": "n",
-   "equals": 1
-  },
-  {
-   "eid": "Batch:1",
-   "prop": "holds",
-   "contains": "Scr:h1"
-  }
- ]
-}
+  ]
+ },
+ {
+  "name": "batch: a bundled script's banner carries every other banner (the memory), not only the main one",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/proc.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/semtext.c1f",
+   "membrane/packs/mentions.c1f",
+   "membrane/packs/model_chat.c1f",
+   "membrane/packs/chat.c1f",
+   "membrane/packs/chat_turn.c1f",
+   "membrane/packs/llm.c1f",
+   "membrane/packs/agent.c1f",
+   "membrane/packs/cron.c1f",
+   "membrane/packs/banner.c1f",
+   "membrane/packs/batch.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "batch_chat": true,
+     "seat_name": "Memo"
+    }
+   },
+   {
+    "eid": "membrane::Banner:admin:main",
+    "class": "Banner",
+    "props": {
+     "words": "main"
+    }
+   },
+   {
+    "eid": "membrane::Banner:recall",
+    "class": "Banner",
+    "props": {
+     "words": "RECALL the field best first"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:1-1",
+    "class": "Chat",
+    "props": {
+     "parents": [
+      "cls:chat",
+      "cls:chatmessage"
+     ],
+     "text": "hi there"
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "membrane::Chat:main:message:1-1",
+    "prop": "queued",
+    "value": true
+   }
+  ],
+  "expect": [
+   {
+    "eid": "Scr:b-main-message-1-1",
+    "prop": "banner",
+    "contains": "Your name is Memo"
+   },
+   {
+    "eid": "Scr:b-main-message-1-1",
+    "prop": "banner",
+    "contains": "RECALL the field best first"
+   },
+   {
+    "eid": "Batch:1",
+    "prop": "sys",
+    "contains": "search the ChatMessage entities"
+   }
+  ]
+ }
 ]

@@ -28,13 +28,15 @@ IMPORT chat_turn 1
 --
 -- WHEN A FLUSH IS ASKED (operator 2026-12-01): the tick asks every 10 s (`Cron:batch` = `@every 10s`); a PERSON's message asks at once; and the gather asks at
 -- once when the batch reaches its UPPER BOUND -- 16 held scripts, or 90,000 characters of message text (both placeholders for the operator), so a burst goes
--- before it is too big for one call. The seat's NAME (chat_turn.c1f `ChatMessage.note`) rides in every held script's banner: a script never sees that note.
+-- before it is too big for one call. A script's banner is the MESSAGE's whole banner (`ChatMessage.banner_slot`: the main banner AND every other `Banner`, the
+-- recall and the structure among them) with the seat's name on top: a script never sees `ChatMessage.note`, so the name and the doctrine ride with it.
 Batch.kind getter: 'batch'
 Batch.model getter: ([b.seat_default for b in instances('Boot') if b.seat_default != None] or [None])[0]
--- the seat's name (chat_turn.c1f `ChatMessage.note` says it to the chat; a SCRIPT never sees that note, so the name rides in the script's banner instead)
--- and the banner with it on top: both the script's `run` call and its reply call read the banner
+-- the seat's name and the whole banner (main AND the other banners: the recall and the structure are banners too, and dropping them is what made a bundled
+-- message forget); the `add` path has no message, so this seat-wide banner is its own
 Batch.name getter: str(${'Setting:chat.name'}['current'] or ([b.seat_name for b in instances('Boot') if b.seat_name != None] or ['Bob'])[0])
-Batch.banner getter: 'Your name is ' + this.name + '.\n\n' + str(${'membrane::Banner:admin:main'}['text'] or '')
+Batch.more getter: join([str(r['words']) for r in sort_by([{'eid': b.eid, 'updated': b.updated or 0, 'words': b.words} for b in instances('Banner') if b.eid != 'membrane::Banner:admin:main' and strip(str(b.words or ''))], 'updated')], '\n')
+Batch.banner getter: 'Your name is ' + this.name + '.\n\n' + str(${'membrane::Banner:admin:main'}['text'] or '') + (('\n\n' + this.more) if this.more != '' else '')
 
 -- gather a plain text line: a headless held script (no message of its own)
 Batch.add on-setter batch-add:
@@ -51,7 +53,9 @@ ChatMessage.queued on-setter batch-enqueue:
     this.batched = True
     this.scheduled = True
     k = 'b-' + replace(this.cp, ':', '-')
-    ('Scr:' + k) = Scr(key: k, cp: this.cp, ask: str(this.text), mid: this.mid, banner: ('Your name is ' + str(${'Setting:chat.name'}['current'] or ([b.seat_name for b in instances('Boot') if b.seat_name != None] or ['Bob'])[0]) + '.\n\n' + str(${'membrane::Banner:admin:main'}['text'] or '')), model: ([b.seat_default for b in instances('Boot') if b.seat_default != None] or [None])[0], t0: clock, round: 0, held: True)
+    nm = str(${'Setting:chat.name'}['current'] or ([b.seat_name for b in instances('Boot') if b.seat_name != None] or ['Bob'])[0])
+    ban = 'Your name is ' + nm + '.\n\n' + str(${'membrane::Chat:' + str(this.cp)}['banner_slot'] or '')
+    ('Scr:' + k) = Scr(key: k, cp: this.cp, ask: str(this.text), mid: this.mid, banner: ban, model: ([b.seat_default for b in instances('Boot') if b.seat_default != None] or [None])[0], t0: clock, round: 0, held: True)
     -- flush at once when: a PERSON's message (never delayed), the batch is at its UPPER BOUND (16 scripts or 90,000 characters: placeholders for the operator),
     -- or NOTHING ELSE IS COMING (no turn running, no other message gathered yet unbatched, no batch in flight): a lone background event does not wait the tick
     held = [s for s in instances('Scr') if s.held == True and s.bm != True]
@@ -89,7 +93,10 @@ Boot.started on-setter batch-seed:
 -- each item is tagged with its message id, then its held script's own prompt: the model knows each message and answers each
 Batch.prompt getter: join([('===== ' + str(${e}['mid']) + ' =====\n' + str(${e}['prompt0'])) for e in this.holds or []], '\n\n') if len(this.holds or []) > 0 else None
 -- the doctrine: the single-message script contract (the first held script's own `sys`), preceded by what changes for a batch
-Batch.sys getter: 'You answer SEVERAL messages in ONE turn. Below them, one after another, each introduced by a line ===== <its id> ===== and then that message and its surroundings. For EACH message write its OWN script: the same two fenced blocks ```run and ```read as for one message, and NOTHING else between them. Put the line ===== <that message\'s id> ===== immediately before that message\'s blocks (the id is the one the message was introduced with, copied exactly). Answer EVERY message, in order, and do not merge two. Here is the contract for one:\n\n' + str(${(this.holds or [])[0]}['sys']) if len(this.holds or []) > 0 else None
+-- the memory doctrine (`ChatMessage.note`: who the seat is, that its memory IS the graph, to search the ChatMessage entities, to keep the banner fresh, to act on
+-- the graph): a script never sees it, so it rides here, before the script contract
+Batch.note getter: str(${'membrane::Chat:' + str(${(this.holds or [])[0]}['cp'])}['note']) if len(this.holds or []) > 0 and ${(this.holds or [])[0]}['cp'] != None else ''
+Batch.sys getter: 'You answer SEVERAL messages in ONE turn. Below them, one after another, each introduced by a line ===== <its id> ===== and then that message and its surroundings. For EACH message write its OWN script: the same two fenced blocks ```run and ```read as for one message, and NOTHING else between them. Put the line ===== <that message\'s id> ===== immediately before that message\'s blocks (the id is the one the message was introduced with, copied exactly). Answer EVERY message, in order, and do not merge two. Your memory and your role, then the contract for one script:\n\n' + str(this.note) + '\n\n' + str(${(this.holds or [])[0]}['sys']) if len(this.holds or []) > 0 else None
 Batch.call getter: {'id': 'b0', 'about': this.eid, 'model': this.model, 'system': this.sys, 'reasoning': {'enabled': True}, 'prompt': this.prompt} if len(this.holds or []) > 0 and this.sent != True and this.sys != None and this.prompt != None else None
 Batch.call on-setter batch-send:
   WHEN this.call != None:

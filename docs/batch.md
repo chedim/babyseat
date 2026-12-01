@@ -36,10 +36,13 @@ the lost flush would leave the message un-answered (operator 2026-12-01: it did)
 **An empty batch makes no call.** The drain reads the held scripts first; with none it writes nothing. A batch call that fails ends every held script with the
 reason, loudly (each script's turn ends `error` with that text).
 
-## The seat's name
+## The seat's name and its memory
 
-A `Scr` never sees `ChatMessage.note` (the chat doctrine that says "Your name is <name>"), so the **name rides in every held script's banner** (`Batch.banner` =
-`Your name is <name>.` then the main banner): both the script's `run` call and its reply call read the banner.
+A `Scr` never sees `ChatMessage.note` or the chat's banner assembly, so a bundled message used to be answered with only the tiny `Banner:admin:main` — it lost
+`Banner:recall`, `Banner:structure` and `Banner:work`, and so seemed to forget. Now each held script's banner is **the message's whole banner**
+(`ChatMessage.banner_slot`: the main banner *and* every other `Banner`) with `Your name is <name>.` on top, and the batch system prompt carries `ChatMessage.note`
+(the memory doctrine: "your memory IS the graph, search the ChatMessage entities, keep the banner fresh"). Both the script's `run` call and its reply call read
+the banner. A headless `add` script has no message, so it uses the seat-wide banner (`Batch.banner` = the name, the main banner and every other `Banner`).
 
 ## Requests
 
