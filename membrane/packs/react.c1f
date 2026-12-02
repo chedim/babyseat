@@ -7,61 +7,36 @@ IMPORT fetch 1
 IMPORT llm 1
 RESIDENT ReactMark
 RESIDENT React
--- THE REACT MODE (the mind's loop, from the `wake` prototype, branch `react-mode`). The graph is the source of truth; the model is a PEER the mind keeps in step:
---   SEED    on the mind's first boot the pack writes ONE welcome (`React:seat.seed`), so the first call is an onboarding, not a data dump
---   INPUT   ONE bounded window of what changed since the last call (`React.window`: one c1f line per changed node, count and characters capped, overflow told)
---   OUTPUT  a DELTA of graph writes: ONE run block, applied (`react-apply`, the same `eval` packs/agent.c1f `Ans.code` uses). No per-message script, no second turn.
--- A person's message is a change like any other and forces a call AT ONCE (`want`, the fast path); background changes (goal replans) ride the tick (`Cron:react` = @every 10s).
--- A message is ANSWERED by the model WRITING the graph: `membrane::Chat[<cp>]:turn.outcome = {text: ...}`.
---   ReactMark:<slug> {node, what, cp, detail, t}   one changed node, HELD (the queue is these held entities; the engine writes a property once per round)
---   React:seat {want, tick, n, seed}               the askers and the seed; their getter `poke` fires the drain
---   React:<n> {marks, window, sent, ...}           ONE call for all the marks; the reply's run block is applied, the marks it consumed retired
--- AN EMPTY WINDOW MAKES NO CALL; one call in flight; the model is stateless, the MIND graph is the memory.
+-- THE MIND'S LOOP (#1143): a turn is a ROUND LOOP on one `React:<n>`. Each round the window is `changes(cursor)` -- the AUTHORED changes since the last round --
+-- plus, in round 1, the marks (a person's message and its answer target). The model replies ONE <run> block; the seat applies it (privileged eval) and the NEXT
+-- window shows what it changed (its own effects, a command's output). An EMPTY reply (no <run>) ends the turn. No transcript: the graph is the memory; `max_turns` bounds it.
 
--- the seat's model and its name (the doctrine the mind carries)
 React.model getter: ([b.seat_default for b in instances('Boot') if b.seat_default != None] or [None])[0]
 React.name getter: str(([b.seat_name for b in instances('Boot') if b.seat_name != None] or ['Bob'])[0])
+React.max_n getter: 12
+React.max_c getter: 4000
+React.max_turns getter: 8
 
--- THE SEED: the mind's own welcome, once, at its first boot. Authored (a setter write) so it is the first thing in the window.
+-- the seed
 Boot.started on-setter react-seed:
   WHEN this.started != None:
     ('React:seat').seed = 'connected. read Help:start, Help:c1f, Help:peers, Help:cliff for how to act; write the graph.'
 
--- ---- the changes: a person's message (fast path) and a goal replan (tick path) -------------------------------------------------------
--- a person's message forces a call at once; a background one rides the tick so a burst coalesces. `scheduled` keeps packs/chat_turn.c1f's `plan` from starting its own turn.
+-- the marks: a person's message (the fast path) and a goal replan (the tick)
 ChatMessage.queued on-setter react-mark-msg:
   WHEN this.queued == True and this.react_mark != True and this.lane != True and (this.brain or '') == '' and this.text != None and strip(str(this.text)) != '':
     this.react_mark = True
     this.scheduled = True
-    k = 'm-' + replace(this.cp, ':', '-')
-    ('ReactMark:' + k) = ReactMark(node: this.eid, what: 'message', cp: this.cp, detail: str(this.text), t: clock)
+    ('ReactMark:m-' + replace(this.cp, ':', '-')) = ReactMark(node: this.eid, cp: this.cp, detail: str(this.text), t: clock)
     FOR p IN [x for x in [this] if x.sent_by == None or x.sent_by == '']:
       ('React:seat').want = (${'React:seat'}['want'] or 0) + 1
-
--- a goal whose replan moved is a change too, but it rides the tick (the quiet period). one held mark per distinct replan.
 Goal.replan on-setter react-mark-goal:
   WHEN this.replan != None and this.react_woken != this.replan:
     this.react_woken = this.replan
     n = (this.react_n or 0) + 1
     this.react_n = n
-    slug = replace(replace(this.eid, 'Goal:', ''), ':', '-')
-    ('ReactMark:g-' + slug + '-' + str(n)) = ReactMark(node: this.eid, what: 'goal replan', detail: str(this.replan), t: clock)
+    ('ReactMark:g-' + replace(replace(this.eid, 'Goal:', ''), ':', '-') + '-' + str(n)) = ReactMark(node: this.eid, detail: str(this.replan), t: clock)
 
--- how many marks wait (a getter, read after the round settled)
-React.pending getter: len([m for m in instances('ReactMark') if m.taken != True])
--- the flush trigger is ONE getter over the two askers (the fast path's `want`, the tick's `tick`)
-React.poke getter: str(this.want or '') + ':' + str(this.tick or '')
--- the flush: take every untaken mark into a fresh `React:<n>`. Nothing goes while a call is IN FLIGHT (sent, not applied): one call at a time.
-React.poke on-setter react-drain:
-  WHEN this.poke != None and (this.want != None or this.tick != None) and this.pending > 0 and len([w for w in instances('React') if w.eid != 'React:seat' and w.applied != True]) == 0:
-    ms = sort_by([m for m in instances('ReactMark') if m.taken != True], 't')
-    bid = (${'React:seat'}['n'] or 0) + 1
-    ('React:seat').n = bid
-    ('React:' + str(bid)) = React(marks: [m.eid for m in ms], model: this.model)
-    FOR m IN ms:
-      m.taken = True
-
--- the tick asks for a call; boot arms it once (0.1 Hz: every 10 s)
 Cron.fired on-setter react-tick:
   WHEN this.eid == 'Cron:react':
     ('React:seat').tick = (${'React:seat'}['tick'] or 0) + 1
@@ -69,52 +44,59 @@ Boot.started on-setter react-tick-seed:
   WHEN this.started != None and len([c for c in instances('Cron') if c.eid == 'Cron:react']) == 0:
     ('Cron:react').schedule = '@every 10s'
 
--- ---- ONE CALL: a BOUNDED window of what changed -------------------------------------------------------
--- a c1f line per changed node (absolute): what, node, the cp to answer it by (a message), the detail clipped; at most `max_n`/`max_c`, overflow TOLD
-React.max_n getter: 12
-React.max_c getter: 4000
-React.lines getter: [('-- ' + str(${m}['what']) + ' ' + str(${m}['node']) + (('  (answer it by writing: membrane::Chat[\'' + str(${m}['cp']) + '\']:turn.outcome = {\'text\': \'<your answer>\'})') if ${m}['cp'] != None else '') + ': ' + clip(str(${m}['detail'] or ''), 240)) for m in this.marks or []]
+-- the drain: ONE loop at a time. Start React:<n> (round 1) when there are marks OR authored changes since the seat cursor.
+React.head getter: (changes(0)['head'] if changes(0) != None else 0)
+React.cur getter: this.cursor if this.cursor != None else 0
+React.pending getter: len([m for m in instances('ReactMark') if m.taken != True])
+React.poke getter: str(this.want or '') + ':' + str(this.tick or '')
+React.poke on-setter react-drain:
+  WHEN this.poke != None and (this.want != None or this.tick != None) and this.pending + (this.head - this.cur) > 0 and len([r for r in instances('React') if r.eid != 'React:seat' and r.finished != True]) == 0:
+    ms = sort_by([m for m in instances('ReactMark') if m.taken != True], 't')
+    bid = (${'React:seat'}['n'] or 0) + 1
+    ('React:seat').n = bid
+    ('React:' + str(bid)) = React(marks: [m.eid for m in ms], cursor: this.cur, round: 1, model: this.model)
+    FOR m IN ms:
+      m.taken = True
+
+-- the round's window: the authored changes since the cursor, plus (round 1) the marks
 React.window getter:
-  ls = this.lines
+  ch = changes(this.cursor)
+  rows = (ch['rows'] if ch != None else None) or []
+  cls = [('-- ' + str(r['eid']) + '.' + str(r['prop']) + ' = ' + clip(json(r['new']), 200)) for r in rows]
+  mks = [('-- ' + str(${m}['node']) + (('  (answer with: membrane::Chat[\'' + str(${m}['cp']) + '\']:turn.outcome = {\'text\': \'<your answer>\'})') if ${m}['cp'] != None else '') + ': ' + clip(str(${m}['detail'] or ''), 200)) for m in (this.marks if this.round == 1 else []) or []]
+  ls = concat(mks, cls)
   shown = head(ls, this.max_n)
   more = len(ls) - len(shown)
-  clip(join(shown, '\n') + (('\n-- and ' + str(more) + ' more changes, not shown') if more > 0 else ''), this.max_c)
--- the contract: c1f comments only, no prose, no banner
-React.sys getter: '-- you are ' + this.name + ' -- the graph below is WHAT CHANGED since your last turn; each line is a property of one entity' + '\n-- your reply is ONE <run> block: a c1f PROGRAM, applied to the graph. You may WRITE any entity, not only the turn: (\'Class:id\').prop = value; run a command ((\'Command:x\').cmd = \'...\' then .run = {id: \'1\'}); load a pack (Pack:<name>.text = <c1f>).' + '\n-- a person speaks when a ChatMessage has sent_by = person; answer it by writing the turn target named on its line, copied EXACTLY (a dict key is a quoted text: {\'text\': \'<your answer>\'}; there are NO double-quoted strings).' + '\n-- the block is APPLIED, not returned: what you write shows up in your NEXT window, so you cannot read and answer in the same turn. Write nothing if no person is speaking.' + '\n-- write each statement on its OWN LINE: c1f has no semicolon, statements are separated by newlines'
-React.prompt getter: '<window>\n' + str(this.window) + '\n</window>'
-React.call getter: {'id': 'w0', 'about': this.eid, 'model': this.model, 'system': this.sys, 'reasoning': {'enabled': False}, 'prompt': this.prompt} if len(this.marks or []) > 0 and this.sent != True else None
+  clip(join(shown, '\n') + (('\n-- and ' + str(more) + ' more, not shown') if more > 0 else ''), this.max_c)
+
+React.sys getter: '-- you are ' + this.name + ' -- the graph below is what CHANGED since your last reply; each line is a property of one entity' + '\n-- your reply is ONE <run> block: a c1f PROGRAM applied to the graph (write any entity, run commands, load packs). One statement per line; no semicolons.' + '\n-- a person speaks when a ChatMessage has sent_by = person; answer it by writing the turn target named on its line, copied EXACTLY; a dict key is a quoted text: {\'text\': \'<your answer>\'}; there are NO double-quoted strings.' + '\n-- when you have nothing more to do, reply with NO <run> block (an empty reply) to end the turn. You cannot read and answer in the same round: what your block changed comes back in the NEXT window.'
+React.prompt getter: '<window>\n' + str(this.window) + '\n</window>' + (('\n<result>\n' + str(this.ran) + '\n</result>') if this.round > 1 and this.ran != None else '')
+React.call getter: {'id': 'w' + str(this.round), 'about': this.eid, 'model': this.model, 'system': this.sys, 'reasoning': {'enabled': False}, 'prompt': this.prompt} if this.sent != this.round and this.finished != True and strip(str(this.window)) != '' else None
 React.call on-setter react-send:
   WHEN this.call != None:
     membrane::llm.call = this.call
-    this.sent = True
+    this.sent = this.round
 
--- the receipt, written on this call (the ids echo the call: about = this, cid = w0); packs/llm.c1f computes it
-Fetch.llm_res on-setter react-llm-deliver:
-  WHEN this.llm_res != None and startswith(str(this.llm_about), 'React:'):
-    (this.llm_about).[this.llm_prop] = this.llm_res
-    this.retire = True
-LlmCall.early on-setter react-llm-early:
-  WHEN this.early != None and startswith(str(this.about), 'React:'):
-    (this.about).['llm_' + str(this.id or this.n)] = this.early
-    this.retire = True
-
--- ---- the reply: a delta of graph writes -----------------------------------------------------------------------
-React.reply getter: str(${this.eid}['llm_w0']['text']) if ${this.eid}['llm_w0'] != None and ${this.eid}['llm_w0']['status'] == 'ok' else None
+-- the reply of the CURRENT round (its own id `w<round>`); the <run> block, if any
+React.rc getter: this.llm_w1 if this.round == 1 else (this.llm_w2 if this.round == 2 else (this.llm_w3 if this.round == 3 else (this.llm_w4 if this.round == 4 else (this.llm_w5 if this.round == 5 else (this.llm_w6 if this.round == 6 else (this.llm_w7 if this.round == 7 else this.llm_w8))))))
+React.reply getter: str(this.rc['text']) if this.rc != None and this.rc['status'] == 'ok' else None
 React.code getter: strip(before(after(this.reply, '<run>'), '</run>')) if this.reply != None and '<run>' in this.reply else None
--- `eval(<text>)` (ONE argument) runs the block as this setter's statements: the model's run block, applied. The marks consumed are RETIRED.
-React.code on-setter react-apply:
-  WHEN this.code != None and this.applied != True:
-    this.applied = True
+React.step getter: this.round if this.reply != None and this.done != this.round else None
+React.step on-setter react-step:
+  WHEN this.code != None:
+    this.done = this.round
     this.ran = eval(str(this.code))
+    this.cursor = (changes(0)['head'] if changes(0) != None else 0)
+    this.round = (this.round + 1) if this.round < this.max_turns else this.round
+    this.finished = True if this.round >= this.max_turns else this.finished
+  ELSE:
+    this.done = this.round
+    this.finished = True
+React.finished on-setter react-done:
+  WHEN this.finished == True and this.closed != True:
+    this.closed = True
     FOR m IN this.marks or []:
       (m).retire = True
--- a reply with no run block (or the empty text) is the model choosing to do nothing: applied, no statements run, the marks taken
-React.done getter: this.reply if this.applied != True and this.reply != None and this.code == None else None
-React.done on-setter react-nothing:
-  WHEN this.done != None:
-    this.applied = True
-    FOR m IN this.marks or []:
-      (m).retire = True
+    ('React:seat').cursor = this.cursor
 
--- what a spec reads to prove a message handled this way made NO script (Scr is packs/agent.c1f's machinery; react never makes one)
 React.scrs getter: [s.eid for s in instances('Scr')]

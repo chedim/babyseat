@@ -1,5 +1,49 @@
 [
  {
+  "name": "react: the loop runs a round per change and stops on an empty reply",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/edit.c1f",
+   "membrane/packs/proc.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/semtext.c1f",
+   "membrane/packs/mentions.c1f",
+   "membrane/packs/model_chat.c1f",
+   "membrane/packs/chat.c1f",
+   "membrane/packs/chat_turn.c1f",
+   "membrane/packs/llm.c1f",
+   "membrane/packs/cron.c1f",
+   "membrane/packs/banner.c1f",
+   "membrane/packs/react.c1f"
+  ],
+  "given": [
+   { "eid": "Boot:seat", "class": "Boot", "props": { "seat_name": "Memo", "seat_default": "m" } },
+   { "eid": "React:seat", "class": "React", "props": { "cursor": 0 } },
+   { "eid": "membrane::Chat:main:message:1-1", "class": "Chat", "props": { "parents": ["cls:chat", "cls:chatmessage"], "text": "run pwd and tell me" } },
+   { "eid": "membrane::Chat:main:message:1-1:turn", "class": "Chat", "props": { "parents": ["cls:chat", "cls:chatturn"], "message": "membrane::Chat:main:message:1-1" } }
+  ],
+  "writes": [
+   { "eid": "Boot:seat", "prop": "started", "value": 5 },
+   { "eid": "membrane::Chat:main:message:1-1", "prop": "queued", "value": true },
+   { "eid": "React:1", "prop": "llm_w1", "value": { "id": "w1", "status": "ok", "text": "<run>\n('ReactMark:test').detail = 'ran it'\n</run>" } },
+   { "eid": "React:1", "prop": "llm_w2", "value": { "id": "w2", "status": "ok", "text": "<run>\nmembrane::Chat['main:message:1-1']:turn.outcome = {'text': 'pwd said /x'}\n</run>" } },
+   { "eid": "React:1", "prop": "llm_w3", "value": { "id": "w3", "status": "ok", "text": "done, nothing more" } }
+  ],
+  "expect": [
+   { "eid": "React:1", "prop": "round", "equals": 3 },
+   { "eid": "React:1", "prop": "finished", "equals": true },
+   { "eid": "ReactMark:test", "prop": "detail", "equals": "ran it" },
+   { "eid": "membrane::Chat:main:message:1-1:turn", "prop": "state", "equals": "done" },
+   { "eid": "membrane::Chat:main:message:1-1:turn:response", "prop": "text", "equals": "pwd said /x" },
+   { "eid": "React:1", "prop": "scrs", "equals": [] }
+  ]
+ },
+ {
   "name": "react: boot writes the welcome seed and arms the tick once",
   "packs": [
    "membrane/packs/boot.c1f",
@@ -30,118 +74,6 @@
   "expect": [
    { "eid": "React:seat", "prop": "seed", "contains": "connected" },
    { "eid": "Cron:react", "prop": "schedule", "equals": "@every 10s" }
-  ]
- },
- {
-  "name": "react: a person's message forces exactly ONE call at once (no tick), carrying the window, and makes NO Scr",
-  "packs": [
-   "membrane/packs/boot.c1f",
-   "membrane/packs/fs.c1f",
-   "membrane/packs/edit.c1f",
-   "membrane/packs/proc.c1f",
-   "membrane/packs/fetch.c1f",
-   "membrane/packs/sql.c1f",
-   "membrane/packs/store.c1f",
-   "membrane/packs/door.c1f",
-   "membrane/packs/door_tools.c1f",
-   "membrane/packs/semtext.c1f",
-   "membrane/packs/mentions.c1f",
-   "membrane/packs/model_chat.c1f",
-   "membrane/packs/chat.c1f",
-   "membrane/packs/chat_turn.c1f",
-   "membrane/packs/llm.c1f",
-   "membrane/packs/cron.c1f",
-   "membrane/packs/banner.c1f",
-   "membrane/packs/react.c1f"
-  ],
-  "given": [
-   { "eid": "Boot:seat", "class": "Boot", "props": { "seat_name": "Memo", "seat_default": "m" } },
-   { "eid": "membrane::Chat:main:message:1-1", "class": "Chat", "props": { "parents": ["cls:chat", "cls:chatmessage"], "text": "hi there" } },
-   { "eid": "membrane::Chat:main:message:1-1:turn", "class": "Chat", "props": { "parents": ["cls:chat", "cls:chatturn"], "message": "membrane::Chat:main:message:1-1" } }
-  ],
-  "writes": [
-   { "eid": "membrane::Chat:main:message:1-1", "prop": "queued", "value": true }
-  ],
-  "expect": [
-   { "eid": "React:seat", "prop": "n", "equals": 1 },
-   { "eid": "React:1", "prop": "sent", "equals": true },
-   { "eid": "React:1", "prop": "window", "contains": "hi there" },
-   { "eid": "React:1", "prop": "prompt", "contains": "hi there" },
-   { "eid": "React:1", "prop": "sys", "contains": "you are Memo" },
-   { "eid": "membrane::Chat:main:message:1-1", "prop": "react_mark", "equals": true },
-   { "eid": "membrane::Chat:main:message:1-1", "prop": "scheduled", "equals": true },
-   { "eid": "ReactMark:m-main-message-1-1", "prop": "taken", "equals": true },
-   { "eid": "React:1", "prop": "scrs", "equals": [] }
-  ]
- },
- {
-  "name": "react: the model's run block answers the message by writing its turn outcome (no Scr, no second turn)",
-  "packs": [
-   "membrane/packs/boot.c1f",
-   "membrane/packs/fs.c1f",
-   "membrane/packs/edit.c1f",
-   "membrane/packs/proc.c1f",
-   "membrane/packs/fetch.c1f",
-   "membrane/packs/sql.c1f",
-   "membrane/packs/store.c1f",
-   "membrane/packs/door.c1f",
-   "membrane/packs/door_tools.c1f",
-   "membrane/packs/semtext.c1f",
-   "membrane/packs/mentions.c1f",
-   "membrane/packs/model_chat.c1f",
-   "membrane/packs/chat.c1f",
-   "membrane/packs/chat_turn.c1f",
-   "membrane/packs/llm.c1f",
-   "membrane/packs/cron.c1f",
-   "membrane/packs/banner.c1f",
-   "membrane/packs/react.c1f"
-  ],
-  "given": [
-   { "eid": "Boot:seat", "class": "Boot", "props": { "seat_name": "Memo", "seat_default": "m" } },
-   { "eid": "membrane::Chat:main:message:1-1", "class": "Chat", "props": { "parents": ["cls:chat", "cls:chatmessage"], "text": "hi there" } },
-   { "eid": "membrane::Chat:main:message:1-1:turn", "class": "Chat", "props": { "parents": ["cls:chat", "cls:chatturn"], "message": "membrane::Chat:main:message:1-1" } }
-  ],
-  "writes": [
-   { "eid": "membrane::Chat:main:message:1-1", "prop": "queued", "value": true },
-   { "eid": "React:1", "prop": "llm_w0", "value": { "id": "w0", "status": "ok", "text": "<run>\nmembrane::Chat['main:message:1-1']:turn.outcome = {'text': 'hello back from the mind'}\n</run>" } }
-  ],
-  "expect": [
-   { "eid": "React:1", "prop": "applied", "equals": true },
-   { "eid": "membrane::Chat:main:message:1-1:turn", "prop": "state", "equals": "done" },
-   { "eid": "membrane::Chat:main:message:1-1:turn:response", "prop": "text", "equals": "hello back from the mind" },
-   { "eid": "React:1", "prop": "scrs", "equals": [] }
-  ]
- },
- {
-  "name": "react: an empty change set makes NO call (a tick with nothing held writes nothing)",
-  "packs": [
-   "membrane/packs/boot.c1f",
-   "membrane/packs/fs.c1f",
-   "membrane/packs/edit.c1f",
-   "membrane/packs/proc.c1f",
-   "membrane/packs/fetch.c1f",
-   "membrane/packs/sql.c1f",
-   "membrane/packs/store.c1f",
-   "membrane/packs/door.c1f",
-   "membrane/packs/door_tools.c1f",
-   "membrane/packs/semtext.c1f",
-   "membrane/packs/mentions.c1f",
-   "membrane/packs/model_chat.c1f",
-   "membrane/packs/chat.c1f",
-   "membrane/packs/chat_turn.c1f",
-   "membrane/packs/llm.c1f",
-   "membrane/packs/cron.c1f",
-   "membrane/packs/banner.c1f",
-   "membrane/packs/react.c1f"
-  ],
-  "given": [
-   { "eid": "Cron:react", "class": "Cron", "props": { "schedule": "@every 10s" } }
-  ],
-  "writes": [
-   { "eid": "Cron:react", "prop": "fired", "value": { "id": 1, "at": 100 } }
-  ],
-  "expect": [
-   { "eid": "React:seat", "prop": "n", "none": true }
   ]
  }
 ]
