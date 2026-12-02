@@ -73,14 +73,14 @@ Boot.started on-setter react-tick-seed:
 -- a c1f line per changed node (absolute): what, node, the cp to answer it by (a message), the detail clipped; at most `max_n`/`max_c`, overflow TOLD
 React.max_n getter: 12
 React.max_c getter: 4000
-React.lines getter: [('ReactMark:' + str(${m}['what']) + ' = ' + str(${m}['node']) + ((' [cp ' + str(${m}['cp']) + ']') if ${m}['cp'] != None else '') + ': ' + clip(str(${m}['detail'] or ''), 240)) for m in this.marks or []]
+React.lines getter: [('-- ' + str(${m}['what']) + ' ' + str(${m}['node']) + (('  (answer it by writing: membrane::Chat[\'' + str(${m}['cp']) + '\']:turn.outcome = {\'text\': \'<your answer>\'})') if ${m}['cp'] != None else '') + ': ' + clip(str(${m}['detail'] or ''), 240)) for m in this.marks or []]
 React.window getter:
   ls = this.lines
   shown = head(ls, this.max_n)
   more = len(ls) - len(shown)
   clip(join(shown, '\n') + (('\n-- and ' + str(more) + ' more changes, not shown') if more > 0 else ''), this.max_c)
 -- the contract: c1f comments only, no prose, no banner
-React.sys getter: '-- you are ' + this.name + ' -- the graph below is your memory; each line is a property of one entity' + '\n-- a person speaks when a ChatMessage has sent_by = person; answer it by writing its turn: membrane::Chat[the cp]:turn.outcome = {text: the answer}' + '\n-- reply with ONE <run> block; write nothing if no person is speaking'
+React.sys getter: '-- you are ' + this.name + ' -- the graph below is your memory; each line is a property of one entity' + '\n-- a person speaks when a ChatMessage has sent_by = person; answer it by writing the turn target named on its line, copied EXACTLY' + '\n-- in c1f a dict key is a quoted text: write {\'text\': \'<your answer>\'}; there are NO double-quoted strings' + '\n-- reply with ONE <run> block; write nothing if no person is speaking'
 React.prompt getter: '<window>\n' + str(this.window) + '\n</window>'
 React.call getter: {'id': 'w0', 'about': this.eid, 'model': this.model, 'system': this.sys, 'reasoning': {'enabled': False}, 'prompt': this.prompt} if len(this.marks or []) > 0 and this.sent != True else None
 React.call on-setter react-send:
