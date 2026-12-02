@@ -74,6 +74,79 @@
   "expect": [
    { "eid": "React:seat", "prop": "seed", "contains": "connected" },
    { "eid": "Cron:react", "prop": "schedule", "equals": "@every 10s" }
-  ]
- }
-]
+   ]
+  },
+  {
+   "name": "react: a person's mark starts the loop even with a nonzero cursor (and it is not closed at birth)",
+   "packs": [
+    "membrane/packs/boot.c1f",
+    "membrane/packs/fs.c1f",
+    "membrane/packs/edit.c1f",
+    "membrane/packs/proc.c1f",
+    "membrane/packs/fetch.c1f",
+    "membrane/packs/sql.c1f",
+    "membrane/packs/store.c1f",
+    "membrane/packs/door.c1f",
+    "membrane/packs/door_tools.c1f",
+    "membrane/packs/semtext.c1f",
+    "membrane/packs/mentions.c1f",
+    "membrane/packs/model_chat.c1f",
+    "membrane/packs/chat.c1f",
+    "membrane/packs/chat_turn.c1f",
+    "membrane/packs/llm.c1f",
+    "membrane/packs/cron.c1f",
+    "membrane/packs/banner.c1f",
+    "membrane/packs/react.c1f"
+   ],
+   "given": [
+    { "eid": "Boot:seat", "class": "Boot", "props": { "seat_name": "Memo", "seat_default": "m" } },
+    { "eid": "React:seat", "class": "React", "props": { "cursor": 5 } },
+    { "eid": "membrane::Chat:main:message:9-9", "class": "Chat", "props": { "parents": ["cls:chat", "cls:chatmessage"], "text": "hello there" } },
+    { "eid": "membrane::Chat:main:message:9-9:turn", "class": "Chat", "props": { "parents": ["cls:chat", "cls:chatturn"], "message": "membrane::Chat:main:message:9-9" } }
+   ],
+   "writes": [
+    { "eid": "Boot:seat", "prop": "started", "value": 5 },
+    { "eid": "membrane::Chat:main:message:9-9", "prop": "queued", "value": true }
+   ],
+   "expect": [
+    { "eid": "React:1", "prop": "sent", "equals": 1 }
+   ]
+  },
+  {
+   "name": "react: the model receipt lands on the loop as llm_<round> (the Fetch delivery)",
+   "packs": [
+    "membrane/packs/boot.c1f",
+    "membrane/packs/fs.c1f",
+    "membrane/packs/edit.c1f",
+    "membrane/packs/proc.c1f",
+    "membrane/packs/fetch.c1f",
+    "membrane/packs/sql.c1f",
+    "membrane/packs/store.c1f",
+    "membrane/packs/door.c1f",
+    "membrane/packs/door_tools.c1f",
+    "membrane/packs/semtext.c1f",
+    "membrane/packs/mentions.c1f",
+    "membrane/packs/model_chat.c1f",
+    "membrane/packs/chat.c1f",
+    "membrane/packs/chat_turn.c1f",
+    "membrane/packs/llm.c1f",
+    "membrane/packs/cron.c1f",
+    "membrane/packs/banner.c1f",
+    "membrane/packs/react.c1f"
+   ],
+   "given": [
+    { "eid": "Boot:seat", "class": "Boot", "props": { "seat_name": "Memo", "seat_default": "m" } },
+    { "eid": "React:1", "class": "React", "props": { "round": 1, "sent": 1 } },
+    { "eid": "Fetch:llm:1", "class": "Fetch", "props": {} }
+   ],
+   "writes": [
+    { "eid": "Fetch:llm:1", "prop": "request_result", "value": { "id": { "call": "LlmCall:1", "about": "React:1", "cid": "w1" }, "http_status": 200, "body": "{\"choices\": [{\"message\": {\"content\": \"nothing to do\"}}], \"usage\": {}}" } }
+   ],
+   "expect": [
+    { "eid": "React:1", "prop": "llm_w1.status", "equals": "ok" },
+    { "eid": "React:1", "prop": "llm_w1.text", "equals": "nothing to do" },
+    { "eid": "React:1", "prop": "finished", "equals": true }
+   ]
+  }
+ ]
+

@@ -44,13 +44,12 @@ Boot.started on-setter react-tick-seed:
   WHEN this.started != None and len([c for c in instances('Cron') if c.eid == 'Cron:react']) == 0:
     ('Cron:react').schedule = '@every 10s'
 
--- the drain: ONE loop at a time. Start React:<n> (round 1) when there are marks OR authored changes since the seat cursor.
-React.head getter: (changes(0)['head'] if changes(0) != None else 0)
+-- the drain: ONE loop at a time, started by a MARK (a person's message, a goal replan). NOT by a graph change: the mind's own writes during a turn are authored changes too, so a head-vs-cursor wake re-wakes on itself forever (runaway). The window still shows the delta once woken.
 React.cur getter: this.cursor if this.cursor != None else 0
 React.pending getter: len([m for m in instances('ReactMark') if m.taken != True])
 React.poke getter: str(this.want or '') + ':' + str(this.tick or '')
 React.poke on-setter react-drain:
-  WHEN this.poke != None and (this.want != None or this.tick != None) and this.pending + (this.head - this.cur) > 0 and len([r for r in instances('React') if r.eid != 'React:seat' and r.finished != True]) == 0:
+  WHEN this.poke != None and (this.want != None or this.tick != None) and this.pending > 0 and len([r for r in instances('React') if r.eid != 'React:seat' and r.finished != True]) == 0:
     ms = sort_by([m for m in instances('ReactMark') if m.taken != True], 't')
     bid = (${'React:seat'}['n'] or 0) + 1
     ('React:seat').n = bid
@@ -62,7 +61,7 @@ React.poke on-setter react-drain:
 React.window getter:
   ch = changes(this.cursor)
   rows = (ch['rows'] if ch != None else None) or []
-  cls = [('-- ' + str(r['eid']) + '.' + str(r['prop']) + ' = ' + clip(json(r['new']), 200)) for r in rows]
+  cls = [('-- ' + str(r['eid']) + '.' + str(r['prop']) + ' = ' + clip(str(r['new']), 200)) for r in rows]
   mks = [('-- ' + str(${m}['node']) + (('  (answer with: membrane::Chat[\'' + str(${m}['cp']) + '\']:turn.outcome = {\'text\': \'<your answer>\'})') if ${m}['cp'] != None else '') + ': ' + clip(str(${m}['detail'] or ''), 200)) for m in (this.marks if this.round == 1 else []) or []]
   ls = concat(mks, cls)
   shown = head(ls, this.max_n)
@@ -77,19 +76,32 @@ React.call on-setter react-send:
     membrane::llm.call = this.call
     this.sent = this.round
 
+-- the receipt, delivered onto THIS loop as `llm_<cid>` (cid = w<round>); packs/llm.c1f computes it from the Fetch's request_result
+Fetch.llm_res on-setter react-llm-deliver:
+  WHEN this.llm_res != None and startswith(str(this.llm_about), 'React:'):
+    (this.llm_about).[this.llm_prop] = this.llm_res
+    this.retire = True
+LlmCall.early on-setter react-llm-early:
+  WHEN this.early != None and startswith(str(this.about), 'React:'):
+    (this.about).['llm_' + str(this.id or this.n)] = this.early
+    this.retire = True
+
 -- the reply of the CURRENT round (its own id `w<round>`); the <run> block, if any
 React.rc getter: this.llm_w1 if this.round == 1 else (this.llm_w2 if this.round == 2 else (this.llm_w3 if this.round == 3 else (this.llm_w4 if this.round == 4 else (this.llm_w5 if this.round == 5 else (this.llm_w6 if this.round == 6 else (this.llm_w7 if this.round == 7 else this.llm_w8))))))
 React.reply getter: str(this.rc['text']) if this.rc != None and this.rc['status'] == 'ok' else None
 React.code getter: strip(before(after(this.reply, '<run>'), '</run>')) if this.reply != None and '<run>' in this.reply else None
 React.step getter: this.round if this.reply != None and this.done != this.round else None
-React.step on-setter react-step:
+React.step on-setter react-advance:
   WHEN this.code != None:
     this.done = this.round
     this.ran = eval(str(this.code))
     this.cursor = (changes(0)['head'] if changes(0) != None else 0)
     this.round = (this.round + 1) if this.round < this.max_turns else this.round
     this.finished = True if this.round >= this.max_turns else this.finished
-  ELSE:
+-- an EMPTY reply ends the turn. A SECOND setter, no ELSE: at creation the on-setters fire (a dep like `round` changes), so an ELSE would close the loop before it ever sends.
+React.empty getter: this.round if this.reply != None and this.code == None and this.done != this.round else None
+React.empty on-setter react-finish:
+  WHEN this.reply != None and this.code == None:
     this.done = this.round
     this.finished = True
 React.finished on-setter react-done:
