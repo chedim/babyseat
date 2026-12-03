@@ -824,5 +824,114 @@
     "equals": 2
    }
   ]
+ },
+ {
+  "name": "react: an answered mark drops from open_marks (the mind does not re-answer it)",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/edit.c1f",
+   "membrane/packs/proc.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/semtext.c1f",
+   "membrane/packs/mentions.c1f",
+   "membrane/packs/model_chat.c1f",
+   "membrane/packs/chat.c1f",
+   "membrane/packs/chat_turn.c1f",
+   "membrane/packs/llm.c1f",
+   "membrane/packs/cron.c1f",
+   "membrane/packs/banner.c1f",
+   "membrane/packs/react.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "seat_name": "Memo",
+     "seat_default": "m"
+    }
+   },
+   {
+    "eid": "React:1",
+    "class": "React",
+    "props": {
+     "round": 1,
+     "sent": 1,
+     "marks": [
+      "ReactMark:a",
+      "ReactMark:b"
+     ]
+    }
+   },
+   {
+    "eid": "ReactMark:a",
+    "class": "ReactMark",
+    "props": {
+     "node": "membrane::Chat:main:message:a",
+     "taken": true
+    }
+   },
+   {
+    "eid": "ReactMark:b",
+    "class": "ReactMark",
+    "props": {
+     "node": "membrane::Chat:main:message:b",
+     "taken": true
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:a",
+    "class": "Chat",
+    "props": {
+     "parents": [
+      "cls:chat",
+      "cls:chatmessage"
+     ],
+     "text": "hi"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:a:turn",
+    "class": "Chat",
+    "props": {
+     "message": "membrane::Chat:main:message:a",
+     "state": "done"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:b",
+    "class": "Chat",
+    "props": {
+     "parents": [
+      "cls:chat",
+      "cls:chatmessage"
+     ],
+     "text": "are you there"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:b:turn",
+    "class": "Chat",
+    "props": {
+     "message": "membrane::Chat:main:message:b",
+     "state": "queued"
+    }
+   }
+  ],
+  "writes": [],
+  "expect": [
+   {
+    "eid": "React:1",
+    "prop": "open_marks",
+    "equals": [
+     "ReactMark:b"
+    ]
+   }
+  ]
  }
 ]
