@@ -13,7 +13,7 @@ RESIDENT React
 
 React.model getter: ([b.seat_default for b in instances('Boot') if b.seat_default != None] or [None])[0]
 React.name getter: str(([b.seat_name for b in instances('Boot') if b.seat_name != None] or ['Bob'])[0])
-React.max_n getter: 12
+React.max_n getter: 24
 React.max_c getter: 4000
 React.max_turns getter: 8
 
@@ -27,7 +27,8 @@ ChatMessage.queued on-setter react-mark-msg:
   WHEN this.queued == True and this.react_mark != True and this.lane != True and (this.brain or '') == '' and this.text != None and strip(str(this.text)) != '':
     this.react_mark = True
     this.scheduled = True
-    ('ReactMark:m-' + replace(this.cp, ':', '-')) = ReactMark(node: this.eid, cp: this.cp, detail: str(this.text), t: clock)
+    c = replace(this.eid, 'membrane::Chat:', '')
+    ('ReactMark:m-' + replace(c, ':', '-')) = ReactMark(node: this.eid, cp: c, detail: str(this.text), t: clock)
     FOR p IN [x for x in [this] if x.sent_by == None or x.sent_by == '']:
       ('React:seat').want = (${'React:seat'}['want'] or 0) + 1
 Goal.replan on-setter react-mark-goal:
@@ -49,7 +50,7 @@ React.cur getter: this.cursor if this.cursor != None else 0
 React.pending getter: len([m for m in instances('ReactMark') if m.taken != True])
 React.poke getter: str(this.want or '') + ':' + str(this.tick or '')
 React.poke on-setter react-drain:
-  WHEN this.poke != None and (this.want != None or this.tick != None) and this.pending > 0 and len([r for r in instances('React') if r.eid != 'React:seat' and r.finished != True]) == 0:
+  WHEN this.poke != None and (this.want != None or this.tick != None) and this.pending > 0 and len([r for r in instances('React') if r.eid != 'React:seat' and r.round != None and r.finished != True]) == 0:
     ms = sort_by([m for m in instances('ReactMark') if m.taken != True], 't')
     bid = (${'React:seat'}['n'] or 0) + 1
     ('React:seat').n = bid
@@ -63,14 +64,14 @@ React.window getter:
   rows = (ch['rows'] if ch != None else None) or []
   -- drop the engine's churn (Cron/Pool/Fetch/React machinery rows) by ENTITY PREFIX only. Do NOT filter by `by`: the mind's own run-block writes carry `by` = react-advance too, and they are exactly what the mind must see next round (a command it started, its output).
   keep = [r for r in rows if r['eid'] != None and not (startswith(str(r['eid']), 'Cron:') or startswith(str(r['eid']), 'Pool:') or startswith(str(r['eid']), 'Fetch:') or startswith(str(r['eid']), 'Request:') or startswith(str(r['eid']), 'LlmCall:') or startswith(str(r['eid']), 'React:') or startswith(str(r['eid']), 'ReactMark:') or startswith(str(r['eid']), 'Doorbell:') or startswith(str(r['eid']), 'Runtime:'))]
-  cls = [('-- ' + str(r['eid']) + '.' + str(r['prop']) + ' = ' + clip(str(r['new']), 200)) for r in keep]
+  cls = [('==> command output of ' + str(r['eid']) + ' (this IS the output): ' + clip(str(r['new']), 400)) if r['prop'] == 'run_result' else ('-- ' + str(r['eid']) + '.' + str(r['prop']) + ' = ' + clip(str(r['new']), 200)) for r in keep]
   mks = [('-- ' + str(${m}['node']) + (('  (answer with: membrane::Chat[\'' + replace(str(${m}['node']), 'membrane::Chat:', '') + '\']:turn.outcome = {\'text\': \'<your answer>\'})') if startswith(str(${m}['node']), 'membrane::Chat:') else '') + ': ' + clip(str(${m}['detail'] or ''), 200)) for m in this.marks or [] if ${m}['node'] != None]
   ls = concat(mks, cls)
   shown = head(ls, this.max_n)
   more = len(ls) - len(shown)
   clip(join(shown, '\n') + (('\n-- and ' + str(more) + ' more, not shown') if more > 0 else ''), this.max_c)
 
-React.sys getter: '-- you are ' + this.name + '. You act on a graph by writing c1f; a person talks to you.' + '\n-- BELOW is what changed in the graph since your last reply (your OWN writes are not shown). A line ending in "(answer with: ...)" is a person speaking: reply by writing that turn.outcome EXACTLY as shown.' + '\n-- REPLY with ONE <run> block: a c1f program, one statement per line, no semicolons, no double-quoted strings. A dict key is a quoted text: {\'text\': \'<your answer>\'}.' + '\n-- To RUN A SHELL COMMAND (ls, pwd, git, ...): write two lines, then read the output in your NEXT window:' + '\n     (\'Command:c1\').cmd = \'pwd\'' + '\n     (\'Command:c1\').run = {\'id\': \'r1\'' + '}' + '\n   its output is ${ \'Command:c1\' }[\'output\'] next window. To answer the person you may need it first: run the command now, read the output next round, then write the turn.outcome.' + '\n-- A command takes a moment. If its output is not shown yet, do NOT end the turn: reply with a minimal <run> (one harmless write, e.g. (\'React:k1\').stay = clock) and read the output next round. End (empty reply) only once you have what you need, or have nothing to do.' + '\n-- When there is nothing to do, reply with NO <run> block (an empty reply) to end the turn. You cannot read and answer in the same round.'
+React.sys getter: '-- you are ' + this.name + '. You act on a graph by writing c1f; a person talks to you.' + '\n-- BELOW is what changed in the graph since your last reply (your OWN writes are not shown). A line ending in "(answer with: ...)" is a person speaking: reply by writing that turn.outcome EXACTLY as shown.' + '\n-- REPLY with ONE <run> block: a c1f program, one statement per line, no semicolons, no double-quoted strings. A dict key is a quoted text: {\'text\': \'<your answer>\'}.' + '\n-- To RUN A SHELL COMMAND (ls, pwd, git, ...): write two lines. Use a FRESH id built from this.eid, so its output is new this turn:' + '\n     (\'Command:\' + this.eid + \'-1\').cmd = \'pwd\'' + '\n     (\'Command:\' + this.eid + \'-1\').run = {\'id\': \'r1\'' + '}' + '\n   the output (its stdout) appears next window as a row on that Command: .run_result (and .run_rc, the exit code). To answer the person you may need it first: run the command now, read .run_result next round, then write the turn.outcome.' + '\n-- TO ANSWER, write ONE line: membrane::Chat[<the cp from the answer-with line>]:turn.outcome = {\'text\': \'<the words to the person>\'}. The text IS the answer (the command\'s output copied in when that is the answer) -- never a number, a timestamp or a placeholder.' + '\n-- A command takes a moment. If its output is not shown yet, do NOT end the turn: reply with a minimal <run> that changes nothing important, e.g. (\'Note:wait\').t = clock (NEVER create a React: entity: that is the loop itself), and read the output next round. End (empty reply) only once you have what you need, or have nothing to do.' + '\n-- When there is nothing to do, reply with NO <run> block (an empty reply) to end the turn. You cannot read and answer in the same round.'
 React.prompt getter: '<window>\n' + str(this.window) + '\n</window>' + (('\n<result>\n' + str(this.ran) + '\n</result>') if this.round > 1 and this.ran != None else '')
 React.call getter: {'id': 'w' + str(this.round), 'about': this.eid, 'model': this.model, 'system': this.sys, 'reasoning': {'enabled': False}, 'prompt': this.prompt} if this.sent != this.round and this.finished != True and strip(str(this.window)) != '' else None
 React.call on-setter react-send:
@@ -96,8 +97,9 @@ React.step getter: this.round if this.reply != None and this.done != this.round 
 React.step on-setter react-advance:
   WHEN this.code != None:
     this.done = this.round
-    this.ran = eval(str(this.code))
+    -- capture the head BEFORE the block runs: everything the block starts (its writes AND an effect's output, which may land within the same turn) is then ABOVE the cursor and shows in the next window.
     this.cursor = (changes(0)['head'] if changes(0) != None else 0)
+    this.ran = eval(str(this.code))
     this.round = (this.round + 1) if this.round < this.max_turns else this.round
     this.finished = True if this.round >= this.max_turns else this.finished
 -- an EMPTY reply ends the turn. A SECOND setter, no ELSE: at creation the on-setters fire (a dep like `round` changes), so an ELSE would close the loop before it ever sends.
@@ -106,9 +108,14 @@ React.empty on-setter react-finish:
   WHEN this.reply != None and this.code == None:
     this.done = this.round
     this.finished = True
+-- a mark whose turn is NOT over (its cp from the mark's node). A turn is over when its state is done/error; an outcome on an over turn changes nothing (chat_turn.c1f).
+React.open_cps getter: [replace(str(${m}['node']), 'membrane::Chat:', '') for m in this.marks or [] if ${m}['node'] != None and startswith(str(${m}['node']), 'membrane::Chat:') and ${'membrane::Chat:' + replace(str(${m}['node']), 'membrane::Chat:', '') + ':turn'}['state'] not in ['done', 'error']]
 React.finished on-setter react-done:
   WHEN this.finished == True and this.closed != True:
     this.closed = True
+    -- never leave a person's turn stuck: any mark still unanswered when the loop ends gets an outcome (fail -> the turn ends `error`, the person sees it, not a forever spinner)
+    FOR c IN this.open_cps:
+      membrane::Chat[c]:turn.outcome = {'text': 'I ran out of rounds before answering. What I ran: ' + clip(str(this.ran), 300), 'fail': 'the mind ran out of rounds before answering'}
     FOR m IN this.marks or []:
       (m).retire = True
     ('React:seat').cursor = this.cursor
