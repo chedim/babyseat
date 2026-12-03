@@ -63,9 +63,21 @@ ChatMessage.turn_eid getter: this.eid + ':turn'
 -- A MESSAGE CARRIES ITS OWN STATE AND ANSWER (#1143, no more per-message ChatTurn): `state` (queued -> running -> done|error) and `outcome` (the answer, {text, fail?}) live ON the message.
 ChatMessage.tstate getter: this.state or 'queued'
 ChatMessage.said getter: (${this.outcome}['text'] if this.outcome is Dict else None)
--- THE TWO STATES of a person's message, read by the mind and the page: PENDING until it is answered, DELIVERED once it is (done or error).
-ChatMessage.pending getter: this.state != 'done' and this.state != 'error'
-ChatMessage.delivered getter: this.state == 'done' or this.state == 'error'
+-- THE TWO STATES of a message, read by the mind and the page: PENDING until the OTHER side has marked it `delivered` (a stored mark, #1143 2026-12-03): the reactor writes the mark on a message babyseat made,
+-- babyseat writes it on a message the reactor made (below). Nothing about a message is derived from a turn.
+ChatMessage.pending getter: this.delivered != True
+-- A MESSAGE THE REACTOR WRITES (`sent_by` = 'reactor', its own id and text) is another message of the flat chat: babyseat puts it last in the chat's two-way list, gives it its time row and a time, and marks it delivered.
+-- (an entity the reactor writes is born under the key's class, `Chat`: the setter below makes it the ChatMessage it is.)
+Chat.adopt getter: this.sent_by == 'reactor' and this.text != None and this.adopted != True and startswith(this.eid, 'membrane::Chat:main:message:')
+Chat.adopt on-setter chat-adopt:
+  WHEN this.adopt:
+    id = after(this.eid, ':message:')
+    FOR p IN [x for x in [${'membrane::Chat:main'}['last']] if x != None and x != this.eid]:
+      membrane::Chat:main:message[id].prev = p
+      (p).next = this.eid
+    membrane::Chat:main.last = this.eid
+    membrane::Chat:main:message[id] = ChatMessage(text: this.text, sent_by: 'reactor', at: clock, delivered: True, adopted: True)
+    membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
 -- a turn that ended in an error after the model had said something keeps those words: `cut` is the reason, `kept_words` the words (the answer's `cut`).
 ChatMessage.cut getter: (${this.outcome}['fail'] if this.outcome is Dict and ${this.outcome}['cut'] != None else None)
 ChatMessage.kept_words getter: (${this.outcome}['cut'] if this.outcome is Dict else None)
