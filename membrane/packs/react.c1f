@@ -17,7 +17,6 @@ React.model getter: ([b.seat_default for b in instances('Boot') if b.seat_defaul
 React.name getter: str(([b.seat_name for b in instances('Boot') if b.seat_name != None] or ['Bob'])[0])
 React.max_n getter: 24
 React.max_c getter: 4000
-React.max_turns getter: 12
 
 -- the seed
 Boot.started on-setter react-seed:
@@ -71,19 +70,19 @@ React.window getter:
   mks = [('-- ' + str(${m}['node']) + (('  (answer with: membrane::Chat[\'' + replace(str(${m}['node']), 'membrane::Chat:', '') + '\']:turn.outcome = {\'text\': \'<your answer>\'})') if startswith(str(${m}['node']), 'membrane::Chat:') else '') + ': ' + clip(str(${m}['detail'] or ''), 200)) for m in this.marks or [] if ${m}['node'] != None]
   newest = tail(cls, this.max_n)
   more = len(cls) - len(newest)
-  -- the round is part of the header AND the getter's dependency: `changes(this.cur)` is constant across a loop, so without a per-round dep the engine would serve a stale snapshot (the round-1 window) for ever. On the LAST round, push the mind to ANSWER (write the outcome now) instead of starting another command round it will not live to read.
-  hdr = 'LAST ROUND (' + str(this.round) + ' of ' + str(this.max_turns) + ') -- write the turn.outcome NOW with what you already have; do NOT start another command\n' if this.round >= this.max_turns else '(round ' + str(this.round) + ' of ' + str(this.max_turns) + ')\n'
+  -- the round is part of the header AND the getter's dependency: `changes(this.cur)` is constant across a loop, so without a per-round dep the engine would serve a stale snapshot (the round-1 window) for ever.
+  hdr = '(round ' + str(this.round) + ')\n'
   clip(hdr + join(concat(mks, newest), '\n') + (('\n-- and ' + str(more) + ' earlier rows, not shown') if more > 0 else ''), this.max_c)
 
 React.sys getter: '-- you are ' + this.name + '. You act on a graph by writing c1f; a person talks to you.' + '\n-- BELOW is what changed in the graph since your last reply (your OWN writes are not shown). A line ending in "(answer with: ...)" is a person speaking: reply by writing that turn.outcome EXACTLY as shown.' + '\n-- REPLY with ONE <run> block: a c1f program, one statement per line, no semicolons, no double-quoted strings. A dict key is a quoted text: {\'text\': \'<your answer>\'}.' + '\n-- To RUN A SHELL COMMAND (ls, pwd, git, ...): write two lines. Use a FRESH id built from this.eid, so its output is new this turn:' + '\n     (\'Command:\' + this.eid + \'-1\').cmd = \'pwd\'' + '\n     (\'Command:\' + this.eid + \'-1\').run = {\'id\': \'r1\'' + '}' + '\n   the output (its stdout) appears next window as a row on that Command: .run_result (and .run_rc, the exit code). To answer the person you may need it first: run the command now, read .run_result next round, then write the turn.outcome.' + '\n-- TO ANSWER, write ONE line: membrane::Chat[<the cp from the answer-with line>]:turn.outcome = {\'text\': \'<the words to the person>\'}. The text IS the answer (the command\'s output copied in when that is the answer) -- never a number, a timestamp or a placeholder.' + '\n-- A command takes a moment. If its output is not shown yet, do NOT end the turn: reply with a minimal <run> that changes nothing important, e.g. (\'Note:wait\').t = clock (NEVER create a React: entity: that is the loop itself), and read the output next round. End (empty reply) only once you have what you need, or have nothing to do.' + '\n-- THE FIELD IS YOUR MEMORY OF WORDS. A row `X.body.field_moves = [{\'e\': E, \'s\': S, \'m\': score}, ...]` is what X\'s words MOVED: E the entity hit, S the sentence, m how hard. `FieldState:Word:lemma:<word>` is a word the seat has seen: `n` how often, `v` its embedding vector (a blob -- never read it by hand), `mentioned_in` the texts that used it. TO RECALL: read `SemText.entity_votes` (the texts nearest this ask, best first), `near(<vector>, \'FieldState\', n)` (the seat does the cosine), or a word\'s `mentioned_in`; the seat computes the similarity, you name what you want.' + '\n-- SILENCE NOISE: when a kind of row drowns your view, make a marker ENTITY whose eid is `Quiet:` + an eid prefix, and every window row whose eid starts with that prefix is dropped: (\'Quiet:FieldState\').on = True silences every FieldState: row; (\'Quiet:membrane::Banner\').on = True silences the banner rows; (\'Quiet:\' + a-full-eid).on = True silences that one entity and its children. (`cls` is reserved -- create the marker with any other prop.)' + '\n-- When there is nothing to do, reply with NO <run> block (an empty reply) to end the turn. You cannot read and answer in the same round.'
 React.prompt getter: '<window>\n' + str(this.window) + '\n</window>' + (('\n<result>\n' + str(this.ran) + '\n</result>') if this.round > 1 and this.ran != None else '')
-React.call getter: {'id': 'w' + str(this.round), 'about': this.eid, 'model': this.model, 'system': this.sys, 'reasoning': {'enabled': False}, 'prompt': this.prompt} if this.sent != this.round and this.finished != True and strip(str(this.window)) != '' else None
+React.call getter: {'id': str(this.round), 'about': this.eid, 'model': this.model, 'system': this.sys, 'reasoning': {'enabled': False}, 'prompt': this.prompt} if this.sent != this.round and this.finished != True and strip(str(this.window)) != '' else None
 React.call on-setter react-send:
   WHEN this.call != None:
     membrane::llm.call = this.call
     this.sent = this.round
 
--- the receipt, delivered onto THIS loop as `llm_<cid>` (cid = w<round>); packs/llm.c1f computes it from the Fetch's request_result
+-- the receipt, delivered onto THIS loop as `llm_<id>` (id = the round); packs/llm.c1f computes it from the Fetch's request_result
 Fetch.llm_res on-setter react-llm-deliver:
   WHEN this.llm_res != None and startswith(str(this.llm_about), 'React:'):
     (this.llm_about).[this.llm_prop] = this.llm_res
@@ -93,8 +92,8 @@ LlmCall.early on-setter react-llm-early:
     (this.about).['llm_' + str(this.id or this.n)] = this.early
     this.retire = True
 
--- the reply of the CURRENT round (its own id `w<round>`); the <run> block, if any
-React.rc getter: this.llm_w1 if this.round == 1 else (this.llm_w2 if this.round == 2 else (this.llm_w3 if this.round == 3 else (this.llm_w4 if this.round == 4 else (this.llm_w5 if this.round == 5 else (this.llm_w6 if this.round == 6 else (this.llm_w7 if this.round == 7 else (this.llm_w8 if this.round == 8 else (this.llm_w9 if this.round == 9 else (this.llm_w10 if this.round == 10 else (this.llm_w11 if this.round == 11 else this.llm_w12))))))))))
+-- the reply of the CURRENT round: the loop reads its own slot `llm_<round>` -- no fixed w1..wN chain, it tracks the round itself.
+React.rc getter: this['llm_' + str(this.round)]
 React.reply getter: str(this.rc['text']) if this.rc != None and this.rc['status'] == 'ok' else None
 React.code getter: strip(before(after(this.reply, '<run>'), '</run>')) if this.reply != None and '<run>' in this.reply else None
 React.step getter: this.round if this.reply != None and this.done != this.round else None
@@ -102,8 +101,13 @@ React.step on-setter react-advance:
   WHEN this.code != None:
     this.done = this.round
     this.ran = eval(str(this.code))
-    this.round = (this.round + 1) if this.round < this.max_turns else this.round
-    this.finished = True if this.round >= this.max_turns else this.finished
+    this.round = this.round + 1
+    -- OBSERVABILITY: mirror the round into the person's chat as a tool row (what the mind just did), so the turn is not an opaque spinner -- same shape agent.c1f uses for its blocks.
+    FOR c IN this.m_cps:
+      membrane::Chat[c]:turn:tool['c' + str(this.done)] = ChatTool(name: 'c1f', input: clip(str(this.code), 1500))
+      membrane::Chat[c]:turn:tool['c' + str(this.done)].result = clip(str(this.ran), 1500)
+      membrane::Chat[c].tools_run = concat(${'membrane::Chat:' + c}['tools_run'] or [], ['c1f r' + str(this.done) + ': ' + clip(str(this.code), 60)])
+      ('Doorbell:chat').at = clock
 -- an EMPTY reply ends the turn. A SECOND setter, no ELSE: at creation the on-setters fire (a dep like `round` changes), so an ELSE would close the loop before it ever sends.
 React.empty getter: this.round if this.reply != None and this.code == None and this.done != this.round else None
 React.empty on-setter react-finish:
@@ -116,6 +120,8 @@ React.failed on-setter react-fail:
   WHEN this.rc != None and ${this.rc}['status'] != 'ok':
     this.done = this.round
     this.finished = True
+-- the loop's chat marks: the messages it answers (for the observability mirror).
+React.m_cps getter: [replace(str(${m}['node']), 'membrane::Chat:', '') for m in this.marks or [] if ${m}['node'] != None and startswith(str(${m}['node']), 'membrane::Chat:')]
 -- a mark whose turn is NOT over (its cp from the mark's node). A turn is over when its state is done/error; an outcome on an over turn changes nothing (chat_turn.c1f).
 React.open_cps getter: [replace(str(${m}['node']), 'membrane::Chat:', '') for m in this.marks or [] if ${m}['node'] != None and startswith(str(${m}['node']), 'membrane::Chat:') and ${'membrane::Chat:' + replace(str(${m}['node']), 'membrane::Chat:', '') + ':turn'}['state'] not in ['done', 'error']]
 React.finished on-setter react-done:
@@ -123,7 +129,7 @@ React.finished on-setter react-done:
     this.closed = True
     -- never leave a person's turn stuck: any mark still unanswered when the loop ends gets an outcome (fail -> the turn ends `error`, the person sees it, not a forever spinner)
     FOR c IN this.open_cps:
-      membrane::Chat[c]:turn.outcome = {'text': 'I could not answer this turn (the model failed or I ran out of rounds). What I ran: ' + clip(str(this.ran), 300), 'fail': 'the mind could not answer (model failure or ran out of rounds)'}
+      membrane::Chat[c]:turn.outcome = {'text': 'I could not answer this turn (the model call failed). What I ran: ' + clip(str(this.ran), 300), 'fail': 'the mind could not answer (model call failed)'}
     FOR m IN this.marks or []:
       (m).retire = True
     -- the loop's own cursor is fixed at creation, so advance the SEAT to the head now (everything this turn did is seen and done): the next loop starts fresh.
