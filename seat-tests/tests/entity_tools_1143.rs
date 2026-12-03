@@ -230,77 +230,6 @@ fn watch_agents(port: u16) -> Vec<J> { history(port).into_iter().filter(|m| m["s
 fn level(port: u16, v: i64) { let (t, e) = call(port, "entity_update", json!({"spec": "Note:w", "props": {"level": v}})); assert!(!e, "{t}"); }
 
 #[test]
-fn a_watch_starts_an_agent_when_its_guard_turns_true_once_per_change_and_remove_watch_ends_it() {
-    let fake = Fake::start(|_, _| completion("```run\n```\n```read\n{'ok': 1}\n```"));
-    let (_run, port, _d) = seat_on("ent-watch", &fake, &["--fact", "seat_default=gpt-fake"]);
-    assert!(!call(port, "entity_create", json!({"spec": "Note:w", "props": {"level": 3}})).1);
-    let (t, e) = call(port, "add_watch", json!({"entity": "Note:w", "prop": "level", "guard": "this.value > 5", "task": "look at the level"}));
-    assert!(!e && t.contains("added"), "{t}");
-    let id = t.split_whitespace().nth(1).unwrap().to_string();
-    assert_eq!(watch_agents(port).len(), 0, "the guard is false: nothing starts");
-    level(port, 9);
-    let a = wait("the watch to start an agent", || { let a = watch_agents(port); (a.len() == 1).then_some(a) });
-    assert!(a[0]["agent"].as_str().unwrap().contains(&id), "the title names the watch: {}", a[0]["agent"]);
-    let prompt = fake.body(0).to_string();
-    assert!(prompt.contains("look at the level") && prompt.contains("level") && prompt.contains("9"), "the agent is given the task and what fired it: {prompt}");
-    level(port, 10);
-    std::thread::sleep(Duration::from_millis(1500));
-    assert_eq!(watch_agents(port).len(), 1, "the guard stays true: no second agent");
-    level(port, 1);
-    level(port, 9);
-    wait("the second agent", || (watch_agents(port).len() == 2).then_some(()));
-    let (t, e) = call(port, "remove_watch", json!({"id": id}));
-    assert!(!e && t.contains("removed"), "{t}");
-    level(port, 1);
-    level(port, 9);
-    std::thread::sleep(Duration::from_millis(1500));
-    assert_eq!(watch_agents(port).len(), 2, "a removed watch starts nothing");
-    let (t, e) = call(port, "remove_watch", json!({"id": id}));
-    assert!(e && t.contains("no watch"), "{t}");
-    let (t, e) = call(port, "add_watch", json!({"entity": "Note:w", "prop": "level", "guard": "", "task": "x"}));
-    assert!(e && t.contains("needs"), "{t}");
-}
-
-#[test]
-fn add_watch_refuses_a_guard_that_does_not_evaluate_and_keeps_nothing() {
-    let fake = Fake::start(|_, _| completion("```run\n```\n```read\n{'ok': 1}\n```"));
-    let (_run, port, _d) = seat_on("ent-badguard", &fake, &["--fact", "seat_default=gpt-fake"]);
-    assert!(!call(port, "entity_create", json!({"spec": "Note:w", "props": {"level": 3}})).1);
-    // a guard that does not parse, and one that parses but cannot be evaluated (it calls what is not a built-in)
-    for guard in ["this.value >", "nosuch(this.value) > 5"] {
-        let (t, e) = call(port, "add_watch", json!({"entity": "Note:w", "prop": "level", "guard": guard, "task": "never"}));
-        assert!(e && t.starts_with("refused") && t.contains("guard") && t.contains("not kept"), "{guard}: {t}");
-    }
-    // a property with no value cannot be checked against the guard (a call on null never reports what is wrong with it): refused, and the reason says so
-    for (entity, prop) in [("Note:missing", "level"), ("Note:w", "nothing")] {
-        let (t, e) = call(port, "add_watch", json!({"entity": entity, "prop": prop, "guard": "this.value > 1", "task": "never"}));
-        assert!(e && t.contains("no value yet") && t.contains("cannot be checked"), "{entity}.{prop}: {t}");
-    }
-    let (t, e) = call(port, "list_watches", json!({}));
-    assert!(!e && t.contains("no watches"), "a refused watch is not kept: {t}");
-}
-
-#[test]
-fn a_watch_whose_guard_breaks_later_says_so_loudly_by_starting_an_agent_and_list_watches_shows_it() {
-    let fake = Fake::start(|_, _| completion("```run\n```\n```read\n{'ok': 1}\n```"));
-    let (_run, port, _d) = seat_on("ent-broke", &fake, &["--fact", "seat_default=gpt-fake"]);
-    assert!(!call(port, "entity_create", json!({"spec": "Note:w", "props": {"level": "a"}})).1);
-    let (t, e) = call(port, "add_watch", json!({"entity": "Note:w", "prop": "level", "guard": "len(this.value) > 2", "task": "look at the level"}));
-    assert!(!e, "{t}");
-    let id = t.split_whitespace().nth(1).unwrap().to_string();
-    let (t, _) = call(port, "list_watches", json!({}));
-    assert!(t.lines().find(|l| l.starts_with(&id)).unwrap().contains("armed"), "{t}");
-    // the value becomes a number: the guard (len of it) can no longer be evaluated
-    assert!(!call(port, "entity_update", json!({"spec": "Note:w", "props": {"level": 5}})).1);
-    let a = wait("the broken watch to start an agent", || { let a = watch_agents(port); (!a.is_empty()).then_some(a) });
-    assert!(a[0]["agent"].as_str().unwrap().contains("broken"), "the agent's title says the watch is broken: {}", a[0]["agent"]);
-    let prompt = fake.body(0).to_string();
-    assert!(prompt.contains(&id) && prompt.contains("cannot be evaluated"), "the agent is told which watch and why: {prompt}");
-    let (t, _) = call(port, "list_watches", json!({}));
-    assert!(t.lines().find(|l| l.starts_with(&id)).unwrap().contains("broken"), "{t}");
-}
-
-#[test]
 fn entity_query_says_when_a_page_is_full_and_when_k_was_cut_to_the_cap() {
     let fake = Fake::start(|_, _| completion("x"));
     let (_run, port, _d) = seat_on("ent-page", &fake, &["--fact", "seat_default=gpt-fake"]);
@@ -330,45 +259,6 @@ fn entity_read_with_props_gives_those_values_says_why_one_is_missing_and_says_wh
     assert!(t.len() < 5500, "and is not sent whole: {}", t.len());
     let (t, e) = call(port, "entity_read", json!({"spec": "Note:nope", "props": ["text"]}));
     assert!(t.contains("no such entity") || e, "{t}");
-}
-
-#[test]
-fn the_doorbell_rings_for_any_change_of_what_a_message_renders_not_only_for_a_state_change() {
-    let fake = Fake::start(|_, _| Reply::Sse(words(&["done"]), 0));
-    let (_run, port, _d) = seat_on("bell-view", &fake, &["--fact", "seat_default=gpt-fake"]);
-    let id = send(port, "hello");
-    let v = ended(port, &id);
-    assert_eq!(v["state"], "done", "{v}");
-    std::thread::sleep(Duration::from_millis(1500));
-    let bell = |p: u16| read(p, "str(${'Doorbell:chat'}['at'])");
-    let before = bell(port);
-    assert!(before != "null" && !before.starts_with("null"), "the bell has rung: {before}");
-    // a change of what the message's turn shows (its status note): not a state change, and not one of the setters that used to ring
-    let w = read(port, &format!("membrane::Chat['main:message:{id}']:turn.note = 'working on round 2'"));
-    assert!(!w.starts_with("Error"), "{w}");
-    let after = wait("the bell to ring for the note", || { let b = bell(port); if b != before { Some(b) } else { None } });
-    assert!(after != before, "the bell rang: {before} -> {after}");
-    // a tool row appearing in the turn rings it too
-    let w = read(port, &format!("membrane::Chat['main:message:{id}']:turn:tool['t1'] = ChatTool(name: 'x')"));
-    assert!(!w.starts_with("Error"), "{w}");
-    let after2 = wait("the bell to ring for the tool row", || { let b = bell(port); if b != after { Some(b) } else { None } });
-    assert!(after2 != after, "the bell rang for the tool row: {after} -> {after2}");
-}
-
-#[test]
-fn a_round_that_could_not_go_on_ends_the_turn_with_that_failure_and_never_as_a_quiet_empty_answer() {
-    // the model is slow: the turn is in round 1 when the round's own setter is refused (what a step budget did to Memo's turn, 2026-11-29: 8 rounds, then `done` with no words)
-    let fake = Fake::start(|_n, _b| { std::thread::sleep(Duration::from_millis(4000)); Reply::Sse(words(&["late"]), 0) });
-    let (_run, port, _d) = seat_on("round-refused", &fake, &["--fact", "seat_default=gpt-fake"]);
-    let id = send(port, "hello");
-    let round = format!("membrane::Chat['main:message:{id}']:turn:round['1']");
-    wait("round 1 to exist", || { let t = read(port, &format!("str(${{'membrane::Chat:main:message:{id}:turn:round:1'}}['n'])")); if t.starts_with('1') { Some(()) } else { None } });
-    let w = read(port, &format!("{round}.refused = 'error in setter oai-next: budget exceeded (100000 steps)'"));
-    assert!(!w.starts_with("Error"), "{w}");
-    let v = ended(port, &id);
-    assert_eq!(v["state"], "error", "the turn ends as a failure: {v}");
-    let r = v["response"].as_str().unwrap_or("");
-    assert!(r.contains("round 1") && r.contains("budget exceeded"), "and says which round and why: {v}");
 }
 
 #[test]

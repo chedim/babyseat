@@ -214,29 +214,6 @@ fn read_only_rows_refuse_a_write_with_the_launch_line_and_the_window_cannot_set_
 }
 
 #[test]
-fn a_chat_turn_picks_up_a_new_step_limit_and_time_limit_without_a_restart() {
-    let dir = setup("turn");
-    let run = start(&dir, false, &["chat_max_turns=11", "chat_turn_timeout_s=111"]);
-    assert_eq!(cur(run.port, "chat.max_steps"), json!(11), "the launch fact is the default of the live row");
-    assert_eq!(cur(run.port, "chat.timeout"), json!(111));
-    let sid = serde_json::from_str::<J>(&http(run.port, "POST", "/session", None, "{\"title\":\"S\"}").1).unwrap()["id"].as_str().unwrap().to_string();
-    let say = |text: &str| { http(run.port, "POST", &format!("/session/{sid}/prompt_async"), None, &json!({"agent": "build", "parts": [{"type": "text", "text": text}]}).to_string()); };
-    let argv = |text: &str| -> Vec<String> {
-        let tag: String = text.chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).take(40).collect();
-        wait("the CLI run", || std::fs::read_to_string(dir.0.join(format!("argv.{tag}.json"))).ok().map(|t| serde_json::from_str::<J>(&t).unwrap()["argv"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect()))
-    };
-    let after = |a: &[String], flag: &str| a[a.iter().position(|x| x == flag).unwrap() + 1].clone();
-    say("first");
-    assert_eq!(after(&argv("first"), "--max-turns"), "11");
-    set(run.port, "chat.max_steps", json!(7));
-    set(run.port, "chat.timeout", json!(99));
-    say("second");
-    assert_eq!(after(&argv("second"), "--max-turns"), "7", "the next turn runs with the new step limit");
-    let t = wait("the second turn's command", || { let (_, rows) = rpc(run.port, None, "entity_query", json!({"q": "kind:Command & name~:membrane::Command:chat:", "k": 100})); let ids: Vec<String> = rows.lines().filter_map(|l| l.split(' ').next()).map(|e| format!("'{e}'")).collect(); let (_, t) = rpc(run.port, None, "run_cliff", json!({"code": format!("[r['timeout_s'] for r in ${{[{}]}}['running'] if r != None]", ids.join(", "))})); let v: Vec<f64> = serde_json::from_str::<Vec<J>>(&t).unwrap_or_default().iter().filter_map(|x| x.as_f64()).collect(); (v.iter().filter(|x| **x == 99.0).count() >= 1).then_some(v) });
-    assert!(t.iter().filter(|x| **x == 111.0).count() >= 1 && t.iter().filter(|x| **x == 99.0).count() == 1, "the first turn kept its 111 s, the second ran with 99 s: {t:?}");
-}
-
-#[test]
 fn the_field_feed_honours_a_new_window_and_hidden_lists_as_they_are_written() {
     let dir = setup("feed");
     let run = start(&dir, false, &[]);

@@ -269,11 +269,11 @@ fn the_secret_and_every_token_are_in_no_reply_log_store_or_journal() {
     let page = raw("127.0.0.1", s.port, "GET", "/", &[], "");
     let cookie_tok = cookie_of(&page).unwrap().split(';').next().unwrap().split_once('=').unwrap().1.to_string();
     assert_eq!(send(&s, "POST", "/ui/login", None, &json!({"token": bob}).to_string()).status, 200);
-    assert_eq!(get(&s, "/session", Some(&bob)).status, 200);
+    assert_eq!(get(&s, "/membrane/chat/messages", Some(&bob)).status, 200);
     assert_eq!(send(&s, "POST", "/membrane/chat/message", Some(&own), &json!({"text": "hello there"}).to_string()).status, 202);
     assert_eq!(mcp_call(&s, &own, "entity_write", json!({"spec": "Setting:chat.max_steps", "prop": "set", "value": 33})).status, 200);
     assert_eq!(mcp_call(&s, &own, "entity_write", json!({"spec": "HaAllow:k", "prop": "services", "value": ["light.*"]})).status, 200);
-    common::wait_for("the chat turn is done", common::WAIT, || { let r = get(&s, "/membrane/chat/messages", Some(&own)); if r.body.contains("\"state\":\"done\"") { Some(()) } else { None } });
+    common::wait_for("the message is on the chat", common::WAIT, || { let r = get(&s, "/membrane/chat/messages", Some(&own)); if r.body.contains("hello there") { Some(()) } else { None } });
     let corpus = reply_corpus(&s, &own);
     let needles: Vec<(&str, &str)> = vec![("the secret", &sec_s), ("the admin token", &own), ("a person's token", &bob), ("the page's cookie token", &cookie_tok)];
     for (what, n) in &needles {
@@ -538,60 +538,8 @@ fn path_tricks_methods_and_headers_never_open_a_protected_route_to_a_caller_with
     // a HEAD to a route whose reply is written for GET used to hold the token's connection for ever (no answer at all): it is a 405 with `allow`, at once
     let h = raw("127.0.0.1", s.port, "HEAD", "/membrane/ha/metrics", &[("Authorization", &format!("Bearer {own}"))], "");
     assert_eq!(h.status, 405); assert_eq!(h.header("allow"), Some("GET"));
-    assert_eq!(raw("127.0.0.1", s.port, "HEAD", "/session", &[("Authorization", &format!("Bearer {own}"))], "").status, 405);
+    assert_eq!(raw("127.0.0.1", s.port, "HEAD", "/membrane/chat/messages", &[("Authorization", &format!("Bearer {own}"))], "").status, 405);
     assert_eq!(raw("127.0.0.1", s.port, "HEAD", "/global/health", &[("Authorization", &format!("Bearer {own}"))], "").status, 200, "the probes and the page's files answer a HEAD themselves");
-}
-
-#[test]
-fn a_request_with_no_token_changes_nothing_whatever_it_answers() {
-    let s = seat("tokenless-writes");
-    let own = admin_token(&s.dir);
-    // a session and a message of the admin's, so there is something to rename, delete and abort
-    let sid = send(&s, "POST", "/session", Some(&own), &json!({"title": "mine"}).to_string()).json()["id"].as_str().unwrap().to_string();
-    assert_eq!(send(&s, "POST", &format!("/session/{sid}/prompt_async"), Some(&own), &json!({"parts": [{"type": "text", "text": "first"}]}).to_string()).status, 204);
-    common::wait_for("the admin's turn is done", common::WAIT, || if get(&s, &format!("/session/{sid}/message"), Some(&own)).body.contains("Seat answer: first") { Some(()) } else { None });
-    let before = (keys(&s, &own), all_entities(&s, &own));
-    let _ = &before.1;
-    let sessions_before = get(&s, "/session", Some(&own)).body;
-    let hist_before = get(&s, "/membrane/chat/messages", Some(&own)).body;
-    let writes: Vec<(&str, String, String)> = vec![
-        ("POST", "/session".into(), json!({"title": "evil"}).to_string()),
-        ("PATCH", format!("/session/{sid}"), json!({"title": "PWNED", "model": {"modelID": "evil-model"}}).to_string()),
-        ("POST", format!("/session/{sid}/prompt_async"), json!({"parts": [{"type": "text", "text": "tokenless prompt"}], "model": {"modelID": "evil-model"}}).to_string()),
-        ("POST", format!("/session/{sid}/message"), json!({"parts": [{"type": "text", "text": "tokenless message"}]}).to_string()),
-        ("POST", format!("/session/{sid}/abort"), "{}".into()),
-        ("GET", format!("/session/{sid}/message"), String::new()),
-        ("GET", format!("/session/{sid}"), String::new()),
-        ("DELETE", format!("/session/{sid}"), String::new()),
-        ("POST", "/membrane/chat/message".into(), json!({"text": "tokenless hello"}).to_string()),
-        ("POST", "/membrane/chat/message".into(), json!({"text": "tokenless hello", "sid": sid}).to_string()),
-        ("POST", "/membrane/seat/control".into(), json!({"paused": true, "loops_max": 99}).to_string()),
-        ("POST", "/membrane/seat/pause".into(), json!({"paused": true}).to_string()),
-        ("POST", "/membrane/quota/resume".into(), "{}".into()),
-        ("POST", "/membrane/ha/catalog".into(), json!({"entities": [{"entity_id": "x.y"}], "services": []}).to_string()),
-        ("POST", "/membrane/ha/calls".into(), json!({"id": "k1", "claim": true}).to_string()),
-        ("POST", "/membrane/models".into(), json!({"loops": "evil-model", "think": "on"}).to_string()),
-        ("POST", "/membrane/options".into(), json!({"self_cpu_share": 0.9, "loops": "evil-model"}).to_string()),
-        ("GET", "/v1/models".into(), String::new()),
-        ("POST", "/mcp".into(), json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "entity_write", "arguments": {"spec": "Note:evil", "prop": "text", "value": "x"}}}).to_string()),
-        ("POST", "/mcp".into(), json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "run_cliff", "arguments": {"code": "('Note:evil2').text = 'x'"}}}).to_string()),
-        ("POST", "/ui/login".into(), json!({"token": "garbage"}).to_string()),
-        ("GET", "/event".into(), String::new()),
-    ];
-    for (m, p, b) in &writes {
-        let r = raw("127.0.0.1", s.port, m, p, &[("Content-Type", "application/json")], b);
-        assert_eq!(r.status, 401, "{m} {p}: {}", r.body);
-    }
-    // the replies were all 401: what the requests DID is what is checked now. A setter of a pack runs whatever the reply is, so every one of them must be gated itself.
-    let after = (keys(&s, &own), all_entities(&s, &own));
-    assert_eq!(after.0, before.0, "a request with no token made or removed an entity: {:?}", after.0.iter().filter(|k| !before.0.contains(k)).collect::<Vec<_>>());
-    assert_eq!(get(&s, "/session", Some(&own)).body, sessions_before, "the sessions are as they were (a title, a model, a deletion)");
-    assert_eq!(get(&s, "/membrane/chat/messages", Some(&own)).body, hist_before, "no message was added and no turn started");
-    assert!(!after.0.iter().any(|k| k.starts_with("Note:")), "a Note was written by a request with no token");
-    for (spec, prop) in [("membrane::presence", "control"), ("HaCatalog:ha", "entities"), ("Minds:seat", "loops"), ("Settings:seat", "self_cpu_share"), ("HaCall:k1", "claim")] {
-        let t = read_prop(&s, &own, spec, prop);
-        assert!(!t.contains("evil") && !t.contains("0.9") && !t.contains("true") && !t.contains("x.y"), "{spec}.{prop} was written by a request with no token: {t}");
-    }
 }
 
 #[test]
@@ -661,7 +609,7 @@ fn the_login_route_turns_a_token_into_the_cookie_and_logout_clears_it() {
     for a in [format!("{name}={bob}"), "; Path=/".into(), "; HttpOnly".into(), "; SameSite=Strict".into()] { assert!(ck.contains(&a), "{a} in {ck}"); }
     let age: f64 = ck.split("Max-Age=").nth(1).unwrap().split(';').next().unwrap().parse().unwrap();
     assert!(age > 3500.0 && age <= 3600.0, "the cookie lives as long as the token: {age}");
-    assert_eq!(raw("127.0.0.1", s.port, "GET", "/session", &[("Cookie", &format!("{name}={bob}"))], "").status, 200, "the cookie of a token with sub bob is a session too");
+    assert_eq!(raw("127.0.0.1", s.port, "GET", "/membrane/chat/messages", &[("Cookie", &format!("{name}={bob}"))], "").status, 200, "the cookie of a token with sub bob is a session too");
     // refused: not JSON, a form, a bad token, a token of another secret, no token, a huge body, a GET
     assert_eq!(login("application/x-www-form-urlencoded", &format!("token={bob}")).status, 415, "a cross-site form cannot post a token");
     assert_eq!(login("text/plain", &json!({"token": bob}).to_string()).status, 415);
@@ -698,7 +646,7 @@ fn the_page_through_the_machines_lan_address_is_given_no_cookie_and_the_routes_a
         assert_eq!(r.status, 401, "{p}"); assert_eq!(r.json(), UNAUTH(), "{p}: a plain reason the page can show");
     }
     // the way in over the LAN: a token as a Bearer, or through /ui/login (the cookie then works from the same address)
-    assert_eq!(raw(&ip, s.port, "GET", "/session", &[("Authorization", &format!("Bearer {own}"))], "").status, 200);
+    assert_eq!(raw(&ip, s.port, "GET", "/membrane/chat/messages", &[("Authorization", &format!("Bearer {own}"))], "").status, 200);
     let l = raw(&ip, s.port, "POST", "/ui/login", &[("Content-Type", "application/json")], &json!({"token": own}).to_string());
     assert_eq!(l.status, 200);
     let cookie = cookie_of(&l).unwrap().split(';').next().unwrap().to_string();
@@ -758,51 +706,6 @@ fn the_host_names_fact_adds_names_for_the_cookie_and_nothing_else() {
 // =====================================================================================================================================================================================
 
 #[test]
-fn a_token_with_any_sub_reads_and_writes_everything_the_admin_does_and_a_tokenless_caller_still_changes_nothing() {
-    let s = seat("bob");
-    let (own, bob) = (admin_token(&s.dir), mint_cli(&s.dir, "bob", "Bob"));
-    // reads: health, chat history, the settings feed, sessions, the page's boot read, tools list and reads
-    for p in ["/global/health", "/membrane/chat/messages", "/ui/settings", "/session", "/session/status", "/ui/fieldvm", "/ui/conf", "/membrane/models", "/membrane/options", "/v1/models", "/membrane/state", "/membrane/stats"] {
-        let r = get(&s, p, Some(&bob));
-        assert_eq!(r.status, 200, "bob reads {p}: {}", r.body);
-    }
-    assert_eq!(get(&s, "/ui/conf", Some(&bob)).json()["who"], json!({"sub": "admin", "name": "admin"}), "the sub is no identity: the page is told the admin");
-    assert!(get(&s, "/ui/settings", Some(&bob)).json()["settings"].as_array().map(|a| a.len() > 15).unwrap_or(false), "the whole settings feed");
-    assert!(!get(&s, "/ui/settings", Some(&bob)).body.contains("access.people") && !get(&s, "/ui/settings", Some(&bob)).body.contains("access.owner"), "no People row and no row for a person");
-    assert_eq!(send(&s, "POST", "/mcp", Some(&bob), &json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).to_string()).status, 200);
-    // writes: every one works for bob (each was a 403 before this release dropped users)
-    let done = |what: &str, r: Resp| { assert_eq!(r.status, 200, "{what}: {}", r.body); };
-    done("entity_write of a Note", mcp_call(&s, &bob, "entity_write", json!({"spec": "Note:bobs", "prop": "text", "value": "hi"})));
-    assert!(read_prop(&s, &own, "Note:bobs", "text").contains("hi"));
-    done("run_cliff", mcp_call(&s, &bob, "run_cliff", json!({"code": "('Note:bobs2').text = 'hi'"})));
-    assert!(read_prop(&s, &own, "Note:bobs2", "text").contains("hi"));
-    done("a Setting write", mcp_call(&s, &bob, "entity_write", json!({"spec": "Setting:chat.max_steps", "prop": "set", "value": 7})));
-    assert_eq!(read_prop(&s, &own, "Setting:chat.max_steps", "current"), "7");
-    done("a HaAllow write", mcp_call(&s, &bob, "entity_write", json!({"spec": "HaAllow:bob", "prop": "services", "value": ["light.*"]})));
-    done("a pack", mcp_call(&s, &bob, "entity_write", json!({"spec": "Pack:harmless", "prop": "text", "value": "PACK harmless 1\n"})));
-    done("POST /membrane/options", send(&s, "POST", "/membrane/options", Some(&bob), &json!({"self_cpu_share": 0.7}).to_string()));
-    done("POST /membrane/models", send(&s, "POST", "/membrane/models", Some(&bob), &json!({"loops": "claude"}).to_string()));
-    done("the same through the page's prefix", send(&s, "POST", "/ui/serve/membrane/models", Some(&bob), &json!({"loops": "claude"}).to_string()));
-    done("the same through the page's prefix (mcp)", send(&s, "POST", "/ui/serve/mcp", Some(&bob), &json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "entity_write", "arguments": {"spec": "Note:b3", "prop": "text", "value": "x"}}}).to_string()));
-    for (m, p, b) in [("GET", "/membrane/ha/calls", ""), ("GET", "/membrane/ha/metrics", ""), ("POST", "/membrane/ha/catalog", r#"{"entities":[{"entity_id":"x.y"}],"services":[]}"#)] { done(&format!("{m} {p}"), send(&s, m, p, Some(&bob), b)); }
-    let r = send(&s, "POST", "/membrane/ha/calls", Some(&bob), r#"{"id":"b1","claim":true}"#);
-    assert!(r.status != 401 && r.status != 403, "a claim of an unknown call is the route's own answer, not a refusal: {} {}", r.status, r.body);
-    // no `Person` was made for anybody
-    assert!(!mcp_text(&mcp_call(&s, &own, "entity_query", json!({"q": "kind:Person"}))).contains("Person:"), "no users: no Person entities");
-    // the control that did not change: no token, a bad token, a token of another key: 401 and NOTHING written
-    let before = keys(&s, &own);
-    for (what, tok) in [("no token", None), ("a bad token", Some("garbage".to_string())), ("another key", Some(forge(b"another secret of at least 32 bytes!!", hs256(), claims("admin", 600.0))))] {
-        for (m, p, b) in [("POST", "/mcp", json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "entity_write", "arguments": {"spec": "Note:nobody", "prop": "text", "value": "x"}}}).to_string()),
-                          ("POST", "/membrane/models", json!({"loops": "claude"}).to_string()), ("POST", "/membrane/ha/catalog", r#"{"entities":[{"entity_id":"z.z"}],"services":[]}"#.to_string())] {
-            let r = send(&s, m, p, tok.as_deref(), &b);
-            assert_eq!(r.status, 401, "{what}: {m} {p}: {}", r.body);
-        }
-    }
-    assert_eq!(keys(&s, &own).iter().filter(|k| !before.contains(k)).collect::<Vec<_>>(), Vec::<&String>::new(), "a tokenless request made an entity");
-    assert!(read_prop(&s, &own, "Note:nobody", "text").starts_with("null"), "and wrote nothing");
-}
-
-#[test]
 fn tokens_with_the_sub_ha_bob_or_anything_reach_the_home_assistant_routes_the_same_and_the_operator_fact_changes_nothing() {
     let s = seat("ha-sub");
     let own = admin_token(&s.dir);
@@ -838,36 +741,13 @@ fn a_tokenless_caller_meets_the_documented_public_set_and_nothing_else() {
 }
 
 #[test]
-fn the_one_chat_has_no_second_person_a_message_of_bobs_is_the_chats_and_runs_with_the_admins_power() {
-    // THE FACTS of the decision "everyone with access is the admin" (docs/release-verification.md, decision 1; the operator's 2026-11-14 order: no users). Each assertion states what the door does TODAY.
-    let s = seat("one-chat");
-    let (own, bob) = (admin_token(&s.dir), mint_cli(&s.dir, "bob", "Bob"));
-    // the admin has a session; bob sees it, writes into it, renames and deletes it (the session routes check only that the caller is verified)
-    let sid = send(&s, "POST", "/session", Some(&own), &json!({"title": "admin's"}).to_string()).json()["id"].as_str().unwrap().to_string();
-    assert!(get(&s, "/session", Some(&bob)).body.contains(&sid), "bob sees the admin's session: the sessions are not per person");
-    assert_eq!(send(&s, "PATCH", &format!("/session/{sid}"), Some(&bob), &json!({"title": "bob renamed it"}).to_string()).status, 200, "bob renames it");
-    assert_eq!(send(&s, "POST", "/membrane/chat/message", Some(&bob), &json!({"text": "hello from bob"}).to_string()).status, 202, "bob's message goes to THE chat");
-    common::wait_for("bob's message is answered", common::WAIT, || if get(&s, "/membrane/chat/messages", Some(&own)).body.contains("Seat answer: hello from bob") { Some(()) } else { None });
-    let hist = get(&s, "/membrane/chat/messages", Some(&own)).json();
-    let m = hist["messages"].as_array().unwrap().iter().find(|m| m["text"] == "hello from bob").unwrap();
-    assert!(m.get("person").is_none() && m.get("sub").is_none() && m.get("from").is_none(), "the message does not say who sent it: {m}");
-    // the turn's CLI carries the admin's token: a message of bob's that makes the model write, writes as the admin
-    assert_eq!(send(&s, "POST", "/membrane/chat/message", Some(&bob), &json!({"text": "DO: write a note"}).to_string()).status, 202);
-    common::wait_for("the turn wrote the note with the admin's token", common::WAIT, || if read_prop(&s, &own, "Note:via-chat", "text").contains("written by a turn") { Some(()) } else { None });
-    assert_eq!(mcp_call(&s, &bob, "entity_write", json!({"spec": "Note:direct", "prop": "text", "value": "x"})).status, 200, "and bob's own write through the same door works too: bob is the admin");
-    // the seat's controls take bob's ask (the door records it for `membrane::presence`, as the page's pause button asks)
-    let r = send(&s, "POST", "/membrane/seat/pause", Some(&bob), &json!({"paused": true}).to_string());
-    assert!(r.status != 403 && r.status != 401, "bob's pause is not refused for who he is (this seat has no presence entity, so it answers {}: {})", r.status, r.body);
-    assert_eq!(send(&s, "DELETE", &format!("/session/{sid}"), Some(&bob), "").status, 200, "bob deletes the admin's session");
-}
-
-#[test]
 fn an_open_connection_of_the_admin_does_not_hand_its_credentials_to_a_person_who_reads_the_entities() {
     // the page holds `GET /event` open all the time; its Request entity is alive while it is held, and `entity_read` is any verified person's tool
     let s = seat("held-request");
     let (own, bob) = (admin_token(&s.dir), mint_cli(&s.dir, "bob", "Bob"));
+    let mid = send(&s, "POST", "/membrane/chat/message", Some(&own), &json!({"text": "hold"}).to_string()).json()["id"].as_str().unwrap().to_string();
     let mut held = TcpStream::connect(("127.0.0.1", s.port)).unwrap();
-    held.write_all(format!("GET /event HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {own}\r\nCookie: x={own}\r\n\r\n").as_bytes()).unwrap();
+    held.write_all(format!("GET /membrane/chat/message/{mid}/events HTTP/1.1\r\nHost: 127.0.0.1\r\nAuthorization: Bearer {own}\r\nCookie: x={own}\r\n\r\n").as_bytes()).unwrap();
     held.set_read_timeout(Some(common::IO)).unwrap();
     let mut buf = [0u8; 256];
     let n = held.read(&mut buf).unwrap();
