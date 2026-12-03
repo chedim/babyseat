@@ -119,24 +119,23 @@ scenario('in a turn the tools and the thinking come above the answer', () => {
   assert.equal(at('ans'), kids.length - 1, 'the answer bubble is last: ' + kids);
 });
 
-// 1c5. RUNNING AGENTS ARE DOCKED (operator 2026-11-30: "stick running agents to the bottom of the chat so that they are always visible"): under the log, outside what scrolls, a line for each agent that is working (its
-// summary: the title and what it is doing), hidden once it is done; a message that is not an agent's has no line.
-scenario('a running agent has a line in the dock under the log, a finished one and an ordinary message do not show one', () => {
+// 1c5. ONE THINKING INDICATOR (operator 2026-12-03: "keep only one thinking indicator, not per-message, keep it always at the bottom of the chat"): a single line under the log, outside
+// what scrolls, shown while ANY turn is not over -- never one line per message.
+scenario('one thinking indicator at the bottom while any turn is pending, gone when none is', () => {
   const w = world(); w.open();
-  const done = { id: '3400-1', text: '', state: 'done', response: 'the report', turn: { state: 'done', started: 5, ended: 12 }, tools: [], tool_calls: [], sent_by: 'agent', agent: 'find the vault' };
-  const run = { id: '3401-2', text: '', state: 'running', response: null, turn: { state: 'running', started: 20, ended: null, note: 'round 2: asking the model' }, tools: [], tool_calls: [], sent_by: 'agent', agent: 'read the banners' };
-  const plain = { id: '3402-3', text: 'hi', state: 'done', response: 'hello', turn: { state: 'done', started: 1, ended: 2 }, tools: [], tool_calls: [] };
-  w.reply('history', 200, page([done, run, plain]));
-  const dock = w.get('DomNode:chat:dock');
-  assert.equal(dock.parent, 'DomNode:chat:root', 'the dock is under the log, not inside what scrolls'); assert.equal(dock.class, 'dock');
-  const chip = w.get('DomNode:chat:dock:3401-2');
-  assert.equal(chip.parent, 'DomNode:chat:dock'); assert.equal(chip.hidden, false, 'a running agent is shown');
-  assert.ok(String(w.text('DomNode:chat:dock:3401-2')).includes('read the banners') && String(w.text('DomNode:chat:dock:3401-2')).includes('round 2'), 'its line says which agent and what it is doing: ' + w.text('DomNode:chat:dock:3401-2'));
-  assert.equal((w.get('DomNode:chat:dock:3400-1') || {}).hidden, true, 'a finished agent is not shown');
-  assert.equal(w.get('DomNode:chat:dock:3402-3'), null, 'an ordinary message has no line at all');
-  // the agent finishes: its line goes
-  w.reply('history', 200, page([done, { ...run, state: 'done', response: 'found', turn: { state: 'done', started: 20, ended: 30 } }, plain]));
-  assert.equal(w.get('DomNode:chat:dock:3401-2').hidden, true, 'a finished agent leaves the dock');
+  const done = { id: '3400-1', text: 'hi', state: 'done', response: 'hello', turn: { state: 'done', started: 1, ended: 2 }, tools: [], tool_calls: [] };
+  const run = { id: '3401-2', text: 'a', state: 'running', response: null, turn: { state: 'running', started: 20, ended: null }, tools: [], tool_calls: [] };
+  const queued = { id: '3402-3', text: 'b', state: 'queued', response: null, turn: { state: 'queued', started: null, ended: null }, tools: [], tool_calls: [] };
+  w.reply('history', 200, page([done, run, queued]));
+  const ind = w.get('DomNode:chat:dock:ind');
+  assert.equal(ind.parent, 'DomNode:chat:dock', 'the indicator is under the log, not inside what scrolls');
+  assert.equal(ind.text, 'Thinking…');
+  assert.equal(ind.hidden, false, 'any pending turn shows the one indicator');
+  assert.equal(w.get('DomNode:chat:dock:3401-2'), null, 'no per-message chip');
+  assert.equal(w.get('DomNode:chat:dock:3402-3'), null, 'no per-message chip');
+  // all over: the indicator goes
+  w.reply('history', 200, page([done, { ...run, state: 'done', response: 'x', turn: { state: 'done', started: 20, ended: 30 } }, { ...queued, state: 'done', response: 'y', turn: { state: 'done', started: 31, ended: 40 } }]));
+  assert.equal(w.get('DomNode:chat:dock:ind').hidden, true, 'no pending turn, no indicator');
 });
 
 // 1c4. AN AGENT'S MESSAGE FOLDS LIKE A TOOL CALL (operator 2026-11-29: "make the agent reports collapse as tools"): one summary line (the title and the state or what it is doing), the report and its call tree inside a
@@ -159,13 +158,16 @@ scenario('an agent message is one folded line with its report inside, an ordinar
 });
 
 // 1d. a turn that works says WHAT it is doing (the turn's `note`, packs/chat_oai.c1f), under "Working on it…"; one with no note keeps the plain line
-scenario('a running turn shows what it is doing', () => {
+scenario('a running turn says what it is doing in the one bottom indicator', () => {
   const w = world(); w.open();
   const noted = { id: '4000-1', text: 'look around', state: 'running', response: null, turn: { state: 'running', started: 5, ended: null, note: 'round 2: running 3 tool calls: entity_query, entity_read' }, tools: [], tool_calls: [] };
+  w.reply('history', 200, page([noted, MSGS[0]]));
+  assert.equal(w.text('DomNode:chat:dock:ind'), 'Thinking… round 2: running 3 tool calls: entity_query, entity_read', 'the note is in the one indicator');
+  assert.equal(w.text('DomNode:chat:row:4000-1:ans:ph'), '', 'no per-row pending line');
+  const w2 = world(); w2.open();
   const plain = { id: '4001-2', text: 'and this', state: 'running', response: null, turn: { state: 'running', started: 6, ended: null }, tools: [], tool_calls: [] };
-  w.reply('history', 200, page([noted, plain, MSGS[0]]));
-  assert.equal(w.text('DomNode:chat:row:4000-1:ans:ph'), 'Working on it… round 2: running 3 tool calls: entity_query, entity_read');
-  assert.equal(w.text('DomNode:chat:row:4001-2:ans:ph'), 'Working on it…', 'no note: the plain line');
+  w2.reply('history', 200, page([plain, MSGS[0]]));
+  assert.equal(w2.text('DomNode:chat:dock:ind'), 'Thinking…', 'no note: the plain indicator, once');
 });
 
 // 2. a page of turns: who / bubbles / pending / tools, as the legacy chat draws them
@@ -177,10 +179,10 @@ scenario('a page of turns is drawn as the legacy chat draws it', () => {
   assert.equal(w.text(`DomNode:chat:row:${a}:me`), 'hello'); assert.equal(row(w, a, ':me').class, 'bubble me');
   assert.equal(row(w, a, ':who').text, 'seat · 5 s'); assert.equal(row(w, a, ':who').class, 'who');
   assert.equal(w.text(`DomNode:chat:row:${a}:ans`), 'hi there'); assert.equal(row(w, a, ':ans').class, 'bubble seat'); assert.ok(!row(w, a, ':ans').hidden);
-  assert.equal(row(w, b, ':who').text, 'working'); assert.equal(w.text(`DomNode:chat:row:${b}:ans`), 'Working on it…'); assert.equal(row(w, b, ':ans').class, 'bubble seat pending');
+  assert.equal(row(w, b, ':who').text, 'working'); assert.equal(row(w, b, ':ans').hidden, true, 'no per-row pending line (the bottom indicator covers it)');
   assert.equal(row(w, b)['data-state'], 'running');
   assert.equal(row(w, c, ':ans').class, 'bubble note', 'an error answer is shown as what to do next'); assert.equal(w.text(`DomNode:chat:row:${c}:ans`), 'Name the CLI first');
-  assert.equal(row(w, d, ':who').text, 'queued'); assert.equal(w.text(`DomNode:chat:row:${d}:ans`), 'Waiting for a turn…'); assert.equal(row(w, d, ':ans').class, 'bubble seat pending');
+  assert.equal(row(w, d, ':who').text, 'queued'); assert.equal(row(w, d, ':ans').hidden, true);
   // the tools folded under the answer: a count, then each tool's name and its WHOLE input (no cut by default)
   assert.equal(row(w, a, ':tools').tag, 'details'); assert.equal(row(w, a, ':tools').class, 'tools-run');
   assert.equal(row(w, a, ':tools:sum').text, '2 tool calls');
@@ -488,7 +490,7 @@ scenario('a poll that never answers is aborted by its timeout, said in text, and
   const w = world(); w.open();
   assert.equal(w.asked('history').timeout_s, 10, 'the first load has a timeout (10 s tried; the fact chat_poll_timeout_s says otherwise)');
   w.reply('history', 200, page([{ ...MSGS[3] }]));                                      // a queued turn
-  assert.match(w.text('DomNode:chat:row:1003-4:ans'), /Waiting for a turn/);
+  assert.equal(w.get('DomNode:chat:dock:ind').hidden, false, 'a queued turn shows the one thinking indicator');
   w.tick(0.8); assert.equal(w.asked('history').timeout_s, 10, 'a poll has it too');
   w.fail('history', 'timeout after 10 s');                                              // the host aborted the hung poll
   assert.match(w.n('pollnote').text, /did not answer the last read of the turns \(timeout after 10 s\)/); assert.equal(w.n('pollnote').hidden, false);

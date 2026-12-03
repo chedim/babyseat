@@ -61,6 +61,12 @@ View.open on-setter chat-draw:
     ('DomNode:chat:dock').tag = 'div'
     ('DomNode:chat:dock').class = 'dock'
     ('DomNode:chat:dock').role = 'status'
+    -- ONE thinking indicator at the bottom (operator): a single dock row, shown while any turn is not over -- never one per message
+    ('DomNode:chat:dock:ind').parent = 'DomNode:chat:dock'
+    ('DomNode:chat:dock:ind').tag = 'div'
+    ('DomNode:chat:dock:ind').class = 'dockrow'
+    ('DomNode:chat:dock:ind').text = 'Thinking…'
+    ('DomNode:chat:dock:ind').hidden = True
     ('DomNode:chat:import').parent = 'DomNode:chat:root'
     ('DomNode:chat:import').tag = 'div'
     ('DomNode:chat:import').class = 'importnote'
@@ -131,7 +137,6 @@ ChatRow.note getter: str(${${this.raw}['turn']}['note'] or '')
 ChatRow.ans_text getter:
   WHEN this.cut != None: str(${this.raw}['kept'])
   ELSE WHEN ${this.raw}['response']: str(${this.raw}['response'])
-  ELSE WHEN not this.done: ('Waiting for a turn…' if this.state == 'queued' else 'Thinking…') + ((' ' + this.note) if this.note != '' else '')
   ELSE: ''
 -- the finished tools (a page row carries `tool_calls`, [] while the turn runs: as the legacy chat, that wins) else the names
 ChatRow.tool_list getter: ${this.raw}['tool_calls'] if ${this.raw}['tool_calls'] != None else [{'name': x} for x in (${this.raw}['tools'] or [])]
@@ -146,7 +151,7 @@ ChatRow.ph getter: '' if this.ans_src != '' else this.ans_text
 -- a turn the person stopped (the seat ends it with this line, packs/chat_turn.c1f) is a neutral note, not an error
 ChatRow.stopped getter: tail(this.ans_src, 23) == '(stopped from the page)'
 ChatRow.ans_class getter: ('bubble seat stopped' if this.stopped else ('bubble note' if this.state == 'error' else 'bubble seat')) if ${this.raw}['response'] else 'bubble seat pending'
-ChatRow.view getter: {'id': this.rid, 'text': str(${this.raw}['text'] or ''), 'state': this.state, 'who': this.who, 'ans_text': this.ans_text, 'ans_src': this.ans_src, 'ph': this.ph, 'ans_class': this.ans_class, 'ans_hidden': this.ans_text == '', 'by': ('sent by the seat' if ${this.raw}['sent_by'] == 'seat' else (('agent: ' + str(${this.raw}['agent'])) if ${this.raw}['sent_by'] == 'agent' else '')), 'mine': str(${this.raw}['text'] or '') != '', 'agent': ${this.raw}['sent_by'] == 'agent', 'fold_sum': (('agent: ' + str(${this.raw}['agent'])) + ' — ' + (this.ph if this.state in ['running', 'queued'] else str(this.who))) if ${this.raw}['sent_by'] == 'agent' else '', 'cut': ('interrupted: ' + str(this.cut)) if this.cut != None else '', 'tools_n': len(this.tool_list), 'tools': this.tool_rows, 'running': this.state == 'running', 'live': str(${this.raw}['live'] or '')} if this.raw != None else None
+ChatRow.view getter: {'id': this.rid, 'text': str(${this.raw}['text'] or ''), 'state': this.state, 'who': this.who, 'ans_text': this.ans_text, 'ans_src': this.ans_src, 'ph': this.ph, 'ans_class': this.ans_class, 'ans_hidden': this.ans_text == '', 'by': ('sent by the seat' if ${this.raw}['sent_by'] == 'seat' else (('agent: ' + str(${this.raw}['agent'])) if ${this.raw}['sent_by'] == 'agent' else '')), 'mine': str(${this.raw}['text'] or '') != '', 'agent': ${this.raw}['sent_by'] == 'agent', 'fold_sum': (('agent: ' + str(${this.raw}['agent'])) + ' — ' + ((this.note or this.state) if this.state in ['running', 'queued'] else str(this.who))) if ${this.raw}['sent_by'] == 'agent' else '', 'cut': ('interrupted: ' + str(this.cut)) if this.cut != None else '', 'tools_n': len(this.tool_list), 'tools': this.tool_rows, 'running': this.state == 'running', 'live': str(${this.raw}['live'] or '')} if this.raw != None else None
 
 ChatRow.view on-setter chat-draw-row:
   WHEN this.view != None:
@@ -267,14 +272,13 @@ ChatRow.view on-setter chat-draw-row:
     ('Md:' + ${this.view}['id'] + ':ans').into = base + ':ans:md'
     ('Md:' + ${this.view}['id'] + ':ans').src = ${this.view}['ans_src']
 
--- A RUNNING AGENT IS DOCKED (operator 2026-11-30): under the log, outside what scrolls, one line for each agent that is working, the same line as its fold's summary; it is hidden once the agent is done
-ChatRow.view on-setter chat-dock-agent:
-  WHEN this.view != None and ${this.view}['agent']:
-    (('DomNode:chat:dock:' + ${this.view}['id'])).parent = 'DomNode:chat:dock'
-    (('DomNode:chat:dock:' + ${this.view}['id'])).tag = 'div'
-    (('DomNode:chat:dock:' + ${this.view}['id'])).class = 'dockrow'
-    (('DomNode:chat:dock:' + ${this.view}['id'])).hidden = not (${this.view}['state'] in ['running', 'queued'])
-    (('DomNode:chat:dock:' + ${this.view}['id'])).text = ${this.view}['fold_sum']
+-- ONE thinking indicator at the bottom while any turn is not over (operator): not one per message. It says what the running turn is doing (its note) when exactly one runs.
+ChatRow.view on-setter chat-dock-thinking:
+  WHEN this.view != None:
+    run = [r for r in instances('ChatRow') if r.state == 'running']
+    pend = [r for r in instances('ChatRow') if str(r.state or 'queued') not in ['done', 'error']]
+    ('DomNode:chat:dock:ind').hidden = len(pend) == 0
+    ('DomNode:chat:dock:ind').text = 'Thinking…' + ((' ' + str(run[0].note)) if len(run) == 1 and str(run[0].note) != '' else ((' · ' + str(len(run)) + ' turns running') if len(run) > 1 else ''))
 
 -- the log is kept at the bottom: after a row is drawn, unless the person scrolled up (`near` false; no scroll seen yet counts as near). The shell scrolls
 -- after the round's other writes, so the new row is already in the log.
