@@ -63,6 +63,9 @@ ChatMessage.turn_eid getter: this.eid + ':turn'
 ChatMessage.tstate getter: ${this.turn_eid}['status']
 ChatMessage.resp_eid getter: this.turn_eid + ':response'
 ChatMessage.said getter: ${this.resp_eid}['text']
+-- THE TWO STATES of a person's message, read by the mind and the page: PENDING until the turn it owes is over (the mind has not answered yet), DELIVERED once it is (done or error).
+ChatMessage.pending getter: this.tstate != 'done' and this.tstate != 'error'
+ChatMessage.delivered getter: this.tstate == 'done' or this.tstate == 'error'
 -- a turn that ended in an error after the model had said something keeps those words as the response's body and marks the response `interrupted` (with the error's `reason`): `cut` is that reason,
 -- `kept` the words (chat_turn.c1f); both none for any other turn
 ChatMessage.cut getter: ${this.resp_eid}['reason'] if ${this.resp_eid}['interrupted'] == True else None
