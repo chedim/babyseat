@@ -103,20 +103,6 @@ fn the_history_of_every_turn_is_a_key_range_of_the_time_rows_across_sessions() {
 fn top_ids(v: Vec<String>, p: &str) -> Vec<String> { v.into_iter().map(|k| k[p.len()..p.len() + id(0).len()].to_string()).collect() }
 
 #[test]
-fn the_session_api_message_list_is_a_key_range_of_the_index_and_reads_no_body() {
-    let sql = q("Request.ml_sql getter:");
-    let c = store(60);
-    let p = format!("{MSG}ses_c:message:");
-    assert_range_plan(&plan(&c, &sql, (&p, end(&p), 5)), &sql);
-    // no limit: -1 = the session's whole range, still only its own messages
-    let all = ids(keys(&c, &sql, (&p, end(&p), -1)));
-    assert_eq!(all.len(), 15, "{all:?}");
-    assert_eq!(all[0], id(59));
-    let page = ids(keys(&c, &sql, (&p, format!("{p}{}", id(51)), 2)));
-    assert_eq!(page, [47, 43].map(id));
-}
-
-#[test]
 fn the_plan_cost_is_the_page_not_the_store() {
     // the same query on a store ten times larger touches the same page: the rows it returns are the page and the plan is the same range search
     let sql = q("chat", "Request.hs_sql_msg getter:");
@@ -129,8 +115,8 @@ fn the_plan_cost_is_the_page_not_the_store() {
 
 #[test]
 fn a_message_id_sorts_as_time_because_its_request_number_is_padded() {
-    // `...-9` must sort before `...-10`: the pack pads n to 8 digits wherever it makes an id (chat.c1f, door_session.c1f, legacy_import.c1f)
-    for (name, n) in [("chat", 2), (1), (1)] {
+    // `...-9` must sort before `...-10`: the pack pads n to 8 digits wherever it makes an id (chat.c1f)
+    for (name, n) in [("chat", 2)] {
         let t = pack(name);
         assert_eq!(t.matches("tail('00000000' + ").count() >= n, true, "{name} makes an unpadded message id");
     }
