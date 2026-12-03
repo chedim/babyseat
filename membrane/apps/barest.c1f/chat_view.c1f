@@ -256,6 +256,8 @@ ChatRow.view on-setter chat-draw-row:
     (base + ':who').parent = (base + ':fold') if ${this.view}['agent'] else base
     (base + ':who').tag = 'div'
     (base + ':who').class = 'who'
+    -- the `who` line is hidden while a turn is PENDING ('working'/'queued'): the ONE bottom indicator says that, so it does not repeat under every message (it stays for a finished turn: 'seat · N s')
+    (base + ':who').hidden = not ${this.view}['done']
     (base + ':who').text = ${this.view}['who']
     (base + ':ans').parent = (base + ':fold') if ${this.view}['agent'] else base
     (base + ':ans').tag = 'div'
