@@ -1,7 +1,6 @@
 PACK door_session 1
 IMPORT door 1
 IMPORT chat 1
-IMPORT chat_turn 1
 IMPORT semtext 1
 IMPORT proc 1
 VIRTUAL SesBus

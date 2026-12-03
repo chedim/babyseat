@@ -34,18 +34,9 @@ RESIDENT Doorbell
 ChatMessage.queued on-setter chat-bell-posted:
   WHEN this.queued == True:
     ('Doorbell:chat').at = clock
-ChatTurn.state on-setter chat-bell-turn:
-  ALWAYS:
-    ('Doorbell:chat').at = clock
 -- THE BELL ALSO RINGS FOR WHAT THE PAGE SHOWS INSIDE A TURN (operator 2026-11-29: the chat stopped rendering updates until a reload): the turn's status `note` and a tool row appearing. Each is a plain write of a stored property,
 -- so it costs one bell write. (A first try rang from a setter on `ChatMessage.page_vals`, the list of everything the page renders: it made that eager getter recompute at EVERY tool-row write, and a long turn's `oai-next` loop
 -- ran out of its 100,000 steps on Memo, 2026-11-29: eight rounds, then a quiet empty answer.)
-ChatTurn.note on-setter chat-bell-note:
-  WHEN this.note != None:
-    ('Doorbell:chat').at = clock
-ChatTool.name on-setter chat-bell-tool:
-  WHEN this.name != None:
-    ('Doorbell:chat').at = clock
 
 Chat.title getter: 'main'
 -- the model of the seat's own pick (the launcher's `minds.seat_default`; NONE ('') unless the developer mode names `claude`): a session or a message with no pick of its own runs on it
@@ -82,13 +73,8 @@ Chat.view getter: this.flat
 Chat.stream_view getter: this.flat
 Chat.history_view getter: this.flat
 Chat.page_view getter: this.flat
-ChatResponse.kind getter: 'response'
 -- a response's summary is its whole text (nearer class than the root `Entity.summary`, packs/entity.c1f): the banner's error line shows it.
-ChatResponse.summary getter: str(this.text or '')
-ChatTool.kind getter: 'tool'
-ChatTurn.kind getter: 'turn'
 -- `state` is written once per step (running, then done/error): a turn that has none yet is queued (a constructor's first value and the start's write would be two writes in one round, which the loop guard refuses).
-ChatTurn.status getter: this.state or 'queued'
 
 Request.o_session getter: this.route == '/membrane/chat/message' or this.route == '/membrane/chat/messages' or startswith(this.route, '/membrane/chat/message/')
 Request.m_session getter: ['POST'] if (this.route == '/membrane/chat/message' or this.ab1_on) else ['GET']

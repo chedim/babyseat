@@ -3,7 +3,6 @@ IMPORT boot 1
 IMPORT sql 1
 IMPORT semtext 1
 IMPORT chat 1
-IMPORT chat_turn 1
 IMPORT door 1
 IMPORT door_session 1
 RESIDENT Legacy
