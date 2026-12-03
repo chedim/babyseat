@@ -78,6 +78,8 @@ React.call on-setter react-send:
   WHEN this.call != None:
     membrane::llm.call = this.call
     this.sent = this.round
+    -- snapshot the cursor HERE (the window we just built used the previous cursor): everything after this point -- the block's writes and an effect's output, which lands during the reply -- is in the NEXT window. Snapshotting at advance instead jumps over an output that arrives mid-round.
+    this.cursor = (changes(0)['head'] if changes(0) != None else 0)
 
 -- the receipt, delivered onto THIS loop as `llm_<cid>` (cid = w<round>); packs/llm.c1f computes it from the Fetch's request_result
 Fetch.llm_res on-setter react-llm-deliver:
@@ -97,8 +99,6 @@ React.step getter: this.round if this.reply != None and this.done != this.round 
 React.step on-setter react-advance:
   WHEN this.code != None:
     this.done = this.round
-    -- capture the head BEFORE the block runs: everything the block starts (its writes AND an effect's output, which may land within the same turn) is then ABOVE the cursor and shows in the next window.
-    this.cursor = (changes(0)['head'] if changes(0) != None else 0)
     this.ran = eval(str(this.code))
     this.round = (this.round + 1) if this.round < this.max_turns else this.round
     this.finished = True if this.round >= this.max_turns else this.finished
@@ -108,6 +108,12 @@ React.empty on-setter react-finish:
   WHEN this.reply != None and this.code == None:
     this.done = this.round
     this.finished = True
+-- a FAILED model call (status != ok: a bad model, a 404, a timeout) must end the turn, not stall it: the loop would wait for ever for a reply that came back an error.
+React.failed getter: this.round if this.rc != None and ${this.rc}['status'] != 'ok' and this.done != this.round else None
+React.failed on-setter react-fail:
+  WHEN this.rc != None and ${this.rc}['status'] != 'ok':
+    this.done = this.round
+    this.finished = True
 -- a mark whose turn is NOT over (its cp from the mark's node). A turn is over when its state is done/error; an outcome on an over turn changes nothing (chat_turn.c1f).
 React.open_cps getter: [replace(str(${m}['node']), 'membrane::Chat:', '') for m in this.marks or [] if ${m}['node'] != None and startswith(str(${m}['node']), 'membrane::Chat:') and ${'membrane::Chat:' + replace(str(${m}['node']), 'membrane::Chat:', '') + ':turn'}['state'] not in ['done', 'error']]
 React.finished on-setter react-done:
@@ -115,7 +121,7 @@ React.finished on-setter react-done:
     this.closed = True
     -- never leave a person's turn stuck: any mark still unanswered when the loop ends gets an outcome (fail -> the turn ends `error`, the person sees it, not a forever spinner)
     FOR c IN this.open_cps:
-      membrane::Chat[c]:turn.outcome = {'text': 'I ran out of rounds before answering. What I ran: ' + clip(str(this.ran), 300), 'fail': 'the mind ran out of rounds before answering'}
+      membrane::Chat[c]:turn.outcome = {'text': 'I could not answer this turn (the model failed or I ran out of rounds). What I ran: ' + clip(str(this.ran), 300), 'fail': 'the mind could not answer (model failure or ran out of rounds)'}
     FOR m IN this.marks or []:
       (m).retire = True
     ('React:seat').cursor = this.cursor
