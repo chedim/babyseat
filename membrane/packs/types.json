@@ -309,21 +309,6 @@
       "Step"
     ]
   },
-  "brain_tools": {
-    "getters": {
-      "ChatMessage.brain_has": "Bool",
-      "ChatMessage.history_view lazy": "Dict?",
-      "ChatMessage.live_raw": "Any",
-      "ChatMessage.live_text": "Any",
-      "ChatMessage.live_tools lazy": "List(Any)?",
-      "ChatMessage.page_rows lazy": "List(Dict)",
-      "ChatMessage.page_view lazy": "Dict?",
-      "ChatMessage.stream_view": "Dict?",
-      "ChatMessage.view": "Dict?"
-    },
-    "writes": {},
-    "findings": []
-  },
   "chat": {
     "getters": {
       "Chat.seat_base": "Any",

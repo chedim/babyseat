@@ -212,3 +212,23 @@ fn a_message_the_reactor_writes_joins_the_flat_chat_and_babyseat_marks_it_delive
     assert!(read(&run, "membrane::Chat:main", "last").contains(&rid), "it is the chat's last message: {}", read(&run, "membrane::Chat:main", "last"));
     assert!(read(&run, &eid(&rid, ""), "prev").contains(&id), "after the person's message: {}", read(&run, &eid(&rid, ""), "prev"));
 }
+
+#[test]
+fn the_history_is_the_flat_list_the_page_reads_a_person_row_then_a_seat_row() {
+    let (run, _n, mut peer) = seat_with_grants("ms-hist", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    let id = send(&run, "hello");
+    let rid = format!("{}-r1", id);
+    assert_eq!(ask(&mut peer, &eid(&id, ""), "delivered", json!(true)), None);
+    assert_eq!(ask(&mut peer, &eid(&rid, ""), "text", json!("hello person")), None);
+    assert_eq!(ask(&mut peer, &eid(&rid, ""), "sent_by", json!("reactor")), None);
+    wait_for(&run, &eid(&rid, ""), "delivered", "True", 30);
+    let (st, body) = authed(&run, "GET", "/membrane/chat/messages?limit=5", "");
+    assert_eq!(st, 200, "{body}");
+    let v: J = serde_json::from_str(&body).unwrap();
+    let m = v["messages"].as_array().expect("messages");
+    assert_eq!(m.len(), 2, "{body}");
+    assert_eq!((m[0]["text"].as_str(), m[0]["state"].as_str(), m[0]["response"].is_null()), (Some("hello"), Some("done"), true), "the person row, delivered: {body}");
+    assert_eq!((m[1]["text"].as_str(), m[1]["response"].as_str(), m[1]["sent_by"].as_str()), (Some(""), Some("hello person"), Some("reactor")), "the seat row: {body}");
+    assert!(m.iter().all(|r| r["tool_calls"].as_array().map(|a| a.is_empty()).unwrap_or(true)), "no tool rows under a message: {body}");
+}

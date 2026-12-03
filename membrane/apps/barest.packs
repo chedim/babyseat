@@ -22,7 +22,6 @@ model_chat
 chat_turn
 chat_oai
 chat_membrama
-brain_tools
 llm
 vector
 embed
