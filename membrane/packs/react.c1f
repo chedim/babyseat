@@ -54,22 +54,22 @@ React.poke on-setter react-drain:
     ms = sort_by([m for m in instances('ReactMark') if m.taken != True], 't')
     bid = (${'React:seat'}['n'] or 0) + 1
     ('React:seat').n = bid
-    ('React:' + str(bid)) = React(marks: [m.eid for m in ms], cursor: this.cur, round: 1, model: this.model)
+    ('React:' + str(bid)) = React(marks: [m.eid for m in ms], cursor: (changes(0)['head'] if changes(0) != None else 0), round: 1, model: this.model)
     FOR m IN ms:
       m.taken = True
 
--- the round's window: the authored changes since the cursor, plus (round 1) the marks
+-- the window: EVERYTHING since the loop started (the loop's cursor is fixed at creation -- NOT advanced per round), so the mind's OWN writes and the effects they start always come back. The marks (external triggers) lead; then the NEWEST rows (a late command output is at the end and must not be cut by the cap).
 React.window getter:
-  ch = changes(this.cursor)
+  ch = changes(this.cur)
   rows = (ch['rows'] if ch != None else None) or []
-  -- drop the engine's churn (Cron/Pool/Fetch/React machinery rows) by ENTITY PREFIX only. Do NOT filter by `by`: the mind's own run-block writes carry `by` = react-advance too, and they are exactly what the mind must see next round (a command it started, its output).
+  -- drop the engine's churn (Cron/Pool/Fetch/React machinery rows) by ENTITY PREFIX only. Do NOT filter by `by`: the mind's own run-block writes carry `by` = react-advance too, and they are exactly what the mind must see.
   keep = [r for r in rows if r['eid'] != None and not (startswith(str(r['eid']), 'Cron:') or startswith(str(r['eid']), 'Pool:') or startswith(str(r['eid']), 'Fetch:') or startswith(str(r['eid']), 'Request:') or startswith(str(r['eid']), 'LlmCall:') or startswith(str(r['eid']), 'React:') or startswith(str(r['eid']), 'ReactMark:') or startswith(str(r['eid']), 'Doorbell:') or startswith(str(r['eid']), 'Runtime:'))]
   cls = [('==> command output of ' + str(r['eid']) + ' (this IS the output): ' + clip(str(r['new']), 400)) if r['prop'] == 'run_result' else ('-- ' + str(r['eid']) + '.' + str(r['prop']) + ' = ' + clip(str(r['new']), 200)) for r in keep]
   mks = [('-- ' + str(${m}['node']) + (('  (answer with: membrane::Chat[\'' + replace(str(${m}['node']), 'membrane::Chat:', '') + '\']:turn.outcome = {\'text\': \'<your answer>\'})') if startswith(str(${m}['node']), 'membrane::Chat:') else '') + ': ' + clip(str(${m}['detail'] or ''), 200)) for m in this.marks or [] if ${m}['node'] != None]
-  ls = concat(mks, cls)
-  shown = head(ls, this.max_n)
-  more = len(ls) - len(shown)
-  clip(join(shown, '\n') + (('\n-- and ' + str(more) + ' more, not shown') if more > 0 else ''), this.max_c)
+  newest = tail(cls, this.max_n)
+  more = len(cls) - len(newest)
+  -- the round is part of the header AND the getter's dependency: `changes(this.cur)` is constant across a loop, so without a per-round dep the engine would serve a stale snapshot (the round-1 window) for ever.
+  clip('(round ' + str(this.round) + ')\n' + join(concat(mks, newest), '\n') + (('\n-- and ' + str(more) + ' earlier rows, not shown') if more > 0 else ''), this.max_c)
 
 React.sys getter: '-- you are ' + this.name + '. You act on a graph by writing c1f; a person talks to you.' + '\n-- BELOW is what changed in the graph since your last reply (your OWN writes are not shown). A line ending in "(answer with: ...)" is a person speaking: reply by writing that turn.outcome EXACTLY as shown.' + '\n-- REPLY with ONE <run> block: a c1f program, one statement per line, no semicolons, no double-quoted strings. A dict key is a quoted text: {\'text\': \'<your answer>\'}.' + '\n-- To RUN A SHELL COMMAND (ls, pwd, git, ...): write two lines. Use a FRESH id built from this.eid, so its output is new this turn:' + '\n     (\'Command:\' + this.eid + \'-1\').cmd = \'pwd\'' + '\n     (\'Command:\' + this.eid + \'-1\').run = {\'id\': \'r1\'' + '}' + '\n   the output (its stdout) appears next window as a row on that Command: .run_result (and .run_rc, the exit code). To answer the person you may need it first: run the command now, read .run_result next round, then write the turn.outcome.' + '\n-- TO ANSWER, write ONE line: membrane::Chat[<the cp from the answer-with line>]:turn.outcome = {\'text\': \'<the words to the person>\'}. The text IS the answer (the command\'s output copied in when that is the answer) -- never a number, a timestamp or a placeholder.' + '\n-- A command takes a moment. If its output is not shown yet, do NOT end the turn: reply with a minimal <run> that changes nothing important, e.g. (\'Note:wait\').t = clock (NEVER create a React: entity: that is the loop itself), and read the output next round. End (empty reply) only once you have what you need, or have nothing to do.' + '\n-- When there is nothing to do, reply with NO <run> block (an empty reply) to end the turn. You cannot read and answer in the same round.'
 React.prompt getter: '<window>\n' + str(this.window) + '\n</window>' + (('\n<result>\n' + str(this.ran) + '\n</result>') if this.round > 1 and this.ran != None else '')
@@ -78,8 +78,6 @@ React.call on-setter react-send:
   WHEN this.call != None:
     membrane::llm.call = this.call
     this.sent = this.round
-    -- snapshot the cursor HERE (the window we just built used the previous cursor): everything after this point -- the block's writes and an effect's output, which lands during the reply -- is in the NEXT window. Snapshotting at advance instead jumps over an output that arrives mid-round.
-    this.cursor = (changes(0)['head'] if changes(0) != None else 0)
 
 -- the receipt, delivered onto THIS loop as `llm_<cid>` (cid = w<round>); packs/llm.c1f computes it from the Fetch's request_result
 Fetch.llm_res on-setter react-llm-deliver:
@@ -124,6 +122,7 @@ React.finished on-setter react-done:
       membrane::Chat[c]:turn.outcome = {'text': 'I could not answer this turn (the model failed or I ran out of rounds). What I ran: ' + clip(str(this.ran), 300), 'fail': 'the mind could not answer (model failure or ran out of rounds)'}
     FOR m IN this.marks or []:
       (m).retire = True
-    ('React:seat').cursor = this.cursor
+    -- the loop's own cursor is fixed at creation, so advance the SEAT to the head now (everything this turn did is seen and done): the next loop starts fresh.
+    ('React:seat').cursor = (changes(0)['head'] if changes(0) != None else 0)
 
 React.scrs getter: [s.eid for s in instances('Scr')]
