@@ -110,12 +110,9 @@
       "Chat",
       "ChatLine",
       "ChatMessage",
-      "ChatResponse",
-      "ChatTool",
-      "ChatTurn",
       "Request"
     ],
-    "members": 77,
+    "members": 59,
     "writes": [
       "*.next",
       "Doorbell:chat.at",
@@ -124,7 +121,6 @@
       "membrane:*.queued",
       "membrane:*=ChatLine()",
       "membrane:*=ChatMessage()",
-      "membrane:*=ChatTurn()",
       "membrane:*=SemText()",
       "membrane::Chat:main.last",
       "membrane::Chat:main=Chat()"
@@ -509,7 +505,7 @@
       "Request",
       "Return"
     ],
-    "members": 150,
+    "members": 123,
     "writes": [
       "*.[]",
       "Return:*=Return()"
@@ -740,7 +736,6 @@
       "membrane:*=Chat()",
       "membrane:*=ChatLine()",
       "membrane:*=ChatMessage()",
-      "membrane:*=ChatTurn()",
       "membrane:*=SemText()",
       "membrane::Chat:main=Chat()",
       "ref(goal).replan",
@@ -1135,9 +1130,10 @@
   "proc": {
     "imports": [],
     "classes": [
+      "Channel",
       "Command"
     ],
-    "members": 10,
+    "members": 12,
     "writes": [],
     "claims": [],
     "boot_facts": [

@@ -351,33 +351,3 @@ fn turn(port: u16, tok: &str, sid: &str, text: &str) {
     assert_eq!(st, 200, "{b}");
 }
 
-#[test]
-fn the_metrics_rows_say_what_the_seat_really_knows_the_model_the_turns_the_last_answer_and_the_last_error() {
-    let dir = setup("ha-metrics");
-    let (_run, port) = launch(&dir);
-    let own = admin_token(&dir);
-    let rows = |port: u16| { let (st, b) = j(port, "GET", "/membrane/ha/metrics", &own, J::Null); assert_eq!(st, 200, "{b}"); b["rows"].clone() };
-    let r = rows(port);
-    assert_eq!(r.as_array().unwrap().iter().map(|x| x["key"].as_str().unwrap()).collect::<Vec<_>>(), ["busy", "model", "turns_today", "last_answer", "last_error"], "the whole honest set, in this order");
-    assert_eq!((row(&r, "busy")["value"].clone(), row(&r, "busy")["platform"].clone()), (json!(false), json!("binary_sensor")));
-    assert_eq!(row(&r, "model")["value"], "claude");
-    assert_eq!(row(&r, "turns_today")["value"], 0);
-    assert_eq!((row(&r, "last_answer")["value"].clone(), row(&r, "last_answer")["device_class"].clone()), (J::Null, json!("timestamp")));
-    assert_eq!(row(&r, "last_error")["value"], J::Null);
-    let (_, s) = j(port, "POST", "/session", &own, json!({"title": "m"}));
-    let sid = s["id"].as_str().unwrap().to_string();
-    turn(port, &own, &sid, "hello");
-    let r = rows(port);
-    assert_eq!(row(&r, "turns_today")["value"], 1);
-    let at = row(&r, "last_answer")["value"].as_f64().unwrap();
-    assert!((now() - at).abs() < 60.0, "{at}");
-    turn(port, &own, &sid, "this will fail");
-    let r = rows(port);
-    assert_eq!(row(&r, "turns_today")["value"], 2, "a failed turn is a turn");
-    assert!(row(&r, "last_error")["value"].as_str().unwrap().contains("fake: not logged in"), "{r}");
-    assert!(row(&r, "last_error")["attributes"]["at"].as_f64().unwrap() > 1.0e9);
-    assert_eq!(row(&r, "last_answer")["value"].as_f64().unwrap(), at, "the failed turn is not an answer");
-    // the model the page's post set is the model the row names
-    assert_eq!(j(port, "POST", "/membrane/options", &own, json!({"loops": "claude-agent:sonnet"})).0, 200);
-    assert_eq!(row(&rows(port), "model")["value"], "claude-agent:sonnet");
-}

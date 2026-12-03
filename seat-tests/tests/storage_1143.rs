@@ -78,7 +78,7 @@ fn barest() -> Host {
 #[test]
 fn the_shipped_packs_declare_the_per_run_classes_virtual_and_the_drivers_resident() {
     let h = barest();
-    for c in ["Request", "Return", "Chunk", "Step", "Boot", "Http"] { assert_eq!(h.storage_of(c), Storage::Virtual, "{c}"); }
+    for c in ["Request", "Return", "Step", "Boot", "Http"] { assert_eq!(h.storage_of(c), Storage::Virtual, "{c}"); }
     for c in ["Pack", "Banner", "Help", "Command", "File", "Dir", "Fetch", "Store"] { assert_eq!(h.storage_of(c), Storage::Resident, "{c}"); }
     for c in ["Chat", "ChatMessage"] { assert_eq!(h.storage_of(c), Storage::Lazy, "{c}"); }
 }
