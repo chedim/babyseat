@@ -94,7 +94,7 @@ LlmCall.early on-setter react-llm-early:
     this.retire = True
 
 -- the reply of the CURRENT round (its own id `w<round>`); the <run> block, if any
-React.rc getter: this.llm_w1 if this.round == 1 else (this.llm_w2 if this.round == 2 else (this.llm_w3 if this.round == 3 else (this.llm_w4 if this.round == 4 else (this.llm_w5 if this.round == 5 else (this.llm_w6 if this.round == 6 else (this.llm_w7 if this.round == 7 else this.llm_w8))))))
+React.rc getter: this.llm_w1 if this.round == 1 else (this.llm_w2 if this.round == 2 else (this.llm_w3 if this.round == 3 else (this.llm_w4 if this.round == 4 else (this.llm_w5 if this.round == 5 else (this.llm_w6 if this.round == 6 else (this.llm_w7 if this.round == 7 else (this.llm_w8 if this.round == 8 else (this.llm_w9 if this.round == 9 else (this.llm_w10 if this.round == 10 else (this.llm_w11 if this.round == 11 else this.llm_w12))))))))))
 React.reply getter: str(this.rc['text']) if this.rc != None and this.rc['status'] == 'ok' else None
 React.code getter: strip(before(after(this.reply, '<run>'), '</run>')) if this.reply != None and '<run>' in this.reply else None
 React.step getter: this.round if this.reply != None and this.done != this.round else None

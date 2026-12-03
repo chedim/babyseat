@@ -638,5 +638,87 @@
     "equals": "hello"
    }
   ]
+ },
+ {
+  "name": "react: a round past 8 still reads its reply (rc maps w1..w12)",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/edit.c1f",
+   "membrane/packs/proc.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/semtext.c1f",
+   "membrane/packs/mentions.c1f",
+   "membrane/packs/model_chat.c1f",
+   "membrane/packs/chat.c1f",
+   "membrane/packs/chat_turn.c1f",
+   "membrane/packs/llm.c1f",
+   "membrane/packs/cron.c1f",
+   "membrane/packs/banner.c1f",
+   "membrane/packs/react.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "seat_name": "Memo",
+     "seat_default": "m"
+    }
+   },
+   {
+    "eid": "React:1",
+    "class": "React",
+    "props": {
+     "round": 9,
+     "sent": 9,
+     "done": 8
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:9-1",
+    "class": "Chat",
+    "props": {
+     "parents": [
+      "cls:chat",
+      "cls:chatmessage"
+     ],
+     "text": "keep going"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:9-1:turn",
+    "class": "Chat",
+    "props": {
+     "parents": [
+      "cls:chat",
+      "cls:chatturn"
+     ],
+     "message": "membrane::Chat:main:message:9-1"
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "React:1",
+    "prop": "llm_w9",
+    "value": {
+     "id": "w9",
+     "status": "ok",
+     "text": "<run>\n('Note:w9').t = clock\n</run>"
+    }
+   }
+  ],
+  "expect": [
+   {
+    "eid": "React:1",
+    "prop": "round",
+    "equals": 10
+   }
+  ]
  }
 ]
