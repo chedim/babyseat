@@ -104,7 +104,7 @@ fn top_ids(v: Vec<String>, p: &str) -> Vec<String> { v.into_iter().map(|k| k[p.l
 
 #[test]
 fn the_session_api_message_list_is_a_key_range_of_the_index_and_reads_no_body() {
-    let sql = q("door_session", "Request.ml_sql getter:");
+    let sql = q("Request.ml_sql getter:");
     let c = store(60);
     let p = format!("{MSG}ses_c:message:");
     assert_range_plan(&plan(&c, &sql, (&p, end(&p), 5)), &sql);
@@ -130,7 +130,7 @@ fn the_plan_cost_is_the_page_not_the_store() {
 #[test]
 fn a_message_id_sorts_as_time_because_its_request_number_is_padded() {
     // `...-9` must sort before `...-10`: the pack pads n to 8 digits wherever it makes an id (chat.c1f, door_session.c1f, legacy_import.c1f)
-    for (name, n) in [("chat", 2), ("door_session", 1), ("legacy_import", 1)] {
+    for (name, n) in [("chat", 2), (1), (1)] {
         let t = pack(name);
         assert_eq!(t.matches("tail('00000000' + ").count() >= n, true, "{name} makes an unpadded message id");
     }

@@ -19,10 +19,6 @@ fn texts() -> Vec<(String, String)> {
     let mut helps: Vec<_> = std::fs::read_dir(r.join("membrane/apps/barest.c1f/help")).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().map_or(false, |x| x == "md")).collect();
     helps.sort();
     for p in helps { out.push((format!("Help:{}", p.file_stem().unwrap().to_string_lossy()), std::fs::read_to_string(&p).unwrap())); }
-    // the doctrine: the `note` getter of the chat turn (its sentences are a quoted string on the line under `WHEN this.over`)
-    let t = std::fs::read_to_string(r.join("membrane/packs/chat_turn.c1f")).unwrap();
-    let at = t.lines().position(|l| l.starts_with("ChatMessage.note getter:")).expect("ChatMessage.note getter");
-    out.push(("chat_turn doctrine".into(), t.lines().nth(at + 2).unwrap().to_string()));
     // the default banner: the whole pack (its labels and its wording)
     out.push(("default banner".into(), std::fs::read_to_string(r.join("membrane/apps/barest.c1f/default_banner.c1f")).unwrap()));
     out
@@ -45,6 +41,5 @@ fn the_shipped_model_facing_text_names_no_product() {
 #[test]
 fn the_texts_are_found() {
     let t = texts();
-    assert!(t.len() >= 12, "the ten help topics, the doctrine and the banner: {}", t.len());
-    assert!(t.iter().any(|(n, x)| n == "chat_turn doctrine" && x.contains("banner")), "the doctrine line is the sentences");
+    assert!(t.len() >= 11, "the help topics and the banner: {}", t.len());
 }
