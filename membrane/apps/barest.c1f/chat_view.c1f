@@ -131,7 +131,7 @@ ChatRow.note getter: str(${${this.raw}['turn']}['note'] or '')
 ChatRow.ans_text getter:
   WHEN this.cut != None: str(${this.raw}['kept'])
   ELSE WHEN ${this.raw}['response']: str(${this.raw}['response'])
-  ELSE WHEN not this.done: ('Waiting for a turn…' if this.state == 'queued' else 'Working on it…') + ((' ' + this.note) if this.note != '' else '')
+  ELSE WHEN not this.done: ('Waiting for a turn…' if this.state == 'queued' else 'Thinking…') + ((' ' + this.note) if this.note != '' else '')
   ELSE: ''
 -- the finished tools (a page row carries `tool_calls`, [] while the turn runs: as the legacy chat, that wins) else the names
 ChatRow.tool_list getter: ${this.raw}['tool_calls'] if ${this.raw}['tool_calls'] != None else [{'name': x} for x in (${this.raw}['tools'] or [])]
