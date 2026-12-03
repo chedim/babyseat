@@ -209,31 +209,31 @@ ChatMessage.brain_plan getter:
   ELSE: {'refuse': 'The chat is taken by the brain peer ' + this.brain + ', and it is not up (its link is not up), so nothing can answer this message. Start it, then send the message again.'}
 Chat.plan on-setter brain-start:
   WHEN ${this.plan}['backend'] == 'brain' and ${this.plan}['start'] != None:
-    membrane::Chat[this.cp]:turn.brain = ${${this.plan}['start']}['ns']
-    membrane::Chat[this.cp]:turn:response = ChatResponse(error: False)
+    membrane::Chat[this.cp].brain = ${${this.plan}['start']}['ns']
+    membrane::Chat[this.cp] = ChatResponse(error: False)
 -- the brain's answer: its write of `...:turn:response.text` while the turn is the brain's and running (a text that is empty says nothing)
-ChatMessage.brain_turn getter: ${this.turn_eid}['brain'] != None and this.tstate == 'running'
+ChatMessage.brain_turn getter: ${this.eid}['brain'] != None and this.tstate == 'running'
 ChatMessage.brain_said getter: ${this.resp_eid}['text'] if this.brain_turn else None
 Chat.brain_said on-setter brain-answer:
   WHEN this.brain_said != None and strip(str(this.brain_said)) != '':
-    membrane::Chat[this.cp]:turn.outcome = {'text': str(this.brain_said), 'body': str(this.brain_said)}
+    membrane::Chat[this.cp].outcome = {'text': str(this.brain_said), 'body': str(this.brain_said)}
 -- the brain DECLINES: it resolves a turn without answering by writing `...:turn:response` property `declined` = the reason (a text): the turn finishes as done and the page shows `Declined: <reason>`
 ChatMessage.declined getter: ${this.resp_eid}['declined'] if this.brain_turn else None
 Chat.declined on-setter brain-decline:
   WHEN this.declined != None and strip(str(this.declined)) != '':
-    membrane::Chat[this.cp]:turn.outcome = {'text': 'Declined: ' + str(this.declined)}
+    membrane::Chat[this.cp].outcome = {'text': 'Declined: ' + str(this.declined)}
 -- STOP of a turn the brain has: nobody else will end it
 Chat.aborted on-setter brain-abort:
-  WHEN this.aborted == True and ${this.turn_eid}['brain'] != None and ${this.turn_eid}['state'] == 'running':
-    membrane::Chat[this.cp]:turn.outcome = {'text': 'The turn was stopped before the brain answered.', 'fail': 'stopped'}
+  WHEN this.aborted == True and ${this.eid}['brain'] != None and ${this.eid}['state'] == 'running':
+    membrane::Chat[this.cp].outcome = {'text': 'The turn was stopped before the brain answered.', 'fail': 'stopped'}
 
 Chat.plan on-setter turn-start:
   WHEN ${this.plan}['refuse'] != None:
-    membrane::Chat[this.cp]:turn.outcome = {'text': ${this.plan}['refuse'], 'fail': ${this.plan}['refuse']}
+    membrane::Chat[this.cp].outcome = {'text': ${this.plan}['refuse'], 'fail': ${this.plan}['refuse']}
   ELSE WHEN ${this.plan}['start'] != None:
-    membrane::Chat[this.cp]:turn.state = 'running'
-    membrane::Chat[this.cp]:turn.started = clock
-    membrane::Chat[this.cp]:turn.backend = ${this.plan}['backend']
+    membrane::Chat[this.cp].state = 'running'
+    membrane::Chat[this.cp].started = clock
+    membrane::Chat[this.cp].backend = ${this.plan}['backend']
 -- the claude CLI's start: the CLI is one Command, its message on stdin
 Chat.plan on-setter claude-start:
   WHEN ${this.plan}['backend'] == 'claude' and ${this.plan}['start'] != None:
@@ -256,8 +256,8 @@ Chunk.started getter: join([replace(str(${${v}['content_block']}['name']), 'mcp_
 -- `{text, tools}` read from it; the page (`partial_text`, `partial_tools`), the door's session events (packs/door_session.c1f) and the words kept when a turn fails all read it.
 ChatMessage.claude_live getter: 'Chunk:' + this.cmd_eid + ':acc'
 ChatMessage.live_acc getter:
-  WHEN ${this.turn_eid}['backend'] == 'claude': this.claude_live
-  ELSE WHEN ${this.turn_eid}['backend'] == 'oai': this.oai_live
+  WHEN ${this.eid}['backend'] == 'claude': this.claude_live
+  ELSE WHEN ${this.eid}['backend'] == 'oai': this.oai_live
   ELSE: None
 ChatMessage.live getter: {'text': str(${this.live_acc}['text'] or ''), 'tools': words(str(${this.live_acc}['tools'] or ''))}
 ChatMessage.partial_text getter: '' if this.over else ${this.live}['text']
@@ -330,11 +330,11 @@ ChatMessage.tool_results getter: fold([], [concat(acc, [{'id': ${b}['tool_use_id
 -- what the CLI's run ended with, as the turn's OUTCOME (below): the answer or the cause, the words said before a failure, the numbers of the result line, the raw exchange and the tools.
 -- It is its OWN getter, which is what the setter listens to (a sibling the trigger does not read would still be its old value then).
 ChatMessage.claude_outcome getter:
-  WHEN this.answer == None or this.over or ${this.turn_eid}['message'] == None: None
+  WHEN this.answer == None or this.over or ${this.eid}['message'] == None: None
   ELSE: {'text': this.answer, 'fail': this.fail_why, 'cut': this.cut_text, 'body': (this.answer if this.fail_why == None else (this.cut_text if this.cut_text != '' else None)), 'rc': this.rc, 'usage': this.tokens, 'cost': this.cost, 'calls': this.calls, 'duration': this.took, 'raw': this.raw_head + this.raw_events + this.raw_err, 'names': this.tools_names, 'ids': this.tools_idlist, 'tools': this.tool_uses, 'results': this.tool_results}
 Chat.claude_outcome on-setter turn-finish:
-  WHEN this.claude_outcome != None and not this.over and ${this.turn_eid}['message'] != None:
-    membrane::Chat[this.cp]:turn.outcome = this.claude_outcome
+  WHEN this.claude_outcome != None and not this.over and ${this.eid}['message'] != None:
+    membrane::Chat[this.cp].outcome = this.claude_outcome
 
 -- ---- THE ONE FINISH (the outcome contract, #1143): every backend ends a turn by writing ONE value on the turn, `<message>:turn.outcome` ------------------------------------------
 -- {text, fail?, cut?, body?, rc?, usage?, cost?, calls?, duration?, raw?, names?, ids?, tools?, results?}
@@ -353,7 +353,7 @@ Chat.claude_outcome on-setter turn-finish:
 -- `state` is written LAST (`over` ends what the backends' getters say). Then the outcome is cut down to {fail, taken: True}: the raw text and the tools are in ModelChat and the ChatTool rows, not stored twice.
 ChatTurn.tcp getter: replace(head(this.eid, len(this.eid) - 5), 'membrane::Chat:', '')
 Chat.outcome on-setter turn-outcome:
-  WHEN this.kind == 'turn' and this.outcome is Dict and ${this.outcome}['taken'] != True and this.state not in ['done', 'error']:
+  WHEN this.kind == 'message' and this.outcome is Dict and ${this.outcome}['taken'] != True and this.state not in ['done', 'error']:
     o = this.outcome
     f = ${o}['fail']
     cut = str(${o}['cut'] or '')
@@ -370,13 +370,13 @@ Chat.outcome on-setter turn-outcome:
     FOR i IN [x for x in [${o}['ids']] if x != None]:
       membrane::Chat[this.tcp].tool_ids = i
     FOR e IN [x for x in [${this.eid + ':response'}['error']] if x == None]:
-      membrane::Chat[this.tcp]:turn:response = ChatResponse(text: ${o}['text'], error: f != None, rc: ${o}['rc'], interrupted: (True if cut != '' else None), reason: (f if cut != '' else None))
+      membrane::Chat[this.tcp] = ChatResponse(text: ${o}['text'], error: f != None, rc: ${o}['rc'], interrupted: (True if cut != '' else None), reason: (f if cut != '' else None))
     FOR e IN [x for x in [${this.eid + ':response'}['error']] if x != None]:
-      membrane::Chat[this.tcp]:turn:response.text = ${o}['text']
-      membrane::Chat[this.tcp]:turn:response.error = f != None
+      membrane::Chat[this.tcp].text = ${o}['text']
+      membrane::Chat[this.tcp].error = f != None
     FOR t IN [x for x in [${o}['body']] if x != None and str(x) != '']:
-      membrane::Chat[this.tcp]:turn:response:body = SemText(text: str(t))
-      membrane::Chat[this.tcp]:turn:response:body.mention = True
+      membrane::Chat[this.tcp]:body = SemText(text: str(t))
+      membrane::Chat[this.tcp]:body.mention = True
     FOR b IN (${o}['tools'] or []):
       membrane::Chat[this.tcp]:turn:tool[${b}['id']] = ChatTool(name: ${b}['name'], input: ${b}['input'])
     FOR r IN (${o}['results'] or []):
@@ -399,7 +399,7 @@ Chat.spent on-setter slim-run:
 -- Any turn that ends (done or error: the answer, a refusal, an interruption) writes its eid to `last_turn` of its chat (`membrane::Chat:main`): the banner's
 -- previous-turn error line reads it (apps/barest.c1f/default_banner.c1f) with one reference, because the turns are a lazy class and cannot be listed.
 Chat.state on-setter last-turn:
-  WHEN this.kind == 'turn' and (this.state == 'done' or this.state == 'error'):
+  WHEN this.kind == 'message' and (this.state == 'done' or this.state == 'error'):
     membrane::Chat:main.last_turn = this.eid
 
 -- ---- at start: a turn the last run left running ----------------------------------------------------------------------------------------------
@@ -410,7 +410,7 @@ Boot.interrupted getter: [head(replace(${r}['k'], 'membrane::Chat:', ''), len(re
 Boot.interrupted on-setter turn-interrupted:
   WHEN len(this.interrupted) > 0:
     FOR i IN this.interrupted:
-      membrane::Chat[i]:turn.outcome = {'text': 'interrupted: the seat stopped while this turn was running', 'fail': 'interrupted: the seat stopped while this turn was running'}
+      membrane::Chat[i].outcome = {'text': 'interrupted: the seat stopped while this turn was running', 'fail': 'interrupted: the seat stopped while this turn was running'}
 
 -- ---- STOP (the abort route of chat.c1f): the answer so far is kept on the message, it is marked aborted, and its CLI is killed (`Command.stop`: this pack imports `proc`, which owns the verb).
 -- The id is the request's own, so a second stop of the same turn is a new write (an equal value is no write); the turn's receipt then ends it (`answer` above).

@@ -142,7 +142,10 @@ LegacySeat.pg on-setter legacy-page:
       membrane::Chat:session[this.cur]:message[id] = ChatMessage(text: utext, at: created / 1000, pick: str(${${ui}['model']}['modelID'] or ''), tools_run: [replace(str(${t}['tool']), 'mcp__membrane__', '') for t in json(${r}['tools'] or '[]')], tool_ids: join([str(${t}['callID'] or ${t}['id']) for t in json(${r}['tools'] or '[]')], ' '), aborted: (bad and ${err}['name'] == 'MessageAbortedError'), legacy_src: {'conv': this.converter, 'sid': this.cur, 'mid': ${u}['mid'], 'at': created, 'n': ${u}['n'], 'asst_at': ${ag}['t0'], 'asst_done': ${ag}['t1'], 'answers': ${ag}['na']})
       membrane::Chat:session[this.cur]:message[id]:body = SemText(text: utext)
       membrane::Chat:main:time[id]:session[this.cur] = ChatLine(chat: 'session:' + this.cur)
-      membrane::Chat:session[this.cur]:message[id]:turn = ChatTurn(message: 'membrane::Chat:session:' + this.cur + ':message:' + id, queued_at: created / 1000, state: ('error' if (bad or not answered) else 'done'), ended: ((${ag}['t1'] or ${ag}['t0'] or created) / 1000), usage: {'input_tokens': ${ag}['tin'], 'output_tokens': ${ag}['tout'], 'cache_creation_input_tokens': ${ag}['tcw'], 'cache_read_input_tokens': ${ag}['tcr']}, cost: ${ag}['cost'])
+      membrane::Chat:session[this.cur]:message[id].state = ('error' if (bad or not answered) else 'done')
+      membrane::Chat:session[this.cur]:message[id].ended = ((${ag}['t1'] or ${ag}['t0'] or created) / 1000)
+      membrane::Chat:session[this.cur]:message[id].usage = {'input_tokens': ${ag}['tin'], 'output_tokens': ${ag}['tout'], 'cache_creation_input_tokens': ${ag}['tcw'], 'cache_read_input_tokens': ${ag}['tcr']}
+      membrane::Chat:session[this.cur]:message[id].cost = ${ag}['cost']
       membrane::Chat:session[this.cur]:message[id]:turn:response = ChatResponse(text: body, error: (bad or not answered))
       FOR b IN ([1] if (body != '' and not bad and answered) else []):
         membrane::Chat:session[this.cur]:message[id]:turn:response:body = SemText(text: body)

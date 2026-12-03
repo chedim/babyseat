@@ -55,7 +55,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -149,7 +149,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -232,7 +232,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -330,7 +330,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -431,7 +431,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -527,7 +527,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -640,7 +640,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -726,7 +726,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -841,7 +841,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -936,7 +936,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -1028,7 +1028,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -1048,12 +1048,12 @@
   ],
   "expect": [
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "backend",
     "equals": "claude"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "started",
     "equals": 2.0
    },
@@ -1117,7 +1117,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -1137,23 +1137,23 @@
   ],
   "expect": [
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "status",
     "equals": "error"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "backend",
     "none": true
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "started",
     "none": true
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response",
-    "prop": "text",
+    "eid": "membrane::Chat:main:message:1-1",
+    "prop": "said",
     "contains": "chat_claude_bin"
    }
   ]
@@ -1220,7 +1220,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -1240,17 +1240,17 @@
   ],
   "expect": [
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "backend",
     "equals": "oai"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "started",
     "equals": 2.0
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "oai.model",
     "equals": "gpt-x"
    },
@@ -1326,7 +1326,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -1353,17 +1353,17 @@
   ],
   "expect": [
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "backend",
     "equals": "peer"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "started",
     "equals": 2.0
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "oai.ns",
     "equals": "mbns"
    },
@@ -1429,7 +1429,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -1463,27 +1463,27 @@
   ],
   "expect": [
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "status",
     "equals": "running"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "backend",
     "equals": "brain"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "brain",
     "equals": "rosie"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "started",
     "equals": 2.0
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "error",
     "equals": false
    }
@@ -1547,7 +1547,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -1672,7 +1672,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -1777,7 +1777,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [

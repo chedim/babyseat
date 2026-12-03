@@ -33,7 +33,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -47,7 +47,7 @@
   ],
   "writes": [
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "outcome",
     "value": {
      "text": "All done.",
@@ -84,52 +84,52 @@
   ],
   "expect": [
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "status",
     "equals": "done"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "error",
     "none": true
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "usage.input_tokens",
     "equals": 3
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "cost",
     "equals": 0.01
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "calls",
     "equals": 2
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "duration",
     "equals": 50
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response",
-    "prop": "text",
+    "eid": "membrane::Chat:main:message:1-1",
+    "prop": "said",
     "equals": "All done."
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "error",
     "equals": false
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "interrupted",
     "none": true
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response:body",
+    "eid": "membrane::Chat:main:message:1-1:response:body",
     "prop": "text",
     "equals": "All done."
    },
@@ -146,17 +146,17 @@
     "equals": "tu1"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:tool:tu1",
+    "eid": "membrane::Chat:main:message:1-1:tool:tu1",
     "prop": "name",
     "equals": "mcp__membrane__entity_read"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:tool:tu1",
+    "eid": "membrane::Chat:main:message:1-1:tool:tu1",
     "prop": "input.spec",
     "equals": "Goal:a"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:tool:tu1",
+    "eid": "membrane::Chat:main:message:1-1:tool:tu1",
     "prop": "result",
     "equals": "Goal:a (Goal) {}"
    },
@@ -166,17 +166,17 @@
     "contains": "[assistant]\nAll done."
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "outcome.taken",
     "equals": true
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "outcome.raw",
     "none": true
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "outcome.tools",
     "none": true
    }
@@ -216,7 +216,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -230,7 +230,7 @@
   ],
   "writes": [
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "outcome",
     "value": {
      "text": "claude failed (rc 1): boom",
@@ -243,47 +243,47 @@
   ],
   "expect": [
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "status",
     "equals": "error"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "error",
     "equals": "claude failed (rc 1): boom"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response",
-    "prop": "text",
+    "eid": "membrane::Chat:main:message:1-1",
+    "prop": "said",
     "equals": "claude failed (rc 1): boom"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "error",
     "equals": true
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "rc",
     "equals": 1
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "interrupted",
     "equals": true
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "reason",
     "equals": "claude failed (rc 1): boom"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response:body",
+    "eid": "membrane::Chat:main:message:1-1:response:body",
     "prop": "text",
     "equals": "Half an answer"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "outcome.fail",
     "equals": "claude failed (rc 1): boom"
    }
@@ -323,7 +323,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -337,7 +337,7 @@
   ],
   "writes": [
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "outcome",
     "value": {
      "text": "The model m could not be called",
@@ -347,22 +347,22 @@
   ],
   "expect": [
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "status",
     "equals": "error"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "error",
     "equals": true
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response",
-    "prop": "text",
+    "eid": "membrane::Chat:main:message:1-1",
+    "prop": "said",
     "equals": "The model m could not be called"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "interrupted",
     "none": true
    }
@@ -402,7 +402,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -416,7 +416,7 @@
   ],
   "writes": [
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "outcome",
     "value": {
      "text": "late",
@@ -426,17 +426,17 @@
   ],
   "expect": [
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "status",
     "equals": "done"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "outcome.taken",
     "none": true
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "ended",
     "none": true
    }
@@ -476,7 +476,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -488,7 +488,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response",
+    "eid": "membrane::Chat:main:message:1-1",
     "class": "Chat",
     "props": {
      "parents": [
@@ -501,7 +501,7 @@
   ],
   "writes": [
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "outcome",
     "value": {
      "text": "The turn was stopped before the brain answered.",
@@ -511,22 +511,22 @@
   ],
   "expect": [
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "status",
     "equals": "error"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "error",
     "equals": "stopped"
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response",
-    "prop": "text",
+    "eid": "membrane::Chat:main:message:1-1",
+    "prop": "said",
     "equals": "The turn was stopped before the brain answered."
    },
    {
-    "eid": "membrane::Chat:main:message:1-1:turn:response",
+    "eid": "membrane::Chat:main:message:1-1",
     "prop": "error",
     "equals": true
    }

@@ -60,17 +60,21 @@ ChatMessage.mid getter: after(this.eid, ':message:')
 ChatMessage.sid getter: before(replace(this.eid, 'membrane::Chat:session:', ''), ':message:') if startswith(this.eid, 'membrane::Chat:session:') else None
 ChatLine.kind getter: 'line'
 ChatMessage.turn_eid getter: this.eid + ':turn'
-ChatMessage.tstate getter: ${this.turn_eid}['status']
-ChatMessage.resp_eid getter: this.turn_eid + ':response'
-ChatMessage.said getter: ${this.resp_eid}['text']
--- THE TWO STATES of a person's message, read by the mind and the page: PENDING until the turn it owes is over (the mind has not answered yet), DELIVERED once it is (done or error).
-ChatMessage.pending getter: this.tstate != 'done' and this.tstate != 'error'
-ChatMessage.delivered getter: this.tstate == 'done' or this.tstate == 'error'
--- a turn that ended in an error after the model had said something keeps those words as the response's body and marks the response `interrupted` (with the error's `reason`): `cut` is that reason,
--- `kept` the words (chat_turn.c1f); both none for any other turn
-ChatMessage.cut getter: ${this.resp_eid}['reason'] if ${this.resp_eid}['interrupted'] == True else None
-ChatMessage.kept_words getter: ${this.resp_eid + ':body'}['text'] if ${this.resp_eid}['interrupted'] == True else None
-ChatMessage.turn_view getter: {'state': this.tstate, 'started': ${this.turn_eid}['started'], 'ended': ${this.turn_eid}['ended'], 'usage': ${this.turn_eid}['usage'], 'cost': ${this.turn_eid}['cost'], 'calls': ${this.turn_eid}['calls'], 'duration': ${this.turn_eid}['duration'], 'note': ${this.turn_eid}['note'] or this.wait_note}
+-- A MESSAGE CARRIES ITS OWN STATE AND ANSWER (#1143, no more per-message ChatTurn): `state` (queued -> running -> done|error) and `outcome` (the answer, {text, fail?}) live ON the message.
+ChatMessage.tstate getter: this.state or 'queued'
+ChatMessage.said getter: (${this.outcome}['text'] if this.outcome is Dict else None)
+-- THE TWO STATES of a person's message, read by the mind and the page: PENDING until it is answered, DELIVERED once it is (done or error).
+ChatMessage.pending getter: this.state != 'done' and this.state != 'error'
+ChatMessage.delivered getter: this.state == 'done' or this.state == 'error'
+-- a turn that ended in an error after the model had said something keeps those words: `cut` is the reason, `kept_words` the words (the answer's `cut`).
+ChatMessage.cut getter: (${this.outcome}['fail'] if this.outcome is Dict and ${this.outcome}['cut'] != None else None)
+ChatMessage.kept_words getter: (${this.outcome}['cut'] if this.outcome is Dict else None)
+ChatMessage.turn_view getter: {'state': this.state or 'queued', 'started': this.started, 'ended': this.ended, 'usage': this.usage, 'cost': this.cost, 'calls': this.calls, 'duration': this.duration, 'note': this.note or this.wait_note}
+-- the answer is written ON the message (`<message>.outcome = {'text': '...', 'fail'?}`): its state goes done (or error when there is a `fail`) and it is stamped ended, once.
+ChatMessage.outcome on-setter chat-outcome:
+  WHEN this.outcome is Dict and this.state not in ['done', 'error']:
+    this.state = 'error' if ${this.outcome}['fail'] != None else 'done'
+    this.ended = clock
 -- why a QUEUED turn has not started (shown by the page as the turn's note): its recall is being read
 ChatMessage.wait_note getter:
   WHEN this.tstate != 'queued': None
@@ -138,7 +142,6 @@ Request.cm_at on-setter chat-message-sid:
     membrane::Chat:session[this.cm_sid]:message[id] = ChatMessage(text: this.cm_text, at: this.cm_at)
     membrane::Chat:session[this.cm_sid]:message[id]:body = SemText(text: this.cm_text)
     membrane::Chat:session[this.cm_sid]:message[id]:body.mention = True
-    membrane::Chat:session[this.cm_sid]:message[id]:turn = ChatTurn(message: 'membrane::Chat:session:' + this.cm_sid + ':message:' + id, queued_at: this.cm_at)
     membrane::Chat:main:time[id]:session[this.cm_sid] = ChatLine(chat: 'session:' + this.cm_sid)
     membrane::Chat:session[this.cm_sid]:message[id].queued = True
     this.cm_id = id
@@ -154,7 +157,6 @@ Request.cm_at on-setter chat-message:
     membrane::Chat:main.last = 'membrane::Chat:main:message:' + id
     membrane::Chat:main:message[id]:body = SemText(text: this.cm_text)
     membrane::Chat:main:message[id]:body.mention = True
-    membrane::Chat:main:message[id]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + id, queued_at: this.cm_at)
     membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
     membrane::Chat:main:message[id].queued = True
     this.cm_id = id

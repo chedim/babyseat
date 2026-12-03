@@ -186,7 +186,6 @@ LegacySeat.nm_res on-setter legacy-name-result:
       membrane::Chat:main:message[id]:body = SemText(text: this.nm_res['text'])
       membrane::Chat:main:message[id]:body.mention = True
       membrane::Chat:main:message[id]:body.embed = True
-      membrane::Chat:main:message[id]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + id, queued_at: clock)
       membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
       membrane::Chat:main:message[id].queued = True
     membrane::Legacy:name.state = 'error' if not this.nm_res['ok'] else ('skipped' if this.nm_has else ('none' if this.nm_res['val'] == None else 'sent'))

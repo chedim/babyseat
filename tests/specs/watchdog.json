@@ -367,7 +367,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:1:turn:response",
+    "eid": "membrane::Chat:main:message:1",
     "class": "ChatResponse",
     "props": {
      "text": "merged"

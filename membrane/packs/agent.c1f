@@ -293,8 +293,7 @@ Agent.go on-setter agent-start:
   WHEN this.go == True and this.started != True and this.from_agent != True:
     id = str(this.reply) if this.reply != None else words(replace(str(clock * 1000), '.', ' '))[0] + '-' + tail('00000000' + str(this.n), 8)
     membrane::Chat:main = Chat(name: 'main')
-    membrane::Chat:main:message[id] = ChatMessage(text: '', at: clock, sent_by: 'agent', agent: this.title, model_now: this.model, banner_now: this.banner, mirror: (this.reply != None))
-    membrane::Chat:main:message[id]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + id, queued_at: clock, state: 'running', started: clock, backend: 'agent')
+    membrane::Chat:main:message[id] = ChatMessage(text: '', at: clock, sent_by: 'agent', agent: this.title, model_now: this.model, banner_now: this.banner, mirror: (this.reply != None), state: 'running', started: clock)
     membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
     this.mid = id
     this.started = True
@@ -312,7 +311,6 @@ ChatMessage.cb_ready on-setter agent-callback:
     membrane::Chat:main.last = 'membrane::Chat:main:message:' + id
     membrane::Chat:main:message[id]:body = SemText(text: say)
     membrane::Chat:main:message[id]:body.mention = True
-    membrane::Chat:main:message[id]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + id, queued_at: clock)
     membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
     membrane::Chat:main:message[id].queued = True
 Agent.mid on-setter agent-local:

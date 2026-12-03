@@ -157,7 +157,6 @@ Request.sm_go on-setter session-message:
     membrane::Chat:session[this.ss_sid]:message[id] = ChatMessage(text: this.sm_text, at: clock, pick: this.sm_pick_now)
     membrane::Chat:session[this.ss_sid]:message[id]:body = SemText(text: this.sm_text)
     membrane::Chat:session[this.ss_sid]:message[id]:body.mention = True
-    membrane::Chat:session[this.ss_sid]:message[id]:turn = ChatTurn(message: 'membrane::Chat:session:' + this.ss_sid + ':message:' + id, queued_at: clock)
     membrane::Chat:main:time[id]:session[this.ss_sid] = ChatLine(chat: 'session:' + this.ss_sid)
     membrane::Chat:session[this.ss_sid]:message[id].queued = True
     membrane::Chat:session[this.ss_sid].upd = this.ms

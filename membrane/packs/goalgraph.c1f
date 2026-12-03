@@ -350,7 +350,6 @@ Goal.plan_calls on-setter lane-planner:
     membrane::Chat[cn] = Chat(name: cn, goal: this.eid)
     membrane::Chat[cn]:message[id] = ChatMessage(text: this.plan_prompt, at: clock, pick: (${'Pool:workers'}['model'] or ''), lane: True)
     membrane::Chat[cn]:message[id]:body = SemText(text: this.plan_prompt)
-    membrane::Chat[cn]:message[id]:turn = ChatTurn(message: 'membrane::Chat:' + cn + ':message:' + id, queued_at: clock)
     membrane::Chat[cn]:time[id]:main = ChatLine(chat: cn)
     membrane::Chat[cn]:message[id].queued = True
 
@@ -363,7 +362,6 @@ Task.started_ts on-setter lane-worker:
     membrane::Chat[cn] = Chat(name: cn, goal: str(this.goal))
     membrane::Chat[cn]:message[id] = ChatMessage(text: this.worker_prompt, at: clock, pick: (${'Pool:workers'}['model'] or ''), lane: True)
     membrane::Chat[cn]:message[id]:body = SemText(text: this.worker_prompt)
-    membrane::Chat[cn]:message[id]:turn = ChatTurn(message: 'membrane::Chat:' + cn + ':message:' + id, queued_at: clock)
     membrane::Chat[cn]:time[id]:main = ChatLine(chat: cn)
     membrane::Chat[cn]:message[id].queued = True
 
@@ -412,7 +410,6 @@ Goal.tell on-setter tell-chat:
     membrane::Chat:main = Chat(name: 'main')
     membrane::Chat:main:message[id] = ChatMessage(text: this.tell, at: clock, sent_by: 'goal')
     membrane::Chat:main:message[id]:body = SemText(text: this.tell)
-    membrane::Chat:main:message[id]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + id, queued_at: clock)
     membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
     membrane::Chat:main:message[id].queued = True
 

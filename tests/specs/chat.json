@@ -345,7 +345,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:9-9:turn",
+    "eid": "membrane::Chat:main:message:9-9",
     "class": "Chat",
     "props": {
      "parents": [
@@ -443,7 +443,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:9-9:turn",
+    "eid": "membrane::Chat:main:message:9-9",
     "class": "Chat",
     "props": {
      "parents": [
@@ -455,7 +455,7 @@
     }
    },
    {
-    "eid": "membrane::Chat:main:message:9-9:turn:response",
+    "eid": "membrane::Chat:main:message:9-9",
     "class": "Chat",
     "props": {
      "text": "the answer",
