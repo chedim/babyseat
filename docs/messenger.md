@@ -19,8 +19,10 @@ Tests: `seat-tests/tests/chat_messenger_1143.rs` (born pending and no turn entit
 
 ## The shell channel
 
-The model's shell is not a command per call. `os::Shell:main` is ONE long-lived bash owned by the `graphlink-os` peer: the model writes `.cmd`; the shell keeps its state (working directory, variables) between lines and publishes `.out`, `.err`, `.rc` and `.alive`.
-A shell that died is opened again by the next write (graphlink repository: `graphlink-os/tests/shell.rs`). Results arrive as ephemeral entities that the batch removes after it has sent them to the model: begun (receipt delivery), not finished.
+The model's shell is not a command per call. `os::Shell:main` is ONE long-lived bash owned by the `graphlink-os` peer (graphlink repository, branch `osgraph/reactive`, unreleased): the seat (or a clifflet the seat runs) writes `.cmd` (a text, or `{id, text}`), the shell keeps its state (working directory, variables) between lines, and the peer publishes the answer of the last line as ONE cell `.done` = `{id, seq, out, err, rc}` (also `.out`, `.err`, `.rc`; `.alive`). A shell that died answers its line and is opened again by the next write.
+The reactor (`graphlink-react`) is a peer of the seat, not of the OS peer, so it reaches the shell the way the seat does: its `<sh>cmd</sh>` blocks become clifflets (`membrane::Cliff:<ns>:...`) that write `.cmd` and read `.done` and the OS peer's link (`Vm:<os ns>`); the answer goes into its next window once, and every clifflet is retired when it has answered, so nothing of the shell stays in the graph.
+Its options `--os-ns` (the OS peer's namespace) and, for the OS peer, `--shell-cap` (the most bytes of one line's stdout, and of its stderr, that are published) have no default: the seat's `peers` fact names the programs and their numbers (one entry per peer, `grants: ["*"]` for both; the tables need room: a trial ran with 2048 slots for the reactor and 4096 for the OS peer, 4096-byte values, and a 64-slot table filled up). Tests: `graphlink-os/tests/shell.rs`, `graphlink-react/tests/sh.rs` and `window.rs` (graphlink repository).
+Not built: interrupting a line that never ends (a reader waits for it, and the OS peer's later lines queue behind it), partial output of a line that is still running, retiring the clifflets of the model's own `<run>` blocks.
 
 ## What is gone (not built again here)
 
