@@ -3,7 +3,7 @@
 Status: describes the component in `custom_components/membrane/` as it ships in this release (its version in `manifest.json` is the package's; the domain stays `membrane`). Tests: `pytest tests/ha` (a fake Home Assistant and a fake seat binary; the tests that ran a real private seat with a fake `claude` need a rewrite),
 `seat-tests/tests/ha_1143.rs` (the routes the component calls), and `scripts/ha_core_smoke.py` (a real Home Assistant Core, by hand).
 
-**Broken on branch `turn-cut`:** the component talks to the seat through the opencode-style session routes (`POST /session`, `/session/<sid>/message`, `/session/<sid>/prompt_async`: `custom_components/membrane/seat_client.py`), and the session door is gone with the turn engine. Assist and `membrane.ask` / `membrane.send_message` therefore get no answer from a seat on this branch until the component posts to `POST /membrane/chat/message` and reads the flat history (not built). The rows below describe the released component.
+**On branch `turn-cut` (not released):** the seat's chat is one flat list (docs/messenger.md), so the component has no seat sessions: `seat_client.py` posts `POST /membrane/chat/message` (the speaker as a first line `[HA user: <name>]`) and, for Assist and `membrane.ask`, reads `GET /membrane/chat/messages` once a second until the reactor's message `<id>-r<n>` appears (`ANSWER_POLL_S`, a number for the operator; the wait is `TURN_TIMEOUT_S`). Without a reactor running on the seat nothing answers and the wait ends in an error. The three turn rows of the sensors (turns today, last answer, last error) have no turns to read and show nothing. Tests: `tests/ha/test_chat_client.py` and, against a real seat with a stand-in reactor, `test_assist.py`, `test_services.py`. The rows below describe the released component where they still mention sessions.
 
 The **babyseat (membrane)** integration (HACS) gives Home Assistant a seat. By default it **runs the seat itself, inside Home Assistant** (operator 2026-11-15): it downloads the seat of its own release, checks it, starts it on
 this machine and keeps it running. Or it **connects to a seat you run** elsewhere, with its address and a token. Either way Home Assistant gets three things: the seat as an **Assist conversation agent**, a few **entities and services** for the seat,
@@ -15,7 +15,7 @@ and the seat's **use of the house** (the model reads states and calls services t
 |---|---|
 | Setup, the default: *Run a seat inside Home Assistant*: the provider (Anthropic, an OpenAI-compatible endpoint, Ollama) and its key, model or URL; the seat is downloaded, checked, started and supervised by the component | works (checked on a real Home Assistant Core on macOS; see *What is not verified*) |
 | Setup, the other way: *Connect to a seat I run*: the seat URL + token, or the add-on's discovery; a health check at setup; a token that ran out asks for a new one (reauth) | works |
-| Assist: the seat answers Home Assistant's conversations (one seat session per HA conversation; the speaker's name goes as a first line `[HA user: <name>]`) | works |
+| Assist: the seat answers Home Assistant's conversations (every conversation writes to the seat's one chat; the speaker's name goes as a first line `[HA user: <name>]`) | works with a reactor on the seat |
 | The seat uses the house: the model reads an entity's state and calls services through Home Assistant (`HaCall`), under an allow-list (default deny) and what the person exposed to Assist | works |
 | Entities: the seat reachable, the model; a select of the seat's model (the sensors for a running turn, turns today, last answer and last error read nothing on branch `turn-cut`: the chat has no turns) | works, partly |
 | Services: `membrane.send_message`, `membrane.ask` | works |
@@ -148,9 +148,9 @@ Made from what the seat really knows (`GET /membrane/ha/metrics`, rows built by 
 Described in `services.yaml`:
 
 - `membrane.send_message {text, session?}`: hand the seat a message and return at once (the seat answers in its own time, in its chat).
-- `membrane.ask {text, session?}`: the answer comes back as the service's response data, `{answer, session}` (use it with *Perform action* and a response variable); a turn can take minutes.
+- `membrane.ask {text, session?}`: the answer comes back as the service's response data, `{answer, session}` (use it with *Perform action* and a response variable); the reactor's answer can take minutes.
 
-`session` is a name (default `service`): the same name continues the same seat session (titled `hass-<name>`, like Assist's `hass-<conversation id>`). The caller's Home Assistant user, when there is one, is the speaker line. An error says why (`The seat could not answer: ...`); a refused token starts the reauth.
+`session` is a name echoed back in the response (default `service`); the seat has one chat, so it keeps no conversations apart. The caller's Home Assistant user, when there is one, is the speaker line. An error says why (`The seat could not answer: ...`); a refused token starts the reauth.
 
 ## Errors in Assist
 

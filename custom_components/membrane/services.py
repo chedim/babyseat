@@ -1,6 +1,5 @@
 """The services of the component (slice 2): `membrane.send_message` (hand the seat a message, do not wait for the answer) and `membrane.ask` (answered: the seat's reply is the
-service's response data). Both are turns of the same seat sessions Assist uses (title `hass-<session>`; `session` is a name, default `service`: the same name continues the same
-seat session), carry the caller's name as the speaker line when Home Assistant knows one, and say why when the seat could not answer. Described in services.yaml."""
+service's response data). Both are messages in the seat's one chat, the same one Assist writes to (`session` is a name echoed back, default `service`: the seat has one chat), carry the caller's name as the speaker line when Home Assistant knows one, and say why when the seat could not answer. Described in services.yaml."""
 from __future__ import annotations
 
 import voluptuous as vol
@@ -27,7 +26,7 @@ def register(hass, entry) -> None:
         if not text:
             raise HomeAssistantError("text is empty")
         try:
-            answer = await data.say(key, text, await speaker_name(hass, getattr(call.context, "user_id", None)), wait=wait)
+            answer = await data.say(text, await speaker_name(hass, getattr(call.context, "user_id", None)), wait=wait)
         except SeatAuthError as e:
             entry.async_start_reauth(hass)
             raise HomeAssistantError(f"The seat refused Home Assistant's token ({e}). Open the Membrane integration and paste a new token.") from e

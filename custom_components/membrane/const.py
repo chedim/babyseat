@@ -13,9 +13,9 @@ DOCS_URL = "https://github.com/chedim/membrane/blob/main/docs/home-assistant.md"
 
 POLL_S = 60                      # the seat's health, as often as the old component polled the seat (decision 11 of docs/hass-plan.md)
 HEALTH_TIMEOUT_S = 10            # the config flow's check (the old form's)
-SESSION_TIMEOUT_S = 15           # creating a session (the old conversation's)
+SESSION_TIMEOUT_S = 15           # one call to the seat's chat (a send, a read of the history)
+ANSWER_POLL_S = 1.0                     # how often the history is read while an answer is awaited (DECISION: the operator's number)
 TURN_TIMEOUT_S = 600.0           # a model turn may run minutes (the old conversation's REQUEST_TIMEOUT_S)
-SESSION_TITLE_PREFIX = "hass-"   # a seat session per Home Assistant conversation: "hass-<conversation id>"
 
 # THE SEAT'S USE OF HOME ASSISTANT (slice 2): the component pulls the calls the model wrote (docs/home-assistant.md, "The seat uses Home Assistant")
 CALL_PULL_S = 2.0                # how often the pending calls are asked for: the old component's batch flush (FLUSH_S, decision 11 of docs/hass-plan.md), kept as it was

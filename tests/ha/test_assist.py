@@ -1,6 +1,4 @@
-"""R3 (#1143): Assist end to end against a REAL cliffvm seat (the shipped packs, a door secret, a minted token, a FAKE claude as the turn's
-binary): one seat session per HA conversation, the `[HA user: X]` first part reaching the model as written, the answer back to HA, a failed
-turn spoken with the seat's cause, a token past its life starting the reauth. Home Assistant itself is the fake of fakeha.py."""
+"""R3 (#1143): Assist end to end against a REAL cliffvm seat (the shipped packs, a door secret, a minted token, a stand-in reactor): the one flat chat (docs/messenger.md), the `[HA user: X]` first line reaching the reactor as written, the reactor's answer message back to HA, a token past its life starting the reauth. Home Assistant itself is the fake of fakeha.py."""
 import asyncio
 import importlib
 
@@ -55,26 +53,26 @@ def test_a_turn_with_no_logged_in_user_sends_no_speaker_line(ha, real_seat):
     assert asyncio.run(go()) == "Done: hello there"
 
 
-def test_one_seat_session_per_ha_conversation_titled_with_its_id(ha, real_seat):
+def test_every_conversation_writes_to_the_one_chat_and_each_message_is_answered_by_a_reactor_message(ha, real_seat):
     pkg, hass = ha
     tok = real_seat.mint()
 
     async def go():
         s, entry, ent = await _loaded(pkg, hass, real_seat, tok)
         try:
-            await _say(ent, "one", conv="conv-A")
-            await _say(ent, "two", conv="conv-A")
-            await _say(ent, "three", conv="conv-B")
-            async with s.get(real_seat.url + "/session", headers=entry.runtime_data.client._headers) as r:
-                return await r.json(), dict(entry.runtime_data.sessions)
+            for text, conv in (("one", "conv-A"), ("two", "conv-A"), ("three", "conv-B")):
+                await _say(ent, text, conv=conv)
+            async with s.get(real_seat.url + "/membrane/chat/messages?limit=50", headers=entry.runtime_data.client._headers) as r:
+                return (await r.json())["messages"]
         finally:
             await s.close()
-    listed, mapping = asyncio.run(go())
-    assert sorted(x["title"] for x in listed) == ["hass-conv-A", "hass-conv-B"]
-    assert set(mapping) == {"conv-A", "conv-B"} and mapping["conv-A"] != mapping["conv-B"]
+    rows = asyncio.run(go())
+    assert [(m["sent_by"], m["text"] or m["response"]) for m in rows] == [
+        (None, "one"), ("reactor", "Done: one"), (None, "two"), ("reactor", "Done: two"), (None, "three"), ("reactor", "Done: three")]
+    assert all(m["delivered"] for m in rows)
 
 
-def test_a_failed_turn_is_spoken_as_an_error_with_the_seats_cause(ha, real_seat):
+def test_what_the_reactor_says_is_spoken_as_it_is_there_is_no_failed_turn(ha, real_seat):
     pkg, hass = ha
 
     async def go():
@@ -83,8 +81,7 @@ def test_a_failed_turn_is_spoken_as_an_error_with_the_seats_cause(ha, real_seat)
             return await _say(ent, "this will fail")
         finally:
             await s.close()
-    speech = asyncio.run(go())
-    assert speech.startswith("The seat could not answer:") and "not logged in" in speech, speech
+    assert asyncio.run(go()) == "fake: not logged in"
 
 
 def test_the_door_refuses_no_token_and_a_wrong_one_and_the_setup_says_reauth(ha, real_seat):

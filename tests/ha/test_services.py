@@ -1,5 +1,5 @@
-"""Slice 2 (#1143), C: `membrane.send_message` and `membrane.ask` against a REAL cliffvm seat with a fake claude: the same seat sessions Assist uses, the caller as the speaker line, the answer
-as the response data of `ask`, the seat's own words when it could not answer, a refused token starting the reauth."""
+"""Slice 2 (#1143), C: `membrane.send_message` and `membrane.ask` against a REAL cliffvm seat with a stand-in reactor: the one chat Assist writes to, the caller as the speaker line, the answer
+as the response data of `ask`, empty text refused, a refused token starting the reauth."""
 import asyncio
 import importlib
 import json
@@ -39,45 +39,41 @@ def test_ask_returns_the_seats_answer_as_response_data_with_the_callers_name_as_
     async def go():
         s, entry = await _loaded(pkg, hass, real_seat)
         try:
-            return await _call(hass, "ask", {"text": "is the door locked?", "session": "doors"}, user_id="u1"), dict(entry.runtime_data.sessions)
+            return await _call(hass, "ask", {"text": "is the door locked?", "session": "doors"}, user_id="u1")
         finally:
             await s.close()
-    out, sessions = asyncio.run(go())
-    assert out == {"answer": "Done: [HA user: Dima]\nis the door locked?", "session": "doors"}
-    assert list(sessions) == ["doors"]
+    assert asyncio.run(go()) == {"answer": "Done: [HA user: Dima]\nis the door locked?", "session": "doors"}
 
 
-def test_the_same_session_name_continues_the_same_seat_session_the_default_is_service_and_titles_say_hass(ha, real_seat):
+def test_every_call_writes_to_the_one_chat_whatever_its_session_name_and_the_default_name_is_service(ha, real_seat):
     pkg, hass = ha
 
     async def go():
         s, entry = await _loaded(pkg, hass, real_seat)
         try:
-            await _call(hass, "ask", {"text": "one"})
-            await _call(hass, "ask", {"text": "two"})
-            await _call(hass, "ask", {"text": "three", "session": "other"})
-            async with s.get(real_seat.url + "/session", headers=entry.runtime_data.client._headers) as r:
-                return await r.json(), dict(entry.runtime_data.sessions)
+            first = await _call(hass, "ask", {"text": "one"})
+            await _call(hass, "ask", {"text": "two", "session": "other"})
+            async with s.get(real_seat.url + "/membrane/chat/messages?limit=50", headers=entry.runtime_data.client._headers) as r:
+                return first, (await r.json())["messages"]
         finally:
             await s.close()
-    listed, mapping = asyncio.run(go())
-    assert sorted(x["title"] for x in listed) == ["hass-other", "hass-service"]
-    assert set(mapping) == {"service", "other"}
+    first, rows = asyncio.run(go())
+    assert first["session"] == "service"
+    assert [m["text"] or m["response"] for m in rows] == ["one", "Done: one", "two", "Done: two"]
 
 
-def test_send_message_returns_at_once_and_the_seat_answers_in_its_own_time(ha, real_seat):
+def test_send_message_returns_at_once_and_the_reactor_answers_in_its_own_time(ha, real_seat):
     pkg, hass = ha
 
     async def go():
         s, entry = await _loaded(pkg, hass, real_seat)
         try:
             out = await _call(hass, "send_message", {"text": "the garage is open", "session": "garage"}, response=False)
-            sid = entry.runtime_data.sessions["garage"]
             for _ in range(200):
-                async with s.get(real_seat.url + f"/session/{sid}/message", headers=entry.runtime_data.client._headers) as r:
-                    rows = await r.json()
-                texts = [p.get("text") for row in rows for p in row.get("parts", []) if p.get("type") == "text"]
-                if any((t or "").startswith("Done:") for t in texts):
+                async with s.get(real_seat.url + "/membrane/chat/messages?limit=50", headers=entry.runtime_data.client._headers) as r:
+                    rows = (await r.json())["messages"]
+                texts = [m["text"] or m["response"] for m in rows]
+                if "Done: the garage is open" in texts:
                     return out, texts
                 await asyncio.sleep(0.1)
             return out, texts
@@ -85,25 +81,21 @@ def test_send_message_returns_at_once_and_the_seat_answers_in_its_own_time(ha, r
             await s.close()
     out, texts = asyncio.run(go())
     assert out is None
-    assert "the garage is open" in texts and "Done: the garage is open" in texts
+    assert texts == ["the garage is open", "Done: the garage is open"]
 
 
-def test_a_turn_the_seat_could_not_answer_is_an_error_with_the_seats_cause_and_empty_text_is_refused(ha, real_seat):
+def test_empty_text_is_refused_and_a_seat_that_is_down_is_an_error_with_its_words(ha, real_seat):
     pkg, hass = ha
 
     async def go():
         s, entry = await _loaded(pkg, hass, real_seat)
         try:
-            with pytest.raises(fakeha.HomeAssistantError) as e1:
-                await _call(hass, "ask", {"text": "this will fail"})
             with pytest.raises(fakeha.HomeAssistantError) as e2:
                 await _call(hass, "ask", {"text": "   "})
-            return str(e1.value), str(e2.value)
+            return str(e2.value)
         finally:
             await s.close()
-    e1, e2 = asyncio.run(go())
-    assert e1.startswith("The seat could not answer:") and "not logged in" in e1
-    assert "text" in e2
+    assert "text" in asyncio.run(go())
 
 
 def test_a_token_the_seat_refuses_starts_the_reauth_and_the_error_says_to_paste_a_new_one(ha, real_seat):

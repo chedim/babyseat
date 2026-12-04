@@ -1,6 +1,7 @@
 """A REAL cliffvm seat for the component's tests (#1143): the shipped packs, the door's secret (so every route needs a token, as on a user's
-seat), a token minted by `cliffvm token mint`, and a FAKE `claude` script as the turn's binary. Never a real model, never a real `claude`;
-loopback only; the child is always reaped. The pattern of seat-tests/tests/session_1143.rs.
+seat), a token minted by `cliffvm token mint`, and a
+STAND-IN REACTOR (a thread that answers a message with a reactor message and marks it delivered: the contract of docs/messenger.md). Never a real model;
+loopback only; the child is always reaped.
 
 The binary is $CLIFFVM_BIN (bin/cliffvm of the release scripts/dist/fetch_cliffvm.sh downloads); no binary: the tests that need a real seat are skipped with that as the reason.
 """
@@ -10,32 +11,18 @@ import os
 import shutil
 import subprocess
 import tempfile
+import threading
 import time
 from pathlib import Path
 
 import pytest
 
 ROOT = Path(__file__).resolve().parents[2]
-PACKS = ["boot.c1f", "fs.c1f", "proc.c1f", "fetch.c1f", "sql.c1f", "store.c1f", "door.c1f", "door_tools.c1f", "semtext.c1f", "mentions.c1f",
-         "chat.c1f", "model_chat.c1f", "chat_turn.c1f", "door_session.c1f", "door_auth.c1f", "router.c1f", "door_models.c1f", "door_state.c1f", "ha.c1f"]
+PACKS = [l.strip() + '.c1f' for l in (ROOT / 'membrane' / 'apps' / 'barest.packs').read_text().splitlines() if l.strip() and not l.startswith('#')]
 
-# a fake claude: answers "Done: <the message>" (the message is the last text block of the one JSON line the seat hands it on stdin: the banner block, then the user's block);
-# a message with "this will fail" fails with the CLI's words
-FAKE_CLAUDE = r'''#!/usr/bin/env python3
-import json, sys
-def out(o): sys.stdout.write(json.dumps(o) + "\n"); sys.stdout.flush()
-try:
-    blocks = json.loads(sys.stdin.readline())["message"]["content"]
-    prompt = blocks[-1]["text"] if isinstance(blocks, list) else str(blocks)
-except Exception:
-    prompt = sys.argv[-1]
-out({"type": "system", "subtype": "init", "session_id": "q-1"})
-if "this will fail" in prompt:
-    sys.stderr.write("fake: not logged in\n"); sys.exit(3)
-out({"type": "result", "subtype": "success", "is_error": False, "result": "Done: " + prompt, "num_turns": 1, "duration_ms": 9,
-     "total_cost_usd": 0.0, "usage": {"input_tokens": 1, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0, "output_tokens": 1},
-     "session_id": "q-1"})
-'''
+# the stand-in reactor's answer: "Done: <the message>"; a message with "this will fail" gets the words of a failing backend
+def stand_in_answer(text: str) -> str:
+    return "fake: not logged in" if "this will fail" in text else "Done: " + text
 
 
 def binary() -> Path | None:
@@ -55,12 +42,10 @@ class RealSeat:
         self.bin = need_binary()
         self.dir = Path(tempfile.mkdtemp(prefix="ha-seat-"))
         self.child = None
+        self._quit = threading.Event()
 
     def start(self) -> "RealSeat":
         d = self.dir
-        claude = d / "fake-claude"
-        claude.write_text(FAKE_CLAUDE)
-        claude.chmod(0o755)
         packs = d / "packs"
         packs.mkdir()
         for n in PACKS:
@@ -69,9 +54,9 @@ class RealSeat:
         env = dict(os.environ, ANTHROPIC_API_KEY="sk-ant-harness-default-0000")
         self.child = subprocess.Popen(
             [str(self.bin), "run", str(packs / "boot.c1f"), str(packs), "--store", str(d / "field.sqlite3"), "--port", "0", "--ui-dir", str(d),
-             "--fact", f"chat_claude_bin={claude}", "--fact", "seat_cwd=/srv/seat", "--fact", "seat_project=membrane", "--fact", "seat_version=1.0",
+             "--fact", "seat_cwd=/srv/seat", "--fact", "seat_project=membrane", "--fact", "seat_version=1.0",
              "--fact", f"door_secret_file={d / 'door.secret'}", "--fact", f"seat_data_dir={d}",
-             # a launcher's seat that answers through the claude CLI only (scripts/seat's defaults): the models the seat-model select lists
+             # the models the seat-model select lists
              "--fact", 'cloud_models=[{"name":"claude","backend":"claude-agent"},{"name":"claude-agent:sonnet","backend":"claude-agent"}]',
              "--fact", "router_on=false", "--fact", "seat_backend=http://127.0.0.1:1",
              "--fact", 'minds={"loops":"claude","cortex":"claude","workers":"claude","seat_default":"claude"}'],
@@ -83,7 +68,29 @@ class RealSeat:
         while not (d / "door.secret").exists():
             assert time.time() - t < 30, "the seat made no door secret"
             time.sleep(0.05)
+        self.start_reactor()
         return self
+
+    def start_reactor(self) -> None:
+        """The stand-in reactor (docs/messenger.md): every message of a person that is not delivered gets a reactor message `<id>-r1` and its `delivered` mark."""
+        import json, urllib.request
+
+        def loop():
+            while not self._quit.is_set():
+                try:
+                    req = urllib.request.Request(self.url + "/membrane/chat/messages?limit=50", headers={"Authorization": "Bearer " + self.admin_token()})
+                    with urllib.request.urlopen(req, timeout=10) as r:
+                        rows = json.loads(r.read()).get("messages") or []
+                    for m in rows:
+                        if m.get("sent_by") in (None, "") and not m.get("delivered"):
+                            rid = f"membrane::Chat:main:message:{m['id']}-r1"
+                            self.tool("entity_write", spec=rid, prop="text", value=stand_in_answer(m.get("text") or ""))
+                            self.tool("entity_write", spec=rid, prop="sent_by", value="reactor")
+                            self.tool("entity_write", spec=f"membrane::Chat:main:message:{m['id']}", prop="delivered", value=True)
+                except Exception:                       # noqa: BLE001 (the seat is not up yet, or is going down)
+                    pass
+                self._quit.wait(0.1)
+        threading.Thread(target=loop, daemon=True).start()
 
     def mint(self, sub="ha", ttl="1h", name="Home Assistant") -> str:
         r = subprocess.run([str(self.bin), "token", "mint", "--sub", sub, "--name", name, "--ttl", ttl, "--secret-file", str(self.dir / "door.secret")],
@@ -127,6 +134,7 @@ class RealSeat:
         return (head + b"." + base64.urlsafe_b64encode(hmac.new(key, head, hashlib.sha256).digest()).rstrip(b"=")).decode()
 
     def stop(self) -> None:
+        self._quit.set()
         if self.child is not None:
             self.child.kill()
             self.child.wait()
@@ -139,10 +147,7 @@ class ReleaseSeat(RealSeat):
 
     def start(self) -> "ReleaseSeat":
         d = self.dir
-        claude = d / "fake-claude"
-        claude.write_text(FAKE_CLAUDE)
-        claude.chmod(0o755)
-        env = dict(os.environ, ANTHROPIC_API_KEY="sk-ant-harness-default-0000", CLIFFVM=str(self.bin), CLAUDE_BIN=str(claude))
+        env = dict(os.environ, ANTHROPIC_API_KEY="sk-ant-harness-default-0000", CLIFFVM=str(self.bin))
         self.child = subprocess.Popen(["sh", str(ROOT / "scripts" / "seat"), "--data-dir", str(d), "--port", "0", "--fact", "seat_default=claude"], cwd=ROOT, env=env, stdout=subprocess.PIPE,
                                       stderr=subprocess.DEVNULL, text=True)
         for line in self.child.stdout:                  # the launcher's own lines first, then the door's
@@ -152,6 +157,7 @@ class ReleaseSeat(RealSeat):
             raise AssertionError("the release launcher printed no door address")
         self.port = int(line.rsplit(":", 1)[1].strip())
         self.url = f"http://127.0.0.1:{self.port}"
+        self.start_reactor()
         return self
 
 

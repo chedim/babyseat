@@ -107,7 +107,7 @@
   "services": {
     "send_message": {
       "name": "Send a message to the seat",
-      "description": "Hand the seat a message and do not wait for its answer (the seat answers in its own time, in its chat). The seat session is named by `session`.",
+      "description": "Hand the seat a message and do not wait for its answer (the seat answers in its own time, in its chat).",
       "fields": {
         "text": {
           "name": "Text",
@@ -115,13 +115,13 @@
         },
         "session": {
           "name": "Session",
-          "description": "A name for the conversation; the same name continues the same seat session (default `service`)."
+          "description": "A name echoed back in the response; the seat has ONE chat, so it does not keep conversations apart (default `service`)."
         }
       }
     },
     "ask": {
       "name": "Ask the seat",
-      "description": "Ask the seat something and get its answer back as the service's response data (the answer and the session name). Runs a turn of the seat's model, which can take minutes.",
+      "description": "Ask the seat something and get its answer back as the service's response data (the answer and the session name). The seat's reactor answers by writing a message, which can take minutes.",
       "fields": {
         "text": {
           "name": "Text",
@@ -129,7 +129,7 @@
         },
         "session": {
           "name": "Session",
-          "description": "A name for the conversation; the same name continues the same seat session (default `service`)."
+          "description": "A name echoed back in the response; the seat has ONE chat, so it does not keep conversations apart (default `service`)."
         }
       }
     }

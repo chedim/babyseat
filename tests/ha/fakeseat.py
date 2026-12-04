@@ -1,5 +1,5 @@
 """A fake seat on 127.0.0.1 for the component's tests: the routes the component calls, with the door's own 401 (the same words and
-header cliffvm sends) for a token it does not hold. Shapes follow tests/golden/session. Only ever listens on loopback."""
+header cliffvm sends) for a token it does not hold. The chat is the flat messenger (docs/messenger.md): a message is answered at once by a reactor message `<id>-r1`. Only ever listens on loopback."""
 from __future__ import annotations
 
 import base64
@@ -14,8 +14,7 @@ class FakeSeat:
     def __init__(self, token="tok-good"):
         self.token = token
         self.seen: list[tuple[str, str, dict, object]] = []     # (method, path, headers, json body)
-        self.sessions: dict[str, list] = {}
-        self.turn_error: str | None = None                       # the cause a failed turn carries
+        self.messages: list[dict] = []                           # the flat chat: the person's messages and the reactor's
         self.status_override: int | None = None                  # an answer for every route (a seat that is down: 503)
         self.reply = lambda text: f"Done: {text}"
 
@@ -46,30 +45,22 @@ class FakeSeat:
     async def _health(self, req):
         return web.json_response({"healthy": True, "version": "9.9"})
 
-    async def _create(self, req):
-        sid = f"ses_{len(self.sessions) + 1:024d}"
-        self.sessions[sid] = []
-        return web.json_response({"id": sid, "title": (req[BODY] or {}).get("title", "")})
+    async def _send(self, req):
+        text = (req[BODY] or {}).get("text") or ""
+        mid = f"{1000 + len(self.messages):013d}-00000001"
+        self.messages.append({"id": mid, "text": text, "response": None, "sent_by": None, "delivered": True})
+        self.messages.append({"id": mid + "-r1", "text": "", "response": self.reply(text), "sent_by": "reactor", "delivered": True})
+        return web.json_response({"id": mid})
 
-    async def _message(self, req):
-        sid = req.match_info["sid"]
-        if sid not in self.sessions:
-            return web.json_response({"type": "error", "error": {"message": "not found"}}, status=404)
-        parts = req[BODY]["parts"]
-        text = "\n".join(p["text"] for p in parts if p.get("type") == "text")
-        self.sessions[sid].append(text)
-        info = {"role": "assistant", "error": None}
-        out = [{"type": "text", "text": self.reply(text)}]
-        if self.turn_error:
-            info["error"] = {"name": "Error", "data": {"message": self.turn_error}}
-            out = [{"type": "text", "text": self.turn_error}]
-        return web.json_response({"info": info, "parts": out})
+    async def _history(self, req):
+        n = int(req.query.get("limit") or 50)
+        return web.json_response({"messages": self.messages[-n:], "more": False, "next": None})
 
     async def __aenter__(self):
         app = web.Application(middlewares=[self._gate])
         app.router.add_get("/global/health", self._health)
-        app.router.add_post("/session", self._create)
-        app.router.add_post("/session/{sid}/message", self._message)
+        app.router.add_post("/membrane/chat/message", self._send)
+        app.router.add_get("/membrane/chat/messages", self._history)
         self._runner = web.AppRunner(app)
         await self._runner.setup()
         site = web.TCPSite(self._runner, "127.0.0.1", 0)

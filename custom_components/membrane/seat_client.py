@@ -3,11 +3,12 @@ it runs against a real seat in the tests. A seat's door wants a token on every r
 <user>:<token>`, the token being the password."""
 from __future__ import annotations
 
+import asyncio
 import base64
 
 import aiohttp
 
-from .const import (DEFAULT_SERVE_USER, HEALTH_TIMEOUT_S, SESSION_TIMEOUT_S, SESSION_TITLE_PREFIX, TURN_TIMEOUT_S)
+from .const import (DEFAULT_SERVE_USER, HEALTH_TIMEOUT_S, ANSWER_POLL_S, SESSION_TIMEOUT_S, TURN_TIMEOUT_S)
 
 
 class SeatError(Exception):
@@ -22,32 +23,15 @@ class SeatUnreachable(SeatError):
     """Nothing answered (refused, timed out, not HTTP)."""
 
 
-class SeatTurnError(SeatError):
-    """The seat answered but its turn failed (the CLI's words are the cause)."""
-
-
-class SeatSessionGone(SeatError):
-    """The seat has no such session (its store was reset): the caller makes a new one."""
-
-
 def speaker_line(name: str) -> str:
     """Who is talking, as the first line of the message: `[HA user: X]` (the line the released proxy sent)."""
     clean = " ".join(str(name or "").split()).replace("]", ")")
     return f"[HA user: {clean}]"
 
 
-def reply_text(result: dict) -> str:
-    """The visible reply of a message result ({info, parts}): the text parts joined; tool parts surface nothing."""
-    out = [p["text"] for p in (result or {}).get("parts") or []
-           if isinstance(p, dict) and p.get("type") == "text" and p.get("text")]
-    return "\n".join(out).strip()
-
-
-def _parts(text: str, speaker: str) -> list:
-    parts = [{"type": "text", "text": text}]
-    if speaker:
-        parts.insert(0, {"type": "text", "text": speaker_line(speaker), "synthetic": True})
-    return parts
+def message_text(text: str, speaker: str) -> str:
+    """The text of a message sent for a Home Assistant user: `[HA user: X]` as its first line, then the text."""
+    return f"{speaker_line(speaker)}\n{text}" if speaker else text
 
 
 class SeatClient:
@@ -82,26 +66,28 @@ class SeatClient:
             raise SeatError(f"/global/health answered {status}")
         return body or {}
 
-    async def create_session(self, conversation_id: str) -> str:
-        status, body = await self._call("POST", "/session", SESSION_TIMEOUT_S,
-                                        {"title": SESSION_TITLE_PREFIX + str(conversation_id)})
-        if status != 200 or not isinstance(body, dict) or not body.get("id"):
-            raise SeatError(f"session create answered {status}")
-        return body["id"]
-
-    async def message(self, sid: str, text: str, speaker: str = "") -> str:
-        """One turn on session `sid`: `speaker` (a name) as a first synthetic part `[HA user: X]`, then the text; the answer's text.
-        A session the seat does not have: SeatSessionGone."""
-        status, body = await self._call("POST", f"/session/{sid}/message", TURN_TIMEOUT_S, {"agent": "build", "parts": _parts(text, speaker)})
-        if status == 404:
-            raise SeatSessionGone(sid)
-        if status != 200 or not isinstance(body, dict):
-            cause = ((body or {}).get("error") or {}).get("message") if isinstance(body, dict) else None
+    async def send(self, text: str, speaker: str = "") -> str:
+        """One message into the seat's one chat (`POST /membrane/chat/message`); its id. Nothing answers it here: the seat's reactor does, by writing a message."""
+        status, body = await self._call("POST", "/membrane/chat/message", SESSION_TIMEOUT_S, {"text": message_text(text, speaker)})
+        if status not in (200, 202) or not isinstance(body, dict) or not body.get("id"):
+            cause = body.get("error") if isinstance(body, dict) else None
             raise SeatError(f"the message answered {status}" + (f": {cause}" if isinstance(cause, str) else ""))
-        err = ((body.get("info") or {}).get("error") or {}).get("data", {}).get("message") if (body.get("info") or {}).get("error") else None
-        if err:
-            raise SeatTurnError(str(err))
-        return reply_text(body)
+        return str(body["id"])
+
+    async def message(self, text: str, speaker: str = "") -> str:
+        """Send, then wait for the reactor's answer: the first message of the flat history whose id is `<ours>-r<n>`; its text. The wait is `TURN_TIMEOUT_S`."""
+        mid = await self.send(text, speaker)
+        loop = asyncio.get_event_loop()
+        end = loop.time() + TURN_TIMEOUT_S
+        while True:
+            status, body = await self._call("GET", "/membrane/chat/messages?limit=50", SESSION_TIMEOUT_S)
+            if status == 200 and isinstance(body, dict):
+                for m in body.get("messages") or []:
+                    if isinstance(m, dict) and str(m.get("id", "")).startswith(mid + "-r") and m.get("sent_by") == "reactor":
+                        return str(m.get("response") or "").strip()
+            if loop.time() >= end:
+                raise SeatError("the seat did not answer in time")
+            await asyncio.sleep(ANSWER_POLL_S)
 
     # ---- the seat's use of Home Assistant (slice 2; the routes of membrane/packs/ha.c1f; any verified token is the admin) ----------------------------------------------------
 
@@ -158,10 +144,6 @@ class SeatClient:
             raise SeatError(f"writing {spec}.{prop} answered {status}: {text or got}")
         return text
 
-    async def prompt(self, sid: str, text: str, speaker: str = "") -> None:
-        """A message the seat answers in its own time (nothing waits for the turn): the same parts as `message`."""
-        status, _ = await self._call("POST", f"/session/{sid}/prompt_async", SESSION_TIMEOUT_S, {"agent": "build", "parts": _parts(text, speaker)})
-        if status == 404:
-            raise SeatSessionGone(sid)
-        if status not in (200, 204):
-            raise SeatError(f"the prompt answered {status}")
+    async def prompt(self, text: str, speaker: str = "") -> None:
+        """A message the seat answers in its own time (nothing waits for the answer)."""
+        await self.send(text, speaker)

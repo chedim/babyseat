@@ -75,8 +75,7 @@ def test_the_model_select_and_the_metrics_work_on_the_release_launchers_seat(ha,
         s, entry = await _loaded(pkg, hass, release_seat, token=release_seat.mint(sub="ha"))
         try:
             data = entry.runtime_data
-            sid = await data.client.create_session("rv")
-            await data.client.message(sid, "hello")
+            await data.client.message("hello")
             await data.health.async_refresh()
             sensors = _by_name(await _platform("sensor", hass, entry))
             flags = _by_name(await _platform("binary_sensor", hass, entry))
@@ -85,7 +84,7 @@ def test_the_model_select_and_the_metrics_work_on_the_release_launchers_seat(ha,
         finally:
             await s.close()
     sensors, flags, options, current, available = asyncio.run(go())
-    assert sensors["Model"] == "claude" and sensors["Turns today"] == 1, sensors
+    assert sensors["Model"] == "claude", sensors   # the turn rows have no turns to count in the flat chat
     assert flags["Reachable"] is True and flags["Busy"] is False, flags
     assert "claude" in options, "the claude rung is listed (a machine that runs an Ollama lists its models too: the launcher's backend is the default address)"
     assert current == "claude" and available is True

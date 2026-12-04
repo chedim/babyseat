@@ -27,7 +27,7 @@ from .const import (CONF_BACKEND, CONF_HA_USER_ID, CONF_MODE, CONF_MODEL, CONF_O
                     CONF_SERVE_PORT, CONF_SERVE_URL, CONF_SERVE_USER, DEFAULT_PORT, DEFAULT_SERVE_USER, DOMAIN, ISSUE_SEAT_STOPPED, MODE_INSIDE, SEAT_DIR)
 from .coordinator import SeatHealth
 from .house import House, find_user
-from .seat_client import SeatClient, SeatError, SeatSessionGone
+from .seat_client import SeatClient, SeatError
 from .seat_options import DEFAULT_ANTHROPIC_MODEL, SeatOptionsError, seat_facts
 from .seat_runner import (APP_DIR, RELEASE_BASE, DistError, SeatProcess, SeatStartError, UnsupportedPlatform, component_version, ensure_dist,
                           free_port, port_free, release_target)
@@ -39,26 +39,17 @@ STALE_PLATFORMS = ("sensor", "binary_sensor", "select")     # the old component'
 
 
 class SeatData:
-    """What a loaded entry holds (entry.runtime_data): the client, the health poll, the seat's use of the house, the seat session of each HA conversation."""
+    """What a loaded entry holds (entry.runtime_data): the client, the health poll, the seat's use of the house."""
 
     def __init__(self, client: SeatClient, health: SeatHealth, house: House, seat: SeatProcess | None = None) -> None:
         self.client = client
         self.health = health
         self.house = house
         self.seat = seat                          # the seat this entry runs (mode inside), else None
-        self.sessions: dict[str, str] = {}
 
-    async def say(self, key: str, text: str, speaker: str = "", wait: bool = True):
-        """One turn on the seat session of `key` (a conversation id, or a service's session name), made on first use. `wait`: the answer's text; else None (the seat answers on
-        its own). A session the seat does not have any more (its store was reset) is made again, once."""
-        send = self.client.message if wait else self.client.prompt
-        sid = self.sessions.get(key) or await self.client.create_session(key)
-        self.sessions[key] = sid
-        try:
-            return await send(sid, text, speaker)
-        except SeatSessionGone:
-            sid = self.sessions[key] = await self.client.create_session(key)
-            return await send(sid, text, speaker)
+    async def say(self, text: str, speaker: str = "", wait: bool = True):
+        """One message into the seat's one chat. `wait`: the answer's text; else None (the seat answers on its own)."""
+        return await (self.client.message if wait else self.client.prompt)(text, speaker)
 
 
 def _zoo_seat_url(seat: dict) -> str:

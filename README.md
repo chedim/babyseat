@@ -17,7 +17,7 @@ files written in **c1f**, the field's own language, so the model can read, chang
 
 Version **0.7.63**. This is a rebuild: the 0.7 Python seat is retired (see [Upgrading](#upgrading-from-the-python-seat-07x)).
 
-**In progress on branch `turn-cut` (not released):** the chat is a passive messenger: a flat list of messages with `delivered` marks, and the answers come from a separate reactor program (graphlink-react) that writes them as new messages; the seat no longer starts a model or the `claude` CLI itself, and the in-seat backends, agents, batch lane, watches, session routes and the import of the old chat history are gone ([docs/messenger.md](docs/messenger.md)). Where a section below still describes those, it says so; the Home Assistant component still speaks the session routes and does not work against this branch ([docs/home-assistant.md](docs/home-assistant.md)).
+**In progress on branch `turn-cut` (not released):** the chat is a passive messenger: a flat list of messages with `delivered` marks, and the answers come from a separate reactor program (graphlink-react) that writes them as new messages; the seat no longer starts a model or the `claude` CLI itself, and the in-seat backends, agents, batch lane, watches, session routes and the import of the old chat history are gone ([docs/messenger.md](docs/messenger.md)). Where a section below still describes those, it says so; the Home Assistant component writes to that chat and waits for the reactor's message ([docs/home-assistant.md](docs/home-assistant.md)).
 
 ## What you get
 
