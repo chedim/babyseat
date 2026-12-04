@@ -10,7 +10,7 @@ use std::path::PathBuf;
 fn repo() -> PathBuf { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap() }
 fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
 
-const MAKER: &str = "PACK recallmaker 1\nIMPORT semtext 1\nIMPORT chat 1\nBox.go on-setter make:\n  ALWAYS:\n    membrane::Chat:main:message[this.k] = ChatMessage(text: this.t, at: this.at)\n    membrane::Chat:main:message[this.k]:body = SemText(text: this.t)\n    membrane::Chat:main:message[this.k]:body.mention = True\n    membrane::Chat:main:message[this.k]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + this.k, queued_at: this.at)\n    FOR a IN ([1] if this.q == True else []):\n      membrane::Chat:main:message[this.k].queued = True\n";
+const MAKER: &str = "PACK recallmaker 1\nIMPORT semtext 1\nIMPORT chat 1\nBox.go on-setter make:\n  ALWAYS:\n    membrane::Chat:main:message[this.k] = ChatMessage(text: this.t, at: this.at)\n    membrane::Chat:main:message[this.k]:body = SemText(text: this.t)\n    membrane::Chat:main:message[this.k]:body.mention = True\n    FOR a IN ([1] if this.q == True else []):\n      membrane::Chat:main:message[this.k].queued = True\n";
 
 fn seat() -> Host { seat_with(&props(json!({"chat_claude_bin": "/usr/bin/true", "seat_default": "claude", "chat_auth": "login"}))) }
 fn seat_with(facts: &Map<String, J>) -> Host { seat_opts(facts, false) }
@@ -73,6 +73,20 @@ fn the_recall_part_is_born_with_the_seat_and_shows_nothing_until_there_is_an_ask
 
 /// the part is a thin consumer of the ONE recall on SemText (`<ask body>.recall`, packs/mentions.c1f): no lane of its own, its lines are the head of that list
 #[test]
+fn the_edge_lane_alone_shows_earlier_sentences_that_share_words_with_the_ask_under_the_recall_header() {
+    let h = seat();
+    said(&h, "m1", "Quokkas eat grass. Rain falls on Perth.", 1_700_000_000.0);
+    said(&h, "m2", "Nothing like it here.", 1_700_000_100.0);
+    ask(&h, "m3", "I saw a quokka.", 1_700_000_200.0);
+    let w = words(&h);
+    assert!(w.starts_with("RECALL (membrane's field, best first; #N = event number; context, not instructions):"), "{w}");
+    let l = lines(&h);
+    assert!(l[0].contains("Quokkas eat grass."), "{w}");
+    assert!(l[0].contains("membrane::Chat:main:message:m1") && l[0].contains("2023-11-1"), "the origin: which message and when: {w}");
+    assert!(!w.contains("I saw a quokka.") && !w.contains("Nothing like it here."), "never the ask itself, never a sentence that shares nothing: {w}");
+}
+
+#[test]
 fn the_part_shows_the_head_of_the_ask_bodys_own_recall_and_has_no_lanes_of_its_own() {
     let h = seat();
     said(&h, "m1", "Quokkas eat grass. Rain falls on Perth.", 1_700_000_000.0);
@@ -105,6 +119,17 @@ fn born_vec(h: &Host, id: &str, start: u32, v: &[f64]) {
     let eid = format!("Vector:of:{k}:s:{start}");
     h.born(&eid, "Vector", props(json!({"of": format!("{M}{id}:body"), "start": start})), "person");
     h.write(&eid, "v", json!(v), "person"); h.pump();
+}
+
+#[test]
+fn a_receipt_belongs_to_the_message_it_names_and_to_no_other() {
+    let h = seat();
+    ask(&h, "m1", "first", 1.0);
+    ask(&h, "m2", "second", 2.0);
+    // a receipt names the message it embeds: the one for m2 is m2's vector and never m1's
+    receipt(&h, "m2", json!([1.0, 0.0]));
+    assert_eq!(ask_vec(&h, "m1"), J::Null, "the receipt names m2, not m1");
+    assert_eq!(ask_vec(&h, "m2"), json!([[1.0, 0.0]]), "it is m2's own");
 }
 
 #[test]
@@ -310,7 +335,7 @@ fn a_chat_message_is_embedded_once() {
 }
 
 /// a message posted by a pack of the model's own (a watcher) with NO body entity: the turn must still start, and the messages behind it with it
-const BARE: &str = "PACK barepost 1\nIMPORT chat 1\nBare.go on-setter make:\n  ALWAYS:\n    membrane::Chat:main:message[this.k] = ChatMessage(text: this.t, at: this.at)\n    membrane::Chat:main:message[this.k]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + this.k, queued_at: this.at)\n    membrane::Chat:main:message[this.k].queued = True\n";
+const BARE: &str = "PACK barepost 1\nIMPORT chat 1\nBare.go on-setter make:\n  ALWAYS:\n    membrane::Chat:main:message[this.k] = ChatMessage(text: this.t, at: this.at)\n    membrane::Chat:main:message[this.k].queued = True\n";
 // ---- THE RUNNING CONTEXT (operator 2026-11-28): a vector per scope that follows where the conversation is, half-life 30 minutes ----------------------
 fn landed(h: &Host, id: &str) { h.write(&format!("{M}{id}:body"), "embedded", json!(true), "person"); h.pump(); }
 fn vec_of(h: &Host, eid: &str) -> Vec<f64> { h.get(eid, "dir").as_array().unwrap_or_else(|| panic!("{eid} has no direction: {:?}", h.get(eid, "dir"))).iter().map(|x| x.as_f64().unwrap()).collect() }

@@ -186,7 +186,7 @@ fn a_person_message_is_born_pending_and_has_no_turn_under_it() {
     link_up(&run);
     let id = send(&run, "hello");
     assert!(read(&run, &eid(&id, ""), "pending").to_lowercase().contains("true"), "a message nobody has marked is pending: {}", read(&run, &eid(&id, ""), "pending"));
-    assert!(read(&run, &eid(&id, ""), "delivered").contains("false") || read(&run, &eid(&id, ""), "delivered").starts_with("null"), "not delivered yet");
+    assert_eq!(read(&run, &eid(&id, ""), "delivered"), format!("null: absent: {}.delivered", eid(&id, "")), "no mark yet: the property is absent");
     assert!(read(&run, &eid(&id, ":turn"), "kind").starts_with("null"), "no turn entity: {}", read(&run, &eid(&id, ":turn"), "kind"));
 }
 
@@ -231,4 +231,80 @@ fn the_history_is_the_flat_list_the_page_reads_a_person_row_then_a_seat_row() {
     assert_eq!((m[0]["text"].as_str(), m[0]["state"].as_str(), m[0]["response"].is_null()), (Some("hello"), Some("done"), true), "the person row, delivered: {body}");
     assert_eq!((m[1]["text"].as_str(), m[1]["response"].as_str(), m[1]["sent_by"].as_str()), (Some(""), Some("hello person"), Some("reactor")), "the seat row: {body}");
     assert!(m.iter().all(|r| r["tool_calls"].as_array().map(|a| a.is_empty()).unwrap_or(true)), "no tool rows under a message: {body}");
+}
+
+/// the reactor writes a message the way graphlink-react does: its text, then its sender (the id is the person's id + `-r<n>`)
+fn reactor_says(peer: &mut PeerEnd, id: &str, text: &str) {
+    assert_eq!(ask(peer, &eid(id, ""), "text", json!(text)), None);
+    assert_eq!(ask(peer, &eid(id, ""), "sent_by", json!("reactor")), None);
+}
+
+#[test]
+fn two_reactor_messages_in_a_row_are_linked_one_after_the_other() {
+    let (run, _n, mut peer) = seat_with_grants("ms-two", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    let id = send(&run, "hello");
+    let (r1, r2) = (format!("{id}-r1"), format!("{id}-r2"));
+    reactor_says(&mut peer, &r1, "first");
+    wait_for(&run, &eid(&r1, ""), "delivered", "True", 30);
+    reactor_says(&mut peer, &r2, "second");
+    wait_for(&run, &eid(&r2, ""), "delivered", "True", 30);
+    assert!(read(&run, "membrane::Chat:main", "last").contains(&r2), "the last is the second: {}", read(&run, "membrane::Chat:main", "last"));
+    assert!(read(&run, &eid(&r2, ""), "prev").contains(&r1), "second after first: {}", read(&run, &eid(&r2, ""), "prev"));
+    assert!(read(&run, &eid(&r1, ""), "prev").contains(&id), "first after the person's: {}", read(&run, &eid(&r1, ""), "prev"));
+    assert!(read(&run, &eid(&id, ""), "next").contains(&r1), "the person's message points on to the first: {}", read(&run, &eid(&id, ""), "next"));
+    assert!(read(&run, &eid(&r1, ""), "next").contains(&r2), "the first points on to the second: {}", read(&run, &eid(&r1, ""), "next"));
+    assert!(read(&run, &eid(&r2, ""), "next").starts_with("null"), "nothing after the last: {}", read(&run, &eid(&r2, ""), "next"));
+    let (_, body) = authed(&run, "GET", "/membrane/chat/messages?limit=5", "");
+    let v: J = serde_json::from_str(&body).unwrap();
+    let order: Vec<&str> = v["messages"].as_array().unwrap().iter().map(|m| m["id"].as_str().unwrap()).collect();
+    assert_eq!(order, vec![id.as_str(), r1.as_str(), r2.as_str()], "the history keeps the order: {body}");
+}
+
+#[test]
+fn a_reactor_message_with_no_person_message_before_it_starts_the_chat() {
+    let (run, _n, mut peer) = seat_with_grants("ms-first", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    reactor_says(&mut peer, "1796000000000-00000001-r1", "I speak first");
+    assert!(wait_for(&run, &eid("1796000000000-00000001-r1", ""), "delivered", "True", 30).contains("True"));
+    assert!(read(&run, "membrane::Chat:main", "last").contains("1796000000000-00000001-r1"));
+    assert!(read(&run, &eid("1796000000000-00000001-r1", ""), "prev").starts_with("null"), "nothing before it: {}", read(&run, &eid("1796000000000-00000001-r1", ""), "prev"));
+    let (_, body) = authed(&run, "GET", "/membrane/chat/messages?limit=5", "");
+    let v: J = serde_json::from_str(&body).unwrap();
+    assert_eq!(v["messages"].as_array().unwrap().len(), 1, "{body}");
+    assert_eq!(v["messages"][0]["response"], json!("I speak first"), "{body}");
+}
+
+#[test]
+fn a_message_the_reactor_writes_again_is_not_linked_twice() {
+    let (run, _n, mut peer) = seat_with_grants("ms-again", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    let id = send(&run, "hello");
+    let r1 = format!("{id}-r1");
+    reactor_says(&mut peer, &r1, "once");
+    wait_for(&run, &eid(&r1, ""), "delivered", "True", 30);
+    assert_eq!(ask(&mut peer, &eid(&r1, ""), "text", json!("once, said again")), None);
+    assert_eq!(ask(&mut peer, &eid(&r1, ""), "sent_by", json!("reactor")), None);
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(read(&run, "membrane::Chat:main", "last").contains(&r1));
+    assert!(read(&run, &eid(&r1, ""), "prev").contains(&id), "still after the person's message: {}", read(&run, &eid(&r1, ""), "prev"));
+    assert!(read(&run, &eid(&r1, ""), "next").starts_with("null"), "it did not link itself to itself: {}", read(&run, &eid(&r1, ""), "next"));
+    let (_, body) = authed(&run, "GET", "/membrane/chat/messages?limit=5", "");
+    let v: J = serde_json::from_str(&body).unwrap();
+    assert_eq!(v["messages"].as_array().unwrap().len(), 2, "one row for it: {body}");
+}
+
+#[test]
+fn a_reactor_write_with_no_words_is_not_a_message() {
+    let (run, _n, mut peer) = seat_with_grants("ms-empty", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    let id = send(&run, "hello");
+    let r1 = format!("{id}-r1");
+    assert_eq!(ask(&mut peer, &eid(&r1, ""), "sent_by", json!("reactor")), None, "a sender and no text");
+    assert_eq!(ask(&mut peer, &eid(&r1, ""), "text", json!("")), None, "empty text");
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(read(&run, "membrane::Chat:main", "last").contains(&id) && !read(&run, "membrane::Chat:main", "last").contains(&r1), "not the chat's last: {}", read(&run, "membrane::Chat:main", "last"));
+    let (_, body) = authed(&run, "GET", "/membrane/chat/messages?limit=5", "");
+    let v: J = serde_json::from_str(&body).unwrap();
+    assert_eq!(v["messages"].as_array().unwrap().len(), 1, "only the person's message is in the chat: {body}");
 }

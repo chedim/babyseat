@@ -132,9 +132,9 @@ try {
   // 5. a broken pack: its load error reaches the seat as text, and it is not in `provides`
   const c = await tab(`${seat2.url}/`);
   const ns3 = await c.until(`(window.MEMBRANE_PAGE && window.MEMBRANE_PAGE.get('Link:page') || {}).ns`, 'the page of the second seat');
-  for (let i = 0; i < 100 && c.writes().length < 2; i++) await sleep(100);
-  await sleep(500);
-  const rep3 = await call(seat2, 'run_cliff', { code: "${'" + `Page:${ns3}` + "'}['report']" });
+  // the page writes its report when its packs have loaded: ask until it is there (bounded), not after a fixed nap
+  let rep3 = '';
+  for (let i = 0; i < 100 && !rep3.includes('broken_view'); i++) { rep3 = String(await call(seat2, 'run_cliff', { code: "${'" + `Page:${ns3}` + "'}['report']" })); if (!rep3.includes('broken_view')) await sleep(200); }
   assert.ok(rep3.includes('broken_view'), `the load error names the pack: ${rep3.slice(0, 400)}`);
   const lerr = c.writes().find((x) => x.prop === 'report').value.load_errors;
   assert.deepEqual(Object.keys(lerr), ['broken_view']); assert.ok(String(lerr.broken_view).length > 0, 'with the loader\'s own message');

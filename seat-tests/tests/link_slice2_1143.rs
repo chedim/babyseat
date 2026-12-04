@@ -348,6 +348,42 @@ fn the_chat_doorbell_rings_when_a_message_is_posted_and_is_not_under_chat() {
     assert_ne!(v[0]["value"], before);
 }
 
+/// one change of the doorbell after `act`: the page's next frame carries exactly one value for it, and it is a new one
+fn one_ring_after(tag: &str, act: impl Fn(u16, &str)) {
+    let run = start(&tmp(tag), &[]);
+    let ns = snap(run.port)["page"].as_str().unwrap().to_string();
+    let (_, r) = frame(run.port, &ns, 1, 0, &[("membrane::Doorbell:chat", "at")], &[], false);
+    let before = vals(&r)[0]["value"].clone();
+    let (s, b) = http(run.port, "POST", "/membrane/chat/message", &json!({"text": "hello"}).to_string());
+    assert_eq!(s, 202, "{b}");
+    let id = serde_json::from_str::<J>(&b).unwrap()["id"].as_str().unwrap().to_string();
+    let (_, r) = frame(run.port, &ns, 2, 1, &[], &[], false);   // the posted message rang once: take it
+    let posted = vals(&r);
+    assert_eq!(posted.len(), 1, "{r}");
+    assert_ne!(posted[0]["value"], before);
+    act(run.port, &id);
+    let (_, r) = frame(run.port, &ns, 3, 2, &[], &[], false);
+    let v = vals(&r);
+    assert_eq!(v.len(), 1, "the reactor's side of the chat is one change of the doorbell: {r}");
+    assert_ne!(v[0]["value"], posted[0]["value"], "a new time: {r}");
+}
+
+#[test]
+fn the_chat_doorbell_rings_when_the_reactor_marks_a_message_delivered() {
+    one_ring_after("bell-mark", |port, id| { call(port, "entity_write", json!({"spec": format!("membrane::Chat:main:message:{id}"), "prop": "delivered", "value": true})); });
+}
+
+#[test]
+fn the_chat_doorbell_rings_when_a_message_the_reactor_wrote_is_adopted() {
+    one_ring_after("bell-adopt", |port, id| {
+        let e = format!("membrane::Chat:main:message:{id}-r1");
+        call(port, "entity_write", json!({"spec": e, "prop": "text", "value": "an answer"}));
+        call(port, "entity_write", json!({"spec": e, "prop": "sent_by", "value": "reactor"}));
+        let (_, body) = http(port, "GET", "/membrane/chat/messages?limit=5", "");
+        assert!(body.contains("an answer"), "the message was adopted: {body}");
+    });
+}
+
 #[test]
 fn a_page_the_seat_does_not_know_with_a_late_counter_is_told_to_resubscribe() {
     let run = start(&tmp("reset"), &[]);

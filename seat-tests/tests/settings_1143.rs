@@ -145,6 +145,8 @@ fn every_row_has_its_descriptor_as_data_in_the_designed_group_and_order() {
     let (_, all) = rpc(run.port, None, "entity_query", json!({"q": "kind:Setting", "k": 100}));
     assert_eq!(all.lines().filter(|l| l.starts_with("Setting:")).count(), ROWS.len(), "exactly the designed rows: {all}");
     for gone in ["cortex", "workers", "loops_auth", "think", "self_cpu_share", "code_runs_keep", "page_size", "poll_size", "stick_px", "tool_chars"] { assert!(!all.contains(&format!(".{gone} ")) && !all.contains(&format!("Setting:{gone} ")), "no row for {gone}: {all}"); }
+    // the rows of what left with the house component and the history import
+    for gone in ["home.allow", "import.history"] { assert!(!all.contains(&format!("Setting:{gone} ")), "no row for {gone}: {all}"); assert_eq!(get(run.port, &format!("Setting:{gone}"), "key"), J::Null, "{gone} is not an entity"); }
 }
 
 #[test]

@@ -42,7 +42,7 @@ ChatLine.kind getter: 'line'
 Chat.pending getter: this.delivered != True
 -- A MESSAGE THE REACTOR WRITES (`sent_by` = 'reactor', its own id and text) is another message of the flat chat: babyseat puts it last in the chat's two-way list, gives it its time row and a time, and marks it delivered.
 -- (an entity the reactor writes is born under the key's class, `Chat`: the setter below makes it the ChatMessage it is.)
-Chat.adopt getter: this.sent_by == 'reactor' and this.text != None and this.adopted != True and startswith(this.eid, 'membrane::Chat:main:message:')
+Chat.adopt getter: this.sent_by == 'reactor' and this.text != None and this.text != '' and this.adopted != True and startswith(this.eid, 'membrane::Chat:main:message:')
 Chat.adopt on-setter chat-adopt:
   WHEN this.adopt:
     id = after(this.eid, ':message:')
@@ -52,6 +52,7 @@ Chat.adopt on-setter chat-adopt:
     membrane::Chat:main.last = this.eid
     membrane::Chat:main:message[id] = ChatMessage(text: this.text, sent_by: 'reactor', at: clock, delivered: True, adopted: True)
     membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
+    ('Doorbell:chat').at = clock
 -- WHAT THE PAGE AND THE ROUTES SEE OF A MESSAGE (the chat is flat): a person's message is the person's row, pending (`queued`) until it is delivered; any other message (the reactor's, the seat's, an agent's, a goal's) is a row of the seat whose words are its `text`.
 -- The row keeps the shape the page has always read (`text` for the person's bubble, `response` for the seat's), so the page looks the same.
 Chat.person getter: this.sent_by == None or this.sent_by == ''

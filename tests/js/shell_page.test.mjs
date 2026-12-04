@@ -146,7 +146,8 @@ try {
   await sleep(300);
   assert.equal(b.posts.length, 1, 'ONE POST');
   assert.deepEqual(JSON.parse(b.posts[0]), { text: 'hello e2e' }, 'a send names no session');
-  await b.until(`${textOf('[data-key$=":who"]')} === 'queued' || /a turn is running/.test(${status})`, 'the message waits for the reactor');
+  await b.until(`${textOf('[data-key$=":who"]')} === 'queued'`, 'the message is marked as waiting for the reactor');
+  await b.until(`/^connected · waiting for an answer$/.test(${status})`, 'the status line says a message waits for its answer');
   seat.go('hello e2e');
   await b.until(`${answers}.join('|') === 'Final answer to: hello e2e'`, 'the reply message is shown');
   await b.until(`/^connected · idle$/.test(${status})`, 'idle again');
