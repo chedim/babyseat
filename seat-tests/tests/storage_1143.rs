@@ -433,7 +433,7 @@ fn a_class_a_pack_lists_with_instances_is_loaded_whole_or_is_virtual() {
         if p.extension().map_or(false, |e| e == "c1f") { let n = p.file_stem().unwrap().to_string_lossy().to_string(); if !all.iter().any(|(m, _)| *m == n) { all.push((n, std::fs::read_to_string(&p).unwrap())); } }
     }
     let mut declared = std::collections::BTreeSet::new();
-    for (_, t) in &all { let p = parse_full(t).unwrap(); for c in p.virtuals.iter().chain(p.residents.iter()) { declared.insert(c.clone()); } }
+    for (_, t) in &all { let p = parse_full(t).unwrap(); for c in p.virtuals.iter().chain(p.residents.iter()).chain(p.mapped.iter().map(|(c, _)| c)) { declared.insert(c.clone()); } }
     // a KIND of a lazy class (`ChatMessage`, in the `parents` of an eid-class `Chat` entity) lists only the loaded ones as well: it is not declared, so a pack that lists it is flagged
     assert!(!declared.contains("Chat") && !declared.contains("ChatMessage"), "the chat's classes are lazy: {declared:?}");
     let mut bad = vec![];
@@ -446,5 +446,5 @@ fn a_class_a_pack_lists_with_instances_is_loaded_whole_or_is_virtual() {
         }
     }
     bad.sort(); bad.dedup();
-    assert!(bad.is_empty(), "a class listed with instances must be declared RESIDENT or VIRTUAL by its owner pack:\n{}", bad.join("\n"));
+    assert!(bad.is_empty(), "a class listed with instances must be declared RESIDENT, VIRTUAL or MAPPED by its owner pack:\n{}", bad.join("\n"));
 }

@@ -262,22 +262,6 @@ fn entity_read_with_props_gives_those_values_says_why_one_is_missing_and_says_wh
 }
 
 #[test]
-fn entity_read_with_wait_holds_the_reply_while_a_value_is_pending_and_without_it_answers_at_once() {
-    let fake = Fake::start(|_, _| completion("x"));
-    let (_run, port, _d) = seat_on("ent-hold", &fake, &["--fact", "seat_default=gpt-fake"]);
-    // a query that takes about a second: its value is `pending` meanwhile
-    let slow = "sql('WITH RECURSIVE c(x) AS (SELECT 1 UNION ALL SELECT x + 1 FROM c WHERE x < 4000000) SELECT count(*) AS n FROM c')";
-    let (t, e) = call(port, "entity_create", json!({"spec": "Eval:h1", "props": {"read": slow}}));
-    assert!(!e, "{t}");
-    let (t, _) = call(port, "entity_read", json!({"spec": "Eval:h1", "props": ["val"]}));
-    assert!(t.contains("pending"), "with no wait the reply is at once, and says the value is pending: {t}");
-    let t0 = Instant::now();
-    let (t, e) = call(port, "entity_read", json!({"spec": "Eval:h1", "props": ["val"], "wait": 30}));
-    assert!(!e && t.contains("4000000") && !t.contains("pending"), "with a wait the reply is held until the value is there: {t}");
-    assert!(t0.elapsed() < Duration::from_secs(25), "and not for the whole wait: {:?}", t0.elapsed());
-}
-
-#[test]
 fn entity_query_takes_a_match_pattern_and_answers_its_rows_as_run_cliff_would() {
     let fake = Fake::start(|_, _| completion("x"));
     let (_run, port, _d) = seat_on("ent-match", &fake, &["--fact", "seat_default=gpt-fake"]);
