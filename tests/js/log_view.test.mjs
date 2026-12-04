@@ -1,6 +1,6 @@
-// The seat's Log tab (membrane/apps/barest.c1f/log_view.c1f) in the page's field engine: a tab with the boundary log and the raw chat with the model, and nothing in it names a peer.
+// The seat's Log tab (membrane/apps/barest.c1f/log_view.c1f) in the page's field engine: a tab with the boundary log, and nothing in it names a peer.
 // The page's other packs are stubs (`dom`, `fetch`, `shell_view`): what is under test is this pack's own writes and its reads. The tab ASKS with the door (`POST /mcp`, `entity_write` of `<ns>::LogAsk:main`) and
-// READS BY THE LINK: `membrane::LogView:<ns>` (head, rows) and `membrane::ModelChat:main` (text) are values the link feeds (`feed_val`, as `fieldvm.js Link` does), so no read is a request (#1143, operator 2026-11-24).
+// READS BY THE LINK: `membrane::LogView:<ns>` (head, rows) is a value the link feeds (`feed_val`, as `fieldvm.js Link` does), so no read is a request (#1143, operator 2026-11-24).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
@@ -43,14 +43,11 @@ w('Nav:log', 'active', true);
 const root = get('DomNode:log:root');
 assert.equal(root.parent, 'DomNode:shell:slot:log'); assert.equal(root.class, 'panelrows');
 assert.equal(get('DomNode:log:text').tag, 'pre');
-assert.equal(get('DomNode:log:chat').tag, 'pre'); assert.equal(get('DomNode:log:chat').parent, 'DomNode:log:root', 'the raw chat is a section of the tab');
-assert.match(get('DomNode:log:chathead').text, /Chat with the model/);
 assert.equal(get('Nav:log').filled, true);
 
 // with the link DOWN nothing is asked and nothing is read: the tab waits for the link
 w('Shell:main', 'tick', 50, 50);
 assert.ok(!post('Fetch:log:n'), 'no ask while the link is down');
-assert.match(get('DomNode:log:chat').text, /nothing yet/);
 
 // the link comes up: the tick asks the seat for the log in the page's own namespace, with the door (a write), and reads nothing by a request
 w('Link:page', 'up', true);
@@ -59,14 +56,7 @@ const ask = post('Fetch:log:n');
 assert.ok(ask && ask.params.name === 'entity_write' && ask.params.arguments.spec === `LogAsk:${NS}` && ask.params.arguments.prop === 'n', 'the log is asked in the page\'s own namespace, by a write');
 assert.equal(get('Fetch:log:n').request.url, '/mcp');
 assert.ok(!post('Fetch:log:read'), 'no read is a request any more');
-assert.ok(!post('Fetch:logchat:read'), 'nor the raw chat');
 
-// the raw chat is the value the link brings: a text the seat has not made yet says so; the next text replaces it
-assert.match(get('DomNode:log:chat').text, /nothing yet/);
-feed('membrane::ModelChat:main', 'text', '── main:message:1 round 1 ──\n[user]\nhello', 100.5);
-assert.equal(get('DomNode:log:chat').text, '── main:message:1 round 1 ──\n[user]\nhello');
-feed('membrane::ModelChat:main', 'text', '── main:message:1 round 1 ──\n[user]\nhello\n[assistant]\nhi', 100.6);
-assert.match(get('DomNode:log:chat').text, /\[assistant\]\nhi$/);
 
 // the receipt of the ask, then the head arrives as the view's value: the tab shows the last 200 lines, so the next ask is from the line after head - 199 (here the log is short: from 0)
 w('Fetch:log:n', 'request_result', receipt(), 100.001);

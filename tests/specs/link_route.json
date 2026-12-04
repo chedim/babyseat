@@ -22,8 +22,7 @@
    { "eid": "Request:2", "prop": "o_link", "equals": false },
    { "eid": "LinkAllow:setting", "prop": "prefixes", "equals": ["Setting:"] },
    { "eid": "LinkAllow:doorbell", "prop": "prefixes", "equals": ["Doorbell:"] },
-   { "eid": "LinkAllow:logview", "prop": "prefixes", "equals": ["LogView:"] },
-   { "eid": "LinkAllow:modelchat", "prop": "prefixes", "equals": ["ModelChat:"] }
+   { "eid": "LinkAllow:logview", "prop": "prefixes", "equals": ["LogView:"] }
   ]
  }
 ]

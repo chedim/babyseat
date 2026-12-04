@@ -5,7 +5,7 @@ IMPORT shell_view 1
 IMPORT markdown 1
 -- THE BARE CHAT AS A VIEW PACK (#1143, the first vertical slice of the UI rebuild: docs/ui-rebuild-plan.md section (c)).
 -- It runs in the PAGE's field engine (it imports `dom`; the seat sends it with `GET /ui/fieldvm`, door_fieldvm.c1f, and does not run it) and draws the
--- chat: the turns (who, the message, the answer in markdown or its pending line, the tools folded under it), a textarea with Send and Stop, "Load older turns".
+-- chat: the turns (who, the message, the answer in markdown or its pending line, the tools folded under it), a textarea with Send, "Load older turns".
 -- The page's boot (ui/boot.js) births ONE entity, `View:chat` {open: true}; nothing here runs before that.
 --   View:chat       the view: the settings (the legacy constants, below), the polls, the cursor of the older turns
 --   Composer:chat   {draft, sending, error}: the text in the box, one POST at a time (the double-submit guard), the note of a failed send
@@ -96,14 +96,6 @@ View.open on-setter chat-draw:
     ('DomNode:chat:send').tag = 'button'
     ('DomNode:chat:send').type = 'submit'
     ('DomNode:chat:send').text = 'Send'
-    ('DomNode:chat:stop').parent = 'DomNode:chat:form'
-    ('DomNode:chat:stop').tag = 'button'
-    ('DomNode:chat:stop').type = 'button'
-    ('DomNode:chat:stop').class = 'stop'
-    ('DomNode:chat:stop').text = 'Stop'
-    ('DomNode:chat:stop').title = 'Stop the running turn: the answer so far is kept'
-    ('DomNode:chat:stop').aria-label = 'Stop the answer'
-    ('DomNode:chat:stop').hidden = True
     ('Composer:chat').draft = ''
     this.page_size = ([b.chat_page_size for b in instances('Boot') if b.chat_page_size != None] or [20])[0]
     this.poll_size = ([b.chat_poll_size for b in instances('Boot') if b.chat_poll_size != None] or [10])[0]
@@ -148,9 +140,7 @@ ChatRow.tool_rows getter:
 -- what the answer bubble holds: the answer is MARKDOWN (markdown.c1f draws it into `ans:md`); the pending line is plain text (`ans:ph`) and is there only while there is no answer
 ChatRow.ans_src getter: str(${this.raw}['kept']) if this.cut != None else str(${this.raw}['response'] or '')
 ChatRow.ph getter: '' if this.ans_src != '' else this.ans_text
--- a turn the person stopped (the seat ends it with this line, packs/chat_turn.c1f) is a neutral note, not an error
-ChatRow.stopped getter: tail(this.ans_src, 23) == '(stopped from the page)'
-ChatRow.ans_class getter: ('bubble seat stopped' if this.stopped else ('bubble note' if this.state == 'error' else 'bubble seat')) if ${this.raw}['response'] else 'bubble seat pending'
+ChatRow.ans_class getter: ('bubble note' if this.state == 'error' else 'bubble seat') if ${this.raw}['response'] else 'bubble seat pending'
 ChatRow.view getter: {'id': this.rid, 'text': str(${this.raw}['text'] or ''), 'state': this.state, 'who': this.who, 'ans_text': this.ans_text, 'ans_src': this.ans_src, 'ph': this.ph, 'ans_class': this.ans_class, 'ans_hidden': this.ans_text == '', 'by': ('sent by the seat' if ${this.raw}['sent_by'] == 'seat' else (('agent: ' + str(${this.raw}['agent'])) if ${this.raw}['sent_by'] == 'agent' else '')), 'mine': str(${this.raw}['text'] or '') != '', 'agent': ${this.raw}['sent_by'] == 'agent', 'fold_sum': (('agent: ' + str(${this.raw}['agent'])) + ' — ' + ((this.note or this.state) if this.state in ['running', 'queued'] else str(this.who))) if ${this.raw}['sent_by'] == 'agent' else '', 'cut': ('interrupted: ' + str(this.cut)) if this.cut != None else '', 'tools_n': len(this.tool_list), 'tools': this.tool_rows, 'running': this.state == 'running', 'live': str(${this.raw}['live'] or '')} if this.raw != None else None
 
 ChatRow.view on-setter chat-draw-row:
@@ -320,22 +310,6 @@ Composer.error on-setter chat-note:
     ('DomNode:chat:note').hidden = not this.error
     ('DomNode:chat:note:bubble').text = this.error or ''
 
--- ---- STOP: while a turn runs the composer shows Stop (it goes when none runs); a click asks the seat to end the running turn of each running message
--- (`POST /membrane/chat/message/<id>/abort`, packs/chat.c1f): the turn ends on the seat as an error that keeps the answer so far and says it was stopped, and the next read of the turns shows it. A
--- stop the seat did not take is said as text in the note line; one click is one stop until the seat has answered it (`stopping`).
-ChatRow.state on-setter chat-stop-show:
-  ALWAYS:
-    ('DomNode:chat:stop').hidden = len([r for r in instances('ChatRow') if r.state == 'running']) == 0
-DomNode.clicked on-setter chat-stop-click:
-  WHEN this.eid == 'DomNode:chat:stop' and not ${'View:chat'}['stopping']:
-    ('View:chat').stopping = True
-    FOR rid IN [r.rid for r in instances('ChatRow') if r.state == 'running']:
-      ('Fetch:stop:' + rid).request = {'timeout_s': ${'View:chat'}['timeout_s'], 'id': 'stop-' + rid, 'url': '/membrane/chat/message/' + rid + '/abort', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': '{}'}
-View.stopping on-setter chat-stop-label:
-  ALWAYS:
-    ('DomNode:chat:stop').disabled = this.stopping == True
-    ('DomNode:chat:stop').text = 'Stopping…' if this.stopping == True else 'Stop'
-
 -- ---- the receipts: what a call answered, read once, as the legacy chat read it ----
 -- ok = the call went and the seat said 2xx; `why` is what the note says (the seat's own `error`, else the status, else the network's reason)
 Fetch.cv getter:
@@ -345,14 +319,6 @@ Fetch.cv getter:
   hs = ${rq}['http_status']
   good = ${rq}['status'] == 'ok' and hs != None and hs >= 200 and hs < 300
   {'rid': ${rq}['id'], 'ok': good, 'id': str(${jb}['id'] or ''), 'why': (str(${jb}['error']) if ${jb}['error'] else 'the seat answered ' + str(hs)) if ${rq}['status'] == 'ok' else str(${rq}['head'] or 'the request failed'), 'messages': ${jb}['messages'], 'more': ${jb}['more'] == True, 'next': ${jb}['next'], 'import': ${jb}['import']} if rq != None else None
-
--- a stop the seat did not take is said in text (the turn goes on: the button stays while it runs); either way the stop is over and the turns are read again at once
-Fetch.cv on-setter chat-stop-done:
-  WHEN startswith(this.eid, 'Fetch:stop:') and this.cv != None:
-    ('View:chat').stopping = False
-    ('View:chat').last_poll = 0
-    ('Composer:chat').error = '' if ${this.cv}['ok'] else 'Stop did not reach the seat: ' + str(${this.cv}['why']) + '. The turn is still running; try again.'
-    ('DomNode:chat:input').focused = True
 
 -- a read of the turns that fails (or times out) is said in text, and the line goes with the next good answer
 Fetch.cv on-setter chat-history-note:

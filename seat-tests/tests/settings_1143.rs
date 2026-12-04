@@ -106,13 +106,13 @@ fn person_token(dir: &Dir, sub: &str) -> String {
 }
 
 /// (id, kind, live): the rows of the design after the operator's answers
-const ROWS: [(&str, &str, &str); 33] = [
+const ROWS: [(&str, &str, &str); 32] = [
     ("model.chat", "model", "live"), ("model.default", "readonly", "restart"), ("model.list", "readonly", "restart"), ("model.cloud", "readonly", "restart"),
     ("model.signin", "readonly", "restart"), ("model.cli", "readonly", "restart"),
     ("chat.name", "text", "live"), ("chat.max_steps", "number", "live"), ("chat.timeout", "number", "live"),
     ("map.hidden", "list", "live"), ("map.hidden_prefix", "list", "live"), ("map.window", "number", "live"), ("map.poll_ms", "number", "live"),
     ("map.fade_s", "readonly", "restart"),
-    ("import.sources", "readonly", "restart"), ("import.history", "readonly", "restart"), ("import.embeddings", "readonly", "restart"),
+    ("import.sources", "readonly", "restart"), ("import.embeddings", "readonly", "restart"),
     ("access.token_life", "readonly", "restart"), ("access.token_file", "readonly", "restart"), ("access.mode", "readonly", "restart"),
     ("access.port", "readonly", "restart"),
     ("limits.command_timeout_s", "readonly", "restart"), ("limits.effect_workers", "readonly", "restart"), ("limits.warm_rows", "readonly", "restart"),

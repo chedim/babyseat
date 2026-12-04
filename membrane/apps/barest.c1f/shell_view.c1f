@@ -185,10 +185,9 @@ Fetch.sv on-setter shell-status-done:
     ('Shell:main').polling = False
     ('Shell:main').last_poll = clock
     ('Shell:main').conn = 'connected' if ${this.sv}['ok'] else 'the seat is not answering: ' + str(${this.sv}['why'])
-    ('Shell:main').busy_status = False
 -- a message the chat view still waits for counts (a pending person row): the chat view's rows say it
-Shell.working getter: this.busy_status == True or len([r for r in instances('ChatRow') if r.done == False]) > 0
-Shell.line getter: str(this.conn or 'connecting') + (' · a turn is running' if this.working else ' · idle')
+Shell.working getter: len([r for r in instances('ChatRow') if r.done == False]) > 0
+Shell.line getter: str(this.conn or 'connecting') + (' · waiting for an answer' if this.working else ' · idle')
 Shell.line on-setter shell-line:
   WHEN this.open:
     ('DomNode:shell:status').text = this.line

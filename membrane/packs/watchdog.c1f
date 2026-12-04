@@ -13,7 +13,7 @@ RESIDENT Watchdog
 --                                      `Watchdog:main.checkpoint = <any new number>`. The last three are kept.
 --   Alert:<slug> {text, ack}        a sticky warning, raised at a checkpoint when a pin has lost its text without being marked done, or when the notes shrank to under half.
 --                                      It stays in the banner section until `Alert:<slug>.ack = true`. To restore lost notes write `Snap:s<n>.words` back to `Banner:work.words`.
---   Watchdog:main.banner            the section for the banner: the alerts, the open pins and the previous exchange (what the user said, what the seat answered), so a turn
+--   Watchdog:main.banner            the section for the banner: the alerts, the open pins and the last message of the chat, so a turn
 --                                      starts knowing what `it` meant. `Watchdog:main.chat` names the chat (default main).
 
 Pin.live getter: this.done != True
@@ -24,14 +24,11 @@ Watchdog.pin_line getter:
 Watchdog.alert_line getter:
   al = [a.text for a in instances('Alert') if a.ack != True and (a.text or '') != '']
   'CONTINUITY ALERT (Alert:x.ack = true when handled): ' + join(al, ' | ') if len(al) > 0 else ''
--- the previous turn is the one the chat names (`last_turn`, written by chat_turn.c1f when a turn ends); its message and its response are read by reference
-Watchdog.last_turn getter: ${'membrane::Chat:' + str(this.chat or 'main')}['last_turn']
+-- the last message of the chat is the one `Chat:<chat>.last` names (the flat chat, packs/chat.c1f); it is read by reference
+Watchdog.last_msg getter: ${'membrane::Chat:' + str(this.chat or 'main')}['last']
 Watchdog.last_exchange getter:
-  t = this.last_turn
-  m = replace(t, ':turn', '')
-  u = ${m}['text']
-  a = ${t + ':response'}['text']
-  'LAST EXCHANGE: user said "' + head(u or '?', 300) + '" / I answered "' + head(a or '(no answer: that turn ended without one)', 300) + '"' if t != None else ''
+  m = this.last_msg
+  'LAST MESSAGE (' + str(${m}['sent_by'] or 'person') + '): "' + head(str(${m}['text'] or '?'), 300) + '"' if m != None else ''
 Watchdog.banner getter: join([l for l in [this.alert_line, this.pin_line, this.last_exchange] if (l or '') != ''], '\n')
 
 -- the checkpoint: compare with the last one, raise what was lost, then take the new one

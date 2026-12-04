@@ -18,13 +18,10 @@ Boot.started on-setter link-allow-seed:
 Boot.started on-setter link-allow-log:
   WHEN ${'LinkAllow:log'}['prefixes'] == None:
     ('LinkAllow:log').prefixes = ['Peers:']
--- the Log tab reads the seat's boundary-log view and the raw model chat by the link (apps/barest.c1f/log_view.c1f; operator 2026-11-24): the view of the page's own namespace appears when the page asks for it
+-- the Log tab reads the seat's boundary-log view by the link (apps/barest.c1f/log_view.c1f; operator 2026-11-24): the view of the page's own namespace appears when the page asks for it
 Boot.started on-setter link-allow-logview:
   WHEN ${'LinkAllow:logview'}['prefixes'] == None:
     ('LinkAllow:logview').prefixes = ['LogView:']
-Boot.started on-setter link-allow-modelchat:
-  WHEN ${'LinkAllow:modelchat'}['prefixes'] == None:
-    ('LinkAllow:modelchat').prefixes = ['ModelChat:']
 -- the packs placed on a page (`Placed:<ns>`: packs/placement.c1f): the page follows them by its link; a store seeded before this had no such row
 Boot.started on-setter link-allow-placed:
   WHEN ${'LinkAllow:placed'}['prefixes'] == None:

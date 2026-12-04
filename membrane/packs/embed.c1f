@@ -14,14 +14,13 @@ RESIDENT Embed
 -- THE BACKLOG: the bodies of the chat that no ask ever named (the imported history, the messages from before this pack) are found in the store, OLDEST first (by the message id), 64 texts a page
 -- (`EmbedQueue.page`: a `sql`, re-asked as the cursor `after` moves), and queued the same way once the model server answers. A text that has all its vectors is marked `embedded = true`
 -- (the page skips it), and the sentences done so far are counted in `emb_n` on the text (a text is embedded from its first sentence on; a restart goes on where it stopped).
--- THE QUEUE is the entity `Embed:queue` (EmbedQueue): `state` (idle | working | paused | stuck), `reason` (why it is stuck, as text), `line` (the sentence the Settings row `import.embeddings` shows:
+-- THE QUEUE is the entity `Embed:queue` (EmbedQueue): `state` (idle | working | stuck), `reason` (why it is stuck, as text), `line` (the sentence the Settings row `import.embeddings` shows:
 -- done and total texts), `cur` (the text in work), `inflight` (the last request sent; `landed` is the last one whose receipt was taken), `cache`, `pass_n`, `hold`. A model reads it like any entity: a stuck queue is visible, never silent.
 -- ONE REQUEST AT A TIME, one text per request, at most 64 sentences (a request is `POST <seat_backend>/api/embed {model: <embed_model>, input: [<sentences>]}`, 120 s limit): one request in flight is
--- within the existing worker limit (`effect_workers`: the Fetch effect takes a slot of its own, no second limit is made here). The BACKLOG is sent only while NO chat turn is running (a `ChatTurn` in
--- state `running`); a fresh ask (a text the chat has just written) is sent at once; a request in flight finishes, then the backlog waits for the turn to end: it pauses between requests and resumes by itself, because `go` is a getter that reads the turns.
+-- within the existing worker limit (`effect_workers`: the Fetch effect takes a slot of its own, no second limit is made here). Nothing waits for the chat: the reactor answers by writing messages, and a message's text is asked like any other.
 -- A PASS is 256 sentences: the same-pass cache (`cache`, at most 64 [text, vector eid] pairs) lets a sentence said twice make no second request; it is emptied when the pass ends, and the next pass follows at once.
 -- WHEN IT FAILS (the model server is not running, the model is not installed, a timeout, a wrong answer): `fail` says why (the reason is in `reason`, `line` and `state`), the pending sentences stay pending, and
--- the queue is held (`hold`) until the next change that is not its own: a chat event (a message, a turn starting or ending) or a new ask. Then, with no turn running, it tries again. No timer, no loop.
+-- the queue is held (`hold`) until the next change that is not its own: a chat event (a message) or a new ask. Then it tries again. No timer, no loop.
 -- THE FACTS: `seat_backend` (the model server's address, launcher.c1f) and `embed_model` (the embedding model, launcher.c1f: mxbai-embed-large unless the launch says another).
 -- THE RECEIPT of each request is the Fetch driver's receipt: an outside write, journalled, so a replay writes the same vectors without asking the model server. (`Fetch:embed` keeps the last receipt only:
 -- its body is the vectors as text, a few hundred KB, replaced by the next request's.)
@@ -50,20 +49,9 @@ Boot.started on-setter embed-seed:
   ALWAYS:
     membrane::Embed:queue = EmbedQueue(name: 'sentence vectors')
 
--- ---- the facts and the turns -------------------------------------------------------------------------------------------------------------------------
+-- ---- the facts -------------------------------------------------------------------------------------------------------------------------
 EmbedQueue.backend getter: ([b.seat_backend for b in instances('Boot') if b.seat_backend != None] or [None])[0]
 EmbedQueue.model getter: ([b.embed_model for b in instances('Boot') if b.embed_model != None] or [None])[0]
--- A CHAT TURN IS RUNNING while an `Embed:turn:<key>` exists for this run. The turns are a lazy class (`instances('Chat')` would list only the loaded ones, and Chat cannot be resident), so each turn tells
--- us itself: the setter below makes a small entity of OUR resident class when any turn (the main chat's or a session's) becomes `running`, and retires it when the turn is done or an error (an abort and a refusal
--- end a turn the same way; `Boot.interrupted` ends the turns the last run left). `run` is the start of this run: an entity a dead run left is never counted.
-EmbedTurn.kind getter: 'turn'
-ChatTurn.state on-setter embed-turn:
-  ALWAYS:
-    FOR a IN ([1] if this.state == 'running' else []):
-      ('membrane::Embed:turn:' + replace(this.eid, '::', '/')) = EmbedTurn(of: this.eid, run: ${'membrane::Embed:queue'}['run'])
-    FOR a IN ([1] if this.state != 'running' and ${'membrane::Embed:turn:' + replace(this.eid, '::', '/')}['of'] != None else []):
-      ('membrane::Embed:turn:' + replace(this.eid, '::', '/')).retire = True
-EmbedQueue.busy getter: len([t for t in instances('Embed') if t.kind == 'turn' and t.run == this.run]) > 0
 -- what a held queue waits to see change: the last chat event, and how many asks are pending
 EmbedQueue.run getter: ([b.started for b in instances('Boot') if b.started != None] or [0])[0]
 EmbedQueue.sig getter: str(this.run) + '/' + str(${'Doorbell:chat'}['at']) + '/' + str(len(this.asks))
@@ -75,9 +63,8 @@ EmbedQueue.page_rows getter: sql("SELECT k, sk, row_number() OVER (ORDER BY sk) 
 EmbedQueue.page getter: this.page_rows if this.page_rows is List and this.model != None and this.backend != None else []
 EmbedQueue.texts getter: distinct(concat(head(this.asks, 64), [${r}['k'] for r in this.page]))
 -- a stored text that is not loaded yet reads `vec_todo` as none: that is `not known`, never `nothing to do` (the first text not known yet makes the queue wait for it, so the order holds)
--- (a text whose own recall call is out, packs/mentions.c1f `in_flight`, waits: that call may make its vectors, `embed-ask-vectors` below; so does the body of a message queued for its turn,
--- whose recall call is about to be made (the banner asks it); once the turn starts or ends it is the queue's again)
-EmbedQueue.open getter: [t for t in this.texts if ${t}['in_flight'] != True and not (tail(t, 5) == ':body' and ${head(t, len(t) - 5)}['queued'] == True and ${head(t, len(t) - 5)}['tstate'] == 'queued') and (not (${t}['vec_todo'] is List) or len(${t}['vec_todo']) > 0)]
+-- (a text whose own recall call is out, packs/mentions.c1f `in_flight`, waits: that call may make its vectors, `embed-ask-vectors` below)
+EmbedQueue.open getter: [t for t in this.texts if ${t}['in_flight'] != True and (not (${t}['vec_todo'] is List) or len(${t}['vec_todo']) > 0)]
 EmbedQueue.cur getter: this.open[0] if len(this.open) > 0 and ${this.open[0]}['vec_todo'] is List else None
 EmbedQueue.todo getter: ${this.cur}['vec_todo'] if this.cur != None else []
 
@@ -116,15 +103,13 @@ EmbedQueue.state getter:
   WHEN len(this.open) == 0 and not this.flying: 'idle'
   ELSE WHEN this.reason != None: 'stuck'
   ELSE WHEN this.flying: 'working'
-  ELSE WHEN this.busy: 'paused'
   ELSE: 'working'
 EmbedQueue.line getter:
-  WHEN this.state == 'stuck': 'Sentence vectors are waiting: ' + str(this.reason) + ' (' + this.progress + '). The sentences stay pending; the queue tries again at the next quiet moment, when no chat turn is running.'
-  ELSE WHEN this.state == 'paused': this.progress + '; paused while a chat turn runs'
+  WHEN this.state == 'stuck': 'Sentence vectors are waiting: ' + str(this.reason) + ' (' + this.progress + '). The sentences stay pending; the queue tries again at the next change that is not its own.'
   ELSE WHEN this.state == 'working': this.progress + '; the rest are being made in the background'
   ELSE: this.progress
 
--- ---- send: one request, only while no turn runs, none in flight, and not held ------------------------------------------------------------------------
+-- ---- send: one request, none in flight, and not held ------------------------------------------------------------------------
 EmbedQueue.ctexts getter: [c[0] for c in (this.cache or [])]
 EmbedQueue.unc getter: [x for x in this.todo if not (x['text'] in this.ctexts)]
 EmbedQueue.job getter:
@@ -132,10 +117,7 @@ EmbedQueue.job getter:
   ELSE: {'eid': this.cur, 'upto': (${this.cur}['emb_n'] or 0) + len(this.todo), 'url': str(this.backend) + '/api/embed', 'model': this.model, 'n': len(this.todo), 'hit': [{'eid': x['eid'], 'start': x['start'], 'veid': x['veid'], 'src': [c[1] for c in this.cache if c[0] == x['text']][0]} for x in this.todo if x['text'] in this.ctexts], 'unc': [{'eid': x['eid'], 'start': x['start'], 'veid': x['veid'], 'text': x['text'], 'r': len([y for y in this.unc if y['o'] < x['o']])} for x in this.unc]}
 -- a request is in flight from the send until its receipt is taken: the queue never clears `inflight` (a property is written once in a cascade, and the receipt's cascade goes on to the next send); `landed` names the last request whose receipt was taken
 EmbedQueue.flying getter: this.inflight != None and ${this.inflight}['run'] == this.run and this.landed != ${this.inflight}['id']
--- A RUNNING TURN HOLDS THE BACKLOG, NOT A FRESH ASK (operator 2026-11-28): the text the chat has just written (an answer, a message) is one small request and goes at once, so the answer of the turn that ended is
--- embedded before the next message is recalled; the crawl through the stored history waits for the turn (a turn of a local model shares the model server with it).
-EmbedQueue.fresh getter: this.cur != None and this.cur in this.asks
-EmbedQueue.ready getter: not this.flying and (not this.busy or this.fresh) and this.backend != None and this.model != None and this.hold != this.sig
+EmbedQueue.ready getter: not this.flying and this.backend != None and this.model != None and this.hold != this.sig
 EmbedQueue.go getter: this.job if this.ready and this.job != None else None
 EmbedQueue.go on-setter embed-send:
   WHEN this.go != None:

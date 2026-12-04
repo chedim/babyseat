@@ -3,13 +3,12 @@ IMPORT dom 1
 IMPORT fetch 1
 IMPORT shell_view 1
 -- THE SEAT'S LOG TAB (#1143, operator 2026-11-20: the Log tab does not depend on a peer). A PAGE pack (it imports `dom`: the seat sends it with `GET /ui/fieldvm`), a tab in the shell (`Nav:log`, the view-pack contract of
--- docs/ui-rebuild-plan.md) with two sections, and nothing in it names a peer:
+-- docs/ui-rebuild-plan.md) with one section, and nothing in it names a peer:
 --   1. the LATEST lines of the seat's boundary log, one per change: `n eid.prop op by writer`, followed while the tab is the one in front;
---   2. the raw chat with the model, `ModelChat:main` (packs/model_chat.c1f): every turn, whichever rung answered it (claude CLI, OpenAI-compatible, ollama, a peer such as membrama), as the model had it.
 -- THE TAB IS THE SEAT'S, A PEER ADDS A SECTION: this pack owns `Nav:log` and its root `DomNode:log:root` (a scrolling column); a peer that has more to show (membrama's loop) draws its own section as DomNodes parented
 -- to `DomNode:log:root` while `Nav:log` is active, and reads its own cells by the door. It never writes `Nav:log` or a node of this pack's. With no peer there is no extra section and nothing is missing.
--- THE PAGE READS BY ITS LINK (#1143, operator 2026-11-24): `membrane::LogView:<its ns>` (its `head` and `rows`) and `membrane::ModelChat:main` (its `text`) are VALUES the seat pushes to the page (docs/graph-link.md,
--- the allow-list `LinkAllow:logview` and `LinkAllow:modelchat`); the page polls nothing. It still ASKS with the door (`POST /mcp`, `entity_write`, as link_view.c1f does: a page's write is not on the link yet): it writes
+-- THE PAGE READS BY ITS LINK (#1143, operator 2026-11-24): `membrane::LogView:<its ns>` (its `head` and `rows`) is a VALUE the seat pushes to the page (docs/graph-link.md,
+-- the allow-list `LinkAllow:logview`); the page polls nothing. It still ASKS with the door (`POST /mcp`, `entity_write`, as link_view.c1f does: a page's write is not on the link yet): it writes
 -- `LogAsk:<its ns>` (an entity of the seat: the page writes the seat's namespace, never its own) (`from`, then `n`, a count: the cache breaker), and the rows of that ask arrive as the view's `rows`.
 --   on open       one ask (`n` only, from 0), read `head`; then ask from max(0, head - (200 - 1)), so the page shows the last 200 lines
 --   on the tick   the shell's own (`Shell.tick`, at the shell's `status_ms`), only while the tab is active: ask from the line after the last one shown (a new `n`), read `rows`, append, keep the last 200
@@ -36,14 +35,8 @@ Nav.active on-setter log-view-draw:
     ('DomNode:log:older:btn').text = 'Load older lines'
     ('DomNode:log:text').parent = 'DomNode:log:root'
     ('DomNode:log:text').tag = 'pre'
-    ('DomNode:log:chathead').parent = 'DomNode:log:root'
-    ('DomNode:log:chathead').tag = 'div'
-    ('DomNode:log:chathead').text = 'Chat with the model (raw: the prompt, the reply with its thinking, each call and its result; the oldest text drops first)'
-    ('DomNode:log:chat').parent = 'DomNode:log:root'
-    ('DomNode:log:chat').tag = 'pre'
     ('Nav:log').filled = True
     ('LogTab:main').on = True
-    ('LogChat:main').on = True
 
 LogTab.ns getter: ${'Link:page'}['ns']
 LogTab.text getter: join(this.lines or [], '\n') + (('\n' if this.lines else '') + str(this.note) if this.note else '')
@@ -165,15 +158,3 @@ LogTab.vrows on-setter log-view-rows:
     this.first = (max([${r}['n'] for r in rw]) - len(nl) + 1) if len(rw) > 0 else this.first
     this.lines = nl
     this.note = None
-
--- THE RAW CHAT WITH THE MODEL, under the log lines: the seat's own `ModelChat:main`, a value the link brings (`membrane::ModelChat:main.text`, bounded by the link's value size: the oldest text drops first, packs/model_chat.c1f),
--- read while the tab is in front and the link is up. Its own state `LogChat:main`.
-LogChat.text getter: ${'membrane::ModelChat:main'}['text'] if ${'Link:page'}['up'] == True and ${'Nav:log'}['active'] == True else None
-LogChat.shown getter: str(this.text or '') or '(nothing yet: no model has been asked anything)'
-LogChat.full getter: this.shown + (('\n' + str(this.note)) if this.note else '')
-LogChat.full on-setter log-view-chat-show:
-  WHEN ${'Nav:log'}['filled'] == True:
-    ('DomNode:log:chat').text = this.full
-LogChat.on on-setter log-view-chat-first:
-  WHEN this.on == True:
-    ('DomNode:log:chat').text = this.full

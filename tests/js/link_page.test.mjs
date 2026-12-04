@@ -95,9 +95,9 @@ try {
   assert.equal(reportOf(0).view, 'chat'); assert.equal(reportOf(0).hidden, false);
 
   // 2. an idle page sends ZERO more (the shell's GET poll runs meanwhile: a read, not a write)
-  const gets = await a.ev(`performance.getEntriesByType('resource').filter((r) => r.name.includes('/session/status')).length`);
+  const gets = await a.ev(`performance.getEntriesByType('resource').filter((r) => r.name.includes('/membrane/chat/messages?limit=1')).length`);
   await sleep(4500);
-  assert.ok((await a.ev(`performance.getEntriesByType('resource').filter((r) => r.name.includes('/session/status')).length`)) > gets, 'the status poll went on (so the idle window was real)');
+  assert.ok((await a.ev(`performance.getEntriesByType('resource').filter((r) => r.name.includes('/membrane/chat/messages?limit=1')).length`)) > gets, 'the status poll went on (so the idle window was real)');
   assert.equal(a.posts.length, 2, 'an idle page sends zero POSTs');
 
   // 3. one report for each change: the view, hidden, visible, the width class; the seat reads each
@@ -232,13 +232,13 @@ try {
   assert.ok(before.chat <= 2, `the chat history was read at most twice (the load and the first ring), not on a timer: ${before.chat}`);
 
   // idle: the link's keepalives only. Three held polls come back empty; during them the page sends nothing else and reads nothing
-  const idle0 = { link: d.link.length, gets: d.gets.filter((g) => g !== '/session/status').length, posts: d.posts.length };
+  const idle0 = { link: d.link.length, gets: d.gets.filter((g) => g !== '/membrane/chat/messages').length, posts: d.posts.length };
   for (let i = 0; i < 100 && d.link.length < idle0.link + 3; i++) await sleep(200);
   assert.ok(d.link.length >= idle0.link + 3, 'the keepalives came');
   const idleFrames = d.link.slice(idle0.link).map((x) => JSON.parse(x.body));
   assert.ok(idleFrames.every((f) => f.subs.length === 0 && f.unsubs.length === 0 && !f.resync), 'an idle frame is a bare keepalive');
   assert.ok(d.link.slice(idle0.link).every((x) => x.body.length < 200), 'under 200 bytes each');
-  assert.equal(d.gets.filter((g) => g !== '/session/status').length, idle0.gets, 'an idle page reads nothing (the shell\'s status line is the one other poll, not the link\'s)');
+  assert.equal(d.gets.filter((g) => g !== '/membrane/chat/messages').length, idle0.gets, 'an idle page reads nothing (the shell\'s status line is the one other poll, not the link\'s)');
   assert.equal(d.posts.length, idle0.posts, 'and writes nothing');
 
   // a hidden tab: ONE frame says hidden, then it only keeps its held poll (the seat can still reach it; the seat sends it no value); visible: ONE frame with resync and the new value

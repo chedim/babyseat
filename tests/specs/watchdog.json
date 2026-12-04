@@ -817,5 +817,19 @@
         "equals": true
       }
     ]
-  }
+  },
+ {
+  "name": "watchdog: the banner section names the last message of the chat (a flat chat has no turn)",
+  "packs": ["membrane/packs/boot.c1f", "membrane/packs/cron.c1f", "membrane/packs/watchdog.c1f"],
+  "given": [
+   { "eid": "Watchdog:main", "class": "Watchdog", "props": {} },
+   { "eid": "membrane::Chat:main", "class": "Chat", "props": { "last": "membrane::Chat:main:message:2" } },
+   { "eid": "membrane::Chat:main:message:2", "class": "ChatMessage", "props": { "text": "it is done", "sent_by": "reactor" } }
+  ],
+  "writes": [],
+  "expect": [
+   { "eid": "Watchdog:main", "prop": "last_exchange", "equals": "LAST MESSAGE (reactor): \"it is done\"" },
+   { "eid": "Watchdog:main", "prop": "banner", "contains": "LAST MESSAGE (reactor)" }
+  ]
+ }
 ]

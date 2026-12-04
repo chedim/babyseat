@@ -36,7 +36,7 @@ fn watch(mut child: Child, data: std::path::PathBuf) -> Run {
 /// the one launcher, scripts/seat, on its own data folder
 fn launcher(tag: &str) -> Run {
     let data = tmp(tag);
-    let child = Command::new("sh").arg(repo().join("scripts/seat")).args(["--data-dir", data.to_str().unwrap(), "--port", "0", "--fact", "seat_default=claude"])
+    let child = Command::new("sh").arg(repo().join("scripts/seat")).args(["--data-dir", data.to_str().unwrap(), "--port", "0", "--fact", "seat_default=claude", "--fact", "seat_backend=http://127.0.0.1:9"])
         .env("CLIFFVM", cliffvm_bin()).env("CLAUDE_BIN", "/usr/bin/true").stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
     watch(child, data)
 }

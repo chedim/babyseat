@@ -53,10 +53,6 @@
    "wired": false,
    "why": "how the claude turn authenticates and what options.background.chat_auth shows (--fact chat_auth=...): api_key (the DEFAULT: the key of the seat's ANTHROPIC_API_KEY) or login (the claude CLI's own login, an explicit opt-in; it was the released constant)"
   },
-  "agent_writes": {
-   "wired": false,
-   "why": "whether the model may write memory (--no-agent-writes)"
-  },
   "nerve_pause_off": {
    "wired": false,
    "why": "MEMBRANE_NERVE_PAUSE=0: the kill switch for the pause route"
@@ -213,10 +209,6 @@
    "wired": false,
    "why": "names of environment variables that carry their VALUE on `Environment:host` besides the default list (HOME, USER, LANG, XDG_DATA_HOME, XDG_CONFIG_HOME, TMPDIR, CLAUDE_BIN, MEMBRANE_DATA_DIR; cliffvm:src/host.rs `boot_environment`, membrane/packs/environment.c1f); a JSON list or text with commas; a name with KEY, TOKEN, SECRET, PASSWORD, PASSWD or CREDENTIAL in it is refused (it reads `set`, never its value) and the start says so; told by `--fact env_allow=FOO_BAR`"
   },
-  "legacy_batch": {
-   "wired": false,
-   "why": "the automatic history cutover's page (membrane/packs/legacy_cutover.c1f; #1143): how many old user rows one query reads, and so how many questions one background step imports and then leaves out of memory; default 5 (measured on the real store: 20 stalled the seat up to 3.5 s a page, 5 up to 0.9 s; a number flagged for the operator); told by `--fact legacy_batch=<n>`"
-  },
   "embed_model": {
    "wired": false,
    "why": "the embedding model that makes the vector of each sentence (membrane/packs/embed.c1f; asked of the model server at `seat_backend`, `POST /api/embed`); default mxbai-embed-large (operator-approved 2026-11-14; set in launcher.c1f); told by `--fact embed_model=<name>`"
@@ -284,14 +276,6 @@
   "chat_tool_chars": {
    "wired": false,
    "why": "the chat view: a tool's input is shown cut to this many characters, with an ellipsis (default 90, the legacy short())"
-  },
-  "memo_url": {
-   "wired": false,
-   "why": "the door of the seat that owns the graph, when this seat is a WORKER of it (packs/agent.c1f): the agent's code and read blocks run there; no fact = they run here"
-  },
-  "memo_token_env": {
-   "wired": false,
-   "why": "the name of the environment variable that holds the owner seat's admin token for a worker (packs/agent.c1f); the token itself is never a fact"
   },
   "workers": {
    "wired": false,

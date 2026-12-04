@@ -130,14 +130,13 @@ scenario('ONE chat: no session list, no New session; the history is read with no
   assert.match(w.get('DomNode:chat:note:bubble').text, /forbidden by a proxy/, 'a refusal is text');
 });
 
-scenario('the status line: connected or not, idle or a turn running; a poll every status_ms, not while hidden', () => {
+scenario('the status line: connected or not, idle or a message waiting for its answer; a poll every status_ms, not while hidden', () => {
   const w = world(); w.boot();
   assert.equal(w.n('status').text, 'connecting');
-  w.reply('status', 200, { ses_1: { type: 'idle' } });
+  w.reply('status', 200, { messages: [], more: false, next: null });
   assert.equal(w.n('status').text, 'connected · idle'); assert.equal(w.n('status')['data-ok'], '1');
   w.tick(3.1); assert.equal(w.reqs('status').length, 2, 'the poll goes after the period (3000 ms)');
-  w.reply('status', 200, { ses_1: { type: 'busy' } });
-  assert.equal(w.n('status').text, 'connected · a turn is running');
+  w.reply('status', 200, { messages: [], more: false, next: null });
   w.feed('Conn:page', 'Conn', { hidden: true }); w.tick(10); assert.equal(w.reqs('status').length, 2, 'hidden: no poll');
   w.feed('Conn:page', 'Conn', { hidden: false }); w.tick(0.1); assert.equal(w.reqs('status').length, 3);
   w.fail('status', 'Failed to fetch');
@@ -145,7 +144,7 @@ scenario('the status line: connected or not, idle or a turn running; a poll ever
   // a turn the chat still waits for is a running turn too
   const v = world(); v.boot(); v.reply('status', 200, {});
   v.reply('history', 200, { messages: [MSG('1-1', 'x', 'running', null)], more: false, next: null });
-  assert.equal(v.n('status').text, 'connected · a turn is running');
+  assert.equal(v.n('status').text, 'connected · waiting for an answer');
   // the fact names the period
   const u = world(); u.feed('Boot:seat', 'Boot', { shell_status_ms: 500 }); u.boot(); u.reply('status', 200, {});
   u.tick(0.6); assert.equal(u.reqs('status').length, 2);

@@ -112,7 +112,7 @@
       "ChatMessage",
       "Request"
     ],
-    "members": 60,
+    "members": 53,
     "writes": [
       "*.next",
       "Doorbell:chat.at",
@@ -578,14 +578,12 @@
     ],
     "classes": [
       "Boot",
-      "ChatTurn",
       "EmbedAsk",
       "EmbedQueue",
-      "EmbedTurn",
       "Fetch",
       "SemText"
     ],
-    "members": 46,
+    "members": 42,
     "writes": [
       "*.cache",
       "*.emb_n",
@@ -863,7 +861,6 @@
       "LinkAllow:doorbell.prefixes",
       "LinkAllow:log.prefixes",
       "LinkAllow:logview.prefixes",
-      "LinkAllow:modelchat.prefixes",
       "LinkAllow:placed.prefixes",
       "LinkAllow:seed.done",
       "LinkAllow:setting.prefixes"

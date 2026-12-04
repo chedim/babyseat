@@ -9,7 +9,6 @@ RESIDENT Doorbell
 --   GET  /membrane/chat/message/<id>     the message's page row: {id, text, state, response, ...}; `state` is `queued` until the reactor marks it delivered, then `done`
 --   GET  /membrane/chat/messages?limit=N&before=<id>   the HISTORY, one answer: the newest N messages (default 20), oldest first; `before` pages to older ones (see "GET: the history" below)
 --   GET  /membrane/chat/message/<id>/events   the message as an event stream: one `message` event per change of its row, the last when `state` is done, then the connection closes
---   POST /membrane/chat/message/<id>/abort    kept for the page's Stop button; there is no running turn to stop, so it answers 200 `true` (an unknown id: 404) and changes nothing
 -- THE KEY: a message is `membrane::Chat:main:message:<id>`, the kind ChatMessage (its eid names the class Chat, as the constructor rule says). `<id>` is `<ms>-<n>` with n padded to 8 digits, so key order is
 -- time order. EVERY message also has a TIME ROW `membrane::Chat:main:time:<id>:main` (the kind ChatLine): the history reads those in one time order. A message the reactor writes has the id of the message it
 -- answers plus `-r<n>`, and is adopted into this shape (see "A MESSAGE THE REACTOR WRITES" below).
@@ -33,7 +32,7 @@ Chat.seat_base getter: ${'Minds:seat'}['seat_default'] or ([b.seat_default for b
 -- the seat-wide pick (the page's "Which model?" form and the gear window post `loops`, packs/door_models.c1f: one runner, the chat's default too) wins over the launcher's
 Chat.seat_model getter: ${'Minds:seat'}['loops'] or this.seat_base
 -- `mid` = the id inside its chat (`<ms>-<n>`, what the pages show); `cp` = the key below `membrane::Chat:` (`main:message:<id>` / `session:<sid>:message:<id>`): the handle that names the message
--- everywhere else (`membrane::Chat[this.cp]:turn...`, `Command:chat:<cp>`). `sid` is the session it is in (None for the main chat): read from the key, never stored.
+-- everywhere else. `sid` is the session it is in (None for the main chat): read from the key, never stored.
 ChatMessage.cp getter: replace(this.eid, 'membrane::Chat:', '')
 ChatMessage.mid getter: after(this.eid, ':message:')
 ChatMessage.sid getter: before(replace(this.eid, 'membrane::Chat:session:', ''), ':message:') if startswith(this.eid, 'membrane::Chat:session:') else None
@@ -63,7 +62,7 @@ Chat.history_view getter: this.flat
 Chat.page_view getter: this.flat
 
 Request.o_session getter: this.route == '/membrane/chat/message' or this.route == '/membrane/chat/messages' or startswith(this.route, '/membrane/chat/message/')
-Request.m_session getter: ['POST'] if (this.route == '/membrane/chat/message' or this.ab1_on) else ['GET']
+Request.m_session getter: ['POST'] if this.route == '/membrane/chat/message' else ['GET']
 
 -- ---- POST: the message --------------------------------------------------------------------------------------------------------------
 Request.cm_text getter: strip(str(${this.jbody}['text'] or ''))
@@ -106,19 +105,6 @@ Request.cm_post getter:
   ELSE WHEN this.cm_id == None: None
   ELSE: {'status': 202, 'body': {'id': this.cm_id}}
 
--- ---- POST: STOP (kept for the page's Stop button; nothing runs per message, so it never stops anything) ----
--- `ab1_live` needs a `running` state, which a flat message never has: an existing message is a 200 `true`, an unknown one a 404.
-Request.ab1_on getter: startswith(this.route, '/membrane/chat/message/') and tail(this.route, 6) == '/abort'
-Request.ab1_gid getter: replace(replace(this.route, '/membrane/chat/message/', ''), '/abort', '')
-Request.ab1_cp getter: ('session:' + this.cm_qsid + ':message:' + this.ab1_gid if this.cm_qsid != '' else 'main:message:' + this.ab1_gid) if replace(this.cm_qsid + this.ab1_gid, ':', '') == this.cm_qsid + this.ab1_gid else None
-Request.ab1_view getter: ${'membrane::Chat:' + this.ab1_cp}['view'] if this.ab1_on and this.ab1_cp != None else None
-Request.ab1_live getter: this.entrant and this.ab1_on and this.method == 'POST' and this.ab1_view != None and ${this.ab1_view}['state'] == 'running'
-Request.ab1_turns getter: [this.ab1_cp] if this.ab1_live == True else None
-Request.ab1_reply getter:
-  WHEN this.ab1_view == None: {'status': 404, 'body': {'error': 'no such message'}}
-  ELSE WHEN this.ab1_live == True and this.ab1_done != True: None
-  ELSE: {'status': 200, 'body': True}
-
 -- ---- GET: one message --------------------------------------------------------------------------------------------------------------------
 -- the id is inside its chat: `?sid=<sid>` names the session (none: the main chat), as the history's
 Request.cm_gid getter: replace(replace(this.route, '/membrane/chat/message/', ''), '/events', '')
@@ -140,13 +126,13 @@ Request.ev_snap on-setter ev-send:
   ELSE WHEN this.ev_snap != None:
     this.send = {'id': 'event', 'event': 'message', 'data': this.ev_snap}
 
--- ---- GET: the history (the newest turns, then older ones) ------------------------------------------------------------------------------
--- {messages: [history_view, ...] oldest first, more: older turns exist, next: the oldest id of the page (pass it as `before`) or null, import: the plain line of the history cutover (packs/legacy_cutover.c1f: the progress while the earlier seat's history is imported in the background, or the reason it failed) or null}.
--- `limit` (default 20, at least 1), `before` = a message id: only turns older than it; an unknown id is a 404. Only a history request computes any of this.
+-- ---- GET: the history (the newest messages, then older ones) ------------------------------------------------------------------------------
+-- {messages: [history_view, ...] oldest first, more: older messages exist, next: the oldest id of the page (pass it as `before`) or null}.
+-- `limit` (default 20, at least 1), `before` = a message id: only messages older than it; an unknown id is a 404. Only a history request computes any of this.
 -- THE PAGE IS CHOSEN BY THE STORE, never by a comprehension over every message (a store holds thousands; the step budget is for the page) and never by reading a body (docs/chat-keys.md):
 --   `sid=<sid>`  one session: the keys under `membrane::Chat:session:<sid>:message:` (a range of the `(cls, k)` index, newest first, LIMIT limit + 1);
 --   `sid=`       the main chat: the keys under `membrane::Chat:main:message:`;
---   no `sid`     every turn of every chat in time order: the TIME ROWS under `membrane::Chat:main:time:` (one leaf key per message, `<id>:<where>`, written with the message), the same kind of range.
+--   no `sid`     every message of every chat in time order: the TIME ROWS under `membrane::Chat:main:time:` (one leaf key per message, `<id>:<where>`, written with the message), the same kind of range.
 -- A message is lazy (`instances` would list only the loaded ones); each key is read by eid, which loads it. The extra row only tells that older ones exist.
 -- `?1` is the first key of the range, `?2` the first key past it (or the cursor: only keys below it), `?3` the row count. rows are None while the query runs: the reply waits for them.
 Request.hs_on getter: this.route == '/membrane/chat/messages'
@@ -162,7 +148,7 @@ Request.hs_prefix getter:
 -- the first key past the prefix: its last colon becomes `;` (the next character)
 Request.hs_end getter: head(this.hs_prefix, len(this.hs_prefix) - 1) + ';'
 Request.hs_hi getter: this.hs_prefix + this.hs_before if this.hs_before != None else this.hs_end
--- a message's rows: the message key and its children (`<id>:turn`, `<id>:body`, ...) share the range; only the key with no colon after the prefix is a message
+-- a message's rows: the message key and its children (`<id>:body`, ...) share the range; only the key with no colon after the prefix is a message
 Request.hs_sql_msg getter: 'SELECT k FROM c_field WHERE cls = \'Chat\' AND k >= ?1 AND k < ?2 AND instr(substr(k, length(?1) + 1), \':\') = 0 ORDER BY k DESC LIMIT ?3'
 -- a time row is a leaf: `<id>:<where>`
 Request.hs_sql_time getter: 'SELECT k FROM c_field WHERE cls = \'Chat\' AND k >= ?1 AND k < ?2 ORDER BY k DESC LIMIT ?3'
@@ -184,11 +170,10 @@ Request.hs_get getter:
   WHEN this.hs_bad: {'status': 400, 'body': {'error': 'sid and before must not contain a colon'}}
   ELSE WHEN this.hs_rows == None or this.hs_cut == None: None
   ELSE WHEN this.hs_before != None and len(this.hs_cut) == 0: {'status': 404, 'body': {'error': 'no such message'}}
-  ELSE: {'status': 200, 'body': {'messages': this.hs_msgs, 'more': this.hs_more, 'next': this.hs_page[0]['id'] if this.hs_more else None, 'import': ${'membrane::Legacy:cutover'}['line']}}
+  ELSE: {'status': 200, 'body': {'messages': this.hs_msgs, 'more': this.hs_more, 'next': this.hs_page[0]['id'] if this.hs_more else None}}
 
 Request.r_session getter:
   WHEN this.route == '/membrane/chat/message': this.cm_post
-  ELSE WHEN this.ab1_on: this.ab1_reply
   ELSE WHEN this.hs_on: this.hs_get
   ELSE WHEN this.cm_events: this.cm_stream
   ELSE: this.cm_get
