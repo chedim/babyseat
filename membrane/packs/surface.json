@@ -112,7 +112,7 @@
       "ChatMessage",
       "Request"
     ],
-    "members": 59,
+    "members": 60,
     "writes": [
       "*.next",
       "Doorbell:chat.at",
