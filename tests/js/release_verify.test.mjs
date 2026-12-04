@@ -1,5 +1,5 @@
 // RELEASE VERIFICATION, the browser side (#1143, docs/release-verification.md items 2 and 3): the page of a STRICT seat (the release launcher scripts/seat: the door secret, the admin cookie), in
-// headless Chrome over the DevTools protocol, against a FAKE claude (no model, no login, no network), a free port, its own data folder. Asserted:
+// headless Chrome over the DevTools protocol, with a REACTOR STAND-IN answering the chat (it writes the reply message and the `delivered` mark through the admin token; no model, no network), a free port, its own data folder. Asserted:
 //   1. the page fetched from loopback is given its admin cookie (HttpOnly, SameSite=Strict, Path=/, this seat's name, a token of the admin signed with the seat's secret, no script can read it) and THEN works:
 //      the chat (a message, its answer, the history after a reload) and the settings (read, write one, the seat holds it); no secret and no token is on the page;
 //   2. the same page through the machine's LAN address (a seat started with --bind 0.0.0.0: scripts/seat has no --bind) gets NO cookie; the protected routes are 401 with the plain text reason;
@@ -22,32 +22,49 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 if (!existsSync(bin)) { console.log(`release verify: skipped, no cliffvm at ${bin} (build it, or set CLIFFVM)`); process.exit(0); }
 if (!existsSync(chrome)) { console.log(`release verify: skipped, no Chrome at ${chrome} (set CHROME)`); process.exit(0); }
 
-const FAKE = `#!/usr/bin/env python3
-import json, sys
-_stdin = __import__("json").loads(sys.stdin.readline())   # the one user message on stdin: [<banner> block, the user's text block]
-prompt = _stdin["message"]["content"][-1]["text"]
-def out(o):
-    sys.stdout.write(json.dumps(o) + "\\n"); sys.stdout.flush()
-out({"type": "system", "subtype": "init", "session_id": "f", "tools": []})
-out({"type": "result", "subtype": "success", "is_error": False, "result": "Final answer to: " + prompt, "num_turns": 1, "duration_ms": 1, "total_cost_usd": 0, "usage": {}, "session_id": "f"})
-`;
+// The REACTOR STAND-IN (#1143): the chat is a passive messenger; the reactor (graphlink-react) answers by WRITING. This loop plays it: for each person's message not yet delivered whose reply `gate(text)` allows
+// (a string: the reply text), it writes the three lines of the contract through the MCP door: the reply message (text, sent_by 'reactor') and the `delivered` mark on the person's message.
+function reactor(seat, gate, token = () => null) {
+  seat = { url: `http://127.0.0.1:${seat.port}` };
+  const hdr = () => ({ 'content-type': 'application/json', ...(token() ? { authorization: `Bearer ${token()}` } : {}) });
+  const mcp = async (tool, args) => (await fetch(`${seat.url}/mcp`, { method: 'POST', headers: hdr(), body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }) })).json();
+  const done = new Set(); let stopped = false;
+  (async () => {
+    while (!stopped) {
+      try {
+        const rows = await (await fetch(`${seat.url}/membrane/chat/messages?limit=200`, { headers: hdr(), signal: AbortSignal.timeout(10000) })).json();
+        for (const r of Array.isArray(rows) ? rows : rows.messages || []) {
+          if (r.sent_by || r.delivered === true || done.has(r.id)) continue;
+          const reply = gate(r.text); if (typeof reply !== 'string') continue;
+          done.add(r.id);
+          const E = (id) => `membrane::Chat:main:message:${id}`;
+          await mcp('entity_write', { spec: E(r.id + '-r1'), prop: 'text', value: reply });
+          await mcp('entity_write', { spec: E(r.id + '-r1'), prop: 'sent_by', value: 'reactor' });
+          await mcp('entity_write', { spec: E(r.id), prop: 'delivered', value: true });
+        }
+      } catch {}
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  })();
+  return { stop: () => { stopped = true; } };
+}
 const lan = Object.values(networkInterfaces()).flat().find((i) => i && i.family === 'IPv4' && !i.internal)?.address;
 const dirs = []; const children = [];
 let nseat = 0;
-function folder() { const d = mkdtempSync(path.join(tmpdir(), 'release-verify-')); dirs.push(d); const f = path.join(d, 'fake-claude'); writeFileSync(f, FAKE); chmodSync(f, 0o755); return [d, f]; }
+function folder() { const d = mkdtempSync(path.join(tmpdir(), 'release-verify-')); dirs.push(d); return d; }
 // the release launcher: strict door, loopback only
 function launcher() {
-  const [dir, fake] = folder(); const port = 25000 + Math.floor(Math.random() * 900) + 11 * nseat++;
-  const child = spawn('sh', [path.join(repo, 'scripts/seat'), '--data-dir', dir, '--port', String(port), '--fact', 'seat_backend=http://127.0.0.1:9', '--fact', 'seat_default=claude', '--fact', 'seat_name=Rosie'], { cwd: repo, stdio: 'ignore', env: { ...process.env, CLIFFVM: bin, CLAUDE_BIN: fake, ANTHROPIC_API_KEY: 'sk-ant-harness-default-0000' } });
+  const dir = folder(); const port = 25000 + Math.floor(Math.random() * 900) + 11 * nseat++;
+  const child = spawn('sh', [path.join(repo, 'scripts/seat'), '--data-dir', dir, '--port', String(port), '--fact', 'seat_backend=http://127.0.0.1:9', '--fact', 'seat_default=claude', '--fact', 'seat_name=Rosie', '--fact', 'chat_poll_timeout_s=2'], { cwd: repo, stdio: 'ignore', env: { ...process.env, CLIFFVM: bin } });
   children.push(child);
   return { dir, port, child };
 }
 // the same seat on every interface (what `cliffvm run --bind 0.0.0.0` does; scripts/seat passes no --bind)
 function lanSeat() {
-  const [dir, fake] = folder(); const port = 25000 + Math.floor(Math.random() * 900) + 11 * nseat++;
+  const dir = folder(); const port = 25000 + Math.floor(Math.random() * 900) + 11 * nseat++;
   const packs = readFileSync(path.join(repo, 'membrane/apps/barest.packs'), 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((n) => `membrane/packs/${n}.c1f`);
   const child = spawn(bin, ['run', ...packs, 'membrane/apps/barest.c1f', '--store', path.join(dir, 'seat.sqlite'), '--port', String(port), '--ui-dir', 'membrane/ui', '--bind', '0.0.0.0',
-    '--fact', `door_secret_file=${path.join(dir, 'door.secret')}`, '--fact', `seat_data_dir=${dir}`, '--fact', `chat_claude_bin=${fake}`, '--fact', 'minds={"loops":"claude","cortex":"claude","workers":"claude","seat_default":"claude"}', '--fact', 'seat_name=Rosie'], { cwd: repo, stdio: 'ignore', env: { ...process.env, ANTHROPIC_API_KEY: 'sk-ant-harness-default-0000' } });
+    '--fact', `door_secret_file=${path.join(dir, 'door.secret')}`, '--fact', `seat_data_dir=${dir}`, '--fact', 'minds={"loops":"claude","cortex":"claude","workers":"claude","seat_default":"claude"}', '--fact', 'seat_name=Rosie', '--fact', 'chat_poll_timeout_s=2'], { cwd: repo, stdio: 'ignore', env: process.env });
   children.push(child);
   return { dir, port, child };
 }
@@ -97,13 +114,17 @@ async function browser() {
 const Q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
 const K = (rid, part) => `[data-key="DomNode:set:${rid}:${part}"]`;
 const textOf = (sel) => `((${Q(sel)} || {}).textContent || '')`;
-const answers = `[...document.querySelectorAll('[data-key$=":ans"]')].map((e) => e.textContent)`;
+// a flat chat: a person's message has an empty hidden answer bubble; the reply is its own row
+const answers = `[...document.querySelectorAll('[data-key$=":ans"]:not([hidden])')].map((e) => e.textContent)`;
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 const claimsOf = (jwt) => JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString());
 const signedBy = (jwt, key) => b64u(createHmac('sha256', key).update(jwt.split('.').slice(0, 2).join('.')).digest()) === jwt.split('.')[2];
 
 const SHOT_DIR = process.env.LOGIN_SHOTS || null;      // set it to keep the card's screenshots (dark, light, phone) of the sign-in screen
 const A = launcher(), B = lan ? lanSeat() : null;
+const answer = (text) => 'Final answer to: ' + text;
+const reactors = [reactor(A, answer, () => { try { return admin(A); } catch { return null; } })];
+if (B) reactors.push(reactor(B, answer, () => { try { return admin(B); } catch { return null; } }));
 const b = await browser();
 let gaps = [];
 async function shots(tag) {
@@ -168,11 +189,11 @@ try {
     assert.match(await b.ev(textOf('[data-key="DomNode:login:label"]')), /^Access token/, 'a visible label');
     assert.equal(await b.ev(`document.querySelector('[data-key="DomNode:chat:input"]')`), null, 'no chat behind the card');
     assert.equal((await b.cookies(urlB)).filter((c) => c.name.startsWith('membrane_jwt')).length, 0, 'the page over the LAN address got NO cookie');
-    for (const p of ['/session', '/ui/fieldvm', '/membrane/chat/messages', '/ui/settings', '/mcp', '/ui/www/chat_view.c1f']) {
+    for (const p of ['/ui/fieldvm', '/membrane/chat/messages', '/ui/settings', '/mcp', '/ui/www/chat_view.c1f']) {
       assert.equal(await b.ev(`fetch(${JSON.stringify(p)}).then((r) => r.status)`), p === '/ui/www/chat_view.c1f' ? 404 : 401, `${p} from the page`);
     }
     assert.equal(await b.ev(`fetch('/ui/www/login_view.c1f').then((r) => r.status)`), 200, 'the sign-in pack is public');
-    assert.equal(await b.ev(`fetch('/session').then((r) => r.text())`), '{"error":{"message":"missing or invalid token","type":"unauthorized"}}', 'the reason, in text');
+    assert.equal(await b.ev(`fetch('/membrane/chat/messages').then((r) => r.text())`), '{"error":{"message":"missing or invalid token","type":"unauthorized"}}', 'the reason, in text');
     await shots('card');
     // a wrong token: the seat's own reason beside the form, the page stays, no cookie, the box empty
     await b.fill(IN, 'not-the-token'); await b.enter();
@@ -198,7 +219,7 @@ try {
     await b.press('[data-key="DomNode:shell:signout"]');
     await b.until(Q(IN), 'the card again after Sign out');
     assert.equal((await b.cookies(urlB)).filter((c) => c.name.startsWith('membrane_jwt')).length, 0, 'the cookie is cleared');
-    assert.equal(await b.ev(`fetch('/session').then((r) => r.status)`), 401);
+    assert.equal(await b.ev(`fetch('/membrane/chat/messages').then((r) => r.status)`), 401);
     await b.open(`${urlB}/`); await b.until(Q(IN), 'the card after a plain reload');
     // the card in the other themes and at a phone width (screenshots; the card's own box stays inside the page)
     await shots('card-after-signout');
@@ -225,6 +246,7 @@ try {
   for (const g of gaps) console.log(`release verify: GAP: ${g}`);
   console.log('release verify: ok');
 } finally {
+  for (const r of reactors) r.stop();
   await b.close();
   for (const c of children) { try { c.kill(); } catch {} }
   for (const d of dirs) rmSync(d, { recursive: true, force: true });

@@ -1,9 +1,8 @@
-// MARKDOWN, STOP and TOOL ROWS in the REAL page (#1143): a private cliffvm barest seat (own store, own port) with a FAKE claude (it answers a message with a markdown document holding every construct and an attack on
-// the page; `hang` says something and waits for ever; `tools` runs two tools), and the page in headless Chrome over the DevTools protocol. What is asserted (counts and structure, never time):
+// MARKDOWN in the REAL page (#1143): a private cliffvm barest seat (own store, own port) with a REACTOR STAND-IN (it answers a message by writing a reply message: a markdown document holding every construct and an attack on
+// the page), and the page in headless Chrome over the DevTools protocol. What is asserted (counts and structure, never time):
 //   1. the answer is DOM: headings, a code block with its language and a Copy button, a quote in a quote, a list nested three deep, an ordered list, a table, bold/italic/strike/code/links; the person's own message too;
 //   2. the attack is inert text: no script or img element in the answer, `window.__pwned` stays undefined, no javascript: href, every link is http(s) and opens in a new tab with noopener;
-//   3. Copy puts the code body on the clipboard (the browser's writeText is stubbed to record it); 4. Stop: shown while a turn runs, ends it (the answer so far is kept and says "stopped"), the child process is gone, the button goes;
-//   5. the tool rows: one collapsible row per turn, "2 tools", each with its name and shortened input; 6. no script error. SHOTS=<dir> saves screenshots (dark, light, phone width).
+//   3. Copy puts the code body on the clipboard (the browser's writeText is stubbed to record it); 4. wide code and tables scroll inside themselves, a long message is cut with Show all; 5. no script error. SHOTS=<dir> saves screenshots (dark, light, phone width).
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync, rmSync, existsSync, writeFileSync, chmodSync, readFileSync, mkdirSync } from 'node:fs';
@@ -18,41 +17,43 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 if (!existsSync(bin)) { console.log(`shell page: skipped, no cliffvm at ${bin} (build it, or set CLIFFVM)`); process.exit(0); }
 if (!existsSync(chrome)) { console.log(`shell page: skipped, no Chrome at ${chrome} (set CHROME)`); process.exit(0); }
 
-const FAKE = `#!/usr/bin/env python3
-import json, os, sys, time
-here = os.path.dirname(os.path.abspath(__file__))
-_stdin = __import__("json").loads(sys.stdin.readline())   # the one user message on stdin: [<banner> block, the user's text block]
-prompt = _stdin["message"]["content"][-1]["text"]
-def out(o):
-    sys.stdout.write(json.dumps(o) + "\\n"); sys.stdout.flush()
-out({"type": "system", "subtype": "init", "session_id": "fake-1", "tools": []})
-if prompt == "hang":
-    open(os.path.join(here, "pid.hang"), "w").write(str(os.getpid()))
-    out({"type": "stream_event", "event": {"type": "content_block_delta", "index": 0, "delta": {"type": "text_delta", "text": "starting the work"}}})
-    time.sleep(3600)
-if prompt == "tools":
-    out({"type": "assistant", "message": {"content": [{"type": "text", "text": "Looking."}, {"type": "tool_use", "id": "tu1", "name": "mcp__membrane__entity_read", "input": {"spec": "Command:probe"}}, {"type": "tool_use", "id": "tu2", "name": "Bash", "input": "ls -la /tmp"}]}})
-    out({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "tu1", "content": [{"type": "text", "text": "the result"}]}]}})
-    out({"type": "result", "subtype": "success", "is_error": False, "result": "Used two tools.", "num_turns": 2, "duration_ms": 10, "total_cost_usd": 0, "usage": {}, "session_id": "fake-1"})
-    sys.exit(0)
-answer = open(os.path.join(here, "answer." + (prompt if prompt in ("wide", "big") else "md"))).read()
-out({"type": "result", "subtype": "success", "is_error": False, "result": answer, "num_turns": 1, "duration_ms": 10, "total_cost_usd": 0, "usage": {}, "session_id": "fake-1"})
-`;
+// The REACTOR STAND-IN (#1143): the chat is a passive messenger; the reactor (graphlink-react) answers by WRITING. This loop plays it: for each person's message not yet delivered whose reply `gate(text)` allows
+// (a string: the reply text), it writes the three lines of the contract through the MCP door: the reply message (text, sent_by 'reactor') and the `delivered` mark on the person's message.
+function reactor(seat, gate) {
+  const mcp = async (tool, args) => (await fetch(`${seat.url}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }) })).json();
+  const done = new Set(); let stopped = false;
+  (async () => {
+    while (!stopped) {
+      try {
+        const rows = await (await fetch(`${seat.url}/membrane/chat/messages?limit=200`, { signal: AbortSignal.timeout(10000) })).json();
+        for (const r of Array.isArray(rows) ? rows : rows.messages || []) {
+          if (r.sent_by || r.delivered === true || done.has(r.id)) continue;
+          const reply = gate(r.text); if (typeof reply !== 'string') continue;
+          done.add(r.id);
+          const E = (id) => `membrane::Chat:main:message:${id}`;
+          await mcp('entity_write', { spec: E(r.id + '-r1'), prop: 'text', value: reply });
+          await mcp('entity_write', { spec: E(r.id + '-r1'), prop: 'sent_by', value: 'reactor' });
+          await mcp('entity_write', { spec: E(r.id), prop: 'delivered', value: true });
+        }
+      } catch {}
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  })();
+  return { stop: () => { stopped = true; } };
+}
 const tagOf = (p) => [...p].map((c) => (/[A-Za-z0-9]/.test(c) ? c : '_')).join('').slice(0, 40);
 
 const packs = readFileSync(path.join(repo, 'membrane/apps/barest.packs'), 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((n) => `membrane/packs/${n}.c1f`);
 let nseat = 0;
 // `apps`: more app folders after barest.c1f (the field view is the app folder membrane/apps/field.c1f: DISABLED in the default launch, operator 2026-11-14; a test of the field view loads it here)
-function startSeat({ claude = true, facts = [], apps = [] } = {}) {
+function startSeat({ facts = [], apps = [] } = {}) {
   const port = 22000 + Math.floor(Math.random() * 1000) + 7 * nseat++;
   const dir = mkdtempSync(path.join(tmpdir(), 'shell-page-'));
-  const fake = path.join(dir, 'fake-claude');
-  writeFileSync(fake, FAKE); chmodSync(fake, 0o755);
   const args = ['run', ...packs, 'membrane/apps/barest.c1f', ...apps, '--store', path.join(dir, 'field.sqlite3'), '--port', String(port), '--fact', 'minds={"loops":"claude","cortex":"claude","workers":"claude","seat_default":"claude"}', '--fact', 'seat_name=Rosie',
-    ...(claude ? ['--fact', `chat_claude_bin=${fake}`] : []), ...facts.flatMap((f) => ['--fact', f])];
+    ...facts.flatMap((f) => ['--fact', f])];
   const env = { ...process.env, ANTHROPIC_API_KEY: 'sk-ant-harness-default-0000' };
   const child = spawn(bin, args, { cwd: repo, stdio: 'ignore', env });
-  return { port, dir, child, url: `http://127.0.0.1:${port}`, go: (prompt) => writeFileSync(path.join(dir, 'go.' + tagOf(prompt)), '1'), stop: () => { child.kill(); rmSync(dir, { recursive: true, force: true }); } };
+  return { port, dir, child, url: `http://127.0.0.1:${port}`, stop: () => { child.kill(); rmSync(dir, { recursive: true, force: true }); } };
 }
 async function up(seat) { for (let i = 0; i < 150; i++) { try { if ((await fetch(`${seat.url}/`)).ok) return; } catch {} await sleep(200); } throw new Error('the seat did not come up'); }
 
@@ -145,12 +146,13 @@ console.log(1)
 <script>window.__pwned = 1</script>
 <img src=x onerror="window.__pwned = 2">
 [evil](javascript:window.__pwned=3) done`;
-const seat = startSeat({});
-writeFileSync(path.join(seat.dir, 'answer.md'), MD_ANSWER);
-writeFileSync(path.join(seat.dir, 'answer.wide'), '```text\n' + 'x'.repeat(300) + '\n```\n\n| ' + Array.from({ length: 12 }, (_, i) => 'column ' + i).join(' | ') + ' |\n|' + '---|'.repeat(12) + '\n| ' + Array.from({ length: 12 }, (_, i) => 'value number ' + i).join(' | ') + ' |\n');
-writeFileSync(path.join(seat.dir, 'answer.big'), Array.from({ length: 400 }, (_, i) => `Paragraph number ${i} of a very long answer.`).join('\n\n'));
+const seat = startSeat({ facts: ['chat_poll_timeout_s=2'] });
+const WIDE = '```text\n' + 'x'.repeat(300) + '\n```\n\n| ' + Array.from({ length: 12 }, (_, i) => 'column ' + i).join(' | ') + ' |\n|' + '---|'.repeat(12) + '\n| ' + Array.from({ length: 12 }, (_, i) => 'value number ' + i).join(' | ') + ' |\n';
+const BIG = Array.from({ length: 400 }, (_, i) => `Paragraph number ${i} of a very long answer.`).join('\n\n');
+const re = reactor(seat, (text) => (text === 'wide' ? WIDE : text === 'big' ? BIG : MD_ANSWER));
 const b = await browser();
-const ans = '[data-key$=":ans:md"]';
+// a flat chat: a person's message row has an empty hidden answer bubble; the reply is the row whose bubble shows
+const ans = '[data-key$=":ans"]:not([hidden]) [data-key$=":ans:md"]';
 const count = (sel) => b.ev(`document.querySelectorAll(${JSON.stringify(sel)}).length`);
 try {
   await up(seat);
@@ -223,50 +225,11 @@ try {
   await b.until(`${mdEl}.querySelectorAll('*').length === ${n0}`, 'it is back to the same number of elements');
   assert.equal(await b.ev(`${mdEl}.innerHTML.replace(/ aria-live="polite"/g, '')`), html0.replace(/ aria-live="polite"/g, ''), 'and the same markup');
 
-  // 4. Stop
-  assert.equal(await b.ev(`${Q(K('DomNode:chat:stop'))}.hidden`), true, 'idle: no Stop');
-  await b.type('hang'); await b.enter();
-  await b.until(`!${Q(K('DomNode:chat:stop'))}.hidden`, 'Stop shows while the turn runs');
-  const pid = Number(await (async () => { for (let i = 0; i < 100; i++) { try { return readFileSync(path.join(seat.dir, 'pid.hang'), 'utf8'); } catch { await sleep(100); } } })());
-  const alive = (p) => { try { process.kill(p, 0); return true; } catch { return false; } };
-  assert.equal(alive(pid), true, 'the child runs');
-  assert.equal(await b.ev(`${Q(K('DomNode:chat:stop'))}.getAttribute('aria-label')`), 'Stop the answer');
-  //   keyboard: the composer's tab order is the box, Send, Stop (visible focus ring from the global :focus-visible rule)
-  await b.ev(`${Q(K('DomNode:chat:input'))}.focus()`); await b.key('Tab', 'Tab', 9); await b.key('Tab', 'Tab', 9);
-  assert.equal(await b.ev(`document.activeElement.getAttribute('data-key')`), 'DomNode:chat:stop', 'Stop is reachable by Tab, after Send');
-  assert.notEqual(await b.ev(`getComputedStyle(document.activeElement).outlineStyle`), 'none', 'a visible focus ring');
-  await b.shot('stop-visible');
-  const stopPosts0 = b.calls.filter((c) => /POST \/membrane\/chat\/message\/.*\/abort/.test(c)).length;
-  await b.key('Enter', 'Enter', 13, '\r');   // the keyboard stops it
-  await b.until(`${Q(K('DomNode:chat:stop'))}.hidden`, 'Stop goes when the turn has ended', 30000);
-  assert.equal(b.calls.filter((c) => /POST \/membrane\/chat\/message\/.*\/abort/.test(c)).length - stopPosts0, 1, 'one stop');
-  const last = await b.ev(`[...document.querySelectorAll('[data-key$=":ans"]')].pop().textContent`);
-  assert.ok(last.includes('starting the work') && last.includes('(stopped from the page)'), `the answer so far is kept and says stopped: ${last}`);
-  assert.equal(await b.ev(`[...document.querySelectorAll('[data-key$=":ans"]')].pop().className`), 'bubble seat stopped', 'a stopped turn is not an error');
-  assert.equal(await b.ev(`document.activeElement.getAttribute('data-key')`), 'DomNode:chat:input', 'the composer has the focus back');
-  assert.equal(await b.ev(`getComputedStyle([...document.querySelectorAll('[data-key$=":ans"]')].pop()).backgroundColor === getComputedStyle(document.querySelector('[data-key$=":ans"]')).backgroundColor`), true, 'the same neutral colour as an answer');
-  for (let i = 0; i < 50 && alive(pid); i++) await sleep(100);
-  assert.equal(alive(pid), false, 'the child process is gone');
-  await b.shot('stopped');
-
-  // 5. the tool rows
-  await b.type('tools'); await b.enter();
-  await b.until(`[...document.querySelectorAll('details.tools-run')].some((d) => !d.hidden)`, 'a turn with tools shows its row');
-  assert.equal(await b.ev(`[...document.querySelectorAll('details.tools-run')].filter((d) => !d.hidden).map((d) => d.querySelector('summary').textContent)`).then((x) => x.join('|')), '2 tool calls');
-  assert.deepEqual(await b.ev(`[...document.querySelectorAll('details.tools-run:not([hidden]) li')].map((l) => l.textContent.trim())`), ['entity_read {"spec":"Command:probe"}', 'Bash ls -la /tmp']);
-  assert.equal(await b.ev(`document.querySelector('details.tools-run:not([hidden])').open`), false, 'collapsed by default');
-  await b.ev(`document.querySelector('details.tools-run:not([hidden]) summary').focus()`); await b.key('Enter', 'Enter', 13, '\r');
-  assert.equal(await b.ev(`document.querySelector('details.tools-run:not([hidden])').open`), true, 'Enter on the summary opens it');
-  await b.key('Enter', 'Enter', 13, '\r');
-  assert.equal(await b.ev(`document.querySelector('details.tools-run:not([hidden])').open`), false, 'and closes it');
-  await b.ev(`document.querySelector('details.tools-run:not([hidden])').open = true`);
-  await b.shot('tools');
-
-  // 6. accessibility of the new elements: a wide code block and a wide table scroll as labelled, focusable regions; nothing makes the page scroll sideways
+  // 4. accessibility of the new elements: a wide code block and a wide table scroll as labelled, focusable regions; nothing makes the page scroll sideways
   await b.size(390, 900, true);
   await b.type('wide'); await b.enter();
-  await b.until(`document.querySelectorAll('.md-tablewrap').length >= 1 && [...document.querySelectorAll('[data-key$=":ans"]')].pop().textContent.includes('value number 11')`, 'the wide answer');
-  const lastAns = `[...document.querySelectorAll('[data-key$=":ans:md"]')].pop()`;
+  await b.until(`document.querySelectorAll('.md-tablewrap').length >= 1 && [...document.querySelectorAll('[data-key$=":ans"]:not([hidden])')].pop().textContent.includes('value number 11')`, 'the wide answer');
+  const lastAns = `[...document.querySelectorAll('${ans}')].pop()`;
   assert.deepEqual(await b.ev(`(() => { const c = ${lastAns}.querySelector('.md-codebody'), t = ${lastAns}.querySelector('.md-tablewrap'); return [c.getAttribute('tabindex'), c.getAttribute('role'), c.getAttribute('aria-label'), c.scrollWidth > c.clientWidth, t.getAttribute('tabindex'), t.getAttribute('role'), t.getAttribute('aria-label'), t.scrollWidth > t.clientWidth]; })()`),
     ['0', 'region', 'text code', true, '0', 'region', 'table', true], 'both scroll sideways inside themselves and are keyboard focusable, labelled');
   assert.equal(await b.ev(`document.documentElement.scrollWidth <= window.innerWidth`), true, 'the page itself does not scroll sideways at phone width');
@@ -280,7 +243,7 @@ try {
   assert.equal(await b.ev(`getComputedStyle(document.querySelector('.panel')).transitionDuration`), '0s', 'prefers-reduced-motion: reduce turns transitions off');
   await b.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
 
-  // 7. a long message: "Show all (N more characters)" is a real button, reachable and operable by the keyboard, and expands in place (the scroll position stays)
+  // 5. a long message: "Show all (N more characters)" is a real button, reachable and operable by the keyboard, and expands in place (the scroll position stays)
   await b.type('big'); await b.enter();
   await b.until(`!!document.querySelector('.md-showall')`, 'the long answer is cut with a Show all button');
   assert.equal(await b.ev(`document.querySelector('.md-showall').tagName + '/' + document.querySelector('.md-showall').getAttribute('type')`), 'BUTTON/button');
@@ -291,15 +254,10 @@ try {
   await b.shot('showall-before');
   await b.ev(`document.querySelector('.md-showall').focus()`); await b.key('Enter', 'Enter', 13, '\r');
   await b.until(`!document.querySelector('.md-showall')`, 'the button is gone: everything is there');
-  assert.equal(await b.ev(`[...document.querySelectorAll('[data-key$=":ans:md"]')].pop().textContent.includes('Paragraph number 399 of a very long answer.')`), true, 'the whole answer is parsed in place');
+  assert.equal(await b.ev(`[...document.querySelectorAll('${ans}')].pop().textContent.includes('Paragraph number 399 of a very long answer.')`), true, 'the whole answer is parsed in place');
   assert.equal(await b.ev(`document.querySelector('[data-key="DomNode:chat:log"]').scrollTop`), top0, 'the scroll position did not move');
   await b.shot('showall-after');
 
-  //   the stopped note and the tool row, in dark, light and at phone width
-  await b.ev(`document.querySelector('.bubble.stopped').scrollIntoView({block: 'center'})`);
-  await b.ev(`document.documentElement.setAttribute('data-theme', 'dark')`); await b.shot('stopped-dark');
-  await b.ev(`document.documentElement.setAttribute('data-theme', 'light')`); await b.shot('stopped-light');
-  await b.size(390, 800, true); await b.ev(`document.querySelector('.bubble.stopped').scrollIntoView({block: 'center'})`); await b.shot('stopped-phone');
   assert.deepEqual(b.errors, [], 'no script error in the page');
   console.log('markdown page: ok');
-} finally { await b.close(); seat.stop(); }
+} finally { re.stop(); await b.close(); seat.stop(); }
