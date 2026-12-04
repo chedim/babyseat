@@ -1,7 +1,9 @@
 # babyseat in Home Assistant
 
-Status: describes the component in `custom_components/membrane/` as it ships in this release (its version in `manifest.json` is the package's; the domain stays `membrane`). Tests: `pytest tests/ha` (a fake Home Assistant, a fake seat binary, and a real private seat with a fake `claude`),
-`seat-tests/tests/ha_1143.rs` and `seat-tests/tests/session_1143.rs` (the routes the component calls), and `scripts/ha_core_smoke.py` (a real Home Assistant Core, by hand).
+Status: describes the component in `custom_components/membrane/` as it ships in this release (its version in `manifest.json` is the package's; the domain stays `membrane`). Tests: `pytest tests/ha` (a fake Home Assistant and a fake seat binary; the tests that ran a real private seat with a fake `claude` need a rewrite),
+`seat-tests/tests/ha_1143.rs` (the routes the component calls), and `scripts/ha_core_smoke.py` (a real Home Assistant Core, by hand).
+
+**Broken on branch `turn-cut`:** the component talks to the seat through the opencode-style session routes (`POST /session`, `/session/<sid>/message`, `/session/<sid>/prompt_async`: `custom_components/membrane/seat_client.py`), and the session door is gone with the turn engine. Assist and `membrane.ask` / `membrane.send_message` therefore get no answer from a seat on this branch until the component posts to `POST /membrane/chat/message` and reads the flat history (not built). The rows below describe the released component.
 
 The **babyseat (membrane)** integration (HACS) gives Home Assistant a seat. By default it **runs the seat itself, inside Home Assistant** (operator 2026-11-15): it downloads the seat of its own release, checks it, starts it on
 this machine and keeps it running. Or it **connects to a seat you run** elsewhere, with its address and a token. Either way Home Assistant gets three things: the seat as an **Assist conversation agent**, a few **entities and services** for the seat,
@@ -15,7 +17,7 @@ and the seat's **use of the house** (the model reads states and calls services t
 | Setup, the other way: *Connect to a seat I run*: the seat URL + token, or the add-on's discovery; a health check at setup; a token that ran out asks for a new one (reauth) | works |
 | Assist: the seat answers Home Assistant's conversations (one seat session per HA conversation; the speaker's name goes as a first line `[HA user: <name>]`) | works |
 | The seat uses the house: the model reads an entity's state and calls services through Home Assistant (`HaCall`), under an allow-list (default deny) and what the person exposed to Assist | works |
-| Entities: the seat reachable, a turn running, the model, turns today, last answer, last error; a select of the seat's model | works |
+| Entities: the seat reachable, the model; a select of the seat's model (the sensors for a running turn, turns today, last answer and last error read nothing on branch `turn-cut`: the chat has no turns) | works, partly |
 | Services: `membrane.send_message`, `membrane.ask` | works |
 
 One entry per Home Assistant: one seat.
@@ -139,7 +141,7 @@ The model writes `HaCall:<id>.request = {domain, service, data, target}` (a serv
 
 ## Entities
 
-Made from what the seat really knows (`GET /membrane/ha/metrics`, rows built by the seat's `ha` pack from its own turns; `GET /membrane/options`): `binary_sensor` *Reachable* (the seat answers its health), *Busy* (a turn is running); `sensor` *Model*, *Turns today*, *Last answer* (a time), *Last error* (the cause of the last failed turn, with the time of it as an attribute; a state is cut at Home Assistant's own 255 characters); `select` *Model*: the models the seat lists, the one it runs on, and choosing one writes `POST /membrane/options {loops: <model>}` (the seat's pick for the chat, the page's own post). The old component's 17 metric entities and its seat select are removed from the entity registry when an entry is upgraded (`async_migrate_entry`, 1.4): 13 of them read the efield, the thinker and the loops, which cliffvm does not have, and none continues. The list of rows is the seat's, so it changes with the seat, not with this component; a row added later appears after a reload of the integration.
+Made from what the seat really knows (`GET /membrane/ha/metrics`, rows built by the seat's `ha` pack from its own turns (the turn rows are empty on branch `turn-cut`: no turns); `GET /membrane/options`): `binary_sensor` *Reachable* (the seat answers its health), *Busy* (a turn is running); `sensor` *Model*, *Turns today*, *Last answer* (a time), *Last error* (the cause of the last failed turn, with the time of it as an attribute; a state is cut at Home Assistant's own 255 characters); `select` *Model*: the models the seat lists, the one it runs on, and choosing one writes `POST /membrane/options {loops: <model>}` (the seat's pick for the chat, the page's own post). The old component's 17 metric entities and its seat select are removed from the entity registry when an entry is upgraded (`async_migrate_entry`, 1.4): 13 of them read the efield, the thinker and the loops, which cliffvm does not have, and none continues. The list of rows is the seat's, so it changes with the seat, not with this component; a row added later appears after a reload of the integration.
 
 ## Services
 

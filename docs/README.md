@@ -25,10 +25,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | page | what it is |
 |---|---|
 | [porting-brief.md](porting-brief.md) | the rules for c1f and Rust work (read first) |
-| [chat-backends.md](chat-backends.md) | one interface for every program that answers a message (the claude CLI, OpenAI-compatible, peers, the brain): choose, plan, start, live progress, finish; how to add a backend |
-| [membrama-chat.md](membrama-chat.md) | a chat turn answered by a peer over shared memory (the local model peer membrama, or a Claude peer), as a rung beside `chat_oai`: the entry, the peer, the nodes of a round, retirement, errors, what is tested and what is not built |
-| [model-chat.md](model-chat.md) | the raw exchange with the model, one entity per chat (`ModelChat:<chat>`), the same shape whichever rung answered: the prompt, the reply with its thinking, each call and result; how a rung feeds it, the bound, what the Log tab shows |
-| [batch.md](batch.md) | the batch lane: many messages (a person's and the background lanes') in ONE model call, split back into per-message scripts that do the work (files, commands, agents) or start an agent; the memory doctrine without the agents-only tools; no call when the batch is empty |
+| [messenger.md](messenger.md) | the chat as a flat messenger: messages with `delivered` marks both ways, the reactor that answers by writing a message, the adopt of its messages, the shell channel; what is gone |
 | [logview.md](logview.md) | the boundary log as a view: what entered the VM (the journal's outside writes), read by a peer from its own cursor as small records, the cursor in the peer's namespace |
 | [c1f-layers.md](c1f-layers.md) | apps and layers, trust by position, privilege, class ownership, storage-mode header lines |
 | [goalgraph.md](goalgraph.md) | the goal graph: goals, tasks, waits and cards, the plan, the planner and worker lanes as chat messages, the reflex, the report to the chat, the planner ceiling (in progress: branch `goalgraph-auto`) |
@@ -36,7 +33,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [c1f-error.md](c1f-error.md) | the `Error` value kind: a failure that is not a null |
 | [cliffhanger-fields.md](cliffhanger-fields.md) | the field language's design: getters, setters, packs, the browser VM's host API (section 9) |
 | [semtext-and-legs.md](semtext-and-legs.md) | SemText: how text becomes graph entities (the tokenizer, spans, mentions, sentence vectors, the field, entity recall by worldline, the Memory class and the banner recall are built; legs are design) |
-| [chat-keys.md](chat-keys.md) | the session id in the message's key: why and how |
+| [chat-keys.md](chat-keys.md) | the chat id in the message's key and the key-range history query (history: sessions are gone, docs/messenger.md) |
 | [doctrine-barest.md](doctrine-barest.md) | the doctrine (the system prompt), the banner and the message: what the model gets, and what it promises |
 | [ui-rebuild-plan.md](ui-rebuild-plan.md) | the page as c1f view packs: status per slice, the shell and view-pack contract, markdown and Stop |
 | [graph-link.md](graph-link.md) | joining graphs: the page's and the seat's (slices 1 and 2 built: the page reports, the engine hooks), the seat's local peers over shared memory and the bridge to other machines (section 18, built in 0.7.63: `peers`, `peer_writes`, tokens, supervision, TLS, two seats), the rest design |
@@ -49,7 +46,6 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 |---|---|
 | [measurements-2026-11-14.md](measurements-2026-11-14.md) | the seat measured against the 0.7 records |
 | [bench-system-pilot.md](bench-system-pilot.md) | an end-to-end pilot with the model in the loop on an empty seat |
-| [reply-size.md](reply-size.md) | the size of an `entity_write` reply and the design that shrank it |
 | [token-growth.md](token-growth.md) | why input tokens per turn grow on a real store |
 | [append-write.md](append-write.md) | an append write for c1f: design, not built |
 | [lexicon-design.md](lexicon-design.md) | a lexicon in the graph: design, nothing built |
@@ -57,5 +53,5 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 
 ## The model's own pages
 
-The topics the model reads with `entity_read Help:<topic>` are files in `membrane/apps/barest.c1f/help/` (`start`, `c1f`, `packs`, `upgrade`, `banner`, `cliff`, `semtext`, `sql`, `legacy`, `ha`, `settings`, `environment`, `page`, `script`, `edit`, `peers`, `brain`, `chat-backends`);
+The topics the model reads with `entity_read Help:<topic>` are files in `membrane/apps/barest.c1f/help/` (`start`, `c1f`, `packs`, `upgrade`, `banner`, `cliff`, `semtext`, `sql`, `legacy`, `ha`, `settings`, `environment`, `page`, `script`, `edit`, `peers`);
 every code block in them is a test (`seat-tests/tests/help_1143.rs`).

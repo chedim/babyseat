@@ -8,7 +8,7 @@ class-based c1f.
 ```
 chat.c1f/
   chat.c1f            packs: c1f files, loaded in dependency order (a pack after the packs it imports)
-  chat_turn.c1f       packs with no import relation load in ALPHABETICAL order of their file path
+  llm.c1f             packs with no import relation load in ALPHABETICAL order of their file path
   ui/index.html       every other file is DATA at its path (served by the door; an entity of the file's path)
   ui/boot.js
 ```

@@ -1,5 +1,8 @@
 # The seat as a protocol compressor: more information through a smaller channel
 
+**Branch `turn-cut` note:** the measurements below are of the old in-seat turn engine (`chat_oai.c1f`, `run_agent`, the claude CLI), all gone from this repository; they are history. The reactor (graphlink) is the new place where a call to the model is made.
+
+
 Status: **a design frame, partly built.** It says which parts of the seat already work this way (with the code), what was measured on a live seat on 2026-11-30, and what is only proposed. A part that is proposed says so. Every number below is a decision or a measurement of one machine, not a promise.
 
 ## The frame

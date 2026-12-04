@@ -1,5 +1,8 @@
 # The goal graph (the one pack `goalgraph`)
 
+**Branch `turn-cut` (not released): this page is NOT true there.** The planner and worker lanes are chat messages answered by a turn, and the turn engine is gone: a lane message waits pending until a reactor answers, and the pack still reads `:turn` and `:response` entities that no longer exist (`goalgraph.c1f` was not updated; it is not in `barest.packs`). Rewriting it for the messenger is not done.
+
+
 A goal is worked as a graph of tasks, waits and cards. A planner pass writes the graph, a pool of workers runs its tasks, and the chat is told when nothing moves any more.
 
 **It is one pack, and a seat loads it by writing `Pack:goalgraph`** (the file is `membrane/packs/goalgraph.c1f`). It is not in `apps/barest.packs`: the engine registers its own built-in `goalgraph` before any pack loads, and the loader skips a shipped pack whose name is already loaded; a pack of any other name would fail against the built-in's classes. Shipping it, or calling the file `goalpack.c1f`, needs a cliffvm release without the built-in. The model is `Pool:workers.model` (the `pick` of every planner and worker message; empty = the seat's own pick). Everything below happens by itself once a goal exists: see "What runs without being asked".

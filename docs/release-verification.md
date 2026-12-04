@@ -1,7 +1,7 @@
 # Release verification: the auth checklist (#1143, 2026-11-14)
 
 What was verified, by which test, and what it found. Seats under test are REAL private seats started by the release launcher (`scripts/seat`: the shipped barest packs and app, the strict door,
-its own data folder, a free port, a fake `claude`; never a live seat, never a model). `PASS` = proved by a test that passes on this tree; `GAP` = a fact the operator must decide, nothing built.
+its own data folder, a free port, a fake `claude` (gone with the turn engine on branch `turn-cut`); never a live seat, never a model). `PASS` = proved by a test that passes on this tree; `GAP` = a fact the operator must decide, nothing built.
 
 Tests: `seat-tests/tests/release_verify_1143.rs` (Rust, real processes), `tests/js/release_verify.test.mjs` (headless Chrome), `tests/ha/test_release_launcher.py` (the Home Assistant component).
 
@@ -36,6 +36,8 @@ Tests: `seat-tests/tests/release_verify_1143.rs` (Rust, real processes), `tests/
 | B7 | Host header (DNS rebinding): the page cookie is given only when `Host` (port cut off, case-insensitive, `[::1]` bracketed) is `localhost`, `127.0.0.1`, `[::1]` or a name of the launch fact `host_names`; a loopback request with any other Host (or none) gets NO cookie and the protected routes are 401; a bearer token works with any Host; the LAN case (no cookie) is unchanged; the browser test gets its cookie through 127.0.0.1 | `the_page_cookie_is_given_only_for_a_host_name_of_this_machine_and_a_rebinding_page_gets_none`, `the_host_names_fact_adds_names_for_the_cookie_and_nothing_else` | PASS (was GAP, decision 3; the refusal is NO COOKIE, not a 421: see decision below) |
 
 ## Defects found and fixed (each with its red test first)
+
+Status: this is the record of the 0.7.63 verification. On branch `turn-cut` the session door (`door_session.c1f`), the turn engine and the legacy import named below are gone, and the security probes of `release_verify_1143.rs` were repointed to the chat and settings routes; the findings stay as history, and the sessions and turns they name no longer exist.
 
 1. **A request with no token ran its writes (critical).** Every `on-setter` of a pack runs whatever the reply is, and the door's 401 is only the REPLY. The session, chat and models families never
    checked who asked: a tokenless `POST /session`, `PATCH`/`DELETE /session/<sid>`, `POST /session/<sid>/prompt_async` and `/message`, `POST /membrane/chat/message` and `POST .../abort` answered `401`

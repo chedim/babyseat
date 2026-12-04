@@ -71,4 +71,4 @@ read as Errors that say why (`x is Error`, `why(x)`), as a `Command` or a `SqlQu
 
 ## The seat's sensors
 
-The integration shows the seat in Home Assistant: whether a turn is running, the model, the turns today, the time of the last answer and the last error. They come from the same turns you see in the chat.
+The integration shows the seat in Home Assistant: the model; the sensors that counted turns (busy, turns today, last answer, last error) read nothing, because the chat has no turns now (not rebuilt).

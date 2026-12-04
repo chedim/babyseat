@@ -67,8 +67,7 @@ None if ${'Note:a'}['text'] == None or ${'Note:b'}['text'] == None else {'wrote'
 -- value {"wrote": ["Note:a", "Note:b"]}
 ```
 
-### Doing the work, and starting an agent
+### Doing the work
 
 A script does not only look things up: `run` does what the message asks. A file is changed with an `Edit:` entity — set `path`, `old` and `new`, then `apply` (`Help:edit` shows each part) — and read with `read('/path')` in the results. A command runs with a `Command` entity: set `.cmd`, then `.run = {'id': ...}`; builds, tests, `git` and `gh` (commit and push too) are the script's to run.
 
-For work too big for one turn, or that the script will not wait for, it starts an agent and carries on: write an `Agent` entity with `title`, `prompt`, `n`, `model` and `banner`, then set its `go`. The agent works in a message of its own, and sees the banner but none of the conversation, so the whole task goes in `prompt`.

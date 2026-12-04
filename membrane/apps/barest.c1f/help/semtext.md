@@ -18,9 +18,8 @@ Note.keep on-setter keep-body:
 
 The layers are `sentences`, `words`, `identifiers`, `paths`, `urls` and `numbers`. They follow the text: write a new `text` and each one is read again.
 Your own legs are SemTexts too: a command's output, a file's content when it changes, a page you fetched, your plan. Each gets the
-same properties, and each can be mentioned (below). The chat makes one for every message you receive (`<message>:body`, a message is `Chat:main:message:<id>` or `Chat:session:<sid>:message:<id>`) and one for
-every answer you give (`<message>:turn:response:body`); a tool's result is plain text.
-Your earlier answers are entities you can read: `run_cliff` reads the `text` of `<message>:turn:response`. List the message ids with `entity_query`
+same properties, and each can be mentioned (below). The chat makes one for every message you receive (`<message>:body`, a message is `Chat:main:message:<id>`), your answers included (they are messages too); a tool's result is plain text.
+Your earlier answers are messages you can read: `run_cliff` reads their `text`. List the message ids with `entity_query`
 `q: kind:ChatMessage` (in id order, which inside one chat is oldest first; `offset` pages).
 
 ## A part of a text as an entity

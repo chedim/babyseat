@@ -21,7 +21,7 @@ over the one place the value lives, so nothing drifts. `kind` is `text | model |
 |---|---|---|---|
 | Model | `model.chat` (the model that answers: a dropdown of the local Ollama's chat models; none until picked; a set name that is not listed stays as an option marked not available) | `Minds:seat.loops` | live |
 | | `model.default`, `model.list`, `model.cloud` (fact `cloud_models`), `model.signin` (fact `chat_auth`: `api_key` or `login`), `model.cli` (fact `chat_claude_bin`) | the launch | read-only, restart |
-| Chat | `chat.name` (fact `seat_name`, default Bob: the doctrine's "Your name is ...", docs/doctrine-barest.md; one line of at most 120 characters), `chat.max_steps` (fact `chat_max_turns`, default 2048, 1 to 100000), `chat.timeout` (fact `chat_turn_timeout_s`, default 21600 s, 1 to 604800) | the row's own `value` (journalled, survives a restart) | live |
+| Chat | `chat.name` (fact `seat_name`, default Bob: the doctrine's "Your name is ...", docs/doctrine-barest.md; one line of at most 120 characters) (`chat.max_steps` and `chat.timeout` are still rows, facts `chat_max_turns` and `chat_turn_timeout_s`; nothing reads them on branch `turn-cut`: the turn engine is gone) | the row's own `value` (journalled, survives a restart) | live |
 | Map | `map.hidden`, `map.hidden_prefix` (lists), `map.window` (default 150, 1 to 10000), `map.poll_ms` (default 2000, 200 to 600000); `map.fade_s` (read-only) | the row's own `value` | live; the Map rows are hidden in the window while the field view is disabled |
 | Home | `home.allow` (one `HaAllow:<name>` entry per name: `services`, `entities`; default deny) | `HaAllow:<name>` | live |
 | Import | `import.history` (fact `legacy_path`), `import.sources` (`SqlSource:<name>`: `ro` or `rw`), `import.embeddings` ("Sentence vectors": `Embed:queue.line`, how many texts have their vectors or why the queue waits; fact `embed_model` names the model, default `mxbai-embed-large`; `packs/embed.c1f`) | the launch, `SqlSource`, `Embed:queue` | read-only, restart |
@@ -34,7 +34,7 @@ over the one place the value lives, so nothing drifts. `kind` is `text | model |
 ## The one write door
 
 `Setting:<group>.<key>.set = <value>`, written by one `POST /mcp` `tools/call` `entity_write`. The setter checks the value (each arm refuses with its reason); a good value is written to its owner and `applied` says when
-(`refused` is cleared); a bad one writes `refused = <reason>` and NOTHING else. The reply of the write carries the reactions, so the page sees `refused` at once. The readers (`chat_turn.c1f`, `door_fieldvm.c1f`) read `Setting:*.current` first, then the launch fact,
+(`refused` is cleared); a bad one writes `refused = <reason>` and NOTHING else. The reply of the write carries the reactions, so the page sees `refused` at once. The readers (`door_fieldvm.c1f`; `chat_turn.c1f` before branch `turn-cut`) read `Setting:*.current` first, then the launch fact,
 then the pack's own default. `GET /ui/fieldvm/active` with no `m` uses `map.window` (default 150); an `m` that is named but is not a number of at least 1 is a 400. Who wrote a value is NOT recorded (no users).
 
 ## The window (`settings_view.c1f`)

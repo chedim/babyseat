@@ -2,41 +2,29 @@ PACK chat 1
 IMPORT door 1
 IMPORT semtext 1
 RESIDENT Doorbell
--- THE BARE CHAT (#1143, operator 2026-11-12): ONE chat, `membrane::Chat:main`, no persons, no security. The route is the door's
--- `session` family:
+-- THE FLAT CHAT (#1143, docs/messenger.md): ONE chat, `membrane::Chat:main`, no persons, no security, a MESSENGER: a flat list of messages and nothing else. A message controls nothing: it has no turn,
+-- no response and no tool rows. The reactor (the graphlink-react peer) reads the pending messages, answers by writing a NEW message, and each side marks what it was given with `delivered`.
+-- The routes (the door's `session` family):
 --   POST /membrane/chat/message {text}   the person's message becomes an entity under the chat; 202 {id}
---   GET  /membrane/chat/message/<id>     {id, text, state, response, tools}: poll it until `state` is done (or error)
---   GET  /membrane/chat/messages?limit=N&before=<id>   the HISTORY, one answer: the newest N turns (default 20), oldest first, each the
---                                         message view plus its tools; `before` pages to older turns (see "GET: the history" below)
---   POST /membrane/chat/message/<id>/abort    STOP (the page's Stop button): the running turn of that message ends as an error whose answer is what was said so far plus a stopped line, and its CLI is killed; a message with nothing running: 200 true; an unknown id: 404 (`?sid=` names a session, as the GETs')
---   GET  /membrane/chat/message/<id>/events   the same message as an event stream (text/event-stream): one `message` event per change of
---                                         `stream_view` (the partial answer and the tools' names as they are written), the last one when
---                                         `state` is done or error, then the connection closes (docs/cliffvm.md, "The event stream")
--- THE KEY (docs/chat-keys.md, operator 2026-11-14 "put session id in the key"): a message is `membrane::Chat:main:message:<id>` (the main chat) or
--- `membrane::Chat:session:<sid>:message:<id>` (a session), the kind ChatMessage (its eid names the class Chat, as the constructor rule says). The session id is IN the key, so
--- "the messages of session X" is a key-prefix range of the `(cls, k)` index (no body read). `<id>` is `<ms>-<n>` with n padded to 8 digits, so key order is time order inside a chat.
--- A sid holds no `:` (a message or a history request that names one with a colon is refused). EVERY message also has a TIME ROW `membrane::Chat:main:time:<id>:<where>`
--- (<where> = `main` or `session:<sid>`; the kind ChatLine, with the `chat` property): the keys of all the chats in ONE time order, for the history that reads every turn (no `sid`).
--- THE TURN is the entity under it, `<message>:turn` (ChatTurn {status: queued/running/done/error (a getter over `state`), started, ended, queued_at, message}),
--- the one run of the model that answers the message. It OWNS, by the colon path, its answer `...:turn:response` (ChatResponse {text, error})
--- and each tool the model ran `...:turn:tool:<tool id>` (ChatTool {name, input, result}): retiring the turn (`retire = true`) retires them.
--- packs/chat_turn.c1f runs the turn. The kinds are
--- ChatMessage / ChatResponse / ChatTool, not Message / Response: a pack owns the classes it declares on, and Message was retired
--- from messages.c1f for that reason.
--- The chat's banner is the instance `membrane::Banner:admin:main`, born at start by the app's default_banner pack (the model replaces its `text`); chat_turn.c1f reads its `text`. `queued` is written AFTER the message and its turn are born (a birth runs no setter): it is the event the turn (chat_turn.c1f) starts on.
--- The id is the arrival time in milliseconds and the request's number: `<ms>-<n>`.
--- THE BODY (docs/semtext-and-legs.md): the message's words are ALSO a SemText, made explicitly, `<message>:body` (packs/semtext.c1f): its sentences, words,
--- identifiers and paths are read from it, and `mention = True` asks the mention rules (packs/mentions.c1f, when loaded) to turn its words into entities. The message's
--- `text` stays what it was (the page's API); the body holds the same string once more. The answer is a SemText the same way (chat_turn.c1f, `...:turn:response:body`); a tool's result is not.
+--   GET  /membrane/chat/message/<id>     the message's page row: {id, text, state, response, ...}; `state` is `queued` until the reactor marks it delivered, then `done`
+--   GET  /membrane/chat/messages?limit=N&before=<id>   the HISTORY, one answer: the newest N messages (default 20), oldest first; `before` pages to older ones (see "GET: the history" below)
+--   GET  /membrane/chat/message/<id>/events   the message as an event stream: one `message` event per change of its row, the last when `state` is done, then the connection closes
+--   POST /membrane/chat/message/<id>/abort    kept for the page's Stop button; there is no running turn to stop, so it answers 200 `true` (an unknown id: 404) and changes nothing
+-- THE KEY: a message is `membrane::Chat:main:message:<id>`, the kind ChatMessage (its eid names the class Chat, as the constructor rule says). `<id>` is `<ms>-<n>` with n padded to 8 digits, so key order is
+-- time order. EVERY message also has a TIME ROW `membrane::Chat:main:time:<id>:main` (the kind ChatLine): the history reads those in one time order. A message the reactor writes has the id of the message it
+-- answers plus `-r<n>`, and is adopted into this shape (see "A MESSAGE THE REACTOR WRITES" below).
+-- THE BODY (docs/semtext-and-legs.md): the message's words are ALSO a SemText, made explicitly, `<message>:body` (packs/semtext.c1f): its sentences, words, identifiers and paths are read from it, and
+-- `mention = True` asks the mention rules (packs/mentions.c1f, when loaded) to turn its words into entities. The message's `text` stays what it was (the page's API).
 
--- THE DOORBELL (#1143, the graph link slice 2, docs/graph-link.md decision 10): `Doorbell:chat.at` is the time of the last thing that happened in any chat: a message posted (`queued`) or a turn changing state (queued, running, done,
--- error). It is a value of its own, NOT under `Chat:` (the link never serves `Chat:`), so the chat page can subscribe it and fetch the history route ONLY when it changes. One stored row; it holds no text.
+-- THE DOORBELL (#1143, the graph link slice 2, docs/graph-link.md decision 10): `Doorbell:chat.at` is the time of the last thing that happened in any chat: a message posted (`queued`). It is a value of its own, NOT under `Chat:` (the link never serves `Chat:`), so the chat page can subscribe it and fetch the history route ONLY when it changes. One stored row; it holds no text.
 ChatMessage.queued on-setter chat-bell-posted:
   WHEN this.queued == True:
     ('Doorbell:chat').at = clock
--- THE BELL ALSO RINGS FOR WHAT THE PAGE SHOWS INSIDE A TURN (operator 2026-11-29: the chat stopped rendering updates until a reload): the turn's status `note` and a tool row appearing. Each is a plain write of a stored property,
--- so it costs one bell write. (A first try rang from a setter on `ChatMessage.page_vals`, the list of everything the page renders: it made that eager getter recompute at EVERY tool-row write, and a long turn's `oai-next` loop
--- ran out of its 100,000 steps on Memo, 2026-11-29: eight rounds, then a quiet empty answer.)
+
+-- it rings for what the other side does too: the reactor's mark on a message, and a message the reactor wrote (born `delivered`), so a page that waits for the doorbell reads the new state
+ChatMessage.delivered on-setter chat-bell-delivered:
+  WHEN this.delivered == True:
+    ('Doorbell:chat').at = clock
 
 Chat.title getter: 'main'
 -- the model of the seat's own pick (the launcher's `minds.seat_default`; NONE ('') unless the developer mode names `claude`): a session or a message with no pick of its own runs on it
@@ -73,8 +61,6 @@ Chat.view getter: this.flat
 Chat.stream_view getter: this.flat
 Chat.history_view getter: this.flat
 Chat.page_view getter: this.flat
--- a response's summary is its whole text (nearer class than the root `Entity.summary`, packs/entity.c1f): the banner's error line shows it.
--- `state` is written once per step (running, then done/error): a turn that has none yet is queued (a constructor's first value and the start's write would be two writes in one round, which the loop guard refuses).
 
 Request.o_session getter: this.route == '/membrane/chat/message' or this.route == '/membrane/chat/messages' or startswith(this.route, '/membrane/chat/message/')
 Request.m_session getter: ['POST'] if (this.route == '/membrane/chat/message' or this.ab1_on) else ['GET']
@@ -120,16 +106,14 @@ Request.cm_post getter:
   ELSE WHEN this.cm_id == None: None
   ELSE: {'status': 202, 'body': {'id': this.cm_id}}
 
--- ---- POST: STOP (the abort of the running turn; the same stop the session door gives, packs/door_session.c1f, on the one chat's route) -------------------------------
--- the turn is running when its state says so (its CLI is the `Command:chat:<cp>` of the message); the answer so far (`partial_text`) is kept on the message BEFORE the stop, and the turn's finish (chat_turn.c1f) writes it
--- with the stopped line as the response. An idle message is a 200 and nothing else.
+-- ---- POST: STOP (kept for the page's Stop button; nothing runs per message, so it never stops anything) ----
+-- `ab1_live` needs a `running` state, which a flat message never has: an existing message is a 200 `true`, an unknown one a 404.
 Request.ab1_on getter: startswith(this.route, '/membrane/chat/message/') and tail(this.route, 6) == '/abort'
 Request.ab1_gid getter: replace(replace(this.route, '/membrane/chat/message/', ''), '/abort', '')
 Request.ab1_cp getter: ('session:' + this.cm_qsid + ':message:' + this.ab1_gid if this.cm_qsid != '' else 'main:message:' + this.ab1_gid) if replace(this.cm_qsid + this.ab1_gid, ':', '') == this.cm_qsid + this.ab1_gid else None
 Request.ab1_view getter: ${'membrane::Chat:' + this.ab1_cp}['view'] if this.ab1_on and this.ab1_cp != None else None
 Request.ab1_live getter: this.entrant and this.ab1_on and this.method == 'POST' and this.ab1_view != None and ${this.ab1_view}['state'] == 'running'
 Request.ab1_turns getter: [this.ab1_cp] if this.ab1_live == True else None
--- (the setter that stops the CLI is in chat_turn.c1f: only a pack that imports `proc` may write a Command's verb)
 Request.ab1_reply getter:
   WHEN this.ab1_view == None: {'status': 404, 'body': {'error': 'no such message'}}
   ELSE WHEN this.ab1_live == True and this.ab1_done != True: None
