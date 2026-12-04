@@ -74,7 +74,7 @@ def test_the_wheel_is_tagged_for_the_platform_and_carries_the_dist_folder(tmp_pa
     assert mode & stat.S_IXUSR and mode & stat.S_IXOTH
     assert z.read("membrane/dist/VERSION").decode().strip() == __version__
     # nothing of the repo's other folders rides along
-    assert not [n for n in names if n.startswith(("native/", "tests/", "docs/", "custom_components/"))]
+    assert not [n for n in names if n.startswith(("native/", "tests/", "docs/"))]
 
 
 @needs_build

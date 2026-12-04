@@ -11,8 +11,8 @@ without replaying history.
 The seat is one small native program, `cliffvm` (Rust, one SQLite file, no Python, no Ollama, no database server). Its packs and its page are
 files written in **c1f**, the field's own language, so the model can read, change and replay all of it.
 
-> **The names.** **babyseat** is the project (PyPI `babyseat`, Docker `chedim/babyseat`, the Home Assistant integration). **membrane**
-> is its memory layer, so the `membrane` command alias, the `membrane/` source folder, the `.membrane` folders and the Home Assistant domain keep that
+> **The names.** **babyseat** is the project (PyPI `babyseat`, Docker `chedim/babyseat`). **membrane**
+> is its memory layer, so the `membrane` command alias, the `membrane/` source folder, the `.membrane` folders keep that
 > name. **cliffvm** is the program. **cliffhanger** is the reactive graph language it runs ([chedim/cliffhanger](https://github.com/chedim/cliffhanger)).
 
 Version **0.7.63**. This is a rebuild: the 0.7 Python seat is retired (see [Upgrading](#upgrading-from-the-python-seat-07x)).
@@ -24,15 +24,13 @@ Version **0.7.63**. This is a rebuild: the 0.7 Python seat is retired (see [Upgr
 - **One chat, in your browser.** The page has Chat (a flat list of messages, markdown) and
   Settings (the model, limits, what the seat knows about itself). It is a set of c1f view packs that run in the browser.
 - **The model works on the field, not on a prompt.** Field tools only: `entity_query`, `entity_read`, `entity_write`, `entity_create`, `entity_update`, `entity_delete` and `run_cliff`
-  (a small block of c1f run in one call). Files, commands, HTTP, SQL and Home Assistant are entities the model writes to; the answer is a receipt it reads.
+  (a small block of c1f run in one call). Files, commands, HTTP and SQL are entities the model writes to; the answer is a receipt it reads.
   The model can load its own packs and replace its own banner ([docs/cliffvm.md](docs/cliffvm.md)).
-- **Home Assistant.** A HACS integration runs the seat inside Home Assistant (or connects to one you run), makes it an Assist conversation agent and lets the model use the house
-  ([docs/home-assistant.md](docs/home-assistant.md)).
 - **Your choice of model.** (Released 0.7.63; on branch `turn-cut` the reactor, not the seat, runs the model: [docs/messenger.md](docs/messenger.md).) The default backend is a local Ollama (`seat_backend`, `http://127.0.0.1:11434`): no model is chosen at the start, and the page opens a window while a model or a name is not chosen, with a dropdown of the chat models Ollama lists. Any OpenAI-compatible endpoint works too (the boot fact `cloud_models`); the `claude` CLI is a developer mode ([docs/cliffvm.md](docs/cliffvm.md)). Pull a model first: `ollama pull <name>`.
 - **Seats and programs can share a graph (0.7.63).** Local programs over shared memory (the fact `peers`), other machines through `graphlink-bridge` (TCP with tokens and TLS), and two seats reading each other's nodes: [docs/graph-link.md](docs/graph-link.md), section 18. The protocol and its crates: [chedim/graphlink](https://github.com/chedim/graphlink).
 - **Local and strict.** The door listens on `127.0.0.1`; every route needs a signed token; the page gets one only from this machine ([docs/auth.md](docs/auth.md)).
 
-Not in this release: the 3D field view (built, switched off: `membrane/apps/field.c1f`), the Home Assistant sidebar panel and relay, Blurp and the
+Not in this release: the 3D field view (built, switched off: `membrane/apps/field.c1f`), Blurp and the
 quota/self/toybox features of 0.7. They are in the tag `python-seat-last` and the 0.7.53 package.
 
 ## Install
@@ -46,7 +44,6 @@ macOS and Linux (x86_64 and arm64); there is no Windows build. The macOS binarie
 | installer | `curl -fsSL https://raw.githubusercontent.com/chedim/membrane/main/install.sh \| sh` (installs `~/.local/share/membrane-app/<version>` and a `~/.local/bin/babyseat` link; `--version X.Y.Z` picks one) | at the 0.7.63 release |
 | Docker | `docker run -p 127.0.0.1:4096:4096 -v babyseat-data:/data chedim/babyseat --fact seat_backend=http://host.docker.internal:11434` (the image has no `claude` CLI; Ollama runs on the host; the admin token: `docker exec <container> cat /data/admin.token`) | at the 0.7.63 release |
 | binary | the GitHub release's `babyseat-0.7.63-<target>.tar.gz` and its `.sha256` (targets: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`): check the sha256, unpack, run `bin/cliffvm serve` | at the 0.7.63 release |
-| Home Assistant | the HACS integration downloads the seat's binary and runs it inside Home Assistant (next section) | at the 0.7.63 release |
 | from source | the next section | works today |
 
 `babyseat` and `membrane` are one command: it starts `cliffvm serve` and nothing else. The old subcommands (`opencode`, `store`, `ingest`, ...) are gone.
@@ -95,21 +92,7 @@ is read from the seat's environment (`OPENAI_API_KEY`) and never stored. Anthrop
 
 
 **Reaching the seat from another machine.** The door opens on `127.0.0.1` only. `--bind 0.0.0.0` opens it to the network (every route still needs a token), and
-`--fact host_names=seat.local` lets the page hand out its cookie for a name you reach it by; from another machine the page itself needs a token (the Home Assistant component carries one).
-
-## Home Assistant
-
-1. HACS, three dots, *Custom repositories*, `https://github.com/chedim/membrane`, category *Integration*; install **babyseat (membrane)** and restart Home Assistant.
-2. *Settings, Devices & services, Add integration, babyseat (membrane)*, then one of:
-   - **Run a seat inside Home Assistant** (the default): pick the provider (Anthropic with an API key, an OpenAI-compatible endpoint, or Ollama: Home Assistant's own Ollama server and model are filled in) and submit.
-     The integration downloads the seat of its own release for this machine (Linux x86_64/aarch64: the static musl build; macOS), checks its sha256 and every file, keeps its data in `<config>/membrane/` and runs it on 127.0.0.1;
-     *Configure* changes the provider, model or key later.
-   - **Connect to a seat I run**: the seat's address (`http://<seat-machine>:4096`; the seat needs `--bind` for that) and the token in `<data>/admin.token`.
-3. *Settings, Voice assistants*: pick the **Membrane seat** conversation agent.
-
-An entry of 0.7.53 that ran the seat inside Home Assistant comes back by itself on its Ollama server, and the new seat imports its chat history. The integration installs no pip package. It makes a hidden Home Assistant user, *Membrane*, and runs every call the model writes as that
-user, so Home Assistant's own permissions decide what the model may touch. Details, what is not verified yet, the allow-list and the entities: [docs/home-assistant.md](docs/home-assistant.md).
-A Supervisor add-on (`addon/`) is in the repository; it is not supported.
+`--fact host_names=seat.local` lets the page hand out its cookie for a name you reach it by; from another machine the page itself needs a token.
 
 ## Upgrading from the Python seat (0.7.x)
 
@@ -129,11 +112,11 @@ The seat runs on macOS and Linux alike. On macOS the data folder is `~/Library/A
 ```
 cd native && cargo test --release --no-default-features --features bin   # the seat: Rust, real processes, no model
 node tests/js/<name>.test.mjs                                            # the page (some need Chrome: CHROME=...)
-pytest tests/ha tests/wrapper                                            # the Home Assistant component and the thin Python launcher
+pytest tests/wrapper                                                     # the thin Python launcher
 ```
 
 Layout: `seat-tests/` (the seat's tests, on the pinned engine; the engine itself, the VM and the host in Rust, is github.com/chedim/cliffvm, taken at `CLIFFVM_VERSION`), `membrane/packs/` (the seat's packs, c1f), `membrane/apps/` (the barest app: the packs and the page; `field.c1f`, the disabled 3D view),
-`membrane/launcher.py` (the whole Python: finds the binary and execs it), `custom_components/membrane/` (Home Assistant), `scripts/` (`seat`, `dist/`), `docs/`.
+`membrane/launcher.py` (the whole Python: finds the binary and execs it), `scripts/` (`seat`, `dist/`), `docs/`.
 [AGENTS.md](AGENTS.md) is the checklist for contributors and coding agents.
 
 ## Status

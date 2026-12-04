@@ -90,15 +90,14 @@ scenario('the view is lazy: nothing is drawn or asked before the tab is shown; t
 
 scenario('one section per group, in the operator\'s order, each row in its order; the Map rows are not shown', () => {
   const w = world().open();
-  assert.deepEqual(w.kids('DomNode:setv:groups'), ['model', 'chat', 'home', 'import', 'access', 'limits'].map((g) => 'DomNode:setg:' + g), 'Model, Chat, Home, Import, Access, Limits; no Map');
-  for (const [g, t] of [['model', 'Model'], ['chat', 'Chat'], ['home', 'Home'], ['import', 'Import'], ['access', 'Access'], ['limits', 'Limits']]) {
+  assert.deepEqual(w.kids('DomNode:setv:groups'), ['model', 'chat', 'import', 'access', 'limits'].map((g) => 'DomNode:setg:' + g), 'Model, Chat, Import, Access, Limits; no Map');
+  for (const [g, t] of [['model', 'Model'], ['chat', 'Chat'], ['import', 'Import'], ['access', 'Access'], ['limits', 'Limits']]) {
     assert.equal(w.get('DomNode:setg:' + g + ':h').text, t); assert.equal(w.get('DomNode:setg:' + g).tag, 'section');
   }
   assert.match(w.get('DomNode:setg:access:sub').text, /Read-only/); assert.match(w.get('DomNode:setg:limits:sub').text, /restart/);
   const rowsOf = (g) => w.kids('DomNode:setg:' + g + ':rows').map((e) => e.replace('DomNode:set:', ''));
   assert.deepEqual(rowsOf('model'), ['model.chat', 'model.default', 'model.list', 'model.cloud', 'model.signin', 'model.cli']);
   assert.deepEqual(rowsOf('chat'), ['chat.max_steps', 'chat.timeout']);
-  assert.deepEqual(rowsOf('home'), ['home.allow']);
   assert.deepEqual(rowsOf('access'), ['access.token_life', 'access.token_file', 'access.mode', 'access.port']);
   assert.equal(rowsOf('limits').length, 9);
   assert.equal(w.eids('DomNode:set:map.').length, 0, 'a hidden row has no node'); assert.equal(w.eids('DomNode:setg:map').length, 0, 'and no group');
@@ -202,50 +201,6 @@ scenario('a restart row has NO control: its value, the badge and the launch line
   assert.equal(w.get('SetRow:access.port').draft, undefined); assert.equal(w.asked('setw:access.port'), undefined);
   // a write to its door is not made by the view even if its `go` is poked
   w.write('SetRow:access.port', 'go', 1); assert.equal(w.asked('setw:access.port'), undefined);
-});
-
-scenario('the allow-list editor: add, edit, remove an entry, Save: one write of the whole list', () => {
-  const w = world().open((rows) => { byId(rows, 'home.allow').current = [{ name: 'kitchen', services: ['light.turn_on'], entities: ['light.*'] }, { name: 'temp', services: ['states.read'], entities: ['sensor.t'] }]; });
-  assert.equal(w.n('home.allow', 'now').text, 'In force: 2 entries: kitchen, temp');
-  assert.equal(w.n('home.allow', 'add').text, 'Add an entry');
-  assert.deepEqual(w.kids('DomNode:set:home.allow:form').map((e) => e.split(':').pop()), ['lines', 'add', 'save']);
-  assert.deepEqual(w.kids('DomNode:set:home.allow:lines').map((e) => e.split(':').pop()), ['eikitchen', 'eitemp'], 'the entries keep the seat\'s order');
-  assert.equal(w.n('home.allow', 'eikitchen:a').value, 'kitchen'); assert.equal(w.n('home.allow', 'eikitchen:b').value, 'light.turn_on'); assert.equal(w.n('home.allow', 'eikitchen:c').value, 'light.*');
-  assert.equal(w.n('home.allow', 'eitemp:a').value, 'temp');
-  // edit the services of kitchen, remove temp, add a new entry
-  w.type('home.allow', 'eikitchen:b', 'light.turn_on, light.turn_off');
-  w.click('DomNode:set:home.allow:eitemp:x');
-  assert.equal(w.get('DomNode:set:home.allow:eitemp'), null, 'the removed entry\'s nodes leave'); assert.equal(w.get('DomNode:set:home.allow:eitemp:a'), null);
-  w.click('DomNode:set:home.allow:add');
-  assert.equal(w.n('home.allow', 'en1:a').parent, 'DomNode:set:home.allow:en1:fa', 'an empty entry appears');
-  assert.equal(w.n('home.allow', 'lines').tag, 'div', 'the entries\' container stays when entries come and go'); assert.equal(w.n('home.allow', 'en1').parent, 'DomNode:set:home.allow:lines');
-  assert.equal(w.n('home.allow', 'eikitchen:b').value, 'light.turn_on, light.turn_off', 'the entry that stayed keeps what was typed');
-  w.type('home.allow', 'en1:a', 'hall'); w.type('home.allow', 'en1:b', 'light.*'); w.type('home.allow', 'en1:c', 'light.hall, light.stairs');
-  assert.equal(w.asked('setw:home.allow'), undefined, 'nothing goes to the seat before Save');
-  w.submit('home.allow');
-  assert.deepEqual(JSON.parse(w.asked('setw:home.allow').body).params.arguments, { spec: 'Setting:home.allow', prop: 'set', value: [
-    { name: 'kitchen', services: ['light.turn_on', 'light.turn_off'], entities: ['light.*'] },
-    { name: 'hall', services: ['light.*'], entities: ['light.hall', 'light.stairs'] }] });
-  w.reply('setw:home.allow', 200, MCP_OK());
-  w.reply('settings', 200, w.rows((r) => applied(r, 'home.allow', [{ name: 'kitchen', services: ['light.turn_on', 'light.turn_off'], entities: ['light.*'] }, { name: 'hall', services: ['light.*'], entities: ['light.hall', 'light.stairs'] }])));
-  assert.equal(w.n('home.allow', 'state').text, 'Applied.'); assert.equal(w.n('home.allow', 'now').text, 'In force: 2 entries: kitchen, hall');
-  assert.equal(w.n('home.allow', 'lines').tag, 'div', 'the container survives the redraw'); assert.equal(w.n('home.allow', 'eihall').parent, 'DomNode:set:home.allow:lines');
-  assert.equal(w.n('home.allow', 'eihall:b').value, 'light.*', 'the entries are drawn again from what is in force'); assert.equal(w.get('DomNode:set:home.allow:en1'), null);
-  // an entry with no name is the seat's to refuse, and its reason is shown
-  w.click('DomNode:set:home.allow:add'); w.submit('home.allow');
-  assert.equal(JSON.parse(w.asked('setw:home.allow').body).params.arguments.value.at(-1).name, '');
-  w.reply('setw:home.allow', 200, MCP_OK());
-  w.reply('settings', 200, w.rows((r) => { applied(r, 'home.allow', [{ name: 'kitchen', services: ['light.turn_on', 'light.turn_off'], entities: ['light.*'] }, { name: 'hall', services: ['light.*'], entities: ['light.hall', 'light.stairs'] }]); refused(r, 'home.allow', 'Allowed actions must be a list of {name: text, services: [text], entities: [text]}'); }));
-  assert.match(w.n('home.allow', 'state').text, /^Refused: Allowed actions must be a list/);
-  assert.ok(w.get('DomNode:set:home.allow:en2:a'), 'the empty entry is still there to fill or remove');
-});
-
-scenario('an allow-list with no entry says nothing is allowed; the first entry can be added and saved', () => {
-  const w = world().open();
-  assert.equal(w.n('home.allow', 'now').text, 'In force: no entry: nothing is allowed');
-  w.click('DomNode:set:home.allow:add'); w.type('home.allow', 'en1:a', 'a'); w.type('home.allow', 'en1:b', 'states.read'); w.type('home.allow', 'en1:c', '');
-  w.submit('home.allow');
-  assert.deepEqual(JSON.parse(w.asked('setw:home.allow').body).params.arguments.value, [{ name: 'a', services: ['states.read'], entities: [] }]);
 });
 
 scenario('a list editor (a row of kind list; the Map lists are not shown in this release): lines, add, remove, empty lines left out, Save', () => {

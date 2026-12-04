@@ -8,7 +8,7 @@ IMPORT shell_view 1
 -- refresh is a rule of this pack.
 --   SettingsView:main   the view: `open`, `want` (a read of the rows is wanted: bumped on open, on re-showing the tab, after a write, on "Try again"), `note` (why the read failed), `groups`
 --   SetRow:<id>         one setting (`<group>.<key>`): `raw` is the seat's row (GET /ui/settings: descriptor + `current` + `refused` + `applied`), `draft` what the person is typing (text for a text or a number,
---                       a list of {u, a, b, c} for a list or an allow-list), `busy`, `asked`, `note` / `note_kind` (the result of the last Save, shown next to the row)
+--                       a list of {u, a, b, c} for a list), `busy`, `asked`, `note` / `note_kind` (the result of the last Save, shown next to the row)
 --   Fetch:settings      the read of the rows (GET /ui/settings, settings.c1f)        Fetch:setw:<id>   the write of one row (ONE POST /mcp, entity_write of `Setting:<id>.set`)
 -- EVERYONE WHO REACHES THE PAGE IS THE ADMIN: no person or permission is known here, and the seat turns no caller down for who it is. A refusal of a
 -- value (a number out of range, a name that is not a model name) is the seat's own reason, shown in place next to the row; nothing is hidden, nothing is clamped.
@@ -29,8 +29,8 @@ Nav.active on-setter settings-activate:
     ('SettingsView:main').want = (${'SettingsView:main'}['want'] or 0) + 1
 
 -- the group titles, as the operator named them; a group the seat adds shows under its own id
-SettingsView.titles getter: {'model': 'Model', 'chat': 'Chat', 'home': 'Home', 'import': 'Import', 'access': 'Access', 'limits': 'Limits', 'components': 'Components'}
-SettingsView.subs getter: {'model': 'Which model answers your messages.', 'chat': 'How far and how long one answer may go.', 'home': 'What the model may do in the house.', 'import': 'Other data the seat can read.', 'access': 'Read-only. Everyone with access is the admin.', 'limits': 'Read-only. These are set when the seat starts; a change needs a restart.'}
+SettingsView.titles getter: {'model': 'Model', 'chat': 'Chat', 'import': 'Import', 'access': 'Access', 'limits': 'Limits', 'components': 'Components'}
+SettingsView.subs getter: {'model': 'Which model answers your messages.', 'chat': 'How far and how long one answer may go.', 'import': 'Other data the seat can read.', 'access': 'Read-only. Everyone with access is the admin.', 'limits': 'Read-only. These are set when the seat starts; a change needs a restart.'}
 -- what the line at the top says: a failed read (text, with the seat's reason), or that the first read is on its way
 SettingsView.msg getter: this.note if this.note else ('' if this.loaded == True else 'Loading the settings…')
 
@@ -164,7 +164,6 @@ SetRow.now getter:
   ELSE WHEN this.kind == 'text': str(this.cur) if this.cur else 'empty (the seat uses its own default)'
   ELSE WHEN this.kind == 'number': str(this.cur) + this.unit_txt
   ELSE WHEN this.kind == 'list': join(this.cur, ', ') if len(this.cur or []) > 0 else 'empty'
-  ELSE WHEN this.kind == 'allowlist': (str(len(this.cur)) + (' entry: ' if len(this.cur) == 1 else ' entries: ') + join([str(${e}['name']) for e in this.cur], ', ')) if len(this.cur or []) > 0 else 'no entry: nothing is allowed'
   ELSE: ''
 -- the value of a restart row, as lines (a list of things is one line each; a thing is its name and what is known of it)
 SetRow.shown getter:
@@ -180,7 +179,6 @@ SetRow.limits getter:
   ELSE WHEN this.kind == 'model': ''
   ELSE WHEN this.kind == 'text': ('Default: ' + str(${this.raw}['default'])) if ${this.raw}['default'] != None else ''
   ELSE WHEN this.kind == 'list': 'One value per line; an empty line is left out.'
-  ELSE WHEN this.kind == 'allowlist': 'Services and entities are separated by commas, for example light.turn_on, light.*. An entry with no name is refused.'
   ELSE: ''
 SetRow.how_txt getter: ('How to change it: ' + str(${this.raw}['how']) + '.') if ${this.raw}['how'] else 'It is set when the seat starts; a change needs a restart.'
 SetRow.view getter: {'id': this.rid, 'group': str(${this.raw}['group']), 'label': str(${this.raw}['label'] or this.rid), 'help': str(${this.raw}['help'] or ''), 'kind': this.kind, 'live': ${this.raw}['live'], 'badge': 'Applies now' if ${this.raw}['live'] == 'live' else 'Needs a restart', 'edit': this.edit, 'now': this.now, 'shown': this.shown, 'limits': this.limits, 'how': this.how_txt, 'choices': this.choices, 'opts': this.opts, 'next': this.next_id, 'cur': str(this.cur or ''), 'unit': ${this.raw}['unit'], 'note': this.note or '', 'note_kind': this.note_kind or '', 'busy': this.busy == True} if this.raw != None else None
@@ -304,9 +302,9 @@ SetRow.view on-setter set-draw-model:
     FOR x IN [x for x in instances('DomNode') if startswith(x.eid, b + ':o:') and not (x.eid in keep)]:
       (x.eid).retire = True
 
--- a list or an allow-list: the entries (below), an Add button
+-- a list: the entries (below), an Add button
 SetRow.view on-setter set-draw-lines:
-  WHEN this.view != None and ${this.view}['edit'] and (${this.view}['kind'] == 'list' or ${this.view}['kind'] == 'allowlist'):
+  WHEN this.view != None and ${this.view}['edit'] and ${this.view}['kind'] == 'list':
     b = 'DomNode:set:' + ${this.view}['id']
     (b + ':lines').parent = b + ':form'
     (b + ':lines').tag = 'div'
@@ -328,14 +326,11 @@ SetRow.cur on-setter set-sync-text:
 SetRow.cur on-setter set-sync-list:
   WHEN this.raw != None and this.kind == 'list':
     this.draft = [{'u': 'i' + replace(str(x), ':', '_'), 'a': str(x), 'b': '', 'c': ''} for x in distinct(this.cur or [])]
-SetRow.cur on-setter set-sync-allow:
-  WHEN this.raw != None and this.kind == 'allowlist':
-    this.draft = [{'u': 'i' + replace(str(${e}['name']), ':', '_'), 'a': str(${e}['name']), 'b': join(${e}['services'] or [], ', '), 'c': join(${e}['entities'] or [], ', ')} for e in (this.cur or [])]
 
 -- the entries' keys (an entry's nodes are `:e<key>...`; the container of them is `:lines`, which a prefix test must never meet): the entries are redrawn when one is added or removed, not when one is typed in
 SetRow.uids getter: [${e}['u'] for e in this.draft] if this.draft is List else None
 SetRow.uids on-setter set-draw-entries:
-  WHEN this.uids != None and (this.kind == 'list' or this.kind == 'allowlist'):
+  WHEN this.uids != None and this.kind == 'list':
     b = 'DomNode:set:' + this.rid
     FOR e IN this.draft:
       eb = b + ':e' + str(${e}['u'])
@@ -418,11 +413,10 @@ DomNode.submitted on-setter set-submit:
     ('SetRow:' + before(replace(this.eid, 'DomNode:set:', ''), ':')).go = (${'SetRow:' + before(replace(this.eid, 'DomNode:set:', ''), ':')}['go'] or 0) + 1
 
 -- the value to write, as the kind says: a text is stripped; a number is what was typed read as a number (text that is no number goes as typed, so the seat's refusal names it); a list is its
--- non-empty lines; an allow-list is its entries (a name, the services and the entities as lists)
+-- non-empty lines
 SetRow.out getter:
   WHEN this.kind == 'number': num(strip(str(this.draft or ''))) if num(strip(str(this.draft or ''))) != None else strip(str(this.draft or ''))
   ELSE WHEN this.kind == 'list': [strip(${e}['a']) for e in (this.draft or []) if strip(${e}['a']) != '']
-  ELSE WHEN this.kind == 'allowlist': [{'name': strip(${e}['a']), 'services': words(replace(${e}['b'], ',', ' ')), 'entities': words(replace(${e}['c'], ',', ' '))} for e in (this.draft or [])]
   ELSE: strip(str(this.draft or ''))
 -- ONE write at a time per row (the double-submit guard); the answer is read back with the rows
 SetRow.go on-setter set-save:

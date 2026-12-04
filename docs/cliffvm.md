@@ -1,10 +1,10 @@
 # cliffvm: the seat's program (developer and operator reference)
 
 Status: describes `cliffvm` 0.7.63 (the engine is the cliffvm repository, `cliffvm:` below; `membrane/packs/`, `membrane/apps/barest.c1f/`). Every claim was checked against the code or a test named next to it. The Python seat is gone (its source is the tag `python-seat-last`);
-Python is only the pip wrapper (`membrane/launcher.py`) and the Home Assistant component. The user-facing page is the README; auth is docs/auth.md. Items still in progress are marked with the branch that carries them.
+Python is only the pip wrapper (`membrane/launcher.py`). The user-facing page is the README; auth is docs/auth.md. Items still in progress are marked with the branch that carries them.
 
 `cliffvm` is the cliffhanger field VM as a process of its own: no Python, no pyo3. `cliffvm --version` prints `cliffvm 0.7.63`
-(the product's version is `pyproject.toml`'s: the Home Assistant manifest and the dist folder's `VERSION` carry the same; the engine has its own, the `version` of `cliffvm:Cargo.toml`, stamped in the dist folder as `ENGINE`). `cliffvm --help` prints the usage;
+(the product's version is `pyproject.toml`'s: the dist folder's `VERSION` carries the same; the engine has its own, the `version` of `cliffvm:Cargo.toml`, stamped in the dist folder as `ENGINE`). `cliffvm --help` prints the usage;
 `cliffvm serve --help` the launcher's options. The command name lives in ONE place, the `[[bin]] name` in `cliffvm:Cargo.toml`.
 
 **The door is strict and there are no users** (docs/auth.md). `cliffvm serve` makes a door secret and an admin token in the data folder; every route but the page's shell needs a verified token and every verified token is the
@@ -82,7 +82,7 @@ a request carries none of their getters, and the seat seeds no `Command:git` or 
 predecessors' whole state and the sizes doubled per request (a 100-row query reached megabytes and the engine stopped answering).
 
 **The help** (`membrane/apps/barest.c1f/help.c1f`, `help/c1f.md`, `help/packs.md`, `help/upgrade.md`): `Help:<topic>` entities whose `text` is the topic's markdown file (a getter reading it; `Boot.started` seeds
-every topic of the app, `Help:start` (the first minutes), `Help:c1f`, `Help:packs`, `Help:upgrade`, `Help:banner`, `Help:cliff`, `Help:semtext`, `Help:sql`, `Help:legacy`, `Help:ha`, `Help:settings`, `Help:environment`, `Help:page`, `Help:script`, `Help:edit`, `Help:peers`, `Help:brain`, `Help:chat-backends`, from the first of `app_dirs`). The model reads them with `entity_read` and lists them with `entity_query` `kind:Help`; the doctrine in `chat_turn.c1f` says "Use Help entities for help" and `Help:c1f` tells where the topics are and how to list them. `help/banner.md` (`Help:banner`) teaches the banner.
+every topic of the app, `Help:start` (the first minutes), `Help:c1f`, `Help:packs`, `Help:upgrade`, `Help:banner`, `Help:cliff`, `Help:semtext`, `Help:sql`, `Help:legacy`, `Help:settings`, `Help:environment`, `Help:page`, `Help:script`, `Help:edit`, `Help:peers`, from the first of `app_dirs`). The model reads them with `entity_read` and lists them with `entity_query` `kind:Help`; the doctrine in `chat_turn.c1f` says "Use Help entities for help" and `Help:c1f` tells where the topics are and how to list them. `help/banner.md` (`Help:banner`) teaches the banner.
 `c1f` is the syntax (getters, setters, blocks, entity literals, constructors, nulls with reasons, the operators c1f has: the default is `or`, there is no `??`), `packs` is writing a pack through `Pack:<name>.text`
 The value kind `Error` (a failure, distinct from null) and the `is` operator are built (#1143): `docs/c1f-error.md`, `Help:c1f`.
 (ownership, rule B, layers), `upgrade` is what changed since 0.7.53 plus a SQL / Vue / JavaScript lookup table. **Every code block is a test**: `seat-tests/tests/help_1143.rs` loads each ```c1f block through the

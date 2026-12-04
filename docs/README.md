@@ -7,8 +7,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 
 | page | what it is |
 |---|---|
-| [../README.md](../README.md) | what it is, install, the quick start, which model answers (Ollama first), Home Assistant, upgrading from the Python seat |
-| [home-assistant.md](home-assistant.md) | the HACS integration: the seat run inside Home Assistant (download, checks, process, provider), connecting to a seat, Assist, entities, services, the seat's use of the house, the token, reauth, upgrading from 0.7.53 |
+| [../README.md](../README.md) | what it is, install, the quick start, which model answers (Ollama first), upgrading from the Python seat |
 
 ## If you run a seat (operator)
 

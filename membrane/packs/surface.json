@@ -756,37 +756,6 @@
       "Pool"
     ]
   },
-  "ha": {
-    "imports": [
-      "door",
-      "door_state"
-    ],
-    "classes": [
-      "HaAllow",
-      "HaCall",
-      "HaCatalog",
-      "Request"
-    ],
-    "members": 49,
-    "writes": [
-      "*.claim",
-      "*.finish",
-      "HaCatalog:ha.entities",
-      "HaCatalog:ha.received",
-      "HaCatalog:ha.services"
-    ],
-    "claims": [
-      "/membrane/ha/calls",
-      "/membrane/ha/catalog",
-      "/membrane/ha/metrics"
-    ],
-    "boot_facts": [],
-    "resident": [
-      "HaCall",
-      "HaCatalog",
-      "HaAllow"
-    ]
-  },
   "intents": {
     "imports": [
       "goalgraph",
@@ -1221,9 +1190,6 @@
     "members": 13,
     "writes": [
       "*.[]",
-      "*.retire",
-      "HaAllow:*.entities",
-      "HaAllow:*.services",
       "Router:seat.refresh",
       "Setting:*.[]"
     ],

@@ -9,7 +9,7 @@ use serde_json::Value as J;
 use std::path::PathBuf;
 
 fn repo() -> PathBuf { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap() }
-const TOPICS: [&str; 16] = ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "ha", "settings", "page", "environment", "edit", "peers", "script"];
+const TOPICS: [&str; 15] = ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "settings", "page", "environment", "edit", "peers", "script"];
 
 struct Block { topic: String, kind: String, body: String, line: usize }
 
@@ -37,7 +37,7 @@ fn host_with(o: Options) -> Host {
     for (i, n) in list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).enumerate() {
         h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap();
     }
-    for n in ["door_state", "ha"] { h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), false).unwrap(); }   // Help:ha's examples run on the pack that owns the calls (the full seat loads it; the barest list does not)
+    for n in ["door_state"] { h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), false).unwrap(); }
     h.load_app(&r.join("membrane/apps/barest.c1f"), false).unwrap();
     h.rebuild();
     h

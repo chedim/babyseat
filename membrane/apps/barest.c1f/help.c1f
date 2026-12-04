@@ -19,7 +19,6 @@ Boot.started on-setter seed-help:
     Help:semtext.file = dir + '/help/semtext.md'
     Help:sql.file = dir + '/help/sql.md'
     Help:legacy.file = dir + '/help/legacy.md'
-    Help:ha.file = dir + '/help/ha.md'
     Help:settings.file = dir + '/help/settings.md'
     Help:environment.file = dir + '/help/environment.md'
     Help:page.file = dir + '/help/page.md'

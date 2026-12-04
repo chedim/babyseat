@@ -155,7 +155,7 @@ fn coalescing_many_changes_between_two_polls_is_one_value_the_last() {
 fn thirty_subscriptions_are_one_frame_out_and_one_frame_back() {
     let run = start(&tmp("t30"), &[]);
     let ns = snap(run.port)["page"].as_str().unwrap().to_string();
-    let ids: Vec<String> = ["model.chat", "model.default", "chat.max_steps", "chat.timeout", "access.owner", "access.port", "limits.effect_workers", "limits.warm_rows", "import.page", "home.allow"].iter().map(|k| format!("membrane::Setting:{k}")).collect();
+    let ids: Vec<String> = ["model.chat", "model.default", "chat.max_steps", "chat.timeout", "access.owner", "access.port", "limits.effect_workers", "limits.warm_rows", "import.page", "chat.name"].iter().map(|k| format!("membrane::Setting:{k}")).collect();
     let mut subs: Vec<(&str, &str)> = vec![]; for i in &ids { for p in ["current", "label", "kind"] { subs.push((i.as_str(), p)); } }
     assert_eq!(subs.len(), 30);
     let (s, r) = frame(run.port, &ns, 1, 0, &subs, &[], false);

@@ -4,7 +4,7 @@
 //!   2. the admin cookie of the page, and the way in for a person who has only a token;
 //!   3. NO USERS (operator 2026-11-14): any valid token is THE ADMIN whatever its `sub` says (reads and every write work, nothing is a 403); the facts of the one chat;
 //!   4. the bypasses: forged and out-of-life tokens, token placement, path tricks, methods, proxy headers, and a TOKENLESS request that must change nothing.
-//! (4 of the Home Assistant item is `tests/ha/test_release_launcher.py`, the browser part `tests/js/release_verify.test.mjs`.)
+//! (the browser part is `tests/js/release_verify.test.mjs`.)
 //! No wall-clock assertions: every wait polls a condition with a deadline that only bounds a hang. Every child is reaped; no live seat is touched.
 #![cfg(feature = "bin")]
 mod common;
@@ -216,12 +216,12 @@ const UNAUTH: fn() -> J = || json!({"error": {"message": "missing or invalid tok
 // 1. THE JWT SECRET
 // =====================================================================================================================================================================================
 
-/// every route a person's browser, Home Assistant or a script reads, plus the whole entity list: their replies, collected
+/// every route a person's browser or a script reads, plus the whole entity list: their replies, collected
 fn reply_corpus(s: &Seat, tok: &str) -> String {
     let mut all = String::new();
     for p in ["/ui/conf", "/global/health", "/ui/settings", "/membrane/stats", "/membrane/seat", "/membrane/models", "/membrane/options", "/membrane/state", "/state", "/session", "/session/status",
               "/membrane/chat/messages", "/ui/fieldvm", "/v1/models", "/membrane/quota", "/membrane/minds", "/membrane/self/card", "/config", "/agent", "/path", "/project", "/command", "/vcs",
-              "/membrane/ha/calls", "/membrane/ha/metrics", "/ui/serve/ui/conf"] {
+              "/ui/serve/ui/conf"] {
         let r = get(s, p, Some(tok));
         all.push_str(&format!("{p} {} {:?} {}\n", r.status, r.headers, r.body));
     }
@@ -265,14 +265,13 @@ fn the_secret_and_every_token_are_in_no_reply_log_store_or_journal() {
     let mut s = start(&dir, None, &[]);
     let (sec, own, bob) = (secret_of(&dir), admin_token(&dir), mint_cli(&dir, "bob", "Bob"));
     let sec_s = String::from_utf8(sec.clone()).unwrap();
-    // exercise what writes: a page fetch (mints a cookie), a login, a person's first request, a chat turn, a setting, an allow-list entry
+    // exercise what writes: a page fetch (mints a cookie), a login, a person's first request, a chat turn, a setting
     let page = raw("127.0.0.1", s.port, "GET", "/", &[], "");
     let cookie_tok = cookie_of(&page).unwrap().split(';').next().unwrap().split_once('=').unwrap().1.to_string();
     assert_eq!(send(&s, "POST", "/ui/login", None, &json!({"token": bob}).to_string()).status, 200);
     assert_eq!(get(&s, "/membrane/chat/messages", Some(&bob)).status, 200);
     assert_eq!(send(&s, "POST", "/membrane/chat/message", Some(&own), &json!({"text": "hello there"}).to_string()).status, 202);
     assert_eq!(mcp_call(&s, &own, "entity_write", json!({"spec": "Setting:chat.max_steps", "prop": "set", "value": 33})).status, 200);
-    assert_eq!(mcp_call(&s, &own, "entity_write", json!({"spec": "HaAllow:k", "prop": "services", "value": ["light.*"]})).status, 200);
     common::wait_for("the message is on the chat", common::WAIT, || { let r = get(&s, "/membrane/chat/messages", Some(&own)); if r.body.contains("hello there") { Some(()) } else { None } });
     let corpus = reply_corpus(&s, &own);
     let needles: Vec<(&str, &str)> = vec![("the secret", &sec_s), ("the admin token", &own), ("a person's token", &bob), ("the page's cookie token", &cookie_tok)];
@@ -479,7 +478,7 @@ fn a_token_is_read_only_from_the_authorization_header_or_this_seats_cookie() {
         assert_eq!(st(&format!("{path}?{q}={own}"), &[]), 401, "?{q}=<token>");
     }
     assert_eq!(st(&format!("{path}?x=1&access_token={own}#"), &[]), 401);
-    // the header: name in any case, `Bearer` in either case (HTTP is not case-sensitive about names), Basic with the token as the password (Home Assistant, opencode)
+    // the header: name in any case, `Bearer` in either case (HTTP is not case-sensitive about names), Basic with the token as the password (opencode)
     for (h, v) in [("Authorization", format!("Bearer {own}")), ("authorization", format!("Bearer {own}")), ("AUTHORIZATION", format!("Bearer {own}")), ("aUtHoRiZaTiOn", format!("Bearer {own}")), ("Authorization", format!("bearer {own}"))] {
         assert_eq!(st(path, &[(h, &v)]), 200, "{h}: {}", &v[..12]);
     }
@@ -506,7 +505,7 @@ fn a_token_is_read_only_from_the_authorization_header_or_this_seats_cookie() {
 // 4/3. THE BYPASSES: paths, methods, proxies. A TOKENLESS request must change nothing.
 // =====================================================================================================================================================================================
 
-const PROTECTED: &[&str] = &["/mcp", "/membrane/ha/calls", "/membrane/ha/catalog", "/membrane/ha/metrics", "/membrane/options", "/membrane/models", "/membrane/seat/control", "/session", "/membrane/chat/message", "/ui/settings", "/ui/conf", "/global/health"];
+const PROTECTED: &[&str] = &["/mcp", "/membrane/options", "/membrane/models", "/membrane/seat/control", "/session", "/membrane/chat/message", "/ui/settings", "/ui/conf", "/global/health"];
 
 #[test]
 fn path_tricks_methods_and_headers_never_open_a_protected_route_to_a_caller_without_a_token() {
@@ -532,11 +531,11 @@ fn path_tricks_methods_and_headers_never_open_a_protected_route_to_a_caller_with
             }
         }
     }
-    assert!(checked > 2000, "{checked}");
+    assert_eq!(checked, PROTECTED.len() * 24 * 8, "every spelling of every protected route was tried with every method");
     // a valid token's own calls still work through the prefix
-    assert_eq!(raw("127.0.0.1", s.port, "GET", "/ui/serve/membrane/ha/calls", &[("Authorization", &format!("Bearer {own}"))], "").status, 200);
+    assert_eq!(raw("127.0.0.1", s.port, "GET", "/ui/serve/membrane/chat/messages", &[("Authorization", &format!("Bearer {own}"))], "").status, 200);
     // a HEAD to a route whose reply is written for GET used to hold the token's connection for ever (no answer at all): it is a 405 with `allow`, at once
-    let h = raw("127.0.0.1", s.port, "HEAD", "/membrane/ha/metrics", &[("Authorization", &format!("Bearer {own}"))], "");
+    let h = raw("127.0.0.1", s.port, "HEAD", "/membrane/chat/messages", &[("Authorization", &format!("Bearer {own}"))], "");
     assert_eq!(h.status, 405); assert_eq!(h.header("allow"), Some("GET"));
     assert_eq!(raw("127.0.0.1", s.port, "HEAD", "/membrane/chat/messages", &[("Authorization", &format!("Bearer {own}"))], "").status, 405);
     assert_eq!(raw("127.0.0.1", s.port, "HEAD", "/global/health", &[("Authorization", &format!("Bearer {own}"))], "").status, 200, "the probes and the page's files answer a HEAD themselves");
@@ -641,7 +640,7 @@ fn the_page_through_the_machines_lan_address_is_given_no_cookie_and_the_routes_a
     let page = raw(&ip, s.port, "GET", "/", &[], "");
     assert_eq!(page.status, 200, "the shell is public");
     assert_eq!(cookie_of(&page), None, "a peer that is not loopback is given no cookie");
-    for p in ["/ui/fieldvm", "/ui/conf", "/session", "/membrane/chat/messages", "/ui/settings", "/global/health", "/membrane/ha/calls"] {
+    for p in ["/ui/fieldvm", "/ui/conf", "/session", "/membrane/chat/messages", "/ui/settings", "/global/health"] {
         let r = raw(&ip, s.port, "GET", p, &[], "");
         assert_eq!(r.status, 401, "{p}"); assert_eq!(r.json(), UNAUTH(), "{p}: a plain reason the page can show");
     }
@@ -706,21 +705,19 @@ fn the_host_names_fact_adds_names_for_the_cookie_and_nothing_else() {
 // =====================================================================================================================================================================================
 
 #[test]
-fn tokens_with_the_sub_ha_bob_or_anything_reach_the_home_assistant_routes_the_same_and_the_operator_fact_changes_nothing() {
-    let s = seat("ha-sub");
+fn tokens_with_any_sub_reach_the_chat_routes_the_same_and_the_operator_fact_changes_nothing() {
+    let s = seat("any-sub");
     let own = admin_token(&s.dir);
-    for sub in ["ha", "bob", "former-owner", "admin", "anything at all"] {
-        let t = mint_cli(&s.dir, sub, "Home Assistant");
-        for (m, p) in [("GET", "/membrane/ha/calls"), ("GET", "/membrane/ha/metrics"), ("POST", "/membrane/ha/catalog")] {
-            let r = send(&s, m, p, Some(&t), r#"{"entities":[],"services":[]}"#);
-            assert_eq!(r.status, 200, "sub {sub}: {m} {p}: {}", r.body);
-        }
+    for sub in ["bob", "former-owner", "admin", "anything at all"] {
+        let t = mint_cli(&s.dir, sub, "A person");
+        let r = get(&s, "/membrane/chat/messages", Some(&t));
+        assert_eq!(r.status, 200, "sub {sub}: {}", r.body);
     }
-    assert_eq!(get(&s, "/membrane/ha/calls", Some(&own)).status, 200);
-    let d2 = tmp("ha-op");
+    assert_eq!(get(&s, "/membrane/chat/messages", Some(&own)).status, 200);
+    let d2 = tmp("op-fact");
     let mut s2 = start(&d2, None, &["operator=ann"]);
-    for sub in ["former-owner", "ann", "ha"] { assert_eq!(get(&s2, "/membrane/ha/calls", Some(&mint_cli(&d2, sub, "x"))).status, 200, "sub {sub}: a leftover operator fact makes nobody special"); }
-    assert_eq!(get(&s2, "/membrane/ha/calls", Some(&admin_token(&d2))).status, 200);
+    for sub in ["former-owner", "ann"] { assert_eq!(get(&s2, "/membrane/chat/messages", Some(&mint_cli(&d2, sub, "x"))).status, 200, "sub {sub}: a leftover operator fact makes nobody special"); }
+    assert_eq!(get(&s2, "/membrane/chat/messages", Some(&admin_token(&d2))).status, 200);
     stop(&mut s2);
     let _ = std::fs::remove_dir_all(&d2);
 }

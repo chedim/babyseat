@@ -123,7 +123,7 @@ Request.logout_reply getter:
   WHEN this.method != 'POST': {'status': 405, 'body': {'error': 'method not allowed'}}
   ELSE: {'status': 200, 'headers': {'cache-control': 'no-store', 'set-cookie': this.cookie_name + '=; Path=/; Max-Age=0; HttpOnly; SameSite=Strict' + this.secure}, 'body': {'ok': True}}
 
--- THE 401, in the RELEASED shape (jwtauth.py `send_unauthorized`, the shape Home Assistant and curl scripts read): one message for a
+-- THE 401, in the RELEASED shape (jwtauth.py `send_unauthorized`, the shape curl scripts read): one message for a
 -- missing and a refused token alike (a refusal never says which), under `error.message`, and `WWW-Authenticate: Bearer realm="membrane"`.
 Request.unauthorized getter: {'status': 401, 'headers': {'www-authenticate': 'Bearer realm="membrane"'}, 'body': {'error': {'message': 'missing or invalid token', 'type': 'unauthorized'}}}
 

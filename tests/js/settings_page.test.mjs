@@ -1,12 +1,11 @@
 // The SETTINGS VIEW in a real browser (#1143): a REAL private cliffvm barest seat (the shipped packs + the barest app + the page's ui folder, own store, own port; the barest door is open: everyone who
 // reaches the page is the admin, as in the view; that any token with any sub writes is proved in seat-tests/tests/settings_1143.rs) and the page in headless Chrome over the DevTools protocol. Asserted:
-//   1. Settings opens: one section per group in the operator's order (Model, Chat, Home, Import, Access, Limits), no Map group, no Field tab, no dead setting, a restart row has no control;
+//   1. Settings opens: one section per group in the operator's order (Model, Chat, Import, Access, Limits), no Map group, no Field tab, no dead setting, a restart row has no control;
 //   2. the chat step limit is changed with the keyboard (type, Enter): the row says Applied, "In force" shows the new value, and the SEAT holds it (read back through its own door);
 //   3. 0 is refused: the seat's reason is shown next to the row, the value in force is unchanged;
 //   4. a text row (the chat model) saves with the Save button (a real mouse click);
-//   5. the allow-list editor: add an entry, type its fields, Save: the seat holds the entry; remove it, Save: it is gone;
-//   6. no secret is on the page (the API key, a provider url's password, the door secret, the admin key), only the NAME of the variable;
-//   7. no script error. SHOTS=<dir> saves the screenshots: settings-dark, settings-light, settings-phone.
+//   5. no secret is on the page (the API key, a provider url's password, the door secret, the admin key), only the NAME of the variable;
+//   6. no script error. SHOTS=<dir> saves the screenshots: settings-dark, settings-light, settings-phone.
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync, rmSync, existsSync, writeFileSync, chmodSync, readFileSync, mkdirSync } from 'node:fs';
@@ -94,7 +93,7 @@ try {
   await b.press('[data-key="DomNode:shell:nav:settings"]');
   await b.until(`document.querySelectorAll('.setrow').length >= 20`, 'the rows');
   assert.equal(await b.ev(`${Q('[data-key="DomNode:shell:slot:settings:empty"]')}.hidden`), true, 'the placeholder is gone');
-  assert.deepEqual(await b.ev(`[...document.querySelectorAll('.setgroup > h3')].map((e) => e.textContent)`), ['Model', 'Chat', 'Home', 'Import', 'Access', 'Limits', 'Components'], 'the groups, in the operator\'s order, no Map');
+  assert.deepEqual(await b.ev(`[...document.querySelectorAll('.setgroup > h3')].map((e) => e.textContent)`), ['Model', 'Chat', 'Import', 'Access', 'Limits', 'Components'], 'the groups, in the operator\'s order, no Map');
   const labels = await b.ev(`[...document.querySelectorAll('.setrow .setlabel')].map((e) => e.textContent)`);
   assert.deepEqual(labels.slice(0, 9), ['Model', 'Fallback model', 'Available models', 'Other providers', 'Sign-in', 'Answering program', 'Name', 'Most steps per answer', 'Answer time limit'], 'rows in the seat\'s order');
   assert.ok(!labels.some((l) => /Hidden kinds|Things shown|Tile size|Refresh every|Recent activity/.test(l)), 'no Map row');
@@ -135,24 +134,7 @@ try {
   await b.until(`${textOf(K('model.chat', 'state'))} === 'Applied.' && ${textOf(K('model.chat', 'now'))} === 'In force: gpt'`, 'the model applied');
   assert.equal(await rpc('run_cliff', { code: "${'" + 'Minds:seat' + "'}['loops']" }), 'gpt', 'the chat\'s own reader holds it');
 
-  // 5. the allow-list editor
-  await b.press(K('home.allow', 'add'));
-  await b.until(`!!${Q(K('home.allow', 'en1:a'))}`, 'an empty entry');
-  await b.fill(K('home.allow', 'en1:a'), 'kitchen'); await b.fill(K('home.allow', 'en1:b'), 'light.turn_on, light.turn_off'); await b.fill(K('home.allow', 'en1:c'), 'light.kitchen');
-  await b.press(K('home.allow', 'save'));
-  await b.until(`${textOf(K('home.allow', 'state'))} === 'Applied.' && /kitchen/.test(${textOf(K('home.allow', 'now'))})`, 'the entry applied');
-  assert.equal(await rpc('run_cliff', { code: "${'" + 'HaAllow:kitchen' + "'}['services']" }), '["light.turn_on","light.turn_off"]');
-  assert.equal(await rpc('run_cliff', { code: "${'" + 'HaAllow:kitchen' + "'}['entities']" }), '["light.kitchen"]');
-  assert.equal(await b.ev(`document.querySelectorAll('.setview ${K('home.allow', 'lines')} .setentry').length`), 1, 'the applied entry is drawn again INSIDE its editor (the whole page holds one entry editor)');
-  assert.equal(await b.ev(`document.querySelectorAll('.setentry').length`), 1);
-  await b.shot('settings-allowlist');
-  await b.press(K('home.allow', 'eikitchen:x'));
-  await b.until(`!${Q(K('home.allow', 'eikitchen:a'))}`, 'the entry is gone from the editor');
-  await b.press(K('home.allow', 'save'));
-  await b.until(`/no entry/.test(${textOf(K('home.allow', 'now'))})`, 'the list is empty again');
-  assert.deepEqual((await feedRow('home.allow')).current, [], 'the seat holds no entry');
-
-  // 6. no secret on the page; the NAME of the variable is
+  // 5. no secret on the page; the NAME of the variable is
   const page = await b.ev(`document.documentElement.outerHTML + ' ' + document.body.innerText`);
   for (const s of [KEY, 'hunter2pw']) assert.ok(!page.includes(s), `the page shows a secret (${s.slice(0, 6)}...)`);
   assert.ok(page.includes('OTHER_PROVIDER_KEY'));
@@ -170,8 +152,6 @@ try {
   await b.ev(`document.querySelector('.setview').scrollTop = 0`);
   await b.shot('settings-phone');
   assert.equal(await b.ev(`document.documentElement.scrollWidth <= window.innerWidth`), true, 'no horizontal scroll at phone width');
-  await b.ev(`document.querySelector('${K('home.allow', 'add')}').scrollIntoView({ block: 'center' })`);
-  await b.shot('settings-phone-allowlist');
   assert.deepEqual(b.errors, [], 'no script error in the page');
   console.log('settings page: ok');
 } finally { await b.close(); child.kill(); rmSync(dir, { recursive: true, force: true }); }

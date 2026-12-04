@@ -1,7 +1,6 @@
-"""THE VERSION IS ONE VERSION. Every place that names the version names the same one: pyproject, the Home Assistant manifest
-(connect-only: it pins no package), the README's status line, the newest CHANGELOG heading, CITATION.cff -- and the publish
+"""THE VERSION IS ONE VERSION. Every place that names the version names the same one: pyproject, the README's status line, the newest CHANGELOG heading, CITATION.cff -- and the publish
 lane refuses a tag that is not the package's version. The names a user types (`membrane`, `babyseat`), the `membrane-seat`
-shim's pin and the Home Assistant domain are pinned here too (#303, #1143)."""
+shim's pin are pinned here too (#303, #1143)."""
 
 import json
 import re
@@ -21,18 +20,6 @@ def _pyproject_version():
 
 
 class TestTheVersionIsOneVersion(unittest.TestCase):
-    def test_the_ha_manifest_is_a_connect_only_client_at_this_version_or_ahead(self):
-        # #1143: the component installs no package (it connects to a seat the user runs), so nothing pins babyseat; its version is the
-        # release's (0.7.61), which pyproject reaches at the release bump: never behind it
-        man = json.loads((ROOT / "custom_components" / "membrane" / "manifest.json").read_text())
-        self.assertEqual(man["requirements"], [])
-        ver = lambda v: tuple(int(x) for x in v.split("."))
-        self.assertGreaterEqual(ver(man["version"]), ver(_pyproject_version()))
-
-    def test_the_ha_domain_stays_membrane(self):
-        man = json.loads((ROOT / "custom_components" / "membrane" / "manifest.json").read_text())
-        self.assertEqual(man["domain"], "membrane")
-
     def test_the_readme_says_it(self):
         m = re.search(r"Version \*\*([0-9.]+)\*\*", (ROOT / "README.md").read_text())
         self.assertIsNotNone(m)

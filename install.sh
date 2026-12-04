@@ -18,7 +18,7 @@
 #   --bin-dir <dir>     where the babyseat link goes (default ~/.local/bin; env MEMBRANE_BIN_DIR)
 #   --target <triple>   the platform's rust triple, instead of detecting it
 #   --print-target      print the detected triple and stop
-# Also pip: `pip install babyseat` carries the same binary (and is the way to the Home Assistant / docker-less Python worlds).
+# Also pip: `pip install babyseat` carries the same binary (and is the way to the docker-less Python worlds).
 set -eu
 
 REPO=${MEMBRANE_REPO_SLUG:-chedim/membrane}

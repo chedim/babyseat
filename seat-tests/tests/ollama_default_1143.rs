@@ -102,7 +102,7 @@ fn the_developer_mode_fact_seat_default_claude_picks_the_claude_cli_and_register
 }
 
 #[test]
-fn a_minds_fact_still_wins_over_the_defaults_as_home_assistant_passes_it() {
+fn a_minds_fact_still_wins_over_the_defaults() {
     let (c, _f) = world(json!({"seat_backend": "http://127.0.0.1:1", "minds": {"loops": "qwen3:8b", "cortex": "qwen3:8b", "workers": "qwen3:8b", "seat_default": "qwen3:8b"}}));
     assert_eq!(get(&c, "Minds:seat", "loops"), json!("qwen3:8b"));
     assert!(rungs(&c).is_empty());

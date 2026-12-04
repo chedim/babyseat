@@ -33,15 +33,14 @@ The only way to an open door is to name no secret on purpose (`--fact door_secre
 ## How each caller authenticates
 
 - **A tool on this machine** reads the file: `curl -H "Authorization: Bearer $(cat <data-dir>/admin.token)" http://127.0.0.1:4096/global/health` (`cliffvm serve` prints this line with the real paths).
-  A token is read only from the `Authorization` header (Bearer, or Basic with the token as the password: what Home Assistant sends) or this seat's cookie; never from the query string.
+  A token is read only from the `Authorization` header (Bearer, or Basic with the token as the password) or this seat's cookie; never from the query string.
 - **The page.** A page fetched from this machine is given the admin cookie `membrane_jwt_<8 hex of the secret's hash>` (HttpOnly, SameSite=Strict, Path `/`, 7 days). "From this machine" is three tests together:
   a loopback peer, no `X-Forwarded-For` / `Forwarded` / `X-Real-IP` header, and a `Host` that is `localhost`, `127.0.0.1`, `[::1]` or a name in the launch fact `host_names` (a JSON list or comma text; port ignored, case-insensitive).
   The host check stops a hostile site that points its own name at `127.0.0.1` (DNS rebinding) from being handed the cookie. A page reached through the LAN address or a proxy gets no cookie and its calls are `401`; the page says so in text.
   `POST /ui/login {"token": "<jwt>"}` turns any valid token into the same cookie (JSON only: 415 for a form, 401 for a bad token; `Secure` behind https; `/ui/logout` clears it).
   The page's sign-in screen (above) uses this route.
-- **Home Assistant** sends the token as the Basic password; paste `admin.token` (or any minted token) in the form (docs/home-assistant.md).
 - **The reactor and the shell peer.** The programs that answer the chat (`graphlink-react`) and own the shell (`graphlink-os`) are graphlink peers, linked over shared memory like any peer (docs/graph-link.md, section 18), not callers of the door with a token of their own in this repository. Any program that calls `/mcp` sends the admin token or a minted one.
-- **More tokens.** `cliffvm token mint --sub ha --name "Home Assistant" --ttl 30d --secret-file <data-dir>/door.secret` prints a token (`--ttl` is required, no default; `12h`, `15m`, `45s` or plain seconds work).
+- **More tokens.** `cliffvm token mint --sub bob --name "Bob" --ttl 30d --secret-file <data-dir>/door.secret` prints a token (`--ttl` is required, no default; `12h`, `15m`, `45s` or plain seconds work).
   `--sub` and `--name` are labels only: the token is the admin like every valid token. `seat:` subs are refused (reserved). The secret file must already exist (a started seat made it).
 
 ## What the door checks (the verified list)

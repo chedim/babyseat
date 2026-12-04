@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "babyseat"
 version = "0.7.63"
-description = "babyseat (formerly membrane): a local-first seat for AI with a memory field (membrane) -- its own web UI (`babyseat`) or inside Home Assistant (HACS)."
+description = "babyseat (formerly membrane): a local-first seat for AI with a memory field (membrane) -- its own web UI (`babyseat`)."
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
@@ -29,5 +29,5 @@ packages = ["membrane"]
 include-package-data = false
 
 [tool.pytest.ini_options]
-# the Home Assistant component's tests (fake HA, fake seat, a real cliffvm when built: CLIFFVM_BIN) and the wrapper's
-testpaths = ["tests/ha", "tests/wrapper"]
+# the wrapper's tests
+testpaths = ["tests/wrapper"]

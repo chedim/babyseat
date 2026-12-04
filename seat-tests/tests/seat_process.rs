@@ -203,8 +203,8 @@ fn the_release_seat_loads_only_its_own_packs_and_seeds_no_command_or_ledger_file
     for gone in ["decisions", "dev", "door_self", "door_voice", "door_decisions", "door_map"] {
         assert!(!names.iter().any(|n| n.ends_with(&format!("/{gone}.c1f"))), "{gone} is not a barest pack");
     }
-    for here in ["door_auth", "router", "door_state", "door_models", "ha"] {
-        assert!(names.iter().any(|n| n.ends_with(&format!("/{here}.c1f"))), "{here} is a release pack (the house, the models, the strict door's cookie)");
+    for here in ["door_auth", "router", "door_state", "door_models"] {
+        assert!(names.iter().any(|n| n.ends_with(&format!("/{here}.c1f"))), "{here} is a release pack (the models, the strict door's cookie)");
     }
     let (mut run, port) = seat("fresh", true);
     let (none, _) = call(port, "entity_query", json!({"q": "name~:Command:", "k": 100}));
@@ -261,9 +261,9 @@ fn request_rows_of_an_earlier_run_are_retired_when_the_seat_starts() {
 #[test]
 fn help_topics_are_entities_the_model_lists_and_reads() {
     let (mut run, port) = seat("help", true);
-    let (list, _) = wait("the help topics", || { let (l, e) = call(port, "entity_query", json!({"q": "kind:Help"})); (l.lines().count() == 16).then_some((l, e)) });
-    for t in ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "ha", "settings", "page", "environment", "edit", "peers", "script"] { assert!(list.contains(&format!("Help:{t} (Help)")), "{list}"); }
-    for t in ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "ha", "settings", "page", "environment", "edit", "peers", "script"] {
+    let (list, _) = wait("the help topics", || { let (l, e) = call(port, "entity_query", json!({"q": "kind:Help"})); (l.lines().count() == 15).then_some((l, e)) });
+    for t in ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "settings", "page", "environment", "edit", "peers", "script"] { assert!(list.contains(&format!("Help:{t} (Help)")), "{list}"); }
+    for t in ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "settings", "page", "environment", "edit", "peers", "script"] {
         let disk = std::fs::read_to_string(repo().join(format!("membrane/apps/barest.c1f/help/{t}.md"))).unwrap();
         let (text, err) = wait("the topic's text", || { let (x, e) = call(port, "run_cliff", json!({"code": format!("${{'{}'}}['{}']", format!("Help:{t}"), "text")})); (x.len() > 100).then_some((x, e)) });
         assert!(!err && text == disk, "Help:{t}.text is the file's text");

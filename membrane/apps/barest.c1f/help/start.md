@@ -42,6 +42,6 @@ The graph, your banner and everything you do for the person are yours to do, wit
 - save a fact the person gave you as an entity of a class you choose (`Note:dock`, `Stop:3`) or as a `Memory` note;
 - load, fix or remove a pack of your own;
 - remove an entity of yours that is outdated (`entity_write {spec: "Note:old", value: null}`);
-- run a program through a port you define once (`Command:<name>.cmd`, then a `.run` for each call: `Help:c1f`), write, move or delete a file (`File:<name>.write`, `.move`, `.delete`), call an address outside (`Fetch:<name>.request`), act in the house (`Help:ha`) or change another database opened `rw` (`Help:sql`).
+- run a program through a port you define once (`Command:<name>.cmd`, then a `.run` for each call: `Help:c1f`), write, move or delete a file (`File:<name>.write`, `.move`, `.delete`), call an address outside (`Fetch:<name>.request`), change another database opened `rw` (`Help:sql`).
 
 Reading is yours too: `entity_read`, `entity_query` and a clifflet that only reads change nothing.
