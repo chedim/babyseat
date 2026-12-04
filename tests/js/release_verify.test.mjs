@@ -159,6 +159,13 @@ try {
   // chat: a message and its answer, then the history after a reload
   await b.type('hello release'); await b.enter();
   await b.until(`${answers}.includes('Final answer to: hello release')`, 'the answer');
+  {   // the answer is the reactor's own message and the person's message carries the delivered mark (the page did not make either)
+    const hist = await (await fetch(`${urlA}/membrane/chat/messages?limit=50`, { headers: { authorization: `Bearer ${admin(A)}` } })).json();
+    const rows = Array.isArray(hist) ? hist : hist.messages;
+    const mine = rows.find((r) => r.text === 'hello release'), reply = rows.find((r) => r.response === 'Final answer to: hello release');
+    assert.ok(mine && String(mine.delivered) === 'true' || mine && String(mine.delivered) === 'True', `the person's message is marked delivered: ${JSON.stringify(mine)}`);
+    assert.equal(reply && reply.sent_by, 'reactor', 'the answer is a message written by the reactor');
+  }
   await b.open(`${urlA}/`);
   await b.until(`${answers}.includes('Final answer to: hello release')`, 'the history after a reload (the cookie, not a new one, opens it)');
   assert.ok(b.statuses.every((s) => !s.startsWith('401 ')), `no 401 on the page's own calls: ${b.statuses.filter((s) => s.startsWith('401'))}`);

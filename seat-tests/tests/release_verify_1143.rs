@@ -271,8 +271,11 @@ fn the_secret_and_every_token_are_in_no_reply_log_store_or_journal() {
     assert_eq!(send(&s, "POST", "/ui/login", None, &json!({"token": bob}).to_string()).status, 200);
     assert_eq!(get(&s, "/membrane/chat/messages", Some(&bob)).status, 200);
     assert_eq!(send(&s, "POST", "/membrane/chat/message", Some(&own), &json!({"text": "hello there"}).to_string()).status, 202);
-    assert_eq!(mcp_call(&s, &own, "entity_write", json!({"spec": "Setting:chat.max_steps", "prop": "set", "value": 33})).status, 200);
-    common::wait_for("the message is on the chat", common::WAIT, || { let r = get(&s, "/membrane/chat/messages", Some(&own)); if r.body.contains("hello there") { Some(()) } else { None } });
+    assert_eq!(mcp_call(&s, &own, "entity_write", json!({"spec": "Setting:chat.name", "prop": "set", "value": "Zed"})).status, 200);
+    common::wait_for("the message is on the chat, waiting to be delivered", common::WAIT, || {
+        let r = get(&s, "/membrane/chat/messages", Some(&own)).json();
+        r["messages"].as_array().and_then(|a| a.iter().find(|m| m["text"] == "hello there" && m["state"] == "queued" && m["delivered"].as_str() != Some("True") && m["delivered"] != json!(true)).map(|_| ()))
+    });
     let corpus = reply_corpus(&s, &own);
     let needles: Vec<(&str, &str)> = vec![("the secret", &sec_s), ("the admin token", &own), ("a person's token", &bob), ("the page's cookie token", &cookie_tok)];
     for (what, n) in &needles {
@@ -505,7 +508,7 @@ fn a_token_is_read_only_from_the_authorization_header_or_this_seats_cookie() {
 // 4/3. THE BYPASSES: paths, methods, proxies. A TOKENLESS request must change nothing.
 // =====================================================================================================================================================================================
 
-const PROTECTED: &[&str] = &["/mcp", "/membrane/options", "/membrane/models", "/membrane/seat/control", "/session", "/membrane/chat/message", "/ui/settings", "/ui/conf", "/global/health"];
+const PROTECTED: &[&str] = &["/mcp", "/membrane/options", "/membrane/models", "/membrane/seat/control", "/membrane/seat/pause", "/membrane/state", "/membrane/chat/message", "/membrane/chat/messages", "/ui/settings", "/ui/conf", "/global/health"];
 
 #[test]
 fn path_tricks_methods_and_headers_never_open_a_protected_route_to_a_caller_without_a_token() {
@@ -531,7 +534,9 @@ fn path_tricks_methods_and_headers_never_open_a_protected_route_to_a_caller_with
             }
         }
     }
-    assert_eq!(checked, PROTECTED.len() * 24 * 8, "every spelling of every protected route was tried with every method");
+    // the property is the per-spelling 401 asserted in the loop above; these only keep the loop from shrinking to nothing
+    assert!(PROTECTED.len() >= 11, "the protected list lost routes: {PROTECTED:?}");
+    assert!(checked >= PROTECTED.len() * 24 * 8, "every spelling of every protected route was tried with every method: {checked}");
     // a valid token's own calls still work through the prefix
     assert_eq!(raw("127.0.0.1", s.port, "GET", "/ui/serve/membrane/chat/messages", &[("Authorization", &format!("Bearer {own}"))], "").status, 200);
     // a HEAD to a route whose reply is written for GET used to hold the token's connection for ever (no answer at all): it is a 405 with `allow`, at once
@@ -723,6 +728,55 @@ fn tokens_with_any_sub_reach_the_chat_routes_the_same_and_the_operator_fact_chan
 }
 
 #[test]
+fn a_request_with_no_token_changes_nothing_whatever_it_answers() {
+    let s = seat("tokenless-writes");
+    let own = admin_token(&s.dir);
+    // a message of the admin's, so there is a chat to add to
+    assert_eq!(send(&s, "POST", "/membrane/chat/message", Some(&own), &json!({"text": "first"}).to_string()).status, 202);
+    // the reads that wake helpers come first (the admin's own reads make `Fetch:tags` and `Router:seat`); the snapshot is taken after them
+    let hist_before = get(&s, "/membrane/chat/messages", Some(&own)).body;
+    let settings_before = get(&s, "/ui/settings", Some(&own)).body;
+    let mut last = keys(&s, &own);
+    for _ in 0..50 { std::thread::sleep(std::time::Duration::from_millis(300)); let k = keys(&s, &own); if k == last { break; } last = k; }
+    let before = (keys(&s, &own), all_entities(&s, &own));
+    let writes: Vec<(&str, String, String)> = vec![
+        ("POST", "/membrane/chat/message".into(), json!({"text": "tokenless hello"}).to_string()),
+        ("POST", "/membrane/chat/message".into(), json!({"text": "tokenless hello", "delivered": true}).to_string()),
+        ("POST", "/membrane/seat/control".into(), json!({"paused": true, "loops_max": 99}).to_string()),
+        ("POST", "/membrane/seat/pause".into(), json!({"paused": true}).to_string()),
+        ("POST", "/membrane/quota/resume".into(), "{}".into()),
+        ("POST", "/membrane/models".into(), json!({"loops": "evil-model", "think": "on"}).to_string()),
+        ("POST", "/membrane/options".into(), json!({"self_cpu_share": 0.9, "loops": "evil-model"}).to_string()),
+        ("GET", "/v1/models".into(), String::new()),
+        ("POST", "/mcp".into(), json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "entity_write", "arguments": {"spec": "Note:evil", "prop": "text", "value": "x"}}}).to_string()),
+        ("POST", "/mcp".into(), json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "entity_write", "arguments": {"spec": "membrane::Chat:main:message:evil", "prop": "text", "value": "x"}}}).to_string()),
+        ("POST", "/mcp".into(), json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "run_cliff", "arguments": {"code": "('Note:evil2').text = 'x'"}}}).to_string()),
+        ("POST", "/ui/login".into(), json!({"token": "garbage"}).to_string()),
+        ("GET", "/event".into(), String::new()),
+    ];
+    for (m, p, b) in &writes {
+        let r = raw("127.0.0.1", s.port, m, p, &[("Content-Type", "application/json")], b);
+        assert_eq!(r.status, 401, "{m} {p}: {}", r.body);
+    }
+    // the replies were all 401: what the requests DID is what is checked now. A setter of a pack runs whatever the reply is, so every one of them must be gated itself.
+    let after = (keys(&s, &own), all_entities(&s, &own));
+    assert_eq!(after.0, before.0, "a request with no token made or removed an entity: {:?}", after.0.iter().filter(|k| !before.0.contains(k)).collect::<Vec<_>>());
+    assert_eq!(get(&s, "/membrane/chat/messages", Some(&own)).body, hist_before, "no message was added or marked");
+    assert_eq!(get(&s, "/ui/settings", Some(&own)).body, settings_before, "no setting changed");
+    assert!(!after.0.iter().any(|k| k.starts_with("Note:") || k.contains(":message:evil")), "a Note or a message was written by a request with no token");
+}
+
+#[test]
+fn the_routes_of_the_session_door_and_the_home_assistant_component_are_gone_even_for_the_admin() {
+    let s = seat("gone-routes");
+    let own = admin_token(&s.dir);
+    for (m, p) in [("GET", "/session"), ("POST", "/session"), ("GET", "/session/status"), ("POST", "/session/x/prompt_async"), ("POST", "/session/x/message"), ("GET", "/membrane/ha/calls"), ("GET", "/membrane/ha/metrics"), ("POST", "/membrane/ha/catalog")] {
+        let r = send(&s, m, p, Some(&own), "{}");
+        assert_eq!(r.status, 404, "{m} {p} must be gone: {}", r.body);
+    }
+}
+
+#[test]
 fn a_tokenless_caller_meets_the_documented_public_set_and_nothing_else() {
     let s = seat("public-set");
     // public: the shell, its files, the login and logout, the favicon
@@ -735,6 +789,68 @@ fn a_tokenless_caller_meets_the_documented_public_set_and_nothing_else() {
     for p in ["/global/health", "/command", "/vcs", "/path", "/project", "/project/current", "/agent", "/config", "/ui/conf", "/ui/fieldvm", "/ui/settings", "/session", "/event", "/global/event", "/v1/models", "/state", "/membrane/state"] {
         assert_eq!(raw("127.0.0.1", s.port, "GET", p, &[], "").status, 401, "{p}");
     }
+}
+
+#[test]
+fn a_token_with_any_sub_reads_and_writes_everything_the_admin_does_and_a_tokenless_caller_still_changes_nothing() {
+    let s = seat("bob");
+    let (own, bob) = (admin_token(&s.dir), mint_cli(&s.dir, "bob", "Bob"));
+    // reads: health, chat history, the settings feed, the page's boot read, tools list and reads
+    for p in ["/global/health", "/membrane/chat/messages", "/ui/settings", "/ui/fieldvm", "/ui/conf", "/membrane/models", "/membrane/options", "/v1/models", "/membrane/state", "/membrane/stats"] {
+        let r = get(&s, p, Some(&bob));
+        assert_eq!(r.status, 200, "bob reads {p}: {}", r.body);
+    }
+    assert_eq!(get(&s, "/ui/conf", Some(&bob)).json()["who"], json!({"sub": "admin", "name": "admin"}), "the sub is no identity: the page is told the admin");
+    assert!(get(&s, "/ui/settings", Some(&bob)).json()["settings"].as_array().map(|a| a.len() > 5).unwrap_or(false), "the whole settings feed");
+    assert!(!get(&s, "/ui/settings", Some(&bob)).body.contains("access.people") && !get(&s, "/ui/settings", Some(&bob)).body.contains("access.owner"), "no People row and no row for a person");
+    assert_eq!(send(&s, "POST", "/mcp", Some(&bob), &json!({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}).to_string()).status, 200);
+    // writes: every one works for bob (each was a 403 before this release dropped users)
+    let done = |what: &str, r: Resp| { assert_eq!(r.status, 200, "{what}: {}", r.body); };
+    done("entity_write of a Note", mcp_call(&s, &bob, "entity_write", json!({"spec": "Note:bobs", "prop": "text", "value": "hi"})));
+    assert!(read_prop(&s, &own, "Note:bobs", "text").contains("hi"));
+    done("run_cliff", mcp_call(&s, &bob, "run_cliff", json!({"code": "('Note:bobs2').text = 'hi'"})));
+    assert!(read_prop(&s, &own, "Note:bobs2", "text").contains("hi"));
+    done("a Setting write", mcp_call(&s, &bob, "entity_write", json!({"spec": "Setting:chat.name", "prop": "set", "value": "Bobs seat"})));
+    assert_eq!(read_prop(&s, &own, "Setting:chat.name", "current"), "Bobs seat");
+    done("a pack", mcp_call(&s, &bob, "entity_write", json!({"spec": "Pack:harmless", "prop": "text", "value": "PACK harmless 1\n"})));
+    done("POST /membrane/options", send(&s, "POST", "/membrane/options", Some(&bob), &json!({"self_cpu_share": 0.7}).to_string()));
+    done("POST /membrane/models", send(&s, "POST", "/membrane/models", Some(&bob), &json!({"loops": "claude"}).to_string()));
+    done("the same through the page's prefix", send(&s, "POST", "/ui/serve/membrane/models", Some(&bob), &json!({"loops": "claude"}).to_string()));
+    done("the same through the page's prefix (mcp)", send(&s, "POST", "/ui/serve/mcp", Some(&bob), &json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "entity_write", "arguments": {"spec": "Note:b3", "prop": "text", "value": "x"}}}).to_string()));
+    // no `Person` was made for anybody
+    assert!(!mcp_text(&mcp_call(&s, &own, "entity_query", json!({"q": "kind:Person"}))).contains("Person:"), "no users: no Person entities");
+    // the control that did not change: no token, a bad token, a token of another key: 401 and NOTHING written
+    let before = keys(&s, &own);
+    for (what, tok) in [("no token", None), ("a bad token", Some("garbage".to_string())), ("another key", Some(forge(b"another secret of at least 32 bytes!!", hs256(), claims("admin", 600.0))))] {
+        for (m, p, b) in [("POST", "/mcp", json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "entity_write", "arguments": {"spec": "Note:nobody", "prop": "text", "value": "x"}}}).to_string()),
+                          ("POST", "/membrane/models", json!({"loops": "claude"}).to_string()),
+                          ("POST", "/membrane/chat/message", json!({"text": "nobody says this"}).to_string())] {
+            let r = send(&s, m, p, tok.as_deref(), &b);
+            assert_eq!(r.status, 401, "{what}: {m} {p}: {}", r.body);
+        }
+    }
+    assert_eq!(keys(&s, &own).iter().filter(|k| !before.contains(k)).collect::<Vec<_>>(), Vec::<&String>::new(), "a tokenless request made an entity");
+    assert!(read_prop(&s, &own, "Note:nobody", "text").starts_with("null"), "and wrote nothing");
+    assert!(!get(&s, "/membrane/chat/messages", Some(&own)).body.contains("nobody says this"), "and no message");
+}
+
+#[test]
+fn the_one_chat_has_no_second_person_a_message_of_bobs_is_the_chats_and_the_door_gives_bob_the_admins_power() {
+    // THE FACTS of the decision "everyone with access is the admin" (docs/release-verification.md, decision 1; the operator's 2026-11-14 order: no users). Each assertion states what the door does TODAY.
+    let s = seat("one-chat");
+    let (own, bob) = (admin_token(&s.dir), mint_cli(&s.dir, "bob", "Bob"));
+    assert_eq!(send(&s, "POST", "/membrane/chat/message", Some(&own), &json!({"text": "hello from the admin"}).to_string()).status, 202);
+    assert!(get(&s, "/membrane/chat/messages", Some(&bob)).body.contains("hello from the admin"), "bob sees the admin's message: the chat is not per person");
+    assert_eq!(send(&s, "POST", "/membrane/chat/message", Some(&bob), &json!({"text": "hello from bob"}).to_string()).status, 202, "bob's message goes to THE chat");
+    let hist = get(&s, "/membrane/chat/messages", Some(&own)).json();
+    let m = hist["messages"].as_array().unwrap().iter().find(|m| m["text"] == "hello from bob").expect("bob's message is in the admin's history");
+    assert!(m.get("person").is_none() && m.get("sub").is_none() && m.get("from").is_none(), "the message does not say who sent it: {m}");
+    assert_eq!(m["state"], json!("queued"), "it waits for the reactor, as the admin's does");
+    // a peer's mark on bob's message is accepted the same: the chat does not tell the persons apart
+    assert_eq!(mcp_call(&s, &bob, "entity_write", json!({"spec": "Note:direct", "prop": "text", "value": "x"})).status, 200, "and bob's own write through the same door works too: bob is the admin");
+    // the seat's controls take bob's ask (the door records it for `membrane::presence`, as the page's pause button asks)
+    let r = send(&s, "POST", "/membrane/seat/pause", Some(&bob), &json!({"paused": true}).to_string());
+    assert!(r.status != 403 && r.status != 401, "bob's pause is not refused for who he is (this seat has no presence entity, so it answers {}: {})", r.status, r.body);
 }
 
 #[test]
