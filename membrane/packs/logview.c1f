@@ -20,15 +20,16 @@ Boot.started on-setter logview-root:
   WHEN len([v for v in instances('LogViews')]) == 0:
     ('LogViews:seat').born = clock
 
--- A view appears when a connected VM ASKS for one: a peer or a page that has written `<ns>::LogAsk:main.n` (a page writes it through the door). No fact names them, and any connected program can ask.
-LogViews.asked getter: [replace(v.eid, 'Vm:', '') for v in instances('Vm') if ${replace(v.eid, 'Vm:', '') + '::LogAsk:main'}['n'] != None]
+-- A view appears when a connected VM ASKS for one: a peer that has written its own `<ns>::LogAsk:main.n`, or a page that has written the seat's `LogAsk:<ns>.n` (through the door). No fact names them, and any connected program can ask.
+LogViews.asked getter: [replace(v.eid, 'Vm:', '') for v in instances('Vm') if ${('LogAsk:' + replace(v.eid, 'Vm:', '')) if v.kind == 'page' else (replace(v.eid, 'Vm:', '') + '::LogAsk:main')}['n'] != None]
 LogViews.asked on-setter logview-births:
   WHEN this.asked != None:
     FOR ns IN this.asked:
       ('membrane::LogView:' + ns).ns = ns
     this.views = [membrane::LogView[ns] for ns in this.asked]
 
-LogView.ask getter: this.ns + '::LogAsk:main'
+-- where the ask is: a PEER owns its own `<ns>::LogAsk:main` (the link feeds it in); a PAGE writes the seat's `LogAsk:<ns>` (an id of the page's own namespace is the page's, and a write to it goes to the page)
+LogView.ask getter: ('LogAsk:' + this.ns) if ${'Vm:' + this.ns}['kind'] == 'page' else this.ns + '::LogAsk:main'
 LogView.from getter: ${this.ask}['from'] or 0
 LogView.asked getter: ${this.ask}['n'] or 0
 LogView.rows getter: sql("SELECT CAST(k AS INTEGER) AS n, json_extract(body,'$.eid') AS eid, json_extract(body,'$.prop') AS prop, CASE WHEN json_extract(body,'$.prop') = 'retire' AND json_extract(body,'$.new') = 1 THEN 'gone' ELSE json_extract(body,'$.op') END AS op, json_extract(body,'$.writer') AS writer, json_extract(body,'$.ts') AS ts, length(json_extract(body,'$.new')) AS size FROM c_journal WHERE CAST(k AS INTEGER) >= ? AND ? >= 0 ORDER BY k LIMIT 200", this.from, this.asked)

@@ -4,7 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { pack_facts, closure, eligible, dom_allow_report, DOM_ALLOW, DOM_PACK, FETCH_PACK } from '../../membrane/apps/barest.c1f/ui/fieldvm.js';
+import { pack_facts, closure, eligible, dom_map_report, DOM_PACK, FETCH_PACK } from '../../membrane/apps/barest.c1f/ui/fieldvm.js';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const app = path.join(repo, 'membrane/apps/barest.c1f');
@@ -42,16 +42,11 @@ assert.deepEqual(eligible([{ pack: 'dom', major: 9 }], vms).vms, [], 'a major th
 const chain = [['viewlib', 'PACK viewlib 1\nIMPORT dom 1\n']];
 assert.deepEqual(eligible(needs('PACK w 1\nIMPORT viewlib 1\n', chain), { seat, page: [...page, { pack: 'viewlib', major: 1 }] }).vms, ['page'], 'dom comes in through viewlib');
 
-// 4. the DOM allow-list as data: the same words as DOM_ALLOW, and a hash that changes with it
-const rep = dom_allow_report();
-assert.deepEqual(rep.tags, DOM_ALLOW.tags.split(' '));
-assert.deepEqual(rep.svgTags, DOM_ALLOW.svgTags.split(' '));
-assert.deepEqual(rep.attrs, DOM_ALLOW.attrs.split(' '));
-assert.deepEqual(rep.refused, Object.keys(DOM_ALLOW.refused));
+// 4. what the page's DOM host does, as data: it reflects (no table), the verbs it answers, and a hash of that
+const rep = dom_map_report();
+assert.equal(rep.mode, 'reflect'); assert.equal(rep.tags, 'any'); assert.equal(rep.attrs, 'any');
+assert.deepEqual(rep.verbs.DomNode, ['call', 'get', 'set', 'listen']); assert.deepEqual(rep.verbs.Js, ['call', 'get', 'set', 'listen']);
+assert.equal(rep.allow, undefined, 'there is no allow-list to report');
 assert.match(rep.hash, /^[0-9a-f]{8}$/);
-assert.equal(dom_allow_report().hash, rep.hash, 'the hash is stable');
-const was = DOM_ALLOW.tags; DOM_ALLOW.tags += ' video';
-assert.notEqual(dom_allow_report().hash, rep.hash, 'a changed list is a changed hash');
-assert.ok(dom_allow_report().tags.includes('video'));
-DOM_ALLOW.tags = was;
+assert.equal(dom_map_report().hash, rep.hash, 'the hash is stable');
 console.log('link caps: ok');

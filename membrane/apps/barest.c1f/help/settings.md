@@ -6,7 +6,7 @@ A row is data you read: `label`, `help` (one sentence), `kind`, `live`, `order`,
 
 ## kind and live
 
-- `text`, `number`, `list` and `allowlist` rows are changed by writing. `readonly` rows are shown, and say in `how` what changes them.
+- `text`, `number` and `list` rows are changed by writing. `readonly` rows are shown, and say in `how` what changes them.
 - `live` is `live` when a write is in force at once (the next message, the next read of the map) and `restart` when the value is fixed when the seat starts. A `restart` row is always `readonly`.
 
 ## Change a setting: write `set`
@@ -44,7 +44,6 @@ A whole number is asked for where it says `whole`, and a list holds names that a
 - `chat.max_steps`, `chat.timeout`: the next message runs with them; a message that is running keeps what it started with.
 - `map.hidden`, `map.hidden_prefix`: the next read of the map. `map.window` (how many of the most recently active things it shows) and `map.poll_ms`: the next time the page asks for its settings; a read of the map that names no size uses `map.window`.
 - `model.chat`: the model that answers a message with no pick of its own, the next message. An empty name leaves the pick to the seat's fallback.
-- `home.allow`: the list of allowed actions, written as a whole: `[{name, services, entities}]`. An entry the new list leaves out is removed. With no entry nothing is allowed.
 
 ## What is shown only
 

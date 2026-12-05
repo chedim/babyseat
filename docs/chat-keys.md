@@ -1,5 +1,8 @@
 # Chat keys: the session id is in the message's key (operator 2026-11-14, #1143)
 
+Status: history. Sessions and the session door (`/session/...`) are gone on branch `turn-cut`: the chat is ONE flat chat (docs/messenger.md), a message is `membrane::Chat:main:message:<id>`. What still holds: the key carries the chat, so the history is a key range of the `(cls, k)` index; the session routes, the legacy import and the turn-key metrics named below no longer exist.
+
+
 ## Why
 
 A message used to be `membrane::Chat:message:<ms>-<n>` with its session as a property in a large body (and again in a small `:turn` row). "The messages of

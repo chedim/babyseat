@@ -36,7 +36,7 @@ fn watch(mut child: Child, data: std::path::PathBuf) -> Run {
 /// the one launcher, scripts/seat, on its own data folder
 fn launcher(tag: &str) -> Run {
     let data = tmp(tag);
-    let child = Command::new("sh").arg(repo().join("scripts/seat")).args(["--data-dir", data.to_str().unwrap(), "--port", "0", "--fact", "seat_default=claude"])
+    let child = Command::new("sh").arg(repo().join("scripts/seat")).args(["--data-dir", data.to_str().unwrap(), "--port", "0", "--fact", "seat_default=claude", "--fact", "seat_backend=http://127.0.0.1:9"])
         .env("CLIFFVM", cliffvm_bin()).env("CLAUDE_BIN", "/usr/bin/true").stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
     watch(child, data)
 }
@@ -108,24 +108,21 @@ fn the_launcher_makes_a_door_secret_and_an_admin_token_and_the_strict_door_serve
     let (st, head, body) = http(run.port, "GET", "/", "", "");
     assert_eq!(st, 200, "{head}");
     assert!(body.to_lowercase().contains("<html") || body.to_lowercase().contains("<!doctype"), "the page");
-    assert_eq!(http(run.port, "GET", "/membrane/ha/calls", "", "").0, 401, "no token, no house route");
+    assert_eq!(http(run.port, "GET", "/membrane/chat/messages", "", "").0, 401, "no token, no chat route");
     // `cliffvm token mint` works on the launcher's secret, and so does the admin's own token
     let minted = Command::new(cliffvm_bin()).args(["token", "mint", "--sub", "admin", "--ttl", "15m", "--secret-file", secret.to_str().unwrap()]).output().unwrap();
     assert!(minted.status.success(), "{}", String::from_utf8_lossy(&minted.stderr));
     let minted = String::from_utf8_lossy(&minted.stdout).trim().to_string();
     for t in [tok.clone(), minted] {
-        let (st, _, b) = http(run.port, "GET", "/membrane/ha/calls", &bearer(&t), "");
+        let (st, _, b) = http(run.port, "GET", "/membrane/chat/messages", &bearer(&t), "");
         assert_eq!(st, 200, "{b}");
-        assert!(json(&b)["calls"].is_array(), "{b}");
     }
-    // the models and options routes (the seat's use of the house, the page's model picker) exist on the release seat
+    // the models and options routes (the page's model picker) exist on the release seat
     let (st, _, b) = http(run.port, "GET", "/membrane/models", &bearer(&tok), "");
     assert_eq!(st, 200, "{b}");
     assert!(b.contains("claude"), "claude is the model: {b}");
     assert_eq!(http(run.port, "GET", "/membrane/options", &bearer(&tok), "").0, 200);
     assert_eq!(http(run.port, "GET", "/v1/models", &bearer(&tok), "").0, 200);
-    // the metrics Home Assistant's sensors read
-    assert_eq!(http(run.port, "GET", "/membrane/ha/metrics", &bearer(&tok), "").0, 200);
     // a localhost peer is not the admin: the page's admin cookie comes from loopback, the bare route stays closed
     assert!(head.to_lowercase().contains("set-cookie"), "the page is given its cookie: {head}");
 }

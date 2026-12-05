@@ -178,48 +178,6 @@ fn the_page_and_its_files_are_served_with_their_content_types_and_every_referenc
     } else { println!("note: node is not on PATH, the scripts' syntax is not checked"); }
 }
 
-#[test]
-fn a_message_posted_to_the_chat_is_answered_by_the_fake_and_found_through_the_mcp_door() {
-    let (mut run, port) = seat("chat", true);
-    let (st, _, body) = http(port, "POST", "/membrane/chat/message", &json!({"text": "hello seat"}).to_string());
-    assert_eq!(st, 202, "{body}");
-    let id = serde_json::from_str::<J>(&body).unwrap()["id"].as_str().unwrap().to_string();
-    let v = wait("the answer", || {
-        let (st, _, b) = http(port, "GET", &format!("/membrane/chat/message/{id}"), "");
-        assert_eq!(st, 200, "{b}");
-        let v: J = serde_json::from_str(&b).unwrap();
-        if v["state"] == "done" || v["state"] == "error" { Some(v) } else { None }
-    });
-    assert_eq!(v["state"], "done", "{v}");
-    assert_eq!(v["response"], "Seat answer to: hello seat");
-    assert_eq!(v["tools"], json!(["entity_query"]));
-    // the viewer's reads: the message is an entity of kind ChatMessage; the query takes an offset, an exclusion and the properties
-    // (the message's class is Chat, as its eid names it: the viewer finds the chat by the eid prefix, not by a ChatMessage kind)
-    let (msgs, _) = call(port, "entity_query", json!({"q": "name~:membrane::Chat:main:message:", "k": 100}));
-    assert!(msgs.contains(&format!("membrane::Chat:main:message:{id} (Chat)")) && msgs.contains(&format!("membrane::Chat:main:message:{id}:turn:response (Chat)")), "{msgs}");
-    let (all, _) = call(port, "entity_query", json!({"q": "name~:membrane::", "k": 100}));
-    let rows: Vec<&str> = all.lines().collect();
-    assert!(rows.len() >= 4, "{all}");
-    let (page2, _) = call(port, "entity_query", json!({"q": "name~:membrane::", "k": 100, "offset": 1}));
-    assert_eq!(page2.lines().collect::<Vec<_>>(), rows[1..].to_vec(), "offset skips rows");
-    let (page, _) = call(port, "entity_query", json!({"q": "name~:membrane::", "k": 2, "offset": 2}));
-    assert_eq!(page.lines().collect::<Vec<_>>(), rows[2..4].to_vec(), "k and offset page");
-    // a Request is VIRTUAL: live in the engine (a block sees it through `instances`), never a row (the query does not list it)
-    let (every, _) = call(port, "entity_query", json!({"q": "", "k": 100}));
-    assert!(!every.lines().any(|l| l.ends_with("(Request)")), "the requests are not rows: {every}");
-    assert_ne!(clifflet(port, "len(instances('Request')) > 0"), "False", "the live requests are in the engine");
-    let (no_req, _) = call(port, "entity_query", json!({"q": "kind!:Request", "k": 100}));
-    assert!(no_req.lines().count() >= 4 && !no_req.lines().any(|l| l.ends_with("(Request)")), "{no_req}");
-    let (n_all, _) = call(port, "entity_query", json!({"q": "kind!:Request & name~:membrane::", "count": true}));
-    assert_eq!(n_all, format!("{} entity(ies)", rows.len()));
-    let (rows_chat, _) = call(port, "entity_query", json!({"q": "name~:membrane::Chat:main:message:", "k": 100}));
-    assert!(rows_chat.contains(":response (Chat)") && !rows_chat.contains('{'), "a row is its id and its class, no value: {rows_chat}");
-    let resp = rows_chat.lines().find(|l| l.contains(":response (Chat)")).unwrap().split(' ').next().unwrap().to_string();
-    let (said, _) = call(port, "run_cliff", json!({"code": format!("${{'{resp}'}}['text']")}));
-    assert!(said.contains("Seat answer to: hello seat"), "a value is read with run_cliff: {said}");
-    assert!(terminate(&mut run));
-}
-
 /// The browser VM's host travels with the page (#1143): fieldvm.js, the wasm it asks for by a relative URL, its version key and the tab icon are in the
 /// app folder, so a seat given NO --ui-dir serves them (the page does `import './fieldvm.js'`, which loads `fieldvm_core_bg.wasm` and `fieldvm_version.js`).
 #[test]
@@ -240,28 +198,13 @@ fn the_browser_vms_host_the_wasm_and_the_icon_are_served_from_the_app_folder() {
 }
 
 #[test]
-fn with_no_claude_named_the_answer_is_a_plain_instruction() {
-    let (mut run, port) = seat("noclaude", false);
-    let (_, _, body) = http(port, "POST", "/membrane/chat/message", &json!({"text": "hi"}).to_string());
-    let id = serde_json::from_str::<J>(&body).unwrap()["id"].as_str().unwrap().to_string();
-    let v = wait("the answer", || {
-        let (_, _, b) = http(port, "GET", &format!("/membrane/chat/message/{id}"), "");
-        let v: J = serde_json::from_str(&b).unwrap();
-        if v["state"] == "error" || v["state"] == "done" { Some(v) } else { None }
-    });
-    let t = v["response"].as_str().unwrap();
-    assert!(t.contains("chat_claude_bin") && t.contains("CLAUDE_BIN"), "the answer says how to name the CLI: {t}");
-    assert!(terminate(&mut run));
-}
-
-#[test]
 fn the_release_seat_loads_only_its_own_packs_and_seeds_no_command_or_ledger_file() {
     let names = barest_packs();
     for gone in ["decisions", "dev", "door_self", "door_voice", "door_decisions", "door_map"] {
         assert!(!names.iter().any(|n| n.ends_with(&format!("/{gone}.c1f"))), "{gone} is not a barest pack");
     }
-    for here in ["door_auth", "router", "door_state", "door_models", "ha"] {
-        assert!(names.iter().any(|n| n.ends_with(&format!("/{here}.c1f"))), "{here} is a release pack (the house, the models, the strict door's cookie)");
+    for here in ["door_auth", "router", "door_state", "door_models"] {
+        assert!(names.iter().any(|n| n.ends_with(&format!("/{here}.c1f"))), "{here} is a release pack (the models, the strict door's cookie)");
     }
     let (mut run, port) = seat("fresh", true);
     let (none, _) = call(port, "entity_query", json!({"q": "name~:Command:", "k": 100}));
@@ -283,29 +226,6 @@ fn an_answered_request_is_collected_at_once_whatever_the_old_request_keep_s_fact
     assert_eq!(clifflet(port, "len([r for r in instances('Request') if r.dropped == True])"), "0");
     let (st, _, html) = http(port, "GET", "/", "");
     assert_eq!(st, 200); assert!(html.contains("<html") || html.contains("<!doctype") || html.contains("<!DOCTYPE"));
-    assert!(terminate(&mut run));
-}
-
-#[test]
-fn a_request_is_collected_as_soon_as_it_is_answered_and_the_door_still_serves() {
-    let (mut run, port) = seat_with("keep0", true, &["request_keep_s=0"]);
-    let (st, _, html) = http(port, "GET", "/", "");
-    assert_eq!(st, 200); assert!(html.contains("<html") || html.contains("<!doctype") || html.contains("<!DOCTYPE"));
-    // no Request stays: the count is read through the door, itself a request, so it counts at most that one
-    wait("no answered request left", || {
-        let n: u32 = clifflet(port, "len(instances('Request'))").trim().parse().unwrap();
-        (n <= 1).then_some(())
-    });
-    // the chat still works
-    let (st, _, body) = http(port, "POST", "/membrane/chat/message", &json!({"text": "hello zero"}).to_string());
-    assert_eq!(st, 202, "{body}");
-    let id = serde_json::from_str::<J>(&body).unwrap()["id"].as_str().unwrap().to_string();
-    let v = wait("the answer", || {
-        let (_, _, b) = http(port, "GET", &format!("/membrane/chat/message/{id}"), "");
-        let v: J = serde_json::from_str(&b).unwrap();
-        if v["state"] == "done" || v["state"] == "error" { Some(v) } else { None }
-    });
-    assert_eq!(v["state"], "done", "{v}");
     assert!(terminate(&mut run));
 }
 
@@ -341,9 +261,9 @@ fn request_rows_of_an_earlier_run_are_retired_when_the_seat_starts() {
 #[test]
 fn help_topics_are_entities_the_model_lists_and_reads() {
     let (mut run, port) = seat("help", true);
-    let (list, _) = wait("the help topics", || { let (l, e) = call(port, "entity_query", json!({"q": "kind:Help"})); (l.lines().count() == 16).then_some((l, e)) });
-    for t in ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "ha", "settings", "page", "environment", "edit", "peers", "brain"] { assert!(list.contains(&format!("Help:{t} (Help)")), "{list}"); }
-    for t in ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "ha", "settings", "page", "environment", "edit", "peers", "brain"] {
+    let (list, _) = wait("the help topics", || { let (l, e) = call(port, "entity_query", json!({"q": "kind:Help"})); (l.lines().count() == 15).then_some((l, e)) });
+    for t in ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "settings", "page", "environment", "edit", "peers", "script"] { assert!(list.contains(&format!("Help:{t} (Help)")), "{list}"); }
+    for t in ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "settings", "page", "environment", "edit", "peers", "script"] {
         let disk = std::fs::read_to_string(repo().join(format!("membrane/apps/barest.c1f/help/{t}.md"))).unwrap();
         let (text, err) = wait("the topic's text", || { let (x, e) = call(port, "run_cliff", json!({"code": format!("${{'{}'}}['{}']", format!("Help:{t}"), "text")})); (x.len() > 100).then_some((x, e)) });
         assert!(!err && text == disk, "Help:{t}.text is the file's text");
@@ -441,22 +361,6 @@ fn a_restart_restores_the_models_entities_and_still_sweeps_old_requests() {
     assert!(terminate(&mut run2));
 }
 
-#[test]
-fn the_previous_turns_error_is_still_in_the_banner_after_a_restart_with_the_warm_boot_off() {
-    // the turns are a lazy class: after the restart none is loaded (warm_rows=0); the banner reaches the previous turn through the chat's `last_turn`
-    let (mut run, port) = seat_with("lastturn", false, &["warm_rows=0"]);
-    let (_, _, body) = http(port, "POST", "/membrane/chat/message", &json!({"text": "hi"}).to_string());
-    let id = serde_json::from_str::<J>(&body).unwrap()["id"].as_str().unwrap().to_string();
-    wait("the error turn", || { let (_, _, b) = http(port, "GET", &format!("/membrane/chat/message/{id}"), ""); (serde_json::from_str::<J>(&b).unwrap()["state"] == "error").then_some(()) });
-    wait("the banner names it", || banner(port).contains("THE PREVIOUS TURN ENDED WITH AN ERROR").then_some(()));
-    let dir = handover(&mut run);
-    let (mut run2, port2) = seat_at(dir, false, &["warm_rows=0"]);
-    let b = wait("the banner after the restart", || { let b = banner(port2); b.contains("CONVERSATION: main").then_some(b) });
-    wait("the error line", || banner(port2).contains(&format!("THE PREVIOUS TURN ENDED WITH AN ERROR: membrane::Chat:main:message:{id}:turn:response")).then_some(()));
-    let _ = b;
-    assert!(terminate(&mut run2));
-}
-
 // ---- an entity of two extra classes (#1143) -----------------------------------------------------------------------------------------------
 const TWO: &str = "PACK two 1\nAlpha.sa getter: 'alpha:' + str(this.n)\nBeta.sb getter: 'beta:' + str(this.n)\nAlpha.go_a on-setter run-a:\n  WHEN this.go_a == True:\n    this.did_a = True\nBeta.go_b on-setter run-b:\n  WHEN this.go_b == True:\n    this.did_b = True\n";
 fn read(port: u16, eid: &str, prop: &str) -> String { call(port, "run_cliff", json!({"code": format!("${{'{}'}}['{}']", eid, prop)})).0 }
@@ -493,38 +397,6 @@ fn an_entity_carries_two_extra_classes_getters_setters_queries_and_a_restart() {
     wait("a setter fires after the restart", || (read(port2, "Thing:x", "did_a") == "True").then_some(()));
     for k in ["Alpha", "Beta"] { assert!(call(port2, "entity_query", json!({"q": format!("kind:{k}")})).0.contains("Thing:x"), "kind:{k} after the restart"); }
     assert!(terminate(&mut run2));
-}
-
-// ---- a turn is an entity that owns its answer and its tools (#1143) -----------------------------------------------------------------------
-#[test]
-fn a_turn_is_an_entity_that_owns_its_answer_and_tools_and_retiring_it_retires_them() {
-    let (mut run, port) = seat("turn", true);
-    let (_, _, body) = http(port, "POST", "/membrane/chat/message", &json!({"text": "hello turn"}).to_string());
-    let id = serde_json::from_str::<J>(&body).unwrap()["id"].as_str().unwrap().to_string();
-    let v = wait("the answer", || {
-        let (_, _, b) = http(port, "GET", &format!("/membrane/chat/message/{id}"), "");
-        let v: J = serde_json::from_str(&b).unwrap();
-        (v["state"] == "done").then_some(v)
-    });
-    let msg = format!("membrane::Chat:main:message:{id}");
-    let turn = format!("{msg}:turn");
-    assert_eq!(v["turn"]["state"], "done", "the page's view carries the turn: {v}");
-    assert!(v["turn"]["started"].is_number() && v["turn"]["ended"].as_f64() >= v["turn"]["started"].as_f64(), "{v}");
-    let (q, _) = call(port, "entity_query", json!({"q": format!("name~:{msg}"), "k": 100}));
-    for e in [msg.clone(), turn.clone(), format!("{turn}:response"), format!("{turn}:tool:tu1")] { assert!(q.lines().any(|l| l.starts_with(&format!("{e} "))), "{e} in {q}"); }
-    assert!(!q.contains(&format!("{msg}:response")) && !q.contains(&format!("{msg}:tool:")), "the answer and the tools live under the turn: {q}");
-    let (st, _) = call(port, "run_cliff", json!({"code": format!("${{'{}'}}['{}']", turn, "status")}));
-    assert_eq!(st, "done");
-    assert!(!call(port, "run_cliff", json!({"code": format!("${{'{}'}}['{}']", turn, "refused")})).0.contains("loop"), "no refused write on the turn");
-    let (m, _) = call(port, "run_cliff", json!({"code": format!("${{'{}'}}['{}']", turn, "message")}));
-    assert_eq!(m, msg);
-    // retiring the turn retires what it owns (the answer's body too); the message and its body stay
-    call(port, "entity_write", json!({"spec": turn, "prop": "retire", "value": true}));
-    wait("the turn and its children gone", || {
-        let (q, _) = call(port, "entity_query", json!({"q": format!("name~:{msg}"), "k": 100}));
-        (q.lines().count() == 2 && q.starts_with(&format!("{msg} ")) && q.contains(&format!("{msg}:body "))).then_some(())
-    });
-    assert!(terminate(&mut run));
 }
 
 #[test]

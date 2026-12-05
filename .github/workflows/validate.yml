@@ -5,20 +5,6 @@ on:
   pull_request:
 
 jobs:
-  hacs:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: hacs/action@main
-        with:
-          category: integration
-          # every check runs, as the HACS default list requires (2026-11-10): the license is MIT (GitHub detects it)
-          # and the integration ships its own brand/ icon (#1081)
-  hassfest:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: home-assistant/actions/hassfest@master
   # The seat's pack-tied tests (seat-tests/): they run on the pinned cliffvm release (CLIFFVM_VERSION), as a library at that version and as the downloaded program (CLIFFVM_DIST).
   seat:
     strategy:
@@ -69,16 +55,6 @@ jobs:
             if [ $((i % 3)) -eq ${{ matrix.shard }} ]; then echo "== $t"; node "$t"; fi
             i=$((i + 1))
           done
-  ha:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.13"
-      - run: scripts/dist/fetch_cliffvm.sh "$(cat CLIFFVM_VERSION)" x86_64-unknown-linux-gnu "$RUNNER_TEMP/cliffvm"
-      - run: pip install pytest aiohttp
-      - run: CLIFFVM_BIN="$RUNNER_TEMP/cliffvm/bin/cliffvm" pytest -q -p no:cacheprovider tests/ha
   # the browser VM is committed as a build output: it must be the build of the Rust source in this tree
   # a WARNING, not a gate (operator 2026-11-15): the same source builds to different bytes on a Mac and on this runner (the toolchains differ: Rust stable, wasm-pack and wasm-bindgen move), so the committed
   # wasm can never match the runner's build until the toolchain is pinned; the page's JS tests (the js job) are what prove the committed engine works

@@ -102,7 +102,7 @@ fn the_developer_mode_fact_seat_default_claude_picks_the_claude_cli_and_register
 }
 
 #[test]
-fn a_minds_fact_still_wins_over_the_defaults_as_home_assistant_passes_it() {
+fn a_minds_fact_still_wins_over_the_defaults() {
     let (c, _f) = world(json!({"seat_backend": "http://127.0.0.1:1", "minds": {"loops": "qwen3:8b", "cortex": "qwen3:8b", "workers": "qwen3:8b", "seat_default": "qwen3:8b"}}));
     assert_eq!(get(&c, "Minds:seat", "loops"), json!("qwen3:8b"));
     assert!(rungs(&c).is_empty());
@@ -187,17 +187,6 @@ fn ask_chat(c: &mut Core, f: &mut Fields) -> J {
 }
 
 #[test]
-fn a_message_with_no_model_chosen_starts_no_process_and_says_how_to_pick_one() {
-    let (mut c, mut f) = full_world(json!({"seat_backend": "http://127.0.0.1:1"}));
-    let r = ask_chat(&mut c, &mut f);
-    let t = r["text"].as_str().unwrap_or_else(|| panic!("no answer: {r}"));
-    assert!(t.contains("No model is chosen") && t.contains("picker"), "{t}");
-    assert!(t.contains("ollama pull"), "an empty list says how to get a model: {t}");
-    assert_eq!(r["error"], json!(true));
-    assert!(!c.docs.keys().any(|k| k.starts_with("Command:chat") || k.contains(":Command:chat")), "no process was asked for");
-}
-
-#[test]
 fn the_launch_fact_seat_default_alone_counts_as_a_chosen_model_on_a_seat_with_no_launcher_pack() {
     let mut f = Fields::goalgraph();
     for p in ["boot", "door", "fetch", "router", "settings"] {
@@ -232,16 +221,3 @@ fn picked_world(pick: &str) -> Vec<String> {
     chat_argv(&c)
 }
 
-#[test]
-fn a_pick_of_the_claude_rung_runs_the_cli_with_no_model_flag_even_when_the_seat_default_is_not_set() {
-    let argv = picked_world("claude");
-    assert!(argv.iter().any(|a| a == "-p"), "the CLI was run: {argv:?}");
-    assert!(!argv.iter().any(|a| a == "--model"), "no --model flag for `claude`: {argv:?}");
-}
-
-#[test]
-fn a_claude_agent_alias_still_runs_with_its_model_flag() {
-    let argv = picked_world("claude-agent:sonnet");
-    let i = argv.iter().position(|a| a == "--model").unwrap_or_else(|| panic!("no --model: {argv:?}"));
-    assert_eq!(argv[i + 1], "sonnet");
-}

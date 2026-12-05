@@ -1,19 +1,19 @@
 # Help:cliff - a block of the language in one call (the run_cliff tool)
 
-`run_cliff {code}` runs a clifflet: a small block of c1f, the lines of a getter body. A line `name = expr` is a local (visible to the lines below it),
-and the LAST line is the value, which comes back as text (JSON for a list or a dict). One call can read several entities, filter and join them, so a
+`run_cliff {code}` runs a clifflet: a small block of c1f, the lines of a setter body: locals, writes, loops. A line `name = expr` is a local (visible to the lines below it),
+and the LAST line is the result: a value comes back as text (JSON for a list or a dict), a write comes back as the value the property holds after it, and a block that ends in neither is null. One call can read several entities, filter and join them, so a
 whole look around the field is one step. Reads see the field as it is now; `instances('<Class>')` lists the entities of a class and `Class:name.prop` reads one.
 Every example below is a clifflet that a test runs (`-- given <eid> <json>` makes an entity first, `-- value <json>` is what the call returns).
 
 ## Tools are called, a block only reads
 
-`entity_query`, `entity_read`, `entity_write` and `run_cliff` are TOOLS: you call them as tool calls with an argument object (`entity_query {q: "kind:Lamp", k: 5}`). The `code` of `run_cliff` is c1f, and a tool is not a function of c1f.
+`run_cliff` is the tool a seat offers you by default; its `code` is c1f. `entity_query`, `entity_read` and `entity_write` are tools of the door that a seat may also offer (its launch fact `chat_tools` lists them); each is called as a tool call with an argument object (`entity_query {q: "kind:Lamp", k: 5}`), and a tool is not a function of c1f.
 Three slips, and what each one answers:
 
 A tool named in a block (`entity_query("kind:Lamp", 5, 0)`) is refused: only the built-ins may be called there.
 
 ```cliff
--- error: only the built-ins may be called
+-- error: is not a built-in function
 entity_query('kind:Lamp', 5, 0)
 ```
 
@@ -33,6 +33,40 @@ A bracket after an entity name is a KEY, not a property: `Lamp:desk['watts']` is
 ```
 
 What to call for what: `entity_query` for a list or a count of the stored entities of a class, `run_cliff` to read their properties, `instances('<Class>')` inside a block for the loaded ones.
+
+## If `run_cliff` is the only tool you have
+
+A seat offers you `run_cliff` alone unless its owner lists more. Then every `entity_query`, `entity_read` and `entity_write` the help names is a block of `run_cliff`, and a call of one of them is refused (the refusal names the tools you have). The same things, written as blocks:
+
+| the help says | the block |
+|---|---|
+| `entity_read {spec: "Lamp:desk"}` (what it holds) | `meta('Lamp:desk')` |
+| `entity_read {spec: "Lamp:desk", props: ["watts", "name"]}` (those values, one line each; a long value is cut and says how long it is) | `Lamp:desk.watts`, `Lamp:desk.name` |
+| `entity_query {q: "kind:Lamp"}` (the list) | `[l.eid for l in instances('Lamp')]` |
+| `entity_query {q: "kind:Lamp", count: true}` | `len(instances('Lamp'))` |
+| `entity_query {q: "name~:Lamp:d"}` | `[l.eid for l in instances('Lamp') if startswith(l.eid, 'Lamp:d')]` |
+| `entity_write {spec: "Memory:n1", prop: "text", value: "..."}` | `Memory:n1.text = '...'` |
+| `entity_write {spec: "Note:old", value: null}` (remove) | `Note:old = None` |
+| `entity_write {spec: "Pack:mine", prop: "text", value: "..."}` | `Pack:mine.text = 'PACK mine 1\nRESIDENT Keep\n...'` (a string is one line: the line breaks are `\n`) |
+
+Two of them differ from the tool. `instances` lists the entities that are LOADED, so for a class that grows (`ChatMessage`) it is the newest ones the seat loaded, not every one; an older one is read by its id (`Banner:recall` and a note of your own bring ids, `Help:semtext`). `Help` is resident, so `[h.eid for h in instances('Help')]` lists every topic. A block that ends in a write runs all its lines as writes (see "Writes" below).
+
+```cliff
+-- given Lamp:desk {"watts": 40}
+-- value ["watts"]
+meta('Lamp:desk')['properties']
+```
+
+```cliff
+-- given Lamp:desk {"watts": 40}
+-- value ["Lamp:desk", 1]
+[[l.eid for l in instances('Lamp')][0], len(instances('Lamp'))]
+```
+
+```cliff-write
+-- reads Memory:n1.text = "the lamp is on the desk"
+Memory:n1.text = 'the lamp is on the desk'
+```
 
 ## Several reads in one call
 
@@ -57,10 +91,46 @@ ws = [l.watts for l in instances('Lamp')]
 [l.room for l in instances('Lamp') if l.on]
 ```
 
+## A pattern: `match`
+
+A join over links is a `match`, written as in Cypher (GQL): nodes in parentheses, an edge as `-[:property]->` (the property holds the other entity, or a list of them) or `<-[:property]-` (the entities whose property holds this one).
+The first node needs a class; `where`, `return`, `order by`, `skip` and `limit` follow, and the keywords may be written in capitals. One return item gives a list of its values, several give a list of dicts (a column is named
+`as <name>`, or by the item itself, `a.name`). A `match` lists the entities that are LOADED, as `instances` does (an entity made a moment ago, or a link just written, may read as missing for one round), and is an expression like any other, so it can sit in a getter or inside a list.
+
+In `where`: `==  !=  <  <=  >  >=  in  not in  and  or  not`, and for text `contains`, `starts with` and `ends with` (a regex, `=~`, is not built); `true`, `false` and `null` may be written as Cypher writes them.
+In `return`: a name, `name.property`, or an aggregate: `count(x)`, `count(*)`, `count(distinct x)`, `sum(e)`, `avg(e)`, `min(e)`, `max(e)` and `collect(e)`. With an aggregate, the other items are the groups, as in Cypher; a match over no rows
+gives one row of totals when there is no group (`count` 0, `collect` `[]`) and no row when there is one. `order by` takes an expression, or a returned column by its name or its text (`order by n desc`, `order by count(t) desc`); with an aggregate it names a returned column.
+Not built: `optional match`, undirected edges, paths of any length, `=~`, `with`, `unwind`.
+
+```cliff
+-- given Task:a {"state": "open", "name": "write"}
+-- given Task:b {"state": "done", "name": "test"}
+-- given Task:c {"state": "open", "name": "ship"}
+-- value [{"t.state": "open", "n": 2, "names": ["write", "ship"]}, {"t.state": "done", "n": 1, "names": ["test"]}]
+match (t:Task) where t.name contains 'i' or t.name starts with 't' return t.state, count(t) as n, collect(t.name) as names order by n desc
+```
+
+```cliff
+-- given Task:a {"name": "write", "n": 3, "state": "open", "after": ["Task:b"]}
+-- given Task:b {"name": "test", "n": 2, "state": "done", "after": []}
+-- given Task:c {"name": "ship", "n": 1, "state": "open", "after": ["Task:b"]}
+-- value [{"a.name": "ship", "then": "test"}, {"a.name": "write", "then": "test"}]
+match (a:Task)-[:after]->(b:Task) where b.state == 'done' return a.name, b.name as then order by a.n
+```
+
+Backwards, from `test` to what comes before it:
+
+```cliff
+-- given Task:a {"name": "write", "after": ["Task:b"]}
+-- given Task:b {"name": "test", "after": []}
+-- value ["write"]
+match (b:Task)<-[:after]-(a) where b.name == 'test' return a.name
+```
+
 ## What an entity is called: `eid`, `cls`
 
 Every entity reads `eid` (its id: `Lamp:desk`) and `cls` (its class) next to its own properties; there is no `name` or `id`
-(those read null; `cls` is the first class of the entity's list, and `kind` is only a property like any other: the word `kind:` belongs to `entity_query`, where `kind:<Class>` matches any class on an entity's list, not only that first one). Test a class with `x is Class`. One call can list every pack with its state: the clifflet's own scratch packs are not listed, so the list is the field's (a Pack whose text is empty or not written yet reads `removed`, a loaded one `loaded`):
+(those read null; `cls` is the first class of the entity's list, and `kind` is only a property like any other: the word `kind:` belongs to `entity_query`, where `kind:<Class>` matches any class on an entity's list, not only that first one). Test a class with `x is Class`. One call can list every pack with its state (a Pack whose text is empty or not written yet reads `removed`, a loaded one `loaded`):
 
 ```cliff
 -- given Lamp:desk {}
@@ -105,7 +175,7 @@ A block that runs past its step budget answers with that reason (`Error: budget 
 `entity_query`, `entity_read` and `entity_write` are tools of the door, called by you; a block calls the builtins (`Help:c1f`). A tool's name in a block is answered with an Error:
 
 ```cliff
--- error: only the built-ins may be called
+-- error: is not a built-in function
 entity_read('Help:c1f')
 ```
 
@@ -185,7 +255,7 @@ cosine against every vector. Keep a loop off lists that grow without end (every 
 
 A block whose last line is a write (`<entity>.<prop> = value`) runs its lines as writes, like a setter body (locals feed the lines below). It answers
 with the `reactions:` of the round (the values the engine wrote on the entities the block wrote, in full, with the setter or getter that wrote it and, for a null, its `why`; every other entity's changes only as counts on an `other changes:` line, `Class.prop xN`, plus any change that carries a reason). A write that starts an
-effect (`Command:x.run = ...`) has its receipt in a LATER round: read `<entity>.<verb>_result` afterwards (`Help:c1f`, "Effects are writes"). A Command starts with ONE write, its `cmd` in the run value:
+effect (`Command:x.run = ...`) has its receipt in a LATER round: read `<entity>.<verb>_result` afterwards (`Help:c1f`, "Effects are writes"). A Command is a port (`Help:c1f`): define it once, then each call is a `run` write with a new `id` and its `args`. A first call can be ONE write, with the `cmd` in the run value:
 
 A command that outlives its `timeout_s` (default 120 s; set your own estimate in the run value, `timeout_s: 600`) is killed, and its `output`, `errors`, `ok` and `rc` read as an Error whose reason tells you how to retry:
 `${'Command:cl'}['output']` answers `Error: Command:cl timed out after 120 s (killed); start it again with a bigger timeout_s ...`. What was collected is in `partial_output`.

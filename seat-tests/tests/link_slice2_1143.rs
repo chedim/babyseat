@@ -67,7 +67,7 @@ fn caps() -> J { json!({"protocol": 1, "encodings": ["json"], "provides": [{"pac
 fn report() -> J { json!({"view": "chat", "hidden": false, "load_errors": {}, "packs": {"shell_view": 1234}}) }
 fn tell(port: u16, ns: &str) {
     call(port, "entity_write", json!({"spec": format!("Vm:{ns}"), "prop": "caps", "value": caps()}));
-    call(port, "entity_write", json!({"spec": format!("{ns}::Page:main"), "prop": "report", "value": report()}));
+    call(port, "entity_write", json!({"spec": format!("Page:{ns}"), "prop": "report", "value": report()}));
 }
 
 
@@ -155,7 +155,7 @@ fn coalescing_many_changes_between_two_polls_is_one_value_the_last() {
 fn thirty_subscriptions_are_one_frame_out_and_one_frame_back() {
     let run = start(&tmp("t30"), &[]);
     let ns = snap(run.port)["page"].as_str().unwrap().to_string();
-    let ids: Vec<String> = ["model.chat", "model.default", "chat.max_steps", "chat.timeout", "access.owner", "access.port", "limits.effect_workers", "limits.warm_rows", "import.page", "home.allow"].iter().map(|k| format!("membrane::Setting:{k}")).collect();
+    let ids: Vec<String> = ["model.chat", "model.default", "chat.max_steps", "chat.timeout", "access.owner", "access.port", "limits.effect_workers", "limits.warm_rows", "import.page", "chat.name"].iter().map(|k| format!("membrane::Setting:{k}")).collect();
     let mut subs: Vec<(&str, &str)> = vec![]; for i in &ids { for p in ["current", "label", "kind"] { subs.push((i.as_str(), p)); } }
     assert_eq!(subs.len(), 30);
     let (s, r) = frame(run.port, &ns, 1, 0, &subs, &[], false);
@@ -228,7 +228,7 @@ fn a_lost_reply_is_sent_again_and_a_duplicate_frame_is_dropped_by_its_counter() 
 
 #[test]
 fn unsubscribing_stops_the_values_and_a_hidden_page_is_sent_none_until_it_comes_back() {
-    let run = start(&tmp("h2"), &[]);
+    let run = start(&tmp("h2"), &["link_hold_s=1"]);
     let ns = snap(run.port)["page"].as_str().unwrap().to_string();
     let (_, r) = frame(run.port, &ns, 1, 0, &[(STEPS, "current"), ("membrane::Setting:chat.timeout", "current")], &[], false);
     assert_eq!(vals(&r).len(), 2);
@@ -243,6 +243,7 @@ fn unsubscribing_stops_the_values_and_a_hidden_page_is_sent_none_until_it_comes_
     set(run.port, "chat.max_steps", json!(8));
     let (_, r) = frame(run.port, &ns, 4, 2, &[], &[], true);
     assert_eq!(vals(&r).len(), 0, "a hidden page gets nothing: {r}");
+    assert_eq!(r["want"], J::Null, "and it is polled like any page (a held poll answered after the hold): nothing is owed");
     let (_, r) = frame(run.port, &ns, 5, 2, &[], &[], false);
     assert_eq!(vals(&r).len(), 1, "visible again: what changed meanwhile arrives (the page's ack says what it holds): {r}");
     assert_eq!(vals(&r)[0]["value"], json!(8));
@@ -325,9 +326,9 @@ fn a_frame_over_the_most_is_413_and_an_expired_link_forgets_its_subscriptions() 
     let ns = snap(run.port)["page"].as_str().unwrap().to_string();
     let (_, r) = frame(run.port, &ns, 1, 0, &[(STEPS, "current"), ("membrane::Setting:chat.timeout", "current")], &[], false);
     assert_eq!(vals(&r).len(), 2);
-    let mut left = String::new();
-    for _ in 0..30 { left = call(run.port, "run_cliff", json!({"code": "len(instances('LinkPeer'))"})); if left == "0" { break; } std::thread::sleep(Duration::from_millis(200)); }
-    assert_eq!(left, "0", "the link row and its two subscription rows are collected");
+    std::thread::sleep(Duration::from_millis(1500));
+    let out = block(run.port, format!("('{ns}::X:y').p = 1"));
+    assert!(out.contains("refused") && out.contains("is not connected"), "the link of a page that left is down: a write to it is refused: {out}");
     assert_eq!(read(run.port, &format!("Vm:{ns}"), "state"), "stale");
 }
 
@@ -345,6 +346,42 @@ fn the_chat_doorbell_rings_when_a_message_is_posted_and_is_not_under_chat() {
     let v = vals(&r);
     assert_eq!(v.len(), 1, "a message arriving is one change of the doorbell: {r}");
     assert_ne!(v[0]["value"], before);
+}
+
+/// one change of the doorbell after `act`: the page's next frame carries exactly one value for it, and it is a new one
+fn one_ring_after(tag: &str, act: impl Fn(u16, &str)) {
+    let run = start(&tmp(tag), &[]);
+    let ns = snap(run.port)["page"].as_str().unwrap().to_string();
+    let (_, r) = frame(run.port, &ns, 1, 0, &[("membrane::Doorbell:chat", "at")], &[], false);
+    let before = vals(&r)[0]["value"].clone();
+    let (s, b) = http(run.port, "POST", "/membrane/chat/message", &json!({"text": "hello"}).to_string());
+    assert_eq!(s, 202, "{b}");
+    let id = serde_json::from_str::<J>(&b).unwrap()["id"].as_str().unwrap().to_string();
+    let (_, r) = frame(run.port, &ns, 2, 1, &[], &[], false);   // the posted message rang once: take it
+    let posted = vals(&r);
+    assert_eq!(posted.len(), 1, "{r}");
+    assert_ne!(posted[0]["value"], before);
+    act(run.port, &id);
+    let (_, r) = frame(run.port, &ns, 3, 2, &[], &[], false);
+    let v = vals(&r);
+    assert_eq!(v.len(), 1, "the reactor's side of the chat is one change of the doorbell: {r}");
+    assert_ne!(v[0]["value"], posted[0]["value"], "a new time: {r}");
+}
+
+#[test]
+fn the_chat_doorbell_rings_when_the_reactor_marks_a_message_delivered() {
+    one_ring_after("bell-mark", |port, id| { call(port, "entity_write", json!({"spec": format!("membrane::Chat:main:message:{id}"), "prop": "delivered", "value": true})); });
+}
+
+#[test]
+fn the_chat_doorbell_rings_when_a_message_the_reactor_wrote_is_adopted() {
+    one_ring_after("bell-adopt", |port, id| {
+        let e = format!("membrane::Chat:main:message:{id}-r1");
+        call(port, "entity_write", json!({"spec": e, "prop": "text", "value": "an answer"}));
+        call(port, "entity_write", json!({"spec": e, "prop": "sent_by", "value": "reactor"}));
+        let (_, body) = http(port, "GET", "/membrane/chat/messages?limit=5", "");
+        assert!(body.contains("an answer"), "the message was adopted: {body}");
+    });
 }
 
 #[test]
@@ -414,12 +451,12 @@ fn a_page_subscribed_to_its_placed_packs_gets_their_names_and_text() {
 
 #[test]
 fn a_page_asks_for_the_log_by_its_own_cursor_and_reads_the_view_by_the_door() {
-    // the log view appears for anything connected that asks: a page asks by writing `<ns>::LogAsk:main` (`from`, the first line it wants, and `n`, its ask count) and reads `membrane::LogView:<ns>` (virtual: a link does
+    // the log view appears for anything connected that asks: a page asks by writing `LogAsk:<ns>` (`from`, the first line it wants, and `n`, its ask count) and reads `membrane::LogView:<ns>` (virtual: a link does
     // not carry its values) with the door's `entity_read`, as a page's `Fetch` does
     let run = start(&tmp("page-log"), &[]);
     let ns = snap(run.port)["page"].as_str().unwrap().to_string();
     tell(run.port, &ns);
-    let ask = format!("{ns}::LogAsk:main");
+    let ask = format!("LogAsk:{ns}");
     call(run.port, "entity_write", json!({"spec": ask, "prop": "from", "value": 0}));
     call(run.port, "entity_write", json!({"spec": ask, "prop": "n", "value": 1}));
     let view = format!("membrane::LogView:{ns}");
@@ -468,7 +505,7 @@ fn an_entity_the_seat_keeps_under_membrane_is_subscribed_by_that_name_a_virtual_
     let ns = snap(run.port)["page"].as_str().unwrap().to_string();
     tell(run.port, &ns);   // a view appears for a connected page
     call(run.port, "entity_write", json!({"spec": "LinkAllow:logview", "prop": "prefixes", "value": ["LogView:"]}));
-    call(run.port, "entity_write", json!({"spec": format!("{ns}::LogAsk:main"), "prop": "n", "value": 1}));
+    call(run.port, "entity_write", json!({"spec": format!("LogAsk:{ns}"), "prop": "n", "value": 1}));
     let view = format!("membrane::LogView:{ns}");
     let mut want = String::new();
     for _ in 0..100 { want = call(run.port, "run_cliff", json!({"code": format!("${{'{}'}}['{}']", view, "head")})); if want.parse::<i64>().is_ok() { break; } std::thread::sleep(Duration::from_millis(50)); }
@@ -477,4 +514,204 @@ fn an_entity_the_seat_keeps_under_membrane_is_subscribed_by_that_name_a_virtual_
     assert_eq!(s, 200, "{r}");
     let v = vals(&r);
     assert_eq!(row(&v, &view, "head").map(|x| x["value"].clone()), Some(json!(want.parse::<i64>().unwrap())), "the head arrives, not a null: {r}");
+}
+
+// ---- the seat WRITES INTO a page (the graph link: `wr` goes to the owner, the owner's verdict `res` comes back; docs/graph-link.md slice 3) -------------------------------------------------------------
+fn frame_with(port: u16, ns: &str, n: u64, ack: u64, subs: &[(&str, &str)], res: J) -> (u16, J) {
+    let body = json!({"v": 1, "ns": ns, "n": n, "ack": ack, "hidden": false, "subs": subs.iter().map(|(e, p)| json!([e, p])).collect::<Vec<_>>(), "unsubs": [], "res": res});
+    let (s, b) = http(port, "POST", "/ui/link", &body.to_string());
+    (s, serde_json::from_str(&b).unwrap_or(J::Null))
+}
+fn wr_rows(r: &J) -> Vec<J> { r["wr"].as_array().cloned().unwrap_or_default() }
+/// a write the way Memo makes one: a block of `run_cliff` (a setter's write)
+fn block(port: u16, code: String) -> String { call(port, "run_cliff", json!({"code": code})) }
+
+#[test]
+fn a_write_to_a_page_id_reaches_the_page_in_its_next_reply_and_its_verdict_takes_it_off_the_list() {
+    let run = start(&tmp("w"), &["link_hold_s=2"]);
+    let ns = snap(run.port)["page"].as_str().unwrap().to_string();
+    tell(run.port, &ns);
+    let (s, r) = frame(run.port, &ns, 1, 0, &[(STEPS, "current")], &[], false);   // the page says hello (a subscription makes the reply come at once)
+    assert_eq!(s, 200, "{r}");
+    // the model writes the page's own entity, spelled with the page's namespace, in a block of `run_cliff` (the tool it has): a write to an id of another namespace goes to its owner, wherever it is written
+    let out = block(run.port, format!("('{ns}::Shell:main').open = True"));
+    assert!(!out.to_lowercase().contains("refused"), "the write is taken: {out}");
+    // the page's next poll is answered at once with the write (ids as the page spells them: bare)
+    let t0 = std::time::Instant::now();
+    let (s, r) = frame(run.port, &ns, 2, 1, &[], &[], false);
+    assert_eq!(s, 200, "{r}");
+    let w = wr_rows(&r);
+    assert_eq!(w.len(), 1, "one write: {r}");
+    assert_eq!((w[0]["id"].as_str(), w[0]["prop"].as_str(), &w[0]["value"]), (Some("Shell:main"), Some("open"), &json!(true)), "{r}");
+    assert!(t0.elapsed() < Duration::from_secs(2), "answered at once, not after the poll hold: {:?}", t0.elapsed());
+    let wid = w[0]["wid"].as_str().unwrap().to_string();
+    assert!(r["n"].as_u64().unwrap() >= 2, "the reply that carries a write is a new frame of the seat: {r}");
+    // the page applied it: ONE frame with the verdict, and the write is not carried again
+    let (s, _) = frame_with(run.port, &ns, 3, r["n"].as_u64().unwrap(), &[(STEPS, "current")], json!([{"wid": wid, "ok": true}]));
+    assert_eq!(s, 200);
+    let (_, again) = frame(run.port, &ns, 4, r["n"].as_u64().unwrap(), &[], &[], false);
+    assert!(wr_rows(&again).is_empty(), "the verdict takes the write off the page's list: {again}");
+    // what the page tells the seat is the seat's own entity (`Page:<ns>`): written through the door, it stays here and is not sent back
+    call(run.port, "entity_write", json!({"spec": format!("Page:{ns}"), "prop": "report", "value": report()}));
+    let (_, r) = frame(run.port, &ns, 5, r["n"].as_u64().unwrap(), &[], &[], false);
+    assert!(wr_rows(&r).is_empty(), "the page's report stays on the seat: {r}");
+    assert!(read(run.port, &format!("Page:{ns}"), "report").contains("load_errors"), "and it is there to read");
+}
+
+#[test]
+fn a_write_the_page_refuses_is_the_writers_refusal_and_a_lost_reply_is_sent_again() {
+    let run = start(&tmp("x"), &["link_hold_s=2"]);
+    let ns = snap(run.port)["page"].as_str().unwrap().to_string();
+    tell(run.port, &ns);
+    let (_, _) = frame(run.port, &ns, 1, 0, &[(STEPS, "current")], &[], false);
+    // a setter of a pack writes the page's entity (a persistent writer: its `refused` is where the refusal lands)
+    call(run.port, "entity_write", json!({"spec": "Pack:pw", "prop": "text", "value": format!("PACK pw 1\nBox.k getter: 1\nBox.go on-setter pw:\n  ALWAYS:\n    ('{ns}::Note:a').text = 'hi'\n")}));
+    call(run.port, "entity_write", json!({"spec": "Box:a", "prop": "go", "value": 1}));
+    let (_, r) = frame(run.port, &ns, 2, 1, &[], &[], false);
+    let wid = wr_rows(&r)[0]["wid"].as_str().unwrap().to_string();
+    // the reply was lost: the page asks again with the same ack (it never saw the seat's frame): the write is sent again
+    let (_, again) = frame(run.port, &ns, 3, 1, &[], &[], false);
+    assert_eq!(wr_rows(&again).iter().filter(|x| x["wid"] == wid.as_str()).count(), 1, "sent again until acked: {again}");
+    // now it answers: refused, with the reason, and the reason is the WRITER's, as a peer's refusal is
+    let n = again["n"].as_u64().unwrap();
+    let (s, _) = frame_with(run.port, &ns, 4, n, &[(STEPS, "current")], json!([{"wid": wid, "refused": "refused: no such entity"}]));
+    assert_eq!(s, 200);
+    let end = std::time::Instant::now() + Duration::from_secs(20);
+    let mut rec = String::new();
+    while std::time::Instant::now() < end { rec = read(run.port, "Box:a", "refused"); if rec.contains("no such entity") { break; } std::thread::sleep(Duration::from_millis(150)); }
+    assert!(rec.contains("refused: no such entity"), "the page's refusal is the writer's: {rec}");
+    // and it is not sent again
+    let (_, r) = frame(run.port, &ns, 5, n, &[], &[], false);
+    assert!(wr_rows(&r).is_empty(), "an answered write is not sent again: {r}");
+}
+
+#[test]
+fn a_write_to_a_namespace_nobody_is_linked_as_is_refused_on_the_writer_at_once_with_the_reason() {
+    let run = start(&tmp("o"), &[]);
+    let out = block(run.port, "('p00000000::Shell:main').open = True".to_string());
+    assert!(out.contains("refused") && out.contains("p00000000 is not connected"), "the writer is told, as for any refused write: {out}");
+}
+
+// ---- the seat READS a page's entities (the graph link: a getter on `<ns>::Class:id` is asked of the owner, and the owner's value is what it reads) ---------------------------------------------------------
+fn frame_vals(port: u16, ns: &str, n: u64, ack: u64, vals: J) -> (u16, J) {
+    let body = json!({"v": 1, "ns": ns, "n": n, "ack": ack, "hidden": false, "subs": [], "unsubs": [], "vals": vals});
+    let (s, b) = http(port, "POST", "/ui/link", &body.to_string());
+    (s, serde_json::from_str(&b).unwrap_or(J::Null))
+}
+
+#[test]
+fn what_the_seat_reads_of_a_page_is_asked_of_the_page_and_the_pages_answer_is_the_value() {
+    let run = start(&tmp("rd"), &["link_hold_s=2"]);
+    let ns = snap(run.port)["page"].as_str().unwrap().to_string();
+    tell(run.port, &ns);
+    let (_, _) = frame(run.port, &ns, 1, 0, &[(STEPS, "current")], &[], false);
+    // a getter of a pack reads the page's own entity, spelled with the page's namespace
+    call(run.port, "entity_write", json!({"spec": "Pack:readp", "prop": "text", "value": format!("PACK readp 1\nProbe.view getter: ${{'{ns}::Shell:main'}}['view']\nProbe.count getter: ${{'{ns}::Shell:main'}}['n']\n")}));
+    call(run.port, "entity_write", json!({"spec": "Probe:a", "prop": "x", "value": 1}));
+    // the page's next poll is answered at once with what the seat reads of it (ids as the page spells them)
+    let t0 = std::time::Instant::now();
+    let (s, r) = frame(run.port, &ns, 2, 1, &[], &[], false);
+    assert_eq!(s, 200, "{r}");
+    assert_eq!(r["want"], json!([{"eid": "Shell:main", "props": ["n", "view"]}]), "what the seat reads of the page: {r}");
+    assert!(t0.elapsed() < Duration::from_secs(2), "answered at once, not after the poll hold: {:?}", t0.elapsed());
+    assert!(read(run.port, "Probe:a", "view").contains("pending"), "until the page answers: {}", read(run.port, "Probe:a", "view"));
+    // the page answers: its values, and the getter reads them
+    let (s, _) = frame_vals(run.port, &ns, 3, r["n"].as_u64().unwrap(), json!([{"id": "Shell:main", "prop": "view", "value": "settings"}, {"id": "Shell:main", "prop": "n", "value": 3}]));
+    assert_eq!(s, 200);
+    let end = std::time::Instant::now() + Duration::from_secs(20);
+    let mut got = String::new();
+    while std::time::Instant::now() < end { got = read(run.port, "Probe:a", "view"); if got.contains("settings") { break; } std::thread::sleep(Duration::from_millis(150)); }
+    assert!(got.contains("settings"), "the page's value is what the seat reads: {got}");
+    assert!(read(run.port, "Probe:a", "count").contains('3'), "{}", read(run.port, "Probe:a", "count"));
+    // the page changes it: the next answer is the new value
+    let (_, _) = frame_vals(run.port, &ns, 4, r["n"].as_u64().unwrap(), json!([{"id": "Shell:main", "prop": "view", "value": "chat"}]));
+    let end = std::time::Instant::now() + Duration::from_secs(20);
+    while std::time::Instant::now() < end { got = read(run.port, "Probe:a", "view"); if got.contains("chat") { break; } std::thread::sleep(Duration::from_millis(150)); }
+    assert!(got.contains("chat"), "{got}");
+    // and a plain block of `run_cliff` (the tool Memo has) reads the page's entity itself: the first read asks, a later one has the value
+    let mut direct = String::new();
+    let end = std::time::Instant::now() + Duration::from_secs(20);
+    while std::time::Instant::now() < end { direct = read(run.port, &format!("{ns}::Shell:main"), "view"); if direct.contains("chat") { break; } std::thread::sleep(Duration::from_millis(200)); }
+    assert!(direct.contains("chat"), "a block reads the page's own entity: {direct}");
+}
+
+#[test]
+fn the_entities_of_a_class_in_a_page_are_listed_by_asking_the_page() {
+    let run = start(&tmp("ls"), &["link_hold_s=2"]);
+    let ns = snap(run.port)["page"].as_str().unwrap().to_string();
+    tell(run.port, &ns);
+    let (_, _) = frame(run.port, &ns, 1, 0, &[(STEPS, "current")], &[], false);
+    call(run.port, "entity_write", json!({"spec": "Pack:listp", "prop": "text", "value": format!("PACK listp 1\nProbe.shells getter: instances('{ns}::Shell')\n")}));
+    call(run.port, "entity_write", json!({"spec": "Probe:a", "prop": "x", "value": 1}));
+    let (s, r) = frame(run.port, &ns, 2, 1, &[], &[], false);
+    assert_eq!(s, 200, "{r}");
+    assert_eq!(r["want"], json!([{"eid": "#list:Shell", "props": ["ids"]}]), "the list is asked of the page: {r}");
+    let (s, _) = frame_vals(run.port, &ns, 3, r["n"].as_u64().unwrap(), json!([{"id": "#list:Shell", "prop": "ids", "value": ["Shell:main", "Shell:other"]}]));
+    assert_eq!(s, 200);
+    let end = std::time::Instant::now() + Duration::from_secs(20);
+    let mut got = String::new();
+    while std::time::Instant::now() < end { got = read(run.port, "Probe:a", "shells"); if got.contains("Shell:other") { break; } std::thread::sleep(Duration::from_millis(150)); }
+    assert!(got.contains(&format!("{ns}::Shell:main")) && got.contains(&format!("{ns}::Shell:other")), "the page's list, each an entity of the page's namespace: {got}");
+}
+
+#[test]
+fn a_constructor_and_a_death_aimed_at_a_page_are_carried_to_it_as_a_birth_and_a_death() {
+    let run = start(&tmp("bd"), &["link_hold_s=2"]);
+    let ns = snap(run.port)["page"].as_str().unwrap().to_string();
+    tell(run.port, &ns);
+    let (_, _) = frame(run.port, &ns, 1, 0, &[(STEPS, "current")], &[], false);
+    call(run.port, "entity_write", json!({"spec": "Pack:bd", "prop": "text", "value": format!("PACK bd 1\nNote.kind getter: 'note'\nBox.k getter: 1\nBox.go on-setter bd:\n  ALWAYS:\n    ('{ns}::Note:x') = Note(text: 'hi')\n    ('{ns}::Note:y') = None\n")}));
+    call(run.port, "entity_write", json!({"spec": "Box:a", "prop": "go", "value": 1}));
+    let (s, r) = frame(run.port, &ns, 2, 1, &[], &[], false);
+    assert_eq!(s, 200, "{r}");
+    let w = wr_rows(&r);
+    assert_eq!(w.len(), 2, "a birth and a death: {r}");
+    let birth = w.iter().find(|x| x["id"] == "Note:x").unwrap_or_else(|| panic!("{r}"));
+    assert_eq!((birth["prop"].as_str(), &birth["value"]["cls"], &birth["value"]["props"]["text"]), (Some(""), &json!("Note"), &json!("hi")), "a birth: prop \"\", the class and the properties as the page spells them: {birth}");
+    let death = w.iter().find(|x| x["id"] == "Note:y").unwrap_or_else(|| panic!("{r}"));
+    assert_eq!((death["prop"].as_str(), &death["value"]), (Some(""), &J::Null), "a death: prop \"\", null: {death}");
+}
+
+#[test]
+fn the_names_of_a_pages_entity_are_asked_of_the_page_and_its_answer_is_what_meta_says() {
+    let run = start(&tmp("mt"), &["link_hold_s=2"]);
+    let ns = snap(run.port)["page"].as_str().unwrap().to_string();
+    tell(run.port, &ns);
+    let (_, _) = frame(run.port, &ns, 1, 0, &[(STEPS, "current")], &[], false);
+    call(run.port, "entity_write", json!({"spec": "Pack:mp", "prop": "text", "value": format!("PACK mp 1\nProbe.names getter: meta('{ns}::Shell:main')\n")}));
+    call(run.port, "entity_write", json!({"spec": "Probe:a", "prop": "x", "value": 1}));
+    let (_, r) = frame(run.port, &ns, 2, 1, &[], &[], false);
+    assert_eq!(r["want"], json!([{"eid": "#meta:Shell:main", "props": ["meta"]}]), "the names are asked of the page: {r}");
+    let m = json!({"class": "Shell", "parents": ["Shell"], "properties": ["view", "open"], "getters": [], "setters": []});
+    let (s, _) = frame_vals(run.port, &ns, 3, r["n"].as_u64().unwrap(), json!([{"id": "#meta:Shell:main", "prop": "meta", "value": m}]));
+    assert_eq!(s, 200);
+    let end = std::time::Instant::now() + Duration::from_secs(20);
+    let mut got = String::new();
+    while std::time::Instant::now() < end { got = read(run.port, "Probe:a", "names"); if got.contains("properties") { break; } std::thread::sleep(Duration::from_millis(150)); }
+    assert!(got.contains("view") && got.contains("open") && got.contains("Shell"), "what the page said of its entity: {got}");
+}
+
+#[test]
+fn a_hidden_page_is_still_reached_by_what_the_seat_reads_and_writes() {
+    // the seat reaches a page only through the page's poll: a hidden tab keeps its held poll, and what the seat reads or writes releases it at once (no seat value is sent to a hidden page)
+    let run = start(&tmp("hr"), &["link_hold_s=20"]);
+    let ns = snap(run.port)["page"].as_str().unwrap().to_string();
+    tell(run.port, &ns);
+    let (_, _) = frame(run.port, &ns, 1, 0, &[], &[], true);                       // the page says it is hidden
+    call(run.port, "entity_write", json!({"spec": "Pack:hr", "prop": "text", "value": format!("PACK hr 1\nProbe.view getter: ${{'{ns}::Shell:main'}}['view']\n")}));
+    call(run.port, "entity_write", json!({"spec": "Probe:a", "prop": "x", "value": 1}));
+    let t0 = std::time::Instant::now();
+    let (s, r) = frame(run.port, &ns, 2, 0, &[], &[], true);                      // a hidden poll, held until something is owed
+    assert_eq!(s, 200, "{r}");
+    assert_eq!(r["want"], json!([{"eid": "Shell:main", "props": ["view"]}]), "what the seat reads of the hidden page releases its poll: {r}");
+    assert!(t0.elapsed() < Duration::from_secs(5), "released at once, not after the hold: {:?}", t0.elapsed());
+    let (_, w) = frame_vals(run.port, &ns, 3, r["n"].as_u64().unwrap(), json!([{"id": "Shell:main", "prop": "view", "value": "chat"}]));
+    let _ = w;
+    let end = std::time::Instant::now() + Duration::from_secs(20);
+    let mut got = String::new();
+    while std::time::Instant::now() < end { got = read(run.port, "Probe:a", "view"); if got.contains("chat") { break; } std::thread::sleep(Duration::from_millis(150)); }
+    assert!(got.contains("chat"), "the hidden page's value is what the seat reads: {got}");
+    block(run.port, format!("('{ns}::Shell:main').view = 'settings'"));
+    let (_, r) = frame(run.port, &ns, 4, r["n"].as_u64().unwrap(), &[], &[], true);
+    assert_eq!(wr_rows(&r).len(), 1, "and a write reaches it too: {r}");
 }

@@ -1,6 +1,6 @@
 # Porting brief (read this first if you are porting a piece to c1f / Rust)
 
-Status: the Python seat is retired; the rules below are the ones that bind new c1f and Rust work. Python is only `membrane/launcher.py` (the wrapper that execs `cliffvm serve`), `setup.py` and the pip shim, and the Home Assistant component `custom_components/membrane/` (docs/home-assistant.md).
+Status: the Python seat is retired; the rules below are the ones that bind new c1f and Rust work. Python is only `membrane/launcher.py` (the wrapper that execs `cliffvm serve`), `setup.py` and the pip shim.
 
 Shape (operator, 2026-11-12): everything that decides is `.c1f`; Rust stays minimal (sockets, files, token checks, SQLite, vectors). The HTTP door is Rust and a request is an entity a pack answers. Nothing is forwarded to Python. Tracking issue #1143.
 
@@ -9,7 +9,7 @@ Shape (operator, 2026-11-12): everything that decides is `.c1f`; Rust stays mini
    been proven to test anything: break the code and watch it fail (mutation check) before you trust it. Pack behavior is a JSON
    spec in `tests/specs/*.json` (`{name, packs, given, writes, expect}`, run by `cliffvm:src/spec.rs` through
    `cargo test --test specs`; expectations take a dotted path: `reply.body.name`). Rust drivers get a Rust test in `cliffvm:tests/`.
-   Python tests (`tests/wrapper`, `tests/ha`) only for the wrapper and the Home Assistant component.
+   Python tests (`tests/wrapper`) only for the wrapper.
 2. **No Python logic.** A driver (Rust) performs the bare effect and returns raw data; parsing, policy, wording and formatting are
    getters/setters in a pack.
 3. **Writes, not calls.** New capability = an entity property or a verb write (`Request.respond`, `Store.run`, `Fetch.request`,

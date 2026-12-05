@@ -54,7 +54,7 @@ SemText.field_land getter:
 SemText.field_rows getter:
   WHEN this.field_land == None: None
   ELSE:
-    rows = [{'e': str(m), 'w': startswith(str(m), 'Word:'), 't': str(${m}['lemma'] or ${m}['name'] or ${m}['path']), 'L': [x['sentence'] for x in (${m}['mentioned_in'] or []) if x['text'] == this.eid and x['sentence'] >= this.field_from and x['sentence'] < this.field_upto]} for m in this.mentions]
+    rows = [{'e': str(m), 'w': startswith(str(m), 'Word:'), 't': str(${m}['lemma'] or ${m}['name'] or ${m}['path']), 'L': [x['sentence'] for x in (${m}['mentioned_in'] or []) if x['text'] == this.eid and x['sentence'] >= this.field_from and x['sentence'] < this.field_upto]} for m in this.mentions if not (startswith(str(m), 'Word:') and this.field_word_min != None and len(str(${m}['lemma'] or ${m}['name'] or ${m}['path'])) < this.field_word_min)]
     [r for r in rows if len(r['L']) > 0 and not (r['w'] and len(r['t']) < this.field_word_min)]
 -- the mode of each: live (it has a state), mat (it gets one now: a specific kind, or a word whose waiting mentions reach field_k_mat, AND its seed is there),
 -- wait (it waits in `field_pend`: a word in the nursery, or an entity whose seed is still being fetched). A text never waits for a seed: its mentions wait on the

@@ -2,13 +2,12 @@
 // to WebAssembly (fieldvm_core.js / fieldvm_core_bg.wasm, built by scripts/build_wasm.sh).
 //
 // The DOM is a mount of the field: every `DomNode:<key>` entity is an element, keyed by its id.
-//   tag     the element's tag (from an allow-list; `div` otherwise), set when the element is made
-//   text    its text (textContent only: a pack can never write HTML)
+//   tag     the element's tag (any tag; `div` when none), set when the element is made
+//   text    its text (textContent); `innerHTML` is the element's property like any other
 //   parent  the DomNode it sits in (the mount's root when empty)
-//   class, title, role, hidden, alt, href (http/https only), aria-label ...: attributes, from the ONE allow-list (DOM_ALLOW)
+//   class, title, hidden, style, src, href, onclick ...: any other property is the element's own property, or its attribute (no table, nothing refused)
 //   value, focused: a pack's write sets the element's value / focus (no echo; the user's caret is not clobbered)
-// Form tags and SVG (own namespace) are in the allow-list; style, event handlers and src are refused, and a refusal is
-// visible: the element carries `data-refused` and the DomNode's `refused` holds {name: reason}.
+// Any tag is an element (svg and math start their namespace, their children inherit it). `call` / `get` / `set` / `listen` on a DomNode or on a `Js:` entity reach the element's methods and any JavaScript object (below).
 // Events are written back: pointerdown/pointermove (button held)/pointerup -> `pointer` {type, x, y, w, h, buttons, time} (x, y in the element's box); wheel (on an `svg` element only: the browser scrolls everything else natively) -> `wheel` {dy, x, y, w, h, time}; click -> `clicked` (time); input -> `value`; submit -> `submitted` (time); keydown ->
 // `key` {key, shift, ctrl, composing, time}; focus/blur -> `focused` (bool); scroll -> `scroll` {top, height, client}.
 // A pack writes `scroll` {top: n} or 'end' to scroll an element (applied after the round's other writes; the measured scroll is written back).
@@ -30,35 +29,16 @@ export const DOM_PACK = "PACK dom 1\n-- the page's DOM as entities: DomNode:<key
 
 export const FETCH_PACK = "PACK fetch 1\nRESIDENT Fetch\n-- THE OUTBOUND HTTP DRIVER's class (cliffvm:src/fetch.rs): `Fetch:<x>.request = {id, url, ...}` is the effect, `request_result` the receipt\n-- ({id, status, rc, head, http_status, headers, body}). A pack that makes a call IMPORTs this pack and adds its own getters/setters.\nFetch.kind getter: 'fetch'\n";
 
-// THE ALLOW-LIST: the one table of what a pack may put in the page. Changing it is a one-line edit here.
-export const DOM_ALLOW = {
-  tags: 'div span p ul ol li h1 h2 h3 h4 h5 h6 button a section header footer small strong em code pre table thead tbody tr td th label details summary input textarea select option form blockquote hr',   // blockquote hr h5 h6: the markdown view (markdown.c1f); a decision, 2026-11-14
-  svgTags: 'svg g circle line path text rect',                       // made in the SVG namespace
-  attrs: 'class title role hidden alt href aria-label value placeholder disabled type name for tabindex rows checked selected multiple target rel autocomplete spellcheck inputmode',   // target rel: a link opens in a new tab (decision, 2026-11-14); autocomplete spellcheck inputmode: the sign-in box (login_view.c1f)
-  svgAttrs: 'cx cy r x y x1 y1 x2 y2 d width height viewBox points fill stroke stroke-width transform',
-  prefixes: ['aria-', 'data-'],
-  // never written to the element, each with its reason (a decision: `style`, `href`'s scheme, `src`)
-  refused: {
-    style: 'style is not in the allow-list (decision: inline style)',
-    src: 'src is not in the allow-list (decision: embedded sources)',
-    srcdoc: 'srcdoc is never allowed',
-    formaction: 'formaction is never allowed',
-  },
-  refusedPrefixes: { on: 'event-handler attributes are never allowed' },
-  hrefSchemes: /^https?:\/\//i,                                       // href is kept (the About link): http(s) only
-};
-const words = (t) => new Set(t.split(' '));
-const TAGS = words(DOM_ALLOW.tags), SVG_TAGS = words(DOM_ALLOW.svgTags);
-const ATTRS = new Set([...words(DOM_ALLOW.attrs), ...words(DOM_ALLOW.svgAttrs)]);
-const SVG_NS = 'http://www.w3.org/2000/svg';
+// THE DOM IS REFLECTED, NOT FILTERED (operator, 2026-11-30: "the model should be able to do through cliff anything that JS can"): a DomNode is any element, every property of it is the element's own
+// property (or its attribute where it has none), a method is a write (`call`), an object a method returns is an entity (`Js:h<n>`), an event is a write (`listen`). There is no table of tags or
+// attributes and nothing is refused. What a pack may do in the page is what JavaScript may do: the authority of the page (its cookie, its seat token) is the page's, not a list's.
+const HTML_NS = 'http://www.w3.org/1999/xhtml', SVG_NS = 'http://www.w3.org/2000/svg', MML_NS = 'http://www.w3.org/1998/Math/MathML';
 const VALUE_TAGS = new Set(['input', 'textarea', 'select']);          // `value` is a property there
-const allowed = (name) => ATTRS.has(name) || DOM_ALLOW.prefixes.some(p => name.startsWith(p) && name.length > p.length);
-const reason = (name, v) => {
-  if (DOM_ALLOW.refused[name]) return DOM_ALLOW.refused[name];
-  for (const [p, why] of Object.entries(DOM_ALLOW.refusedPrefixes)) if (name.startsWith(p) && name !== 'on') return why;
-  if (name === 'href' && v != null && v !== false && !DOM_ALLOW.hrefSchemes.test(String(v))) return 'href must be http(s)';
-  return null;
-};
+// the properties the HOST owns on a DomNode (a pack's write of one is no element property): what the host reads, and what it writes back
+const HOST_PROPS = new Set(['tag', 'parent', 'before', 'text', 'reload', 'copy', 'focused', 'scroll', 'call', 'get', 'set', 'listen', 'event', 'call_result', 'get_result', 'set_result', 'listen_result',
+  'clicked', 'submitted', 'key', 'pointer', 'wheel', 'error', 'retire']);
+const JS = 'Js:';
+const JS_VERBS = new Set(['call', 'get', 'set', 'listen']);
 
 // ---- THE GRAPH LINK, SLICE 1 (#1143, docs/graph-link.md): what this page can do, told to the seat (link_view.c1f writes it as `Vm:<ns>.caps`). Read from what the host really holds, never hand-written. ----
 /** A pack's header facts: `PACK <name> <major>` and its `IMPORT <name> <major>` lines, in order. */
@@ -88,12 +68,9 @@ export function eligible(needs, vms) {
   for (const [v, prov] of Object.entries(vms)) conflict[v] = needs.filter(n => !has(prov, n)).map(n => n.pack);
   return { vms: [], conflict };
 }
-/** The DOM allow-list as data: the tag and attribute lists (the one table, DOM_ALLOW), the refused names, and a short hash of all of it (FNV-1a over its JSON: a version of the list). */
-export function dom_allow_report() {
-  const a = DOM_ALLOW, data = {
-    tags: a.tags.split(' '), svgTags: a.svgTags.split(' '), attrs: a.attrs.split(' '), svgAttrs: a.svgAttrs.split(' '),
-    prefixes: [...a.prefixes], refused: Object.keys(a.refused), refusedPrefixes: Object.keys(a.refusedPrefixes), hrefSchemes: a.hrefSchemes.source,
-  };
+/** What the page's DOM host does, as data: it reflects (any tag, any property), and the verbs it answers. A short hash of it (FNV-1a over its JSON) is a version of the mapping. */
+export function dom_map_report() {
+  const data = { mode: 'reflect', tags: 'any', attrs: 'any', verbs: { DomNode: [...JS_VERBS], Js: [...JS_VERBS] }, handles: 'Js:<name> (a global) or Js:h<n> (an object a call returned)', events: 'listen = [types] writes `event`' };
   let h = 0x811c9dc5;
   for (const c of JSON.stringify(data)) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
   return { ...data, hash: h.toString(16).padStart(8, '0') };
@@ -121,12 +98,13 @@ export async function start(root, { packs = {}, wasm } = {}) {
 
 /**
  * THE GRAPH LINK, the host's part (#1143, docs/graph-link.md "Slice 2: built"). The engine names what the page reads of the seat (`drain()` `subs` / `unsubs`, 15b); this takes those notices,
- * posts ONE frame per flush to `/ui/link` and feeds what the seat answers (`feed_vals`, `feed_refused`). It decides nothing: the seat (packs/link_route.c1f) owns the values, the policy and the caps.
+ * posts ONE frame per flush to `/ui/link` and feeds what the seat answers (`feed_vals`, `feed_refused`). It decides nothing: the seat (cliffvm src/pagelink.rs) owns the values, the policy and the caps.
  *   - ONE frame per flush: notes are queued and sent when the schedule runs (a microtask: every flush of one task is one frame). A frame carries `n` (its counter), `ack` (the highest seat frame it applied),
  *     `hidden`, `epoch` (the seat's, last seen), `subs` / `unsubs` as [[eid, prop], ...], and `resync: true` when the page comes back from hidden.
  *   - the LONG POLL: a frame with no news is the poll, held by the seat up to its hold (25 s) and answered at once when a value is due: one request in flight while idle (the keepalive is the hold running out);
  *     news while a poll is held is a second request (the seat releases the old one with `superseded`).
- *   - a HIDDEN page sends ONE frame (`hidden: true`) and nothing more; visible again, one frame with `resync` and everything the engine named meanwhile.
+ *   - a HIDDEN page says so in one frame (`hidden: true`) and keeps its held poll like any page (the seat can only reach a page through its poll: a script that reads the page must work while the tab is in the background);
+ *     the seat sends a hidden page no value. Visible again, one frame with `resync`.
  *   - a changed epoch, or a reply with `reset` (the seat does not know this page: a restart, an expired lease): `link_reset()`, ack 0, the engine announces every live subscription again.
  *   - a failed POST is sent again (the SAME frame: the seat drops a duplicate by `n`) after a jitter of 0 to 3 s, growing to 30 s while it keeps failing (decision 24).
  *   - 500 replicas a page (decision 8): the 501st entity the seat sends is refused here, never fed.
@@ -142,6 +120,9 @@ export class Link {
     this.random = o.random || Math.random;
     this.cap = o.max_replicas ?? 500;
     this.n = 0; this.ack = 0; this.epoch = null; this.hidden = false; this.changed = false; this.resync = false;
+    this.served = new Map(); this.vals = []; this.lists = new Map(); this.metas = new Map(); this.absent = new Set();   // + the served entities known to be gone (so `gone` is said once) // + the lists served (class -> the JSON last sent) and the names served (eid -> the JSON last sent)
+                          // what the seat reads of this page (eid -> the props wanted) and the values not yet sent
+    this.res = []; this.verdicts = new Map();                      // the seat's writes: the verdicts not yet sent, and the verdict of each write seen (by wid), so a repeated one is answered, never applied twice
     this.subs = []; this.unsubs = []; this.inflight = 0; this.fails = 0; this.waiting = false; this.soon = false;
     this.started = false; this.held = new Set(); this.upState = undefined;
     this.follow_placed = !!o.follow_placed; this.followed = new Set(); this.waiting_packs = new Map();   // the packs placed on this page (docs/graph-link.md, section 16)
@@ -187,7 +168,7 @@ export class Link {
     if (this.started && ((out.subs || []).length || (out.unsubs || []).length)) this.later();
   }
 
-  /** The page's visibility: hidden sends one frame and then nothing; visible sends one frame that asks for a resync. */
+  /** The page's visibility: hidden says so in one frame (the poll goes on); visible sends one frame that asks for a resync. */
   visibility(hidden) {
     if (hidden === this.hidden) return;
     this.hidden = hidden;
@@ -200,8 +181,7 @@ export class Link {
 
   kick() {
     if (!this.started || this.waiting) return;
-    if (this.hidden && !this.changed) return;
-    const news = this.subs.length || this.unsubs.length || this.changed || this.resync;
+    const news = this.subs.length || this.unsubs.length || this.changed || this.resync || this.res.length || this.vals.length;
     if (news || this.inflight === 0) this.send();
   }
 
@@ -209,6 +189,8 @@ export class Link {
     const flat = (l) => l.flatMap((s) => (s.props || []).map((p) => [s.eid, p]));
     const frame = { v: 1, ns: this.ns, n: ++this.n, ack: this.ack, hidden: this.hidden, epoch: this.epoch ?? '', subs: flat(this.subs), unsubs: flat(this.unsubs) };
     if (this.resync) frame.resync = true;
+    if (this.res.length) { frame.res = this.res; this.res = []; }
+    if (this.vals.length) { frame.vals = this.vals; this.vals = []; }
     this.subs = []; this.unsubs = []; this.changed = false; this.resync = false;
     this.post(frame);
   }
@@ -228,6 +210,89 @@ export class Link {
       this.after(() => { this.waiting = false; this.post(frame); }, lo + this.random() * (cap - lo));
     } finally { this.inflight--; }
     if (ok && this.inflight === 0) this.kick();
+  }
+
+  /** What the seat reads of this page's entities (`want`: [{eid, props}], ids as the page spells them): the SET the page serves. The values of what is newly wanted go in the next frame (`vals`), a missing entity as
+   *  {id, gone: true}; each change after goes by `touched`. What is not wanted is never sent, and a prop that is no longer wanted stops. */
+  serve(want) {
+    const next = new Map(), out = [];
+    for (const w of want) if (w && typeof w.eid === 'string') next.set(w.eid, new Set((Array.isArray(w.props) ? w.props : []).filter((p) => typeof p === 'string')));
+    for (const [eid, props] of next) {
+      const old = this.served.get(eid), fresh = [...props].filter((p) => !old || !old.has(p));
+      if (old && !fresh.length) continue;
+      if (eid.startsWith('#meta:')) { const id = eid.slice(6), m = this.names(id); if (fresh.includes('meta')) out.push(m === null ? { id: eid, gone: true } : { id: eid, prop: 'meta', value: m }); continue; }   // `meta('<ns>::Class:id')`: the page's own names of that entity
+      if (eid.startsWith('#list:')) { if (fresh.includes('ids')) out.push({ id: eid, prop: 'ids', value: this.list(eid.slice(6)) }); continue; }   // `instances('<ns>::Class')`: the page's own entities of that class
+      const obj = this.host.get(eid);
+      if (obj === null || obj === undefined) { out.push({ id: eid, gone: true }); this.absent.add(eid); continue; }
+      this.absent.delete(eid);
+      for (const p of fresh) out.push({ id: eid, prop: p, value: obj[p] ?? null });
+    }
+    this.served = next;
+    for (const cls of [...this.lists.keys()]) if (!next.has(`#list:${cls}`)) this.lists.delete(cls);
+    for (const id of [...this.metas.keys()]) if (!next.has(`#meta:${id}`)) this.metas.delete(id);   // a list nobody asks for is not followed
+    if (out.length) { this.vals.push(...out); this.later(); }
+  }
+
+  /** The ids of the page's entities of a class (what `instances('<ns>::Class')` on the seat lists), remembered so a change is noticed. */
+  list(cls) { const ids = JSON.parse(this.host.f.list(cls)); this.lists.set(cls, JSON.stringify(ids)); return ids; }
+
+  /** The names of one entity of this page (its class, parents, properties, getters, setters), null when there is none; remembered so a change is noticed. */
+  names(id) { const m = JSON.parse(this.host.f.meta(id)); this.metas.set(id, JSON.stringify(m)); return m; }
+
+  /** Entities were born or went, or got a new property: a list or the names the seat asks for are sent again when they are no longer the ones it was given. */
+  refreshLists() {
+    for (const [eid, props] of this.served) {                                                  // an entity the seat reads that went (said once), or came back (its values again)
+      if (eid.startsWith('#')) continue;
+      const obj = this.host.get(eid), was_gone = this.absent.has(eid);
+      if (obj === null || obj === undefined) { if (!was_gone) { this.absent.add(eid); this.vals.push({ id: eid, gone: true }); this.later(); } continue; }
+      if (was_gone) { this.absent.delete(eid); for (const p of props) this.vals.push({ id: eid, prop: p, value: obj[p] ?? null }); this.later(); }
+    }
+    for (const [id, last] of [...this.metas]) {
+      if (!this.served.get(`#meta:${id}`)?.has('meta')) continue;
+      const m = JSON.parse(this.host.f.meta(id));
+      if (JSON.stringify(m) === last) continue;
+      this.metas.set(id, JSON.stringify(m));
+      this.vals.push(m === null ? { id: `#meta:${id}`, gone: true } : { id: `#meta:${id}`, prop: 'meta', value: m });
+      this.later();
+    }
+    for (const [cls, last] of [...this.lists]) {
+      if (!this.served.get(`#list:${cls}`)?.has('ids')) continue;
+      const ids = JSON.parse(this.host.f.list(cls));
+      if (JSON.stringify(ids) === last) continue;
+      this.lists.set(cls, JSON.stringify(ids));
+      this.vals.push({ id: `#list:${cls}`, prop: 'ids', value: ids });
+      this.later();
+    }
+  }
+
+  /** A property of this page's engine changed (a pack's write, the person's click, a value the seat wrote): the seat gets it when it reads it. */
+  touched(eid, prop, value) {
+    if (!this.served.get(eid)?.has(prop)) return;
+    this.vals.push({ id: eid, prop, value: value ?? null });
+    this.later();
+  }
+
+  /** The seat's writes into this page (`wr`: [{wid, id, prop, value}], ids as the page spells them, bare for its own): each is applied once as the page's own outside write,
+   *  and answered by `res` in the next frame ({wid, ok: true} or {wid, refused: why}); a wid seen before is answered again with its verdict, never applied again. */
+  writes(rows) {
+    for (const r of Array.isArray(rows) ? rows : []) {
+      if (typeof r?.wid !== 'string' || typeof r.id !== 'string' || typeof r.prop !== 'string') continue;
+      let v = this.verdicts.get(r.wid);
+      if (!v) {
+        try {
+          if (r.prop === '') {                                                                  // a birth ({cls, props}) or a death (null) of an entity of this page
+            if (r.value === null) this.host.drop(r.id);
+            else this.host.feed(r.id, typeof r.value?.cls === 'string' ? r.value.cls : r.id.split(':')[0], r.value?.props || {}, false);
+          } else this.host.write(r.id, r.prop, r.value);
+          v = { wid: r.wid, ok: true };
+        }
+        catch (e) { v = { wid: r.wid, refused: `refused: ${e && e.message ? e.message : e}` }; }
+        this.verdicts.set(r.wid, v);
+        if (this.verdicts.size > 500) this.verdicts.delete(this.verdicts.keys().next().value);
+      }
+      this.res.push(v);
+    }
+    if (this.res.length) this.later();
   }
 
   mark(up) { if (up === this.upState) return; this.upState = up; this.host.feed('Link:page', 'Link', { up }, true); }
@@ -254,6 +319,8 @@ export class Link {
     }
     for (const [id, props] of groups) f.feed_vals(id, JSON.stringify(props), rev, now);
     this.placed(groups);
+    this.writes(rep.wr);
+    if (Array.isArray(rep.want)) this.serve(rep.want);
     if (rev > this.ack) this.ack = rev;
     this.host.flush();
   }
@@ -266,6 +333,7 @@ class Host {
     this.held = new Map();                // the entities the page was fed (eid -> class): a pack that loads later is shown them again (`rerun`)
     this.out = new Map();                 // W2: the Fetch in flight (or last made) per entity: {key, ctl, why}
     this.els = new WeakMap();             // element -> its entity (the page's and the packs')
+    this.handles = new Map(); this.hn = 0; this.heard = new Set();   // the JS port: entity -> the object behind it, a counter for the next handle, and the (entity, event type) pairs already heard
     this.page = new Map();                // the page's own elements: entity -> element
     this.schedule = (fn) => requestAnimationFrame(fn);           // one batch per frame (a test may use a timer)
     this.timers = { set: (fn, ms) => setInterval(fn, ms), clear: (id) => clearInterval(id) };   // the clock's timer (a test may fake it)
@@ -322,6 +390,8 @@ class Host {
   write(eid, prop, value) {
     this.f.write(eid, prop, JSON.stringify(value ?? null), this.now());
     this.fetches([{ eid, prop, new: value }]);                    // W2: an outside write is not in drain(); a pack's is
+    this.jsverbs([{ eid, prop, new: value }]);
+    if (this.graph) this.graph.touched(eid, prop, value);         // and the seat reads it too
     this.flush();
   }
 
@@ -357,7 +427,7 @@ class Host {
     return {
       protocol: 1, encodings: ['json'],
       frames: [{ frame: 'write-request', over: 'POST /mcp entity_write' }, { frame: 'poll', over: 'GET' }, { frame: 'link', over: 'POST /ui/link (long poll)' }],
-      dom: dom_allow_report(), provides, sizes, classes: JSON.parse(this.f.classes()),
+      dom: dom_map_report(), provides, sizes, classes: JSON.parse(this.f.classes()),
       limits: { max_frame: 262144, subscriptions: 500, max_value: 65536 }, host_version: WASM_VERSION,
     };
   }
@@ -368,6 +438,8 @@ class Host {
       this.pending.push(...out.writes);
       if (this.graph && ((out.subs && out.subs.length) || (out.unsubs && out.unsubs.length))) this.graph.note(out);   // the link (docs/graph-link.md 15b): what the page now reads of the seat
       this.fetches(out.writes);                                   // W2: a write of Fetch:<x>.request / .abort
+      this.jsverbs(out.writes);                                   // a write of call / get / set / listen on a DomNode or a Js entity
+      if (this.graph) { for (const w of out.writes) if (w.prop !== undefined) this.graph.touched(w.eid, w.prop, w.new); this.graph.refreshLists(); }   // what the seat reads of this page, and the lists it asks for
       const gone = out.writes.filter(w => w.prop === 'retire' && w.new === true).map(w => w.eid);
       for (const eid of gone) this.retire(eid);                   // the seat's engine removes a retired entity (docs/cliffvm.md): so does the page's; what that changes is drained again
       if (!gone.length) break;
@@ -379,6 +451,7 @@ class Host {
   retire(eid) {
     this.f.remove(eid, this.now());
     this.pending = this.pending.filter(w => w.eid !== eid);       // a write the element was still owed is moot
+    if (eid.startsWith(JS)) this.handles.delete(eid);              // a Js entity's object is let go
     const el = this.nodes.get(eid);
     if (!el) return;
     el.remove();
@@ -423,10 +496,10 @@ class Host {
     if (own) return own;                                          // the page's element: the page owns its tag
     let el = this.nodes.get(eid);
     const e = this.get(eid) || {};
-    const want = String(e.tag), ok = TAGS.has(want) || SVG_TAGS.has(want), tag = ok ? want : 'div';
-    if (!ok && e.tag != null) this.refuseDom(el, eid, 'tag', `tag '${want}' is not in the allow-list (made a div)`);
-    if (el && el.tagName.toLowerCase() !== tag) {                 // its tag changed: a new element in its place
-      const nu = this.make(tag);
+    const want = e.tag == null || e.tag === '' ? 'div' : String(e.tag);
+    const pel = typeof e.parent === 'string' && e.parent.startsWith(NODE) && e.parent !== eid ? this.node(e.parent) : null;   // the parent's namespace is the child's
+    if (el && (!this.sameTag(el, want) || el.namespaceURI !== this.nsFor(want, pel))) {   // its tag changed, or its parent arrived and gives it another namespace: a new element in its place
+      const nu = this.make(want, pel, eid);
       for (const a of [...el.attributes]) nu.setAttribute(a.name, a.value);
       nu.append(...el.childNodes);
       this.els.set(nu, eid);
@@ -436,7 +509,7 @@ class Host {
       return nu;
     }
     if (!el) {
-      el = this.make(tag);
+      el = this.make(want, pel, eid);
       el.setAttribute('data-key', eid);
       this.els.set(el, eid);
       this.listen(el, eid);
@@ -447,7 +520,20 @@ class Host {
     return el;
   }
 
-  make(tag) { return SVG_TAGS.has(tag) ? document.createElementNS(SVG_NS, tag) : document.createElement(tag); }
+  sameTag(el, tag) { return el.localName === tag || (el.namespaceURI === HTML_NS && el.localName === tag.toLowerCase()); }
+
+  /** The namespace of a new element: `svg` and `math` start their own (as a parser does), everything under them inherits it, a foreignObject hands its children back to HTML. */
+  nsFor(tag, parent) {
+    const pns = parent ? parent.namespaceURI : HTML_NS;
+    return tag === 'svg' ? SVG_NS : tag === 'math' ? MML_NS : (pns !== HTML_NS && parent && parent.localName !== 'foreignObject' ? pns : HTML_NS);
+  }
+
+  /** Any tag. A name no element may have is a div and an `error` on the node. */
+  make(tag, parent, eid) {
+    const ns = this.nsFor(tag, parent);
+    try { return document.createElementNS(ns, ns === HTML_NS ? tag.toLowerCase() : tag); }
+    catch (err) { if (eid) this.f.write(eid, 'error', JSON.stringify({ tag: String(err.message || err) }), this.now()); return document.createElement('div'); }
+  }
 
   listen(el, eid) {
     el.addEventListener('click', ev => { ev.stopPropagation(); this.write(eid, 'clicked', this.now()); });
@@ -488,15 +574,6 @@ class Host {
     else if (fallback()) done(true); else done(false, 'the browser has no clipboard');
   }
 
-  /** A name or tag the allow-list refuses: the reason is written on the DomNode and marked on the element. */
-  refuseDom(el, eid, name, why) {
-    const cur = (this.get(eid) || {}).refused || {};
-    if (cur[name] === why) return;
-    const next = { ...cur, [name]: why };
-    this.f.write(eid, 'refused', JSON.stringify(next), this.now());
-    if (el) el.setAttribute('data-refused', Object.keys(next).join(' ') + ': ' + Object.values(next).join('; '));
-  }
-
   set(el, eid, prop, v) {
     if (prop === 'text') el.textContent = v == null ? '' : String(v);
     else if (prop === 'parent') this.attach(el, v, (this.get(eid) || {}).before);
@@ -510,13 +587,119 @@ class Host {
       const s = v == null ? '' : String(v);
       if (el.value !== s) el.value = s;                           // the user's own text is left alone: the caret stays
     }
-    else if (allowed(prop) || reason(prop, v)) {
-      const why = reason(prop, v);
-      if (why) { this.refuseDom(el, eid, prop, why); el.removeAttribute(prop); return; }
-      if (v == null || v === false) { el.removeAttribute(prop); return; }
-      const sv = v === true ? '' : String(v);
+    else if (!HOST_PROPS.has(prop)) this.reflect(el, eid, prop, v);
+  }
+
+  /** Any other property of a DomNode is the element's: its own property where it has a writable one (HTML), else its attribute (always, in SVG and MathML). A null or false removes the attribute. Nothing is refused; a failure is the node's `error`. */
+  reflect(el, eid, prop, v) {
+    const attr = () => {
+      if (v == null || v === false) { if (el.hasAttribute(prop)) el.removeAttribute(prop); return; }
+      const sv = v === true ? '' : (typeof v === 'object' ? JSON.stringify(v) : String(v));
       if (el.getAttribute(prop) !== sv) el.setAttribute(prop, sv);          // an unchanged value is no DOM mutation
+    };
+    try {
+      if (el.namespaceURI !== HTML_NS || (prop.startsWith('on') && typeof v === 'string') || !this.settable(el, prop)) return attr();
+      const cur = el[prop], nv = v == null && typeof cur === 'string' ? '' : v;
+      if (typeof cur !== typeof nv) return attr();                    // a value of another type than the property's is the attribute's (the text 'false' for spellcheck is the attribute value, not the boolean true)
+      if (cur !== nv || !el.hasAttribute(prop)) el[prop] = nv;       // a property that equals its default still writes the attribute it reflects; an unchanged one is no mutation
+    } catch (err) {
+      try { attr(); } catch (err2) { const cur = (this.get(eid) || {}).error || {}; this.f.write(eid, 'error', JSON.stringify({ ...cur, [prop]: String(err2.message || err2) }), this.now()); }
     }
+  }
+
+  /** Does the element have a writable property of this name (a data property that is writable, or an accessor with a setter), anywhere up its prototype chain? */
+  settable(el, prop) {
+    if (!(prop in el)) return false;
+    for (let o = el; o; o = Object.getPrototypeOf(o)) { const d = Object.getOwnPropertyDescriptor(o, prop); if (d) return !!(d.set || d.writable); }
+    return false;
+  }
+
+  // ---- THE JS PORT: `call`, `get`, `set` and `listen` on a DomNode (its element) or on a `Js:` entity (a page global, `Js:window`, `Js:document`, `Js:Math`, or an object an earlier call returned, `Js:h<n>`).
+  //   call   = {id, method, args}   -> `call_result` {id, ok, value | error, ms}: the method runs on that object; a Promise is awaited
+  //   get    = {id, path}           -> `get_result`: the property (a dotted path)         set = {id, prop, value} -> `set_result`
+  //   listen = [event types]        -> each event of that type is a write `event` {type, at, key, clientX, ...}
+  // A value comes back by value when it is plain data, as its DomNode when it is an element a pack made, else as an entity `{"$ref": "Js:h<n>"}` that stands for the object (further calls and reads on it, `retire = true` lets it go).
+  // An argument that is `{"$ref": eid}` is the object (or the element) behind that entity.
+
+  jsverbs(writes) {
+    for (const w of writes) {
+      if (!w.eid || w.born || !JS_VERBS.has(w.prop) || w.new == null || typeof w.new !== 'object') continue;
+      if (!(w.eid.startsWith(JS) || w.eid.startsWith(NODE))) continue;
+      this.js(w.eid, w.prop, w.new);
+    }
+  }
+
+  target(eid) {
+    if (eid.startsWith(NODE)) return this.nodes.get(eid) || this.node(eid);
+    if (this.handles.has(eid)) return this.handles.get(eid);
+    const name = eid.slice(JS.length);
+    const obj = name === 'window' || name === 'globalThis' ? globalThis : (name in globalThis ? globalThis[name] : undefined);
+    if (obj != null) this.handles.set(eid, obj);
+    return obj;
+  }
+
+  async js(eid, verb, req) {
+    const t0 = performance.now(), id = req && !Array.isArray(req) && req.id !== undefined ? req.id : null;
+    const done = (rec) => { this.f.write(eid, verb + '_result', JSON.stringify({ ...rec, id, ms: Math.round(performance.now() - t0) }), this.now()); this.flush(); };
+    try {
+      const obj = this.target(eid);
+      if (obj == null) return done({ ok: false, error: `there is no object behind ${eid}` });
+      if (verb === 'listen') { for (const t of [].concat(req)) this.hear(eid, obj, String(t)); return done({ ok: true }); }
+      if (verb === 'call') {
+        const fn = obj[req.method];
+        if (typeof fn !== 'function') return done({ ok: false, error: `${req.method} is not a function on ${eid}` });
+        return done({ ok: true, value: this.wrap(await Reflect.apply(fn, obj, (req.args || []).map(a => this.unwrap(a)))) });
+      }
+      if (verb === 'get') return done({ ok: true, value: this.wrap(String(req.path || '').split('.').filter(Boolean).reduce((o, k) => (o == null ? o : o[k]), obj)) });
+      if (verb === 'set') { obj[req.prop] = this.unwrap(req.value); return done({ ok: true }); }
+    } catch (err) { done({ ok: false, error: String(err && err.message || err) }); }
+  }
+
+  /** Plain data (no functions, no cycles, to a depth of 8) by value; an element a pack made as its DomNode; anything else becomes an entity that stands for it. */
+  wrap(v) {
+    if (v === undefined || v === null) return null;
+    const t = typeof v;
+    if (t === 'string' || t === 'boolean') return v;
+    if (t === 'number') return Number.isFinite(v) ? v : String(v);
+    if (t === 'bigint') return String(v);
+    if (v instanceof Element && this.els.has(v)) return { $ref: this.els.get(v) };
+    const plain = (x, d) => {
+      if (d > 8) return undefined;
+      if (x === null || ['string', 'boolean'].includes(typeof x)) return x;
+      if (typeof x === 'number') return Number.isFinite(x) ? x : undefined;
+      if (Array.isArray(x)) { const o = []; for (const y of x) { const q = plain(y, d + 1); if (q === undefined) return undefined; o.push(q); } return o; }
+      if (x && Object.getPrototypeOf(x) === Object.prototype) { const o = {}; for (const [k, y] of Object.entries(x)) { const q = plain(y, d + 1); if (q === undefined) return undefined; o[k] = q; } return o; }
+      return undefined;
+    };
+    const by = plain(v, 0);
+    if (by !== undefined) return by;
+    const eid = `${JS}h${++this.hn}`;
+    this.handles.set(eid, v);
+    this.f.load(eid, 'Js', JSON.stringify({ kind: (v && v.constructor && v.constructor.name) || typeof v }));
+    return { $ref: eid };
+  }
+
+  unwrap(a) {
+    if (Array.isArray(a)) return a.map(x => this.unwrap(x));
+    if (a && typeof a === 'object') {
+      if (typeof a.$ref === 'string') return this.target(a.$ref) ?? a;
+      return Object.fromEntries(Object.entries(a).map(([k, x]) => [k, this.unwrap(x)]));
+    }
+    return a;
+  }
+
+  /** `listen`: one listener per (entity, event type); each event is a write `event` on the entity, with the fields an event of that kind has. */
+  hear(eid, obj, type) {
+    const key = `${eid}|${type}`;
+    if (this.heard.has(key) || typeof obj.addEventListener !== 'function') return;
+    this.heard.add(key);
+    const FIELDS = ['key', 'code', 'button', 'buttons', 'clientX', 'clientY', 'offsetX', 'offsetY', 'deltaX', 'deltaY', 'deltaMode', 'pointerId', 'pointerType', 'pressure', 'inputType', 'data', 'detail', 'shiftKey', 'ctrlKey', 'altKey', 'metaKey', 'isComposing', 'repeat'];
+    obj.addEventListener(type, (ev) => {
+      const o = { type: ev.type, at: this.now() };
+      for (const k of FIELDS) if (k in ev && ev[k] !== undefined && typeof ev[k] !== 'function') o[k] = ev[k];
+      if (ev.target && typeof ev.target.value === 'string') o.value = ev.target.value;
+      this.write(eid, 'event', o);
+    });
   }
 
   /** Put `el` under `parent` (the mount's root when empty). `before` (a sibling DomNode eid) orders it: above that sibling. A node already in
@@ -662,7 +845,7 @@ class Host {
   watch(root) {
     if (this.watched.has(root)) return;
     this.watched.add(root);
-    this.mo.observe(root, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['id', ...ATTRS] });
+    this.mo.observe(root, { subtree: true, childList: true, characterData: true, attributes: true });
   }
 
   later(el, subtree) {
@@ -723,6 +906,7 @@ class Host {
   refresh(el, now) {
     const eid = this.els.get(el), m = this.get(eid) || {}, p = this.read(el);
     for (const [k, v] of Object.entries(p)) if (JSON.stringify(m[k] ?? null) !== JSON.stringify(v ?? null)) this.f.write(eid, k, JSON.stringify(v ?? null), now);
+    for (const k of Object.keys(m)) if (!(k in p) && m[k] != null && !HOST_PROPS.has(k) && !['page', 'tag', 'parent', 'id', 'text'].includes(k)) this.f.write(eid, k, 'null', now);   // an attribute the element no longer has
   }
 
   up(el) { const p = el.parentNode; return p instanceof ShadowRoot ? p.host : p; }
@@ -731,8 +915,8 @@ class Host {
     const up = el === this.top ? null : this.els.get(this.up(el));
     const text = [...el.childNodes].filter(n => n.nodeType === 3).map(n => n.data).join('').trim();
     const p = { page: true, tag: el.tagName.toLowerCase(), parent: up || null, id: el.id || null, text: text || null };
-    for (const a of ATTRS) p[a] = a === 'hidden' ? (el.hasAttribute('hidden') || null)
-      : a === 'value' && VALUE_TAGS.has(p.tag) ? el.value : a === 'disabled' ? (el.hasAttribute('disabled') || null) : el.getAttribute(a);
+    for (const a of el.getAttributeNames()) p[a] = a === 'hidden' || a === 'disabled' ? (el.hasAttribute(a) || null) : el.getAttribute(a);   // every attribute the element has: no list
+    if (VALUE_TAGS.has(p.tag)) p.value = el.value;
     return p;
   }
 

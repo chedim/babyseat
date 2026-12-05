@@ -6,7 +6,7 @@ IMPORT fetch 1
 -- and does not run it). The page (ui/index.html + ui/boot.js) is a bootstrap: it starts the engine, feeds the entities below and gives the shell one DOM mount.
 --   Shell:main     {view, theme, open}: the nav's current view, the theme, `open` draws the page. The bootstrap writes `view` ('chat') first, `open` last. There is ONE chat (no sessions).
 --   Nav:<name>     one view of the page: {title, order} from the view pack that registers it, `active` from the shell, `filled` from the view pack once it has drawn into its slot.
---   Fetch:status   the status line's poll (the page's Fetch, GET /session/status).
+--   Fetch:status   the status line's poll (the page's Fetch, GET /membrane/chat/messages?limit=1).
 -- THE VIEW-PACK CONTRACT (docs/ui-rebuild-plan.md "The shell and the view-pack contract"): a pack that is a view of the page
 --   1. registers itself when the shell opens:  `Shell.open on-setter <name>-register: WHEN this.open:` writes `('Nav:<name>').title = '<Title>'` and `('Nav:<name>').order = <n>`;
 --   2. draws into its slot: the root DomNode of the view has `parent = 'DomNode:shell:slot:<name>'`; it draws when `Nav:<name>.active` first becomes true (a setter on `Nav.active`: lazy), and writes
@@ -108,7 +108,7 @@ Shell.open on-setter shell-draw:
     this.status_ms = ([b.shell_status_ms for b in instances('Boot') if b.shell_status_ms != None] or [3000])[0]
     this.seq = 1
     this.polling = True
-    ('Fetch:status').request = {'id': 'status-1', 'url': '/session/status'}
+    ('Fetch:status').request = {'id': 'status-1', 'url': '/membrane/chat/messages?limit=1'}
     ('Fetch:conf').request = {'id': 'conf-1', 'url': '/ui/conf'}
 
 -- ---- the navigation: one button and one slot per registered view ----
@@ -173,22 +173,21 @@ Fetch.sv getter:
   hs = ${rq}['http_status']
   {'rid': ${rq}['id'], 'ok': ${rq}['status'] == 'ok' and hs != None and hs >= 200 and hs < 300, 'busy': 'busy' in str(${rq}['body'] or ''), 'why': (str(${${jd}['error']}['message'] or ${jd}['error']) if (${jd}['error'] != None) else 'the seat answered ' + str(hs)) if ${rq}['status'] == 'ok' else str(${rq}['head'] or 'the request failed')} if rq != None else None
 
--- ---- the status line: the seat answers (connected) or not, and whether a turn is running; a poll of /session/status ----
+-- ---- the status line: the seat answers (connected) or not, and whether a turn is running; a poll of the chat's history route (any answer is connected) ----
 Shell.tick on-setter shell-poll:
   WHEN this.open and not this.polling and not ${'Conn:page'}['hidden'] and this.tick - (this.last_poll or 0) >= this.status_ms / 1000:
     n = (this.seq or 0) + 1
     this.seq = n
     this.polling = True
-    ('Fetch:status').request = {'id': 'status-' + str(n), 'url': '/session/status'}
+    ('Fetch:status').request = {'id': 'status-' + str(n), 'url': '/membrane/chat/messages?limit=1'}
 Fetch.sv on-setter shell-status-done:
   WHEN this.eid == 'Fetch:status':
     ('Shell:main').polling = False
     ('Shell:main').last_poll = clock
     ('Shell:main').conn = 'connected' if ${this.sv}['ok'] else 'the seat is not answering: ' + str(${this.sv}['why'])
-    ('Shell:main').busy_status = ${this.sv}['busy'] == True and ${this.sv}['ok'] == True
--- a turn the chat view still waits for counts too (the status route lists sessions' turns only; the one chat's are the chat view's rows)
-Shell.working getter: this.busy_status == True or len([r for r in instances('ChatRow') if r.done == False]) > 0
-Shell.line getter: str(this.conn or 'connecting') + (' · a turn is running' if this.working else ' · idle')
+-- a message the chat view still waits for counts (a pending person row): the chat view's rows say it
+Shell.working getter: len([r for r in instances('ChatRow') if r.done == False]) > 0
+Shell.line getter: str(this.conn or 'connecting') + (' · waiting for an answer' if this.working else ' · idle')
 Shell.line on-setter shell-line:
   WHEN this.open:
     ('DomNode:shell:status').text = this.line

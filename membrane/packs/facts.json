@@ -15,7 +15,7 @@
   },
   "link_lease_s": {
    "wired": false,
-   "why": "seconds of silence after which a visible page is gone: its link row is collected and its `Vm` reads `stale` (packs/link.c1f, packs/link_route.c1f); default 60"
+   "why": "seconds of silence after which a visible page is gone: its link is collected and its `Vm` reads `stale` (packs/link.c1f, cliffvm src/pagelink.rs); default 60"
   },
   "link_lease_hidden_s": {
    "wired": false,
@@ -52,10 +52,6 @@
   "chat_auth": {
    "wired": false,
    "why": "how the claude turn authenticates and what options.background.chat_auth shows (--fact chat_auth=...): api_key (the DEFAULT: the key of the seat's ANTHROPIC_API_KEY) or login (the claude CLI's own login, an explicit opt-in; it was the released constant)"
-  },
-  "agent_writes": {
-   "wired": false,
-   "why": "whether the model may write memory (--no-agent-writes)"
   },
   "nerve_pause_off": {
    "wired": false,
@@ -157,6 +153,10 @@
    "wired": false,
    "why": "the claude CLI's path for the bare chat's turn (packs/chat_turn.c1f); told by `cliffvm run ... --fact chat_claude_bin=<path>`; no default: unset = the message is answered with an error and nothing runs"
   },
+  "chat_tools": {
+   "wired": false,
+   "why": "the tools a model's turn is offered and may call (door_tools.c1f): a JSON list of tool names; none told = [\"run_cliff\"] alone (the others are the door's: add them to offer them); the page's and a person's door is whole either way; told by `--fact chat_tools=<json list>`"
+  },
   "chat_max_turns": {
    "wired": false,
    "why": "the bare chat's ceiling: the CLI's --max-turns for one answer (chat_turn.c1f; default 2048 in the pack, a threshold the operator approves); told by `--fact chat_max_turns=<n>`"
@@ -185,6 +185,14 @@
    "wired": false,
    "why": "the time limit in seconds of a Command run that states no `timeout_s` (cliffvm:src/drivers.rs; default 120, the operator-delegated sensible default 2026-11-13): past it the process group gets SIGTERM, 2 s later SIGKILL, and the receipt is status timeout; told by `--fact command_timeout_s=<n>`"
   },
+  "channel_max_open": {
+   "wired": true,
+   "why": "how many Channels may be open at once (cliffvm:src/channel.rs; default 8, flagged for the operator): a further open is refused with a head that says to close one"
+  },
+  "channel_buffer_kb": {
+   "wired": true,
+   "why": "the cap in KB on the unread output of an open Channel (cliffvm:src/channel.rs; default 4096, flagged for the operator): the oldest bytes are dropped and the receipt says dropped_bytes"
+  },
   "chat_turn_timeout_s": {
    "wired": false,
    "why": "the time limit in seconds of one chat turn's `claude` run (chat_turn.c1f; default 21600 = 6 h in the pack, a threshold flagged for the operator): the turn is exempt from `command_timeout_s`; told by `--fact chat_turn_timeout_s=<n>`"
@@ -200,10 +208,6 @@
   "env_allow": {
    "wired": false,
    "why": "names of environment variables that carry their VALUE on `Environment:host` besides the default list (HOME, USER, LANG, XDG_DATA_HOME, XDG_CONFIG_HOME, TMPDIR, CLAUDE_BIN, MEMBRANE_DATA_DIR; cliffvm:src/host.rs `boot_environment`, membrane/packs/environment.c1f); a JSON list or text with commas; a name with KEY, TOKEN, SECRET, PASSWORD, PASSWD or CREDENTIAL in it is refused (it reads `set`, never its value) and the start says so; told by `--fact env_allow=FOO_BAR`"
-  },
-  "legacy_batch": {
-   "wired": false,
-   "why": "the automatic history cutover's page (membrane/packs/legacy_cutover.c1f; #1143): how many old user rows one query reads, and so how many questions one background step imports and then leaves out of memory; default 5 (measured on the real store: 20 stalled the seat up to 3.5 s a page, 5 up to 0.9 s; a number flagged for the operator); told by `--fact legacy_batch=<n>`"
   },
   "embed_model": {
    "wired": false,
@@ -272,6 +276,10 @@
   "chat_tool_chars": {
    "wired": false,
    "why": "the chat view: a tool's input is shown cut to this many characters, with an ellipsis (default 90, the legacy short())"
+  },
+  "workers": {
+   "wired": false,
+   "why": "the list of worker door urls an owner seat dispatches an agent's blocks to (packs/agent.c1f); none = the agent runs its blocks here"
   }
  }
 }

@@ -6,7 +6,7 @@ RESIDENT Setting
 -- THE SETTINGS (#1143, docs/settings-groups.md, "Built: the server side"): one entity per setting, `Setting:<group>.<key>`, listed whole by a window that groups them by `group` and sorts by `order`.
 -- A row is DATA (written once at start, again only when this pack changes it): group, key, label, help, kind, live, order, and for a number `min`, `max`, `whole`, `unit`; `default`; `how` (what a launch-only row says
 -- about changing it); `fact` (the launch fact the value comes from); `source` + `source_prop` (the entity a write goes to, when the value belongs to another entity).
---   kind   text | model (the chat's model: a name from the backend's list, a dropdown in the window) | number | list | allowlist (editable)        readonly (shown, never written here)
+--   kind   text | model (the chat's model: a name from the backend's list, a dropdown in the window) | number | list        readonly (shown, never written here)
 --   live   `live` (a write is in force at once: the next message, the next feed read)        `restart` (shown with its launch line; a change needs a restart)
 -- `current` is a GETTER over the one source of the value, so nothing drifts: the chat's model reads `Minds:seat.loops` (the entity every other reader already uses), a live number or list is the row's own `value`
 -- (the setting IS the source; the pack's readers (chat_turn.c1f, door_fieldvm.c1f) read `current` first), and a row that was never written reads its launch fact, then its default.
@@ -23,15 +23,13 @@ Setting.boot_val getter: ([v for v in [${b}[this.fact] for b in instances('Boot'
 Setting.fact_val getter:
   WHEN this.boot_val != None and this.kind == 'list': [strip(x) for x in this.boot_val] if this.boot_val is List else words(replace(str(this.boot_val), ',', ' '))
   ELSE: this.boot_val
--- the rows whose value is computed from other entities (they are read-only, except the chat's model and the allow-list, whose write goes to their source)
+-- the rows whose value is computed from other entities (they are read-only, except the chat's model, whose write goes to their source)
 Setting.current getter:
   WHEN this.eid == 'Setting:model.chat': ${'Minds:seat'}['loops'] or ${'Minds:seat'}['seat_default'] or ([b.seat_default for b in instances('Boot') if b.seat_default != None] or [''])[0]
   ELSE WHEN this.eid == 'Setting:model.default': ${'Minds:seat'}['seat_default'] or ''
   ELSE WHEN this.eid == 'Setting:model.list': [m.name for m in instances('Model') if (m.listed == True and m.chat_ok == True) or m.rung == True]
   ELSE WHEN this.eid == 'Setting:model.cloud': [{'name': ${c}['name'], 'backend': ${c}['backend'], 'api_key_env': ${c}['api_key_env']} for c in (([${b}['cloud_models'] for b in instances('Boot') if ${b}['cloud_models'] != None] or [[]])[0])]
-  ELSE WHEN this.eid == 'Setting:home.allow': [{'name': replace(replace(a.eid, 'membrane::', ''), 'HaAllow:', ''), 'services': a.services or [], 'entities': a.entities or []} for a in instances('HaAllow')]
   ELSE WHEN this.eid == 'Setting:import.sources': [{'name': replace(replace(s.eid, 'membrane::', ''), 'SqlSource:', ''), 'path': s.path, 'mode': s.mode or 'ro'} for s in instances('SqlSource')]
-  ELSE WHEN this.eid == 'Setting:import.history': ${'membrane::Legacy:cutover'}['history']
   ELSE WHEN this.eid == 'Setting:import.embeddings': ${'membrane::Embed:queue'}['line']
   ELSE WHEN this.eid == 'Setting:access.mode': 'tokens required' if this.boot_val != None else 'open'
   ELSE WHEN this.eid == 'Setting:access.port': ([${h.listen_result}['port'] for h in instances('Http') if ${h.listen_result}['port'] != None] or [this.boot_val])[0]
@@ -75,20 +73,8 @@ Setting.set on-setter setting-set:
     this.refused = str(this.label) + ' must be a list of names'
   ELSE WHEN this.kind == 'list' and len([x for x in this.set if not (x is Text) or strip(x) == '']) > 0:
     this.refused = str(this.label) + ' must not hold an empty or non-text name (an empty name matches everything)'
-  ELSE WHEN this.kind == 'allowlist' and not (this.set is List):
-    this.refused = str(this.label) + ' must be a list of {name, services, entities}'
-  ELSE WHEN this.kind == 'allowlist' and len([x for x in this.set if not (x is Dict) or not (${x}['name'] is Text) or strip(${x}['name']) == '' or not (${x}['services'] is List) or not (${x}['entities'] is List) or len([y for y in concat(${x}['services'], ${x}['entities']) if not (y is Text)]) > 0]) > 0:
-    this.refused = str(this.label) + ' must be a list of {name: text, services: [text], entities: [text]}'
   ELSE WHEN this.source != None:
     (this.source).[this.source_prop] = this.set
-    this.refused = ''
-    this.applied = clock
-  ELSE WHEN this.kind == 'allowlist':
-    FOR a IN this.set:
-      ('HaAllow:' + strip(${a}['name'])).services = ${a}['services']
-      ('HaAllow:' + strip(${a}['name'])).entities = ${a}['entities']
-    FOR old IN [x for x in instances('HaAllow') if not (replace(replace(x.eid, 'membrane::', ''), 'HaAllow:', '') in [strip(${a}['name']) for a in this.set])]:
-      (old.eid).retire = True
     this.refused = ''
     this.applied = clock
   ELSE:
@@ -115,9 +101,7 @@ Boot.setting_rows getter:
    {'id': 'map.window', 'order': 11, 'label': 'Things shown', 'help': 'How many of the most recently active things the map shows.', 'kind': 'number', 'live': 'live', 'default': 150, 'min': 1, 'max': 10000, 'whole': True, 'unit': 'things', 'fact': 'field_window', 'hidden': True},
    {'id': 'map.poll_ms', 'order': 12, 'label': 'Refresh every', 'help': 'How often the map asks for news.', 'kind': 'number', 'live': 'live', 'default': 2000, 'min': 200, 'max': 600000, 'whole': True, 'unit': 'ms', 'fact': 'field_poll_ms', 'hidden': True},
    {'id': 'map.fade_s', 'order': 14, 'label': 'Recent activity fades over', 'help': 'How long a recent write stays bright on the map.', 'kind': 'readonly', 'live': 'restart', 'fact': 'field_tau_s', 'default': 180.0, 'unit': 'seconds', 'how': 'start the seat with --fact field_tau_s=<seconds>', 'hidden': True},
-   {'id': 'home.allow', 'order': 15, 'label': 'Allowed actions', 'help': 'What the model may do in the house. Each entry has a name, the services it allows (light.turn_on, light.*, states.read) and the entities it covers (light.kitchen, light.*). With no entry nothing is allowed.', 'kind': 'allowlist', 'live': 'live'},
    {'id': 'import.sources', 'order': 16, 'label': 'Other databases', 'help': 'Databases the model may query: name, path and access (ro reads only; rw lets the model change the file, so it is not set here).', 'kind': 'readonly', 'live': 'restart', 'how': 'a source is set with the sql_sources fact or by the owner writing its entity'},
-   {'id': 'import.history', 'order': 17, 'label': 'Earlier conversations', 'help': 'The history of the seat this one replaced, imported in the background (newest first) the first time this seat starts. Read-only.', 'kind': 'readonly', 'live': 'restart', 'fact': 'legacy_path', 'how': 'start the seat with --fact legacy_path=<the old store or its .membrane folder> when it is not found by itself'},
    {'id': 'import.embeddings', 'order': 18, 'label': 'Sentence vectors', 'help': 'Every sentence you and the assistant say gets a vector from the local embedding model, made in the background while no answer is running. Read-only: how many texts have theirs.', 'kind': 'readonly', 'live': 'restart', 'fact': 'embed_model', 'how': 'start the seat with --fact embed_model=<name> to use another embedding model (default mxbai-embed-large)'},
    {'id': 'access.token_life', 'order': 19, 'label': 'Admin key lasts', 'help': 'How long the admin key made at each start stays good.', 'kind': 'readonly', 'live': 'restart', 'fact': 'admin_token_ttl_s', 'default': 2592000, 'unit': 'seconds', 'how': 'start the seat with --fact admin_token_ttl_s=<seconds>'},
    {'id': 'access.token_file', 'order': 20, 'label': 'Admin key file', 'help': 'Where the admin key is written (the path only, never the key).', 'kind': 'readonly', 'live': 'restart', 'fact': 'admin_token_file', 'how': 'start the seat with --fact admin_token_file=<path>'},

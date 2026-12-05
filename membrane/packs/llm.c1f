@@ -1,0 +1,50 @@
+PACK llm 1
+IMPORT fetch 1
+-- THE HANDLER OF `membrane::llm.call` (prototype, Memo; operator 2026-11-27: "make llm.call a thin adapter"). A setter writes `membrane::llm.call = {'id': 'a', 'about': this.eid, 'prompt': '...', 'system'?: '...', 'model'?: '<a cloud_models name>', 'reasoning'?: {'effort': 'low'}}`:
+-- the host (cliffvm host.rs `pump`) turns it into an entity `LlmCall:<n>` with those props, this pack calls the model (ONE lean completion: no tools, no banner, no history) through the same endpoint
+-- entries the chat rung uses (the boot fact `cloud_models`, key by `api_key_env`), and writes the RECEIPT on `about` as the property `llm_<id>`: {id, status: 'ok'|'error', text, usage, model}. A reader of `this.llm_a` is told
+-- when it arrives like any other property; it reads none until then. The call entity is retired once the receipt is written. Peer models (membrama, claude-peer, ...) are not served here yet: the receipt says so.
+LlmCall.kind getter: 'llm'
+LlmCall.n getter: replace(this.eid, 'LlmCall:', '')
+LlmCall.model_name getter: str(this.model or ([b.seat_default for b in instances('Boot') if b.seat_default != None] or [''])[0])
+LlmCall.entry getter: ([c for c in (([b.cloud_models for b in instances('Boot') if b.cloud_models != None] or [[]])[0]) if ${c}['name'] == this.model_name and ${c}['backend'] not in ['claude-agent', 'membrama', 'claude-peer', 'openai-peer', 'anthropic-peer']] or [None])[0]
+LlmCall.base getter: str(${this.entry}['base_url'] or '') if this.entry != None else ''
+LlmCall.root getter: head(this.base, len(this.base) - 1) if tail(this.base, 1) == '/' else this.base
+-- THE SURROUNDINGS OF A CALL (operator 2026-11-28: "calls with surrounding code"): the entity the call is about, written as the cliffhanger that holds it: each stored property as a line (a text quoted, so it stays DATA; 300 characters, 40 properties: placeholders for the operator),
+-- then the names of its getters and its setters (what code runs around it). EVERY call gets it, from this ONE place: the first, the repairs, the reply, the calls a script starts, the sub-scripts'.
+LlmCall.meta_about getter: meta(this.about) if this.about != None else None
+LlmCall.around getter WHEN this.about != None and this.meta_about != None and not (this.meta_about is Error): join(concat(['-- this call is about ' + str(this.about) + ' (class ' + str(${this.meta_about}['class']) + ')'], ['(\'' + str(this.about) + '\').' + p + ' = \'' + replace(replace(replace(clip(str(${this.about}[p]), 300), '\\', '\\\\'), '\'', '\\\''), '\n', '\\n') + '\'' for p in head(${this.meta_about}['properties'], 40)], ['-- getters: ' + join(head(${this.meta_about}['getters'], 80), ' ')], ['-- setters: ' + join([str(${t}['prop']) + ':' + str(${t}['name']) for t in ${this.meta_about}['setters']], ' ')]), '\n')
+LlmCall.full getter: ('<surroundings>\n' + str(this.around) + '\n</surroundings>\n' if this.around != None else '') + str(this.prompt)
+LlmCall.msgs getter: concat([{'role': 'system', 'content': str(this.system)}] if this.system != None else [], [{'role': 'user', 'content': str(this.full)}])
+LlmCall.req getter:
+  WHEN this.entry == None or this.prompt == None: None
+  ELSE: {'id': {'call': this.eid, 'about': this.about, 'cid': str(this.id or this.n)}, 'url': this.root + str(${this.entry}['chat_path'] or '/v1/chat/completions'), 'method': 'POST', 'headers': {'Content-Type': 'application/json'}, 'bearer_env': ${this.entry}['api_key_env'], 'timeout_s': 300, 'body': ({'model': this.model_name, 'stream': False, 'messages': this.msgs, 'reasoning': this.reasoning} if this.reasoning != None else {'model': this.model_name, 'stream': False, 'messages': this.msgs})}
+LlmCall.req on-setter llm-send:
+  WHEN this.req != None:
+    ('Fetch:llm:' + this.n).request = this.req
+    this.retire = True
+-- THE CALL ENTITY ENDS WHEN ITS REQUEST IS SENT (it holds nothing the receipt needs: the request's `id` carries `about`, `cid` and the model). A call entity that stayed alive was sent again at every change of the entity it is about (its `around` is part of the request).
+-- THE RECEIPT IS DELIVERED IN THE ROUND IT ARRIVES (a lost call, Memo 2026-11-29: the call entity and its Fetch are collected as soon as nothing holds them, and the receipt used to be noticed by a later clock beat, after the collection: the model had answered and
+-- the script waited for ever). The Fetch's receipt echoes the request's `id` ({call, about, cid}), so a setter needs nothing but the receipt: `llm_about` is the entity it is for, `llm_prop` the property (`llm_<cid>`).
+Fetch.llm_rr getter: this.request_result if startswith(str(this.eid), 'Fetch:llm:') else None
+Fetch.llm_id getter: this.llm_rr['id'] if this.llm_rr != None and this.llm_rr['id'] is Dict else None
+Fetch.llm_about getter: this.llm_id['about'] if this.llm_id != None else None
+Fetch.llm_prop getter: 'llm_' + str(this.llm_id['cid']) if this.llm_id != None else None
+Fetch.llm_http getter: ${this.llm_rr}['http_status'] if this.llm_rr != None else None
+Fetch.llm_raw getter: str(${this.llm_rr}['body'] or ${this.llm_rr}['head'] or ${this.llm_rr}['stderr'] or '') if this.llm_rr != None else None
+Fetch.llm_j getter: json(this.llm_raw) if this.llm_raw != None else None
+Fetch.llm_txt getter: str(this.llm_j['choices'][0]['message']['content']) if this.llm_j != None and not (this.llm_j is Error) and this.llm_j['choices'] != None else None
+Fetch.llm_res getter:
+  WHEN this.llm_id == None or this.llm_id['about'] == None: None
+  ELSE WHEN this.llm_http == 200 and this.llm_txt != None: {'id': this.llm_id['cid'], 'status': 'ok', 'text': this.llm_txt, 'usage': this.llm_j['usage'], 'model': this.llm_id['model']}
+  ELSE WHEN this.llm_http == None: {'id': this.llm_id['cid'], 'status': 'error', 'text': 'the model request failed: ' + clip(this.llm_raw, 300)}
+  ELSE: {'id': this.llm_id['cid'], 'status': 'error', 'text': 'the model answered HTTP ' + str(this.llm_http) + ': ' + clip(this.llm_raw, 300)}
+-- THE RECEIPT IS WRITTEN BY THE PACK THAT OWNS THE ENTITY IT IS FOR (a pack may write only the classes it owns or imports, docs/c1f-layers.md): a pack that calls the model adds a setter on `Fetch.llm_res` that writes it on its own entity
+-- (`<about>.<llm_prop> = llm_res`, then `retire`); packs/agent.c1f does it for its `Scr` and `Ans`.
+-- A CALL THAT CANNOT BE SENT is answered at once, as an error receipt: no prompt, or no model of that name
+LlmCall.early getter:
+  WHEN this.about == None: None
+  ELSE WHEN this.prompt == None: {'id': str(this.id or this.n), 'status': 'error', 'text': 'llm.call needs a prompt'}
+  ELSE WHEN this.entry == None: {'id': str(this.id or this.n), 'status': 'error', 'text': 'llm.call: no OpenAI-compatible model named ' + this.model_name + ' in the seat\'s cloud_models (peer models are not served by llm.call yet)'}
+  ELSE: None
+-- a call that cannot be sent has its error receipt in `early`; the pack that owns `about` writes it the same way (packs/agent.c1f)

@@ -106,14 +106,13 @@ fn person_token(dir: &Dir, sub: &str) -> String {
 }
 
 /// (id, kind, live): the rows of the design after the operator's answers
-const ROWS: [(&str, &str, &str); 34] = [
+const ROWS: [(&str, &str, &str); 32] = [
     ("model.chat", "model", "live"), ("model.default", "readonly", "restart"), ("model.list", "readonly", "restart"), ("model.cloud", "readonly", "restart"),
     ("model.signin", "readonly", "restart"), ("model.cli", "readonly", "restart"),
     ("chat.name", "text", "live"), ("chat.max_steps", "number", "live"), ("chat.timeout", "number", "live"),
     ("map.hidden", "list", "live"), ("map.hidden_prefix", "list", "live"), ("map.window", "number", "live"), ("map.poll_ms", "number", "live"),
     ("map.fade_s", "readonly", "restart"),
-    ("home.allow", "allowlist", "live"),
-    ("import.sources", "readonly", "restart"), ("import.history", "readonly", "restart"), ("import.embeddings", "readonly", "restart"),
+    ("import.sources", "readonly", "restart"), ("import.embeddings", "readonly", "restart"),
     ("access.token_life", "readonly", "restart"), ("access.token_file", "readonly", "restart"), ("access.mode", "readonly", "restart"),
     ("access.port", "readonly", "restart"),
     ("limits.command_timeout_s", "readonly", "restart"), ("limits.effect_workers", "readonly", "restart"), ("limits.warm_rows", "readonly", "restart"),
@@ -136,8 +135,8 @@ fn every_row_has_its_descriptor_as_data_in_the_designed_group_and_order() {
         assert_eq!(get(run.port, &eid, "live"), json!(live), "{id}");
         for p in ["label", "help"] { assert!(get(run.port, &eid, p).as_str().map_or(false, |t| t.len() > 3), "{id} has a {p}"); }
         let order = get(run.port, &eid, "order").as_f64().unwrap_or_else(|| panic!("{id} has an order"));
-        let gi = ["model", "chat", "map", "home", "import", "access", "limits", "components"].iter().position(|x| *x == g).unwrap();
-        assert!((gi, order) >= last, "{id}: groups run Model, Chat, Map, Home, Import, Access, Limits, Components and rows keep their order");
+        let gi = ["model", "chat", "map", "import", "access", "limits", "components"].iter().position(|x| *x == g).unwrap();
+        assert!((gi, order) >= last, "{id}: groups run Model, Chat, Map, Import, Access, Limits, Components and rows keep their order");
         last = (gi, order);
     }
     // the Map group is hidden from the window while the field view is disabled (operator 2026-11-14); every other row is listed
@@ -146,6 +145,8 @@ fn every_row_has_its_descriptor_as_data_in_the_designed_group_and_order() {
     let (_, all) = rpc(run.port, None, "entity_query", json!({"q": "kind:Setting", "k": 100}));
     assert_eq!(all.lines().filter(|l| l.starts_with("Setting:")).count(), ROWS.len(), "exactly the designed rows: {all}");
     for gone in ["cortex", "workers", "loops_auth", "think", "self_cpu_share", "code_runs_keep", "page_size", "poll_size", "stick_px", "tool_chars"] { assert!(!all.contains(&format!(".{gone} ")) && !all.contains(&format!("Setting:{gone} ")), "no row for {gone}: {all}"); }
+    // the rows of what left with the house component and the history import
+    for gone in ["home.allow", "import.history"] { assert!(!all.contains(&format!("Setting:{gone} ")), "no row for {gone}: {all}"); assert_eq!(get(run.port, &format!("Setting:{gone}"), "key"), J::Null, "{gone} is not an entity"); }
 }
 
 #[test]
@@ -211,29 +212,6 @@ fn read_only_rows_refuse_a_write_with_the_launch_line_and_the_window_cannot_set_
     assert_eq!(shown[0]["name"], json!("old"));
     assert_eq!(shown[0]["mode"], json!("ro"), "the mode is shown");
     assert_eq!(cur(run.port, "limits.command_timeout_s"), json!(120), "the host's own default is shown");
-}
-
-#[test]
-fn a_chat_turn_picks_up_a_new_step_limit_and_time_limit_without_a_restart() {
-    let dir = setup("turn");
-    let run = start(&dir, false, &["chat_max_turns=11", "chat_turn_timeout_s=111"]);
-    assert_eq!(cur(run.port, "chat.max_steps"), json!(11), "the launch fact is the default of the live row");
-    assert_eq!(cur(run.port, "chat.timeout"), json!(111));
-    let sid = serde_json::from_str::<J>(&http(run.port, "POST", "/session", None, "{\"title\":\"S\"}").1).unwrap()["id"].as_str().unwrap().to_string();
-    let say = |text: &str| { http(run.port, "POST", &format!("/session/{sid}/prompt_async"), None, &json!({"agent": "build", "parts": [{"type": "text", "text": text}]}).to_string()); };
-    let argv = |text: &str| -> Vec<String> {
-        let tag: String = text.chars().map(|c| if c.is_alphanumeric() { c } else { '_' }).take(40).collect();
-        wait("the CLI run", || std::fs::read_to_string(dir.0.join(format!("argv.{tag}.json"))).ok().map(|t| serde_json::from_str::<J>(&t).unwrap()["argv"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect()))
-    };
-    let after = |a: &[String], flag: &str| a[a.iter().position(|x| x == flag).unwrap() + 1].clone();
-    say("first");
-    assert_eq!(after(&argv("first"), "--max-turns"), "11");
-    set(run.port, "chat.max_steps", json!(7));
-    set(run.port, "chat.timeout", json!(99));
-    say("second");
-    assert_eq!(after(&argv("second"), "--max-turns"), "7", "the next turn runs with the new step limit");
-    let t = wait("the second turn's command", || { let (_, rows) = rpc(run.port, None, "entity_query", json!({"q": "kind:Command & name~:membrane::Command:chat:", "k": 100})); let ids: Vec<String> = rows.lines().filter_map(|l| l.split(' ').next()).map(|e| format!("'{e}'")).collect(); let (_, t) = rpc(run.port, None, "run_cliff", json!({"code": format!("[r['timeout_s'] for r in ${{[{}]}}['running'] if r != None]", ids.join(", "))})); let v: Vec<f64> = serde_json::from_str::<Vec<J>>(&t).unwrap_or_default().iter().filter_map(|x| x.as_f64()).collect(); (v.iter().filter(|x| **x == 99.0).count() >= 1).then_some(v) });
-    assert!(t.iter().filter(|x| **x == 111.0).count() >= 1 && t.iter().filter(|x| **x == 99.0).count() == 1, "the first turn kept its 111 s, the second ran with 99 s: {t:?}");
 }
 
 #[test]
@@ -326,25 +304,6 @@ fn no_row_holds_or_shows_a_secret_only_the_names_of_environment_variables() {
     assert_eq!(rpc(run.port, Some(&own), "run_cliff", json!({"code": "${'Setting:model.signin'}['current']"})).1, "api_key");
     let f = rpc(run.port, Some(&own), "run_cliff", json!({"code": "${'Setting:access.token_file'}['current']"})).1;
     assert!(f.contains("admin.token") && f != own, "the token file's PATH only: {f}");
-}
-
-#[test]
-fn the_home_allow_list_is_written_through_the_row_and_an_entry_left_out_is_retired() {
-    let dir = setup("home");
-    let run = start(&dir, false, &[]);
-    assert_eq!(cur(run.port, "home.allow"), json!([]), "nothing is allowed by default");
-    set(run.port, "home.allow", json!([{"name": "kitchen", "services": ["light.turn_on"], "entities": ["light.*"]}, {"name": "temp", "services": ["states.read"], "entities": ["sensor.t"]}]));
-    assert_eq!(refused(run.port, "home.allow"), "");
-    assert_eq!(get(run.port, "HaAllow:kitchen", "services"), json!(["light.turn_on"]));
-    assert_eq!(get(run.port, "HaAllow:temp", "entities"), json!(["sensor.t"]));
-    assert_eq!(cur(run.port, "home.allow").as_array().unwrap().len(), 2);
-    set(run.port, "home.allow", json!([{"name": "kitchen", "services": ["light.*"], "entities": ["light.*"]}]));
-    assert_eq!(get(run.port, "HaAllow:kitchen", "services"), json!(["light.*"]));
-    let names: Vec<J> = cur(run.port, "home.allow").as_array().unwrap().iter().map(|e| e["name"].clone()).collect();
-    assert_eq!(names, vec![json!("kitchen")], "the entry the new list leaves out is gone");
-    set(run.port, "home.allow", json!([{"name": "", "services": [], "entities": []}]));
-    assert!(refused(run.port, "home.allow").contains("name"), "{}", refused(run.port, "home.allow"));
-    assert_eq!(cur(run.port, "home.allow").as_array().unwrap().len(), 1, "a refused list changes nothing");
 }
 
 /// The page's read feed (`GET /ui/settings`, #1143 the settings view): the browser VM cannot read entities by itself, so the seat answers every row with its descriptor and its

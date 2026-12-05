@@ -1,0 +1,32 @@
+PACK context 1
+IMPORT semtext 1
+IMPORT mentions 1
+IMPORT vector 1
+MAPPED Context f16 derived
+-- THE RUNNING CONTEXT (operator 2026-11-28; python membrane's `session:now` position drifted toward its recent turns the same way): a `Context` is a vector that follows the texts under a PREFIX, each old one fading by a
+-- HALF-LIFE. `Context:<name>.v` is the running sum (stored in the native store like a Vector, never journalled: `MAPPED ... derived`), `t` the time of the newest text folded in, `n` how many were.
+--   prefix       the texts it follows: a text's eid starts with it (`membrane::Chat:main:` is one chat; `membrane::Chat:main:message:m2` one message's texts)
+--   half_life_s  after this many seconds a text's pull is halved: weight 1 / (1 + age / half_life), exactly 1/2 at one half-life (c1f has no exponential; the tail is longer than a power of two's). A getter `half_life` reads it,
+--                else 1800 (30 minutes, the operator's pick; a getter a layer overrides).
+-- THE SEAT makes one per chat, `membrane::Context:<chat name>`, when the first text of the chat lands. A model makes its own the same way (`('membrane::Context:goal') = Context(prefix: ..., half_life_s: ...)`);
+-- every Context whose prefix matches a text is folded. THE WHOLE GRAPH is `FieldBg:all` (packs/field.c1f): the same idea with no forgetting.
+-- WHEN: a text's vectors have all landed (`embedded`, packs/embed.c1f). The text's time is its message's `at` (an answer is its message's), so the history crawl folds old texts at their own age.
+-- READ: the chat's context is one more row of the recall query (packs/mentions.c1f `r_ctx`).
+Context.kind getter: 'context'
+-- the direction it points (a unit vector), readable as a list: `v` itself is kept in the native store
+Context.dir getter: unit(this.v) if this.v != None else None
+Context.half_life getter: this.half_life_s if this.half_life_s != None else 1800
+SemText.ctx_vecs getter: [v for v in [${'Vector:of:' + replace(this.eid, '::', '/') + ':s:' + str(s['start'])}['v'] for s in (this.sentences or [])] if v != None]
+SemText.ctx_unit getter: unit(vsum(this.ctx_vecs)) if len(this.ctx_vecs) > 0 else None
+SemText.ctx_at getter: ${this.r_msg}['at'] if this.r_chat else None
+SemText.embedded on-setter fold-context:
+  WHEN this.embedded == True and this.ctx_unit != None:
+    FOR c IN [x for x in [this.r_ctx] if x != None and ${x}['prefix'] == None]:
+      (c).prefix = before(this.eid, ':message:') + ':'
+    FOR c IN [x.eid for x in instances('Context') if startswith(this.eid, str(x.prefix))]:
+      old = ${c}['v']
+      dt = max([0, this.ctx_at - ${c}['t']]) if (this.ctx_at != None and ${c}['t'] != None) else 0
+      k = 1 / (1 + dt / ${c}['half_life'])
+      (c).v = this.ctx_unit if old == None else vsum([old, this.ctx_unit], [k, 1])
+      (c).t = max([${c}['t'] or 0, this.ctx_at]) if this.ctx_at != None else ${c}['t']
+      (c).n = (${c}['n'] or 0) + 1

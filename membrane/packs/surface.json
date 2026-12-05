@@ -101,19 +101,6 @@
       "Step"
     ]
   },
-  "brain_tools": {
-    "imports": [
-      "chat",
-      "chat_turn"
-    ],
-    "classes": [
-      "ChatMessage"
-    ],
-    "members": 9,
-    "writes": [],
-    "claims": [],
-    "boot_facts": []
-  },
   "chat": {
     "imports": [
       "door",
@@ -123,20 +110,19 @@
       "Chat",
       "ChatLine",
       "ChatMessage",
-      "ChatResponse",
-      "ChatTool",
-      "ChatTurn",
       "Request"
     ],
-    "members": 69,
+    "members": 53,
     "writes": [
+      "*.next",
       "Doorbell:chat.at",
       "membrane:*.mention",
+      "membrane:*.prev",
       "membrane:*.queued",
       "membrane:*=ChatLine()",
       "membrane:*=ChatMessage()",
-      "membrane:*=ChatTurn()",
       "membrane:*=SemText()",
+      "membrane::Chat:main.last",
       "membrane::Chat:main=Chat()"
     ],
     "claims": [
@@ -149,148 +135,6 @@
     ],
     "resident": [
       "Doorbell"
-    ]
-  },
-  "chat_membrama": {
-    "imports": [
-      "chat",
-      "chat_turn",
-      "chat_oai",
-      "fetch",
-      "model_chat"
-    ],
-    "classes": [
-      "Chat",
-      "ChatMessage",
-      "LlmMsg",
-      "LlmRequest",
-      "LlmTool",
-      "MbRound"
-    ],
-    "members": 52,
-    "writes": [
-      "*.abort",
-      "*.retire",
-      "ModelChat:*.add",
-      "membrane:*.content",
-      "membrane:*.go",
-      "membrane:*.mb_nodes",
-      "membrane:*.messages",
-      "membrane:*.model",
-      "membrane:*.oai_tools",
-      "membrane:*.role",
-      "membrane:*.round",
-      "membrane:*.server",
-      "membrane:*.settings",
-      "membrane:*.spec",
-      "membrane:*.tool_calls",
-      "membrane:*.tools",
-      "membrane:*=ChatTool()",
-      "membrane:*=MbRound()"
-    ],
-    "claims": [],
-    "boot_facts": [
-      "cloud_models"
-    ],
-    "virtual": [
-      "LlmMsg",
-      "LlmRequest",
-      "LlmTool"
-    ]
-  },
-  "chat_oai": {
-    "imports": [
-      "chat",
-      "chat_turn",
-      "fetch",
-      "semtext",
-      "model_chat"
-    ],
-    "classes": [
-      "Chat",
-      "ChatCall",
-      "ChatMessage",
-      "ChatRound",
-      "Chunk"
-    ],
-    "members": 69,
-    "writes": [
-      "*.request",
-      "*.text",
-      "*.tools",
-      "Fetch:*.request",
-      "ModelChat:*.add",
-      "membrane:*.go",
-      "membrane:*.oai",
-      "membrane:*.oai_tools",
-      "membrane:*.outcome",
-      "membrane:*.round",
-      "membrane:*=ChatCall()",
-      "membrane:*=ChatRound()",
-      "membrane:*=ChatTool()"
-    ],
-    "claims": [],
-    "boot_facts": [
-      "cloud_models",
-      "seat_backend"
-    ]
-  },
-  "chat_turn": {
-    "imports": [
-      "chat",
-      "semtext",
-      "proc",
-      "boot",
-      "door",
-      "model_chat"
-    ],
-    "classes": [
-      "Boot",
-      "Chat",
-      "ChatMessage",
-      "ChatTurn",
-      "Chunk",
-      "Request"
-    ],
-    "members": 91,
-    "writes": [
-      "Chunk:*.text",
-      "Chunk:*.tools",
-      "ModelChat:*.add",
-      "membrane:*.aborted",
-      "membrane:*.backend",
-      "membrane:*.brain",
-      "membrane:*.error",
-      "membrane:*.kept",
-      "membrane:*.mention",
-      "membrane:*.outcome",
-      "membrane:*.result",
-      "membrane:*.run",
-      "membrane:*.run_result",
-      "membrane:*.started",
-      "membrane:*.state",
-      "membrane:*.stop",
-      "membrane:*.text",
-      "membrane:*.tool_ids",
-      "membrane:*.tools_run",
-      "membrane:*=ChatResponse()",
-      "membrane:*=ChatTool()",
-      "membrane:*=Command()",
-      "membrane:*=SemText()",
-      "membrane::Chat:main.last_turn"
-    ],
-    "claims": [],
-    "boot_facts": [
-      "admin_token_file",
-      "anthropic_key_set",
-      "chat_auth",
-      "chat_claude_bin",
-      "chat_max_turns",
-      "chat_turn_timeout_s",
-      "started"
-    ],
-    "virtual": [
-      "Chunk"
     ]
   },
   "components": {
@@ -317,6 +161,26 @@
     "resident": [
       "Component"
     ]
+  },
+  "context": {
+    "imports": [
+      "semtext",
+      "mentions",
+      "vector"
+    ],
+    "classes": [
+      "Context",
+      "SemText"
+    ],
+    "members": 7,
+    "writes": [
+      "*.n",
+      "*.prefix",
+      "*.t",
+      "*.v"
+    ],
+    "claims": [],
+    "boot_facts": []
   },
   "cron": {
     "imports": [
@@ -594,59 +458,6 @@
     ],
     "boot_facts": []
   },
-  "door_session": {
-    "imports": [
-      "door",
-      "chat",
-      "chat_turn",
-      "semtext",
-      "proc"
-    ],
-    "classes": [
-      "Chat",
-      "ChatMessage",
-      "ChatSession",
-      "Chunk",
-      "Request",
-      "SesBus"
-    ],
-    "members": 110,
-    "writes": [
-      "*.eo",
-      "*.retire",
-      "*.tids",
-      "*.tnames",
-      "SesBus:*.out",
-      "membrane:*.aborted",
-      "membrane:*.mention",
-      "membrane:*.queued",
-      "membrane:*.retire",
-      "membrane:*.smodel",
-      "membrane:*.stitle",
-      "membrane:*.stop",
-      "membrane:*.upd",
-      "membrane:*=ChatLine()",
-      "membrane:*=ChatMessage()",
-      "membrane:*=ChatSession()",
-      "membrane:*=ChatTurn()",
-      "membrane:*=SemText()",
-      "membrane::Chat:main=Chat()"
-    ],
-    "claims": [
-      "/event",
-      "/global/event",
-      "/session",
-      "/session/"
-    ],
-    "boot_facts": [
-      "seat_cwd",
-      "seat_project",
-      "seat_version"
-    ],
-    "virtual": [
-      "SesBus"
-    ]
-  },
   "door_state": {
     "imports": [
       "door"
@@ -694,22 +505,17 @@
       "Request",
       "Return"
     ],
-    "members": 115,
+    "members": 123,
     "writes": [
       "*.[]",
-      "*.births_to",
-      "*.go",
-      "*.privileged",
-      "*.retire",
-      "*.scratch",
-      "*.seed",
-      "*.text",
       "Return:*=Return()"
     ],
     "claims": [
       "/mcp"
     ],
-    "boot_facts": [],
+    "boot_facts": [
+      "chat_tools"
+    ],
     "virtual": [
       "Return"
     ],
@@ -772,14 +578,12 @@
     ],
     "classes": [
       "Boot",
-      "ChatTurn",
       "EmbedAsk",
       "EmbedQueue",
-      "EmbedTurn",
       "Fetch",
       "SemText"
     ],
-    "members": 45,
+    "members": 42,
     "writes": [
       "*.cache",
       "*.emb_n",
@@ -930,7 +734,6 @@
       "membrane:*=Chat()",
       "membrane:*=ChatLine()",
       "membrane:*=ChatMessage()",
-      "membrane:*=ChatTurn()",
       "membrane:*=SemText()",
       "membrane::Chat:main=Chat()",
       "ref(goal).replan",
@@ -949,37 +752,6 @@
       "Decision",
       "Result",
       "Pool"
-    ]
-  },
-  "ha": {
-    "imports": [
-      "door",
-      "door_state"
-    ],
-    "classes": [
-      "HaAllow",
-      "HaCall",
-      "HaCatalog",
-      "Request"
-    ],
-    "members": 49,
-    "writes": [
-      "*.claim",
-      "*.finish",
-      "HaCatalog:ha.entities",
-      "HaCatalog:ha.received",
-      "HaCatalog:ha.services"
-    ],
-    "claims": [
-      "/membrane/ha/calls",
-      "/membrane/ha/catalog",
-      "/membrane/ha/metrics"
-    ],
-    "boot_facts": [],
-    "resident": [
-      "HaCall",
-      "HaCatalog",
-      "HaAllow"
     ]
   },
   "intents": {
@@ -1031,116 +803,6 @@
       "seat_default"
     ]
   },
-  "legacy_cutover": {
-    "imports": [
-      "boot",
-      "sql",
-      "legacy_import",
-      "semtext",
-      "chat"
-    ],
-    "classes": [
-      "Boot",
-      "LegacyCutover",
-      "LegacyName",
-      "LegacySeat"
-    ],
-    "members": 47,
-    "writes": [
-      "SqlQuery:legacy:name.run",
-      "SqlQuery:legacy:name.source",
-      "SqlQuery:legacy:name.sql",
-      "SqlSource:legacy.mode",
-      "SqlSource:legacy.path",
-      "membrane:*.embed",
-      "membrane:*.mention",
-      "membrane:*.queued",
-      "membrane:*=ChatLine()",
-      "membrane:*=ChatMessage()",
-      "membrane:*=ChatTurn()",
-      "membrane:*=SemText()",
-      "membrane::Chat:main=Chat()",
-      "membrane::Legacy:cutover.checked",
-      "membrane::Legacy:cutover.ended",
-      "membrane::Legacy:cutover.path",
-      "membrane::Legacy:cutover.reason",
-      "membrane::Legacy:cutover.started",
-      "membrane::Legacy:cutover.state",
-      "membrane::Legacy:cutover=LegacyCutover()",
-      "membrane::Legacy:name.message",
-      "membrane::Legacy:name.reason",
-      "membrane::Legacy:name.state",
-      "membrane::Legacy:name.value",
-      "membrane::Legacy:name=LegacyName()"
-    ],
-    "claims": [],
-    "boot_facts": []
-  },
-  "legacy_import": {
-    "imports": [
-      "boot",
-      "sql",
-      "semtext",
-      "chat",
-      "chat_turn",
-      "door",
-      "door_session"
-    ],
-    "classes": [
-      "Boot",
-      "LegacySeat",
-      "LegacySession"
-    ],
-    "members": 17,
-    "writes": [
-      "*.cursor",
-      "*.dropped_parts",
-      "*.imported_at",
-      "*.reason",
-      "*.rows",
-      "*.state",
-      "SqlQuery:legacy:msgs.run",
-      "SqlQuery:legacy:msgs.source",
-      "SqlQuery:legacy:msgs.sql",
-      "SqlQuery:legacy:sessions.run",
-      "SqlQuery:legacy:sessions.source",
-      "SqlQuery:legacy:sessions.sql",
-      "membrane:*=ChatLine()",
-      "membrane:*=ChatMessage()",
-      "membrane:*=ChatResponse()",
-      "membrane:*=ChatSession()",
-      "membrane:*=ChatTool()",
-      "membrane:*=ChatTurn()",
-      "membrane:*=LegacySession()",
-      "membrane:*=SemText()",
-      "membrane::Legacy:seat.cur",
-      "membrane::Legacy:seat.queue",
-      "membrane::Legacy:seat.running",
-      "membrane::Legacy:seat=LegacySeat()"
-    ],
-    "claims": [],
-    "boot_facts": [],
-    "resident": [
-      "Legacy"
-    ]
-  },
-  "legacy_persons": {
-    "imports": [
-      "legacy_import",
-      "door_auth"
-    ],
-    "classes": [
-      "LegacySeat"
-    ],
-    "members": 1,
-    "writes": [
-      "Person:*.imported",
-      "Person:*.name",
-      "Person:*.sub"
-    ],
-    "claims": [],
-    "boot_facts": []
-  },
   "link": {
     "imports": [
       "boot"
@@ -1152,7 +814,7 @@
       "Peers",
       "Vm"
     ],
-    "members": 31,
+    "members": 30,
     "writes": [
       "*.retire",
       "Peers:seat.born",
@@ -1192,60 +854,41 @@
     ],
     "classes": [
       "Boot",
-      "LinkPeer",
       "Request"
     ],
-    "members": 47,
+    "members": 4,
     "writes": [
-      "*.ackd",
-      "*.capped",
-      "*.live",
-      "*.ns",
-      "*.retire",
-      "*.sent_n",
-      "*.sent_sig",
-      "*.sid",
-      "*.sprop",
-      "*.wid",
       "LinkAllow:doorbell.prefixes",
       "LinkAllow:log.prefixes",
       "LinkAllow:logview.prefixes",
-      "LinkAllow:modelchat.prefixes",
       "LinkAllow:placed.prefixes",
       "LinkAllow:seed.done",
-      "LinkAllow:setting.prefixes",
-      "LinkPeer:*.ack",
-      "LinkPeer:*.cur",
-      "LinkPeer:*.heard",
-      "LinkPeer:*.hidden",
-      "LinkPeer:*.last_n",
-      "LinkPeer:*.ns",
-      "LinkPeer:*.out_n",
-      "LinkPeer:*.up",
-      "Vm:*.connected_at",
-      "Vm:*.heard",
-      "Vm:*.peer",
-      "Vm:*.was_hidden"
+      "LinkAllow:setting.prefixes"
     ],
     "claims": [
       "/ui/link"
     ],
-    "boot_facts": [
-      "lk_epoch",
-      "lk_hold",
-      "lk_lease",
-      "lk_lease_hidden",
-      "lk_max_frame",
-      "lk_max_links",
-      "lk_max_subs",
-      "lk_max_value",
-      "lk_window"
-    ],
-    "virtual": [
-      "LinkPeer"
-    ],
+    "boot_facts": [],
     "resident": [
       "LinkAllow"
+    ]
+  },
+  "llm": {
+    "imports": [
+      "fetch"
+    ],
+    "classes": [
+      "Fetch",
+      "LlmCall"
+    ],
+    "members": 21,
+    "writes": [
+      "Fetch:*.request"
+    ],
+    "claims": [],
+    "boot_facts": [
+      "cloud_models",
+      "seat_default"
     ]
   },
   "logview": {
@@ -1372,21 +1015,6 @@
       "Tool"
     ]
   },
-  "model_chat": {
-    "imports": [
-      "boot"
-    ],
-    "classes": [
-      "Boot",
-      "ModelChat"
-    ],
-    "members": 3,
-    "writes": [],
-    "claims": [],
-    "boot_facts": [
-      "link_max_value"
-    ]
-  },
   "movelog": {
     "imports": [
       "semtext",
@@ -1468,16 +1096,18 @@
   "proc": {
     "imports": [],
     "classes": [
+      "Channel",
       "Command"
     ],
-    "members": 10,
+    "members": 12,
     "writes": [],
     "claims": [],
     "boot_facts": [
       "command_timeout_s"
     ],
     "resident": [
-      "Command"
+      "Command",
+      "Channel"
     ]
   },
   "router": {
@@ -1557,9 +1187,6 @@
     "members": 13,
     "writes": [
       "*.[]",
-      "*.retire",
-      "HaAllow:*.entities",
-      "HaAllow:*.services",
       "Router:seat.refresh",
       "Setting:*.[]"
     ],

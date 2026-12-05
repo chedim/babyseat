@@ -1,0 +1,114 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- The browser's object model as entities and methods (run by fieldvm_jsmap.test.mjs in headless Chrome): any tag, any property, a method call as a write, a returned object as an entity, an event as a write. No table. -->
+<body>
+<div id="mount"></div>
+<pre id="result">pending</pre>
+<script type="module">
+import { start } from '/membrane/apps/barest.c1f/ui/fieldvm.js';
+const frame = () => new Promise(r => setTimeout(r, 60));
+const res = {}; const step = (s) => { res.step = s; document.getElementById('result').textContent = JSON.stringify(res); };
+const HTML = 'http://www.w3.org/1999/xhtml', SVG = 'http://www.w3.org/2000/svg', MML = 'http://www.w3.org/1998/Math/MathML';
+window.addEventListener('error', e => { document.title += ' ERR ' + e.message; });
+try {
+  step('start');
+  const host = await start(document.getElementById('mount'), { packs: { t: 'PACK t 1\nIMPORT dom 1\n' } });
+  res.errors = host.errors; host.schedule = (fn) => setTimeout(fn, 0);
+  const fw = host.f.write.bind(host.f); const calls = []; let sim = false;
+  host.f.write = (eid, prop, json, now) => { if (!sim) calls.push([eid, prop, json]); return fw(eid, prop, json, now); };
+  const VERBS = new Set(['call', 'get', 'set', 'listen']);
+  const pack = (eid, prop, v) => {
+    if (VERBS.has(prop)) { if (host.f.get(eid) === 'null') host.f.load(eid, eid.startsWith('Js:') ? 'Js' : 'DomNode', '{}'); host.write(eid, prop, v); return; }   // an outside write, as an event is one: the host runs the verb
+    sim = true; try { host.f.write(eid, prop, JSON.stringify(v), 1); } finally { sim = false; }
+    host.pending.push({ eid, prop, new: v }); host.flush(); };
+  const put = (eid, props) => { if (host.f.get(eid) === 'null') host.f.load(eid, eid.startsWith('Js:') ? 'Js' : 'DomNode', '{}');
+    for (const [k, v] of Object.entries(props)) pack(eid, k, v); };
+  const el = (k) => host.nodes.get(k);
+  const entity = (eid, prop) => { const e = JSON.parse(host.f.get(eid) || 'null'); return e ? e[prop] : undefined; };
+
+  // 1. any tag, in the namespace the tag and its parent give
+  put('DomNode:t:cv', { tag: 'canvas', width: 64, height: 32 });
+  put('DomNode:t:vid', { tag: 'video' });
+  put('DomNode:t:svg', { tag: 'svg', viewBox: '0 0 10 10' });
+  put('DomNode:t:poly', { tag: 'polygon', parent: 'DomNode:t:svg', points: '0,0 5,0 5,5' });
+  put('DomNode:t:fo', { tag: 'foreignObject', parent: 'DomNode:t:svg' });
+  put('DomNode:t:in-fo', { tag: 'div', parent: 'DomNode:t:fo' });
+  put('DomNode:t:math', { tag: 'math' });
+  put('DomNode:t:mi', { tag: 'mi', parent: 'DomNode:t:math', text: 'x' });
+  put('DomNode:t:upper', { tag: 'SECTION' });
+  await frame();
+  const ns = (k) => { const e = el(k); return e ? [e.localName, e.namespaceURI] : null; };
+  res.tags = { cv: ns('DomNode:t:cv'), vid: ns('DomNode:t:vid'), poly: ns('DomNode:t:poly'), fo: ns('DomNode:t:fo'), inFo: ns('DomNode:t:in-fo'), mi: ns('DomNode:t:mi'), upper: ns('DomNode:t:upper') };
+  res.cvSize = [el('DomNode:t:cv').width, el('DomNode:t:cv').height];
+  res.points = el('DomNode:t:poly').getAttribute('points');
+  const tag0 = host.nodes.size; await frame(); res.stable = host.nodes.size === tag0 && el('DomNode:t:upper') === host.nodes.get('DomNode:t:upper');
+
+  // 2. any property: set as a property where the element has one, else as an attribute; nothing is refused
+  put('DomNode:t:any', { tag: 'div', style: 'color: red', id: 'any1', title: 'T', className: 'a b', hidden: true, 'data-x': '1', 'aria-label': 'L', onclick: 'window.__clicked = 1', innerHTML: '<b>bold</b>', tabindex: '3' });
+  put('DomNode:t:img', { tag: 'img', src: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=', alt: 'a' });
+  put('DomNode:t:link', { tag: 'a', href: 'javascript:void(0)' });
+  await frame();
+  const a = el('DomNode:t:any');
+  res.any = { color: a.style.color, id: a.id, title: a.title, cls: a.className, hidden: a.hidden, data: a.getAttribute('data-x'), aria: a.getAttribute('aria-label'),
+    onclick: a.getAttribute('onclick'), bold: a.querySelector('b')?.textContent, tab: a.getAttribute('tabindex') };
+  res.img = el('DomNode:t:img').getAttribute('src') !== null; res.link = el('DomNode:t:link').getAttribute('href');
+  res.refused = host.get('DomNode:t:any').refused === undefined && a.getAttribute('data-refused') === null;
+  pack('DomNode:t:any', 'hidden', false); await frame(); res.shown = a.hidden === false;
+  pack('DomNode:t:any', 'title', null); await frame(); res.titleCleared = a.getAttribute('title') === null || a.title === '';
+
+  // 3. a method is a write: call = {id, method, args}; the receipt is call_result
+  const receipt = (eid, verb) => { const r = entity(eid, verb + '_result'); return r && typeof r === 'object' ? r : null; };
+  pack('DomNode:t:cv', 'call', { id: 'c1', method: 'getContext', args: ['2d'] }); await frame();
+  const ctxRef = receipt('DomNode:t:cv', 'call');
+  res.ctx = { ok: ctxRef?.ok, ref: ctxRef?.value && ctxRef.value.$ref, id: ctxRef?.id };
+  const ctx = ctxRef?.value?.$ref;
+  // the returned object IS an entity: more calls on it, a property read and written
+  pack(ctx, 'call', { id: 'c2', method: 'fillRect', args: [1, 2, 3, 4] }); await frame();
+  res.fill = receipt(ctx, 'call');
+  pack(ctx, 'set', { id: 's1', prop: 'fillStyle', value: 'red' }); await frame();
+  pack(ctx, 'get', { id: 'g1', path: 'fillStyle' }); await frame();
+  res.fillStyle = receipt(ctx, 'get')?.value;
+  pack(ctx, 'get', { id: 'g2', path: 'canvas.width' }); await frame();
+  res.canvasWidth = receipt(ctx, 'get')?.value;
+  pack(ctx, 'get', { id: 'g3', path: 'canvas' }); await frame();
+  res.canvasIsNode = receipt(ctx, 'get')?.value;                       // an element the page made is its DomNode, not a handle
+  // a call on a DomNode element; focus changes the document
+  put('DomNode:t:inp', { tag: 'input' }); await frame();
+  pack('DomNode:t:inp', 'call', { id: 'f1', method: 'focus', args: [] }); await frame();
+  res.focus = [receipt('DomNode:t:inp', 'call')?.ok, document.activeElement === el('DomNode:t:inp')];
+  // an error is a receipt, not a crash
+  pack('DomNode:t:inp', 'call', { id: 'e1', method: 'noSuchMethod', args: [] }); await frame();
+  res.err = receipt('DomNode:t:inp', 'call');
+  // the page's globals are entities too: Js:window, Js:document, Js:Math; a Promise is awaited
+  pack('Js:Math', 'call', { id: 'm1', method: 'max', args: [1, 5, 3] }); await frame();
+  res.max = receipt('Js:Math', 'call')?.value;
+  pack('Js:window', 'get', { id: 'w1', path: 'innerWidth' }); await frame();
+  res.innerWidth = typeof receipt('Js:window', 'get')?.value;
+  pack('Js:document', 'call', { id: 'd1', method: 'querySelectorAll', args: ['canvas'] }); await frame();
+  const list = receipt('Js:document', 'call')?.value; res.list = { isRef: !!(list && list.$ref) };
+  pack(list.$ref, 'get', { id: 'l1', path: 'length' }); await frame(); res.listLength = receipt(list.$ref, 'get')?.value;
+  pack('Js:Promise', 'call', { id: 'p1', method: 'resolve', args: [7] }); await frame(); res.promise = receipt('Js:Promise', 'call')?.value;
+  // plain data comes back by value, an entity goes in as an argument
+  pack('Js:JSON', 'call', { id: 'j1', method: 'parse', args: ['{"a":[1,2],"b":{"c":"d"}}'] }); await frame();
+  res.json = receipt('Js:JSON', 'call')?.value;
+  pack('Js:document', 'call', { id: 'ap', method: 'getElementById', args: ['any1'] }); await frame();
+  res.byId = receipt('Js:document', 'call')?.value;                   // an element the page made: its DomNode
+
+  // 4. an event is a write: listen = [types]; every one lands as `event`
+  put('DomNode:t:btn', { tag: 'button' }); await frame();
+  pack('DomNode:t:btn', 'listen', ['keyup', 'contextmenu', 'dblclick']); await frame();
+  el('DomNode:t:btn').dispatchEvent(new KeyboardEvent('keyup', { key: 'q', code: 'KeyQ', bubbles: true }));
+  el('DomNode:t:btn').dispatchEvent(new MouseEvent('dblclick', { bubbles: true, clientX: 3, clientY: 4 })); await frame();
+  const evs = calls.filter(c => c[0] === 'DomNode:t:btn' && c[1] === 'event').map(c => JSON.parse(c[2]));
+  res.events = evs.map(e => [e.type, e.key, e.clientX]);
+  pack('Js:window', 'listen', ['resize']); window.dispatchEvent(new Event('resize')); await frame();
+  res.winEvent = calls.some(c => c[0] === 'Js:window' && c[1] === 'event' && JSON.parse(c[2]).type === 'resize');
+  pack('DomNode:t:btn', 'listen', ['keyup']); await frame();           // listening twice is one listener
+  el('DomNode:t:btn').dispatchEvent(new KeyboardEvent('keyup', { key: 'z', bubbles: true })); await frame();
+  res.once = calls.filter(c => c[0] === 'DomNode:t:btn' && c[1] === 'event' && JSON.parse(c[2]).key === 'z').length;
+
+  // 5. the capabilities say there is no table
+  res.caps = host.f && typeof host.caps === 'function' ? host.caps() : null;
+  res.done = true; step('done');
+} catch (e) { res.error = String(e && e.stack || e); res.done = true; step('error'); }
+</script>

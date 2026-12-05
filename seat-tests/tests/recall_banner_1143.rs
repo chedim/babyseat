@@ -10,7 +10,7 @@ use std::path::PathBuf;
 fn repo() -> PathBuf { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap() }
 fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
 
-const MAKER: &str = "PACK recallmaker 1\nIMPORT semtext 1\nIMPORT chat 1\nBox.go on-setter make:\n  ALWAYS:\n    membrane::Chat:main:message[this.k] = ChatMessage(text: this.t, at: this.at)\n    membrane::Chat:main:message[this.k]:body = SemText(text: this.t)\n    membrane::Chat:main:message[this.k]:body.mention = True\n    membrane::Chat:main:message[this.k]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + this.k, queued_at: this.at)\n    FOR a IN ([1] if this.q == True else []):\n      membrane::Chat:main:message[this.k].queued = True\n";
+const MAKER: &str = "PACK recallmaker 1\nIMPORT semtext 1\nIMPORT chat 1\nBox.go on-setter make:\n  ALWAYS:\n    membrane::Chat:main:message[this.k] = ChatMessage(text: this.t, at: this.at)\n    membrane::Chat:main:message[this.k]:body = SemText(text: this.t)\n    membrane::Chat:main:message[this.k]:body.mention = True\n    FOR a IN ([1] if this.q == True else []):\n      membrane::Chat:main:message[this.k].queued = True\n";
 
 fn seat() -> Host { seat_with(&props(json!({"chat_claude_bin": "/usr/bin/true", "seat_default": "claude", "chat_auth": "login"}))) }
 fn seat_with(facts: &Map<String, J>) -> Host { seat_opts(facts, false) }
@@ -71,6 +71,7 @@ fn the_recall_part_is_born_with_the_seat_and_shows_nothing_until_there_is_an_ask
     assert!(h.snapshot().keys().all(|k| !k.starts_with("Vector:")), "nothing is embedded by the seat start");
 }
 
+/// the part is a thin consumer of the ONE recall on SemText (`<ask body>.recall`, packs/mentions.c1f): no lane of its own, its lines are the head of that list
 #[test]
 fn the_edge_lane_alone_shows_earlier_sentences_that_share_words_with_the_ask_under_the_recall_header() {
     let h = seat();
@@ -83,13 +84,8 @@ fn the_edge_lane_alone_shows_earlier_sentences_that_share_words_with_the_ask_und
     assert!(l[0].contains("Quokkas eat grass."), "{w}");
     assert!(l[0].contains("membrane::Chat:main:message:m1") && l[0].contains("2023-11-1"), "the origin: which message and when: {w}");
     assert!(!w.contains("I saw a quokka.") && !w.contains("Nothing like it here."), "never the ask itself, never a sentence that shares nothing: {w}");
-    // the recall is the part the turn shows after the main banner
-    h.get("membrane::Chat:main:message:m3", "banner_more");
-    let more = h.get("membrane::Chat:main:message:m3", "banner_more");
-    assert!(more.as_array().unwrap().iter().any(|x| x.as_str().unwrap_or("").starts_with("RECALL (")), "{more}");
 }
 
-/// the part is a thin consumer of the ONE recall on SemText (`<ask body>.recall`, packs/mentions.c1f): no lane of its own, its lines are the head of that list
 #[test]
 fn the_part_shows_the_head_of_the_ask_bodys_own_recall_and_has_no_lanes_of_its_own() {
     let h = seat();
@@ -117,24 +113,23 @@ fn a_lane_that_is_not_there_is_no_error_and_no_stall() {
     assert!(words(&h).contains("Quokkas eat grass.") && !words(&h).to_lowercase().contains("error"), "{}", words(&h));
 }
 
-#[test]
-fn a_receipt_that_belongs_to_an_older_ask_is_not_this_asks_vector() {
-    let h = seat();
-    ask(&h, "m1", "first", 1.0);
-    ask(&h, "m2", "second", 2.0);
-    // both are queued: the ask is the OLDEST, m1; a receipt for m2 is not its vector
-    receipt(&h, "m2", json!([1.0, 0.0]));
-    assert_eq!(ask_vec(&h, "m1"), J::Null, "the receipt names m2, the ask is m1");
-    receipt(&h, "m1", json!([0.0, 1.0]));
-    assert_eq!(ask_vec(&h, "m1"), json!([[0.0, 1.0]]));
-}
-
 /// a hand-made sentence vector, as the embedding pipeline names it: `Vector:of:<key>:s:<start>` with `of`, `start` and `v`
 fn born_vec(h: &Host, id: &str, start: u32, v: &[f64]) {
     let k = format!("membrane::Chat:main:message:{id}:body").replace("::", "/");
     let eid = format!("Vector:of:{k}:s:{start}");
     h.born(&eid, "Vector", props(json!({"of": format!("{M}{id}:body"), "start": start})), "person");
     h.write(&eid, "v", json!(v), "person"); h.pump();
+}
+
+#[test]
+fn a_receipt_belongs_to_the_message_it_names_and_to_no_other() {
+    let h = seat();
+    ask(&h, "m1", "first", 1.0);
+    ask(&h, "m2", "second", 2.0);
+    // a receipt names the message it embeds: the one for m2 is m2's vector and never m1's
+    receipt(&h, "m2", json!([1.0, 0.0]));
+    assert_eq!(ask_vec(&h, "m1"), J::Null, "the receipt names m2, not m1");
+    assert_eq!(ask_vec(&h, "m2"), json!([[1.0, 0.0]]), "it is m2's own");
 }
 
 #[test]
@@ -306,61 +301,6 @@ fn until(h: &Host, what: &str, f: impl Fn(&Host) -> bool) { for _ in 0..400 { h.
 /// the turn has started (it may already be over: `/usr/bin/true` answers at once, and one pump can both start the turn and take its receipt)
 fn started(h: &Host, id: &str) -> bool { h.get(&format!("{M}{id}:turn"), "started") != J::Null }
 
-#[test]
-fn a_turn_waits_for_the_embedding_of_its_own_message_and_then_carries_the_cosine_line() {
-    let (url, _rx) = fake_ollama_slow(1500, 1);
-    let h = turn_seat(Some(&url));
-    said(&h, "m1", "The marsupial slept all afternoon.", 1.0);
-    born_vec(&h, "m1", 0, &[0.5, 0.25]);
-    let t0 = std::time::Instant::now();
-    ask(&h, "m2", "What did the quokka do?", 2.0);
-    assert_eq!(state(&h, "m2"), "queued", "the turn does not start while the embedding call is in flight");
-    assert_eq!(h.get(R, "ready"), json!(false));
-    until(&h, "the turn starts", |h| started(h, "m2"));
-    assert!(t0.elapsed() >= std::time::Duration::from_millis(1400), "it started only after the answer: {:?}", t0.elapsed());
-    assert!(argv(&h, "m2").contains("The marsupial slept all afternoon."), "the cosine line is in the prompt the model gets: {}", argv(&h, "m2"));
-}
-
-#[test]
-fn an_embedder_that_is_down_or_no_backend_starts_the_turn_at_once_with_the_edges_alone() {
-    let h = turn_seat(None);
-    said(&h, "m1", "Quokkas eat grass.", 1.0);
-    ask(&h, "m2", "quokka", 2.0);
-    assert_eq!(state(&h, "m2"), "running", "no backend: no wait");
-    assert!(argv(&h, "m2").contains("Quokkas eat grass."));
-    let h = turn_seat(Some("http://127.0.0.1:1"));
-    said(&h, "m1", "Quokkas eat grass.", 1.0);
-    ask(&h, "m2", "quokka", 2.0);
-    until(&h, "the refused call lets the turn start", |h| started(h, "m2"));
-    assert!(argv(&h, "m2").contains("Quokkas eat grass."), "edges alone: {}", argv(&h, "m2"));
-}
-
-#[test]
-fn a_missing_recall_part_never_blocks_a_turn() {
-    let (url, _rx) = fake_ollama_slow(5000, 1);
-    let h = turn_seat(Some(&url));
-    h.write(R, "", J::Null, "person"); h.pump();
-    assert!(!h.snapshot().contains_key(R));
-    said(&h, "m1", "hello", 1.0);
-    ask(&h, "m2", "hello again", 2.0);
-    assert_eq!(state(&h, "m2"), "running", "no part, no wait");
-}
-
-#[test]
-fn two_messages_queued_quickly_each_wait_for_their_own_ask_in_order() {
-    let (url, rx) = fake_ollama_slow(600, 2);
-    let h = turn_seat(Some(&url));
-    post(&h, "m1", "first question", 1.0);
-    post(&h, "m2", "second question", 2.0);
-    assert!(state(&h, "m1") == "queued" && state(&h, "m2") == "queued");
-    until(&h, "m1 starts", |h| started(h, "m1"));
-    assert_eq!(state(&h, "m2"), "queued", "the second still waits for its own embedding");
-    until(&h, "m2 starts", |h| started(h, "m2"));
-    let mut got = vec![];
-    while let Ok(r) = rx.recv_timeout(std::time::Duration::from_millis(1500)) { got.push(r); }
-    for q in ["first question", "second question"] { assert_eq!(got.iter().filter(|r| r.contains(q)).count(), 1, "{q} is embedded once: {got:?}"); }
-}
-
 /// a chat ask's own call embeds the message's SENTENCES and writes their vectors (operator 2026-11-15): the queue settles the body and never embeds it again
 #[test]
 fn a_chat_asks_own_call_writes_the_sentence_vectors_of_its_message() {
@@ -394,47 +334,22 @@ fn a_chat_message_is_embedded_once() {
     assert_eq!(got.iter().filter(|r| r.contains("Quokkas eat grass.")).count(), 1, "{got:?}");
 }
 
-#[test]
-fn a_hung_embedder_holds_the_turn_for_at_most_ten_seconds_and_the_turn_then_carries_the_edges_alone() {
-    // an Ollama that accepts the call and never answers (the operator's bound: the ask's embedding call has its own 10 s timeout, not the driver's 60 s)
-    let (url, _rx) = fake_ollama_slow(120_000, 1);
-    let h = turn_seat(Some(&url));
-    said(&h, "m1", "Quokkas eat grass.", 1.0);
-    let t0 = std::time::Instant::now();
-    ask(&h, "m2", "quokka", 2.0);
-    assert_eq!(state(&h, "m2"), "queued", "the turn waits for the call");
-    until(&h, "the hung call times out and the turn starts", |h| started(h, "m2"));
-    let e = t0.elapsed();
-    assert!(e >= std::time::Duration::from_secs(9) && e < std::time::Duration::from_secs(16), "the bound is the ask's own 10 s timeout: {e:?}");
-    assert!(argv(&h, "m2").contains("Quokkas eat grass."), "edges alone: {}", argv(&h, "m2"));
-}
-
-/// a message that arrives while another turn RUNS is answered when that turn ends (#1143, seen on a live seat: three messages stayed `queued` for ever after a turn ended)
-#[test]
-fn a_message_posted_while_a_turn_runs_starts_when_that_turn_ends() {
-    for backend in [None, Some(fake_ollama_slow(100, 1))] {
-        let (h, _keep) = match backend { None => (turn_seat(None), None), Some((u, rx)) => (turn_seat(Some(&u)), Some(rx)) };
-        post(&h, "m1", "first question", 1.0);
-        until(&h, "m1 runs", |h| started(h, "m1"));
-        assert_eq!(state(&h, "m1"), "running");
-        post(&h, "m2", "asked during the first turn", 2.0);
-        post(&h, "m3", "and a third", 3.0);
-        until(&h, "m1 ends", |h| state(h, "m1") == "done" || state(h, "m1") == "error");
-        until(&h, "m2 starts after m1 ended", |h| started(h, "m2"));
-        until(&h, "m3 starts", |h| started(h, "m3"));
-        until(&h, "m3 ends", |h| state(h, "m3") == "done" || state(h, "m3") == "error");
-    }
-}
-
 /// a message posted by a pack of the model's own (a watcher) with NO body entity: the turn must still start, and the messages behind it with it
-const BARE: &str = "PACK barepost 1\nIMPORT chat 1\nBare.go on-setter make:\n  ALWAYS:\n    membrane::Chat:main:message[this.k] = ChatMessage(text: this.t, at: this.at)\n    membrane::Chat:main:message[this.k]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + this.k, queued_at: this.at)\n    membrane::Chat:main:message[this.k].queued = True\n";
+const BARE: &str = "PACK barepost 1\nIMPORT chat 1\nBare.go on-setter make:\n  ALWAYS:\n    membrane::Chat:main:message[this.k] = ChatMessage(text: this.t, at: this.at)\n    membrane::Chat:main:message[this.k].queued = True\n";
+// ---- THE RUNNING CONTEXT (operator 2026-11-28): a vector per scope that follows where the conversation is, half-life 30 minutes ----------------------
+fn landed(h: &Host, id: &str) { h.write(&format!("{M}{id}:body"), "embedded", json!(true), "person"); h.pump(); }
+fn vec_of(h: &Host, eid: &str) -> Vec<f64> { h.get(eid, "dir").as_array().unwrap_or_else(|| panic!("{eid} has no direction: {:?}", h.get(eid, "dir"))).iter().map(|x| x.as_f64().unwrap()).collect() }
+
 #[test]
-fn a_message_with_no_body_entity_does_not_hold_the_queue() {
-    let h = turn_seat(None);
-    h.load_pack("barepost", BARE).unwrap(); h.rebuild(); h.pump();
-    h.born("Bare:w1", "Bare", props(json!({"k": "w1", "t": "[watch] a notice", "at": 1.0})), "person"); h.pump();
-    h.write("Bare:w1", "go", json!(true), "person"); h.pump();
-    post(&h, "m2", "a person asks", 2.0);
-    until(&h, "the bare message starts", |h| started(h, "w1"));
-    until(&h, "the person's message starts", |h| started(h, "m2"));
+fn a_context_a_model_defines_follows_only_the_texts_under_its_prefix() {
+    let h = seat();
+    said(&h, "m1", "Quokkas eat grass.", 1_700_000_000.0);
+    said(&h, "m2", "The marsupial slept.", 1_700_000_000.0);
+    h.born("membrane::Context:two", "Context", props(json!({"prefix": format!("{M}m2"), "half_life_s": 3600})), "person"); h.pump();
+    born_vec(&h, "m1", 0, &[1.0, 0.0]); landed(&h, "m1");
+    born_vec(&h, "m2", 0, &[0.0, 1.0]); landed(&h, "m2");
+    let d = vec_of(&h, "membrane::Context:two");
+    assert!(d[0].abs() < 1e-3 && (d[1] - 1.0).abs() < 1e-3, "only m2's text is under its prefix: {d:?}");
+    assert_eq!(h.get("membrane::Context:two", "n"), json!(1));
 }
+

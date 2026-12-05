@@ -37,7 +37,8 @@ try {
   // 1. tags
   const tags = ['input', 'textarea', 'select', 'option', 'form', 'label', 'button', 'svg', 'g', 'circle', 'line', 'path', 'text', 'rect'];
   res.tags = {};
-  for (const t of tags) { put(`DomNode:t:tag-${t}`, { tag: t }); }
+  const SVGKIDS = new Set(['g', 'circle', 'line', 'path', 'text', 'rect']);   // under an svg element, as a parser has them
+  for (const t of tags) { put(`DomNode:t:tag-${t}`, SVGKIDS.has(t) ? { tag: t, parent: 'DomNode:t:tag-svg' } : { tag: t }); }
   await frame();
   for (const t of tags) { const e = el(`DomNode:t:tag-${t}`); res.tags[t] = e ? [e.tagName.toLowerCase(), e.namespaceURI] : null; }
   put('DomNode:t:tag-script', { tag: 'script' }); await frame();

@@ -1,5 +1,6 @@
 PACK proc 1
 RESIDENT Command
+RESIDENT Channel
 -- THE proc STDLIB PACK (#1044): commands as entities, run by a write. Native, no Python.
 --   Command:<name> {cmd: an argument list, or a string run by `sh -c`; cwd; env_from {VAR: ENV_VAR}}
 -- Run it with a write; the run never blocks the field, and its receipt lands when it ends:
@@ -9,6 +10,12 @@ RESIDENT Command
 -- `output` is the whole stdout and `errors` the whole stderr of the last run (the reply of entity_write carries only the first and last 8 KB of each).
 -- Secrets are named in env_from (read when the command starts), never stored. A time limit (`timeout_s`, below), no output cap.
 -- Entity scripts never run an effect; a peer's write runs one only where the peer's token granted it (`grants`, packs/link.c1f).
+-- Channel:<name> is a long-lived port to a program (state lives in the program); verbs are writes, each receipt lands as <verb>_result:
+--   Channel.open = {id, cmd?, cwd?}  -> starts the program once and keeps it running (cmd, cwd, env_from as for Command); {id, status, rc, pid}
+--   Channel.send = {id, text, until?, quiet_ms?, timeout_s?, raw?} -> writes text + newline; the receipt is what the program said since the last one {id, status, rc, head, stdout, stderr, stdout_bytes, stderr_bytes, matched, ms}
+--   Channel.read = {id, until?, quiet_ms?, timeout_s?}  -> the same collection without writing
+--   Channel.close = {id}  -> ends the input, then the program; the channel can be opened again
+-- Channels end when the seat restarts; at most `channel_max_open` (8) are open, unread output is capped at `channel_buffer_kb`.
 
 -- A command that outlives its `timeout_s` is killed (the whole process group: SIGTERM, then SIGKILL after 2 s) and its receipt says `status: timeout`, `rc: 124`,
 -- `killed: true`. `timeout_s` is the model's own estimate of the longest the command may run: in the run value (`run = {id, cmd, timeout_s: 600}`) or set on the entity
@@ -24,12 +31,15 @@ Command.ok getter:
   ELSE: this.run_rc == 0 if this.run_rc != None else None
 Command.rc getter:
   WHEN this.timed_out: Error(this.timeout_why)
+  ELSE WHEN this.status == 'running': None('pending: ' + str(this.eid) + ' run ' + str(${this.running}['id']) + ' is running: its result is not here yet')
   ELSE: this.run_rc
 Command.output getter:
   WHEN this.timed_out: Error(this.timeout_why)
+  ELSE WHEN this.status == 'running': None('pending: ' + str(this.eid) + ' run ' + str(${this.running}['id']) + ' is running: its result is not here yet')
   ELSE: ${this.run_result}['stdout'] if this.run_result else None
 Command.errors getter:
   WHEN this.timed_out: Error(this.timeout_why)
+  ELSE WHEN this.status == 'running': None('pending: ' + str(this.eid) + ' run ' + str(${this.running}['id']) + ' is running: its result is not here yet')
   ELSE: ${this.run_result}['stderr'] if this.run_result else None
 Command.partial_output getter: ${this.run_result}['stdout'] if this.timed_out else None
 Command.partial_errors getter: ${this.run_result}['stderr'] if this.timed_out else None
@@ -41,3 +51,18 @@ Command.status getter:
   ELSE WHEN this.running == None: ${this.run_result}['status']
   ELSE WHEN this.run_result == None or ${this.run_result}['finished'] < ${this.running}['started']: 'running'
   ELSE: ${this.run_result}['status']
+-- A THROWAWAY RESULT: once the mind has been GIVEN the receipt (it appeared in the window the mind sent to the model), the mind writes `delivered = True`; the receipt is then removed (the bytes do not stay in the graph), and enough state remains for the Command to run again.
+Command.delivered on-setter command-delivered:
+  WHEN this.delivered == True:
+    this.run_result = None
+    this.run_rc = None
+    this.running = None
+    this.delivered = None
+-- The same for a Channel's collected output (the last receipt of each verb): delivered, then removed.
+Channel.delivered on-setter channel-delivered:
+  WHEN this.delivered == True:
+    this.send_result = None
+    this.read_result = None
+    this.open_result = None
+    this.close_result = None
+    this.delivered = None

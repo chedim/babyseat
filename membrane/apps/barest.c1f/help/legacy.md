@@ -6,19 +6,6 @@ never changes, and nothing you do here writes to it. Read it with `SqlQuery` ent
 If `SqlSource:legacy` has no path yet, the seat was started without it: write `SqlSource:legacy.path = '<the file>'` (mode `ro` is the default) and the same queries work. A launch can also declare it with the fact
 `sql_sources='[{"name": "legacy", "path": "<the file>", "mode": "ro"}]'`; a path you write yourself is kept across restarts (the fact only seeds a source that is not there).
 
-## What is already in the field: the chat history
-
-The chat history (every session and every message) was imported into the field: the sessions are `Chat:session:<id>` entities and their messages are `Chat:session:<id>:message:<ms>-<n>` (the session id is in the key), and the page shows them like any session. The import is `Legacy:seat`
-(`Legacy:seat.import = {id, sessions: 'all', page: <n>}`; progress on the seat and a ledger entity `Legacy:session:<id>` per old session, with `state`, `rows` and a note of the rows that had no place). Read the ledger
-before you read the source: a session that says `done` is already whole in the field.
-
-## The history cutover: what was imported and what was not
-
-At the first start the seat finds the old store by itself (`Legacy:cutover`: `state` importing, done, absent or error, and the `path`) and imports the chat history in the background, newest first. Only PERSON chats go into the one chat:
-an old session has a kind, on its ledger `Legacy:session:<id>.session_kind`: `chat` (the old `agent` is `build` or `speaker`) is imported; `absorbed` (its title is "absorbed claude session": a coding-agent session the old seat took in)
-and `background` (any other agent: worker, watch, planner, worker-loops, field-call) are NOT imported: their ledger says `state: skipped`, they have no messages and no time rows in the chat. They are still in the old store:
-read them with SQL (`json_extract(body, '$.s.agent')` and `'$.s.title'` in `c_sessions`, their rows in `c_messages` under the key prefix `<session id>|`) and bring a piece into the field when it is useful.
-
 ## What the file holds
 
 Every table is `c_<name>(k TEXT PRIMARY KEY, body TEXT)`: `k` is the row's key, `body` is JSON text. Read inside the body with SQLite's `json_extract(body, '$.path')`.
@@ -93,5 +80,4 @@ yours: it follows the field's rules from then on, and the old row stays as it wa
 -- reads Note:ferry.from_legacy = "ns::Decision:ferry"
 ```
 
-A getter can do the same on a schedule of your own: it reads `SqlQuery:<name>.rows` and a setter on it writes the entities (Help:packs shows getters and setters). The messages of a session that is still `pending` in its ledger can be
-imported with `Legacy:seat.import = {id, sessions: ['<session id>'], page: <n>}`; the batch and the headers are described at the top of the `legacy_import` pack.
+A getter can do the same on a schedule of your own: it reads `SqlQuery:<name>.rows` and a setter on it writes the entities (Help:packs shows getters and setters).

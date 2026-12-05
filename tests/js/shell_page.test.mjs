@@ -1,10 +1,9 @@
-// The WHOLE barest page as c1f, END TO END (#1143): a REAL private cliffvm barest seat (the shipped packs + the barest app + the page's ui folder, own store, own port) with a FAKE claude
-// (chat_claude_bin: a script that waits for a `go.<prompt>` file, then answers "Final answer to: <prompt>"; a prompt with `boom` exits 1 with a message; no model, no login, no network),
-// a second seat WITHOUT a backend, and the page in headless Chrome over the DevTools protocol. What is asserted:
+// The WHOLE barest page as c1f, END TO END (#1143): a REAL private cliffvm barest seat (the shipped packs + the barest app + the page's ui folder, own store, own port) with a REACTOR STAND-IN
+// (a loop that answers a message by WRITING the reply message and the `delivered` mark, as graphlink-react does; it answers "Final answer to: <prompt>" once the test says `go`; no model, no network),
+// and the page in headless Chrome over the DevTools protocol. What is asserted:
 //   1. the page is the bootstrap + the shell: the nav (Chat, Field, Settings), the status line, the chat by default; Settings is the settings view; screenshots of each view;
-//   2. a message goes (ONE POST for three Enters), shows, and the answer REPLACES "Waiting for a turn…": the view returns to idle (status line too);
-//   3. a reload DURING a running turn: the page comes back with the pending turn and shows the answer when it finishes;
-//   4. a turn that errors shows its error as text; a seat WITHOUT a backend answers with its own error and the page shows that text;
+//   2. a message goes (ONE POST for three Enters), shows, and the reply message REPLACES "Waiting for a turn…": the view returns to idle (status line too);
+//   3. a reload while a message waits for its reply: the page comes back with the pending message and shows the reply when it comes;
 //   5. a read that hangs or fails (the stream dropped, the seat away) never wedges the view: after it the finished turn is shown (the cause of the "Waiting for a turn…" that never ended: a poll
 //      with no answer held `polling` for ever; every call now carries a timeout);
 //   6. ONE chat: no sessions column or New session, no /session list call, the chat has the full width;
@@ -24,37 +23,44 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 if (!existsSync(bin)) { console.log(`shell page: skipped, no cliffvm at ${bin} (build it, or set CLIFFVM)`); process.exit(0); }
 if (!existsSync(chrome)) { console.log(`shell page: skipped, no Chrome at ${chrome} (set CHROME)`); process.exit(0); }
 
-const FAKE = `#!/usr/bin/env python3
-import json, os, sys, time
-here = os.path.dirname(os.path.abspath(__file__))
-_stdin = __import__("json").loads(sys.stdin.readline())   # the one user message on stdin: [<banner> block, the user's text block]
-prompt = _stdin["message"]["content"][-1]["text"]
-tag = "".join(c if c.isalnum() else "_" for c in prompt)[:40]
-def out(o):
-    sys.stdout.write(json.dumps(o) + "\\n"); sys.stdout.flush()
-out({"type": "system", "subtype": "init", "session_id": "fake-1", "tools": []})
-if "boom" in prompt:
-    sys.stderr.write("fake cli failure: boom"); sys.exit(1)
-for _ in range(900):
-    if os.path.exists(os.path.join(here, "go." + tag)): break
-    time.sleep(0.1)
-out({"type": "result", "subtype": "success", "is_error": False, "result": "Final answer to: " + prompt, "num_turns": 1, "duration_ms": 10, "total_cost_usd": 0, "usage": {}, "session_id": "fake-1"})
-`;
+// The REACTOR STAND-IN (#1143): the chat is a passive messenger; the reactor (graphlink-react) answers by WRITING. This loop plays it: for each person's message not yet delivered whose reply `gate(text)` allows
+// (a string: the reply text), it writes the three lines of the contract through the MCP door: the reply message (text, sent_by 'reactor') and the `delivered` mark on the person's message.
+function reactor(seat, gate) {
+  const mcp = async (tool, args) => (await fetch(`${seat.url}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }) })).json();
+  const done = new Set(); let stopped = false;
+  (async () => {
+    while (!stopped) {
+      try {
+        const rows = await (await fetch(`${seat.url}/membrane/chat/messages?limit=200`, { signal: AbortSignal.timeout(10000) })).json();
+        for (const r of Array.isArray(rows) ? rows : rows.messages || []) {
+          if (r.sent_by || r.delivered === true || done.has(r.id)) continue;
+          const reply = gate(r.text); if (typeof reply !== 'string') continue;
+          done.add(r.id);
+          const E = (id) => `membrane::Chat:main:message:${id}`;
+          await mcp('entity_write', { spec: E(r.id + '-r1'), prop: 'text', value: reply });
+          await mcp('entity_write', { spec: E(r.id + '-r1'), prop: 'sent_by', value: 'reactor' });
+          await mcp('entity_write', { spec: E(r.id), prop: 'delivered', value: true });
+        }
+      } catch {}
+      await new Promise((r) => setTimeout(r, 150));
+    }
+  })();
+  return { stop: () => { stopped = true; } };
+}
 const tagOf = (p) => [...p].map((c) => (/[A-Za-z0-9]/.test(c) ? c : '_')).join('').slice(0, 40);
 
 const packs = readFileSync(path.join(repo, 'membrane/apps/barest.packs'), 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((n) => `membrane/packs/${n}.c1f`);
 let nseat = 0;
+const goes = new Set();
 // `apps`: more app folders after barest.c1f (the field view is the app folder membrane/apps/field.c1f: DISABLED in the default launch, operator 2026-11-14; a test of the field view loads it here)
-function startSeat({ claude = true, facts = [], apps = [] } = {}) {
+function startSeat({ facts = [], apps = [] } = {}) {
   const port = 22000 + Math.floor(Math.random() * 1000) + 7 * nseat++;
   const dir = mkdtempSync(path.join(tmpdir(), 'shell-page-'));
-  const fake = path.join(dir, 'fake-claude');
-  writeFileSync(fake, FAKE); chmodSync(fake, 0o755);
   const args = ['run', ...packs, 'membrane/apps/barest.c1f', ...apps, '--store', path.join(dir, 'field.sqlite3'), '--port', String(port), '--fact', 'minds={"loops":"claude","cortex":"claude","workers":"claude","seat_default":"claude"}', '--fact', 'seat_name=Rosie',
-    ...(claude ? ['--fact', `chat_claude_bin=${fake}`] : []), ...facts.flatMap((f) => ['--fact', f])];
+    ...facts.flatMap((f) => ['--fact', f])];
   const env = { ...process.env, ANTHROPIC_API_KEY: 'sk-ant-harness-default-0000' };
   const child = spawn(bin, args, { cwd: repo, stdio: 'ignore', env });
-  return { port, dir, child, url: `http://127.0.0.1:${port}`, go: (prompt) => writeFileSync(path.join(dir, 'go.' + tagOf(prompt)), '1'), stop: () => { child.kill(); rmSync(dir, { recursive: true, force: true }); } };
+  return { port, dir, child, url: `http://127.0.0.1:${port}`, go: (prompt) => goes.add(prompt), stop: () => { child.kill(); rmSync(dir, { recursive: true, force: true }); } };
 }
 async function up(seat) { for (let i = 0; i < 150; i++) { try { if ((await fetch(`${seat.url}/`)).ok) return; } catch {} await sleep(200); } throw new Error('the seat did not come up'); }
 
@@ -107,9 +113,13 @@ const K = (k) => `[data-key="${k}"]`;
 const Q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
 const textOf = (sel) => `((${Q(sel)} || {}).textContent || '')`;
 const click = (sel) => `${Q(sel)}.dispatchEvent(new MouseEvent('click', {bubbles: true}))`;
-const answers = `[...document.querySelectorAll('[data-key$=":ans"]')].map((e) => e.textContent)`;
+// a flat chat: a person's message is a row with no answer (its bubble is hidden); a reply is a row with the text in the answer bubble
+const answers = `[...document.querySelectorAll('[data-key$=":ans"]:not([hidden])')].map((e) => e.textContent)`;
+const sent = `[...document.querySelectorAll('[data-key$=":me"]')].filter((e) => e.textContent).length`;
 
-const seat = startSeat({ facts: ['chat_poll_timeout_s=2', 'chat_chat_unused=1', 'field_window=40'], apps: ['membrane/apps/field.c1f'] }), bare = startSeat({ claude: false });
+const seat = startSeat({ facts: ['chat_poll_timeout_s=2', 'chat_chat_unused=1', 'field_window=40'], apps: ['membrane/apps/field.c1f'] });
+const bare = startSeat();
+const re = reactor(seat, (text) => (goes.has(text) ? 'Final answer to: ' + text : null));
 const b = await browser();
 const call = async (s, tool, args) => (await (await fetch(`${s.url}/mcp`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: tool, arguments: args } }) })).json());
 const status = textOf(K('DomNode:shell:status'));
@@ -136,63 +146,56 @@ try {
   await sleep(300);
   assert.equal(b.posts.length, 1, 'ONE POST');
   assert.deepEqual(JSON.parse(b.posts[0]), { text: 'hello e2e' }, 'a send names no session');
-  await b.until(`/^(Waiting for a turn…|Working on it…)$/.test(${textOf('[data-key$=":ans"]')})`, 'pending');
-  await b.until(`/a turn is running/.test(${status})`, 'the status line says a turn is running');
+  await b.until(`${textOf('[data-key$=":who"]')} === 'queued'`, 'the message is marked as waiting for the reactor');
+  await b.until(`/^connected · waiting for an answer$/.test(${status})`, 'the status line says a message waits for its answer');
   seat.go('hello e2e');
-  await b.until(`${textOf('[data-key$=":ans"]')} === 'Final answer to: hello e2e'`, 'the answer replaces the waiting line');
+  await b.until(`${answers}.join('|') === 'Final answer to: hello e2e'`, 'the reply message is shown');
   await b.until(`/^connected · idle$/.test(${status})`, 'idle again');
-  assert.match(await b.ev(textOf('[data-key$=":who"]')), /^seat( · \d+ s)?$/);
+  assert.equal(await b.ev(`[...document.querySelectorAll('[data-key$=":who"]')].some((e) => e.textContent === 'queued')`), false, 'nothing waits any more');
   await b.shot('chat-answered');
 
   // 3. a reload DURING a running turn
   await b.type('slow one'); await b.enter();
-  await b.until(`${answers}.length === 2`, 'the second turn is shown');
+  await b.until(`${sent} === 2`, 'the second message is shown');
   await b.open(`${seat.url}/`);
-  await b.until(`${answers}.length === 2 && /^(Waiting for a turn…|Working on it…)$/.test(${answers}[1])`, 'after the reload the running turn is shown as pending');
+  await b.until(`${sent} === 2 && ${answers}.length === 1`, 'after the reload both messages are there, the second without a reply');
   seat.go('slow one');
   await b.until(`${answers}[1] === 'Final answer to: slow one'`, 'the answer after the reload');
   await b.until(`/^connected · idle$/.test(${status})`, 'idle after the reload');
-
-  // 4. a turn that errors: the error as text, and the view is idle
-  await b.type('boom now'); await b.enter();
-  await b.until(`${answers}.length === 3 && !/^(Waiting for a turn…|Working on it…)$/.test(${answers}[2]) && ${answers}[2].length > 0`, 'the errored turn leaves the waiting state');
-  assert.match(await b.ev(`${answers}[2]`), /boom/, 'the error text names the failure');
-  assert.equal(await b.ev(`[...document.querySelectorAll('[data-key$=":ans"]')].pop().className`), 'bubble note');   // (no :last-of-type: a row also has the small `:by` and `:cut` marks, divs after the answer)
-  await b.until(`/^connected · idle$/.test(${status})`, 'idle after an error');
 
   // 5. the stream dropping / a read that never answers cannot wedge the view
   //    (a) reads fail while the turn finishes; when they come back the answer is shown
   b.hook = (key) => (key.startsWith('GET /membrane/chat/messages') ? 'fail' : undefined);
   await b.type('while the seat was away'); await b.enter();
-  await b.until(`${answers}.length === 4`, 'the fourth turn is shown');
+  await b.until(`${sent} === 3`, 'the third message is shown');
   seat.go('while the seat was away');
   await b.until(`/did not answer the last read of the turns/.test(${textOf(K('DomNode:chat:pollnote'))})`, 'a failed read is said in text');
   b.hook = null;
-  await b.until(`${answers}[3] === 'Final answer to: while the seat was away'`, 'the finished turn is shown once the reads come back');
+  await b.until(`${answers}[2] === 'Final answer to: while the seat was away'`, 'the finished turn is shown once the reads come back');
   await b.until(`${Q(K('DomNode:chat:pollnote'))}.hidden`, 'the failure line goes');
   //    (b) a read that HANGS (never answered): the host's timeout aborts it, the poll is armed again, the answer is shown
   b.hook = (key) => (key.startsWith('GET /membrane/chat/messages') ? 'hold' : undefined);
   await b.type('hung read'); await b.enter();
-  await b.until(`${answers}.length === 5`, 'the fifth turn is shown');
+  await b.until(`${sent} === 4`, 'the fourth message is shown');
   seat.go('hung read');
   await sleep(500);
   b.hook = null; await b.release();                                  // the held reads go out as they are; the next poll is a fresh one
-  await b.until(`${answers}[4] === 'Final answer to: hung read'`, 'the turn the seat finished is shown after a hung read', 25000);
+  await b.until(`${answers}[3] === 'Final answer to: hung read'`, 'the turn the seat finished is shown after a hung read', 25000);
   await b.until(`/^connected · idle$/.test(${status})`, 'idle');
   b.hook = (key) => (key.startsWith('GET /membrane/chat/messages') ? 'hold' : undefined);
   await sleep(2500);                                                 // polls are held now: each is aborted by its 2 s timeout, and the line says so
   await b.until(`/timeout after 2 s/.test(${textOf(K('DomNode:chat:pollnote'))})`, 'a hung read is aborted by its timeout and said in text', 15000);
   b.hook = null; await b.release();
 
-  // 6. ONE chat: no sessions column, no New session; the history is every turn of the seat, the thread keeps its 5 turns
+  // 6. ONE chat: no sessions column, no New session; the history is every turn of the seat, the thread keeps its 4 messages
   assert.equal(await b.ev(`!!document.querySelector('.sessions') || !!${Q(K('DomNode:shell:newsession'))}`), false, 'no sessions UI');
-  assert.equal(await b.ev(`document.querySelectorAll('[data-key$=":me"]').length`), 5);
+  assert.equal(await b.ev(sent), 4);
   assert.ok(!b.calls.some((c) => c.startsWith('GET /session') && !c.startsWith('GET /session/status')), `the page lists no sessions (${[...new Set(b.calls)].join(', ')})`);
   assert.equal(await b.ev(`${Q('.chatview')}.parentElement.getBoundingClientRect().width > 900`), true, 'the chat has the full width');
 
   // 7. the field: lazy, the detail panel over the chat, closed by click-out / Esc / Close; the chat is covered, not unmounted
   for (const e of ['Zed:a', 'Zed:a:x', 'Zed:b']) await call(seat, 'entity_write', { spec: e, prop: 'note', value: 'x'.repeat(450) });
-  await b.until(`document.querySelectorAll('[data-key$=":me"]').length === 5`, 'back in the main chat');
+  await b.until(`${sent} === 4`, 'back in the main chat');
   await b.type('a draft that must survive');
   assert.equal(await b.ev(`!!${Q(K('DomNode:f:root'))}`), false, 'the field view is not drawn until it is shown');
   await b.ev(click(K('DomNode:shell:nav:field')));
@@ -272,19 +275,13 @@ try {
   await b.shot('chat-mobile');
   assert.equal(await b.ev(`document.documentElement.scrollWidth <= window.innerWidth`), true, 'no horizontal scroll at phone width');
 
-  // 4b. a seat WITHOUT a backend: its own error is shown as text
+  // the default launch has NO field view (operator 2026-11-14): the nav is Chat, Goals, Log and Settings, no Field button, no slot of it, no request of its feed
   await b.size(1100, 680);
   await b.open(`${bare.url}/`);
-  await b.until(Q(K('DomNode:chat:input')), 'the bare seat chat');
-  //   the default launch has NO field view (operator 2026-11-14): the nav is Chat, Goals, Log and Settings, no Field button, no slot of it, no request of its feed, no script error
+  await b.until(Q(K('DomNode:chat:input')), 'the default seat chat');
   assert.deepEqual(await b.ev(`[...document.querySelectorAll('.nav button')].map((e) => e.textContent)`), ['Chat', 'Goals', 'Log', 'Settings'], 'no Field tab');
   assert.equal(await b.ev(`!!${Q(K('DomNode:shell:nav:field'))} || !!${Q(K('DomNode:shell:slot:field'))} || !!${Q(K('DomNode:f:root'))}`), false, 'no Field node, no empty slot');
   assert.equal(await b.ev(`performance.getEntriesByType('resource').filter((r) => /fieldvm\\/(active|events|edges|entity)/.test(r.name)).length`), 0, 'no request of the field feed');
-  await b.type('anyone there'); await b.enter();
-  await b.until(`${answers}.length === 1 && ${answers}[0].length > 10 && !/^(Waiting for a turn…|Working on it…)$/.test(${answers}[0])`, 'the error of a seat with no backend is shown');
-  console.log('  the backend-less seat said:', JSON.stringify(await b.ev(`${answers}[0]`)).slice(0, 160));
-  await b.until(`/^connected · idle$/.test(${status})`, 'idle');
-  await b.shot('chat-error');
   assert.deepEqual(b.errors, [], 'no script error in the page');
   console.log('shell page: ok');
-} finally { await b.close(); seat.stop(); bare.stop(); }
+} finally { re.stop(); await b.close(); seat.stop(); bare.stop(); }

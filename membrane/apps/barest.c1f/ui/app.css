@@ -72,6 +72,13 @@ html, body { height: 100%; }
 /* the chat view */
 .log { flex: 1; min-height: 0; margin: 0; padding: 12px; list-style: none; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
 .msg { display: flex; flex-direction: column; gap: 4px; }
+/* an agent's message: one folded line (title and state), its call tree and report inside, closed until the person opens it */
+.agentfold { border-left: 2px solid var(--edge); padding-left: 8px; }
+.dock { display: flex; flex-direction: column; gap: 2px; padding: 4px 12px; border-top: 1px solid var(--edge); font: 12px var(--mono); color: var(--mute); }
+.dock:not(:has(.dockrow:not([hidden]))) { display: none; }
+.dockrow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.agentfold > summary { cursor: pointer; font: 12px var(--mono); color: var(--mute); }
+.agentfold > :not(summary) { margin-top: 4px; }
 .bubble { padding: 8px 10px; border-radius: 10px; white-space: pre-wrap; word-break: break-word; max-width: 92%; }
 .bubble.me { background: var(--me); align-self: flex-end; }
 .bubble.seat { background: var(--seat); align-self: flex-start; }
@@ -87,6 +94,10 @@ html, body { height: 100%; }
 .tools-run ul { margin: 2px 0 0; padding: 0; list-style: none; }
 .tools-run summary { cursor: pointer; }
 .tname { color: var(--ink); }
+/* a finished tool of a running turn folds to one line as it finishes: its result and state lines are hidden, its input is one clipped line (the turn's own fold shows everything when it ends) */
+.tools-run li.tdone { display: flex; gap: 6px; white-space: nowrap; overflow: hidden; }
+.tools-run li.tdone .tin { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.tools-run li.tdone .tline, .tools-run li.tdone .tres { display: none; }
 .tin { white-space: pre-wrap; word-break: break-all; }
 .tres { margin: 0 0 2px 12px; white-space: pre-wrap; word-break: break-all; color: var(--mute); }
 .think { white-space: pre-wrap; }
@@ -266,3 +277,13 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .gv-task.stuck, .gv-task.failed { color: var(--bad); }
 .gv-card { font-weight: 650; padding: 8px 12px; border-radius: 8px; background: var(--note); color: var(--note-ink); }
 .gv-receipt { margin: 0 0 2px 16px; font: 11px/1.4 var(--mono); color: var(--mute); white-space: pre-wrap; word-break: break-word; }
+.tools-run li.d1 { margin-left: 14px; border-left: 1px solid var(--mute); padding-left: 6px; }
+.tools-run li.d2 { margin-left: 28px; border-left: 1px solid var(--mute); padding-left: 6px; }
+.tools-run li.d3 { margin-left: 42px; border-left: 1px solid var(--mute); padding-left: 6px; }
+.tools-run pre.tcode { margin: 2px 0 4px; padding: 4px 6px; white-space: pre-wrap; word-break: break-word; max-height: 14em; overflow: auto; background: rgba(127,127,127,.12); border-radius: 4px; }
+
+/* a running script's state lines: running white (the ink), done gray, error red */
+.tools-run .tline { white-space: pre-wrap; }
+.tools-run .tline.running { color: var(--ink); }
+.tools-run .tline.done { color: var(--mute); }
+.tools-run .tline.error { color: #d94141; }

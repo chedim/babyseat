@@ -7,14 +7,14 @@ RESIDENT Peers
 -- THE GRAPH LINK, SLICE 1: WHAT THE PAGE TELLS THE SEAT (#1143, docs/graph-link.md sections 2 and 8, "Slice 1: built"). The page is a second field engine; it cannot be asked, so it tells.
 -- Its own pack (apps/barest.c1f/link_view.c1f, run in the browser) writes through the ordinary door (`POST /mcp`, `entity_write`; whoever reaches the page may write, there are no per-person rights):
 --   Vm:<ns>.caps              what this page can do, ONE write at start: protocol, encodings, frames, the DOM allow-list, the packs it runs (`provides`, each with its `requires`), the classes it can evaluate, limits, device class
---   <ns>::Page:main.report    what it loaded and how it is: packs (name: size), load_errors, view, hidden, width class, build, host version; written again whenever one of those changes (never on a timer)
+--   Page:<ns>.report          what it loaded and how it is: packs (name: size), load_errors, view, hidden, width class, build, host version; written again whenever one of those changes (never on a timer)
 -- `<ns>` is `p` + 8 hex digits, made by the SEAT for each load of the page (door_fieldvm.c1f, `Request.fv_page`) and given to the page in the snapshot as `Link:page.ns`: a page cannot name itself.
 -- The class `Vm` is the page's ROOT (one stored row per page; kind: the page). `Page` is VIRTUAL (a report is not memory: a restart forgets it) and is HELD by its `Vm` through `Vm.page`, a reference, so it is
 -- not collected. A restart retires every `Vm` (the tabs of the last run do not report again until they are loaded again).
 -- THE SEAT STAMPS THE TIME (the page has no wall clock it is held to): `Vm.seen` is `clock` at the last write of `caps` or `report`; `Vm.connected_at` at the first. `Vm.state` is below: slice 2 replaced the slice-1 guess
 -- (`stale` after `link_stale_s` = 120 s, no heartbeat) with the LEASE of a page that talks (its link frames are its heartbeat).
 
-Page.ns getter: before(this.eid, '::')
+Page.ns getter: replace(this.eid, 'Page:', '')
 -- THE LINK'S NUMBERS (docs/graph-link.md "Slice 2: built"; each one is the operator's pick of that list, a fact may override it): the seat reads them from `Boot`, so a pack and a test read one place.
 Boot.lk_hold getter: num(this.link_hold_s) if this.link_hold_s != None else 25
 Boot.lk_lease getter: num(this.link_lease_s) if this.link_lease_s != None else 60
@@ -29,17 +29,19 @@ Boot.started on-setter link-epoch:
   ALWAYS:
     this.lk_since = clock
 Boot.lk_epoch getter: str(this.lk_since) if this.lk_since != None else None
--- A PAGE THAT TALKS IS CONNECTED (slice 2; this replaces the slice-1 guess of 120 s of silence): every frame of the link (packs/link_route.c1f) is a word from the page, kept on the page's `LinkPeer` (RAM: a frame is not history),
+-- A PAGE THAT TALKS IS CONNECTED (slice 2; this replaces the slice-1 guess of 120 s of silence): every frame of the link (packs/link_route.c1f) is a word from the page, kept by the native driver (cliffvm `src/pagelink.rs`, in RAM: a frame is not history; it writes `Vm.heard`, `talk`, `page_hidden`),
 -- and `last` is the later of that and the stamps of `caps` / `report`. The page is `stale` when it has been silent past its LEASE (`link_lease_s` 60 s for a visible page; `link_lease_hidden_s` 600 s for one that told the
 -- seat it is hidden). `stale` means "nothing has been heard", not "gone".
-Vm.peer_heard getter: ${this.peer}['heard']
-Vm.last getter: max([x for x in [this.seen, this.peer_heard, this.heard] if x != None]) if len([x for x in [this.seen, this.peer_heard, this.heard] if x != None]) > 0 else None
-Vm.hidden getter: ${this.peer}['hidden'] if ${this.peer}['hidden'] != None else this.was_hidden
+Vm.last getter: max([x for x in [this.seen, this.heard] if x != None]) if len([x for x in [this.seen, this.heard] if x != None]) > 0 else None
+Vm.hidden getter: this.page_hidden if this.talk == 'up' else this.was_hidden
 Vm.lease_s getter: ([b.lk_lease_hidden for b in instances('Boot')] or [600])[0] if this.hidden == True else ([b.lk_lease for b in instances('Boot')] or [60])[0]
 Vm.silent getter: clock - this.last if this.last != None else None
 Vm.state getter:
   WHEN this.link == 'up': 'connected'
   ELSE WHEN this.link == 'gone': 'gone'
+  -- a page whose link talks (the native driver, cliffvm src/pagelink.rs, writes `talk`: `up` while its frames come, `stale` when it was silent past its lease)
+  ELSE WHEN this.talk == 'up': 'connected'
+  ELSE WHEN this.talk == 'stale': 'stale'
   ELSE WHEN this.last == None: None
   ELSE WHEN this.silent >= this.lease_s: 'stale'
   ELSE: 'connected'

@@ -129,7 +129,7 @@ def test_no_secret_is_in_the_packaging_files():
 
 
 def test_publish_can_make_the_github_release_a_pre_release_so_the_stable_channel_does_not_move():
-    # a pre-release is not the "latest" release: HACS and /releases/latest keep naming the stable one (a pre-release is an option of the publish line)
+    # a pre-release is not the "latest" release: /releases/latest keeps naming the stable one (a pre-release is an option of the publish line)
     t = wf("publish.yml")
     assert re.search(r"(?ms)^      prerelease:\n        description: .*?\n        type: boolean\n        default: false", t)
     assert "inputs.prerelease" in t and "--prerelease" in t

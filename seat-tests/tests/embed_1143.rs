@@ -190,34 +190,6 @@ fn a_sentence_said_twice_in_a_pass_makes_no_second_request() {
     assert_eq!(h.get(&body("m2"), "embedded"), json!(true));
 }
 
-#[test]
-fn nothing_is_sent_while_a_turn_runs_a_request_in_flight_finishes_and_the_queue_resumes_after() {
-    let h = seat();
-    box_(&h);
-    h.write("Box:a", "turn", json!("t1"), "person");
-    h.pump();
-    h.write("membrane::Chat:main:message:t1:turn", "state", json!("running"), "person");
-    h.pump();
-    say(&h, "m1", "Asked while a turn runs.", true);
-    assert_eq!(request(&h), J::Null, "paused: no request while a turn runs");
-    assert_eq!(state(&h), json!("paused"));
-    h.write("membrane::Chat:main:message:t1:turn", "state", json!("done"), "person");
-    h.pump();
-    assert_eq!(inputs(&h), ["Asked while a turn runs."], "the turn is over: the queue went on by itself");
-    // a turn starts while the request is out: the request finishes, the next waits
-    h.write("membrane::Chat:main:message:t1:turn", "state", json!("running"), "person");
-    h.pump();
-    say(&h, "m2", "Second one.", true);
-    let first = seq(&h);
-    answer(&h);
-    assert_ne!(h.get(&vec_eid("m1", 0), "v"), J::Null, "the request in flight was finished");
-    assert_eq!(seq(&h), first, "the next request waits for the turn");
-    assert_eq!(request(&h), J::Null);
-    h.write("membrane::Chat:main:message:t1:turn", "state", json!("done"), "person");
-    h.pump();
-    assert_eq!(inputs(&h), ["Second one."]);
-}
-
 fn assert_stuck(h: &Host, needle: &str) -> String {
     assert_eq!(state(h), json!("stuck"));
     let why = h.get(Q, "reason").as_str().unwrap().to_string();
@@ -239,15 +211,11 @@ fn a_model_server_that_is_not_running_is_a_visible_state_and_a_retry_waits_for_t
     h.pump();
     assert_eq!(seq(&h), n, "no hot loop: nothing is sent again by itself");
     assert_eq!(request(&h), J::Null);
-    // the next chat event (a turn that starts and ends) is the next quiet moment: the queue tries again
-    h.write("Box:a", "turn", json!("t1"), "person");
+    // the next chat event (the chat's doorbell: a message posted, or the reactor's mark or message) is the next quiet moment: the queue tries again
+    h.born("Doorbell:chat", "Doorbell", props(json!({"at": 1796000000.5})), "person");
     h.pump();
-    h.write("membrane::Chat:main:message:t1:turn", "state", json!("running"), "person");
-    h.pump();
-    assert_eq!(seq(&h), n, "not while the turn runs");
-    h.write("membrane::Chat:main:message:t1:turn", "state", json!("done"), "person");
-    h.pump();
-    assert_ne!(request(&h)["id"], first, "tried again when idle");
+    let again = request(&h)["id"].clone();
+    assert!(again != J::Null && again != first, "a new request went out at the chat event: {again}");
     assert_eq!(seq(&h), json!(n.as_i64().unwrap() + 1));
     answer(&h);
     assert_eq!(state(&h), json!("idle"));
@@ -413,45 +381,3 @@ fn the_backlog_of_the_store_is_embedded_oldest_first_once_the_seat_starts() {
 
 const STURN: &str = "membrane::Chat:session:s1:message:t9:turn";
 
-#[test]
-fn a_turn_of_a_session_pauses_too_and_a_turn_that_ends_in_error_lets_the_queue_go_on() {
-    let h = seat();
-    box_(&h);
-    h.write("Box:a", "sturn", json!("t9"), "person");
-    h.pump();
-    h.write(STURN, "state", json!("running"), "person");
-    h.pump();
-    say(&h, "m1", "Asked while a session turn runs.", true);
-    assert_eq!(request(&h), J::Null);
-    assert_eq!(state(&h), json!("paused"));
-    h.write(STURN, "state", json!("error"), "person");
-    h.pump();
-    assert_eq!(inputs(&h), ["Asked while a session turn runs."], "an error ends the turn as done does");
-}
-
-#[test]
-fn a_turn_the_last_run_left_running_does_not_pause_the_next_run_forever() {
-    let dir = tmp("stale");
-    let file = dir.join("seat.sqlite");
-    {
-        let h = open(Some(file.to_str().unwrap()), false);
-        load(&h, "");
-        start(&h, &[]);
-        box_(&h);
-        h.write("Box:a", "turn", json!("t1"), "person");
-        h.pump();
-        h.write("membrane::Chat:main:message:t1:turn", "state", json!("running"), "person");
-        h.pump();
-        assert_eq!(h.get(Q, "busy"), json!(true));
-    }
-    std::thread::sleep(Duration::from_millis(20));
-    let h = open(Some(file.to_str().unwrap()), false);
-    load(&h, "");
-    h.load_stored_entities();
-    start(&h, &[]);
-    box_(&h);
-    say(&h, "m1", "Asked after a restart.", true);
-    assert_eq!(h.get(Q, "busy"), json!(false), "the dead run's pointer is not counted");
-    assert_eq!(inputs(&h), ["Asked after a restart."]);
-    let _ = std::fs::remove_dir_all(dir);
-}
