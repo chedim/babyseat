@@ -214,6 +214,20 @@ fn a_message_the_reactor_writes_joins_the_flat_chat_and_babyseat_marks_it_delive
 }
 
 #[test]
+fn a_reactor_message_rings_the_doorbell_so_the_page_reads_it() {
+    // a page subscribed to `Doorbell:chat.at` reads the history only when it changes; a reactor message is born `delivered`, which does NOT fire the delivered setter, so the adopt setter must ring it
+    let (run, _n, mut peer) = seat_with_grants("ms-bell", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    let id = send(&run, "hello");
+    let before = read(&run, "Doorbell:chat", "at");
+    let r1 = format!("{id}-r1");
+    reactor_says(&mut peer, &r1, "the reactor speaks");
+    wait_for(&run, &eid(&r1, ""), "delivered", "True", 30);
+    let after = read(&run, "Doorbell:chat", "at");
+    assert_ne!(before, after, "the reactor's message rings the doorbell ({before} -> {after})");
+}
+
+#[test]
 fn the_history_is_the_flat_list_the_page_reads_a_person_row_then_a_seat_row() {
     let (run, _n, mut peer) = seat_with_grants("ms-hist", Some(json!(["*"])), &brain_facts("kitchen"));
     link_up(&run);
