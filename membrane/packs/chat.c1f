@@ -20,7 +20,7 @@ ChatMessage.queued on-setter chat-bell-posted:
   WHEN this.queued == True:
     ('Doorbell:chat').at = clock
 
--- it rings for what the other side does too: the reactor's mark on a message, and a message the reactor wrote (born `delivered`), so a page that waits for the doorbell reads the new state
+-- it rings for what the other side does too: the reactor's mark on a message, and a message the reactor wrote (the adopt setter rings it: a birth with delivered=True does not fire the delivered setter), so a page that waits for the doorbell reads the new state
 ChatMessage.delivered on-setter chat-bell-delivered:
   WHEN this.delivered == True:
     ('Doorbell:chat').at = clock
@@ -51,6 +51,7 @@ Chat.adopt on-setter chat-adopt:
       (p).next = this.eid
     membrane::Chat:main.last = this.eid
     membrane::Chat:main:message[id] = ChatMessage(text: this.text, sent_by: 'reactor', at: clock, delivered: True, adopted: True)
+    ('Doorbell:chat').at = clock   -- a birth with delivered=True does NOT fire the delivered setter, so the reactor's own message rings the doorbell here (the page reads the new state)
     membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
     ('Doorbell:chat').at = clock
 -- WHAT THE PAGE AND THE ROUTES SEE OF A MESSAGE (the chat is flat): a person's message is the person's row, pending (`queued`) until it is delivered; any other message (the reactor's, the seat's, an agent's, a goal's) is a row of the seat whose words are its `text`.
