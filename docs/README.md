@@ -46,6 +46,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [measurements-2026-11-14.md](measurements-2026-11-14.md) | the seat measured against the 0.7 records |
 | [bench-system-pilot.md](bench-system-pilot.md) | an end-to-end pilot with the model in the loop on an empty seat |
 | [token-growth.md](token-growth.md) | why input tokens per turn grow on a real store |
+| [field-as-derivation.md](field-as-derivation.md) | the redefinition: the field stops being a store and becomes a live projection of packs and real objects — the closure rule (park + auto-run to add, refuse + report to remove), sources, the hot primitives, the storage; design, nothing built (branch `field-derivation`) |
 | [append-write.md](append-write.md) | an append write for c1f: design, not built |
 | [lexicon-design.md](lexicon-design.md) | a lexicon in the graph: design, nothing built |
 | [logo/README.md](logo/README.md) | the logo files |
