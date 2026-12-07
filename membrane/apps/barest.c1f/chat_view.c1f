@@ -302,7 +302,7 @@ View.react_turns on-setter chat-react-draw:
       ('DomNode:chat:react:t:' + i + ':in').parent = 'DomNode:chat:react:t:' + i
       ('DomNode:chat:react:t:' + i + ':in').tag = 'pre'
       ('DomNode:chat:react:t:' + i + ':in').class = 'tin'
-      ('DomNode:chat:react:t:' + i + ':in').text = str(${t}['in'] or '')
+      ('DomNode:chat:react:t:' + i + ':in').text = replace(str(${t}['in'] or ''), '-- ', '')
       ('DomNode:chat:react:t:' + i + ':ho').parent = 'DomNode:chat:react:t:' + i
       ('DomNode:chat:react:t:' + i + ':ho').tag = 'div'
       ('DomNode:chat:react:t:' + i + ':ho').class = 'tio'

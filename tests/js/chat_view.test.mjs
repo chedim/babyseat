@@ -535,12 +535,13 @@ scenario('the reactor loop is a collapsed accordion just above the composer, its
   assert.equal(w.n('react').tag, 'details'); assert.equal(w.n('react').class, 'reactloop'); assert.equal(w.n('react').parent, 'DomNode:chat:root');
   assert.equal(w.n('react:sum').tag, 'summary'); assert.equal(w.n('react:sum').text, 'Reactor loop');
   assert.equal(w.n('react:body').class, 'reactturns'); assert.equal(w.n('react:body').parent, 'DomNode:chat:react');
-  w.f.feed_val('membrane::ChatView:main', 'turns', JSON.stringify([{ at: 200.0, woke: 'the heartbeat', in: 'WINDOW-A', reply: 'boop!' }, { at: 100.0, woke: "a person's message", in: 'WINDOW-B', reply: 'hello' }]), 1, w.t); w.flush();
+  w.f.feed_val('membrane::ChatView:main', 'turns', JSON.stringify([{ at: 200.0, woke: 'the heartbeat', in: '-- NOW 20:00\n--   by router\n--     x = 1\nWINDOW-A', reply: 'boop!' }, { at: 100.0, woke: "a person's message", in: 'WINDOW-B', reply: 'hello' }]), 1, w.t); w.flush();
   const turns = [...new Set(w.log.filter((e) => e.prop === 'parent').map((e) => e.eid))].filter((k) => (w.get(k) || {}).parent === 'DomNode:chat:react:body');
   assert.equal(turns.length, 2, 'both turns are drawn');
   assert.ok(turns.every((k) => w.get(k).tag === 'details'), 'each turn is its own fold');
   const all = w.text('DomNode:chat:react:body');
   assert.ok(all.includes('boop!') && all.includes('hello'), 'the reply (what came out) is shown');
   assert.ok(all.includes('WINDOW-A') && all.includes('WINDOW-B'), 'the window (what went in) is shown');
+  assert.ok(!all.includes('-- '), 'the window\'s `-- ` comment prefixes are stripped for display');
 });
 console.log(`chat_view: ok (${n} scenarios)`);
