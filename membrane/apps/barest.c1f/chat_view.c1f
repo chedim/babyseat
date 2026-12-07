@@ -282,23 +282,42 @@ ChatRow.view on-setter chat-dock-thinking:
     ('DomNode:chat:dock:ind').hidden = len(pend) == 0
     ('DomNode:chat:dock:ind').text = 'Thinking…' + ((' ' + str(run[0].note)) if len(run) == 1 and str(run[0].note) != '' else ((' · ' + str(len(run)) + ' turns running') if len(run) > 1 else ''))
 
--- THE REACTOR LOOP: draw the mind's last turns (newest first) into the accordion at the bottom, from the chat view the page already follows -- `membrane::ChatView:main.turns` (the seat computes it from the peers' `Vm:<ns>.turns`).
+-- THE REACTOR LOOP: every turn a FOLDABLE row -- the time and why it woke in the summary, then WHAT WENT IN (the window the model saw) and WHAT CAME OUT (its reply).
+-- The turns come from the chat view the page already follows (`membrane::ChatView:main.turns`, the seat computes it from the peers' `Vm:<ns>.turns`), OLDEST first.
 View.react_turns getter: (${'membrane::ChatView:main'}['turns'] or []) if this.linked else None
 View.react_turns on-setter chat-react-draw:
   WHEN this.react_turns != None:
-    FOR t IN head(this.react_turns, 5):
+    FOR t IN this.react_turns:
       i = replace(str(${t}['at'] or 0), '.', '_')
       ('DomNode:chat:react:t:' + i).parent = 'DomNode:chat:react:body'
-      ('DomNode:chat:react:t:' + i).tag = 'div'
+      ('DomNode:chat:react:t:' + i).tag = 'details'
       ('DomNode:chat:react:t:' + i).class = 'turn'
-      ('DomNode:chat:react:t:' + i + ':h').parent = 'DomNode:chat:react:t:' + i
-      ('DomNode:chat:react:t:' + i + ':h').tag = 'div'
-      ('DomNode:chat:react:t:' + i + ':h').class = 'thead'
-      ('DomNode:chat:react:t:' + i + ':h').text = str(${localtime(${t}['at'])}['clock']) + ' — ' + str(${t}['woke'] or 'woke')
+      ('DomNode:chat:react:t:' + i + ':sum').parent = 'DomNode:chat:react:t:' + i
+      ('DomNode:chat:react:t:' + i + ':sum').tag = 'summary'
+      ('DomNode:chat:react:t:' + i + ':sum').text = str(${localtime(${t}['at'])}['date']) + ' ' + str(${localtime(${t}['at'])}['clock']) + ' — ' + str(${t}['woke'] or 'woke')
+      ('DomNode:chat:react:t:' + i + ':hi').parent = 'DomNode:chat:react:t:' + i
+      ('DomNode:chat:react:t:' + i + ':hi').tag = 'div'
+      ('DomNode:chat:react:t:' + i + ':hi').class = 'tio'
+      ('DomNode:chat:react:t:' + i + ':hi').text = 'IN — what went to the model'
+      ('DomNode:chat:react:t:' + i + ':in').parent = 'DomNode:chat:react:t:' + i
+      ('DomNode:chat:react:t:' + i + ':in').tag = 'pre'
+      ('DomNode:chat:react:t:' + i + ':in').class = 'tin'
+      ('DomNode:chat:react:t:' + i + ':in').text = str(${t}['in'] or '')
+      ('DomNode:chat:react:t:' + i + ':ho').parent = 'DomNode:chat:react:t:' + i
+      ('DomNode:chat:react:t:' + i + ':ho').tag = 'div'
+      ('DomNode:chat:react:t:' + i + ':ho').class = 'tio'
+      ('DomNode:chat:react:t:' + i + ':ho').text = 'OUT — the reply'
       ('DomNode:chat:react:t:' + i + ':r').parent = 'DomNode:chat:react:t:' + i
       ('DomNode:chat:react:t:' + i + ':r').tag = 'pre'
-      ('DomNode:chat:react:t:' + i + ':r').class = 'treply'
+      ('DomNode:chat:react:t:' + i + ':r').class = 'tout'
       ('DomNode:chat:react:t:' + i + ':r').text = str(${t}['reply'] or '')
+-- scroll the loop to the newest turn (the bottom) as batches arrive, unless the person scrolled up within `stick_px` (their own `near_react`)
+View.react_turns on-setter chat-react-stick:
+  WHEN this.react_turns != None and ${'View:chat'}['near_react'] != False:
+    ('DomNode:chat:react:body').scroll = 'end'
+DomNode.scroll on-setter react-scroll:
+  WHEN this.eid == 'DomNode:chat:react:body' and ${this.scroll}['height'] != None:
+    ('View:chat').near_react = ${this.scroll}['height'] - ${this.scroll}['top'] - ${this.scroll}['client'] < ${'View:chat'}['stick_px']
 
 -- the log is kept at the bottom: after a row is drawn, unless the person scrolled up (`near` false; no scroll seen yet counts as near). The shell scrolls
 -- after the round's other writes, so the new row is already in the log.

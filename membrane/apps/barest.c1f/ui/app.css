@@ -107,10 +107,12 @@ html, body { height: 100%; }
 .reactloop > summary { cursor: pointer; padding: 4px 12px; user-select: none; }
 .reactloop > summary:hover { color: var(--ink); }
 .reactturns { max-height: 240px; overflow: auto; padding: 0 12px 8px; }
-.reactloop .turn { padding: 4px 0; border-top: 1px solid var(--line); }
+.reactloop .turn { padding: 2px 0; border-top: 1px solid var(--line); }
 .reactloop .turn:first-child { border-top: 0; }
-.reactloop .thead { color: var(--accent); }
-.reactloop .treply { margin: 2px 0 0; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
+.reactloop .turn > summary { cursor: pointer; color: var(--accent); padding: 2px 0; }
+.reactloop .turn > summary:hover { color: var(--ink); }
+.reactloop .tio { margin: 6px 0 0; color: var(--mute); font-weight: 650; }
+.reactloop pre.tin, .reactloop pre.tout { margin: 2px 0 0; padding: 4px 6px; white-space: pre-wrap; word-break: break-word; max-height: 20em; overflow: auto; background: rgb(127 127 127 / .10); border-radius: 4px; color: var(--ink); }
 
 .composer { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
 .composer textarea { flex: 1; resize: vertical; min-height: 44px; max-height: 200px; }
