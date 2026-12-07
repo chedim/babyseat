@@ -52,7 +52,7 @@ Vm.kind getter: 'peer' if this.link != None else 'page'
 -- message: an ANSWER the mind writes changes `Chat:main.last` but not `last_person`, so a person message that arrived mid-turn is not swallowed by it.
 Vm.unprocessed getter:
   m = ${'membrane::Chat:main'}['last_person']
-  {'eid': str(m), 'text': str(${m}['text'] or ''), 'sent_by': 'person'} if m != None else None
+  {'eid': str(m), 'text': str(${m}['text'] or ''), 'sent_by': 'person', 'at': ${m}['at']} if m != None else None
 -- THE MIND'S HEARTBEAT (the clock): `Vm:<ns>.beat` is the current MINUTE. Uncovered -> its change is a SIGNAL once a minute, so the mind wakes periodically
 -- (to work or to speak out of turn) with nothing pushed at it.
 Vm.beat getter: words(replace(str(clock / 60), '.', ' '))[0]

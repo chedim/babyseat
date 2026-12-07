@@ -282,8 +282,8 @@ ChatRow.view on-setter chat-dock-thinking:
     ('DomNode:chat:dock:ind').hidden = len(pend) == 0
     ('DomNode:chat:dock:ind').text = 'Thinking…' + ((' ' + str(run[0].note)) if len(run) == 1 and str(run[0].note) != '' else ((' · ' + str(len(run)) + ' turns running') if len(run) > 1 else ''))
 
--- THE REACTOR LOOP: draw the mind's last turns (newest first) into the accordion at the bottom, from the seat's `Peers:seat.turns` view (the page follows `Peers:seat` by its link).
-View.react_turns getter: (${'Peers:seat'}['turns'] or []) if this.linked else None
+-- THE REACTOR LOOP: draw the mind's last turns (newest first) into the accordion at the bottom, from the chat view the page already follows -- `membrane::ChatView:main.turns` (the seat computes it from the peers' `Vm:<ns>.turns`).
+View.react_turns getter: (${'membrane::ChatView:main'}['turns'] or []) if this.linked else None
 View.react_turns on-setter chat-react-draw:
   WHEN this.react_turns != None:
     FOR t IN head(this.react_turns, 5):

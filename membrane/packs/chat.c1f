@@ -47,6 +47,9 @@ Chat.page_view getter: this.flat
 -- HTTP history route is kept only for "load older" (the page is longer than any one value: docs/graph-link.md, D10).
 ChatView.n getter: 20
 ChatView.rows getter: fold([], [concat([${x}['page_view']], acc) for x in head([e for e in ordered('Chat', 'at', True, 200) if startswith(e.eid, 'membrane::Chat:main:message:') and before(after(e.eid, 'membrane::Chat:main:message:'), ':') == after(e.eid, 'membrane::Chat:main:message:') and e.at != None], this.n or 20)])
+-- THE REACTOR LOOP (the chat page's accordion): the mind's last turns, NEWEST first, from the peers' `Vm:<ns>.turns`. Served ON the chat view the page already
+-- follows (`membrane::ChatView:main`), so the page reads it with the value it subscribes -- it never subscribes a peer root (`Peers:`, `Vm:`) itself.
+ChatView.turns getter: sort_by(fold([], [concat(acc, v.turns) for v in instances('Vm') if v.kind == 'peer' and v.turns != None]), 'at', True)
 
 Request.o_session getter: this.route == '/membrane/chat/message' or this.route == '/membrane/chat/messages' or startswith(this.route, '/membrane/chat/message/')
 Request.m_session getter: ['POST'] if this.route == '/membrane/chat/message' else ['GET']
