@@ -52,6 +52,13 @@ Vm.kind getter: 'peer' if this.link != None else 'page'
 Vm.unprocessed getter:
   m = ${'membrane::Chat:main'}['last']
   {'eid': str(m), 'text': str(${m}['text'] or ''), 'sent_by': str(${m}['sent_by'] or 'person')} if m != None else None
+-- THE MIND'S HEARTBEAT (the clock): `Vm:<ns>.beat` is the current MINUTE. Uncovered -> its change is a SIGNAL once a minute, so the mind wakes periodically
+-- (to work or to speak out of turn) with nothing pushed at it.
+Vm.beat getter: words(replace(str(clock / 60), '.', ' '))[0]
+-- THE MIND'S RECALL: `Vm:<ns>.recall` is `SemText.recall` of the last PERSON message's body (the chat setter arms `recall_on` on it). Uncovered -> a SIGNAL.
+Vm.recall getter:
+  m = ${'membrane::Chat:main'}['last_person']
+  ${m + ':body'}['recall'] if m != None else None
 -- WHO IS CONNECTED: `Peers:seat.up` lists the namespaces of the peers whose link is up. A page follows it by its link (`LinkAllow:log`), so a tab can come and go with its peer.
 Peers.kind getter: 'peers'
 Peers.up getter: [replace(v.eid, 'Vm:', '') for v in instances('Vm') if v.kind == 'peer' and v.link == 'up']

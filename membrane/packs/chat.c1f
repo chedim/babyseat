@@ -82,9 +82,12 @@ Request.cm_at on-setter chat-message:
     FOR p IN [x for x in [${'membrane::Chat:main'}['last']] if x != None]:
       membrane::Chat:main:message[id].prev = p
       (p).next = 'membrane::Chat:main:message:' + id
+      (p + ':body').recall_on = None   -- the ONE armed ask is the newest: let the previous one's recall stop computing
     membrane::Chat:main.last = 'membrane::Chat:main:message:' + id
+    membrane::Chat:main.last_person = 'membrane::Chat:main:message:' + id   -- the last PERSON message: the ask the recall is computed for (`Vm:<ns>.recall`)
     membrane::Chat:main:message[id]:body = SemText(text: this.cm_text)
     membrane::Chat:main:message[id]:body.mention = True
+    membrane::Chat:main:message[id]:body.recall_on = True   -- ARM the ask: `Vm:<ns>.recall` reads this body's `SemText.recall` (the mind's memory)
     membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
     ('Doorbell:chat').at = clock
     this.cm_id = id
