@@ -62,6 +62,10 @@ Vm.recall getter:
 -- WHO IS CONNECTED: `Peers:seat.up` lists the namespaces of the peers whose link is up. A page follows it by its link (`LinkAllow:log`), so a tab can come and go with its peer.
 Peers.kind getter: 'peers'
 Peers.up getter: [replace(v.eid, 'Vm:', '') for v in instances('Vm') if v.kind == 'peer' and v.link == 'up']
+-- WHAT THE MIND IS DOING (the seat's view, for the page's status line): every peer that publishes a status (`Vm.doing`/`Vm.woke`), one line each.
+Peers.mind getter: join([replace(v.eid, 'Vm:', '') + ': ' + str(v.doing or '?') + ((' · ' + str(v.woke)) if v.woke else '') for v in instances('Vm') if v.kind == 'peer' and v.doing != None], ' · ')
+-- THE REACTOR LOOP (the chat page's accordion): the last turns the mind published on `Vm:<ns>.turns`, NEWEST first.
+Peers.turns getter: sort_by(fold([], [concat(acc, v.turns) for v in instances('Vm') if v.kind == 'peer' and v.turns != None]), 'at', True)
 Boot.started on-setter peers-root:
   WHEN len([p for p in instances('Peers')]) == 0:
     ('Peers:seat').born = clock

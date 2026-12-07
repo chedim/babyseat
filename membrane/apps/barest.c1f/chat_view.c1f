@@ -96,6 +96,16 @@ View.open on-setter chat-draw:
     ('DomNode:chat:send').tag = 'button'
     ('DomNode:chat:send').type = 'submit'
     ('DomNode:chat:send').text = 'Send'
+    -- THE REACTOR LOOP: an accordion at the bottom of the chat, its last turns (why it woke + its reply), from the seat's `Peers:seat.turns` view.
+    ('DomNode:chat:react').parent = 'DomNode:chat:root'
+    ('DomNode:chat:react').tag = 'details'
+    ('DomNode:chat:react').class = 'reactloop'
+    ('DomNode:chat:react:sum').parent = 'DomNode:chat:react'
+    ('DomNode:chat:react:sum').tag = 'summary'
+    ('DomNode:chat:react:sum').text = 'Reactor loop'
+    ('DomNode:chat:react:body').parent = 'DomNode:chat:react'
+    ('DomNode:chat:react:body').tag = 'div'
+    ('DomNode:chat:react:body').class = 'reactturns'
     ('Composer:chat').draft = ''
     this.page_size = ([b.chat_page_size for b in instances('Boot') if b.chat_page_size != None] or [20])[0]
     this.poll_size = ([b.chat_poll_size for b in instances('Boot') if b.chat_poll_size != None] or [10])[0]
@@ -271,6 +281,24 @@ ChatRow.view on-setter chat-dock-thinking:
     pend = [r for r in instances('ChatRow') if str(r.state or 'queued') not in ['done', 'error']]
     ('DomNode:chat:dock:ind').hidden = len(pend) == 0
     ('DomNode:chat:dock:ind').text = 'Thinking…' + ((' ' + str(run[0].note)) if len(run) == 1 and str(run[0].note) != '' else ((' · ' + str(len(run)) + ' turns running') if len(run) > 1 else ''))
+
+-- THE REACTOR LOOP: draw the mind's last turns (newest first) into the accordion at the bottom, from the seat's `Peers:seat.turns` view (the page follows `Peers:seat` by its link).
+View.react_turns getter: ${'Peers:seat'}['turns'] or []
+View.react_turns on-setter chat-react-draw:
+  WHEN this.react_turns != None:
+    FOR t IN head(this.react_turns, 12):
+      i = replace(str(${t}['at'] or 0), '.', '_')
+      ('DomNode:chat:react:t:' + i).parent = 'DomNode:chat:react:body'
+      ('DomNode:chat:react:t:' + i).tag = 'div'
+      ('DomNode:chat:react:t:' + i).class = 'turn'
+      ('DomNode:chat:react:t:' + i + ':h').parent = 'DomNode:chat:react:t:' + i
+      ('DomNode:chat:react:t:' + i + ':h').tag = 'div'
+      ('DomNode:chat:react:t:' + i + ':h').class = 'thead'
+      ('DomNode:chat:react:t:' + i + ':h').text = str(${localtime(${t}['at'])}['clock']) + ' — ' + str(${t}['woke'] or 'woke')
+      ('DomNode:chat:react:t:' + i + ':r').parent = 'DomNode:chat:react:t:' + i
+      ('DomNode:chat:react:t:' + i + ':r').tag = 'pre'
+      ('DomNode:chat:react:t:' + i + ':r').class = 'treply'
+      ('DomNode:chat:react:t:' + i + ':r').text = str(${t}['reply'] or '')
 
 -- the log is kept at the bottom: after a row is drawn, unless the person scrolled up (`near` false; no scroll seen yet counts as near). The shell scrolls
 -- after the round's other writes, so the new row is already in the log.
