@@ -3,7 +3,7 @@ IMPORT door 1
 IMPORT semtext 1
 RESIDENT Doorbell
 -- THE FLAT CHAT (#1143, docs/messenger.md): ONE chat, `membrane::Chat:main`, no persons, no security, a MESSENGER: a flat list of messages and nothing else. A message controls nothing: it has no turn,
--- no response and no tool rows. A person's message is appended to the reactor's inbox (`react::Unprocessed.add`, packs/chat.c1f: the foreign write the seat forwards); the reactor drains the batch and answers by
+-- no response and no tool rows. The reactor reads the chat over the link (its subscription) and answers a waiting message by
 -- writing `membrane::Chat:main.send = '<words>'`, and the seat builds the real message (below). The reactor never computes an id.
 -- The routes (the door's `session` family):
 --   POST /membrane/chat/message {text}   the person's message becomes an entity under the chat; 202 {id}
@@ -84,7 +84,6 @@ Request.cm_at on-setter chat-message-sid:
     membrane::Chat:main:time[id]:session[this.cm_sid] = ChatLine(chat: 'session:' + this.cm_sid)
     ('Doorbell:chat').at = clock
     this.cm_id = id
-    react::Unprocessed.add = {'id': id, 'text': this.cm_text}
 Request.cm_at on-setter chat-message:
   WHEN this.cm_at != None and this.cm_sid == '':
     id = words(replace(str(this.cm_at * 1000), '.', ' '))[0] + '-' + tail('00000000' + replace(this.eid, 'Request:', ''), 8)
@@ -101,7 +100,6 @@ Request.cm_at on-setter chat-message:
     membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
     ('Doorbell:chat').at = clock
     this.cm_id = id
-    react::Unprocessed.add = {'id': id, 'text': this.cm_text}
 Request.cm_post getter:
   WHEN this.cm_text == '': {'status': 400, 'body': {'error': 'text required: {"text": "..."}'}}
   ELSE WHEN this.cm_sid_bad: {'status': 400, 'body': {'error': 'sid must not contain a colon'}}
