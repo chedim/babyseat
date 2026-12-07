@@ -28,7 +28,10 @@ violations. The engine never silently destroys.
 
 - **Add.** A getter/setter enters the graph only if **every statically-referenced definition already exists** (builtins and
   host functions are exempt). Otherwise the ask is **parked**, the engine reports the **missing names**, and the ask **auto-runs
-  when the definitions land** (the model writes them as packs). Parked asks are ephemeral.
+  when the definitions land** (the model writes them as packs). Parked asks are ephemeral. The **write side** is the twin: a
+  setter writing `this.<prop>` needs a **home** (a getter or a setter that defines `<prop>`) — with none the pack is parked and
+  the missing homes are named (`cliffvm:src/fields.rs` `pack_undefined_reads`/`pack_undefined_writes`). The engine's own packs
+  (`register_boot_pack`: the dist files, and the built-in `translate::GOALGRAPH_CH`) are exempt, so the shipped seat boots.
 - **Remove.** A definition leaves the graph only if **nothing references it**. Otherwise the operation is **refused** and the
   engine reports the **full transitive dependent set**; the model either removes the references or aborts. **No cascade.**
 - **Scope:** definitions only — getters, setters, packs. Entity retirement keeps its own ownership (`colon` path) and `$ref`
@@ -41,6 +44,15 @@ A dynamically-computed target (`${x}['n']`, `prop(e, name)`, a computed write ta
 **runtime**, if the name is **undefined**, the engine **aborts the uncommitted round and reports** — no partial effect lands,
 because c1f collects writes and commits them at the round's end. A write under this model is unambiguously a **setter
 invocation** (there are no stored data properties), so reads and writes share one rule.
+
+### The inbox (how a peer is handed work)
+
+A peer that does work (the reactor, the mind) is handed it by **the graph appending to the peer's own node**: a setter (or a
+clifflet) writes `<peer-ns>::Unprocessed.add = value`; the write is **foreign**, so the engine's forward path carries it to the
+peer (`cliffvm:src/fields.rs` `forward`), which accumulates the values in Rust and **drains the batch on its own cadence** into
+one call. Nothing of the batch is a getter: the peer owns the state. This is the flat chat's loop — a person's message appends,
+the mind drains, and its answer is written back through a **seat setter** (`Chat.send`, `membrane/packs/chat.c1f`) that
+constructs the real entity (`ChatMessage`), so the model never computes an id.
 
 ## Sources
 A **source** is a driver that exposes a real-object type as entities **in a namespace it owns** and publishes a **change feed**:
