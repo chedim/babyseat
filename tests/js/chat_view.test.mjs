@@ -525,13 +525,15 @@ scenario('a turn that ended with an error is a note, not a seat answer', () => {
   w.reply('history', 200, page([{ id: '4001-2', text: 'y', state: 'error', response: 'it failed', turn: { state: 'error', started: 1, ended: 2 }, tools: [], tool_calls: [] }]));
   assert.equal(row(w, '4001-2', ':ans').class, 'bubble note');
 });
-// THE REACTOR LOOP (the accordion just above the composer): the mind's last turns from the seat's `Peers:seat.turns` view, newest first
+// THE REACTOR LOOP (the accordion just above the composer): the mind's last turns from the seat's `Peers:seat.turns` view, newest first, pushed over the link
 scenario('the reactor loop is a collapsed accordion just above the composer, its last turns from Peers:seat', () => {
-  const w = world(); w.open();
+  const w = world(); w.f.set_ns('pAAAAAAAA');
+  w.feed('Link:page', 'Link', { up: true });   // the link is up: the accordion reads the seat's Peers:seat by its link
+  w.open();
   assert.equal(w.n('react').tag, 'details'); assert.equal(w.n('react').class, 'reactloop'); assert.equal(w.n('react').parent, 'DomNode:chat:root');
   assert.equal(w.n('react:sum').tag, 'summary'); assert.equal(w.n('react:sum').text, 'Reactor loop');
   assert.equal(w.n('react:body').class, 'reactturns'); assert.equal(w.n('react:body').parent, 'DomNode:chat:react');
-  w.feed('Peers:seat', 'Peers', { turns: [{ at: 200.0, woke: 'the heartbeat', reply: 'boop!' }, { at: 100.0, woke: "a person's message", reply: 'hello' }] });
+  w.f.feed_val('Peers:seat', 'turns', JSON.stringify([{ at: 200.0, woke: 'the heartbeat', reply: 'boop!' }, { at: 100.0, woke: "a person's message", reply: 'hello' }]), 1, w.t); w.flush();
   const turns = [...new Set(w.log.filter((e) => e.prop === 'parent').map((e) => e.eid))].filter((k) => (w.get(k) || {}).parent === 'DomNode:chat:react:body');
   assert.equal(turns.length, 2, 'both turns are drawn');
   assert.ok(w.text('DomNode:chat:react:body').includes('boop!') && w.text('DomNode:chat:react:body').includes('hello'), 'the reply is shown');
