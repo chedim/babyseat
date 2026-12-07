@@ -32,7 +32,7 @@ ChatLine.kind getter: 'line'
 -- THE REACTOR'S ANSWER (the flat chat): the reactor writes `membrane::Chat:main.send = '<words>'`; the seat's batch loop drains it. This
 -- setter is the model's OUTPUT: it constructs the REAL message under the seat's own time-based id. No transient, no re-key, no id math in the model.
 Chat.send on-setter chat-send:
-  WHEN this.send != None and this.send != this.answered:
+  WHEN this.send != None and this.send != this.answered and this.awaiting:
     n = (this.sent or 0) + 1
     id = before(str(clock), '.') + head(after(str(clock), '.'), 3) + '-s' + tail('00000000' + str(n), 8)
     membrane::Chat:main = Chat(name: 'main')
@@ -43,6 +43,9 @@ Chat.send on-setter chat-send:
     membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
     ('Doorbell:chat').at = clock
     this.answered = this.send
+-- a reactor answer is posted ONLY when the newest message is the person's (an unanswered one): the model cannot double-answer the same message
+Chat.newest getter: ([e for e in ordered('Chat', 'at', True, 10) if startswith(e.eid, 'membrane::Chat:main:message:') and before(after(e.eid, 'membrane::Chat:main:message:'), ':') == after(e.eid, 'membrane::Chat:main:message:')] or [None])[0]
+Chat.awaiting getter: this.newest != None and (${this.newest}['sent_by'] or '') == ''
 -- WHAT THE PAGE AND THE ROUTES SEE OF A MESSAGE (the chat is flat): a person's message is the person's row, pending (`queued`) until it is delivered; any other message (the reactor's, the seat's, an agent's, a goal's) is a row of the seat whose words are its `text`.
 -- The row keeps the shape the page has always read (`text` for the person's bubble, `response` for the seat's), so the page looks the same.
 Chat.person getter: this.sent_by == None or this.sent_by == ''
