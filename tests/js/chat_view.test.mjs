@@ -525,8 +525,8 @@ scenario('a turn that ended with an error is a note, not a seat answer', () => {
   w.reply('history', 200, page([{ id: '4001-2', text: 'y', state: 'error', response: 'it failed', turn: { state: 'error', started: 1, ended: 2 }, tools: [], tool_calls: [] }]));
   assert.equal(row(w, '4001-2', ':ans').class, 'bubble note');
 });
-// THE REACTOR LOOP (the accordion at the bottom): the mind's last turns from the seat's `Peers:seat.turns` view, newest first
-scenario('the reactor loop is an accordion at the bottom, its last turns from Peers:seat', () => {
+// THE REACTOR LOOP (the accordion just above the composer): the mind's last turns from the seat's `Peers:seat.turns` view, newest first
+scenario('the reactor loop is a collapsed accordion just above the composer, its last turns from Peers:seat', () => {
   const w = world(); w.open();
   assert.equal(w.n('react').tag, 'details'); assert.equal(w.n('react').class, 'reactloop'); assert.equal(w.n('react').parent, 'DomNode:chat:root');
   assert.equal(w.n('react:sum').tag, 'summary'); assert.equal(w.n('react:sum').text, 'Reactor loop');
