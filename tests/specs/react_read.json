@@ -1,0 +1,27 @@
+[
+  {
+    "name": "a getter reading ANOTHER entity's property reflects a write to it in the same settle (Vm:<ns>.unprocessed must not be one write behind)",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/chat.c1f",
+      "membrane/packs/link.c1f"
+    ],
+    "given": [
+      { "eid": "Boot:seat", "class": "Boot", "props": {} },
+      { "eid": "membrane::Chat:main", "class": "Chat", "props": { "last_person": "membrane::Chat:main:message:m1" } },
+      { "eid": "membrane::Chat:main:message:m1", "class": "ChatMessage", "props": { "text": "one", "at": 100, "sent_by": "" } },
+      { "eid": "membrane::Chat:main:message:m2", "class": "ChatMessage", "props": { "text": "two", "at": 200, "sent_by": "" } },
+      { "eid": "Vm:react", "class": "Vm", "props": { "kind": "peer" } }
+    ],
+    "writes": [
+      { "eid": "membrane::Chat:main", "prop": "last_person", "value": "membrane::Chat:main:message:m2" }
+    ],
+    "expect": [
+      { "eid": "membrane::Chat:main", "prop": "last_person", "equals": "membrane::Chat:main:message:m2" },
+      { "eid": "Vm:react", "prop": "unprocessed.eid", "equals": "membrane::Chat:main:message:m2" },
+      { "eid": "Vm:react", "prop": "unprocessed.text", "equals": "two" }
+    ]
+  }
+]
