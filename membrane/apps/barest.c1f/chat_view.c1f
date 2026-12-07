@@ -353,21 +353,23 @@ Fetch.cv on-setter chat-history-rows:
       ('ChatRow:' + str(${m}['id'])).raw = m
 
 -- ---- the polls: a rule on the clock (the shell ticks it): `list_ms` after the last answer, `active_ms` while a turn is not finished; one request at a time ----
--- THE DOORBELL (#1143, the graph link slice 2, docs/graph-link.md decision 10): when the page's link to the seat is up (`Link:page.up`, fieldvm.js `Link`) the view subscribes ONE value, `membrane::Doorbell:chat.at` (the time
--- of the last message posted or turn change: packs/chat.c1f; the seat never serves the chat itself), and the history route is read ONLY when it changed (`owed` counts the rings, `served` the ones a read has covered), or right after
--- a send / a stop (`last_poll` 0). No timer then: an idle page reads nothing. A hidden page keeps what it owes and reads it once when it is visible. When the link is not up the timers below are the fallback, as before.
+-- THE CHAT OVER THE LINK (docs/graph-link.md, D10): when the page's link to the seat is up the view subscribes ONE value,
+-- `membrane::ChatView:main.rows` (the newest page of flat rows, packs/chat.c1f), and draws from it; each row is the same shape the history
+-- route returns, so setting a `ChatRow.raw` is the whole render path. The seat pushes the value when the chat changes: no doorbell, no poll.
+-- When the link is not up the timers below (the history route) are the fallback, as before.
 View.linked getter: ${'Link:page'}['up'] == True
-View.bell getter: ${'membrane::Doorbell:chat'}['at'] if this.linked else None
-View.bell on-setter chat-bell:
-  WHEN this.bell != None:
-    this.owed = (this.owed or 0) + 1
-View.due getter: this.open == True and not this.polling and not ${'Conn:page'}['hidden'] and ((this.linked and ((this.owed or 0) != (this.served or 0) or this.last_poll == 0 or (this.owing == True and this.tick > (this.last_poll or 0)))) or (not this.linked and this.tick - (this.last_poll or 0) >= (this.active_ms if len([r for r in instances('ChatRow') if not r.done]) > 0 else this.list_ms) / 1000))
+View.rows getter: ${'membrane::ChatView:main'}['rows'] if this.linked else None
+View.rows on-setter chat-rows:
+  WHEN this.rows != None:
+    FOR m IN this.rows:
+      ('ChatRow:' + str(${m}['id'])).born = True
+      ('ChatRow:' + str(${m}['id'])).raw = m
+View.due getter: this.open == True and not this.polling and not ${'Conn:page'}['hidden'] and not this.linked and this.tick - (this.last_poll or 0) >= (this.active_ms if len([r for r in instances('ChatRow') if not r.done]) > 0 else this.list_ms) / 1000
 View.due on-setter chat-poll:
   WHEN this.due == True:
     n = (this.seq or 0) + 1
     this.seq = n
     this.polling = True
-    this.served = this.owed or 0
     ('Fetch:history').request = {'timeout_s': this.timeout_s, 'id': 'poll-' + str(n), 'url': '/membrane/chat/messages?limit=' + str(this.poll_size)}
 
 -- ---- the send: a 2xx with an id puts the message in the log at once (queued) and clears the box; anything else is the note and the draft stays ----

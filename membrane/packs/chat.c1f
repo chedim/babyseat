@@ -35,6 +35,8 @@ Chat.send on-setter chat-send:
   WHEN this.send != None and this.send != this.answered:
     n = (this.sent or 0) + 1
     id = before(str(clock), '.') + head(after(str(clock), '.'), 3) + '-s' + tail('00000000' + str(n), 8)
+    membrane::Chat:main = Chat(name: 'main')
+    membrane::ChatView:main = ChatView(n: 20)
     membrane::Chat:main:message[id] = ChatMessage(text: this.send, sent_by: 'reactor', at: clock)
     membrane::Chat:main.last = 'membrane::Chat:main:message:' + id
     membrane::Chat:main.sent = n
@@ -49,6 +51,11 @@ Chat.view getter: this.flat
 Chat.stream_view getter: this.flat
 Chat.history_view getter: this.flat
 Chat.page_view getter: this.flat
+-- THE CHAT PAGE OVER THE LINK (the page follows the chat with NO doorbell and no HTTP poll): the newest `n` flat rows as ONE value,
+-- ordered oldest-first. The chat page subscribes `membrane::ChatView:main.rows`; when it changes the page re-renders from it. The
+-- HTTP history route is kept only for "load older" (the page is longer than any one value: docs/graph-link.md, D10).
+ChatView.n getter: 20
+ChatView.rows getter: fold([], [concat([${x}['page_view']], acc) for x in head([e for e in ordered('Chat', 'at', True, 200) if startswith(e.eid, 'membrane::Chat:main:message:') and before(after(e.eid, 'membrane::Chat:main:message:'), ':') == after(e.eid, 'membrane::Chat:main:message:') and e.at != None], this.n or 20)])
 
 Request.o_session getter: this.route == '/membrane/chat/message' or this.route == '/membrane/chat/messages' or startswith(this.route, '/membrane/chat/message/')
 Request.m_session getter: ['POST'] if this.route == '/membrane/chat/message' else ['GET']
@@ -67,6 +74,7 @@ Request.cm_at on-setter chat-message-sid:
   WHEN this.cm_at != None and this.cm_sid != '' and not this.cm_sid_bad:
     id = words(replace(str(this.cm_at * 1000), '.', ' '))[0] + '-' + tail('00000000' + replace(this.eid, 'Request:', ''), 8)
     membrane::Chat:main = Chat(name: 'main')
+    membrane::ChatView:main = ChatView(n: 20)
     membrane::Chat:session[this.cm_sid]:message[id] = ChatMessage(text: this.cm_text, at: this.cm_at)
     membrane::Chat:session[this.cm_sid]:message[id]:body = SemText(text: this.cm_text)
     membrane::Chat:session[this.cm_sid]:message[id]:body.mention = True
@@ -78,6 +86,7 @@ Request.cm_at on-setter chat-message:
   WHEN this.cm_at != None and this.cm_sid == '':
     id = words(replace(str(this.cm_at * 1000), '.', ' '))[0] + '-' + tail('00000000' + replace(this.eid, 'Request:', ''), 8)
     membrane::Chat:main = Chat(name: 'main')
+    membrane::ChatView:main = ChatView(n: 20)
     membrane::Chat:main:message[id] = ChatMessage(text: this.cm_text, at: this.cm_at)
     -- the messages are a two-way list: this one points back at the chat's last (`prev`), that one forward at this (`next`), and the chat's `last` is this one
     FOR p IN [x for x in [${'membrane::Chat:main'}['last']] if x != None]:

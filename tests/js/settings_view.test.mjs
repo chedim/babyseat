@@ -326,8 +326,8 @@ scenario('the engine subscribes what the rows read, once each, and a value fed b
   const reads0 = w.log.filter((x) => x.eid === 'Fetch:settings' && x.prop === 'request').length;
   w.feed('Link:page', 'Link', { up: true });
   const all = w.subs.map((s) => s.eid + ':' + s.props.join(',')).sort();
-  assert.ok(all.includes('membrane::Doorbell:chat:at'), 'the chat view\'s doorbell is the one other');
-  const named = all.filter((x) => x !== 'membrane::Doorbell:chat:at');
+  assert.ok(all.includes('membrane::ChatView:main:rows'), 'the chat view\'s value is the one other');
+  const named = all.filter((x) => x !== 'membrane::ChatView:main:rows');
   const rows = w.rows().settings.filter((r) => !r.hidden);
   assert.equal(named.length, rows.length, 'one subscription per visible row, each `current` and nothing else');
   assert.ok(named.includes('membrane::Setting:chat.max_steps:current') && named.every((x) => x.endsWith(':current')));

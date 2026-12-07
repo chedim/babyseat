@@ -219,7 +219,7 @@ try {
   const subsOf = () => frames().flatMap((f) => f.subs);
   await d.until(`window.MEMBRANE_PAGE.get('membrane::Setting:chat.max_steps') && window.MEMBRANE_PAGE.get('membrane::Setting:chat.max_steps').current !== undefined`, 'a replica of the seat\'s value arrived');
   assert.ok(subsOf().some((x) => x[0] === 'membrane::Setting:chat.max_steps' && x[1] === 'current'), 'the engine named the value the row reads, and the page told the seat');
-  assert.ok(subsOf().some((x) => x[0] === 'membrane::Doorbell:chat' && x[1] === 'at'), 'and the chat\'s doorbell');
+  assert.ok(subsOf().some((x) => x[0] === 'membrane::ChatView:main' && x[1] === 'rows'), 'and the chat\'s page value');
   assert.ok(!subsOf().some((x) => /Chat:(main|message|session)/.test(x[0])), 'never the chat');
   assert.equal(frames().filter((f) => f.subs.length > 0).length <= 3, true, 'the window\'s 27 rows are announced in a handful of frames (one per flush), not one per row');
   // the other client writes: the row follows with NO request of the page
