@@ -47,11 +47,12 @@ Vm.state getter:
   ELSE: 'connected'
 -- a Vm with a `link` (written by the seat's peer driver, cliffvm:src/peers.rs: `up` or `gone`) is a PEER (a program on this machine over shared memory); any other is a page
 Vm.kind getter: 'peer' if this.link != None else 'page'
--- THE MIND'S WORK (the reactor's notification): `Vm:<ns>.unprocessed` is the LAST chat message as `{eid, text, sent_by}`. NOTHING reads it, so it is an
--- UNCOVERED getter: its change is an engine SIGNAL the mind reacts to -- no subscription, no poll, no inbox append. (The write stays a setter: the message.)
+-- THE MIND'S WORK (the reactor's notification): `Vm:<ns>.unprocessed` is the LAST PERSON message as `{eid, text, sent_by}`. NOTHING reads it, so it is an
+-- UNCOVERED getter: its change is an engine SIGNAL the mind reacts to -- no subscription, no poll, no inbox append. It is the last PERSON message, NOT the last
+-- message: an ANSWER the mind writes changes `Chat:main.last` but not `last_person`, so a person message that arrived mid-turn is not swallowed by it.
 Vm.unprocessed getter:
-  m = ${'membrane::Chat:main'}['last']
-  {'eid': str(m), 'text': str(${m}['text'] or ''), 'sent_by': str(${m}['sent_by'] or 'person')} if m != None else None
+  m = ${'membrane::Chat:main'}['last_person']
+  {'eid': str(m), 'text': str(${m}['text'] or ''), 'sent_by': 'person'} if m != None else None
 -- THE MIND'S HEARTBEAT (the clock): `Vm:<ns>.beat` is the current MINUTE. Uncovered -> its change is a SIGNAL once a minute, so the mind wakes periodically
 -- (to work or to speak out of turn) with nothing pushed at it.
 Vm.beat getter: words(replace(str(clock / 60), '.', ' '))[0]

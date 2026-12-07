@@ -286,7 +286,7 @@ ChatRow.view on-setter chat-dock-thinking:
 View.react_turns getter: ${'Peers:seat'}['turns'] or []
 View.react_turns on-setter chat-react-draw:
   WHEN this.react_turns != None:
-    FOR t IN head(this.react_turns, 12):
+    FOR t IN head(this.react_turns, 5):
       i = replace(str(${t}['at'] or 0), '.', '_')
       ('DomNode:chat:react:t:' + i).parent = 'DomNode:chat:react:body'
       ('DomNode:chat:react:t:' + i).tag = 'div'
