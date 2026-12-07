@@ -47,6 +47,11 @@ Vm.state getter:
   ELSE: 'connected'
 -- a Vm with a `link` (written by the seat's peer driver, cliffvm:src/peers.rs: `up` or `gone`) is a PEER (a program on this machine over shared memory); any other is a page
 Vm.kind getter: 'peer' if this.link != None else 'page'
+-- THE MIND'S WORK (the reactor's notification): `Vm:<ns>.unprocessed` is the LAST chat message as `{eid, text, sent_by}`. NOTHING reads it, so it is an
+-- UNCOVERED getter: its change is an engine SIGNAL the mind reacts to -- no subscription, no poll, no inbox append. (The write stays a setter: the message.)
+Vm.unprocessed getter:
+  m = ${'membrane::Chat:main'}['last']
+  {'eid': str(m), 'text': str(${m}['text'] or ''), 'sent_by': str(${m}['sent_by'] or 'person')} if m != None else None
 -- WHO IS CONNECTED: `Peers:seat.up` lists the namespaces of the peers whose link is up. A page follows it by its link (`LinkAllow:log`), so a tab can come and go with its peer.
 Peers.kind getter: 'peers'
 Peers.up getter: [replace(v.eid, 'Vm:', '') for v in instances('Vm') if v.kind == 'peer' and v.link == 'up']

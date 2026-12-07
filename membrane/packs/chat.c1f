@@ -3,8 +3,8 @@ IMPORT door 1
 IMPORT semtext 1
 RESIDENT Doorbell
 -- THE FLAT CHAT (#1143, docs/messenger.md): ONE chat, `membrane::Chat:main`, no persons, no security, a MESSENGER: a flat list of messages and nothing else. A message controls nothing: it has no turn,
--- no response and no tool rows. The reactor reads the chat over the link (its subscription) and answers a waiting message by
--- writing `membrane::Chat:main.send = '<words>'`, and the seat builds the real message (below). The reactor never computes an id.
+-- no response and no tool rows. The reactor reads the chat over the link (its subscription) and answers a waiting message by writing the real
+-- ChatMessage entity itself (id `<ms>-r<n>`), in the same round; the model writes `Chat:main.send = '<words>'` in its turn and the reactor takes it.
 -- The routes (the door's `session` family):
 --   POST /membrane/chat/message {text}   the person's message becomes an entity under the chat; 202 {id}
 --   GET  /membrane/chat/message/<id>     the message's page row: {id, text, state, response, ...}; `state` is `done`
@@ -29,23 +29,11 @@ ChatMessage.cp getter: replace(this.eid, 'membrane::Chat:', '')
 ChatMessage.mid getter: after(this.eid, ':message:')
 ChatMessage.sid getter: before(replace(this.eid, 'membrane::Chat:session:', ''), ':message:') if startswith(this.eid, 'membrane::Chat:session:') else None
 ChatLine.kind getter: 'line'
--- THE REACTOR'S ANSWER (the flat chat): the reactor writes `membrane::Chat:main.send = '<words>'`; the seat's batch loop drains it. This
--- setter is the model's OUTPUT: it constructs the REAL message under the seat's own time-based id. No transient, no re-key, no id math in the model.
-Chat.send on-setter chat-send:
-  WHEN this.send != None and this.send != this.answered and this.awaiting:
-    n = (this.sent or 0) + 1
-    id = before(str(clock), '.') + head(after(str(clock), '.'), 3) + '-s' + tail('00000000' + str(n), 8)
-    membrane::Chat:main = Chat(name: 'main')
-    membrane::ChatView:main = ChatView(n: 20)
-    membrane::Chat:main:message[id] = ChatMessage(text: this.send, sent_by: 'reactor', at: clock)
-    membrane::Chat:main.last = 'membrane::Chat:main:message:' + id
-    membrane::Chat:main.sent = n
-    membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
-    ('Doorbell:chat').at = clock
-    this.answered = this.send
--- a reactor answer is posted ONLY when the newest message is the person's (an unanswered one): the model cannot double-answer the same message
-Chat.newest getter: ([e for e in ordered('Chat', 'at', True, 10) if startswith(e.eid, 'membrane::Chat:main:message:') and before(after(e.eid, 'membrane::Chat:main:message:'), ':') == after(e.eid, 'membrane::Chat:main:message:')] or [None])[0]
-Chat.awaiting getter: this.newest != None and (${this.newest}['sent_by'] or '') == ''
+-- THE REACTOR'S ANSWER (the flat chat): the reactor answers a waiting message by writing `membrane::Chat:main.send = '<words>'` in its turn; the
+-- REACTOR (graphlink-react) takes that value and writes the REAL message entity itself (`membrane::Chat:main:message:<ms>-r<n>`, class ChatMessage,
+-- `sent_by: 'reactor'`, `at: clock`), in the SAME round -- no seat setter. A setter's own write lands a ROUND late (the engine settles it next
+-- round), so going through a `Chat.send` setter left the newest answer stuck until more activity. See the message `Chat.send` no longer has a
+-- setter: nothing in the seat builds the reactor's message now.
 -- WHAT THE PAGE AND THE ROUTES SEE OF A MESSAGE (the chat is flat): a person's message is the person's row, pending (`queued`) until it is delivered; any other message (the reactor's, the seat's, an agent's, a goal's) is a row of the seat whose words are its `text`.
 -- The row keeps the shape the page has always read (`text` for the person's bubble, `response` for the seat's), so the page looks the same.
 Chat.person getter: this.sent_by == None or this.sent_by == ''
