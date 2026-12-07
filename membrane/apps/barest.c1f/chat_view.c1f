@@ -84,6 +84,16 @@ View.open on-setter chat-draw:
     ('DomNode:chat:note:bubble').parent = 'DomNode:chat:note'
     ('DomNode:chat:note:bubble').tag = 'div'
     ('DomNode:chat:note:bubble').class = 'bubble note'
+    -- THE REACTOR LOOP: a collapsed accordion JUST ABOVE the composer, its last turns (why it woke + its reply), from the seat's `Peers:seat.turns` view.
+    ('DomNode:chat:react').parent = 'DomNode:chat:root'
+    ('DomNode:chat:react').tag = 'details'
+    ('DomNode:chat:react').class = 'reactloop'
+    ('DomNode:chat:react:sum').parent = 'DomNode:chat:react'
+    ('DomNode:chat:react:sum').tag = 'summary'
+    ('DomNode:chat:react:sum').text = 'Reactor loop'
+    ('DomNode:chat:react:body').parent = 'DomNode:chat:react'
+    ('DomNode:chat:react:body').tag = 'div'
+    ('DomNode:chat:react:body').class = 'reactturns'
     ('DomNode:chat:form').parent = 'DomNode:chat:root'
     ('DomNode:chat:form').tag = 'form'
     ('DomNode:chat:form').class = 'composer'
@@ -96,16 +106,6 @@ View.open on-setter chat-draw:
     ('DomNode:chat:send').tag = 'button'
     ('DomNode:chat:send').type = 'submit'
     ('DomNode:chat:send').text = 'Send'
-    -- THE REACTOR LOOP: an accordion at the bottom of the chat, its last turns (why it woke + its reply), from the seat's `Peers:seat.turns` view.
-    ('DomNode:chat:react').parent = 'DomNode:chat:root'
-    ('DomNode:chat:react').tag = 'details'
-    ('DomNode:chat:react').class = 'reactloop'
-    ('DomNode:chat:react:sum').parent = 'DomNode:chat:react'
-    ('DomNode:chat:react:sum').tag = 'summary'
-    ('DomNode:chat:react:sum').text = 'Reactor loop'
-    ('DomNode:chat:react:body').parent = 'DomNode:chat:react'
-    ('DomNode:chat:react:body').tag = 'div'
-    ('DomNode:chat:react:body').class = 'reactturns'
     ('Composer:chat').draft = ''
     this.page_size = ([b.chat_page_size for b in instances('Boot') if b.chat_page_size != None] or [20])[0]
     this.poll_size = ([b.chat_poll_size for b in instances('Boot') if b.chat_poll_size != None] or [10])[0]
