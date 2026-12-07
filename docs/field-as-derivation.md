@@ -43,13 +43,25 @@ because c1f collects writes and commits them at the round's end. A write under t
 invocation** (there are no stored data properties), so reads and writes share one rule.
 
 ## Sources
-
 A **source** is a driver that exposes a real-object type as entities **in a namespace it owns** and publishes a **change feed**:
 an external change marks the projection's dependents dirty exactly like an internal write. The first source is the
 **filesystem** (files and folders); later a process source and a database source.
 
 **Peers are sources.** A graph-linked seat exposes its **real objects** as entities over the link; there is **no shared stored
 graph** — "shared graph" becomes "a peer is a source of real objects."
+
+## Signals (the reactive channel)
+
+The engine keeps a **signal log**: an entry `{seq, eid, cls, prop, value, by}` each time an **uncovered getter** — a declared getter
+no other getter and no setter reads — reevaluates to a new value (`cliffvm:src/fields.rs`, `uncovered` + `sink_log`). These are the
+**unconsumed derivations**: a value the model computed that nothing handles. `by` is the **cause** (the round-origin writer), so a
+reader can ignore the signals its own writes caused.
+
+The channel is in the **graph link** (`github.com/chedim/graphlink`, `docs/frames.md`), not field entities: a peer subscribes with
+`signals` (from the last `seq` it acked), the owner pushes one `signal` op per change, the peer consumes and `ack`s. It is
+**one-shot** (an acked signal is dropped) and **at-least-once per subscribed client** (un-acked signals are re-sent). A mind
+subscribes to wake on the derivations it left unhandled, instead of on every raw change of the feed. The reactor
+(`graphlink-react`) subscribes; a **non-own** signal (its `by` not the mind's own label) wakes it like a graph change.
 
 ## Hot primitives (engine-shipped)
 
