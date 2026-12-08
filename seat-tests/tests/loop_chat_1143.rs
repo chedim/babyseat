@@ -200,6 +200,17 @@ fn a_program_whose_value_is_text_speaks_the_reply_into_the_chat() {
 }
 
 #[test]
+fn a_reply_chat_targets_the_lane_chat_and_never_main() {
+    // A reactor LANE answers into its own chat (`Cliff.reply_chat`), not the main chat: goalgraph collects the planner/worker reply there.
+    let (run, _n, mut peer) = seat_with_grants("lc-lane", Some(json!(["*"])), &[]);
+    assert_eq!(ask(&mut peer, "membrane::Cliff:kitchen:lane", "reply_chat", json!("goal-x")), None);
+    assert_eq!(ask(&mut peer, "membrane::Cliff:kitchen:lane", "code", json!("'hello lane'")), None);
+    let last = wait_for(&run, "membrane::Chat:goal-x", "last", "lane", 60);
+    assert!(last.contains("-rlane"), "the value built the reply in the target chat: {last}");
+    assert!(!read(&run, "membrane::Chat:main", "last").contains("-rlane"), "and NOT in the main chat");
+}
+
+#[test]
 fn a_program_whose_value_is_not_text_does_not_speak() {
     let (run, _n, mut peer) = seat_with_grants("lc-nosay", Some(json!(["*"])), &[]);
     assert_eq!(ask(&mut peer, "membrane::Cliff:kitchen:num", "code", json!("1 + 2")), None);
