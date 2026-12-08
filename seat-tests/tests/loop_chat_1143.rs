@@ -200,6 +200,18 @@ fn a_program_whose_value_is_text_speaks_the_reply_into_the_chat() {
 }
 
 #[test]
+fn a_reply_msg_writes_the_value_onto_the_lane_message_not_a_chat_message() {
+    // A reactor LANE node carries `reply_msg` (the lane message eid): the program's value is written onto that message's `.reply`, and no chat message is built.
+    let (run, _n, mut peer) = seat_with_grants("lc-rmsg", Some(json!(["*"])), &[]);
+    let lane = "membrane::Chat:goal-x:message:m1";
+    assert_eq!(ask(&mut peer, "membrane::Cliff:kitchen:r1", "reply_msg", json!(lane)), None);
+    assert_eq!(ask(&mut peer, "membrane::Cliff:kitchen:r1", "code", json!("'DONE: ok'")), None);
+    let reply = wait_for(&run, lane, "reply", "DONE", 60);
+    assert!(reply.contains("DONE: ok"), "the value landed on the lane message's reply: {reply}");
+    assert!(!read(&run, "membrane::Chat:main", "last").contains("-rr1"), "and NO chat message was built for it: {}", read(&run, "membrane::Chat:main", "last"));
+}
+
+#[test]
 fn a_reply_chat_targets_the_lane_chat_and_never_main() {
     // A reactor LANE answers into its own chat (`Cliff.reply_chat`), not the main chat: goalgraph collects the planner/worker reply there.
     let (run, _n, mut peer) = seat_with_grants("lc-lane", Some(json!(["*"])), &[]);

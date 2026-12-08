@@ -228,14 +228,17 @@ Cliff.said on-setter cliff-peer-finish:
     this.result = ${this.said}['result']
     this.error = ${this.said}['error']
 
--- THE REPLY IS THE PROGRAM'S VALUE (docs/messenger.md): a program whose VALUE is a non-empty TEXT speaks -- the value IS the mind's words, and the seat builds the reply message
--- from it HERE, in the same round (ChatMessage + its SemText body with mention, the time row, the chat's two-way list, `last` and the doorbell). It goes to the chat named on the node
--- (`Cliff.reply_chat`, default `main`): the MAIN chat is the default lane, and a reactor LANE answers into its own goal chat (`goal-<name>`) so goalgraph collects it there. There is no
--- `Chat.send` setter: a setter's own write lands a round late, so the value-driven construction keeps the answer in its turn. `<ms>` is `clock` in ms (key order = time order); `<cid>` is the node's id suffix.
+-- THE REPLY IS THE PROGRAM'S VALUE (docs/messenger.md): a program whose VALUE is a non-empty TEXT speaks -- the value IS the mind's words, and the seat keeps it in the same round.
+-- A LANE node carries `reply_msg` (the lane message's eid): the value is written onto that message's `.reply` (+ `replied_at`), so goalgraph collects it by id -- no chat message, no
+-- ambiguity when several lanes share a goal chat. Otherwise the node's `reply_chat` (default `main`) names the chat to answer: the seat builds a ChatMessage there (its SemText body with
+-- mention, the time row, the chat's two-way list, `last` and the doorbell). There is no `Chat.send` setter. `<ms>` is `clock` in ms; `<cid>` is the node's id suffix.
 Cliff.chat getter: strip(str(this.reply_chat)) if (this.reply_chat != None and strip(str(this.reply_chat)) != '') else 'main'
 Cliff.speak getter: this.val if this.val is Text and strip(str(this.val)) != '' else None
 Cliff.speak on-setter cliff-peer-speak:
-  WHEN this.speak != None:
+  WHEN this.speak != None and this.reply_msg != None:
+    (this.reply_msg).reply = this.speak
+    (this.reply_msg).replied_at = clock
+  ELSE WHEN this.speak != None:
     mid = str(clock) + '-r' + this.cid
     cn = this.chat
     membrane::Chat[cn]:message[mid] = ChatMessage(text: this.speak, sent_by: 'reactor', at: clock)
