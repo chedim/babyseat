@@ -1,9 +1,8 @@
 # The field is a derivation, not a store
 
-Status: **design, nothing built.** Branch `field-derivation`. This page is the phase-0 spec for a redefinition of the engine
+Status: **built** — the engine landed in `cliffvm` 0.5.8 (merged to `main` via PR #59, over graphlink 0.1.29). This page is the spec for the redefinition of the engine
 (`cliffvm`): the field stops being a table of stored entities and becomes a **live, reactive projection** of its *definitions*
-(packs) and the **real objects** the seat reaches (files, folders, processes, databases). It supersedes the `chat-rekey` branch
-(a re-key of the reactor's message) — the ordering problem it worked around disappears here.
+(packs) and the **real objects** the seat reaches (files, folders, processes, databases). (The `chat-rekey` branch it superseded is gone.)
 
 Goal, in the operator's words: a **cheaper Memo** — spend model tokens to *author* memory (getters/setters), and let the
 engine *compute* it for free; keep the model's per-turn surface terse; run a cheaper model because the memory does the work.

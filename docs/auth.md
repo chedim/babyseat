@@ -51,7 +51,7 @@ The evidence for each is in docs/release-verification.md.
 
 ## The claude credential (not here any more)
 
-The seat no longer starts the `claude` CLI: the turn engine is gone on branch `turn-cut`, so this repository handles no API key, login option or secret masking for a chat answer. The reactor's program holds whatever credential its backend needs (graphlink repository). The facts `chat_auth` and `chat_claude_bin` are still named in `facts.json` and have no effect on a message.
+The seat no longer starts the `claude` CLI: the turn engine is gone, so this repository handles no API key, login option or secret masking for a chat answer. The reactor's program holds whatever credential its backend needs (graphlink repository). The facts `chat_auth` and `chat_claude_bin` are still named in `facts.json` and have no effect on a message.
 
 ## Environment variables: what a pack may read
 

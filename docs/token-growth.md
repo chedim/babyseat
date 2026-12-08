@@ -1,6 +1,6 @@
 # Why input tokens per turn grow on Throwy's real turns
 
-**Branch `turn-cut` note:** dated history of the old turn engine (2026-11), whose per-turn getters and prompt are gone; the numbers are not a measurement of the reactor.
+**Flat-chat note:** dated history of the old turn engine (2026-11), whose per-turn getters and prompt are gone; the numbers are not a measurement of the reactor.
 
 
 Trace only, no behaviour change (#1143). Data: a fresh copy of Throwy's store, 111 turns that carry `usage`

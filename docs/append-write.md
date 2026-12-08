@@ -11,9 +11,9 @@ A write assigns the whole value, so "add to a list" is a read-modify-write (`con
 ## Where it shows in the shipped packs
 | site | what it does | is a write lost today? |
 |---|---|---|
-| `door_session.c1f` session bus (gone on branch `turn-cut`) | three producers (start, chunk, end) each write their OWN virtual `SesBus:<kind>-<id>.out`; `send` is exempt | no: one entity per producer |
+| `door_session.c1f` session bus (gone) | three producers (start, chunk, end) each write their OWN virtual `SesBus:<kind>-<id>.out`; `send` is exempt | no: one entity per producer |
 | `mentions.c1f` `record-mentions` | `Word:lemma[k].mentioned_in = concat([entries without this text], [new entries])` (same for `Identifier`, `Path`) | latent: two texts that share a word, mentioned in one cascade, make the second write refused. It needs "replace my entries", which an append cannot say |
-| `chat_turn.c1f` (gone on branch `turn-cut`) | the `Chunk:<cmd>:acc` accumulator is a TEXT, one chunk per round | no (a string, one writer) |
+| `chat_turn.c1f` (gone) | the `Chunk:<cmd>:acc` accumulator is a TEXT, one chunk per round | no (a string, one writer) |
 
 So the shipped packs lose no data to this today, except the one latent case, and an append would only fix that one in part.
 
