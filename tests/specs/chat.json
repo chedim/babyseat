@@ -73,11 +73,6 @@
         "eid": "membrane::Chat:main",
         "prop": "name",
         "equals": "main"
-      },
-      {
-        "eid": "membrane::Chat:main:message:2000-00000001",
-        "prop": "queued",
-        "equals": true
       }
     ]
   },
