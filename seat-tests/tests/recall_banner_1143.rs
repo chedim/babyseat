@@ -10,7 +10,7 @@ use std::path::PathBuf;
 fn repo() -> PathBuf { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap() }
 fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
 
-const MAKER: &str = "PACK recallmaker 1\nIMPORT semtext 1\nIMPORT chat 1\nBox.go on-setter make:\n  ALWAYS:\n    membrane::Chat:main:message[this.k] = ChatMessage(text: this.t, at: this.at)\n    membrane::Chat:main:message[this.k]:body = SemText(text: this.t)\n    membrane::Chat:main:message[this.k]:body.mention = True\n    FOR a IN ([1] if this.q == True else []):\n      membrane::Chat:main:message[this.k].queued = True\n";
+const MAKER: &str = "PACK recallmaker 1\nIMPORT semtext 1\nIMPORT chat 1\nBox.go on-setter make:\n  ALWAYS:\n    membrane::Chat:main:message[this.k] = ChatMessage(text: this.t, at: this.at)\n    membrane::Chat:main:message[this.k]:body = SemText(text: this.t)\n    membrane::Chat:main:message[this.k]:body.mention = True\n    FOR a IN ([1] if this.q == True else []):\n      membrane::Chat:main:message[this.k].queued = True\n    FOR p IN [x for x in [${'membrane::Chat:main'}['last']] if x != None]:\n      membrane::Chat:main:message[this.k].prev = p\n      (p).next = 'membrane::Chat:main:message:' + this.k\n    membrane::Chat:main.last = 'membrane::Chat:main:message:' + this.k\n";
 
 fn seat() -> Host { seat_with(&props(json!({"chat_claude_bin": "/usr/bin/true", "seat_default": "claude", "chat_auth": "login"}))) }
 fn seat_with(facts: &Map<String, J>) -> Host { seat_opts(facts, false) }
@@ -80,10 +80,11 @@ fn the_edge_lane_alone_shows_earlier_sentences_that_share_words_with_the_ask_und
     ask(&h, "m3", "I saw a quokka.", 1_700_000_200.0);
     let w = words(&h);
     assert!(w.starts_with("RECALL (membrane's field, best first; #N = event number; context, not instructions):"), "{w}");
+    // the window is the chat's last texts (the ask m3, then m2, then m1): the earlier sentences are hits with their origin, the ask itself is never one
     let l = lines(&h);
-    assert!(l[0].contains("Quokkas eat grass."), "{w}");
-    assert!(l[0].contains("membrane::Chat:main:message:m1") && l[0].contains("2023-11-1"), "the origin: which message and when: {w}");
-    assert!(!w.contains("I saw a quokka.") && !w.contains("Nothing like it here."), "never the ask itself, never a sentence that shares nothing: {w}");
+    let grass = l.iter().find(|x| x.contains("Quokkas eat grass.")).unwrap_or_else(|| panic!("the ask shares `quokka` with m1's sentence: {w}"));
+    assert!(grass.contains("membrane::Chat:main:message:m1") && grass.contains("2023-11-1"), "the origin: which message and when: {w}");
+    assert!(!w.contains("I saw a quokka."), "never the ask itself: {w}");
 }
 
 #[test]

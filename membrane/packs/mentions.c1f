@@ -162,9 +162,11 @@ SemText.related getter:
 -- ---- RECALL: what a text reminds of, ONE getter for every reader: `SemText.recall` (#1143, operator 2026-11-15) ------------------------------------------
 -- The banner part (`Banner:recall`, apps/barest.c1f/recall.c1f) reads it on the message a turn answers; a `Memory` note (below) reads it on itself. The ASK is the SemText; the caller gives
 -- no list of texts: the recall finds the rest in the graph. It is computed only while `recall_on` is true (a getter is eager: the banner writes it on its ask and takes it off the one before; a Memory is always on).
---   THE WINDOW: a chat text (`<message>:body` or `<message>:turn:response:body`) reads the chat's texts counting back from itself, in chat order (newest first: the ask, the answer
---     before it, that message, the answer before that, ...): the message keys of the chat come from the store's key order (key order is time order inside a chat, docs/chat-keys.md), the
---     bodies are read by their ids. Any other text (a Memory note, a leg of a pack) is a window of itself alone. A text that is not there (a turn that never answered) is skipped.
+--   THE WINDOW: a chat text (`<message>:body`) reads the chat's texts counting back from itself, in chat order (newest first: the ask, the message before it, that message before
+--     that, ...): the messages are walked back through the chat's own TWO-WAY LIST (`<message>.prev`), linked whenever a message becomes `Chat:main.last` (the chat setter links a
+--     person's message, the reactor links its answer the same way), so the walk crosses the mind's ANSWERS too, not the person's messages only. It is a bounded walk (the length of
+--     `r_weights`, no store, no scan), so it holds in derivation, where only Packs persist. Any other text (a Memory note, a leg of a pack) is a window of itself alone. A text that is
+--     not there (a turn that never answered) is skipped.
 --     WEIGHTS: the k-th text back counts `r_ratio`^k (`r_weights`; the ask 1, then 1/2, 1/4, ...): the ratio is a getter a layer overrides, and the length of `r_weights` is the window's (6 texts).
 --   EDGES   the sentences that mention the Word / Identifier / Path entities of the window's texts: a shared entity adds (the weight of the window text that mentions it) x 1 / (the number
 --           of sentences that mention it) (`edge_rows`, above), at most `entity_pool_max` (a dial).
@@ -190,7 +192,9 @@ SemText.r_msg getter: before(this.eid, ':message:') + ':message:' + before(after
 SemText.r_mine getter: this.r_msg + (' 1' if tail(this.eid, 19) == ':turn:response:body' else ' 0') if this.r_chat else None
 SemText.r_older getter:
   WHEN this.recall_on != True or not this.r_chat: []
-  ELSE: sql('SELECT k FROM c_field WHERE cls = \'Chat\' AND k >= ?1 AND k < ?2 AND instr(substr(k, length(?1) + 1), \':\') = 0 ORDER BY k DESC LIMIT ?3', before(this.eid, ':message:') + ':message:', this.r_msg, len(this.r_weights))
+  ELSE:
+    m0 = this.r_msg
+    [{'k': m} for m in fold([], [concat(acc, [${(acc[len(acc) - 1] if len(acc) > 0 else m0)}['prev']]) for x in this.r_weights if (acc[len(acc) - 1] if len(acc) > 0 else m0) != None and ${(acc[len(acc) - 1] if len(acc) > 0 else m0)}['prev'] != None])]
 SemText.r_win lazy cached getter:
   WHEN this.recall_on != True: None
   ELSE WHEN not this.r_chat or this.r_older is Error: [{'t': this.eid, 'w': 1}]

@@ -206,7 +206,8 @@ The old membrane's `movelog.settle`, over the move log above (`field_moves`). It
 (step 6).
 - **Held**: an event (a text) holds, for each thing (Word / Identifier / Path entity), the LARGER of its own move of it (the largest of its sentences') and the move of its PREVIOUS TURN (that
   turn's own move, not what that turn held). The previous turn of an answer body is its message's body; of a message body, the answer body of the message before it, else that message's body
-  (chat order is the store's key order, the way recall's window reads it). A text that is not a chat's (a `Memory` note, a pack's leg) has its own moves only.
+  (chat order: the move log reads it from the store's key order with its own `sql`, `ml_prev_msg` — still store-based where the recall's WINDOW now walks the graph, so under derivation this lane
+  is degenerate: a known gap, the same `prev`-walk fix applies). A text that is not a chat's (a `Memory` note, a pack's leg) has its own moves only.
 - **The vote**: each thing the question (the ask SemText's `mentions`) names weighs `log(N / the events holding it)` (the builtin `log`), N the texts the field applied (`MoveLog:all.n`, counted at each
   text's first landing); an event scores the sum over those things of that weight x the move it holds; scores are divided by the top score (a top of 0 or less, or no thing held by anyone: `[]`);
   ties by the text's eid (the key starts with it); the first `ml_depth` (20) rows `{key, of, text, score}`: `of` the text, `key` `<text eid>#<start>` of its sentence that moved a question's thing
@@ -239,10 +240,11 @@ mention rules for urls and numbers (they have spans, no entities), re-mentioning
 ## Recall: one getter on SemText (#1143, operator 2026-11-15)
 `SemText.recall` (`membrane/packs/mentions.c1f`) is the ONE recall: the banner part and `Memory` both read it. The ask is the SemText itself; the caller gives no list of texts, and the recall
 finds the rest in the graph. It computes only while `recall_on` is true (the banner writes it on its ask's body and takes it off the body before; a `Memory` has it always). Tests: `seat-tests/tests/semrecall_1143.rs`.
-- **The window.** A chat text (`<message>:body`, `<message>:turn:response:body`) reads the chat's texts counting back from itself in chat order: the ask, the answer before it, that message, the answer
-  before that, ... (6 texts: the length of `r_weights`). The older message keys come from the store's key order (one `sql` over the `(cls, k)` index, key order is time order inside a chat,
-  docs/chat-keys.md); the bodies are read by their ids; a text that is not there (a turn with no answer) is skipped. Each step back counts half as much as the step before it (`r_ratio`, 0.5, a getter a
-  layer overrides: weights 1, 1/2, 1/4, ...). Any other text (a `Memory` note, a leg of a pack) is a window of itself. With no store (the `sql` fails) a chat text falls back to itself alone.
+- **The window.** A chat text (`<message>:body`, `<message>:turn:response:body`) reads the chat's texts counting back from itself in chat order: the ask, the message before it, the message
+  before that, ... (6 texts: the length of `r_weights`). The older messages are walked back through the chat's own TWO-WAY LIST (`<message>.prev`), linked whenever a message becomes `Chat:main.last`
+  (the chat setter links a person's message, the reactor links its answer the same way: `graphlink-react` `message_run`), so the walk crosses the mind's ANSWERS, not the person's messages only. It is a
+  bounded walk (the length of `r_weights`): no store and no scan, so it holds in derivation, where only Packs persist; the bodies are read by their ids; a text that is not there (a turn with no answer) is
+  skipped. Each step back counts half as much as the step before it (`r_ratio`, 0.5, a getter a layer overrides: weights 1, 1/2, 1/4, ...). Any other text (a `Memory` note, a leg of a pack) is a window of itself.
 - **The edge lane.** The sentences that mention the Word / Identifier / Path entities of the window's texts; a shared entity adds the weight of the window text that mentions it times 1 / (the number
   of sentences that mention it) (`edge_rows`); at most `entity_pool_max`. Each edge row carries its part `p` (that product, the same for all rows of one entity and window text) and
   `group_by(hits, 'key', ['p', 'd'])` totals them per sentence in one step, so only the best (`entity_pool_max` plus the ask's own sentences, left out after the sort) become rows.
@@ -296,7 +298,7 @@ finds the rest in the graph. It computes only while `recall_on` is true (the ban
 
 ## Recall in the banner (#1143)
 `Banner:recall` (`membrane/apps/barest.c1f/recall.c1f`, a `RecallPart`) is a banner part: its `words` are the lines recalled for the message a turn is answering, shown after the main banner (the turn's banner is every non-empty `Banner:*`, `Banner:admin:main` first, then the others oldest update first; the banner block and the user's words are two text blocks of one stdin message, `chat_turn.c1f`).
-It is a thin reader of `recall` of the ask's body (above): it picks the ask (the oldest queued message), turns the recall on for it, and words the first `banner_n` rows. Each line is clipped to `fact_chars` and says whose words it is (the person's, with the message and its time, or "NOT the person's words" with the source). A turn waits for its ask (`recall_wait`, the part's `ready`) while the ask's embedding call is out (no longer than its 10 s limit) or the window is being read from the store.
+It is a thin reader of `recall` of the ask's body (above): it picks the ask (the oldest queued message), turns the recall on for it, and words the first `banner_n` rows. Each line is clipped to `fact_chars` and says whose words it is (the person's, with the message and its time, or "NOT the person's words" with the source). A turn waits for its ask (`recall_wait`, the part's `ready`) while the ask's embedding call is out (no longer than its 10 s limit); the window itself is walked from the graph now, so it never waits on a store.
 Like the main banner the part is the model's: it can reassign `parents` to a class of its own (`Help:banner`).
 
 ## Memory: what a note reminds of (#1143)

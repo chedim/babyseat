@@ -32,8 +32,8 @@ RecallPart.ask_body on-setter arm-recall:
       (o).recall_on = None
     (this.ask_body).recall_on = True
     this.armed = this.ask_body
--- READY (read by chat_turn.c1f `recall_wait`): false ONLY while the ask's own embedding call is out (`in_flight`: the call has its own 10 s limit, then the edges alone) or the chat's
--- window is still being read from the store (a message that has no body text, as a pack's own post may be, has no window to read: ready). No backend, no text, a failed or refused call, or no ask at all: ready.
+-- READY (read by chat_turn.c1f `recall_wait`): false ONLY while the ask's own embedding call is out (`in_flight`: the call has its own 10 s limit, then the edges alone). The window itself is
+-- walked from the graph ("`<ask>.prev`"), so it never waits on a store; a message that has no body text, as a pack's own post may be, has no window to read: ready. No backend, no text, a failed or refused call, or no ask at all: ready.
 RecallPart.ready getter: not (${this.ask_body}['in_flight'] == True) and not (${this.ask_body}['recall_on'] == True and ${this.ask_body}['r_win'] == None and ${this.ask_body}['text'] != None)
 
 -- THE LINES with their origin
