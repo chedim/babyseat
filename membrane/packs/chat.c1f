@@ -3,15 +3,15 @@ IMPORT door 1
 IMPORT semtext 1
 RESIDENT Doorbell
 -- THE FLAT CHAT (#1143, docs/messenger.md): ONE chat, `membrane::Chat:main`, no persons, no security, a MESSENGER: a flat list of messages and nothing else. A message controls nothing: it has no turn,
--- no response and no tool rows. The reactor reads the chat over the link (its subscription) and answers a waiting message by writing the real
--- ChatMessage entity itself (id `<ms>-r<n>`), in the same round; the model writes `Chat:main.send = '<words>'` in its turn and the reactor takes it.
+-- no response and no tool rows. The reactor reads the chat over the link (its subscription) and answers a waiting message with its PROGRAM'S VALUE: a program whose last line is a non-empty text
+-- speaks (door_tools.c1f, `Cliff.speak`/`cliff-peer-speak`), and the seat builds the real ChatMessage (id `<ms>-r<n>`, `sent_by: 'reactor'`) in the SAME round. There is no `Chat:main.send`.
 -- The routes (the door's `session` family):
 --   POST /membrane/chat/message {text}   the person's message becomes an entity under the chat; 202 {id}
 --   GET  /membrane/chat/message/<id>     the message's page row: {id, text, state, response, ...}; `state` is `done`
 --   GET  /membrane/chat/messages?limit=N&before=<id>   the HISTORY, one answer: the newest N messages (default 20), oldest first; `before` pages to older ones (see "GET: the history" below)
 --   GET  /membrane/chat/message/<id>/events   the message as an event stream: one `message` event per change of its row, the last when `state` is done, then the connection closes
 -- THE KEY: a message is `membrane::Chat:main:message:<id>`, the kind ChatMessage (its eid names the class Chat, as the constructor rule says). `<id>` is `<ms>-<n>` with n padded to 8 digits, so key order is
--- time order. EVERY message also has a TIME ROW `membrane::Chat:main:time:<id>:main` (the kind ChatLine): the history reads those in one time order. The reactor's answer is `Chat.send` (below).
+-- time order. EVERY message also has a TIME ROW `membrane::Chat:main:time:<id>:main` (the kind ChatLine): the history reads those in one time order. The reactor's answer is the program's value (below).
 -- THE BODY (docs/semtext-and-legs.md): the message's words are ALSO a SemText, made explicitly, `<message>:body` (packs/semtext.c1f): its sentences, words, identifiers and paths are read from it, and
 -- `mention = True` asks the mention rules (packs/mentions.c1f, when loaded) to turn its words into entities. The message's `text` stays what it was (the page's API).
 
@@ -29,11 +29,10 @@ ChatMessage.cp getter: replace(this.eid, 'membrane::Chat:', '')
 ChatMessage.mid getter: after(this.eid, ':message:')
 ChatMessage.sid getter: before(replace(this.eid, 'membrane::Chat:session:', ''), ':message:') if startswith(this.eid, 'membrane::Chat:session:') else None
 ChatLine.kind getter: 'line'
--- THE REACTOR'S ANSWER (the flat chat): the reactor answers a waiting message by writing `membrane::Chat:main.send = '<words>'` in its turn; the
--- REACTOR (graphlink-react) takes that value and writes the REAL message entity itself (`membrane::Chat:main:message:<ms>-r<n>`, class ChatMessage,
--- `sent_by: 'reactor'`, `at: clock`), in the SAME round -- no seat setter. A setter's own write lands a ROUND late (the engine settles it next
--- round), so going through a `Chat.send` setter left the newest answer stuck until more activity. See the message `Chat.send` no longer has a
--- setter: nothing in the seat builds the reactor's message now.
+-- THE REACTOR'S ANSWER (the flat chat): the reactor's whole reply is ONE c1f program; a program whose VALUE is a non-empty text SPEAKS -- the value IS the words.
+-- `Cliff.speak` (door_tools.c1f) carries it and `cliff-peer-speak` writes the REAL message entity (`membrane::Chat:main:message:<ms>-r<n>`, class ChatMessage,
+-- `sent_by: 'reactor'`, `at: clock`), in the SAME round as the program. There is no `Chat:main.send` setter: a setter's own write would land a ROUND late,
+-- so the value-driven construction is what keeps the answer in its turn.
 -- WHAT THE PAGE AND THE ROUTES SEE OF A MESSAGE (the chat is flat): a person's message is the person's row, pending (`queued`) until it is delivered; any other message (the reactor's, the seat's, an agent's, a goal's) is a row of the seat whose words are its `text`.
 -- The row keeps the shape the page has always read (`text` for the person's bubble, `response` for the seat's), so the page looks the same.
 Chat.person getter: this.sent_by == None or this.sent_by == ''
