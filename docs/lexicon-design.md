@@ -3,7 +3,7 @@
 **Important first.** (1) The data is the Princeton WordNet **3.0** dict files (35 MB, as the `nltk` WordNet corpus ships them); WordNet **3.1** needs a download, so I recommend 3.0. (2) Do not make the lexicon entities in the seat's store: 265k rows would cost ~60 MB of `c_field`, a slower boot and a bigger
 journal for a table that never changes. Keep it a **read-only SQLite file** (measured: 20 MB, 206,941 senses, 161,832 relation rows) built offline by a
 shell tool from the WordNet files, and read in place. (3) That needs **one native piece, now built as entities and not as a builtin**: the `Sql` driver (`SqlSource:<name>`, `SqlQuery:<name>`, `docs/cliffvm.md`
-"The Sql driver", `Help:sql`; the same piece the history import read the previous store with, `legacy_import.c1f`, gone on branch `turn-cut`). The lexicon is `SqlSource:lex` (read-only, immutable) and its queries are `SqlQuery` entities. Everything else (lemmatising, synonym/broader/narrower coverage,
+"The Sql driver", `Help:sql`; the same piece the history import read the previous store with, `legacy_import.c1f`, gone). The lexicon is `SqlSource:lex` (read-only, immutable) and its queries are `SqlQuery` entities. Everything else (lemmatising, synonym/broader/narrower coverage,
 idiom match) is SQL plus getters. No Python at runtime, no network. Every number and threshold below is a DECISION
 (list at the end); I chose none, "recommended" is only my reading.
 

@@ -17,7 +17,7 @@ files written in **c1f**, the field's own language, so the model can read, chang
 
 Version **0.7.63**. This is a rebuild: the 0.7 Python seat is retired (see [Upgrading](#upgrading-from-the-python-seat-07x)).
 
-**In progress on branch `turn-cut` (not released):** the chat is a passive messenger: a flat list of messages with `delivered` marks, and the answers come from a separate reactor program (graphlink-react) that writes them as new messages; the seat no longer starts a model or the `claude` CLI itself, and the in-seat backends, agents, batch lane, watches, session routes and the import of the old chat history are gone ([docs/messenger.md](docs/messenger.md)). Where a section below still describes those, it says so; the Home Assistant component writes to that chat and waits for the reactor's message ([docs/home-assistant.md](docs/home-assistant.md)).
+**In progress on `main` (not released):** the chat is a passive messenger: a flat list of messages with `delivered` marks, and the answers come from a separate reactor program (graphlink-react) that writes them as new messages; the seat no longer starts a model or the `claude` CLI itself, and the in-seat backends, agents, batch lane, watches, session routes and the import of the old chat history are gone ([docs/messenger.md](docs/messenger.md)). Where a section below still describes those, it says so; the Home Assistant component writes to that chat and waits for the reactor's message ([docs/home-assistant.md](docs/home-assistant.md)).
 
 ## What you get
 
@@ -26,7 +26,7 @@ Version **0.7.63**. This is a rebuild: the 0.7 Python seat is retired (see [Upgr
 - **The model works on the field, not on a prompt.** Field tools only: `entity_query`, `entity_read`, `entity_write`, `entity_create`, `entity_update`, `entity_delete` and `run_cliff`
   (a small block of c1f run in one call). Files, commands, HTTP and SQL are entities the model writes to; the answer is a receipt it reads.
   The model can load its own packs and replace its own banner ([docs/cliffvm.md](docs/cliffvm.md)).
-- **Your choice of model.** (Released 0.7.63; on branch `turn-cut` the reactor, not the seat, runs the model: [docs/messenger.md](docs/messenger.md).) The default backend is a local Ollama (`seat_backend`, `http://127.0.0.1:11434`): no model is chosen at the start, and the page opens a window while a model or a name is not chosen, with a dropdown of the chat models Ollama lists. Any OpenAI-compatible endpoint works too (the boot fact `cloud_models`); the `claude` CLI is a developer mode ([docs/cliffvm.md](docs/cliffvm.md)). Pull a model first: `ollama pull <name>`.
+- **Your choice of model.** (Released 0.7.63; on `main` — not yet in a release — the reactor, not the seat, runs the model: [docs/messenger.md](docs/messenger.md).) The default backend is a local Ollama (`seat_backend`, `http://127.0.0.1:11434`): no model is chosen at the start, and the page opens a window while a model or a name is not chosen, with a dropdown of the chat models Ollama lists. Any OpenAI-compatible endpoint works too (the boot fact `cloud_models`); the `claude` CLI is a developer mode ([docs/cliffvm.md](docs/cliffvm.md)). Pull a model first: `ollama pull <name>`.
 - **Seats and programs can share a graph (0.7.63).** Local programs over shared memory (the fact `peers`), other machines through `graphlink-bridge` (TCP with tokens and TLS), and two seats reading each other's nodes: [docs/graph-link.md](docs/graph-link.md), section 18. The protocol and its crates: [chedim/graphlink](https://github.com/chedim/graphlink).
 - **Local and strict.** The door listens on `127.0.0.1`; every route needs a signed token; the page gets one only from this machine ([docs/auth.md](docs/auth.md)).
 
@@ -77,7 +77,7 @@ From a checkout you can run the same seat on the repo's own `membrane/` folder: 
 
 ### Which model answers
 
-*This section describes the released 0.7.63 seat. On branch `turn-cut` the seat starts no model: the reactor does, in its own program (docs/messenger.md); whether the reactor reads these settings is not checked here.*
+*This section describes the released 0.7.63 seat. On `main` the seat starts no model: the reactor does, in its own program (docs/messenger.md); whether the reactor reads these settings is not checked here.*
 
 The local Ollama, and the model is YOURS to pick: the seat starts with none chosen, and a message sent before you pick one starts nothing and says so. The page opens a first-run window
 (a dropdown of the models Ollama lists, embedding models left out, and the seat's name) at every load until both are chosen; the same choice is the *Model* row of Settings (a dropdown; a name that is set but not listed stays as an option marked not available).
@@ -96,7 +96,7 @@ is read from the seat's environment (`OPENAI_API_KEY`) and never stored. Anthrop
 
 ## Upgrading from the Python seat (0.7.x)
 
-The released 0.7.63 seat found the old store by itself, opened it read-only as `SqlSource:legacy` and imported the chat history. On branch `turn-cut` the import is gone: the old store can still be read as a SQL source (`Help:legacy`; name it with `--fact 'sql_sources=[{"name":"legacy","path":"<file>","mode":"ro"}]'`), and nothing is copied for you.
+The released 0.7.63 seat found the old store by itself, opened it read-only as `SqlSource:legacy` and imported the chat history. On `main` the import is gone: the old store can still be read as a SQL source (`Help:legacy`; name it with `--fact 'sql_sources=[{"name":"legacy","path":"<file>","mode":"ro"}]'`), and nothing is copied for you.
 Your old data directory is never written. To stay on the Python line: `pip install babyseat==0.7.53` (the source is the tag `python-seat-last`).
 
 ## macOS

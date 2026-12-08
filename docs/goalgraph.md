@@ -1,6 +1,6 @@
 # The goal graph (the one pack `goalgraph`)
 
-**Branch `turn-cut` (not released): this page is NOT true there.** The planner and worker lanes are chat messages answered by a turn, and the turn engine is gone: a lane message waits pending until a reactor answers, and the pack still reads `:turn` and `:response` entities that no longer exist (`goalgraph.c1f` was not updated; it is not in `barest.packs`). Rewriting it for the messenger is not done.
+**On `main` (not yet in a release): this page is NOT true there.** The planner and worker lanes are chat messages answered by a turn, and the turn engine is gone: a lane message waits pending until a reactor answers, and the pack still reads `:turn` and `:response` entities that no longer exist (`goalgraph.c1f` was not updated; it is not in `barest.packs`). Rewriting it for the messenger is not done.
 
 
 A goal is worked as a graph of tasks, waits and cards. A planner pass writes the graph, a pool of workers runs its tasks, and the chat is told when nothing moves any more.

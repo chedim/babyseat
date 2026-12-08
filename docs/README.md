@@ -24,7 +24,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | page | what it is |
 |---|---|
 | [porting-brief.md](porting-brief.md) | the rules for c1f and Rust work (read first) |
-| [messenger.md](messenger.md) | the chat as a flat messenger: messages with `delivered` marks both ways, the reactor that answers by writing a message, the adopt of its messages, the shell channel; what is gone |
+| [messenger.md](messenger.md) | the chat as a flat messenger: the reactor's SIGNAL wake (`Vm:<ns>.unprocessed`/`beat`/`recall`), how it answers by writing the message itself and links it into the chat's two-way list, AIAO, the recall window, the shell channel; what is gone |
 | [logview.md](logview.md) | the boundary log as a view: what entered the VM (the journal's outside writes), read by a peer from its own cursor as small records, the cursor in the peer's namespace |
 | [c1f-layers.md](c1f-layers.md) | apps and layers, trust by position, privilege, class ownership, storage-mode header lines |
 | [goalgraph.md](goalgraph.md) | the goal graph: goals, tasks, waits and cards, the plan, the planner and worker lanes as chat messages, the reflex, the report to the chat, the planner ceiling (in progress: branch `goalgraph-auto`) |
@@ -46,7 +46,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [measurements-2026-11-14.md](measurements-2026-11-14.md) | the seat measured against the 0.7 records |
 | [bench-system-pilot.md](bench-system-pilot.md) | an end-to-end pilot with the model in the loop on an empty seat |
 | [token-growth.md](token-growth.md) | why input tokens per turn grow on a real store |
-| [field-as-derivation.md](field-as-derivation.md) | the redefinition: the field stops being a store and becomes a live projection of packs and real objects — the closure rule (park + auto-run to add, refuse + report to remove), sources, the hot primitives, the storage; design, nothing built (branch `field-derivation`) |
+| [field-as-derivation.md](field-as-derivation.md) | the redefinition: the field stops being a store and becomes a live projection of packs and real objects — the closure rule (park + auto-run to add, refuse + report to remove), the derivation port store, the signal feed, sources, the hot primitives, the storage; built in `cliffvm` 0.5.8 |
 | [append-write.md](append-write.md) | an append write for c1f: design, not built |
 | [lexicon-design.md](lexicon-design.md) | a lexicon in the graph: design, nothing built |
 | [logo/README.md](logo/README.md) | the logo files |

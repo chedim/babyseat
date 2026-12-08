@@ -15,12 +15,12 @@ reports no UI entities.
 ## 1. What `membrane::` is today (verified in the tree)
 
 - It is a LITERAL PREFIX that PACKS write into ids. The engine never adds it. There is no namespace table, no per-seat or per-person value: it is the fixed text `membrane::`.
-  `grep` of `cliffvm:src` finds it only in strings: `fields.rs:49` (`LLM_CALL`), `learn.rs:122` (a candidate id), comments. Packs that wrote it: `legacy_import.c1f` (gone on branch `turn-cut`; `membrane::Legacy:seat`, `membrane::Chat:session[...]`),
+  `grep` of `cliffvm:src` finds it only in strings: `fields.rs:49` (`LLM_CALL`), `learn.rs:122` (a candidate id), comments. Packs that wrote it: `legacy_import.c1f` (gone; `membrane::Legacy:seat`, `membrane::Chat:session[...]`),
   `door_state.c1f:7,22,62` (`membrane::presence`), `default_banner.c1f:4,22,29` (`membrane::Banner:admin:main`), `chat*.c1f` (`membrane::Chat:...`), `surface.json:127,211,524`.
 - The engine knows `::` in exactly three places, all about the CLASS, not ownership: `host.rs:53` `class_of_eid` (after `ns::`, up to the next colon: `membrane::Chat:main` is `Chat`), `fields.rs:1595` (the same for a constructor)
   and `infer.rs:350`. The lexer treats `ns::Name` as one entity literal (`expr.rs:281`, `syntax.rs:68` `name_colon`). Ids are exact strings: `membrane::Banner:admin:main` and `Banner:admin:main` are TWO different entities in `Core::docs`.
 - "Bare reads back as `membrane::`" is NOT an engine feature. It is a pack hack: `door_tools.c1f:56` `mc_w_id` (and `:203` `mc_r_id` for reads) uses the `membrane::` twin when only that row exists and the bare one does not (docs/cliffvm.md:150).
-  `Legacy:seat` read back as `membrane::Legacy:seat` because `legacy_import.c1f:39` (gone on branch `turn-cut`) WROTE it with the prefix; `instances('Legacy')` returns the eid as stored.
+  `Legacy:seat` read back as `membrane::Legacy:seat` because `legacy_import.c1f:39` (gone) WROTE it with the prefix; `instances('Legacy')` returns the eid as stored.
   The `Banner:admin:main` / `membrane::Banner:admin:main` pair is that same bare-twin rule: one entity, two spellings an operator or model may type; `default_banner.c1f:29` creates only the prefixed one.
 - `docs/chat-keys.md:19`: "`membrane::` is the namespace the chat packs always wrote; kept." It is a convention of the chat packs, not a design.
 - A namespace name is limited by the lexer: `name_char` (`expr.rs:218`) is alphanumeric or `_`. A hyphen (`page-7a`) cannot be written in an unquoted entity literal (`page-7a::Shell:main` would lex as a subtraction). Challenge: name pages `p7a` / `page_7a` (D1).
@@ -103,7 +103,7 @@ How frames meet a parallel engine (rounds, setters as transactions, what `res` s
 
 The protocol is frames; the transport carries them.
 - **First slice, what exists.** Page->seat: a `Fetch` POST (`fieldvm.js:297-330` `ask`: same origin, credentials same-origin, the W2/W3 rules; `Fetch:link:out.request = {url: '/ui/link', method: 'POST', body: <frame>}`). Seat->page: either the reply of that POST (a long poll: the door holds the `Request`, answers when a frame is due or after `hold_s`, D18) or the SSE stream the door already
-  has (`Request.stream/send/end`, `http.rs:233-293`; `/event` in `door_session.c1f`, gone on branch `turn-cut`) read by the page's `Fetch` with `stream: true` as `Chunk:<fetch>:<n>` (`fetch.rs:2`, `fieldvm.js:330`). Recommendation: long-poll POST first (one mechanism, every frame carries `ack`), SSE as a tail optimisation when latency matters.
+  has (`Request.stream/send/end`, `http.rs:233-293`; `/event` in `door_session.c1f`, gone) read by the page's `Fetch` with `stream: true` as `Chunk:<fetch>:<n>` (`fetch.rs:2`, `fieldvm.js:330`). Recommendation: long-poll POST first (one mechanism, every frame carries `ack`), SSE as a tail optimisation when latency matters.
   New seat piece: one door route `/ui/link` (c1f in `door_fieldvm.c1f`-style pack, `Request.route` match) and the link driver as a c1f pack over `Fetch`/`Request` entities. No Rust needed for frames; the new Rust is only the engine hooks of sections 2-3 (foreign-wanted, replica-inert, sub/unsub notice, `Vm` gc/retire).
 - **WebSocket, later.** Needs: (a) the HTTP upgrade in `http.rs` (today one request per connection, `Connection: close`, `http.rs:3-4`): read `Upgrade: websocket`, answer `101` with `Sec-WebSocket-Accept` = base64(SHA-1(key + GUID)). The tree has SHA-256/HMAC/base64 (`jwt.rs:21,52,74`) but NO SHA-1: about 40 lines
   of hand-rolled SHA-1 or the `sha1` crate. (b) frame parsing: masking, fragmentation, ping/pong, close; ~150 lines hand-rolled, or `tungstenite` (a dependency tree; the project avoids them: `std`-only door, `Cargo.toml`). (c) an owned connection that is not a `Request` (a second kind of held connection next to `Store::open_stream`),
@@ -164,7 +164,7 @@ The protocol is frames; the transport carries them.
 
 ## 11. Traffic budget: the link must not congest a network (requirement A)
 
-Today an idle visible page polls: `/session/status` every `status_ms` = 3000 (on branch `turn-cut` the status line polls `/membrane/chat/messages?limit=1` instead; the measurement is of the old route) (`shell_view.c1f:99,158`; the operator measured ~80 KB per answer, about 27 KB/s, about 2.3 GB a day per open tab), plus the history and field polls. The link replaces polling with state subscriptions; the budget is stated per scenario, as FRAMES and BYTES, never time.
+Today an idle visible page polls: `/session/status` every `status_ms` = 3000 (on `main` the status line polls `/membrane/chat/messages?limit=1` instead; the measurement is of the old route) (`shell_view.c1f:99,158`; the operator measured ~80 KB per answer, about 27 KB/s, about 2.3 GB a day per open tab), plus the history and field polls. The link replaces polling with state subscriptions; the budget is stated per scenario, as FRAMES and BYTES, never time.
 
 | scenario | budget (a decision each, D27) |
 |---|---|
@@ -373,7 +373,7 @@ A region is identified by a NAME, not a path (`shm_open` on Unix, a named mappin
 
 **Threads:** nothing changes: the engine is one thread, a peer is a process, and the driver only reads and writes mapped memory on the engine thread.
 
-## 19. The reactor is the chat, and the clifflet runner for peers (built 2026-11-19, #1143; reworked on branch `turn-cut`, 2026-12-03)
+## 19. The reactor is the chat, and the clifflet runner for peers (built 2026-11-19, #1143; reworked on `main`, 2026-12-03)
 
 Operator 2026-11-19: "the loop was replacing the default chat routing". It is now the only routing. The chat is a flat messenger (docs/messenger.md); nothing in the seat starts a model for a message. A person's message is one more change in the seat's authored change feed
 (`Op::Changes`, cliffvm 0.5.6; [logview.md](logview.md) is the log it reads). The REACTOR, the `graphlink-react` peer (graphlink repository, branch `mind-as-peer`, unreleased), reads the pending messages and answers.
