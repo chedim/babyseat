@@ -3,27 +3,19 @@ IMPORT door 1
 IMPORT semtext 1
 RESIDENT Doorbell
 -- THE FLAT CHAT (#1143, docs/messenger.md): ONE chat, `membrane::Chat:main`, no persons, no security, a MESSENGER: a flat list of messages and nothing else. A message controls nothing: it has no turn,
--- no response and no tool rows. The reactor (the graphlink-react peer) reads the pending messages, answers by writing a NEW message, and each side marks what it was given with `delivered`.
+-- no response and no tool rows. The reactor reads the chat over the link (its subscription) and answers a waiting message by writing the real
+-- ChatMessage entity itself (id `<ms>-r<n>`), in the same round; the model writes `Chat:main.send = '<words>'` in its turn and the reactor takes it.
 -- The routes (the door's `session` family):
 --   POST /membrane/chat/message {text}   the person's message becomes an entity under the chat; 202 {id}
---   GET  /membrane/chat/message/<id>     the message's page row: {id, text, state, response, ...}; `state` is `queued` until the reactor marks it delivered, then `done`
+--   GET  /membrane/chat/message/<id>     the message's page row: {id, text, state, response, ...}; `state` is `done`
 --   GET  /membrane/chat/messages?limit=N&before=<id>   the HISTORY, one answer: the newest N messages (default 20), oldest first; `before` pages to older ones (see "GET: the history" below)
 --   GET  /membrane/chat/message/<id>/events   the message as an event stream: one `message` event per change of its row, the last when `state` is done, then the connection closes
 -- THE KEY: a message is `membrane::Chat:main:message:<id>`, the kind ChatMessage (its eid names the class Chat, as the constructor rule says). `<id>` is `<ms>-<n>` with n padded to 8 digits, so key order is
--- time order. EVERY message also has a TIME ROW `membrane::Chat:main:time:<id>:main` (the kind ChatLine): the history reads those in one time order. A message the reactor writes has the id of the message it
--- answers plus `-r<n>`, and is adopted into this shape (see "A MESSAGE THE REACTOR WRITES" below).
+-- time order. EVERY message also has a TIME ROW `membrane::Chat:main:time:<id>:main` (the kind ChatLine): the history reads those in one time order. The reactor's answer is `Chat.send` (below).
 -- THE BODY (docs/semtext-and-legs.md): the message's words are ALSO a SemText, made explicitly, `<message>:body` (packs/semtext.c1f): its sentences, words, identifiers and paths are read from it, and
 -- `mention = True` asks the mention rules (packs/mentions.c1f, when loaded) to turn its words into entities. The message's `text` stays what it was (the page's API).
 
--- THE DOORBELL (#1143, the graph link slice 2, docs/graph-link.md decision 10): `Doorbell:chat.at` is the time of the last thing that happened in any chat: a message posted (`queued`). It is a value of its own, NOT under `Chat:` (the link never serves `Chat:`), so the chat page can subscribe it and fetch the history route ONLY when it changes. One stored row; it holds no text.
-ChatMessage.queued on-setter chat-bell-posted:
-  WHEN this.queued == True:
-    ('Doorbell:chat').at = clock
-
--- it rings for what the other side does too: the reactor's mark on a message, and a message the reactor wrote (the adopt setter rings it: a birth with delivered=True does not fire the delivered setter), so a page that waits for the doorbell reads the new state
-ChatMessage.delivered on-setter chat-bell-delivered:
-  WHEN this.delivered == True:
-    ('Doorbell:chat').at = clock
+-- THE DOORBELL: `Doorbell:chat.at` (the time of the last chat change), rung directly by the message setters below. NOT under `Chat:` (the link never serves `Chat:`), so the chat page subscribes it and fetches the history only when it changes.
 
 Chat.title getter: 'main'
 -- the model of the seat's own pick (the launcher's `minds.seat_default`; NONE ('') unless the developer mode names `claude`): a session or a message with no pick of its own runs on it
@@ -37,31 +29,27 @@ ChatMessage.cp getter: replace(this.eid, 'membrane::Chat:', '')
 ChatMessage.mid getter: after(this.eid, ':message:')
 ChatMessage.sid getter: before(replace(this.eid, 'membrane::Chat:session:', ''), ':message:') if startswith(this.eid, 'membrane::Chat:session:') else None
 ChatLine.kind getter: 'line'
--- THE TWO STATES of a message, read by the mind and the page: PENDING until the OTHER side has marked it `delivered` (a stored mark, #1143 2026-12-03): the reactor writes the mark on a message babyseat made,
--- babyseat writes it on a message the reactor made (below). Nothing about a message is derived from a turn.
-Chat.pending getter: this.delivered != True
--- A MESSAGE THE REACTOR WRITES (`sent_by` = 'reactor', its own id and text) is another message of the flat chat: babyseat puts it last in the chat's two-way list, gives it its time row and a time, and marks it delivered.
--- (an entity the reactor writes is born under the key's class, `Chat`: the setter below makes it the ChatMessage it is.)
-Chat.adopt getter: this.sent_by == 'reactor' and this.text != None and this.text != '' and this.adopted != True and startswith(this.eid, 'membrane::Chat:main:message:')
-Chat.adopt on-setter chat-adopt:
-  WHEN this.adopt:
-    id = after(this.eid, ':message:')
-    FOR p IN [x for x in [${'membrane::Chat:main'}['last']] if x != None and x != this.eid]:
-      membrane::Chat:main:message[id].prev = p
-      (p).next = this.eid
-    membrane::Chat:main.last = this.eid
-    membrane::Chat:main:message[id] = ChatMessage(text: this.text, sent_by: 'reactor', at: clock, delivered: True, adopted: True)
-    ('Doorbell:chat').at = clock   -- a birth with delivered=True does NOT fire the delivered setter, so the reactor's own message rings the doorbell here (the page reads the new state)
-    membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
-    ('Doorbell:chat').at = clock
+-- THE REACTOR'S ANSWER (the flat chat): the reactor answers a waiting message by writing `membrane::Chat:main.send = '<words>'` in its turn; the
+-- REACTOR (graphlink-react) takes that value and writes the REAL message entity itself (`membrane::Chat:main:message:<ms>-r<n>`, class ChatMessage,
+-- `sent_by: 'reactor'`, `at: clock`), in the SAME round -- no seat setter. A setter's own write lands a ROUND late (the engine settles it next
+-- round), so going through a `Chat.send` setter left the newest answer stuck until more activity. See the message `Chat.send` no longer has a
+-- setter: nothing in the seat builds the reactor's message now.
 -- WHAT THE PAGE AND THE ROUTES SEE OF A MESSAGE (the chat is flat): a person's message is the person's row, pending (`queued`) until it is delivered; any other message (the reactor's, the seat's, an agent's, a goal's) is a row of the seat whose words are its `text`.
 -- The row keeps the shape the page has always read (`text` for the person's bubble, `response` for the seat's), so the page looks the same.
 Chat.person getter: this.sent_by == None or this.sent_by == ''
-Chat.flat getter: {'id': after(this.eid, ':message:'), 'text': (this.text if this.person else ''), 'state': ('queued' if this.person and this.pending else 'done'), 'response': (None if this.person else this.text), 'tools': [], 'turn': None, 'sent_by': this.sent_by, 'agent': this.agent, 'interrupted': None, 'kept': None, 'tool_calls': [], 'delivered': this.delivered}
+Chat.flat getter: {'id': after(this.eid, ':message:'), 'text': (this.text if this.person else ''), 'state': 'done', 'response': (None if this.person else this.text), 'tools': [], 'turn': None, 'sent_by': this.sent_by, 'agent': this.agent, 'interrupted': None, 'kept': None, 'tool_calls': [], 'delivered': True}
 Chat.view getter: this.flat
 Chat.stream_view getter: this.flat
 Chat.history_view getter: this.flat
 Chat.page_view getter: this.flat
+-- THE CHAT PAGE OVER THE LINK (the page follows the chat with NO doorbell and no HTTP poll): the newest `n` flat rows as ONE value,
+-- ordered oldest-first. The chat page subscribes `membrane::ChatView:main.rows`; when it changes the page re-renders from it. The
+-- HTTP history route is kept only for "load older" (the page is longer than any one value: docs/graph-link.md, D10).
+ChatView.n getter: 20
+ChatView.rows getter: fold([], [concat([${x}['page_view']], acc) for x in head([e for e in ordered('Chat', 'at', True, 200) if startswith(e.eid, 'membrane::Chat:main:message:') and before(after(e.eid, 'membrane::Chat:main:message:'), ':') == after(e.eid, 'membrane::Chat:main:message:') and e.at != None], this.n or 20)])
+-- THE REACTOR LOOP (the chat page's accordion): the mind's turns, OLDEST first (`at` ASC), each `{at, woke, in, reply}`, from the peers' `Vm:<ns>.turns`. Served ON the
+-- chat view the page already follows (`membrane::ChatView:main`), so the page reads it with the value it subscribes -- it never subscribes a peer root (`Peers:`, `Vm:`) itself.
+ChatView.turns getter: sort_by(fold([], [concat(acc, v.turns) for v in instances('Vm') if v.kind == 'peer' and v.turns != None]), 'at', False)
 
 Request.o_session getter: this.route == '/membrane/chat/message' or this.route == '/membrane/chat/messages' or startswith(this.route, '/membrane/chat/message/')
 Request.m_session getter: ['POST'] if this.route == '/membrane/chat/message' else ['GET']
@@ -80,26 +68,31 @@ Request.cm_at on-setter chat-message-sid:
   WHEN this.cm_at != None and this.cm_sid != '' and not this.cm_sid_bad:
     id = words(replace(str(this.cm_at * 1000), '.', ' '))[0] + '-' + tail('00000000' + replace(this.eid, 'Request:', ''), 8)
     membrane::Chat:main = Chat(name: 'main')
+    membrane::ChatView:main = ChatView(n: 20)
     membrane::Chat:session[this.cm_sid]:message[id] = ChatMessage(text: this.cm_text, at: this.cm_at)
     membrane::Chat:session[this.cm_sid]:message[id]:body = SemText(text: this.cm_text)
     membrane::Chat:session[this.cm_sid]:message[id]:body.mention = True
     membrane::Chat:main:time[id]:session[this.cm_sid] = ChatLine(chat: 'session:' + this.cm_sid)
-    membrane::Chat:session[this.cm_sid]:message[id].queued = True
+    ('Doorbell:chat').at = clock
     this.cm_id = id
 Request.cm_at on-setter chat-message:
   WHEN this.cm_at != None and this.cm_sid == '':
     id = words(replace(str(this.cm_at * 1000), '.', ' '))[0] + '-' + tail('00000000' + replace(this.eid, 'Request:', ''), 8)
     membrane::Chat:main = Chat(name: 'main')
+    membrane::ChatView:main = ChatView(n: 20)
     membrane::Chat:main:message[id] = ChatMessage(text: this.cm_text, at: this.cm_at)
     -- the messages are a two-way list: this one points back at the chat's last (`prev`), that one forward at this (`next`), and the chat's `last` is this one
     FOR p IN [x for x in [${'membrane::Chat:main'}['last']] if x != None]:
       membrane::Chat:main:message[id].prev = p
       (p).next = 'membrane::Chat:main:message:' + id
+      (p + ':body').recall_on = None   -- the ONE armed ask is the newest: let the previous one's recall stop computing
     membrane::Chat:main.last = 'membrane::Chat:main:message:' + id
+    membrane::Chat:main.last_person = 'membrane::Chat:main:message:' + id   -- the last PERSON message: the ask the recall is computed for (`Vm:<ns>.recall`)
     membrane::Chat:main:message[id]:body = SemText(text: this.cm_text)
     membrane::Chat:main:message[id]:body.mention = True
+    membrane::Chat:main:message[id]:body.recall_on = True   -- ARM the ask: `Vm:<ns>.recall` reads this body's `SemText.recall` (the mind's memory)
     membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
-    membrane::Chat:main:message[id].queued = True
+    ('Doorbell:chat').at = clock
     this.cm_id = id
 Request.cm_post getter:
   WHEN this.cm_text == '': {'status': 400, 'body': {'error': 'text required: {"text": "..."}'}}
@@ -139,40 +132,12 @@ Request.ev_snap on-setter ev-send:
 -- `?1` is the first key of the range, `?2` the first key past it (or the cursor: only keys below it), `?3` the row count. rows are None while the query runs: the reply waits for them.
 Request.hs_on getter: this.route == '/membrane/chat/messages'
 Request.hs_limit getter: max(1, (num(([q[1] for q in this.qpairs if q[0] == 'limit'] or ['20'])[0]) or 20))
-Request.hs_before getter: ([q[1] for q in this.qpairs if q[0] == 'before'] or [None])[0]
-Request.hs_sid getter: ([q[1] for q in this.qpairs if q[0] == 'sid'] or [None])[0]
--- a sid or a cursor with a colon names no key of the range: refused (a 400), never put in a key
-Request.hs_bad getter: replace(str(this.hs_sid or '') + str(this.hs_before or ''), ':', '') != str(this.hs_sid or '') + str(this.hs_before or '')
-Request.hs_prefix getter:
-  WHEN this.hs_sid == None: 'membrane::Chat:main:time:'
-  ELSE WHEN this.hs_sid == '': 'membrane::Chat:main:message:'
-  ELSE: 'membrane::Chat:session:' + this.hs_sid + ':message:'
--- the first key past the prefix: its last colon becomes `;` (the next character)
-Request.hs_end getter: head(this.hs_prefix, len(this.hs_prefix) - 1) + ';'
-Request.hs_hi getter: this.hs_prefix + this.hs_before if this.hs_before != None else this.hs_end
--- a message's rows: the message key and its children (`<id>:body`, ...) share the range; only the key with no colon after the prefix is a message
-Request.hs_sql_msg getter: 'SELECT k FROM c_field WHERE cls = \'Chat\' AND k >= ?1 AND k < ?2 AND instr(substr(k, length(?1) + 1), \':\') = 0 ORDER BY k DESC LIMIT ?3'
--- a time row is a leaf: `<id>:<where>`
-Request.hs_sql_time getter: 'SELECT k FROM c_field WHERE cls = \'Chat\' AND k >= ?1 AND k < ?2 ORDER BY k DESC LIMIT ?3'
-Request.hs_rows getter:
-  WHEN not this.hs_on or this.hs_bad: []
-  ELSE WHEN this.hs_sid == None: sql(this.hs_sql_time, this.hs_prefix, this.hs_hi, this.hs_limit + 1)
-  ELSE: sql(this.hs_sql_msg, this.hs_prefix, this.hs_hi, this.hs_limit + 1)
--- the cursor must be a message of this range: the unknown id is a 404 (one key lookup; in the time range, the first time row of that id)
-Request.hs_cut_lo getter: this.hs_prefix + this.hs_before + (':' if this.hs_sid == None else '')
-Request.hs_cut_hi getter: this.hs_prefix + this.hs_before + (';' if this.hs_sid == None else ':')
-Request.hs_cut getter: sql('SELECT k FROM c_field WHERE cls = \'Chat\' AND k >= ?1 AND k < ?2 AND (?3 = 1 OR k = ?1) LIMIT 1', this.hs_cut_lo, this.hs_cut_hi, 1 if this.hs_sid == None else 0) if this.hs_on and this.hs_before != None and not this.hs_bad else []
--- a message range gives the message key; a time range names the chat in its `<where>` (`main` or `session:<sid>`)
-Request.hs_ids getter: [{'eid': (${r}['k'] if this.hs_sid != None else 'membrane::Chat:' + after(replace(${r}['k'], this.hs_prefix, ''), ':') + ':message:' + before(replace(${r}['k'], this.hs_prefix, ''), ':')), 'id': before(replace(${r}['k'], this.hs_prefix, ''), ':')} for r in head(this.hs_rows, this.hs_limit)] if this.hs_rows != None else None
-Request.hs_page getter: sort_by(this.hs_ids, 'id')
-Request.hs_more getter: len(this.hs_rows) > this.hs_limit
--- the page's messages: each is its flat page_view (a message is read by eid, which loads it)
-Request.hs_msgs getter: [${r['eid']}['page_view'] for r in this.hs_page] if this.hs_page != None else None
-Request.hs_get getter:
-  WHEN this.hs_bad: {'status': 400, 'body': {'error': 'sid and before must not contain a colon'}}
-  ELSE WHEN this.hs_rows == None or this.hs_cut == None: None
-  ELSE WHEN this.hs_before != None and len(this.hs_cut) == 0: {'status': 404, 'body': {'error': 'no such message'}}
-  ELSE: {'status': 200, 'body': {'messages': this.hs_msgs, 'more': this.hs_more, 'next': this.hs_page[0]['id'] if this.hs_more else None}}
+-- THE HISTORY READS THE GRAPH, not the store: under derivation the messages live in the field (ports), so the store is empty. The newest
+-- page, ordered by `at`, newest first. A message is a key under the prefix with no colon after it (its children, `:body`, have one).
+Request.hs_prefix getter: 'membrane::Chat:main:message:'
+Request.hs_page getter: [e for e in ordered('Chat', 'at', True, 500) if startswith(e.eid, this.hs_prefix) and before(after(e.eid, this.hs_prefix), ':') == after(e.eid, this.hs_prefix) and e.at != None] if this.hs_on else None
+Request.hs_msgs getter: fold([], [concat([${x}['page_view']], acc) for x in head(this.hs_page, this.hs_limit)]) if this.hs_page != None else None
+Request.hs_get getter: {'status': 200, 'body': {'messages': this.hs_msgs or [], 'more': False, 'next': None}} if this.hs_on else None
 
 Request.r_session getter:
   WHEN this.route == '/membrane/chat/message': this.cm_post

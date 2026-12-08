@@ -14,6 +14,10 @@ Boot.started on-setter link-allow-seed:
     ('LinkAllow:seed').done = True
     ('LinkAllow:setting').prefixes = ['Setting:']
     ('LinkAllow:doorbell').prefixes = ['Doorbell:']
+-- THE CHAT OVER THE LINK: the chat page subscribes `membrane::ChatView:main.rows` (the newest page, one value) instead of the doorbell+HTTP poll (packs/chat.c1f); only the chat VIEW leaves the `Chat:` keys, never a message body
+Boot.started on-setter link-allow-chatview:
+  WHEN ${'LinkAllow:chatview'}['prefixes'] == None:
+    ('LinkAllow:chatview').prefixes = ['ChatView:']
 -- who is connected: a tab that comes and goes with its peer follows `Peers:seat` (packs/link.c1f). A VIRTUAL entity's values are carried like any other (the Log tab subscribes to `membrane::LogView:<ns>`, a virtual view; below).
 Boot.started on-setter link-allow-log:
   WHEN ${'LinkAllow:log'}['prefixes'] == None:

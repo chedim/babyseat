@@ -47,9 +47,26 @@ Vm.state getter:
   ELSE: 'connected'
 -- a Vm with a `link` (written by the seat's peer driver, cliffvm:src/peers.rs: `up` or `gone`) is a PEER (a program on this machine over shared memory); any other is a page
 Vm.kind getter: 'peer' if this.link != None else 'page'
+-- THE MIND'S WORK (the reactor's notification): `Vm:<ns>.unprocessed` is the LAST PERSON message as `{eid, text, sent_by}`. NOTHING reads it, so it is an
+-- UNCOVERED getter: its change is an engine SIGNAL the mind reacts to -- no subscription, no poll, no inbox append. It is the last PERSON message, NOT the last
+-- message: an ANSWER the mind writes changes `Chat:main.last` but not `last_person`, so a person message that arrived mid-turn is not swallowed by it.
+Vm.unprocessed getter:
+  m = ${'membrane::Chat:main'}['last_person']
+  {'eid': str(m), 'text': str(${m}['text'] or ''), 'sent_by': 'person', 'at': ${m}['at']} if m != None else None
+-- THE MIND'S HEARTBEAT (the clock): `Vm:<ns>.beat` is the current MINUTE. Uncovered -> its change is a SIGNAL once a minute, so the mind wakes periodically
+-- (to work or to speak out of turn) with nothing pushed at it.
+Vm.beat getter: words(replace(str(clock / 60), '.', ' '))[0]
+-- THE MIND'S RECALL: `Vm:<ns>.recall` is `SemText.recall` of the last PERSON message's body (the chat setter arms `recall_on` on it). Uncovered -> a SIGNAL.
+Vm.recall getter:
+  m = ${'membrane::Chat:main'}['last_person']
+  ${m + ':body'}['recall'] if m != None else None
 -- WHO IS CONNECTED: `Peers:seat.up` lists the namespaces of the peers whose link is up. A page follows it by its link (`LinkAllow:log`), so a tab can come and go with its peer.
 Peers.kind getter: 'peers'
 Peers.up getter: [replace(v.eid, 'Vm:', '') for v in instances('Vm') if v.kind == 'peer' and v.link == 'up']
+-- WHAT THE MIND IS DOING (the seat's view, for the page's status line): every peer that publishes a status (`Vm.doing`/`Vm.woke`), one line each.
+Peers.mind getter: join([replace(v.eid, 'Vm:', '') + ': ' + str(v.doing or '?') + ((' · ' + str(v.woke)) if v.woke else '') for v in instances('Vm') if v.kind == 'peer' and v.doing != None], ' · ')
+-- THE REACTOR LOOP (the chat page's accordion): the last turns the mind published on `Vm:<ns>.turns`, NEWEST first.
+Peers.turns getter: sort_by(fold([], [concat(acc, v.turns) for v in instances('Vm') if v.kind == 'peer' and v.turns != None]), 'at', True)
 Boot.started on-setter peers-root:
   WHEN len([p for p in instances('Peers')]) == 0:
     ('Peers:seat').born = clock

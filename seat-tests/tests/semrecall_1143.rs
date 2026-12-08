@@ -12,13 +12,14 @@ use std::path::PathBuf;
 fn repo() -> PathBuf { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap() }
 fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
 
-/// `Box.go` makes a chat message as the chat does (message, body, mention, turn); `Box.ans` makes its answer's body as chat_turn does; `Leaf.go` makes a text that is not the chat's
+/// `Box.go` makes a chat message as the chat does (message, body, mention, turn, and the chat's two-way list `prev`/`next`/`last`, linked like the chat setter so the recall's
+/// window walks back through them); `Box.ans` makes its answer's body as chat_turn does; `Leaf.go` makes a text that is not the chat's
 const MAKER: &str = "PACK srmaker 1\nIMPORT semtext 1\nIMPORT chat 1\n\
-Box.go on-setter make:\n  ALWAYS:\n    membrane::Chat:main:message[this.k] = ChatMessage(text: this.t, at: this.at)\n    membrane::Chat:main:message[this.k]:body = SemText(text: this.t)\n    membrane::Chat:main:message[this.k]:body.mention = True\n    membrane::Chat:main:message[this.k]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + this.k, queued_at: this.at)\n\
+Box.go on-setter make:\n  ALWAYS:\n    membrane::Chat:main:message[this.k] = ChatMessage(text: this.t, at: this.at)\n    membrane::Chat:main:message[this.k]:body = SemText(text: this.t)\n    membrane::Chat:main:message[this.k]:body.mention = True\n    membrane::Chat:main:message[this.k]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + this.k, queued_at: this.at)\n    FOR p IN [x for x in [${'membrane::Chat:main'}['last']] if x != None]:\n      membrane::Chat:main:message[this.k].prev = p\n      (p).next = 'membrane::Chat:main:message:' + this.k\n    membrane::Chat:main.last = 'membrane::Chat:main:message:' + this.k\n\
 Box.ans on-setter answer:\n  WHEN this.ans != None:\n    membrane::Chat:main:message[this.k]:turn:response:body = SemText(text: this.ans)\n    membrane::Chat:main:message[this.k]:turn:response:body.mention = True\n\
 Leaf.go on-setter leaf:\n  WHEN this.go != None:\n    Leaf:x[this.k]:body = SemText(text: this.go)\n    Leaf:x[this.k]:body.mention = True\n";
 
-/// a seat with a store (the window is read from the store's key order) and its drivers on; no model server
+/// a seat with a store (the packs load as the barest seat's) and its drivers on; no model server
 fn seat() -> Host { seat_opts(&props(json!({"chat_claude_bin": "/usr/bin/true", "seat_default": "claude", "chat_auth": "login"})), true) }
 /// a seat with no store and no drivers: the receipts are the test's
 fn seat_with(facts: &Map<String, J>) -> Host { seat_opts(facts, false) }

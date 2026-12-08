@@ -337,78 +337,48 @@ scenario('polls: list period, active period, no overlap, and again after a send'
   w.tick(0.1); assert.equal(w.reqs('history').length, 4, 'a poll right after a send');
 });
 
-// 5b. THE DOORBELL (#1143, the graph link slice 2, docs/graph-link.md decision 10): with the link up the view subscribes ONE value, `membrane::Doorbell:chat.at`, and reads the history route ONLY when it changed:
-// no 700 ms / 3 s timer. (The test plays the link: the foreign entity is fed as a local one, which every engine reads and never subscribes.) Counted in requests, never time.
-scenario('with the link up the history is read only when the doorbell rings: no timer, one read per ring, none while hidden, the poll timers return when the link is down', () => {
-  const w = world(); w.open();
-  w.feed('Link:page', 'Link', { up: true });
-  w.reply('history', 200, page([MSGS[0], MSGS[1]]));               // a running turn: the active timer would poll at 700 ms
+// 5b. THE CHAT OVER THE LINK (docs/graph-link.md, D10): with the link up the view subscribes ONE value, `membrane::ChatView:main.rows` (the
+// newest page of flat rows), and draws from it — NO history route, NO 700 ms / 3 s timer. The poll timers are the fallback when the link is down.
+// (The test plays the link: the foreign entity is fed as a local one, which every engine reads and never subscribes.) Counted in requests, never time.
+scenario('with the link up the chat is drawn from the ChatView value: no timer, no history read; the timers return when the link is down', () => {
+  const w = world();
+  w.feed('Link:page', 'Link', { up: true });                       // the link is up BEFORE the view opens
+  w.open();
+  w.reply('history', 200, page([MSGS[0], MSGS[1]]));               // answer the one initial load (a running turn: the active timer would poll)
   const reads = () => w.reqs('history').length;
-  assert.equal(reads(), 1);
+  assert.equal(reads(), 1, 'the one initial load at open (the cursor for "load older")');
   for (let i = 0; i < 400; i++) w.tick(0.1);                       // 40 s of ticks
   assert.equal(reads(), 1, 'no timer poll, running turn or not');
-  w.feed('membrane::Doorbell:chat', 'Doorbell', { at: 100 });      // the first value of the bell: one read (a message may have come between the load and the subscription)
-  w.tick(0.1); assert.equal(reads(), 2, 'a ring is one read'); assert.equal(w.asked('history').url, '/membrane/chat/messages?limit=10');
-  w.feed('membrane::Doorbell:chat', 'Doorbell', { at: 101 });
-  w.tick(0.1); assert.equal(reads(), 2, 'a ring while a read is out is not a second request');
-  w.reply('history', 200, page([MSGS[0], MSGS[1]]));
-  w.tick(0.1); assert.equal(reads(), 3, 'the ring that came meanwhile is read once the first is answered');
-  w.reply('history', 200, page([MSGS[0], MSGS[1]]));
-  for (let i = 0; i < 200; i++) w.tick(0.1);
-  assert.equal(reads(), 3, 'quiet again');
+  w.feed('membrane::ChatView:main', 'ChatView', { rows: MSGS });   // the seat pushed the chat page
+  w.tick(0.1);
+  assert.equal(reads(), 1, 'the pushed rows draw the chat: no history read');
+  assert.ok(w.get('ChatRow:' + MSGS[0].id) != null, 'each pushed row became a ChatRow');
   w.feed('Conn:page', 'Conn', { hidden: true });
-  w.feed('membrane::Doorbell:chat', 'Doorbell', { at: 102 });
-  w.tick(5); assert.equal(reads(), 3, 'hidden: nothing is read');
+  w.tick(5); assert.equal(reads(), 1, 'hidden: nothing is read');
   w.feed('Conn:page', 'Conn', { hidden: false });
-  w.tick(0.1); assert.equal(reads(), 4, 'visible again: the ring that was owed is read once');
-  w.reply('history', 200, page([MSGS[0], MSGS[1]]));
-  // a send reads at once (the person's own message), link or not
-  w.write('DomNode:chat:input', 'value', 'go');
-  w.write('DomNode:chat:input', 'key', { key: 'Enter', shift: false, ctrl: false, time: 1 });
-  w.reply('send', 202, { id: '3000-1' });
-  w.tick(0.1); assert.equal(reads(), 5, 'a read right after a send');
-  w.reply('history', 200, page([MSGS[0], MSGS[1]]));
-  // the link goes down: the timers are back (the active period while a turn runs)
+  w.tick(0.1); assert.equal(reads(), 1, 'visible again: still no read (the value is pushed)');
+  // the link goes down: the poll timers are back (the active period while a turn runs)
   w.feed('Link:page', 'Link', { up: false });
-  w.tick(0.8); assert.equal(reads(), 6, 'no link: the poll timers are the fallback');
+  w.tick(0.8); assert.equal(reads(), 2, 'no link: the poll timers are the fallback');
 });
 
-// 5b2. a read that does not succeed leaves the page owing it: with the link up the next tick asks again, without a new ring (it used to wait for the next ring, so the note "the view asks again" was a lie)
-scenario('with the link up a read that failed or timed out is asked again without a new ring; a good answer hides the note and the page is quiet', () => {
-  const w = world(); w.open();
+// 5c. THE REAL ENGINE PATH: the engine names ONE subscription, `membrane::ChatView:main.rows`, and a value the link feeds draws the chat (no history read)
+scenario('the engine subscribes only the chat view value, and a value fed by the link draws the chat', () => {
+  const w = world(); w.f.set_ns('pAAAAAAAA');
   w.feed('Link:page', 'Link', { up: true });
-  w.reply('history', 200, page([MSGS[0], MSGS[1]]));
+  w.open();
+  w.reply('history', 200, page([MSGS[0], MSGS[1]]));   // the one initial load (the "load older" cursor)
+  assert.equal(w.subs.length, 1, 'the chat view reads ONE value of the seat\'s and nothing else (never Chat:, never a peer root)');
+  assert.equal(w.subs[0].eid, 'membrane::ChatView:main');
+  assert.deepEqual([...w.subs[0].props].sort(), ['rows', 'turns'], 'the chat page value: the rows and the reactor turns');
   const reads = () => w.reqs('history').length;
-  w.feed('membrane::Doorbell:chat', 'Doorbell', { at: 100 });
-  w.tick(0.1); assert.equal(reads(), 2);
-  w.fail('history', 'timeout after 10 s');
-  assert.equal(w.get('DomNode:chat:pollnote').hidden, false, 'the failure is said');
-  w.tick(0.1); assert.equal(reads(), 3, 'asked again without a new ring');
-  w.fail('history', 'timeout after 10 s');
-  w.tick(0.1); assert.equal(reads(), 4, 'and again while it fails');
-  w.reply('history', 200, page([MSGS[0], MSGS[1]]));
-  assert.equal(w.get('DomNode:chat:pollnote').hidden, true, 'a good answer hides the note');
+  assert.equal(reads(), 1, 'the initial load only');
   for (let i = 0; i < 100; i++) w.tick(0.1);
-  assert.equal(reads(), 4, 'no extra read after a good answer');
-});
-
-// 5c. THE REAL ENGINE PATH: the engine names ONE subscription, the doorbell's `at`, and a value the link feeds rings it (the same counts as 5b, with the hooks instead of a local entity)
-scenario('the engine subscribes only the doorbell, and a value fed by the link is one read of the history', () => {
-  const w = world(); w.f.set_ns('pAAAAAAAA'); w.open();
-  w.reply('history', 200, page([MSGS[0], MSGS[1]]));
-  assert.equal(w.subs.length, 0, 'link not up: nothing subscribed');
-  w.feed('Link:page', 'Link', { up: true });
-  assert.deepEqual(w.subs, [{ eid: 'membrane::Doorbell:chat', props: ['at'] }], 'the chat view reads one value of the seat\'s and nothing else (never Chat:)');
-  const reads = () => w.reqs('history').length;
-  for (let i = 0; i < 100; i++) w.tick(0.1);
-  assert.equal(reads(), 1, 'pending: no read, no timer');
-  w.f.feed_val('membrane::Doorbell:chat', 'at', '100.5', 1, w.t); w.flush();
-  w.tick(0.1); assert.equal(reads(), 2, 'a ring is one read');
-  w.reply('history', 200, page([MSGS[0], MSGS[1]]));
-  for (let i = 0; i < 100; i++) w.tick(0.1);
-  assert.equal(reads(), 2, 'quiet');
-  w.f.feed_val('membrane::Doorbell:chat', 'at', '101.5', 2, w.t); w.flush();
-  w.tick(0.1); assert.equal(reads(), 3);
+  assert.equal(reads(), 1, 'no timer while the link is up');
+  w.f.feed_val('membrane::ChatView:main', 'rows', JSON.stringify(MSGS), 1, w.t); w.flush();
+  w.tick(0.1);
+  assert.equal(reads(), 1, 'the value draws the chat: no history read');
+  assert.ok(w.get('ChatRow:' + MSGS[0].id) != null, 'the pushed rows became ChatRows');
   assert.equal(w.subs.length, 1, 'no further subscription');
 });
 
@@ -556,5 +526,22 @@ scenario('a turn that ended with an error is a note, not a seat answer', () => {
   const w = world(); w.open();
   w.reply('history', 200, page([{ id: '4001-2', text: 'y', state: 'error', response: 'it failed', turn: { state: 'error', started: 1, ended: 2 }, tools: [], tool_calls: [] }]));
   assert.equal(row(w, '4001-2', ':ans').class, 'bubble note');
+});
+// THE REACTOR LOOP (the accordion just above the composer): the mind's last turns from the chat view's `turns` (the seat computes it), newest first, over the link
+scenario('the reactor loop is a collapsed accordion just above the composer, its last turns from ChatView', () => {
+  const w = world(); w.f.set_ns('pAAAAAAAA');
+  w.feed('Link:page', 'Link', { up: true });   // the link is up: the accordion reads ChatView:main.turns by its link
+  w.open();
+  assert.equal(w.n('react').tag, 'details'); assert.equal(w.n('react').class, 'reactloop'); assert.equal(w.n('react').parent, 'DomNode:chat:root');
+  assert.equal(w.n('react:sum').tag, 'summary'); assert.equal(w.n('react:sum').text, 'Reactor loop');
+  assert.equal(w.n('react:body').class, 'reactturns'); assert.equal(w.n('react:body').parent, 'DomNode:chat:react');
+  w.f.feed_val('membrane::ChatView:main', 'turns', JSON.stringify([{ at: 200.0, woke: 'the heartbeat', in: '-- NOW 20:00\n--   by router\n--     x = 1\nWINDOW-A', reply: 'boop!' }, { at: 100.0, woke: "a person's message", in: 'WINDOW-B', reply: 'hello' }]), 1, w.t); w.flush();
+  const turns = [...new Set(w.log.filter((e) => e.prop === 'parent').map((e) => e.eid))].filter((k) => (w.get(k) || {}).parent === 'DomNode:chat:react:body');
+  assert.equal(turns.length, 2, 'both turns are drawn');
+  assert.ok(turns.every((k) => w.get(k).tag === 'details'), 'each turn is its own fold');
+  const all = w.text('DomNode:chat:react:body');
+  assert.ok(all.includes('boop!') && all.includes('hello'), 'the reply (what came out) is shown');
+  assert.ok(all.includes('WINDOW-A') && all.includes('WINDOW-B'), 'the window (what went in) is shown');
+  assert.ok(!all.includes('-- '), 'the window\'s `-- ` comment prefixes are stripped for display');
 });
 console.log(`chat_view: ok (${n} scenarios)`);
