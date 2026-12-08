@@ -187,6 +187,29 @@ fn a_peer_writes_code_and_gets_the_value_back_on_the_same_node() {
 }
 
 #[test]
+fn a_program_whose_value_is_text_speaks_the_reply_into_the_chat() {
+    // THE REPLY IS THE PROGRAM'S VALUE (docs/messenger.md): a program whose value is a non-empty TEXT IS the mind's reply, and the seat builds the message from it HERE, in the same round.
+    let (run, _n, mut peer) = seat_with_grants("lc-say", Some(json!(["*"])), &[]);
+    assert_eq!(ask(&mut peer, "membrane::Cliff:kitchen:say", "code", json!("'hi there'")), None);
+    let last = wait_for(&run, "membrane::Chat:main", "last", "say", 60);
+    assert!(last.contains("-rsay"), "the value built a message (its id carries the node's suffix) and made it the chat's last: {last}");
+    let rid = read(&run, "membrane::Chat:main", "last").rsplit(':').next().unwrap().to_string();
+    assert_eq!(read(&run, &eid(&rid, ""), "text"), "hi there", "the message's text IS the program's value");
+    assert_eq!(read(&run, &eid(&rid, ""), "sent_by"), "reactor", "the seat is the sender");
+    assert!(read(&run, &eid(&rid, ""), "body").len() > 0, "it carries its SemText body like any message");
+}
+
+#[test]
+fn a_program_whose_value_is_not_text_does_not_speak() {
+    let (run, _n, mut peer) = seat_with_grants("lc-nosay", Some(json!(["*"])), &[]);
+    assert_eq!(ask(&mut peer, "membrane::Cliff:kitchen:num", "code", json!("1 + 2")), None);
+    assert!(wait_for(&run, "membrane::Cliff:kitchen:num", "result", "3", 60).contains('3'));
+    std::thread::sleep(Duration::from_millis(300));
+    let last = read(&run, "membrane::Chat:main", "last");
+    assert!(last.starts_with("null") || !last.contains("num"), "a number value is not a reply: {last}");
+}
+
+#[test]
 fn a_block_that_fails_writes_error_text_not_a_result() {
     let (run, _n, mut peer) = seat_with_grants("lc-cliff-err", Some(json!(["*"])), &[]);
     assert_eq!(ask(&mut peer, "membrane::Cliff:kitchen:bad", "code", json!("this is not a block ((")), None);

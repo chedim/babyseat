@@ -223,6 +223,24 @@ Cliff.said on-setter cliff-peer-finish:
     this.result = ${this.said}['result']
     this.error = ${this.said}['error']
 
+-- THE REPLY IS THE PROGRAM'S VALUE (docs/messenger.md): a program whose VALUE is a non-empty TEXT speaks -- the value IS the mind's words, and the seat builds the reply message
+-- from it HERE, in the same round, exactly as the reactor's message_run did (ChatMessage + its SemText body with mention, the time row, the chat's two-way list, `last` and the doorbell). There
+-- is no `Chat.send` setter: a setter's own write lands a round late, so the value-driven construction is what keeps the answer in its turn. `<ms>` is `clock` in milliseconds, so message key
+-- order is time order; `<cid>` is this node's id suffix (unique per turn).
+Cliff.speak getter: this.val if this.val is Text and strip(str(this.val)) != '' else None
+Cliff.speak on-setter cliff-peer-speak:
+  WHEN this.speak != None:
+    mid = str(clock) + '-r' + this.cid
+    membrane::Chat:main:message[mid] = ChatMessage(text: this.speak, sent_by: 'reactor', at: clock)
+    membrane::Chat:main:message[mid]:body = SemText(text: this.speak)
+    membrane::Chat:main:message[mid]:body.mention = True
+    membrane::Chat:main:time[mid]:main = ChatLine(chat: 'main')
+    FOR p IN [x for x in [${'membrane::Chat:main'}['last']] if x != None]:
+      membrane::Chat:main:message[mid].prev = p
+      (p).next = 'membrane::Chat:main:message:' + mid
+    membrane::Chat:main.last = 'membrane::Chat:main:message:' + mid
+    ('Doorbell:chat').at = clock
+
 -- ---- entity_read: the store's row (stored properties, a failed property shown as `Error: <reason>` through the entity's `failed`) or one property through the field ---------------------------------------------------
 Request.mc_r_spec getter: strip(str(${this.mc_args}['spec'] or ''))
 Request.mc_r_id getter: str(${this.mc_r_spec}['eid']) if ${this.mc_r_spec}['eid'] != None else this.mc_r_spec
