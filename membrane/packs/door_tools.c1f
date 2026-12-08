@@ -29,6 +29,11 @@ Request.m_tools getter: ['POST']
 -- `entity_write {spec: 'Pack:<name>', prop: 'text', value: <c1f>}` makes the entity (this pack owns the class) and the HOST loads the text
 -- (`Fields::set_pack`), then mirrors `loaded`, `error` and `good_text` back. `state` says in one word what became of the last text.
 Pack.state getter: 'removed' if str(this.text or '') == '' else ('error' if this.error != None else ('loaded' if this.loaded == True else 'waiting'))
+-- `defs` writes a pack from a LIST of definition lines instead of one quoted blob: `('Pack:<name>').defs = ["Self.name getter: 'Memo'", "Self.age getter: 7"]`.
+-- The lines are joined with real newlines into `text`, which loads the pack: no embedded newlines in a value and nothing to escape as one big string.
+Pack.defs on-setter pack-defs:
+  ALWAYS:
+    this.text = join(this.defs, '\n')
 
 -- ---- the JSON-RPC request ---------------------------------------------------------------------------------------------------------------
 Request.mc_rpc getter:
