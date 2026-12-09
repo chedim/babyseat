@@ -50,7 +50,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [token-growth.md](token-growth.md) | why input tokens per turn grow on a real store |
 | [field-as-derivation.md](field-as-derivation.md) | the redefinition: the field stops being a store and becomes a live projection of packs and real objects — the closure rule (park + auto-run to add, refuse + report to remove), the derivation port store, the signal feed, sources, the hot primitives, the storage; built in `cliffvm` 0.5.8 |
 | [append-write.md](append-write.md) | an append write for c1f: design, not built |
-| [two-minds.md](two-minds.md) | two minds on one seat: a local model peer keeps a constant window into the graph (`Window:main`) and a cloud answerer (graphlink-react over OpenRouter) answers the person's turns by reading it — the split, the one-owner rule, the signal partition, the cost levers, A→B (design; the seat-side `Window` class is built, the rest not) |
+| [two-minds.md](two-minds.md) | two minds on one seat: a local model peer keeps a constant window into the graph (`Window:main`) and a cloud answerer (graphlink-react over OpenRouter) answers the person's turns by reading it — the split, the one-owner rule, the signal partition, the cost levers, A→B (design; the seat class, the local publish and the cloud read are built; the signal partition/roles are not) |
 | [lexicon-design.md](lexicon-design.md) | a lexicon in the graph: design, nothing built |
 | [geocalendar.md](geocalendar.md) | GeoCalendar: a shared feature where a chat is a place in time and space (first draft, for discussion) |
 | [logo/README.md](logo/README.md) | the logo files |
