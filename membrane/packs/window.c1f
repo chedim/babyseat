@@ -1,0 +1,6 @@
+PACK window 1
+RESIDENT Window
+-- THE WINDOW (#1143, docs/two-minds.md): `Window:main` is ONE entity a mind keeps up to date with the graph — a bounded "current picture" a second mind reads.
+-- Properties (the writer's choice; not enforced here): `summary` (a text: how the turns that scrolled out read back), `recent` (a list: the newest turns),
+-- `working_set` (a dict: the hot entities), `at` (a number: when the window was last written; `updated` is VM-provided and cannot be a property). The pack only declares the class so the outside write is kept: a RESIDENT, journalled write,
+-- so a replay and a restart see the last value. The local mind writes it; the cloud answerer reads it. Nothing here computes it.

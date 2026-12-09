@@ -1,6 +1,6 @@
 # Two minds on one seat: the local window and the cloud answerer (DESIGN, not built; no branch carries it)
 
-Status: **design from the operator's 2026-12-09 conversation. Nothing here is built.** It records the split of two minds behind one seat: a local model peer (`membrama`) that keeps a **constant window** into the graph, and a cloud answerer (a `graphlink-react` peer over OpenRouter or any OpenAI-compatible endpoint) that answers the person's turns by reading that window. Every number, new fact, new entity and new pack rule below is a DECISION for the operator. What the reactor is today is in [messenger.md](messenger.md); the peers are in [graph-link.md](graph-link.md); membrama's loop is in its own `docs/design.md`; the derivation and its signal feed are in [field-as-derivation.md](field-as-derivation.md).
+Status: **design from the operator's 2026-12-09 conversation. Only the seat-side class is built** — `membrane/packs/window.c1f` (`RESIDENT Window`, so a peer's write to `Window:main` is kept) and its test `seat-tests/tests/window_1143.rs`. The rest — the local mind maintaining it, the cloud answerer reading it, the signal partition, per-peer banners — is NOT built. It records the split of two minds behind one seat: a local model peer (`membrama`) that keeps a **constant window** into the graph, and a cloud answerer (a `graphlink-react` peer over OpenRouter or any OpenAI-compatible endpoint) that answers the person's turns by reading that window. Every number, new fact, new entity and new pack rule below is a DECISION for the operator. What the reactor is today is in [messenger.md](messenger.md); the peers are in [graph-link.md](graph-link.md); membrama's loop is in its own `docs/design.md`; the derivation and its signal feed are in [field-as-derivation.md](field-as-derivation.md).
 
 ## The two goals
 
@@ -37,7 +37,7 @@ person ⇄ seat (the graph, source of truth)
 
 ## The portable window artifact
 
-- One entity, say `Window:main` (the name is a decision), written continuously by the local mind: a **bounded** current picture — the working set (hot entities, newest first), a rolling summary of older turns, and the recent raw turns. It is the "constant window" made a first-class node; the graph literally forms a window into itself.
+- One entity, `Window:main` (the class `Window` is built: `membrane/packs/window.c1f`, `RESIDENT`, props `summary`/`recent`/`working_set`/`at`; a peer's write is kept), written continuously by the local mind: a **bounded** current picture — the working set (hot entities, newest first), a rolling summary of older turns, and the recent raw turns. It is the "constant window" made a first-class node; the graph literally forms a window into itself.
 - The cloud answerer reads it each turn as part of its prompt (it already reads the banner and the authored changes). Recent raw turns plus the local summary keep the prompt **small and prefix-cacheable**; the cloud never re-ingests the whole history.
 - Bounded by construction: the local mind summarizes what rolls out (the cold tier, [protocol-compression.md](protocol-compression.md)), so `Window:main` stays within the cell/value caps and within the cloud model's context.
 - Alternative weighed: ride it on `Banner:admin:main.words`. Rejected as the default because the banner is the answerer's own continuity; a separate `Window:main` keeps the window's owner (local) distinct from the answer text.
@@ -76,7 +76,7 @@ person ⇄ seat (the graph, source of truth)
 
 ## Not built / open
 
-- Everything: `Window:main` and its pack rules; the local mind maintaining it (membrama's stateful loop, the sibling design); the cloud answerer reading it (`graphlink-react`); the signal partition; per-peer banners; the B assignee.
+- The seat-side class is built (`membrane/packs/window.c1f`, test `window_1143.rs`). Not built: the local mind writing `Window:main` (membrama's stateful loop, the sibling design); the cloud answerer reading it (`graphlink-react`); the signal partition; per-peer banners; the B assignee; a link-policy entry so a page or peer may subscribe to `Window:`.
 - Open decisions: the `Window:main` shape and caps; the local summary method; the signal the local mind subscribes to for upkeep; whether the person can address a specific mind.
 
 ## Tests (none yet)
