@@ -1,6 +1,6 @@
 # cliffvm: the seat's program (developer and operator reference)
 
-Status: describes the ENGINE `cliffvm` 0.5.9 (the engine lives in the cliffvm repository, `cliffvm:` below; `membrane/packs/`, `membrane/apps/barest.c1f/`). 0.7.63 is babyseat's PRODUCT version (README, CHANGELOG), not the engine's. Every claim was checked against the code or a test named next to it. The Python seat is gone (its source is the tag `python-seat-last`);
+Status: describes the ENGINE `cliffvm` 0.5.10 (the engine lives in the cliffvm repository, `cliffvm:` below; `membrane/packs/`, `membrane/apps/barest.c1f/`). 0.7.63 is babyseat's PRODUCT version (README, CHANGELOG), not the engine's. Every claim was checked against the code or a test named next to it. The Python seat is gone (its source is the tag `python-seat-last`);
 Python is only the pip wrapper (`membrane/launcher.py`). The user-facing page is the README; auth is docs/auth.md. Items still in progress are marked with the branch that carries them.
 
 `cliffvm` is the cliffhanger field VM as a process of its own: no Python, no pyo3. `cliffvm --version` prints `cliffvm 0.7.63`
