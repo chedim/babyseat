@@ -353,10 +353,7 @@ Goal.plan_calls on-setter lane-planner:
     cn = this.chat_name
     this.plan_chat = cn
     membrane::Chat[cn] = Chat(name: cn, goal: this.eid)
-    membrane::Chat[cn]:message[id] = ChatMessage(text: this.plan_prompt, at: clock, pick: (${'Pool:workers'}['model'] or ''), lane: True)
-    membrane::Chat[cn]:message[id]:body = SemText(text: this.plan_prompt)
-    membrane::Chat[cn]:time[id]:main = ChatLine(chat: cn)
-    membrane::Chat[cn]:message[id].queued = True
+    ('membrane::Chat:' + cn).post = {'id': id, 'text': this.plan_prompt, 'by': '', 'link': False, 'queued': True, 'lane': True, 'pick': (${'Pool:workers'}['model'] or '')}
     membrane::Chat[cn].lanes = concat(${'membrane::Chat:' + cn}['lanes'] or [], [id])
 
 Task.started_ts on-setter lane-worker:
@@ -366,10 +363,7 @@ Task.started_ts on-setter lane-worker:
     cn = this.chat_name
     this.worker_chat = cn
     membrane::Chat[cn] = Chat(name: cn, goal: str(this.goal))
-    membrane::Chat[cn]:message[id] = ChatMessage(text: this.worker_prompt, at: clock, pick: (${'Pool:workers'}['model'] or ''), lane: True)
-    membrane::Chat[cn]:message[id]:body = SemText(text: this.worker_prompt)
-    membrane::Chat[cn]:time[id]:main = ChatLine(chat: cn)
-    membrane::Chat[cn]:message[id].queued = True
+    ('membrane::Chat:' + cn).post = {'id': id, 'text': this.worker_prompt, 'by': '', 'link': False, 'queued': True, 'lane': True, 'pick': (${'Pool:workers'}['model'] or '')}
     membrane::Chat[cn].lanes = concat(${'membrane::Chat:' + cn}['lanes'] or [], [id])
 
 -- the pump of the pool is the beat: every beat, a lane's answer that has landed is handed on (a reply already handed on is the same value: nothing runs)
@@ -420,10 +414,7 @@ Goal.tell on-setter tell-chat:
     id = words(replace(str(clock * 1000), '.', ' '))[0] + '-' + tail('00000000' + str(n), 8)
     this.tell_n = n
     membrane::Chat:main = Chat(name: 'main')
-    membrane::Chat:main:message[id] = ChatMessage(text: this.tell, at: clock, sent_by: 'goal')
-    membrane::Chat:main:message[id]:body = SemText(text: this.tell)
-    membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
-    membrane::Chat:main:message[id].queued = True
+    ('membrane::Chat:main').post = {'id': id, 'text': this.tell, 'by': 'goal', 'link': False, 'queued': True}
 
 -- THE METHOD WAIT (#738): a wait whose condition is {method, args, equals} (a method is a Tool the methods pack made a Command of: `ci.status` is
 -- Command:ci_status). goalgraph.c1f checks it on its own pace and writes method_call; this pack runs the Command then, with the args, and what the

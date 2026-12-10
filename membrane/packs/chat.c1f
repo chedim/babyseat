@@ -41,6 +41,37 @@ Chat.view getter: this.flat
 Chat.stream_view getter: this.flat
 Chat.history_view getter: this.flat
 Chat.page_view getter: this.flat
+
+-- THE CHAT COMPONENT'S SEAT PRIMITIVE (Phase 3, graphlink-chat): one way to add a message to ANY chat `Chat:<cn>` from another pack
+-- (goalgraph's Goal.tell and its worker lanes), so a worker/goal chat links and bodies a message the same way `main` does instead of each
+-- caller repeating the birth. Write `('membrane::Chat:' + cn).post = {id, text, by?, link?, queued?}`:
+--   id      the caller's id (its scheme is stable, e.g. the lane id the reply is collected by);
+--   by      the speaker ('' = the person/goal; the reactor still answers through its own sail, unchanged);
+--   link    true (default) joins the two-way list and moves `last`; false for an isolated lane message;
+--   queued  sets the queued mark (the reactor's outstanding work), when given.
+-- It does NOT set `last_person` or arm `recall_on` (the person's door does that) and does not speak or schedule anything.
+Chat.post on-setter chat-post:
+  WHEN this.post != None:
+    cn = after(this.eid, 'membrane::Chat:')
+    id = strip(str(${this.post}['id'] or ''))
+    txt = str(${this.post}['text'] or '')
+    by = str(${this.post}['by'] or '')
+    membrane::Chat[cn]:message[id] = ChatMessage(text: txt, at: clock, sent_by: by)
+    membrane::Chat[cn]:message[id]:body = SemText(text: txt)
+    membrane::Chat[cn]:message[id]:body.mention = True
+    membrane::Chat[cn]:time[id]:main = ChatLine(chat: cn)
+    FOR v IN ([${this.post}['queued']] if ${this.post}['queued'] != None else []):
+      membrane::Chat[cn]:message[id].queued = v
+    FOR v IN ([${this.post}['pick']] if ${this.post}['pick'] != None else []):
+      membrane::Chat[cn]:message[id].pick = v
+    FOR v IN ([${this.post}['lane']] if ${this.post}['lane'] != None else []):
+      membrane::Chat[cn]:message[id].lane = v
+    FOR x IN ([1] if ${this.post}['link'] != False else []):
+      FOR q IN [y for y in [${'membrane::Chat:' + cn}['last']] if y != None]:
+        membrane::Chat[cn]:message[id].prev = q
+        (q).next = 'membrane::Chat:' + cn + ':message:' + id
+      ('membrane::Chat:' + cn).last = 'membrane::Chat:' + cn + ':message:' + id
+
 -- THE CHAT PAGE OVER THE LINK (the page follows the chat with NO doorbell and no HTTP poll): the newest `n` flat rows as ONE value,
 -- ordered oldest-first. The chat page subscribes `membrane::ChatView:main.rows`; when it changes the page re-renders from it. The
 -- HTTP history route is kept only for "load older" (the page is longer than any one value: docs/graph-link.md, D10).
