@@ -273,6 +273,19 @@ Pool.beat on-setter pool-beat:
   ALWAYS:
     this.pump = this.beat
 
+-- THE ASSIGNMENT GOAL (#auto): with no OTHER open goal, keep one goal whose subject is to obtain an assignment from the user.
+-- It is ACTIVE (the reflex plans it) while it is the only goal; it goes dormant (its text cleared) when another goal appears, and
+-- returns when that goal is closed. The switch is the goal's `text`: a goal's `status` has no home in a pack (closing a goal is an
+-- outside write). Checked on the beat so a goal finishing is seen within a beat (instances() does not re-read on a status change).
+Boot.started on-setter seed-pool:
+  WHEN this.started != None:
+    ('Pool:workers').pump = clock
+Pool.pump on-setter assignment-reconcile:
+  WHEN this.pump != None and len([g for g in instances('Goal') if (g.status or 'open') == 'open' and g.eid != 'Goal:assignment']) == 0:
+    ('Goal:assignment').text = 'Obtain a goal or assignment from the user'
+  ELSE WHEN this.pump != None:
+    ('Goal:assignment').text = None
+
 -- THE WAIT CHECK (#738): `check` is the beat's time (written by wait-check on every beat the wait is due). An armed wait whose own pace (every_s) has
 -- come looks at its condition {field, prop, equals}: done when it holds, failed when deadline_min has passed since it armed, else still armed.
 -- A failed wait asks to be told to the chat (`escalate`).
