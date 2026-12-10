@@ -37,7 +37,7 @@ if [ -x "$sl" ]; then runner=$sl; sub=; else runner=$bin; sub=serve; fi
 if [ "$open_page" = 1 ]; then
   "$runner" $sub --root "$root/membrane" "$@" | while IFS= read -r line; do
     echo "$line"
-    case "$line" in "cliffvm serve: open "*) u=${line#cliffvm serve: open }; if [ "$(uname)" = Darwin ]; then open "$u"; else xdg-open "$u" >/dev/null 2>&1 || true; fi ;; esac
+    case "$line" in "seat-launcher: open "*|"cliffvm serve: open "*) u=${line#*: open }; if [ "$(uname)" = Darwin ]; then open "$u"; else xdg-open "$u" >/dev/null 2>&1 || true; fi ;; esac
   done
   exit 0
 fi

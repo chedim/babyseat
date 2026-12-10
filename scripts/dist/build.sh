@@ -56,8 +56,9 @@ grep -v '^[[:space:]]*#' "$mem/apps/barest.packs" | grep -v '^[[:space:]]*$' | w
   cp "$mem/packs/$n.c1f" "$tmp/packs/"
 done
 cp "$mem/packs/launcher.c1f" "$mem/packs/boot.json" "$tmp/packs/"
-# the barest app: the list of its packs and the app folder (the full seat's apps/field.c1f is not shipped)
+# the barest app: the union list (older engines) and the split lists (cliffvm 0.5.12+ seat-launcher reads graph then seat), and the app folder
 cp "$mem/apps/barest.packs" "$tmp/apps/"
+for l in graph.packs seat.packs; do [ -f "$mem/apps/$l" ] && cp "$mem/apps/$l" "$tmp/apps/"; done
 cp -R "$mem/apps/barest.c1f" "$tmp/apps/barest.c1f"
 
 cp "$root/LICENSE" "$tmp/LICENSE"

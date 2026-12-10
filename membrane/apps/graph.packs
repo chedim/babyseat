@@ -1,0 +1,32 @@
+# The common graph's packs, in load order (one shipped pack name per line, membrane/packs/<name>.c1f). This is what a seat is
+# WITHOUT the chat/UI: a headless graph any agent can attach to. The seat adds apps/seat.packs on top. The first is the root of trust.
+boot
+entity
+stats
+environment
+door
+door_auth
+fs
+edit
+proc
+cron
+fetch
+router
+sql
+store
+door_tools
+semtext
+mentions
+window
+llm
+vector
+embed
+context
+field
+entityrecall
+movelog
+door_fieldvm
+door_state
+link
+placement
+components
