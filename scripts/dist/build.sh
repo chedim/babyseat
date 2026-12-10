@@ -43,6 +43,9 @@ rm -rf "$tmp"
 mkdir -p "$tmp/bin" "$tmp/packs" "$tmp/apps"
 cp "$bin" "$tmp/bin/cliffvm"
 chmod 755 "$tmp/bin/cliffvm"
+# the seat's assembler (cliffvm 0.5.11 splits it out of the engine): ship it beside the binary when the release has one
+sl=$(dirname "$bin")/seat-launcher
+if [ -f "$sl" ]; then cp "$sl" "$tmp/bin/seat-launcher"; chmod 755 "$tmp/bin/seat-launcher"; fi
 # the bridge program the seat's peers run (graphlink-bridge, built by the same cargo build) goes beside it when there is one
 bridge=$(dirname "$bin")/graphlink-bridge
 if [ -f "$bridge" ]; then cp "$bridge" "$tmp/bin/graphlink-bridge"; chmod 755 "$tmp/bin/graphlink-bridge"; fi

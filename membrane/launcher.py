@@ -61,7 +61,8 @@ def main(argv: list[str] | None = None) -> None:
         print(f"this install is broken: its dist folder is version {dist_version()}, the package is {__version__}. "
               f"Reinstall it: `pip install --force-reinstall babyseat=={__version__}`.", file=sys.stderr)
         raise SystemExit(1)
-    os.execv(exe, [exe, "serve", *args])
+    seat = Path(exe).with_name("seat-launcher")
+    os.execv(str(seat), [str(seat), *args]) if seat.exists() else os.execv(exe, [exe, "serve", *args])
 
 
 if __name__ == "__main__":

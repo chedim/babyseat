@@ -8,4 +8,5 @@ case "${1:-}" in
     --version|-V) exec /opt/babyseat/bin/cliffvm --version ;;
     sh|bash|env|cat|ls) exec "$@" ;;            # `docker run ... sh` for a look inside
 esac
+if [ -x /opt/babyseat/bin/seat-launcher ]; then exec /opt/babyseat/bin/seat-launcher --port 4096 --bind 0.0.0.0 --data-dir /data "$@"; fi
 exec /opt/babyseat/bin/cliffvm serve --port 4096 --bind 0.0.0.0 --data-dir /data "$@"

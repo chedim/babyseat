@@ -126,6 +126,7 @@ cat > "$prefix/.babyseat.$$" <<EOF
 #!/bin/sh
 # babyseat: the seat of the current install ($prefix/current). Written by install.sh.
 case "\${1:-}" in --version|-V) exec "$prefix/current/bin/cliffvm" --version ;; esac
+if [ -x "$prefix/current/bin/seat-launcher" ]; then exec "$prefix/current/bin/seat-launcher" "\$@"; fi
 exec "$prefix/current/bin/cliffvm" serve "\$@"
 EOF
 chmod 755 "$prefix/.babyseat.$$"
