@@ -4099,7 +4099,7 @@
   ]
  },
  {
-  "name": "goalgraph: with no other goal, an assignment goal appears",
+  "name": "goalgraph: the pump never creates an assignment goal",
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
@@ -4115,6 +4115,11 @@
     "eid": "Pool:workers",
     "class": "Pool",
     "props": {}
+   },
+   {
+    "eid": "Goal:assignment",
+    "class": "Goal",
+    "props": {}
    }
   ],
   "writes": [
@@ -4128,12 +4133,12 @@
    {
     "eid": "Goal:assignment",
     "prop": "text",
-    "equals": "Obtain a goal or assignment from the user"
+    "none": true
    }
   ]
  },
  {
-  "name": "goalgraph: a real goal makes the assignment goal dormant",
+  "name": "goalgraph: the pump leaves an existing Goal:assignment alone",
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
@@ -4176,12 +4181,12 @@
    {
     "eid": "Goal:assignment",
     "prop": "text",
-    "none": true
+    "equals": "Obtain a goal or assignment from the user"
    }
   ]
  },
  {
-  "name": "goalgraph: closing the real goal brings the assignment goal back",
+  "name": "goalgraph: the pump never brings an assignment goal back",
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
@@ -4223,7 +4228,7 @@
    {
     "eid": "Goal:assignment",
     "prop": "text",
-    "equals": "Obtain a goal or assignment from the user"
+    "none": true
    }
   ]
  }
