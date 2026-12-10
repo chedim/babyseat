@@ -241,14 +241,7 @@ Cliff.speak on-setter cliff-peer-speak:
   ELSE WHEN this.speak != None:
     mid = str(clock) + '-r' + this.cid
     cn = this.chat
-    membrane::Chat[cn]:message[mid] = ChatMessage(text: this.speak, sent_by: 'reactor', at: clock)
-    membrane::Chat[cn]:message[mid]:body = SemText(text: this.speak)
-    membrane::Chat[cn]:message[mid]:body.mention = True
-    membrane::Chat[cn]:time[mid]:main = ChatLine(chat: cn)
-    FOR p IN [x for x in [${'membrane::Chat:' + cn}['last']] if x != None]:
-      membrane::Chat[cn]:message[mid].prev = p
-      (p).next = 'membrane::Chat:' + cn + ':message:' + mid
-    ('membrane::Chat:' + cn).last = 'membrane::Chat:' + cn + ':message:' + mid
+    ('membrane::Chat:' + cn).post = {'id': mid, 'text': this.speak, 'by': 'reactor'}
     ('Doorbell:chat').at = clock
 
 -- ---- entity_read: the store's row (stored properties, a failed property shown as `Error: <reason>` through the entity's `failed`) or one property through the field ---------------------------------------------------
