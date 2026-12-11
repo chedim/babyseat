@@ -1,6 +1,6 @@
 # The goal graph (the one pack `goalgraph`)
 
-**On `main` (not yet in a release): this page is NOT true there.** The planner and worker lanes are chat messages answered by a turn, and the turn engine is gone: a lane message waits pending until a reactor answers, and the pack still reads `:turn` and `:response` entities that no longer exist (`goalgraph.c1f` was not updated; it is not in `barest.packs`). Rewriting it for the messenger is not done.
+**Status: rewritten for the messenger/reactor (branches `reply-as-program` / `reply-is-a-program`, PRs #1256 / #100; not yet a release).** The planner and worker lanes are messages in the goal's own chat `goal-<name>`; each post records its id in `Chat:<chat>.lanes`, so the reactor's uncovered getter `Vm:<ns>.lanes` is a SIGNAL and the reactor answers that lane in its own batch loop (one per goal chat, isolated from the main chat and the others). The reactor writes the answer onto the lane message (`<message>.reply`, via the Cliff node's `reply_msg`), and the pool's pump collects it (`planner_reply`, `worker_reply`) and drops the id from `Chat:<chat>.lanes`. `goalgraph` is still a built-in pack: ship a change by writing `Pack:goalgraph` through the door (or a cliffvm release without the built-in).
 
 
 A goal is worked as a graph of tasks, waits and cards. A planner pass writes the graph, a pool of workers runs its tasks, and the chat is told when nothing moves any more.
@@ -28,7 +28,7 @@ A goal is worked as a graph of tasks, waits and cards. A planner pass writes the
 
 ## The lanes
 
-The planner and the workers are model turns. This seat refuses `membrane::llm.call`, so each pass is a message in the goal's own chat `goal-<name>` (the planner and all the workers of a goal share it), on the model `Pool:workers.model` names, and the turn's answer text is the reply (`planner_reply`, `worker_reply`): the last `FULFILLED` line of the planner's answer is the claim; the last `DONE` / `FAILED` / `STUCK` / `SPLIT` line of a worker's answer ends its task. A worker works its task to the end of its turn, with as many tool calls as it needs; `SPLIT` is only for a task too big for one turn. A worker answer with no verdict is one more step (twice at most), then the task is `stuck`.
+The planner and the workers are model calls made by the REACTOR. Each pass posts a lane message in the goal's own chat `goal-<name>` (the planner and all the workers of a goal share it) on the model `Pool:workers.model` names, and records its id in `Chat:<chat>.lanes`; `Vm:<ns>.lanes` (link.c1f) is the reactor's signal, and the reactor runs one batch loop per goal chat, isolated from the main chat and the others. The reply is written onto the lane message itself (`<message>.reply`, door_tools `cliff-peer-speak` via the node's `reply_msg`), so several lanes in one chat are never confused. The last `FULFILLED` line of a planner's answer is the claim; the last `DONE` / `FAILED` / `STUCK` / `SPLIT` line of a worker's answer ends its task; a reply with no verdict is one more step (twice at most), then the task is `stuck`.
 
 ## What keeps it from getting stuck
 

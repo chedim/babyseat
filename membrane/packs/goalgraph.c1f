@@ -273,6 +273,13 @@ Pool.beat on-setter pool-beat:
   ALWAYS:
     this.pump = this.beat
 
+-- THE WORKER POOL ENTITY: make sure `Pool:workers` exists at start so the beat pumps it and owed tasks dispatch on their own.
+-- There is NO auto-assignment goal (de-scoped): with no other open goal the graph stays quiet; the goalgraph does not invent
+-- a goal to obtain an assignment from the user (that active planner loop never found a vehicle and wedged the seat).
+Boot.started on-setter seed-pool:
+  WHEN this.started != None:
+    ('Pool:workers').pump = clock
+
 -- THE WAIT CHECK (#738): `check` is the beat's time (written by wait-check on every beat the wait is due). An armed wait whose own pace (every_s) has
 -- come looks at its condition {field, prop, equals}: done when it holds, failed when deadline_min has passed since it armed, else still armed.
 -- A failed wait asks to be told to the chat (`escalate`).
@@ -334,12 +341,10 @@ Goal.view getter:
   cs = [{'eid': c.eid, 'name': c.name, 'status': c.status, 'blocks': c.blocks or [], 'value': c.value} for c in ns if startswith(c.eid, 'Decision:')]
   {'tasks': ts, 'waits': ws, 'cards': cs, 'running': [t['eid'] for t in ts if t['status'] == 'running'], 'ready': [t['eid'] for t in ts if t['status'] == 'owed']}
 
--- THE LANES OF THE GOAL GRAPH (#738, #773): goalgraph.c1f asks for a planner pass (Goal.plan_calls, with the prompt in plan_prompt) and a worker step
--- (Task.started_ts, with the prompt in worker_prompt). The `membrane::llm.call` effect is the browser engine's; this seat refuses it, so a lane here is a
--- message in the chat `gg`, as goalgraph_chat.c1f posts to `main`: the model's turn answers it, with the seat's tools, and its answer text is the lane's
--- reply (planner_reply, worker_reply), which goalgraph.c1f already reads (the FULFILLED claim, the DONE / FAILED / STUCK / SPLIT verdict).
--- A lane message is made once per call: its id is on the goal (plan_msg) or the task (worker_msg). The answer is collected on the pool's pump (a getter
--- over a response that did not exist yet is not read again when it arrives), and the id is cleared once it is collected: the pump then looks for a response only for the lanes still waiting.
+-- THE LANES OF THE GOAL GRAPH (#738, #773, reactor #1256): goalgraph asks for a planner pass (Goal.plan_calls, prompt in plan_prompt) and a worker step (Task.started_ts, prompt in worker_prompt).
+-- A lane here is a MESSAGE in the goal's own chat `goal-<name>`, posted with `lane: True` and the model `pick`; its id is recorded in `Chat:<chat>.lanes`, so `Vm:<ns>.lanes` (link.c1f) is the
+-- reactor's SIGNAL and the reactor answers that lane in its own chat (its own isolated batch). The reply is written onto the lane message itself (`<message>.reply`, door_tools cliff-peer-speak
+-- via the node's `reply_msg`); the pool's pump collects it (planner_reply, worker_reply), drops the id from `Chat:<chat>.lanes`, and clears plan_msg/worker_msg once collected.
 Goal.plan_calls on-setter lane-planner:
   WHEN this.plan_prompt != None:
     id = words(replace(str(clock * 1000000), '.', ' '))[0] + '-' + tail('00000000' + str(this.plan_calls), 8)
@@ -348,10 +353,8 @@ Goal.plan_calls on-setter lane-planner:
     cn = this.chat_name
     this.plan_chat = cn
     membrane::Chat[cn] = Chat(name: cn, goal: this.eid)
-    membrane::Chat[cn]:message[id] = ChatMessage(text: this.plan_prompt, at: clock, pick: (${'Pool:workers'}['model'] or ''), lane: True)
-    membrane::Chat[cn]:message[id]:body = SemText(text: this.plan_prompt)
-    membrane::Chat[cn]:time[id]:main = ChatLine(chat: cn)
-    membrane::Chat[cn]:message[id].queued = True
+    ('membrane::Chat:' + cn).post = {'id': id, 'text': this.plan_prompt, 'by': '', 'link': False, 'queued': True, 'lane': True, 'pick': (${'Pool:workers'}['model'] or '')}
+    membrane::Chat[cn].lanes = concat(${'membrane::Chat:' + cn}['lanes'] or [], [id])
 
 Task.started_ts on-setter lane-worker:
   WHEN this.worker_prompt != None and this.status == 'running':
@@ -360,19 +363,19 @@ Task.started_ts on-setter lane-worker:
     cn = this.chat_name
     this.worker_chat = cn
     membrane::Chat[cn] = Chat(name: cn, goal: str(this.goal))
-    membrane::Chat[cn]:message[id] = ChatMessage(text: this.worker_prompt, at: clock, pick: (${'Pool:workers'}['model'] or ''), lane: True)
-    membrane::Chat[cn]:message[id]:body = SemText(text: this.worker_prompt)
-    membrane::Chat[cn]:time[id]:main = ChatLine(chat: cn)
-    membrane::Chat[cn]:message[id].queued = True
+    ('membrane::Chat:' + cn).post = {'id': id, 'text': this.worker_prompt, 'by': '', 'link': False, 'queued': True, 'lane': True, 'pick': (${'Pool:workers'}['model'] or '')}
+    membrane::Chat[cn].lanes = concat(${'membrane::Chat:' + cn}['lanes'] or [], [id])
 
 -- the pump of the pool is the beat: every beat, a lane's answer that has landed is handed on (a reply already handed on is the same value: nothing runs)
 Pool.pump on-setter lane-collect:
   ALWAYS:
-    FOR t IN [t for t in instances('Task') if t.status == 'running' and t.worker_msg != None and ${'membrane::Chat:' + t.reply_chat + ':message:' + t.worker_msg + ':turn:response'}['text'] != None]:
-      t.worker_reply = ${'membrane::Chat:' + t.reply_chat + ':message:' + t.worker_msg + ':turn:response'}['text']
+    FOR t IN [t for t in instances('Task') if t.status == 'running' and t.worker_msg != None and ${'membrane::Chat:' + t.reply_chat + ':message:' + t.worker_msg}['reply'] != None]:
+      t.worker_reply = ${'membrane::Chat:' + t.reply_chat + ':message:' + t.worker_msg}['reply']
+      ('membrane::Chat:' + t.reply_chat).lanes = [x for x in (${'membrane::Chat:' + t.reply_chat}['lanes'] or []) if x != t.worker_msg]
       t.worker_msg = None
-    FOR g IN [g for g in instances('Goal') if g.plan_msg != None and ${'membrane::Chat:' + g.reply_chat + ':message:' + g.plan_msg + ':turn:response'}['text'] != None]:
-      g.planner_reply = ${'membrane::Chat:' + g.reply_chat + ':message:' + g.plan_msg + ':turn:response'}['text']
+    FOR g IN [g for g in instances('Goal') if g.plan_msg != None and ${'membrane::Chat:' + g.reply_chat + ':message:' + g.plan_msg}['reply'] != None]:
+      g.planner_reply = ${'membrane::Chat:' + g.reply_chat + ':message:' + g.plan_msg}['reply']
+      ('membrane::Chat:' + g.reply_chat).lanes = [x for x in (${'membrane::Chat:' + g.reply_chat}['lanes'] or []) if x != g.plan_msg]
       g.plan_msg = None
     -- a sub-task whose parent was written with the goal's prefix twice (the plan did that before it took an eid as a parent) is attached to the real parent, one prefix a beat
     FOR t IN [t for t in instances('Task') if t.parent != None and startswith(str(t.parent), 'Task:' + replace(str(t.goal), 'Goal:', '') + ':Task:')]:
@@ -382,11 +385,13 @@ Pool.pump on-setter lane-collect:
       t.receipt = 'its sub-tasks are done' if len([s for s in referencing(t, 'parent') if s.status == 'done']) > 0 else 'all its sub-tasks were dropped'
       t.status = 'done' if len([s for s in referencing(t, 'parent') if s.status == 'done']) > 0 else 'dropped'
     -- a planner pass nobody answered for 15 minutes (its turn was lost) is called again; a worker nobody answered for 15 minutes is stuck, which frees its pool slot and asks the planner
-    FOR g IN [g for g in instances('Goal') if g.plan_msg != None and clock - (g.plan_asked_ts or clock) > 900 and ${'membrane::Chat:' + g.reply_chat + ':message:' + g.plan_msg + ':turn:response'}['text'] == None]:
+    FOR g IN [g for g in instances('Goal') if g.plan_msg != None and clock - (g.plan_asked_ts or clock) > 900 and ${'membrane::Chat:' + g.reply_chat + ':message:' + g.plan_msg}['reply'] == None]:
+      ('membrane::Chat:' + g.reply_chat).lanes = [x for x in (${'membrane::Chat:' + g.reply_chat}['lanes'] or []) if x != g.plan_msg]
       g.plan_msg = None
       g.plan_prompt = g.plan_due
       g.plan_calls = (g.plan_calls or 0) + (1 if g.plan_due != None else 0)
-    FOR t IN [t for t in instances('Task') if t.status == 'running' and clock - (t.started_ts or clock) > 900 and (t.worker_msg == None or ${'membrane::Chat:' + t.reply_chat + ':message:' + t.worker_msg + ':turn:response'}['text'] == None)]:
+    FOR t IN [t for t in instances('Task') if t.status == 'running' and clock - (t.started_ts or clock) > 900 and (t.worker_msg == None or ${'membrane::Chat:' + t.reply_chat + ':message:' + t.worker_msg}['reply'] == None)]:
+      ('membrane::Chat:' + t.reply_chat).lanes = [x for x in (${'membrane::Chat:' + t.reply_chat}['lanes'] or []) if x != t.worker_msg]
       t.worker_msg = None
       t.finish = {'verdict': 'stuck', 'detail': 'no answer from the worker in 15 minutes', 'session': ''}
 
@@ -395,7 +400,8 @@ Boot.started on-setter reowe-at-boot:
   WHEN this.started != None:
     FOR t IN [t for t in instances('Task') if t.status == 'running' or t.status == 'owed']:
       t.reowe = this.started
-    FOR g IN [g for g in instances('Goal') if g.plan_msg != None and ${'membrane::Chat:' + g.reply_chat + ':message:' + g.plan_msg + ':turn:response'}['text'] == None]:
+    FOR g IN [g for g in instances('Goal') if g.plan_msg != None and ${'membrane::Chat:' + g.reply_chat + ':message:' + g.plan_msg}['reply'] == None]:
+      ('membrane::Chat:' + g.reply_chat).lanes = [x for x in (${'membrane::Chat:' + g.reply_chat}['lanes'] or []) if x != g.plan_msg]
       g.plan_msg = None
       g.plan_prompt = g.plan_due
       g.plan_calls = (g.plan_calls or 0) + (1 if g.plan_due != None else 0)
@@ -408,10 +414,7 @@ Goal.tell on-setter tell-chat:
     id = words(replace(str(clock * 1000), '.', ' '))[0] + '-' + tail('00000000' + str(n), 8)
     this.tell_n = n
     membrane::Chat:main = Chat(name: 'main')
-    membrane::Chat:main:message[id] = ChatMessage(text: this.tell, at: clock, sent_by: 'goal')
-    membrane::Chat:main:message[id]:body = SemText(text: this.tell)
-    membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
-    membrane::Chat:main:message[id].queued = True
+    ('membrane::Chat:main').post = {'id': id, 'text': this.tell, 'by': 'goal', 'link': False, 'queued': True}
 
 -- THE METHOD WAIT (#738): a wait whose condition is {method, args, equals} (a method is a Tool the methods pack made a Command of: `ci.status` is
 -- Command:ci_status). goalgraph.c1f checks it on its own pace and writes method_call; this pack runs the Command then, with the args, and what the

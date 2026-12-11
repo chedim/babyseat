@@ -1,0 +1,51 @@
+[
+  {
+    "name": "lanes: Vm.lanes reports the pending lane messages of goal chats (the reactor's per-goal notification)",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/proc.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f",
+      "membrane/packs/link.c1f"
+    ],
+    "given": [
+      { "eid": "Boot:seat", "class": "Boot", "props": {} },
+      { "eid": "Vm:react", "class": "Vm", "props": { "link": "up" } },
+      { "eid": "membrane::Chat:goal-x", "class": "Chat", "props": { "name": "goal-x", "lanes": ["2000000-00000001"] } },
+      { "eid": "membrane::Chat:goal-x:message:2000000-00000001", "class": "Chat", "props": { "text": "PLANNED x", "pick": "opus" } }
+    ],
+    "expect": [
+      {
+        "eid": "Vm:react",
+        "prop": "lanes",
+        "equals": [
+          { "chat": "goal-x", "id": "2000000-00000001", "eid": "membrane::Chat:goal-x:message:2000000-00000001", "text": "PLANNED x", "pick": "opus" }
+        ]
+      }
+    ]
+  },
+  {
+    "name": "lanes: a goal chat with no pending lanes contributes nothing",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/proc.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f",
+      "membrane/packs/link.c1f"
+    ],
+    "given": [
+      { "eid": "Boot:seat", "class": "Boot", "props": {} },
+      { "eid": "Vm:react", "class": "Vm", "props": { "link": "up" } },
+      { "eid": "membrane::Chat:goal-y", "class": "Chat", "props": { "name": "goal-y", "lanes": [] } }
+    ],
+    "expect": [
+      { "eid": "Vm:react", "prop": "lanes", "equals": [] }
+    ]
+  }
+]

@@ -1,5 +1,7 @@
 # The packs of the barest seat, in load order (one shipped pack name per line, membrane/packs/<name>.c1f). scripts/seat and the seat tests read this.
-# The first is the root of trust. The app folder membrane/apps/barest.c1f (the page, the request collector) loads after them.
+# This is the UNION of apps/graph.packs (the common graph) and apps/seat.packs (the chat + page data), kept for dists and engines older
+# than cliffvm 0.5.12 that read one list; seat-launcher 0.5.12+ reads graph.packs then seat.packs. The first is the root of trust, and
+# the app folder membrane/apps/barest.c1f (the page, the request collector) loads after them.
 boot
 entity
 stats
@@ -18,6 +20,7 @@ door_tools
 semtext
 mentions
 chat
+window
 llm
 vector
 embed

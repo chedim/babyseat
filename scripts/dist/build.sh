@@ -43,6 +43,9 @@ rm -rf "$tmp"
 mkdir -p "$tmp/bin" "$tmp/packs" "$tmp/apps"
 cp "$bin" "$tmp/bin/cliffvm"
 chmod 755 "$tmp/bin/cliffvm"
+# the seat's assembler (cliffvm 0.5.11 splits it out of the engine): ship it beside the binary when the release has one
+sl=$(dirname "$bin")/seat-launcher
+if [ -f "$sl" ]; then cp "$sl" "$tmp/bin/seat-launcher"; chmod 755 "$tmp/bin/seat-launcher"; fi
 # the bridge program the seat's peers run (graphlink-bridge, built by the same cargo build) goes beside it when there is one
 bridge=$(dirname "$bin")/graphlink-bridge
 if [ -f "$bridge" ]; then cp "$bridge" "$tmp/bin/graphlink-bridge"; chmod 755 "$tmp/bin/graphlink-bridge"; fi
@@ -53,8 +56,9 @@ grep -v '^[[:space:]]*#' "$mem/apps/barest.packs" | grep -v '^[[:space:]]*$' | w
   cp "$mem/packs/$n.c1f" "$tmp/packs/"
 done
 cp "$mem/packs/launcher.c1f" "$mem/packs/boot.json" "$tmp/packs/"
-# the barest app: the list of its packs and the app folder (the full seat's apps/field.c1f is not shipped)
+# the barest app: the union list (older engines) and the split lists (cliffvm 0.5.12+ seat-launcher reads graph then seat), and the app folder
 cp "$mem/apps/barest.packs" "$tmp/apps/"
+for l in graph.packs seat.packs; do [ -f "$mem/apps/$l" ] && cp "$mem/apps/$l" "$tmp/apps/"; done
 cp -R "$mem/apps/barest.c1f" "$tmp/apps/barest.c1f"
 
 cp "$root/LICENSE" "$tmp/LICENSE"

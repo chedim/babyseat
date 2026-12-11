@@ -29,6 +29,11 @@ Request.m_tools getter: ['POST']
 -- `entity_write {spec: 'Pack:<name>', prop: 'text', value: <c1f>}` makes the entity (this pack owns the class) and the HOST loads the text
 -- (`Fields::set_pack`), then mirrors `loaded`, `error` and `good_text` back. `state` says in one word what became of the last text.
 Pack.state getter: 'removed' if str(this.text or '') == '' else ('error' if this.error != None else ('loaded' if this.loaded == True else 'waiting'))
+-- `defs` writes a pack from a LIST of definition lines instead of one quoted blob: `('Pack:<name>').defs = ["Self.name getter: 'Memo'", "Self.age getter: 7"]`.
+-- The lines are joined with real newlines into `text`, which loads the pack: no embedded newlines in a value and nothing to escape as one big string.
+Pack.defs on-setter pack-defs:
+  ALWAYS:
+    this.text = join(this.defs, '\n')
 
 -- ---- the JSON-RPC request ---------------------------------------------------------------------------------------------------------------
 Request.mc_rpc getter:
@@ -222,6 +227,22 @@ Cliff.said on-setter cliff-peer-finish:
     this.finished = True
     this.result = ${this.said}['result']
     this.error = ${this.said}['error']
+
+-- THE REPLY IS THE PROGRAM'S VALUE (docs/messenger.md): a program whose VALUE is a non-empty TEXT speaks -- the value IS the mind's words, and the seat keeps it in the same round.
+-- A LANE node carries `reply_msg` (the lane message's eid): the value is written onto that message's `.reply` (+ `replied_at`), so goalgraph collects it by id -- no chat message, no
+-- ambiguity when several lanes share a goal chat. Otherwise the node's `reply_chat` (default `main`) names the chat to answer: the seat builds a ChatMessage there (its SemText body with
+-- mention, the time row, the chat's two-way list, `last` and the doorbell). There is no `Chat.send` setter. `<ms>` is `clock` in ms; `<cid>` is the node's id suffix.
+Cliff.chat getter: strip(str(this.reply_chat)) if (this.reply_chat != None and strip(str(this.reply_chat)) != '') else 'main'
+Cliff.speak getter: this.val if this.val is Text and strip(str(this.val)) != '' else None
+Cliff.speak on-setter cliff-peer-speak:
+  WHEN this.speak != None and this.reply_msg != None:
+    (this.reply_msg).reply = this.speak
+    (this.reply_msg).replied_at = clock
+  ELSE WHEN this.speak != None:
+    mid = str(clock) + '-r' + this.cid
+    cn = this.chat
+    ('membrane::Chat:' + cn).post = {'id': mid, 'text': this.speak, 'by': 'reactor'}
+    ('Doorbell:chat').at = clock
 
 -- ---- entity_read: the store's row (stored properties, a failed property shown as `Error: <reason>` through the entity's `failed`) or one property through the field ---------------------------------------------------
 Request.mc_r_spec getter: strip(str(${this.mc_args}['spec'] or ''))

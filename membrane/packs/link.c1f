@@ -61,6 +61,11 @@ Vm.beat getter: words(replace(str(clock / 60), '.', ' '))[0]
 Vm.recall getter:
   m = ${'membrane::Chat:main'}['last_person']
   ${m + ':body'}['recall'] if m != None else None
+-- THE MIND'S LANES (per-goal reactor loops): a GOAL chat (`membrane::Chat:goal-<name>`) posts planner/worker lane messages and keeps their ids in `Chat:<chat>.lanes`
+-- while they wait for an answer (goalgraph). This getter is the reactor's notification for those lanes: the pending lane messages across goal chats, each as
+-- `{chat, id, eid, text, pick}`. Uncovered -> its change is a SIGNAL, so the mind wakes when a lane is posted (or cleared). The main chat uses `Vm.unprocessed`; this is the rest.
+Vm.lanes getter:
+  fold([], [concat(acc, [{'chat': replace(c.eid, 'membrane::Chat:', ''), 'id': str(m), 'eid': c.eid + ':message:' + str(m), 'text': str(${c.eid + ':message:' + str(m)}['text'] or ''), 'pick': str(${c.eid + ':message:' + str(m)}['pick'] or '')} for m in (c.lanes or [])]) for c in instances('Chat') if c.lanes != None])
 -- WHO IS CONNECTED: `Peers:seat.up` lists the namespaces of the peers whose link is up. A page follows it by its link (`LinkAllow:log`), so a tab can come and go with its peer.
 Peers.kind getter: 'peers'
 Peers.up getter: [replace(v.eid, 'Vm:', '') for v in instances('Vm') if v.kind == 'peer' and v.link == 'up']

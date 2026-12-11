@@ -37,6 +37,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [ui-rebuild-plan.md](ui-rebuild-plan.md) | the page as c1f view packs: status per slice, the shell and view-pack contract, markdown and Stop |
 | [graph-link.md](graph-link.md) | joining graphs: the page's and the seat's (slices 1 and 2 built: the page reports, the engine hooks), the seat's local peers over shared memory and the bridge to other machines (section 18, built in 0.7.63: `peers`, `peer_writes`, tokens, supervision, TLS, two seats), the rest design |
 | [protocol-compression.md](protocol-compression.md) | the seat as a protocol compressor: the graph as the table both ends hold, which pieces are built, what one live seat measured (input, output, reasoning), and what is proposed (deltas, an effort dial, receipt bounds, a cold tier) |
+| [reply-size.md](reply-size.md) | the size of an `entity_write` reply: the written entity in full, the rest as counts (built, #1143) |
 | [waves.md](waves.md) | wavelink: getters as a wave, setters as transactions, the algorithm threads of one VM would use (a design, not built), and what it means for the graph link |
 
 ## Measurements and design notes (dated; not part of the release surface)
@@ -44,11 +45,14 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | page | what it is |
 |---|---|
 | [measurements-2026-11-14.md](measurements-2026-11-14.md) | the seat measured against the 0.7 records |
+| [measurements-recall-arms.md](measurements-recall-arms.md) | recall arms, full-detail comparison: internal numbers (prepared for 0.7.61; no measurement run with it) |
 | [bench-system-pilot.md](bench-system-pilot.md) | an end-to-end pilot with the model in the loop on an empty seat |
 | [token-growth.md](token-growth.md) | why input tokens per turn grow on a real store |
 | [field-as-derivation.md](field-as-derivation.md) | the redefinition: the field stops being a store and becomes a live projection of packs and real objects — the closure rule (park + auto-run to add, refuse + report to remove), the derivation port store, the signal feed, sources, the hot primitives, the storage; built in `cliffvm` 0.5.8 |
 | [append-write.md](append-write.md) | an append write for c1f: design, not built |
+| [two-minds.md](two-minds.md) | two minds on one seat: a local model peer keeps a constant window into the graph (`Window:main`) and a cloud answerer (graphlink-react over OpenRouter) answers the person's turns by reading it — the split, the one-owner rule, the signal partition, the cost levers, A→B (design; the seat class, the local publish and the cloud read are built; the signal partition/roles are not) |
 | [lexicon-design.md](lexicon-design.md) | a lexicon in the graph: design, nothing built |
+| [geocalendar.md](geocalendar.md) | GeoCalendar: a shared feature where a chat is a place in time and space (first draft, for discussion) |
 | [logo/README.md](logo/README.md) | the logo files |
 
 ## The model's own pages
