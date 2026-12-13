@@ -27,7 +27,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [messenger.md](messenger.md) | the chat as a flat messenger: the reactor's SIGNAL wake (`Vm:<ns>.unprocessed`/`beat`/`recall`), how it answers by writing the message itself and links it into the chat's two-way list, AIAO, the recall window, the shell channel; what is gone |
 | [logview.md](logview.md) | the boundary log as a view: what entered the VM (the journal's outside writes), read by a peer from its own cursor as small records, the cursor in the peer's namespace |
 | [c1f-layers.md](c1f-layers.md) | apps and layers, trust by position, privilege, class ownership, storage-mode header lines |
-| [goalgraph.md](goalgraph.md) | the goal graph: goals, tasks, waits and cards, the plan, the planner and worker lanes as chat messages, the reflex, the report to the chat, the planner ceiling (in progress: branch `goalgraph-auto`) |
+| [goalgraph.md](goalgraph.md) | the goal graph: Memo now runs goals in the `graphlink-goals` peer (namespace `goals`, durable JSON, JSON planner reply, door tool-loop workers); the page also keeps the c1f `goalgraph` pack reference (planner/worker lanes, reflex, `Vm.reports`, the planner ceiling) |
 | [c1f-stdlib.md](c1f-stdlib.md) | the Request contract, boot facts, the builtins, locals, entity literals, constructors, the step budget, the contract tests |
 | [c1f-error.md](c1f-error.md) | the `Error` value kind: a failure that is not a null |
 | [cliffhanger-fields.md](cliffhanger-fields.md) | the field language's design: getters, setters, packs, the browser VM's host API (section 9) |
