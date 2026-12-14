@@ -1,0 +1,36 @@
+PACK llm_peer 1
+IMPORT boot 1
+-- A MODEL CALL SENT TO A CONNECTOR PEER (graphlink-claude, -anthropic, -openai; the reactor and the goals peer name one with `--connector-ns`). The caller writes one `LlmMsg:<rid>:<i>` (`role`, `content`) per message,
+-- one `LlmTool:<rid>:<i>` (`spec`, an OpenAI function spec) per tool and the `LlmRequest:<rid>` (`server`: the connector's namespace; `messages`, `tools`: id lists, written last). `rid` is `<turn>-<round>`.
+-- The connector answers on ITS namespace (`<ns>::Reply:<rid>`, `<ns>::Chunk:<rid>:<k>`) and the seat does not relay one peer's nodes to another, so the SEAT reads the answer (a foreign read is `pending` until the
+-- value arrives, and the readers recompute then) and keeps it as ONE value on the request: `LlmRequest.answer` = {state, text, finish, tool_calls, error}, none until the reply is whole. The caller reads that and retires
+-- the nodes of the round.
+-- The nodes are plain stored entities, not VIRTUAL: a virtual node that nothing holds is collected at the end of its round, before the connector has read it. What a caller that died leaves behind is swept at the start.
+LlmMsg.kind getter: 'message'
+LlmTool.kind getter: 'tool'
+LlmRequest.kind getter: 'request'
+LlmRequest.rid getter: replace(this.eid, 'membrane::LlmRequest:', '')
+LlmRequest.ns getter: str(this.server or '')
+LlmRequest.reply_e getter: this.ns + '::Reply:' + this.rid
+LlmRequest.rstate getter: ${this.reply_e}['state'] if this.ns != '' else None
+LlmRequest.nchunks getter: (${this.reply_e}['chunks'] or 0) if this.ns != '' else 0
+-- the chunks that exist (a reply of up to four chunks: the cell size less 3 bytes each)
+LlmRequest.chunks_in getter: [${this.ns + '::Chunk:' + this.rid + ':' + str(k)}['text'] for k in [0, 1, 2, 3] if k < this.nchunks]
+-- each value of the reply arrives on its own: the answer waits for what a reply in its state always has (a done reply its `finish`, and its `tool_calls` when it finished with calls; an error reply its `error`)
+LlmRequest.rfinish getter: ${this.reply_e}['finish']
+LlmRequest.rcalls getter: ${this.reply_e}['tool_calls']
+LlmRequest.rerr getter: ${this.reply_e}['error']
+LlmRequest.whole getter: len([x for x in this.chunks_in if x == None]) == 0 and (this.rstate != 'done' or (this.rfinish != None and (this.rfinish != 'tool_calls' or this.rcalls != None))) and (this.rstate not in ['error', 'aborted'] or this.rerr != None or this.rstate == 'aborted')
+LlmRequest.answer getter:
+  WHEN this.rstate == None or this.rstate == 'running': None
+  ELSE WHEN not this.whole: None
+  ELSE: {'state': this.rstate, 'text': join([str(x) for x in this.chunks_in], ''), 'finish': this.rfinish, 'tool_calls': this.rcalls, 'error': this.rerr}
+
+-- THE START-UP SWEEP. A round whose caller died before it retired its nodes would otherwise stay for ever (and be sent to the connector again). `Boot.started` is written once, after the engine is up.
+Boot.old_llm getter: sql('SELECT k FROM c_field WHERE json_extract(body, \'$.cls\') IN (\'LlmMsg\', \'LlmTool\', \'LlmRequest\')') if this.started != None else None
+
+Boot.old_llm on-setter sweep-old-llm:
+  WHEN this.old_llm != None and this.llm_swept != True:
+    this.llm_swept = True
+    FOR r IN this.old_llm:
+      (${r}['k']).retire = True

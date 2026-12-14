@@ -21,6 +21,7 @@ semtext
 mentions
 chat
 window
+llm_peer
 llm
 vector
 embed
