@@ -276,7 +276,7 @@ Pool.beat on-setter pool-beat:
 -- THE WORKER POOL ENTITY: make sure `Pool:workers` exists at start so the beat pumps it and owed tasks dispatch on their own.
 -- The default solicitation goal lives in the graphlink-goals PEER (not this c1f pack): key `default`, text
 -- the doctrine goals; a regular goal that ducks under the others: parked while another goal is open, unparked with a fresh plan
--- (max_plans 2, one planner pass) when none is, and planned/worked like any other. Its tell solicits the next goal in the chat.
+-- no planner cap when none is, and planned/worked like any other background goal. Its tell solicits the next goal in the chat.
 -- This pack is the older reference and does not auto-assign.
 Boot.started on-setter seed-pool:
   WHEN this.started != None:
