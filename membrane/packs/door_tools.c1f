@@ -1,7 +1,6 @@
 PACK door_tools 1
 IMPORT door 1
 IMPORT fs 1
-IMPORT proc 1
 IMPORT fetch 1
 IMPORT sql 1
 IMPORT store 1
@@ -14,9 +13,9 @@ RESIDENT Pack
 --   entity_query {q, k, offset, count}  which entities exist: `kind:<Class>`, `kind!:<Class>` (all but that class) and `name~:<eid prefix>`,
 --                                     joined with `&`; k rows (default 20, at most 100) from row `offset` (default 0); a row is its id and its class: a value is read with run_cliff (`<entity>[name]`)
 --   entity_read  {spec}               the index of an entity, `meta(spec)`: its class, parents, property names, getter names and setter names, no value (a value is read with run_cliff, `<entity>[name]`)
---   entity_write {spec, prop, value}  set one property; what reacts to the write runs (a setter, a driver verb: `Command:x.run = {id, args}`)
+--   entity_write {spec, prop, value}  set one property; what reacts to the write runs (a setter, a driver verb: `Process:x.spawn = {id, argv}`)
 --   run_cliff    {block}              run a small block of c1f in one call (Help:cliff): a value, or writes
--- `spec` is an entity id as the field spells it (`Command:build`, `membrane::Chat:main`). A write is a write like any pack's: the class
+-- `spec` is an entity id as the field spells it (`Process:build`, `membrane::Chat:main`). A write is a write like any pack's: the class
 -- must be one this pack owns or imports (door, fs, proc, fetch, sql, store), or one no pack owns yet, UNLESS this pack is privileged: boot.c1f
 -- grants it at start (docs/c1f-layers.md, "Privilege"), so a write here may also reach, and create, a class a model's pack owns. A refusal is in the reply. An effect's
 -- receipt lands as `<verb>_result` on the entity: read it back.
@@ -58,7 +57,7 @@ Request.mc_barred getter: this.mc_turn != None and this.mc_offer != None and thi
 Request.mc_known getter: this.mc_tool in ['entity_query', 'entity_read', 'entity_write', 'run_cliff', 'entity_create', 'entity_update', 'entity_delete']
 
 -- ---- the tools' list -----------------------------------------------------------------------------------------------------------------------
-Request.mc_tools getter: [{'name': 'entity_query', 'description': 'enumerate entities. q: kind:<Class>, kind!:<Class> (all but that class) and name~:<eid prefix>, joined with &, and last text~:<words> (the stored entities whose text holds those words, each row with a snippet of the hit); or a pattern over the loaded entities, Cypher-shaped: match (a:Class)-[:prop]->(b:Class) where b.state == \'open\' return a.name, b.name as next order by a.name limit 10 (Help:cliff, `match`) (empty = all). k = the row cap (default 20, at most 100), offset = rows to skip (paging), count=true gives only the number.', 'inputSchema': {'type': 'object', 'properties': {'q': {'type': 'string', 'description': 'the query line, e.g. kind:Command & name~:Command:b'}, 'k': {'type': 'integer', 'description': 'the row cap (default 20, at most 100)'}, 'offset': {'type': 'integer', 'description': 'rows to skip, for paging'}, 'count': {'type': 'boolean', 'description': 'only the count'}}}}, {'name': 'entity_read', 'description': 'read an entity. With no props: its index (class, parents and the names of its properties, getters and setters), no value. With props: those properties\' values, one line each (a long value is cut, and the line says how long it is).', 'inputSchema': {'type': 'object', 'properties': {'spec': {'type': 'string', 'description': 'the entity id'}, 'props': {'type': 'array', 'items': {'type': 'string'}, 'description': 'the names of the properties whose values to read (e.g. [\'text\', \'response\'])'}, 'max': {'type': 'integer', 'description': 'characters shown per value (default 4000, at most 200000)'}, 'wait': {'type': 'number', 'description': 'seconds to hold the reply while a value is pending (a read that has not answered yet); none = answer at once'}}, 'required': ['spec']}}, {'name': 'entity_write', 'description': 'act by writing: set one property. What reacts to the write runs (pack setters, driver verbs such as Command run or File write). The reply carries the receipt of an effect the write started (stdout, stderr, rc), the reactions (what the engine wrote because of this write, each with its reason). wait (seconds) holds the reply until the receipt arrives; with no wait a receipt that is not there yet is named, to read as <prop>_result.', 'inputSchema': {'type': 'object', 'properties': {'spec': {'type': 'string', 'description': 'the entity id'}, 'prop': {'type': 'string', 'description': 'the property'}, 'value': {'description': 'the value (any JSON)'}, 'wait': {'type': 'number', 'description': 'seconds to hold the reply for the receipt of an effect (optional)'}}, 'required': ['spec', 'prop']}}, {'name': 'run_cliff', 'description': 'run a clifflet: a small block of the field language (help entity Help:cliff) in ONE call. Its lines may define locals; the last line is the value, which comes back as text (JSON for a list or dict), so one call can read several entities, filter and join them. A block whose last line is a write (<entity>.<prop> = value) runs its writes instead and answers with their reactions; an effect started that way has its receipt in a later round: read <entity>.<verb>_result. A block that does not load answers with the loader error, one that runs past its step budget answers with that reason.', 'inputSchema': {'type': 'object', 'properties': {'code': {'type': 'string', 'description': 'the block: lines, the last one the value (or a write)'}}, 'required': ['code']}}, {'name': 'entity_create', 'description': 'make a new entity with its properties in one call. Refused when it exists (entity_update changes one). The reply says what was written.', 'inputSchema': {'type': 'object', 'properties': {'spec': {'type': 'string', 'description': 'the entity id: <Class>:<key>'}, 'props': {'type': 'object', 'description': 'the properties: {name: value}, at least one'}}, 'required': ['spec', 'props']}}, {'name': 'entity_update', 'description': 'set several properties of an existing entity in one call; the others stay. Refused when it does not exist (entity_create makes it).', 'inputSchema': {'type': 'object', 'properties': {'spec': {'type': 'string', 'description': 'the entity id: <Class>:<key>'}, 'props': {'type': 'object', 'description': 'the properties to set: {name: value}, at least one'}}, 'required': ['spec', 'props']}}, {'name': 'entity_delete', 'description': 'remove an entity. Refused when it does not exist.', 'inputSchema': {'type': 'object', 'properties': {'spec': {'type': 'string', 'description': 'the entity id: <Class>:<key>'}}, 'required': ['spec']}}]
+Request.mc_tools getter: [{'name': 'entity_query', 'description': 'enumerate entities. q: kind:<Class>, kind!:<Class> (all but that class) and name~:<eid prefix>, joined with &, and last text~:<words> (the stored entities whose text holds those words, each row with a snippet of the hit); or a pattern over the loaded entities, Cypher-shaped: match (a:Class)-[:prop]->(b:Class) where b.state == \'open\' return a.name, b.name as next order by a.name limit 10 (Help:cliff, `match`) (empty = all). k = the row cap (default 20, at most 100), offset = rows to skip (paging), count=true gives only the number.', 'inputSchema': {'type': 'object', 'properties': {'q': {'type': 'string', 'description': 'the query line, e.g. kind:File & name~:File:b'}, 'k': {'type': 'integer', 'description': 'the row cap (default 20, at most 100)'}, 'offset': {'type': 'integer', 'description': 'rows to skip, for paging'}, 'count': {'type': 'boolean', 'description': 'only the count'}}}}, {'name': 'entity_read', 'description': 'read an entity. With no props: its index (class, parents and the names of its properties, getters and setters), no value. With props: those properties\' values, one line each (a long value is cut, and the line says how long it is).', 'inputSchema': {'type': 'object', 'properties': {'spec': {'type': 'string', 'description': 'the entity id'}, 'props': {'type': 'array', 'items': {'type': 'string'}, 'description': 'the names of the properties whose values to read (e.g. [\'text\', \'response\'])'}, 'max': {'type': 'integer', 'description': 'characters shown per value (default 4000, at most 200000)'}, 'wait': {'type': 'number', 'description': 'seconds to hold the reply while a value is pending (a read that has not answered yet); none = answer at once'}}, 'required': ['spec']}}, {'name': 'entity_write', 'description': 'act by writing: set one property. What reacts to the write runs (pack setters, driver verbs such as Process spawn or File write). The reply carries the receipt of an effect the write started (stdout, stderr, rc), the reactions (what the engine wrote because of this write, each with its reason). wait (seconds) holds the reply until the receipt arrives; with no wait a receipt that is not there yet is named, to read as <prop>_result.', 'inputSchema': {'type': 'object', 'properties': {'spec': {'type': 'string', 'description': 'the entity id'}, 'prop': {'type': 'string', 'description': 'the property'}, 'value': {'description': 'the value (any JSON)'}, 'wait': {'type': 'number', 'description': 'seconds to hold the reply for the receipt of an effect (optional)'}}, 'required': ['spec', 'prop']}}, {'name': 'run_cliff', 'description': 'run a clifflet: a small block of the field language (help entity Help:cliff) in ONE call. Its lines may define locals; the last line is the value, which comes back as text (JSON for a list or dict), so one call can read several entities, filter and join them. A block whose last line is a write (<entity>.<prop> = value) runs its writes instead and answers with their reactions; an effect started that way has its receipt in a later round: read <entity>.<verb>_result. A block that does not load answers with the loader error, one that runs past its step budget answers with that reason.', 'inputSchema': {'type': 'object', 'properties': {'code': {'type': 'string', 'description': 'the block: lines, the last one the value (or a write)'}}, 'required': ['code']}}, {'name': 'entity_create', 'description': 'make a new entity with its properties in one call. Refused when it exists (entity_update changes one). The reply says what was written.', 'inputSchema': {'type': 'object', 'properties': {'spec': {'type': 'string', 'description': 'the entity id: <Class>:<key>'}, 'props': {'type': 'object', 'description': 'the properties: {name: value}, at least one'}}, 'required': ['spec', 'props']}}, {'name': 'entity_update', 'description': 'set several properties of an existing entity in one call; the others stay. Refused when it does not exist (entity_create makes it).', 'inputSchema': {'type': 'object', 'properties': {'spec': {'type': 'string', 'description': 'the entity id: <Class>:<key>'}, 'props': {'type': 'object', 'description': 'the properties to set: {name: value}, at least one'}}, 'required': ['spec', 'props']}}, {'name': 'entity_delete', 'description': 'remove an entity. Refused when it does not exist.', 'inputSchema': {'type': 'object', 'properties': {'spec': {'type': 'string', 'description': 'the entity id: <Class>:<key>'}}, 'required': ['spec']}}]
 
 -- ---- entity_write: a write by name (a computed property name) -------------------------------------------------------------------------------
 Request.mc_w_spec getter: strip(str(${this.mc_args}['spec'] or ''))
@@ -100,7 +99,7 @@ Request.births_to getter: this.mc_message or this.eid
 -- reply is made at once and a receipt that is not there says where to read it.
 Request.mc_w_wait getter: num(${this.mc_args}['wait']) or 0
 Request.mc_w_cls getter: (words(replace(replace(this.mc_w_id, 'membrane::', ''), ':', ' ')) or [''])[0]
-Request.mc_w_effect getter: (this.mc_w_cls + '.' + this.mc_w_prop) in ['File.write', 'File.move', 'File.delete', 'Command.run', 'Command.stop', 'Channel.open', 'Channel.send', 'Channel.read', 'Channel.close', 'Store.run', 'Fetch.request', 'SqlQuery.run']
+Request.mc_w_effect getter: (this.mc_w_cls + '.' + this.mc_w_prop) in ['File.write', 'File.move', 'File.delete', 'Store.run', 'Fetch.request', 'SqlQuery.run']
 Request.mc_w_rprop getter: this.mc_w_prop + '_result'
 Request.mc_w_rec getter: ${this.mc_w_id}[this.mc_w_rprop] if this.mc_done == True and this.mc_w_effect else None
 -- the receipt of THIS write: what is there now, unless it is what was there before the write
@@ -188,6 +187,11 @@ Request.cl_out getter:
   ELSE WHEN this.cl_wrote: {'text': join(concat([this.cl_vtext] if this.cl_val != None else [], [this.cl_head], this.rx_pack_lines, this.rx_lines), '\n') + '\nan effect it started has its receipt in a later round: read <entity>.<verb>_result', 'err': False}
   ELSE: {'text': this.cl_vtext, 'err': False}
 
+-- A GraphLink query: the SQL is read in a GETTER, where the `sql` builtin is legal (a setter may not read it).
+-- A peer writes `membrane::Query:<ns>:<id>.sql` and reads `rows`; no HTTP door.
+Query.kind getter: 'query'
+Query.rows getter: sql(this.sql) if this.sql != None and strip(str(this.sql)) != '' else None
+
 -- ---- THE CLIFFLET RUNNER FOR PEERS (#1143, operator 2026-11-19; docs/graph-link.md, "The clifflet runner"): `run_cliff`'s block, started by a peer's write instead of a door call -----------------------------------------------------
 -- A granted peer writes `membrane::Cliff:<ns>:<id>` property `code` (a clifflet text, `run_cliff`'s own semantics: `eval`); the seat runs it and writes back on the SAME node `result` (the result of the block; null is the text `null`) or
 -- `error` (text: the block failed). The node stays until the peer retires it. ONE RUN PER NODE: another run is another node. It runs ONLY for a node whose `<ns>` is a peer whose link is up
@@ -233,7 +237,7 @@ Cliff.said on-setter cliff-peer-finish:
 -- ambiguity when several lanes share a goal chat. Otherwise the node's `reply_chat` (default `main`) names the chat to answer: the seat builds a ChatMessage there (its SemText body with
 -- mention, the time row, the chat's two-way list, `last` and the doorbell). There is no `Chat.send` setter. `<ms>` is `clock` in ms; `<cid>` is the node's id suffix.
 Cliff.chat getter: strip(str(this.reply_chat)) if (this.reply_chat != None and strip(str(this.reply_chat)) != '') else 'main'
-Cliff.speak getter: this.val if this.val is Text and strip(str(this.val)) != '' else None
+Cliff.speak getter: this.val if this.val is Text and strip(str(this.val)) != '' and this.quiet != True else None
 Cliff.speak on-setter cliff-peer-speak:
   WHEN this.speak != None and this.reply_msg != None:
     (this.reply_msg).reply = this.speak
@@ -241,8 +245,15 @@ Cliff.speak on-setter cliff-peer-speak:
   ELSE WHEN this.speak != None:
     mid = str(clock) + '-r' + this.cid
     cn = this.chat
-    ('membrane::Chat:' + cn).post = {'id': mid, 'text': this.speak, 'by': 'reactor'}
+    ('membrane::Chat:' + cn).post = {'id': mid, 'text': this.speak, 'by': 'reactor', 'via': 'reactor'}
     ('Doorbell:chat').at = clock
+
+-- A LANE THAT CANNOT RUN ANSWERS: a finished lane whose program spoke no text (an eval error, a bare word, an empty value)
+-- writes STUCK onto its lane message, so the goal's planner/worker answers instead of waiting 900 s on a silence.
+Cliff.finished on-setter cliff-lane-stuck:
+  WHEN this.finished == True and this.reply_msg != None and (this.speak == None or this.error != None) and (${this.reply_msg}['reply'] == None or this.error != None):
+    (this.reply_msg).reply = 'STUCK: the lane program did not run: ' + head(str(this.error or this.val or 'no result'), 300)
+    (this.reply_msg).replied_at = clock
 
 -- ---- entity_read: the store's row (stored properties, a failed property shown as `Error: <reason>` through the entity's `failed`) or one property through the field ---------------------------------------------------
 Request.mc_r_spec getter: strip(str(${this.mc_args}['spec'] or ''))
@@ -267,6 +278,10 @@ Request.mc_r_hold getter: this.mc_r_wait > 0 and this.mc_r_pending and clock - (
 Request.mc_r_text getter:
   WHEN this.mc_tool != 'entity_read' or this.mc_r_bad != None: None
   ELSE WHEN this.mc_r_hold: None
+  -- a foreign entity's meta is PENDING on first read (the link must be asked for its values). Return the reason at
+  -- once so the round ends and the subscription goes out; the next read is served. Holding here deadlocked every
+  -- goals:: read (the request was waiting for the value that only the round's end would ask for).
+  ELSE WHEN this.mc_r_meta == None and startswith(str(why(this.mc_r_meta)), 'pending'): 'pending: ' + this.mc_r_spec + ' (a foreign read is in flight; ask again)'
   ELSE WHEN this.mc_r_meta == None and (why(this.mc_r_meta) is Absent): 'no such entity: ' + this.mc_r_spec
   ELSE WHEN this.mc_r_meta == None: None
   ELSE WHEN len(this.mc_r_names) > 0: this.mc_r_id + '\n' + join(this.mc_r_lines, '\n')
@@ -296,6 +311,7 @@ Request.mc_q_text getter:
   WHEN not this.mc_q_on: None
   ELSE WHEN ${this.mc_args}['count'] == True: (str(${this.mc_q_cnt[0]}['n']) + ' entity(ies)') if this.mc_q_cnt != None and len(this.mc_q_cnt) > 0 else None
   ELSE WHEN this.mc_q_use == None: None
+  ELSE WHEN len(this.mc_q_use) == 0 and '::' in this.mc_q_kind: '0 entity(ies) here; ' + this.mc_q_kind + ' is a LOCAL peer class (not another seat): read a known key with entity_read (retry if pending). A class-list read can be pending; [] is not "no goals".'
   ELSE WHEN len(this.mc_q_use) == 0: '0 entity(ies)'
   ELSE: join([${r}['k'] + ' (' + str(${r}['cls']) + ')' + ((' - ' + replace(str(${r}['snip']), '\n', ' ')) if this.mc_q_find != '' else '') for r in this.mc_q_use], '\n') + this.mc_q_more
 -- A FULL PAGE IS SAID TO BE ONE (operator 2026-11-29, "ALL FAILURES SHOULD BE LOUD"): a page of k rows may be all there is or the first of many, and a model that asked for more than the cap of 100 got 100 without a word; the result says which, and where the next page starts

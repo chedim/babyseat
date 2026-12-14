@@ -54,6 +54,19 @@ Vm.kind getter: 'peer' if this.link != None else 'page'
 Vm.unprocessed getter:
   m = ${'membrane::Chat:main'}['last_person']
   {'eid': str(m), 'text': str(${m}['text'] or ''), 'sent_by': 'person', 'at': ${m}['at']} if (m != None and m == ${'membrane::Chat:main'}['last']) else None
+
+-- GOAL REPORTS (internal): the goals whose completion report is not yet handled. Uncovered -> a SIGNAL, so the reactor
+-- picks a report up and closes/sends back the goal with NO chat row; the reactor acknowledges it (report_handled_ts).
+-- A GOAL REPORTS MAILBOX: the goals peer is a peer, so its reports are not local Goal rows. It writes
+-- membrane::GoalReports:main.reports as a normal row; this getter hands them to the reactor's report path.
+GoalReports.kind getter: 'goal-reports'
+-- The goals peer's GraphLink-published index and state, in the seat's own root so a c1f block can read it
+-- (a foreign `goals::` read is not in the seat's field). The peer writes it over the link.
+GoalState.kind getter: 'goal-state'
+Vm.reports getter:
+  local = [{'goal': g.eid, 'text': str(g.report), 'at': g.reported_ts, 'sig': str(g.report_sig)} for g in instances('Goal') if g.report != None and (g.status or 'open') == 'open' and (g.report_handled_ts or 0) < (g.reported_ts or 0)]
+  peer = fold([], [concat(acc, [r for r in (g.reports or [])]) for g in instances('GoalReports')])
+  concat(local, peer)
 -- THE MIND'S HEARTBEAT (the clock): `Vm:<ns>.beat` is the current MINUTE. Uncovered -> its change is a SIGNAL once a minute, so the mind wakes periodically
 -- (to work or to speak out of turn) with nothing pushed at it.
 Vm.beat getter: words(replace(str(clock / 60), '.', ' '))[0]
@@ -65,7 +78,7 @@ Vm.recall getter:
 -- while they wait for an answer (goalgraph). This getter is the reactor's notification for those lanes: the pending lane messages across goal chats, each as
 -- `{chat, id, eid, text, pick}`. Uncovered -> its change is a SIGNAL, so the mind wakes when a lane is posted (or cleared). The main chat uses `Vm.unprocessed`; this is the rest.
 Vm.lanes getter:
-  fold([], [concat(acc, [{'chat': replace(c.eid, 'membrane::Chat:', ''), 'id': str(m), 'eid': c.eid + ':message:' + str(m), 'text': str(${c.eid + ':message:' + str(m)}['text'] or ''), 'pick': str(${c.eid + ':message:' + str(m)}['pick'] or '')} for m in (c.lanes or [])]) for c in instances('Chat') if c.lanes != None])
+  fold([], [concat(acc, [{'chat': replace(c.eid, 'membrane::Chat:', ''), 'id': str(m), 'eid': c.eid + ':message:' + str(m), 'text': str(${c.eid + ':message:' + str(m)}['text'] or ''), 'pick': str(${c.eid + ':message:' + str(m)}['pick'] or ''), 'role': str(${c.eid + ':message:' + str(m)}['role'] or '')} for m in (c.lanes or [])]) for c in instances('Chat') if c.lanes != None])
 -- WHO IS CONNECTED: `Peers:seat.up` lists the namespaces of the peers whose link is up. A page follows it by its link (`LinkAllow:log`), so a tab can come and go with its peer.
 Peers.kind getter: 'peers'
 Peers.up getter: [replace(v.eid, 'Vm:', '') for v in instances('Vm') if v.kind == 'peer' and v.link == 'up']
@@ -103,7 +116,7 @@ Boot.old_vms on-setter link-sweep:
 Boot.pw_rules getter: this.peer_writes if this.peer_writes is List else []
 LinkWrite.rules getter: ([b.pw_rules for b in instances('Boot')] or [[]])[0]
 -- A GRANT is the other way in: the peer's hello token carries the claim `grants` (a list of id prefixes, or the string "*" for every prefix; the engine reads it, cliffvm 0.3.2) and the engine puts it on the question as `grants` (a list; "*" is the list ["*"]).
--- A grant is the owner's word too (the owner minted the token): `*` includes the privileged classes (Pack, Command, File, Dir, Fetch, SqlSource, SqlQuery, Store, Cron, Person, Environment), there is no list of exceptions.
+-- A grant is the owner's word too (the owner minted the token): `*` includes the privileged classes (Pack, File, Dir, Fetch, SqlSource, SqlQuery, Store, Cron, Person, Environment), there is no list of exceptions.
 LinkWrite.grant_list getter: this.grants if this.grants is List else ([this.grants] if this.grants is Text else [])
 LinkWrite.by_rule getter: len([r for r in this.rules if r['peer'] == this.peer and startswith(str(this.id), str(r['prefix']))]) > 0
 LinkWrite.by_grant getter: len([g for g in this.grant_list if str(g) == '*' or startswith(str(this.id), str(g))]) > 0
