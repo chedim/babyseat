@@ -21,7 +21,11 @@ cd "$work"
 if [ -n "${SMOKE_LAUNCH:-}" ]; then
   env -u ANTHROPIC_API_KEY CLAUDE_BIN=/bin/sh "$SMOKE_LAUNCH" --port 0 --data-dir "$work/data" > "$log" 2>&1 &
 else
-  env -u ANTHROPIC_API_KEY CLAUDE_BIN=/bin/sh "$d/bin/cliffvm" serve --port 0 --data-dir "$work/data" > "$log" 2>&1 &
+  if [ -x "$d/bin/seat-launcher" ]; then
+    env -u ANTHROPIC_API_KEY CLAUDE_BIN=/bin/sh "$d/bin/seat-launcher" --port 0 --data-dir "$work/data" > "$log" 2>&1 &
+  else
+    env -u ANTHROPIC_API_KEY CLAUDE_BIN=/bin/sh "$d/bin/cliffvm" serve --port 0 --data-dir "$work/data" > "$log" 2>&1 &
+  fi
 fi
 pid=$!
 port=''

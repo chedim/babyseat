@@ -1,0 +1,7 @@
+# The seat's own packs (the chat and the page's data), loaded as a layer ABOVE the common graph (apps/graph.packs). One shipped pack
+# name per line, membrane/packs/<name>.c1f. The page itself is the app folder apps/barest.c1f (the request collector and its ui/).
+chat
+door_models
+settings
+link_route
+logview

@@ -114,6 +114,8 @@ View.open on-setter chat-draw:
     this.stick_px = ([b.chat_stick_px for b in instances('Boot') if b.chat_stick_px != None] or [80])[0]
     this.tool_chars = ([b.chat_tool_chars for b in instances('Boot') if b.chat_tool_chars != None] or [0])[0]
     this.timeout_s = ([b.chat_poll_timeout_s for b in instances('Boot') if b.chat_poll_timeout_s != None] or [10])[0]
+    -- the send (a POST) is slower than a poll: the door answers AFTER the message's recall settles (an embedding call + the recall), so give it room.
+    this.send_timeout = max(this.timeout_s, 45)
     this.tick_ms = this.active_ms
     this.polling = True
     this.seq = 1
@@ -342,7 +344,7 @@ Composer.go on-setter chat-send:
     ('View:chat').seq = n
     this.error = ''
     this.sending = True
-    ('Fetch:send').request = {'timeout_s': ${'View:chat'}['timeout_s'], 'id': 'send-' + str(n), 'url': '/membrane/chat/message', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': str({'text': strip(str(this.draft))})}
+    ('Fetch:send').request = {'timeout_s': ${'View:chat'}['send_timeout'], 'id': 'send-' + str(n), 'url': '/membrane/chat/message', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': str({'text': strip(str(this.draft))})}
 
 -- both controls are disabled while a POST is out; a disabled box loses the focus, so it is let go while sending and given back after (the legacy `input.focus()`)
 Composer.sending on-setter chat-lock:
@@ -429,6 +431,13 @@ Fetch.cv on-setter chat-sent:
     ('Composer:chat').sending = False
     ('Composer:chat').draft = ''
     ('DomNode:chat:input').value = ''
+  ELSE WHEN this.eid == 'Fetch:send' and startswith(str(${this.cv}['why']), 'timeout'):
+    -- the browser gave up waiting, but a timeout here usually means the POST DID reach the seat (the door answers after the message's recall
+    -- settles). Do NOT alarm or ask to resend (a duplicate): clear the box and poll the history now -- the message shows if it landed.
+    ('Composer:chat').sending = False
+    ('Composer:chat').draft = ''
+    ('DomNode:chat:input').value = ''
+    ('View:chat').last_poll = 0
   ELSE WHEN this.eid == 'Fetch:send':
     ('Composer:chat').sending = False
     ('Composer:chat').error = 'The message did not reach the seat: ' + str(${this.cv}['why']) + '. It is still in the box; send it again when the seat is back.'

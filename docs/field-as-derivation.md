@@ -50,8 +50,7 @@ A peer that does work (the reactor, the mind) is handed it by **the graph append
 clifflet) writes `<peer-ns>::Unprocessed.add = value`; the write is **foreign**, so the engine's forward path carries it to the
 peer (`cliffvm:src/fields.rs` `forward`), which accumulates the values in Rust and **drains the batch on its own cadence** into
 one call. Nothing of the batch is a getter: the peer owns the state. This is the flat chat's loop — a person's message appends,
-the mind drains, and its answer is written back through a **seat setter** (`Chat.send`, `membrane/packs/chat.c1f`) that
-constructs the real entity (`ChatMessage`), so the model never computes an id.
+the mind drains, and its answer is its program's **value** -- the seat's runner (`membrane/packs/door_tools.c1f`, `cliff-peer-speak`) constructs the real entity (`ChatMessage`) from that value in the same round, so the model never computes an id (docs/messenger.md).
 
 ## Sources
 A **source** is a driver that exposes a real-object type as entities **in a namespace it owns** and publishes a **change feed**:

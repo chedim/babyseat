@@ -614,3 +614,63 @@ fn the_seat_lists_the_peers_that_are_connected_and_a_peer_that_goes_away_leaves_
     while read(run.port, "Peers:seat", "up").contains("kitchen") && Instant::now() < end { std::thread::sleep(Duration::from_millis(300)); }
     assert!(!read(run.port, "Peers:seat", "up").contains("kitchen"), "a peer that went away is still in the list: {}", read(run.port, "Peers:seat", "up"));
 }
+
+// ---- a model call to a connector peer: the seat reads the connector's answer and keeps it on the request (pack llm_peer) ----
+
+fn request(port: u16, rid: &str, server: &str) {
+    put(port, &format!("membrane::LlmMsg:{rid}:0"), "role", json!("user"));
+    put(port, &format!("membrane::LlmMsg:{rid}:0"), "content", json!("hi"));
+    put(port, &format!("membrane::LlmRequest:{rid}"), "server", json!(server));
+    put(port, &format!("membrane::LlmRequest:{rid}"), "messages", json!([format!("membrane::LlmMsg:{rid}:0")]));
+    put(port, &format!("membrane::LlmRequest:{rid}"), "tools", json!([]));
+}
+
+#[test]
+fn a_model_request_has_no_answer_until_the_connectors_reply_is_whole_and_then_one_value() {
+    let name = peer_name();
+    let _names = Names(name.clone());
+    let dir = tmp("llmpeer");
+    let run = start(&dir, &[format!("peers={}", decl(&name))]);
+    let mut mine = peer_cells(&name);
+    let mut peer = PeerEnd::open(&name, "claude");
+    request(run.port, "t1-1", "claude");
+    assert!(peer.until(30_000, |ev| asked(ev, "claude::Reply:t1-1").is_some()), "the connector was never asked for its reply: {:?}", peer.events);
+    assert!(read(run.port, "membrane::LlmRequest:t1-1", "answer").contains("null"), "nothing has arrived yet");
+    // running: still nothing
+    mine.put("claude::Reply:t1-1\u{1}", 1.0, &json!(true)).unwrap();
+    mine.put("claude::Reply:t1-1\u{1}state", 1.0, &json!("running")).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(read(run.port, "membrane::LlmRequest:t1-1", "answer").contains("null"), "a running reply is no answer");
+    // done, with one chunk that has not arrived: still nothing (the answer is whole or absent)
+    mine.put("claude::Reply:t1-1\u{1}chunks", 2.0, &json!(1)).unwrap();
+    mine.put("claude::Reply:t1-1\u{1}finish", 2.0, &json!("tool_calls")).unwrap();
+    mine.put("claude::Reply:t1-1\u{1}state", 2.0, &json!("done")).unwrap();
+    std::thread::sleep(Duration::from_millis(500));
+    assert!(read(run.port, "membrane::LlmRequest:t1-1", "answer").contains("null"), "a reply whose chunk is missing is no answer");
+    assert!(peer.until(30_000, |ev| asked(ev, "claude::Chunk:t1-1:0").is_some()), "the chunk was never asked for: {:?}", peer.events);
+    mine.put("claude::Chunk:t1-1:0\u{1}", 1.0, &json!(true)).unwrap();
+    mine.put("claude::Chunk:t1-1:0\u{1}text", 1.0, &json!("pong")).unwrap();
+    // the finish says calls: the answer waits for them too, it is never a done answer that lost its calls
+    std::thread::sleep(Duration::from_millis(800));
+    assert!(read(run.port, "membrane::LlmRequest:t1-1", "answer").contains("null"), "a reply that finished with calls is no answer before its calls");
+    mine.put("claude::Reply:t1-1\u{1}tool_calls", 3.0, &json!([{"name": "run_cliff", "arguments": {"code": "1"}}])).unwrap();
+    let got = wait_for(run.port, "membrane::LlmRequest:t1-1", "answer", "run_cliff", 30);
+    assert!(got.contains("\"state\":\"done\"") && got.contains("\"text\":\"pong\"") && got.contains("\"finish\":\"tool_calls\"") && got.contains("run_cliff"), "the whole answer: {got}");
+}
+
+#[test]
+fn what_a_dead_caller_left_of_a_model_request_is_swept_when_the_seat_starts() {
+    let dir = tmp("llmsweep");
+    {
+        let run = start(&dir, &[]);
+        request(run.port, "old-1", "claude");
+        assert!(read(run.port, "membrane::LlmRequest:old-1", "kind").contains("request"));
+    }
+    let run = start(&dir, &[]);
+    let end = Instant::now() + Duration::from_secs(30);
+    loop {
+        let r = call(run.port, "entity_read", json!({"spec": "membrane::LlmRequest:old-1"}));
+        if r.contains("no such entity") || Instant::now() > end { assert!(r.contains("no such entity"), "the old request is still there: {r}"); break; }
+        std::thread::sleep(Duration::from_millis(200));
+    }
+}

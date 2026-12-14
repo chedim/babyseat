@@ -24,10 +24,10 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | page | what it is |
 |---|---|
 | [porting-brief.md](porting-brief.md) | the rules for c1f and Rust work (read first) |
-| [messenger.md](messenger.md) | the chat as a flat messenger: the reactor's SIGNAL wake (`Vm:<ns>.unprocessed`/`beat`/`recall`), how it answers by writing the message itself and links it into the chat's two-way list, AIAO, the recall window, the shell channel; what is gone |
+| [messenger.md](messenger.md) | the chat as a flat messenger: the reactor's SIGNAL wake (`Vm:<ns>.unprocessed`/`beat`/`recall`), how it answers by writing the message itself and links it into the chat's two-way list, AIAO, the recall window, the shell channel, the overridable Reactor:main gate (schedule/tool_loop getters); what is gone |
 | [logview.md](logview.md) | the boundary log as a view: what entered the VM (the journal's outside writes), read by a peer from its own cursor as small records, the cursor in the peer's namespace |
 | [c1f-layers.md](c1f-layers.md) | apps and layers, trust by position, privilege, class ownership, storage-mode header lines |
-| [goalgraph.md](goalgraph.md) | the goal graph: goals, tasks, waits and cards, the plan, the planner and worker lanes as chat messages, the reflex, the report to the chat, the planner ceiling (in progress: branch `goalgraph-auto`) |
+| [goalgraph.md](goalgraph.md) | the goal graph: Memo now runs goals in the `graphlink-goals` peer (namespace `goals`, durable JSON, JSON planner reply, door tool-loop workers); the page also keeps the c1f `goalgraph` pack reference (planner/worker lanes, reflex, `Vm.reports`, the planner ceiling) |
 | [c1f-stdlib.md](c1f-stdlib.md) | the Request contract, boot facts, the builtins, locals, entity literals, constructors, the step budget, the contract tests |
 | [c1f-error.md](c1f-error.md) | the `Error` value kind: a failure that is not a null |
 | [cliffhanger-fields.md](cliffhanger-fields.md) | the field language's design: getters, setters, packs, the browser VM's host API (section 9) |
@@ -37,6 +37,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [ui-rebuild-plan.md](ui-rebuild-plan.md) | the page as c1f view packs: status per slice, the shell and view-pack contract, markdown and Stop |
 | [graph-link.md](graph-link.md) | joining graphs: the page's and the seat's (slices 1 and 2 built: the page reports, the engine hooks), the seat's local peers over shared memory and the bridge to other machines (section 18, built in 0.7.63: `peers`, `peer_writes`, tokens, supervision, TLS, two seats), the rest design |
 | [protocol-compression.md](protocol-compression.md) | the seat as a protocol compressor: the graph as the table both ends hold, which pieces are built, what one live seat measured (input, output, reasoning), and what is proposed (deltas, an effort dial, receipt bounds, a cold tier) |
+| [reply-size.md](reply-size.md) | the size of an `entity_write` reply: the written entity in full, the rest as counts (built, #1143) |
 | [waves.md](waves.md) | wavelink: getters as a wave, setters as transactions, the algorithm threads of one VM would use (a design, not built), and what it means for the graph link |
 
 ## Measurements and design notes (dated; not part of the release surface)
@@ -44,11 +45,14 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | page | what it is |
 |---|---|
 | [measurements-2026-11-14.md](measurements-2026-11-14.md) | the seat measured against the 0.7 records |
+| [measurements-recall-arms.md](measurements-recall-arms.md) | recall arms, full-detail comparison: internal numbers (prepared for 0.7.61; no measurement run with it) |
 | [bench-system-pilot.md](bench-system-pilot.md) | an end-to-end pilot with the model in the loop on an empty seat |
 | [token-growth.md](token-growth.md) | why input tokens per turn grow on a real store |
 | [field-as-derivation.md](field-as-derivation.md) | the redefinition: the field stops being a store and becomes a live projection of packs and real objects — the closure rule (park + auto-run to add, refuse + report to remove), the derivation port store, the signal feed, sources, the hot primitives, the storage; built in `cliffvm` 0.5.8 |
 | [append-write.md](append-write.md) | an append write for c1f: design, not built |
+| [two-minds.md](two-minds.md) | two minds on one seat: a local model peer keeps a constant window into the graph (`Window:main`) and a cloud answerer (graphlink-react over OpenRouter) answers the person's turns by reading it — the split, the one-owner rule, the signal partition, the cost levers, A→B (design; the seat class, the local publish and the cloud read are built; the signal partition/roles are not) |
 | [lexicon-design.md](lexicon-design.md) | a lexicon in the graph: design, nothing built |
+| [geocalendar.md](geocalendar.md) | GeoCalendar: a shared feature where a chat is a place in time and space (first draft, for discussion) |
 | [logo/README.md](logo/README.md) | the logo files |
 
 ## The model's own pages

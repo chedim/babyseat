@@ -187,6 +187,52 @@ fn a_peer_writes_code_and_gets_the_value_back_on_the_same_node() {
 }
 
 #[test]
+fn a_program_whose_value_is_text_speaks_the_reply_into_the_chat() {
+    // THE REPLY IS THE PROGRAM'S VALUE (docs/messenger.md): a program whose value is a non-empty TEXT IS the mind's reply, and the seat builds the message from it HERE, in the same round.
+    let (run, _n, mut peer) = seat_with_grants("lc-say", Some(json!(["*"])), &[]);
+    assert_eq!(ask(&mut peer, "membrane::Cliff:kitchen:say", "code", json!("'hi there'")), None);
+    let last = wait_for(&run, "membrane::Chat:main", "last", "say", 60);
+    assert!(last.contains("-rsay"), "the value built a message (its id carries the node's suffix) and made it the chat's last: {last}");
+    let rid = read(&run, "membrane::Chat:main", "last").rsplit(':').next().unwrap().to_string();
+    assert_eq!(read(&run, &eid(&rid, ""), "text"), "hi there", "the message's text IS the program's value");
+    assert_eq!(read(&run, &eid(&rid, ""), "sent_by"), "reactor", "the seat is the sender");
+    assert!(read(&run, &eid(&rid, ""), "body").len() > 0, "it carries its SemText body like any message");
+}
+
+#[test]
+fn a_reply_msg_writes_the_value_onto_the_lane_message_not_a_chat_message() {
+    // A reactor LANE node carries `reply_msg` (the lane message eid): the program's value is written onto that message's `.reply`, and no chat message is built.
+    let (run, _n, mut peer) = seat_with_grants("lc-rmsg", Some(json!(["*"])), &[]);
+    let lane = "membrane::Chat:goal-x:message:m1";
+    assert_eq!(ask(&mut peer, "membrane::Cliff:kitchen:r1", "reply_msg", json!(lane)), None);
+    assert_eq!(ask(&mut peer, "membrane::Cliff:kitchen:r1", "code", json!("'DONE: ok'")), None);
+    let reply = wait_for(&run, lane, "reply", "DONE", 60);
+    assert!(reply.contains("DONE: ok"), "the value landed on the lane message's reply: {reply}");
+    assert!(!read(&run, "membrane::Chat:main", "last").contains("-rr1"), "and NO chat message was built for it: {}", read(&run, "membrane::Chat:main", "last"));
+}
+
+#[test]
+fn a_reply_chat_targets_the_lane_chat_and_never_main() {
+    // A reactor LANE answers into its own chat (`Cliff.reply_chat`), not the main chat: goalgraph collects the planner/worker reply there.
+    let (run, _n, mut peer) = seat_with_grants("lc-lane", Some(json!(["*"])), &[]);
+    assert_eq!(ask(&mut peer, "membrane::Cliff:kitchen:lane", "reply_chat", json!("goal-x")), None);
+    assert_eq!(ask(&mut peer, "membrane::Cliff:kitchen:lane", "code", json!("'hello lane'")), None);
+    let last = wait_for(&run, "membrane::Chat:goal-x", "last", "lane", 60);
+    assert!(last.contains("-rlane"), "the value built the reply in the target chat: {last}");
+    assert!(!read(&run, "membrane::Chat:main", "last").contains("-rlane"), "and NOT in the main chat");
+}
+
+#[test]
+fn a_program_whose_value_is_not_text_does_not_speak() {
+    let (run, _n, mut peer) = seat_with_grants("lc-nosay", Some(json!(["*"])), &[]);
+    assert_eq!(ask(&mut peer, "membrane::Cliff:kitchen:num", "code", json!("1 + 2")), None);
+    assert!(wait_for(&run, "membrane::Cliff:kitchen:num", "result", "3", 60).contains('3'));
+    std::thread::sleep(Duration::from_millis(300));
+    let last = read(&run, "membrane::Chat:main", "last");
+    assert!(last.starts_with("null") || !last.contains("num"), "a number value is not a reply: {last}");
+}
+
+#[test]
 fn a_block_that_fails_writes_error_text_not_a_result() {
     let (run, _n, mut peer) = seat_with_grants("lc-cliff-err", Some(json!(["*"])), &[]);
     assert_eq!(ask(&mut peer, "membrane::Cliff:kitchen:bad", "code", json!("this is not a block ((")), None);

@@ -313,6 +313,20 @@ scenario('a failed POST shows the note and keeps the draft', () => {
   assert.match(w.get('Composer:chat').error, /the seat answered 200/);
 });
 
+// 4b. a POST that TIMED OUT is assumed delivered (the seat answers after the message's recall settles): no alarm, the box clears, do not invite a duplicate
+scenario('a timed-out POST clears the box and does not alarm', () => {
+  const w = world(); w.open(); w.reply('history', 200, page([]));
+  w.write('DomNode:chat:input', 'value', 'sent but slow');
+  w.write('DomNode:chat:input', 'key', { key: 'Enter', shift: false, ctrl: false, time: 1 });
+  w.fail('send', 'timeout after 45 s');
+  assert.equal(w.get('Composer:chat').sending, false, 'the guard clears');
+  assert.equal(w.get('Composer:chat').draft, '', 'the box clears: a timeout usually means it was delivered, so do not invite a duplicate');
+  assert.equal(w.n('input').value, '');
+  assert.equal(w.get('Composer:chat').error, '', 'no alarm for a timeout');
+  assert.equal(w.n('note').hidden, true);
+  assert.equal(w.n('input').disabled, false);
+});
+
 // 5. polling on the clock: the list poll, the active poll, one request at a time, and again after a send
 scenario('polls: list period, active period, no overlap, and again after a send', () => {
   const w = world(); w.open();
