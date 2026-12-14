@@ -1,0 +1,21 @@
+PACK reactor 1
+IMPORT boot 1
+RESIDENT Reactor
+-- THE REACTOR'S OVERRIDABLE CONTROL (reactor peer): `Reactor:main` has two getters the reactor evaluates as a
+-- Clifflet on its own schedule:
+--   schedule   a cron line, `@every <n><s|m|h|d>`, or a number of seconds; when the reactor next checks the gate
+--   tool_loop  True to offer the main turn's tool loop, False to force a plain-text answer (no tools)
+--   why        a short note shown on `Vm:react.gate`
+-- Override either getter by loading a pack that imports reactor and redefines it, e.g.
+--   PACK my_reactor 1
+--   IMPORT reactor 1
+--   Reactor.schedule getter: '@every 5m'
+--   Reactor.tool_loop getter: clock > 1700000000 and ${'Boot:seat'}['seat_name'] != None
+-- The entity is seeded once at start; the pack owns the defaults so a pack override changes the getter everywhere.
+Reactor.schedule getter: '@every 60s'
+Reactor.tool_loop getter: True
+Reactor.why getter: 'the reactor tool loop is enabled; the gate is checked every 60s'
+
+Boot.started on-setter seed-reactor:
+  WHEN ${'Reactor:main'}['born'] == None:
+    Reactor:main = Reactor(born: clock)

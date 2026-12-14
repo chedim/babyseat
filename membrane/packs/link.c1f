@@ -61,7 +61,8 @@ Vm.unprocessed getter:
 -- membrane::GoalReports:main.reports as a normal row; this getter hands them to the reactor's report path.
 GoalReports.kind getter: 'goal-reports'
 -- The goals peer's GraphLink-published index and state, in the seat's own root so a c1f block can read it
--- (a foreign `goals::` read is not in the seat's field). The peer writes it over the link.
+-- (a foreign `goals::` read is not in the seat's field). The peer writes it over the link: ids, summary, goals,
+-- tasks, decisions, active, and projects grouping goals/tasks/decisions.
 GoalState.kind getter: 'goal-state'
 Vm.reports getter:
   local = [{'goal': g.eid, 'text': str(g.report), 'at': g.reported_ts, 'sig': str(g.report_sig)} for g in instances('Goal') if g.report != None and (g.status or 'open') == 'open' and (g.report_handled_ts or 0) < (g.reported_ts or 0)]

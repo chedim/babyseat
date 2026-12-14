@@ -18,6 +18,10 @@ It controls nothing. There is no turn, no response, no tool row, and nothing in 
 
 Tests: `seat-tests/tests/chat_messenger_1143.rs` (born pending and no turn entity; the reactor's mark; a reactor message joins the chat and babyseat marks it; the history is a flat list with no tool rows) and `loop_chat_1143.rs` (the runner a peer writes through, and the reply the runner builds from a program's value). The code is `membrane/packs/chat.c1f` and `membrane/packs/door_tools.c1f`.
 
+## The reactor gate (Reactor:main)
+
+The main turn's tool loop is overridable through a getter on the **Reactor** entity (`membrane/packs/reactor.c1f`, `Reactor:main`): the reactor evaluates `Reactor.schedule`, `Reactor.tool_loop` and `Reactor.why` as one quiet Clifflet on the schedule interval. `Reactor.schedule` is itself a getter and may return a 5-field cron line, `@every <n><s|m|h|d>` or a number of seconds; `Reactor.tool_loop` is a boolean (False offers no tools and stops the loop). The defaults are `@every 60s` and True, so an unchanged seat behaves as before. `Vm:react.gate` shows the current schedule, decision, note and any error. Override the getters in a pack that imports `reactor`, e.g. `Reactor.schedule getter: '@every 5m'`. The worker/planner goal lanes are separate and keep their own budgets.
+
 ## The shell channel
 
 The model's shell is not a command per call. `os::Shell:main` is ONE long-lived bash owned by the `graphlink-os` peer (graphlink repository; released): the seat (or a clifflet the seat runs) writes `.cmd` (a text, or `{id, text}`), the shell keeps its state (working directory, variables) between lines, and the peer publishes the answer of the last line as ONE cell `.done` = `{id, seq, out, err, rc}` (also `.out`, `.err`, `.rc`; `.alive`). A shell that died answers its line and is opened again by the next write.
