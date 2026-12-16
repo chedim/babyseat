@@ -220,6 +220,8 @@ assert.equal(sc().peers.length, 4, 'and the peers that left are gone');
   assert.ok(!ids().includes('page'), 'the page is the chat in the middle, not a drawn peer');
   assert.ok(ids().includes('stray'), 'an undescribed one that holds entities is shown by its name');
   assert.ok(ids().includes('goals') && ids().includes('react'), 'a described peer is shown even with no entities of its own');
+  w('Fetch:now:machine', 'request_result', mach({ ...M, nodes: M.nodes.concat([{ id: 'Ns:agent', cls: 'Peer', n: 0, parent: null }]) }, 'now-t-13'), 130002);
+  assert.ok(ids().includes('agent') && sc().peers.find((p) => p.id === 'agent').title === 'Agents', 'the agent peer has a plain title, shown with nothing of its own yet: ' + ids());
   w('Fetch:now:machine', 'request_result', mach(M, 'now-t-12'), 130003);
 }
 // the WRITES: a pair a write travelled pulses (the writer -> the peer the entity is in); the first call only learns where the journal is
