@@ -4,6 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { initSync, Field } from '../../membrane/apps/barest.c1f/ui/fieldvm_core.js';
 
 const ui = new URL('../../membrane/apps/barest.c1f/ui/', import.meta.url);
@@ -105,7 +106,7 @@ const M = { nodes: [
 w('Fetch:now:machine', 'request_result', mach(M), 100002);
 for (const k of ['world', 'bar', 'main', 'time']) assert.equal(get('DomNode:now:' + k).parent, 'DomNode:now:root', k);
 assert.equal(get('DomNode:now:world').tag, 'canvas'); assert.equal(get('DomNode:now:world').class, 'nv-world'); assert.equal(get('DomNode:now:world').avoid, 'DomNode:now:main', 'nothing is drawn under the conversation');
-assert.equal(get('DomNode:now:time').class, 'nv-rail nv-time'); assert.equal(get('DomNode:now:time:h').text, 'Memo right now');
+assert.equal(get('DomNode:now:time').class, 'nv-rail nv-time'); assert.equal(get('DomNode:now:time:h').text, 'Memo right now', 'no mood known: the old header');
 // the VITALS STRIP: one overall state in words and a dot (Fault, else Needs you, else Working, else Idle), what Memo holds, what waits for the person
 const bar = (k) => (get('DomNode:now:bar:' + k) || {});
 assert.equal(bar('n').text, 'Memo');
@@ -331,15 +332,26 @@ assert.match(get('DomNode:now:note').text, /did not answer/);
 assert.match(screen(), /ship it today/, 'the screen stays');
 
 // a view that is not in front asks for nothing
-// MOOD: the seat's mood (the dials and the word, from the field) reaches the scene and is said in words on the strip; no mood (an older seat) leaves the scene as it was
+// MOOD: the seat's mood (the dials and a phrase, from the field) reaches the scene, and the time rail's header says how Memo feels in words; no mood (an older seat) leaves both as they were
 {
   const base = { minds: [{ id: 'Vm:react', doing: 'idle', woke: '' }], moving: [], stuck: [], done: [], queued: [], cards: [], issues: [] };
   w('Fetch:now:state', 'request_result', mcp(base), 100500);
   assert.equal(sc().mood, null, 'no mood sent: the scene has none');
-  assert.ok(!get('DomNode:now:bar:m').text, 'and the strip says nothing of it');
-  w('Fetch:now:state', 'request_result', mcp({ ...base, mood: { bright: 0.8, pace: 0.8, wires: 0.7, tint: 0.15 }, mood_line: 'focused' }), 100600);
+  assert.equal(get('DomNode:now:time:h').text, 'Memo right now');
+  w('Fetch:now:state', 'request_result', mcp({ ...base, mood: { bright: 0.8, pace: 0.8, wires: 0.7, tint: 0.15 }, mood_phrase: 'calm and playful' }), 100600);
   assert.deepEqual(sc().mood, { bright: 0.8, pace: 0.8, wires: 0.7, tint: 0.15 }, 'the dials go to the scene');
-  assert.equal(get('DomNode:now:bar:m').text, 'mood: focused', 'the mood is said in words, never by colour alone');
+  assert.equal(get('DomNode:now:time:h').text, 'Memo feels calm and playful', 'the mood is said in words, never by colour alone');
+}
+// THE LONG ANSWER: it scrolls inside its own area and the composer stays whole under it (a tall answer ran under the input box)
+{
+  const css = fs.readFileSync(new URL('../../membrane/apps/barest.c1f/ui/app.css', import.meta.url), 'utf8');
+  const rule = (sel) => { const re = new RegExp('(?:^|\\n)' + sel.replace(/[.]/g, '\\.') + ' \\{([^}]*)\\}', 'g'); const all = [...css.matchAll(re)].map((m) => m[1]); assert.ok(all.length, sel + ' has a rule'); return all.join(' '); };
+  assert.match(rule('.nv-exchange'), /overflow-y:\s*auto/, 'the answer scrolls in its own area');
+  assert.match(rule('.nv-exchange'), /flex:\s*1 1 auto/, 'and takes the room that is left');
+  assert.match(rule('.nv-composer'), /flex:\s*none/, 'the composer never shrinks and is never overlapped');
+  assert.match(rule('.nv-main'), /overflow:\s*hidden/, 'the panel itself does not scroll under its own input');
+  assert.match(rule('.nv-main'), /max-height:\s*68vh/, 'the panel has a height it never passes');
+  assert.ok(css.includes('.nv-exchange::-webkit-scrollbar-thumb') && css.includes('scrollbar-width: thin'), 'the scroll bar of the answer area is drawn, so it is seen');
 }
 w('Nav:now', 'active', false);
 const seq = get('NowView:main').seq;

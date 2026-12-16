@@ -174,3 +174,19 @@ fn the_mood_phrases_are_embedded_once_into_seeds_and_are_not_remembered_as_recen
     boot_started(&h, &Map::new(), true); h.pump();
     assert!(drain(&h, &f).is_empty(), "a word that has its seed is not asked again");
 }
+
+#[test]
+fn the_mood_has_a_phrase_for_the_page_the_nearest_word_and_a_second_one_that_is_near_too() {
+    let h = seat();
+    assert_eq!(h.get("Mood:main", "phrase"), J::Null, "nothing recent: no phrase (the page keeps its old header)");
+    setup(&h, &[("a", basis(2)), ("b", basis(2))]);
+    assert_eq!(h.get("Mood:main", "phrase"), json!("stuck"), "one word is all of it");
+    let h2 = seat();
+    setup(&h2, &[("a", basis(0)), ("b", basis(1))]);
+    let ph = h2.get("Mood:main", "phrase"); let ph = ph.as_str().unwrap();
+    assert!(ph == "calm and focused" || ph == "focused and calm", "two words as near as each other: {ph}");
+    let h3 = seat();
+    let mut v = basis(0); v[1] = 0.1;
+    setup(&h3, &[("a", v)]);
+    assert_eq!(h3.get("Mood:main", "phrase"), json!("calm"), "a word that is barely near is left out");
+}

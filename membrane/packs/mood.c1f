@@ -64,6 +64,13 @@ Mood.weights getter:
   ELSE: [max(0, r['s']) / this.total for r in this.rows]
 Mood.top getter WHEN this.weights == None: None
 Mood.top getter: [r['w'] for r in this.rows if r['s'] == max([x['s'] for x in this.rows])][0]
+-- THE PHRASE the page says ("Memo feels calm and playful"): the nearest word, and a second one when it holds at least a quarter of the blend (tried, not decided); None when there is no mood
+Mood.ranked getter:
+  WHEN this.weights == None: None
+  ELSE: sort_by([{'w': r['w'], 'o': 0 - max(0, r['s']) / this.total} for r in this.rows], 'o')
+Mood.phrase getter:
+  WHEN this.ranked == None: None
+  ELSE: join([r['w'] for r in head(this.ranked, 2) if (0 - r['o']) >= 0.25 or r['w'] == this.top], ' and ')
 Mood.word getter: this.top or 'neutral'
 Mood.line getter: this.top or 'no mood yet'
 Mood.dials getter:
