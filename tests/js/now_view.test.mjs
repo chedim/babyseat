@@ -200,7 +200,7 @@ w('DomNode:now:bar:go:log', 'clicked', 1, 110004); assert.equal(get('Shell:main'
 // NO LIMIT ON PEERS: twelve and the reactor; a peer nobody has described is shown by its own name after the described ones
 const many = { nodes: Array.from({ length: 12 }, (_, i) => ({ id: 'Ns:p' + String(i).padStart(2, '0'), cls: 'Peer', n: i + 1, parent: null })).concat([{ id: 'Ns:react', cls: 'Peer', n: 0, parent: null }]), total: 12 };
 w('Fetch:now:machine', 'request_result', mach(many, 'now-t-9'), 130000);
-assert.equal(sc().peers.length, 14, 'twelve, the reactor, and goals (its link is up in the state read, though the route lists nothing of it)'); assert.equal(sc().peers[0].id, 'react', 'the described peer first'); assert.equal(sc().peers[1].id, 'goals'); assert.equal(sc().peers[2].id, 'p00'); assert.equal(sc().peers[13].id, 'p11');
+assert.equal(sc().peers.length, 13); assert.equal(sc().peers[0].id, 'react', 'the described peer first'); assert.equal(sc().peers[1].id, 'p00'); assert.equal(sc().peers[12].id, 'p11');
 assert.equal(pe('p03').title, 'p03', 'a peer nobody has described has its own name');
 w('Fetch:now:machine', 'request_result', mach(M, 'now-t-10'), 130001);
 assert.equal(sc().peers.length, 4, 'and the peers that left are gone');
@@ -222,10 +222,10 @@ assert.equal(sc().peers.length, 4, 'and the peers that left are gone');
   assert.ok(ids().includes('goals') && ids().includes('react'), 'a described peer is shown even with no entities of its own');
   // a peer the seat reaches but that holds no entity the machine route lists (the agent peer, until an agent starts) is drawn from its link: the state read carries `Vm:<ns>` with its link
   const keepState = get('NowView:main').st;
-  w('Fetch:now:state', 'request_result', mcp({ minds: [{ id: 'Vm:react', doing: 'idle', woke: '', link: 'up' }, { id: 'Vm:agent', doing: '?', woke: '', link: 'up' }], moving: [], stuck: [], done: [], queued: [], cards: [] }), 130002);
+  w('Fetch:now:state', 'request_result', mcp({ minds: [{ id: 'Vm:react', doing: 'idle', woke: '', link: 'up' }], links: [{ id: 'Vm:react', link: 'up' }, { id: 'Vm:agent', link: 'up' }], moving: [], stuck: [], done: [], queued: [], cards: [] }), 130002);
   assert.ok(ids().includes('agent') && sc().peers.find((p) => p.id === 'agent').title === 'Agents', 'the agent peer has a plain title, shown with nothing of its own yet: ' + ids());
   assert.equal(sc().peers.find((p) => p.id === 'agent').down, false, 'its link is up');
-  w('Fetch:now:state', 'request_result', mcp({ minds: [{ id: 'Vm:react', doing: 'idle', woke: '', link: 'up' }, { id: 'Vm:agent', doing: '?', woke: '', link: 'gone' }], moving: [], stuck: [], done: [], queued: [], cards: [] }), 130002.5);
+  w('Fetch:now:state', 'request_result', mcp({ minds: [{ id: 'Vm:react', doing: 'idle', woke: '', link: 'up' }], links: [{ id: 'Vm:react', link: 'up' }, { id: 'Vm:agent', link: 'gone' }], moving: [], stuck: [], done: [], queued: [], cards: [] }), 130002.5);
   assert.equal(sc().peers.find((p) => p.id === 'agent').down, true, 'a link that is gone greys it out');
   w('Fetch:now:machine', 'request_result', mach(M, 'now-t-12'), 130003);
 }
