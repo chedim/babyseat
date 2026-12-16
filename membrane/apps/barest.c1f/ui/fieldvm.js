@@ -596,7 +596,7 @@ class Host {
     this.scenes = this.scenes || new Map();
     let s = this.scenes.get(eid);
     if (!s) {
-      s = new Scene(el, { avoid: () => { const a = (this.get(eid) || {}).avoid, n = typeof a === 'string' && this.node(a); return n ? n.getBoundingClientRect() : null; }, onpick: (id) => this.write(eid, 'picked', { id, time: this.now() }), onflag: (id) => this.write(eid, 'flagged', { id, time: this.now() }) });
+      s = new Scene(el, { ontone: (c) => document.documentElement.style.setProperty('--mood', c), avoid: () => { const a = (this.get(eid) || {}).avoid, n = typeof a === 'string' && this.node(a); return n ? n.getBoundingClientRect() : null; }, onpick: (id) => this.write(eid, 'picked', { id, time: this.now() }), onflag: (id) => this.write(eid, 'flagged', { id, time: this.now() }) });
       this.scenes.set(eid, s);
     }
     if (v && typeof v === 'object') s.set(v);

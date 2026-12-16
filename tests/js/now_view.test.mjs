@@ -261,6 +261,19 @@ w('Shell:main', 'tick', 250, 250000);
 w('Fetch:now:state', 'request_result', mcp({ minds: [{ id: 'Vm:react', doing: 'thinking', woke: '' }], moving: [], cards: [] }), 250002);
 assert.ok(!/No reply yet/.test(screen()), 'a busy reactor means the message is being worked on');
 assert.equal((screen().match(/Working/g) || []).length, 1);
+// WORKING FOR HOW LONG: the status counts from the FIRST message nobody has answered (its id starts with the moment it was sent, in ms); a message with no such time just says Working
+w('Shell:main', 'tick', 130, 130000);
+w('Fetch:now:chat', 'request_result', chat([...rows, P('100000-00000009', 'first', { state: 'running' }), P('120000-00000010', 'second', { state: 'running' })]), 130001);
+assert.match(screen(), /Working for 30 s/, 'counted from the first unanswered message: ' + screen());
+w('Shell:main', 'tick', 400, 400000);
+w('Fetch:now:chat', 'request_result', chat([...rows, P('100000-00000009', 'first', { state: 'running' }), P('120000-00000010', 'second', { state: 'running' })]), 400001);
+assert.match(screen(), /Working for 5 min 0 s/, 'minutes and seconds');
+w('Shell:main', 'tick', 3900, 3900000);
+w('Fetch:now:chat', 'request_result', chat([...rows, P('100000-00000009', 'first', { state: 'running' })]), 3900001);
+assert.match(screen(), /Working for 1 h 3 min/, 'hours and minutes');
+w('Shell:main', 'tick', 200, 200000);
+w('Fetch:now:chat', 'request_result', chat([...rows, P('1000000000300-00000005', 'later than now', { state: 'running' })]), 200002);
+assert.ok(/Working/.test(screen()) && !/Working for/.test(screen()), 'a time in the future (a clock that is off) is not shown');
 // the latest row of the group decides: a row just sent (queued) is Queued
 w('Shell:main', 'tick', 255, 255000);
 w('Fetch:now:chat', 'request_result', chat([...rows, P('1000000000300-00000005', 'one'), P('1000000000310-00000006', 'two', { state: 'queued' })]), 255001);

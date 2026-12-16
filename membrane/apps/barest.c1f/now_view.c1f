@@ -20,7 +20,7 @@ IMPORT shell_view 1
 -- ---- the exchange ----
 -- THE FLAT CHAT (docs/messenger.md): the rows come oldest first. The person's row has no `sent_by` and no `response`; the ANSWER is a row of its own, `sent_by: 'reactor'` with an empty `text` and the answer in `response`.
 -- A row the seat or a goal worker sent (`sent_by` 'seat') is neither: it is chatter, folded with the history.
-NowView.msgs getter: fold([], [concat(acc, [{'i': len(acc), 'text': str(${m}['text'] or ''), 'state': str(${m}['state'] or 'queued'), 'resp': str(${m}['response'] or ''), 'by': str(${m}['sent_by'] or '')}]) for m in (this.chat or [])])
+NowView.msgs getter: fold([], [concat(acc, [{'i': len(acc), 'text': str(${m}['text'] or ''), 'state': str(${m}['state'] or 'queued'), 'resp': str(${m}['response'] or ''), 'by': str(${m}['sent_by'] or ''), 'id': str(${m}['id'] or '')}]) for m in (this.chat or [])])
 NowView.busy getter: len([m for m in (${this.sv}['minds'] or []) if str(${m}['id']) == 'Vm:react' and str(${m}['doing']) != 'idle']) > 0
 NowView.people getter: [x for x in (this.msgs or []) if ${x}['by'] == '']
 NowView.replies getter: [x for x in (this.msgs or []) if ${x}['by'] == 'reactor']
@@ -28,6 +28,18 @@ NowView.last_reply getter: fold(-1, [${x}['i'] if ${x}['i'] > acc else acc for x
 NowView.last_person getter: fold(-1, [${x}['i'] if ${x}['i'] > acc else acc for x in (this.people or [])])
 -- THE ROWS IN A ROW FROM ONE SENDER ARE ONE MESSAGE (operator 2026-12-15: two messages sent before the model answers are one message; so are the model's several answers): the exchange is the person's LAST GROUP
 -- (every person row after the answer before it, up to the last one) and the answer group after it; the texts are joined in order into one bubble.
+-- HOW LONG: the first message nobody has answered was sent at the millisecond its id starts with; the status counts from there ("Working for 2 min 5 s"). No such time, or one in the future (a clock that is off): just "Working"
+NowView.wait_ms getter: num(before(join(head([${x}['id'] for x in (this.waiting or [])], 1), ''), '-')) if len(this.waiting or []) > 0 else None
+NowView.wait_e getter: ${'Shell:main'}['tick'] - this.wait_ms / 1000 if this.wait_ms != None else None
+-- (no floor in c1f: the whole part of a positive number is the text before its '.')
+NowView.wait_s getter: num(before(str(this.wait_e), '.')) if this.wait_e != None and this.wait_e >= 0 else None
+NowView.wait_m getter: num(before(str(this.wait_s / 60), '.')) if this.wait_s != None else None
+NowView.wait_h getter: num(before(str(this.wait_s / 3600), '.')) if this.wait_s != None else None
+NowView.work_text getter:
+  WHEN this.wait_s == None: 'Working'
+  ELSE WHEN this.wait_s < 60: 'Working for ' + str(this.wait_s) + ' s'
+  ELSE WHEN this.wait_s < 3600: 'Working for ' + str(this.wait_m) + ' min ' + str(this.wait_s - this.wait_m * 60) + ' s'
+  ELSE: 'Working for ' + str(this.wait_h) + ' h ' + str(num(before(str((this.wait_s - this.wait_h * 3600) / 60), '.'))) + ' min'
 -- the person's messages with no answer after them: the group
 NowView.waiting getter: [x for x in (this.people or []) if ${x}['i'] > this.last_reply]
 -- else the person's last group: its rows come after the answer that came before it
@@ -40,7 +52,7 @@ NowView.last_row getter: fold(-1, [${x}['i'] if ${x}['i'] > acc else acc for x i
 -- the group is one bubble; ONE status, the latest row's
 NowView.lines_wait getter:
   last = [x for x in (this.waiting or []) if ${x}['i'] == this.last_row]
-  concat([{'c': 'nv-me', 't': join([${x}['text'] for x in (this.waiting or [])], '\n')}], [{'c': 'nv-st ' + ('queued' if ${x}['state'] == 'queued' else ('running' if ${x}['state'] == 'running' or this.busy else '')), 't': 'Queued' if ${x}['state'] == 'queued' else ('Working' if ${x}['state'] == 'running' or this.busy else 'No reply yet')} for x in last])
+  concat([{'c': 'nv-me', 't': join([${x}['text'] for x in (this.waiting or [])], '\n')}], [{'c': 'nv-st ' + ('queued' if ${x}['state'] == 'queued' else ('running' if ${x}['state'] == 'running' or this.busy else '')), 't': 'Queued' if ${x}['state'] == 'queued' else (this.work_text if ${x}['state'] == 'running' or this.busy else 'No reply yet')} for x in last])
 NowView.lines_pair getter:
   failed = len([x for x in (this.answers or []) if ${x}['state'] == 'error']) > 0
   me = [{'c': 'nv-me', 't': join([${x}['text'] for x in (this.answered or [])], '\n')}] if len(this.answered or []) > 0 else []

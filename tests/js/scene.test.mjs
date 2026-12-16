@@ -260,6 +260,25 @@ assert.deepEqual(follow([], L), { x: 0, y: 0, z: 0 });
   assert.ok(Math.abs(sm.now.pace - 1.2) < 0.05 && Math.abs(sm.now.mix - sm.look.mix) < 0.01, 'and it arrives');
   sm.destroy();
 }
+
+{
+  // the PAGE takes the mood's colour too: `r, g, b` are the dials of the mood's colour; the look carries it as `tone` (no colour dials: the accent, as before), and the scene tells the host, gliding like the rest
+  const cool = look({ bright: 0.7, pace: 1, wires: 0.6, tint: 0 });
+  assert.deepEqual(cool.tone, cool.accent, 'no colour dials: the tone is the accent');
+  assert.deepEqual(look({ bright: 0.7, pace: 1, wires: 0.6, tint: 0, r: 200, g: 100, b: 50 }).tone, [200, 100, 50]);
+  assert.deepEqual(look({ bright: 0.7, pace: 1, wires: 0.6, tint: 0, r: 999, g: -5, b: 50 }).tone, [255, 0, 50], 'a wild colour stays in range');
+  const rafs = []; globalThis.requestAnimationFrame = (f) => rafs.push(f);
+  const el = { getContext: () => new Proxy({}, { get: (_, k) => (k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true }), addEventListener() {}, clientWidth: 800, clientHeight: 600, getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 600 }) };
+  const tones = [];
+  const st = new Scene(el, { avoid: () => ({ left: -1, top: -1, right: -1, bottom: -1 }), ontone: (c) => tones.push(c) });
+  st.set({ peers: [{ id: 'a', n: 10 }], edges: [], pulses: [], busy: false, mood: { bright: 0.9, pace: 1, wires: 0.8, tint: 1, r: 240, g: 150, b: 200 } });
+  rafs.shift()(1000); const first = tones[tones.length - 1];
+  assert.match(first, /^rgb\(\d+, \d+, \d+\)$/, 'the host is told a colour: ' + first);
+  for (let i = 0; i < 900; i++) rafs.shift()(2000 + i * 16);
+  assert.equal(tones[tones.length - 1], 'rgb(240, 150, 200)', 'it arrives at the mood colour');
+  assert.notEqual(first, tones[tones.length - 1], 'and glides there: never a jump');
+  st.destroy();
+}
 console.log('scene: ok');
 
 // A PEER THAT IS NOT CONNECTED is greyed out: its name, its line under the name and its entities are drawn in grey and dimmer, and the line says so (a peer that is up keeps its colours)

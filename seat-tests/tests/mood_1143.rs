@@ -115,7 +115,7 @@ fn recent_sentences_near_a_word_make_that_the_mood_and_its_preset_the_dials() {
     let w = weights(&h);
     assert!((w[2] - 1.0).abs() < 1e-6 && w.iter().sum::<f64>() > 0.999, "all of the weight on stuck: {w:?}");
     let p = h.get("Mood:main", "presets")["stuck"].clone();
-    for k in ["bright", "pace", "wires", "tint"] { assert!((h.get("Mood:main", "dials")[k].as_f64().unwrap() - p[k].as_f64().unwrap()).abs() < 1e-6, "{k}"); }
+    for k in ["bright", "pace", "wires", "tint", "r", "g", "b"] { assert!((h.get("Mood:main", "dials")[k].as_f64().unwrap() - p[k].as_f64().unwrap()).abs() < 1e-6, "{k}"); }
 }
 
 #[test]
@@ -203,7 +203,7 @@ fn the_vocabulary_is_wide_and_every_word_has_a_phrase_and_a_preset() {
     let (ph, pr) = (h.get("Mood:main", "phrases"), h.get("Mood:main", "presets"));
     for w in &words {
         assert!(ph[w.as_str()].as_str().map(|t| t.len() > 12).unwrap_or(false), "{w} has a phrase the field can be measured against");
-        for k in ["bright", "pace", "wires", "tint"] { assert!(pr[w.as_str()][k].as_f64().is_some(), "{w} has the {k} dial"); }
+        for k in ["bright", "pace", "wires", "tint", "r", "g", "b"] { assert!(pr[w.as_str()][k].as_f64().is_some(), "{w} has the {k} dial"); }
     }
     let mut sorted = words.clone(); sorted.sort(); sorted.dedup();
     assert_eq!(sorted.len(), words.len(), "no word twice");

@@ -19,7 +19,7 @@
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
-body { background: var(--bg); color: var(--ink); font: 14px/1.45 var(--sans); display: flex; flex-direction: column; }
+body { background: color-mix(in srgb, var(--mood, var(--bg)) 12%, var(--bg)); color: var(--ink); font: 14px/1.45 var(--sans); display: flex; flex-direction: column; }
 button, input, textarea { font: inherit; color: inherit; }
 button { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 4px 10px; cursor: pointer; }
 button:hover { border-color: var(--accent); }

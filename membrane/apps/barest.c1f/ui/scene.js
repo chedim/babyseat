@@ -113,11 +113,14 @@ const lerp = (a, b, t) => a + (b - a) * t, clamp01 = (x) => Math.max(0, Math.min
 const hex = (c) => '#' + c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
 export function look(m, reduce) {
   const ok = m && ['bright', 'pace', 'wires', 'tint'].every((k) => typeof m[k] === 'number' && isFinite(m[k]));
-  if (!ok) return { bg0: '#101a26', bg1: '#070a0f', bg0n: [16, 26, 38], bg1n: [7, 10, 15], dot: 1, wire: 1, pace: 1, accent: COOL.slice(), mix: 0 };
+  if (!ok) return { bg0: '#101a26', bg1: '#070a0f', bg0n: [16, 26, 38], bg1n: [7, 10, 15], dot: 1, wire: 1, pace: 1, accent: COOL.slice(), tone: COOL.slice(), mix: 0 };
   const t = clamp01(m.tint), b0 = [lerp(16, 30, t), lerp(26, 22, t), lerp(38, 18, t)], b1 = [lerp(7, 13, t), lerp(10, 9, t), lerp(15, 7, t)];
-  return { bg0: hex(b0), bg1: hex(b1), bg0n: b0, bg1n: b1, dot: 0.5 + clamp01(m.bright), wire: 0.3 + 1.2 * clamp01(m.wires), pace: reduce ? 1 : Math.max(0.25, Math.min(1.6, m.pace)), accent: [lerp(COOL[0], WARM[0], t), lerp(COOL[1], WARM[1], t), lerp(COOL[2], WARM[2], t)], mix: 0.3 };
+  const accent = [lerp(COOL[0], WARM[0], t), lerp(COOL[1], WARM[1], t), lerp(COOL[2], WARM[2], t)];
+  const c = (k) => (typeof m[k] === 'number' && isFinite(m[k]) ? clamp01(m[k] / 255) * 255 : null), cr = c('r'), cg = c('g'), cb = c('b');
+  const tone = cr !== null && cg !== null && cb !== null ? [cr, cg, cb] : accent.slice();   // the mood's own colour (the page leans on it); no colour dials, the accent
+  return { bg0: hex(b0), bg1: hex(b1), bg0n: b0, bg1n: b1, dot: 0.5 + clamp01(m.bright), wire: 0.3 + 1.2 * clamp01(m.wires), pace: reduce ? 1 : Math.max(0.25, Math.min(1.6, m.pace)), accent: [lerp(COOL[0], WARM[0], t), lerp(COOL[1], WARM[1], t), lerp(COOL[2], WARM[2], t)], mix: 0.3, tone: tone };
 }
-const LOOKS = ['bg0n', 'bg1n', 'accent'];
+const LOOKS = ['bg0n', 'bg1n', 'accent', 'tone'];
 /** one frame of the glide from the look the picture has to the look it wants (k = 1: at once) */
 function glide(now, want, k) {
   for (const key of ['dot', 'wire', 'pace', 'mix']) now[key] += (want[key] - now[key]) * k;
@@ -217,6 +220,7 @@ export class Scene {
     const rect = this.lens, size = { w, h }, W = (x, y) => warp(x, y, rect);
     ctx.clearRect(0, 0, w, h);
     glide(this.now, this.look, this.reduce ? 1 : 0.02); const L = this.now;
+    if (this.host.ontone) { const css = 'rgb(' + L.tone.map((v) => Math.round(v)).join(', ') + ')'; if (css !== this.toned) { this.toned = css; this.host.ontone(css); } }   // the page's own background leans on the mood colour, gliding with the picture
     const bg = ctx.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, Math.max(w, h) * 0.7); bg.addColorStop(0, hex(L.bg0n)); bg.addColorStop(1, hex(L.bg1n)); ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
     for (const a of this.arcs) {
       let A = project(this.places[a.a], view, size), B = project(this.places[a.b], view, size);
