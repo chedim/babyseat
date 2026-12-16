@@ -352,6 +352,8 @@ assert.match(screen(), /ship it today/, 'the screen stays');
   assert.match(rule('.nv-main'), /overflow:\s*hidden/, 'the panel itself does not scroll under its own input');
   assert.match(rule('.nv-main'), /max-height:\s*68vh/, 'the panel has a height it never passes');
   assert.ok(css.includes('.nv-exchange::-webkit-scrollbar-thumb') && css.includes('scrollbar-width: thin'), 'the scroll bar of the answer area is drawn, so it is seen');
+  const rh = rule('.nv-rh');
+  assert.ok(/background:\s*var\(--panel\)/.test(rh) && /backdrop-filter/.test(rh), 'the header over the graph has a backdrop of its own: the labels drawn on the canvas would show through a transparent one and overlap its words');
 }
 w('Nav:now', 'active', false);
 const seq = get('NowView:main').seq;
