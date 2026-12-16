@@ -64,6 +64,14 @@ export function follow(events, places) {
 }
 
 // the camera turns gently round the middle on two axes: a slow yaw and a slighter pitch sway (t counts frames; the same t, the same view)
+/** The point where the line from the middle of a rectangle (the chat panel) towards a point leaves it: the end of a wire that meets the panel. */
+export function onEdge(r, to) {
+  const cx = (r.left + r.right) / 2, cy = (r.top + r.bottom) / 2, hw = (r.right - r.left) / 2, hh = (r.bottom - r.top) / 2, dx = to.x - cx, dy = to.y - cy;
+  if (Math.abs(dx) < 1e-6 && Math.abs(dy) < 1e-6) return { x: cx, y: r.top };
+  const t = Math.min(Math.abs(dx) > 1e-6 ? hw / Math.abs(dx) : Infinity, Math.abs(dy) > 1e-6 ? hh / Math.abs(dy) : Infinity);
+  return { x: cx + dx * t, y: cy + dy * t };   // always on the edge: an end that is behind the panel gives a short wire under it
+}
+
 export function sway(t) { return { yaw: 0.4 + t * 0.0011, pitch: 0.28 + 0.12 * Math.sin(t * 0.0023) }; }
 
 // the flag nearest a click, within a finger's reach (14 px), else null (flags: [{id, x, y}] in screen pixels)
@@ -139,21 +147,25 @@ export class Scene {
 
   set(data) {
     this.data = { peers: data.peers || [], edges: data.edges || [], pulses: data.pulses || [], busy: data.busy === true };
+    const hub = typeof data.hub === 'string' && data.hub ? data.hub : null;   // the chat panel in the middle is a node of its own (the page's link): no label, no cloud, no place among the peers; its wires and pulses end at the middle, where the panel is
+    this.hub = hub;
     this.look = look(data.mood, this.reduce);   // the mood the picture glides to (frame)
     // what moves things is WHO is there, nothing else (not how much, not who talks now, not who talked first): a pair that goes quiet keeps its faint wire, one that starts gets a wire, and the picture does not reorganise round activity
     // (the pairs seen so far shape the layout whenever it is made: when a peer joins or leaves)
-    const ids = new Set(this.data.peers.map((p) => p.id));
-    for (const e of this.data.edges) if (ids.has(e.a) && ids.has(e.b)) { const k = e.a + '\u0001' + e.b, o = this.pairs.get(k); this.pairs.set(k, { a: e.a, b: e.b, w: Math.max(1, e.w || 0, o ? o.w : 0) }); }
-    const pairs = [...this.pairs.values()].filter((e) => ids.has(e.a) && ids.has(e.b));
+    const ids = new Set(this.data.peers.map((p) => p.id)); const withHub = new Set(hub ? [...ids, hub] : ids);
+    for (const e of this.data.edges) if (withHub.has(e.a) && withHub.has(e.b)) { const k = e.a + '\u0001' + e.b, o = this.pairs.get(k); this.pairs.set(k, { a: e.a, b: e.b, w: Math.max(1, e.w || 0, o ? o.w : 0) }); }
+    const pairs = [...this.pairs.values()].filter((e) => withHub.has(e.a) && withHub.has(e.b));
+    const among = pairs.filter((e) => ids.has(e.a) && ids.has(e.b));   // the layout is of the peers: the hub is not placed
     const key = JSON.stringify(this.data.peers.map((p) => p.id));   // only WHO is there lays the picture out again; a pair that talks for the first time gets its wire and moves nothing
     if (key !== this.key) {
       this.key = key;
       let prior = null; try { prior = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem('scene.layout')) || 'null'); } catch {}
-      this.target = layout(this.data.peers, pairs, { prior: { ...(prior || {}), ...this.places } });
+      this.target = layout(this.data.peers, among, { prior: { ...(prior || {}), ...this.places } });
       try { if (typeof localStorage !== 'undefined') localStorage.setItem('scene.layout', JSON.stringify(this.target)); } catch {}
-      for (const id of Object.keys(this.places)) if (!this.target[id]) { delete this.places[id]; delete this.clouds[id]; }
+      for (const id of Object.keys(this.places)) if (!this.target[id] && id !== hub) { delete this.places[id]; delete this.clouds[id]; }
       for (const id of Object.keys(this.target)) if (!this.places[id]) this.places[id] = { ...this.target[id] };   // a peer that joins appears at its place; the others glide
     }
+    if (hub) this.places[hub] = { x: 0, y: 0, z: 0 }; else for (const id of Object.keys(this.places)) if (!ids.has(id)) delete this.places[id];
     const old = new Map(this.arcs.map((a) => [a.a + '\u0001' + a.b, a]));
     this.arcs = pairs.map((e) => { const a = old.get(e.a + '\u0001' + e.b) || { a: e.a, b: e.b, pulse: [] }; a.w = 0; return a; });
     for (const e of this.data.edges) { const a = this.arcs.find((x) => x.a === e.a && x.b === e.b); if (a) a.w = e.w; }
@@ -207,7 +219,10 @@ export class Scene {
     glide(this.now, this.look, this.reduce ? 1 : 0.02); const L = this.now;
     const bg = ctx.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, Math.max(w, h) * 0.7); bg.addColorStop(0, hex(L.bg0n)); bg.addColorStop(1, hex(L.bg1n)); ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
     for (const a of this.arcs) {
-      const A = project(this.places[a.a], view, size), B = project(this.places[a.b], view, size), mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2 - 60 * A.k;
+      let A = project(this.places[a.a], view, size), B = project(this.places[a.b], view, size);
+      // the chat panel is fixed on the screen: a wire to the hub ends ON the panel's edge, on the line from the panel's middle towards the other end; only that other end follows the graph
+      if (a.a === this.hub) { A = { ...onEdge(want, B), k: B.k, d: B.d }; this.hubEnd = { x: A.x, y: A.y }; } else if (a.b === this.hub) { B = { ...onEdge(want, A), k: A.k, d: A.d }; this.hubEnd = { x: B.x, y: B.y }; }
+      const mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2 - 60 * A.k;
       const pt = (t) => { const u = 1 - t; return W(u * u * A.x + 2 * u * t * mx + t * t * B.x, u * u * A.y + 2 * u * t * my + t * t * B.y); };
       ctx.strokeStyle = 'rgba(120,140,165,' + Math.min(0.9, (0.12 + a.w * 0.012) * L.wire) + ')'; ctx.lineWidth = 1 + a.w * 0.12; ctx.beginPath();
       for (let i = 0; i <= 28; i++) { const q = pt(i / 28); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }

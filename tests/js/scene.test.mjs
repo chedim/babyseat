@@ -296,3 +296,33 @@ console.log('scene: ok');
   assert.ok(texts.includes('12 entities'), 'a known count is said');
   assert.ok(texts.includes('not connected'), 'a peer that is down says so even with no count');
 }
+
+// THE CHAT PANEL IS A NODE (the hub): the page's own link is not a peer drawn with a label and a cloud; the chat in the middle is that node. Wires and pulses to and from it end at the panel (the middle of the
+// picture, which the lens opens up round the panel), and nothing is drawn for it as a peer
+{
+  const texts = []; const arcs = [];
+  const ctx = new Proxy({}, { get: (t, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : k === 'fillText' ? (s) => { texts.push(String(s)); } : () => {}), set: () => true });
+  const rafs = []; globalThis.requestAnimationFrame = (f) => { rafs.push(f); return rafs.length; }; globalThis.devicePixelRatio = 1;
+  globalThis.matchMedia = () => ({ matches: false }); globalThis.localStorage = { getItem: () => null, setItem() {} }; globalThis.addEventListener = () => {};
+  const el = { width: 0, height: 0, clientWidth: 1000, clientHeight: 800, getContext: () => ctx, addEventListener() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 800 }), setPointerCapture() {} };
+  const sc = new Scene(el, { avoid: () => ({ left: 300, top: 250, right: 700, bottom: 550 }), onpick() {} });
+  const data = { peers: [{ id: 'react', title: 'Thinking', n: 40 }, { id: 'goals', title: 'Goals', n: 20 }], hub: 'page', edges: [{ a: 'page', b: 'react', w: 6 }, { a: 'react', b: 'goals', w: 3 }], pulses: [], busy: false };
+  sc.set(data);
+  for (let i = 0; i < 4; i++) rafs.shift()(1000 + i * 16);
+  assert.deepEqual(sc.places.page, { x: 0, y: 0, z: 0 }, 'the hub is the middle of the picture, where the chat is');
+  assert.ok(sc.arcs.some((a) => a.a === 'page' && a.b === 'react'), 'a wire runs between the chat and a peer that talks to it');
+  assert.ok(sc.arcs.some((a) => a.a === 'react' && a.b === 'goals'), 'the peers keep their own wires');
+  assert.ok(!sc.clouds.page, 'the chat has no cloud of entities');
+  assert.ok(!texts.includes('page') && !texts.includes('This page'), 'and no label as a peer: ' + texts.join('|'));
+  assert.ok(Object.keys(sc.places).every((id) => id === 'page' || Math.hypot(sc.places[id].x, sc.places[id].y, sc.places[id].z) >= 120), 'no peer sits in the middle, which is the chat\'s');
+  // the panel does not move with the graph: the wire to the hub ends ON the panel's edge, whatever the camera does; only its other end follows the peer
+  const box = { left: 300, top: 250, right: 700, bottom: 550 };
+  const onEdge = (p) => (Math.abs(p.x - box.left) < 1.5 || Math.abs(p.x - box.right) < 1.5 || Math.abs(p.y - box.top) < 1.5 || Math.abs(p.y - box.bottom) < 1.5) && p.x > box.left - 1.5 && p.x < box.right + 1.5 && p.y > box.top - 1.5 && p.y < box.bottom + 1.5;
+  assert.ok(sc.hubEnd && onEdge(sc.hubEnd), 'the wire ends on the panel\'s edge: ' + JSON.stringify(sc.hubEnd));
+  sc.goal.yaw += 2.2; sc.goal.pitch += 0.4; for (let i = 0; i < 60; i++) rafs.shift()(1500 + i * 16);
+  assert.ok(onEdge(sc.hubEnd), 'still on the panel\'s edge after the camera turned: ' + JSON.stringify(sc.hubEnd));
+  const before = sc.played;
+  sc.set({ ...data, pulses: [{ k: 'page>react#w', f: 'a', a: 'page', b: 'react' }] });
+  for (let i = 0; i < 3; i++) rafs.shift()(2000 + i * 16);
+  assert.equal(sc.played, before + 1, 'a write the page made is a pulse that runs from the chat to the peer');
+}

@@ -204,12 +204,20 @@ assert.equal(sc().peers.length, 13); assert.equal(sc().peers[0].id, 'react', 'th
 assert.equal(pe('p03').title, 'p03', 'a peer nobody has described has its own name');
 w('Fetch:now:machine', 'request_result', mach(M, 'now-t-10'), 130001);
 assert.equal(sc().peers.length, 4, 'and the peers that left are gone');
+// THE CHAT IS THE PAGE'S NODE: "This page" is not drawn as a peer with a label; the scene is told the chat in the middle is that node (`hub`), and the wires of the pairs that involve it are sent
+{
+  const withPage = { ...M, nodes: M.nodes.concat([{ id: 'Ns:page', cls: 'Peer', n: 0, parent: null }]) };
+  w('Fetch:now:machine', 'request_result', mach(withPage, 'now-t-13'), 130004);
+  assert.ok(!sc().peers.some((p) => p.id === 'page'), 'the page is not one of the drawn peers');
+  assert.equal(sc().hub, 'page', 'the scene is told the page is the chat in the middle');
+  w('Fetch:now:machine', 'request_result', mach(M, 'now-t-14'), 130005);
+}
 // FAKE PEERS are not drawn: a namespace nobody has described that holds nothing (a writer's generic name) is not a peer; one with entities, or one that is described, is
 {
   const ids = () => sc().peers.map((p) => p.id);
   w('Fetch:now:machine', 'request_result', mach({ ...M, nodes: M.nodes.concat([{ id: 'Ns:page', cls: 'Peer', n: 0, parent: null }, { id: 'Ns:peer', cls: 'Peer', n: 0, parent: null }, { id: 'Ns:ghost', cls: 'Peer', n: 0, parent: null }, { id: 'Ns:stray', cls: 'Peer', n: 5, parent: null }]) }, 'now-t-11'), 130002);
   assert.ok(!ids().includes('peer') && !ids().includes('ghost'), 'an undescribed namespace with nothing in it is not a peer: ' + ids());
-  assert.ok(ids().includes('page'), 'the page is described ("This page"), so it stays');
+  assert.ok(!ids().includes('page'), 'the page is the chat in the middle, not a drawn peer');
   assert.ok(ids().includes('stray'), 'an undescribed one that holds entities is shown by its name');
   assert.ok(ids().includes('goals') && ids().includes('react'), 'a described peer is shown even with no entities of its own');
   w('Fetch:now:machine', 'request_result', mach(M, 'now-t-12'), 130003);
