@@ -64,7 +64,8 @@ NowView.roles getter: [{'o': 5, 'ns': 'seat', 'title': 'Memory', 'what': 'Everyt
 -- the tabs that are registered (a view pack has written its `Nav:<name>.title`)
 NowView.mch getter: this.machine if this.machine is Dict else {}
 NowView.nodes getter: ${this.mch}['nodes'] or []
-NowView.peers getter: fold([], [concat(acc, [{'i': len(acc), 'ns': ${q}['ns'], 'n': ${q}['n']}]) for q in sort_by([{'ns': ${r}['ns'], 'n': ${r}['n'], 'o': fold(99, [${o}['o'] for o in (this.roles or []) if ${o}['ns'] == ${r}['ns']])} for r in sort_by([{'ns': after(str(${n}['id']), 'Ns:'), 'n': num(${n}['n'] or 0)} for n in (this.nodes or []) if ${n}['cls'] == 'Peer'], 'ns')], 'o')])
+-- A PEER is a namespace that is described (a role) or holds entities: the page's own link and a writer's generic name are neither, so they are not drawn
+NowView.peers getter: fold([], [concat(acc, [{'i': len(acc), 'ns': ${q}['ns'], 'n': ${q}['n']}]) for q in sort_by([{'ns': ${r}['ns'], 'n': ${r}['n'], 'o': fold(99, [${o}['o'] for o in (this.roles or []) if ${o}['ns'] == ${r}['ns']])} for r in sort_by([{'ns': after(str(${n}['id']), 'Ns:'), 'n': num(${n}['n'] or 0)} for n in (this.nodes or []) if ${n}['cls'] == 'Peer' and (num(${n}['n'] or 0) > 0 or len([o for o in (this.roles or []) if ${o}['ns'] == after(str(${n}['id']), 'Ns:')]) > 0)], 'ns')], 'o')])
 -- what is wrong in a peer: the goals peer's steps that are stuck or failed (how many, the first). Other peers have none yet.
 NowView.stuck getter: ${this.sv}['stuck'] or []
 NowView.alerts getter: [{'ns': 'goals', 'text': str(len(this.stuck)) + ' stuck: ' + str(this.stuck[0])}] if len(this.stuck) > 0 else []
