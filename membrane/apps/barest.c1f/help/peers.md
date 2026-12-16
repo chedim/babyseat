@@ -26,3 +26,11 @@ A peer whose program left is `gone`, and comes back `up` by itself when its prog
 -- reads Vm:garage.kind = "peer"
 -- reads Vm:garage.state = "gone"
 ```
+
+## Running a program through the computer peer
+
+A program is run by writing a spawn request to a process entity of the computer peer (`os::Process:<name>`): the program and its arguments as a list, never one shell line. The entity keeps the result of its LAST run in `spawn_result` and its state in `status`, so for a moment after a new request is written (about a second) a read still returns the PREVIOUS run's result and state.
+
+- Use a new process entity for each run (a fresh name each time) and retire it when you have read the result, so a read can never show an older run.
+- If you do reuse one, check that the `id` in `spawn_result` is the id you sent before you trust the output or the status. A result with another id is the old run, not a stuck one.
+- `status` moves from running to exited; a program that is still running is not a failure, and a result with the right id is the only answer.
