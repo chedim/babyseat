@@ -97,6 +97,25 @@ export function pick(places, cam, size, mx, my, rect) {
 }
 
 // ---- the drawing: one canvas, one animation frame loop; the page's host (fieldvm.js) makes it for a DomNode that has a `scene` prop and calls `set` with each new value ----
+// THE LOOK of a mood (#1143, operator 2026-12-16 "make it moody"): the seat's dials (bright, pace, wires, tint; each 0..1, pace around 1) become what the scene draws with. Tint leans the background and the
+// peers' colours between cool and warm (warm is amber, never red: red stays for faults); bright and wires scale the dots and the wires; pace the speed of streaks and of the breathing. A mood never hides a flag.
+// No mood (an older seat, a dial that is not a number) = the picture as it was. Reduced motion keeps the colours and not the pace. The numbers are tried, not decided.
+const COOL = [94, 234, 212], WARM = [242, 180, 90];
+const lerp = (a, b, t) => a + (b - a) * t, clamp01 = (x) => Math.max(0, Math.min(1, x));
+const hex = (c) => '#' + c.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('');
+export function look(m, reduce) {
+  const ok = m && ['bright', 'pace', 'wires', 'tint'].every((k) => typeof m[k] === 'number' && isFinite(m[k]));
+  if (!ok) return { bg0: '#101a26', bg1: '#070a0f', bg0n: [16, 26, 38], bg1n: [7, 10, 15], dot: 1, wire: 1, pace: 1, accent: COOL.slice(), mix: 0 };
+  const t = clamp01(m.tint), b0 = [lerp(16, 30, t), lerp(26, 22, t), lerp(38, 18, t)], b1 = [lerp(7, 13, t), lerp(10, 9, t), lerp(15, 7, t)];
+  return { bg0: hex(b0), bg1: hex(b1), bg0n: b0, bg1n: b1, dot: 0.5 + clamp01(m.bright), wire: 0.3 + 1.2 * clamp01(m.wires), pace: reduce ? 1 : Math.max(0.25, Math.min(1.6, m.pace)), accent: [lerp(COOL[0], WARM[0], t), lerp(COOL[1], WARM[1], t), lerp(COOL[2], WARM[2], t)], mix: 0.3 };
+}
+const LOOKS = ['bg0n', 'bg1n', 'accent'];
+/** one frame of the glide from the look the picture has to the look it wants (k = 1: at once) */
+function glide(now, want, k) {
+  for (const key of ['dot', 'wire', 'pace', 'mix']) now[key] += (want[key] - now[key]) * k;
+  for (const key of LOOKS) for (let i = 0; i < 3; i++) now[key][i] += (want[key][i] - now[key][i]) * k;
+}
+
 const PALETTE = [[94, 234, 212], [242, 180, 90], [122, 167, 255], [176, 148, 246], [143, 227, 160], [255, 159, 176], [208, 216, 106], [139, 152, 169]];
 
 export class Scene {
@@ -106,7 +125,7 @@ export class Scene {
     this.places = {}; this.clouds = {}; this.arcs = []; this.played = 0; this.flags = []; this.activity = []; this.pairs = new Map(); this.target = {}; this.lens = null; this.zoom = 1; this.br = 0; this.view = null; this.sw = 0; this.seen = new Map(); this.sel = null; this.stop = false; this.t = 0; this.idle = 0;
     this.cam = { yaw: 0.4, pitch: 0.28, dist: 620, focus: { x: 0, y: 0, z: 0 } }; this.goal = { yaw: 0.4, pitch: 0.28, dist: 620 }; this.tfocus = { x: 0, y: 0, z: 0 };
     this.reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-    this.drag = null; this.key = '';
+    this.drag = null; this.key = ''; this.look = look(null); this.now = look(null); this.now.accent = this.now.accent.slice(); this.now.bg0n = this.now.bg0n.slice(); this.now.bg1n = this.now.bg1n.slice();
     el.addEventListener('pointerdown', (e) => { this.drag = { x: e.clientX, y: e.clientY, m: 0 }; this.idle = -400; if (el.setPointerCapture && e.pointerId != null) { try { el.setPointerCapture(e.pointerId); } catch {} } });
     this.up = (e) => { if (this.drag && this.drag.m < 4) this.click(e.clientX, e.clientY); this.drag = null; };
     this.move = (e) => { if (!this.drag) return; const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y; this.drag.m += Math.abs(dx) + Math.abs(dy); this.drag.x = e.clientX; this.drag.y = e.clientY; this.goal.yaw -= dx * 0.005; this.goal.pitch = Math.max(-1.2, Math.min(1.2, this.goal.pitch + dy * 0.005)); };
@@ -120,6 +139,7 @@ export class Scene {
 
   set(data) {
     this.data = { peers: data.peers || [], edges: data.edges || [], pulses: data.pulses || [], busy: data.busy === true };
+    this.look = look(data.mood, this.reduce);   // the mood the picture glides to (frame)
     // what moves things is WHO is there, nothing else (not how much, not who talks now, not who talked first): a pair that goes quiet keeps its faint wire, one that starts gets a wire, and the picture does not reorganise round activity
     // (the pairs seen so far shape the layout whenever it is made: when a peer joins or leaves)
     const ids = new Set(this.data.peers.map((p) => p.id));
@@ -178,35 +198,36 @@ export class Scene {
     for (const a of ['x', 'y', 'z']) cam.focus[a] += (tf[a] - cam.focus[a]) * 0.02;
     // the lens follows the panel's box a little each frame: a panel that changes size is met by a lens that grows or shrinks to it, never a jump
     // working: the camera turns and the picture is at its size; idle: the camera holds still and the picture breathes
-    const zt = this.data.busy || this.reduce ? 1 : breathe(this.br++); this.zoom += (zt - this.zoom) * 0.05;
+    const zt = this.data.busy || this.reduce ? 1 : breathe(this.br += this.now.pace); this.zoom += (zt - this.zoom) * 0.05;
     const view = this.view = { ...cam, dist: cam.dist / this.zoom };
     const r0 = this.rect(), want = { left: r0.left, top: r0.top, right: r0.right, bottom: r0.bottom };   // copied by name: a DOMRect's fields are getters, a spread of it is empty
     if (!this.lens || this.reduce) this.lens = want; else for (const e of ['left', 'top', 'right', 'bottom']) { const d = want[e] - this.lens[e]; this.lens[e] = Math.abs(d) < 0.05 ? want[e] : this.lens[e] + d * 0.08; }
     const rect = this.lens, size = { w, h }, W = (x, y) => warp(x, y, rect);
     ctx.clearRect(0, 0, w, h);
-    const bg = ctx.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, Math.max(w, h) * 0.7); bg.addColorStop(0, '#101a26'); bg.addColorStop(1, '#070a0f'); ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    glide(this.now, this.look, this.reduce ? 1 : 0.02); const L = this.now;
+    const bg = ctx.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, Math.max(w, h) * 0.7); bg.addColorStop(0, hex(L.bg0n)); bg.addColorStop(1, hex(L.bg1n)); ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
     for (const a of this.arcs) {
       const A = project(this.places[a.a], view, size), B = project(this.places[a.b], view, size), mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2 - 60 * A.k;
       const pt = (t) => { const u = 1 - t; return W(u * u * A.x + 2 * u * t * mx + t * t * B.x, u * u * A.y + 2 * u * t * my + t * t * B.y); };
-      ctx.strokeStyle = 'rgba(120,140,165,' + (0.12 + a.w * 0.012) + ')'; ctx.lineWidth = 1 + a.w * 0.12; ctx.beginPath();
+      ctx.strokeStyle = 'rgba(120,140,165,' + Math.min(0.9, (0.12 + a.w * 0.012) * L.wire) + ')'; ctx.lineWidth = 1 + a.w * 0.12; ctx.beginPath();
       for (let i = 0; i <= 28; i++) { const q = pt(i / 28); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }
       ctx.stroke();
       // a getter fired (a read: cool light) or a setter (a write: warm light): a streak runs along the wire, a bright head with a fading tail, added to the light already there
       a.pulse = a.pulse.filter((p) => p.t < 1.2);
       ctx.globalCompositeOperation = 'lighter';
       for (const p of a.pulse) {
-        p.t += 0.014; const col = p.kind === 'w' ? '255,190,92' : '94,234,212';
+        p.t += 0.014 * L.pace; const col = p.kind === 'w' ? '255,190,92' : '94,234,212';
         for (const s of trail(p.t, 9)) { if (s.t < 0 || s.t > 1) continue; const q = pt(p.fwd ? s.t : 1 - s.t); ctx.fillStyle = 'rgba(' + col + ',' + (0.85 * s.a) + ')'; ctx.shadowColor = 'rgb(' + col + ')'; ctx.shadowBlur = 16 * s.a; ctx.beginPath(); ctx.arc(q[0], q[1], 1.2 + 2.6 * s.r, 0, 6.3); ctx.fill(); }
         ctx.shadowBlur = 0;
       }
       ctx.globalCompositeOperation = 'source-over';
-      for (const p of a.pulse) { if (p.t < 0) continue; p.t += 0.012; const q = pt(p.fwd ? p.t : 1 - p.t); ctx.fillStyle = '#5eead4'; ctx.shadowColor = '#5eead4'; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(q[0], q[1], 3.6, 0, 6.3); ctx.fill(); ctx.shadowBlur = 0; }
+      for (const p of a.pulse) { if (p.t < 0) continue; p.t += 0.012 * L.pace; const q = pt(p.fwd ? p.t : 1 - p.t); ctx.fillStyle = '#5eead4'; ctx.shadowColor = '#5eead4'; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(q[0], q[1], 3.6, 0, 6.3); ctx.fill(); ctx.shadowBlur = 0; }
     }
     const pts = [];
-    this.data.peers.forEach((p, i) => { const c = this.clouds[p.id]; if (c) for (const e of c.pts) pts.push({ e, col: PALETTE[i % PALETTE.length], q: project(e, view, size) }); });
+    this.data.peers.forEach((p, i) => { const c = this.clouds[p.id]; if (c) for (const e of c.pts) pts.push({ e, col: PALETTE[i % PALETTE.length].map((v, j) => lerp(v, L.accent[j], L.mix)), q: project(e, view, size) }); });
     pts.sort((a, b) => b.q.d - a.q.d);
     for (const { e, col, q } of pts) {
-      const al = Math.max(0.15, Math.min(0.95, 0.95 - q.d / 1400 + 0.1)); e.gt *= 0.97; e.glow += (e.gt - e.glow) * 0.1; const w2 = W(q.x, q.y);
+      const al = Math.max(0.15, Math.min(0.95, (0.95 - q.d / 1400 + 0.1) * L.dot)); e.gt *= 0.97; e.glow += (e.gt - e.glow) * 0.1; const w2 = W(q.x, q.y);
       ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${Math.min(1, al + e.glow)})`;
       if (e.glow > 0.05) { ctx.shadowColor = `rgb(${col[0]},${col[1]},${col[2]})`; ctx.shadowBlur = 10 * e.glow; }
       ctx.beginPath(); ctx.arc(w2[0], w2[1], e.s * q.k * (1 + e.glow * 1.8), 0, 6.3); ctx.fill(); ctx.shadowBlur = 0;

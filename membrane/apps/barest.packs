@@ -26,6 +26,7 @@ vector
 embed
 context
 field
+mood
 entityrecall
 movelog
 door_fieldvm

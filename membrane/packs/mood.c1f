@@ -1,0 +1,71 @@
+PACK mood 1
+IMPORT boot 1
+IMPORT semtext 1
+IMPORT vector 1
+IMPORT embed 1
+IMPORT field 1
+-- MEMO'S MOOD, FROM THE FIELD (#1143, operator 2026-12-16: "calculate it from the graph/semfield ... how far is it from vectors representing mood words?").
+--   Mood:main.recent   the vectors of the last sentences of the chat (their `Vector:of:..` ids, newest first), kept as each lands (SemText.mood_ids)
+--   Mood:main.now      their mean (vmean: each sentence counts the same, whatever its length)
+--   Mood:main.rows     for each mood word, the closeness of `now` to the word's phrase vector `FieldSeed:Mood:<word>`: the COSINE after the background `FieldBg:all` is taken out of both
+--                      (what every sentence shares does not decide: cos(n-b, s-b))
+--   Mood:main.weights  the closeness of each word, negative counted as nothing, divided by the total: a BLEND (it sums to 1), or None when no word is near
+--   Mood:main.word     the nearest word ('neutral' when there is nothing recent or nothing near);  .line  the same in words for the page
+--   Mood:main.dials    the page's render dials: each word's preset, weighted by the blend (neutral dials when there is no mood):
+--                      bright (0..1, how bright the scene is), pace (how fast things move, 1 = as usual), wires (0..1, how visible the wires are), tint (0 cool .. 1 warm)
+-- The phrases are embedded once, at start, through the embed queue like the seed of any term (a `MoodTerm:<word>` SemText with `term`, written to FieldSeed, never to Vector, and not
+-- counted as a chat sentence). A word whose seed is there is not asked again. Memo may replace the words, the phrases and the presets: they are getters on `Mood` a layer can override.
+-- CONSTANTS TRIED, NOT DECIDED (each awaiting the operator's yes): the five words and their phrases, every preset number, the window (12 sentences), the neutral dials.
+-- NOT DONE ON PURPOSE: the mood never hides a fault (the page keeps a stuck goal's red flag in every mood); it only tints and paces the scene.
+
+Mood.kind getter: 'mood'
+Mood.window getter: 12
+Mood.words getter: ['calm', 'focused', 'stuck', 'curious', 'playful']
+Mood.phrases getter: {'calm': 'calm and quiet, nothing urgent, everything is going fine', 'focused': 'focused, working carefully on one task step by step', 'stuck': 'stuck and blocked, something keeps failing and nothing moves forward', 'curious': 'curious, exploring new ideas and asking questions', 'playful': 'playful and light-hearted, joking and having fun'}
+Mood.presets getter: {'calm': {'bright': 0.55, 'pace': 0.5, 'wires': 0.4, 'tint': 0.0}, 'focused': {'bright': 0.8, 'pace': 0.8, 'wires': 0.7, 'tint': 0.15}, 'stuck': {'bright': 0.6, 'pace': 0.35, 'wires': 0.3, 'tint': 0.85}, 'curious': {'bright': 0.75, 'pace': 1.0, 'wires': 0.8, 'tint': 0.4}, 'playful': {'bright': 0.9, 'pace': 1.2, 'wires': 0.6, 'tint': 0.6}}
+Mood.neutral getter: {'bright': 0.7, 'pace': 0.8, 'wires': 0.6, 'tint': 0.2}
+
+-- ---- the entity and the seeds, at start --------------------------------------------------------------------------------------------------------------------
+Boot.started on-setter mood-start:
+  ALWAYS:
+    Mood:main = Mood(of: 'main')
+Mood.of on-setter mood-seed:
+  WHEN this.of != None:
+    FOR w IN [w for w in this.words if not (${'FieldSeed:Mood:' + w}['v'] is List)]:
+      ('MoodTerm:' + w) = SemText(text: this.phrases[w], term: 'Mood:' + w)
+      ('MoodTerm:' + w).embed = True
+MoodTerm.vec_todo getter: [{'eid': this.eid, 'skey': this.skey, 'start': 0, 'text': this.text, 'veid': 'FieldSeed:' + this.term, 'o': 0}] if (this.emb_n or 0) == 0 else []
+
+-- ---- the recent sentences of the chat: remembered as their vectors land -----------------------------------------------------------------------------------------
+SemText.mood_ids getter:
+  WHEN this.term != None or (this.emb_n or 0) == 0 or not startswith(this.eid, 'membrane::Chat:') or not endswith(this.eid, ':body'): None
+  ELSE: ['Vector:of:' + this.skey + ':s:' + str(s['start']) for s in head(this.sentences, this.emb_n)]
+SemText.mood_ids on-setter mood-recent:
+  WHEN this.mood_ids != None and len(this.mood_ids) > 0:
+    ('Mood:main').recent = head(distinct(concat(this.mood_ids, ${'Mood:main'}['recent'] or [])), ${'Mood:main'}['window'])
+
+-- ---- the mood ---------------------------------------------------------------------------------------------------------------------------------------------------
+Mood.now getter:
+  WHEN len(this.recent or []) == 0: None
+  ELSE: vmean(this.recent)
+Mood.bgv getter: ${'FieldBg:all'}['v']
+Mood.rows getter:
+  WHEN this.now == None: None
+  ELSE:
+    n = this.now
+    mb = [0.0 - x for x in this.bgv] if this.bgv is List else [0.0 for x in n]
+    nb = vsum([n, mb])
+    [{'w': w, 's': dot(nb, vsum([${'FieldSeed:Mood:' + w}['v'], mb])) / (norm(nb) * norm(vsum([${'FieldSeed:Mood:' + w}['v'], mb]))) if (${'FieldSeed:Mood:' + w}['v'] is List and norm(nb) > 0 and norm(vsum([${'FieldSeed:Mood:' + w}['v'], mb])) > 0) else 0} for w in this.words]
+Mood.total getter:
+  WHEN this.rows == None: None
+  ELSE: dot([max(0, r['s']) for r in this.rows], [1 for r in this.rows])
+Mood.weights getter:
+  WHEN this.total == None or this.total <= 0: None
+  ELSE: [max(0, r['s']) / this.total for r in this.rows]
+Mood.top getter WHEN this.weights == None: None
+Mood.top getter: [r['w'] for r in this.rows if r['s'] == max([x['s'] for x in this.rows])][0]
+Mood.word getter: this.top or 'neutral'
+Mood.line getter: this.top or 'no mood yet'
+Mood.dials getter:
+  WHEN this.weights == None or len(this.weights) != len(this.words): this.neutral
+  ELSE: {'bright': dot(this.weights, [this.presets[w]['bright'] for w in this.words]), 'pace': dot(this.weights, [this.presets[w]['pace'] for w in this.words]), 'wires': dot(this.weights, [this.presets[w]['wires'] for w in this.words]), 'tint': dot(this.weights, [this.presets[w]['tint'] for w in this.words])}

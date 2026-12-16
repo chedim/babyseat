@@ -331,6 +331,16 @@ assert.match(get('DomNode:now:note').text, /did not answer/);
 assert.match(screen(), /ship it today/, 'the screen stays');
 
 // a view that is not in front asks for nothing
+// MOOD: the seat's mood (the dials and the word, from the field) reaches the scene and is said in words on the strip; no mood (an older seat) leaves the scene as it was
+{
+  const base = { minds: [{ id: 'Vm:react', doing: 'idle', woke: '' }], moving: [], stuck: [], done: [], queued: [], cards: [], issues: [] };
+  w('Fetch:now:state', 'request_result', mcp(base), 100500);
+  assert.equal(sc().mood, null, 'no mood sent: the scene has none');
+  assert.ok(!get('DomNode:now:bar:m').text, 'and the strip says nothing of it');
+  w('Fetch:now:state', 'request_result', mcp({ ...base, mood: { bright: 0.8, pace: 0.8, wires: 0.7, tint: 0.15 }, mood_line: 'focused' }), 100600);
+  assert.deepEqual(sc().mood, { bright: 0.8, pace: 0.8, wires: 0.7, tint: 0.15 }, 'the dials go to the scene');
+  assert.equal(get('DomNode:now:bar:m').text, 'mood: focused', 'the mood is said in words, never by colour alone');
+}
 w('Nav:now', 'active', false);
 const seq = get('NowView:main').seq;
 w('Shell:main', 'tick', 900, 900000);

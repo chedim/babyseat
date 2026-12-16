@@ -354,6 +354,7 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .nv-bar.busy .nv-dot { background: var(--glow); box-shadow: 0 0 0 4px color-mix(in srgb, var(--glow) 18%, transparent); animation: nv-breathe 2.4s ease-in-out infinite; }
 .nv-bar.wait .nv-dot { background: var(--warn); box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn) 18%, transparent); }
 .nv-bar.bad .nv-dot { background: var(--err); box-shadow: 0 0 0 4px color-mix(in srgb, var(--err) 18%, transparent); }
+.nv-bm { font: 550 12px var(--sans); color: var(--mute); order: 1; }
 .nv-bar.bad .nv-bt { color: var(--err); } .nv-bar.wait .nv-bt { color: var(--warn); }
 .nv-be { order: 2; font: 500 12px var(--mono); } .nv-bw { order: 2; }
 .nv-go { order: 3; margin-left: auto; appearance: none; border: 1px solid var(--line2); background: var(--panel); color: var(--ink); font: 600 12.5px var(--sans); padding: 6px 13px; border-radius: 9px; cursor: pointer; backdrop-filter: blur(8px); }

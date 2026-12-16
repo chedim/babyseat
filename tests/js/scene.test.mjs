@@ -1,7 +1,7 @@
 // The page's scene (membrane/apps/barest.c1f/ui/scene.js): the pure parts of the 3D view, with no DOM: where the peers sit (a spring layout from how much each pair talks, a hole in the middle for the chat),
 // the cloud of entities of a peer, the oval lens that moves what projects under the chat panel to around it, the camera's slow sway and the light streaks, and the projection.
 import assert from 'node:assert/strict';
-import { layout, cloud, warp, sway, breathe, follow, trail, flagHit, project, pick, Scene } from '../../membrane/apps/barest.c1f/ui/scene.js';
+import { layout, cloud, warp, sway, breathe, follow, trail, flagHit, project, pick, Scene, look } from '../../membrane/apps/barest.c1f/ui/scene.js';
 
 const peers = ['react', 'goals', 'membrane', 'seat', 'os', 'petri'].map((id) => ({ id }));
 const edges = [['react', 'membrane', 9], ['react', 'seat', 6], ['goals', 'react', 8], ['goals', 'membrane', 5], ['goals', 'os', 3], ['petri', 'react', 2], ['seat', 'membrane', 4]].map(([a, b, w]) => ({ a, b, w }));
@@ -233,5 +233,31 @@ assert.deepEqual(follow([], L), { x: 0, y: 0, z: 0 });
   }
   const y0 = sc.cam.yaw; for (let i = 0; i < 120; i++) { const f = rafs.shift(); f(4000 + i * 16); } assert.ok(sc.cam.yaw > y0, 'the camera keeps turning while it works');
   sc.destroy(); assert.ok(true);
+}
+// MOOD: the dials (bright, pace, wires, tint) become a LOOK: the background and the peers' colours lean cool or warm, dots and wires are brighter or fainter, things move faster or slower. No mood = the picture as it was.
+{
+  const none = look(null);
+  assert.equal(none.bg0, '#101a26'); assert.equal(none.bg1, '#070a0f'); assert.equal(none.dot, 1); assert.equal(none.wire, 1); assert.equal(none.pace, 1); assert.equal(none.mix, 0, 'no mood, no colour shift');
+  const cool = look({ bright: 0.7, pace: 1, wires: 0.6, tint: 0 }), warm = look({ bright: 0.7, pace: 1, wires: 0.6, tint: 1 });
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  assert.ok(rgb(warm.bg0)[0] > rgb(cool.bg0)[0] && rgb(warm.bg0)[2] < rgb(cool.bg0)[2], 'warm leans red, cool leans blue');
+  assert.ok(warm.accent[0] > cool.accent[0] && warm.accent[2] < cool.accent[2], 'the peers lean warm with the mood');
+  for (const k of ['bg0', 'bg1']) for (const c of rgb(warm[k])) assert.ok(c >= 0 && c <= 255);
+  assert.ok(look({ bright: 1, pace: 1, wires: 0.6, tint: 0 }).dot > look({ bright: 0.2, pace: 1, wires: 0.6, tint: 0 }).dot, 'brighter dots');
+  assert.ok(look({ bright: 0.7, pace: 1, wires: 1, tint: 0 }).wire > look({ bright: 0.7, pace: 1, wires: 0.1, tint: 0 }).wire, 'more visible wires');
+  assert.ok(look({ bright: 0.7, pace: 1.2, wires: 0.6, tint: 0 }).pace > look({ bright: 0.7, pace: 0.4, wires: 0.6, tint: 0 }).pace, 'faster things');
+  assert.ok(look({ bright: 5, pace: 9, wires: 9, tint: 9 }).pace <= 2, 'a wild dial stays in range'); assert.ok(look({ bright: -5, pace: -9, wires: -9, tint: -9 }).pace > 0, 'and never stops the picture');
+  assert.equal(look({ bright: 0.7, pace: 0.2, wires: 0.6, tint: 0.5 }, true).pace, 1, 'reduced motion: the pace is not changed (the colours are)');
+  assert.equal(look({ bright: 'x' }).dot, 1, 'a dial that is not a number is no mood');
+  // the scene GLIDES to the look: a mood that changes never jumps the picture
+  const rafs = []; globalThis.requestAnimationFrame = (f) => rafs.push(f);
+  const el = { getContext: () => new Proxy({}, { get: (_, k) => (k === 'createRadialGradient' || k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true }), addEventListener() {}, clientWidth: 800, clientHeight: 600, getBoundingClientRect: () => ({ left: 0, top: 0 }), width: 800, height: 600 };
+  const sm = new Scene(el, { avoid: () => ({ left: -1, top: -1, right: -1, bottom: -1 }) });
+  sm.set({ peers: [{ id: 'a', n: 10 }], edges: [], pulses: [], busy: false, mood: { bright: 0.9, pace: 1.2, wires: 0.8, tint: 1 } });
+  const p0 = sm.now.pace; rafs.shift()(1000);
+  assert.ok(Math.abs(sm.now.pace - p0) < 0.1, 'one frame moves the pace a little, not all the way');
+  for (let i = 0; i < 900; i++) rafs.shift()(2000 + i * 16);
+  assert.ok(Math.abs(sm.now.pace - 1.2) < 0.05 && Math.abs(sm.now.mix - sm.look.mix) < 0.01, 'and it arrives');
+  sm.destroy();
 }
 console.log('scene: ok');
