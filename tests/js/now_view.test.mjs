@@ -342,6 +342,15 @@ assert.match(screen(), /ship it today/, 'the screen stays');
   assert.deepEqual(sc().mood, { bright: 0.8, pace: 0.8, wires: 0.7, tint: 0.15 }, 'the dials go to the scene');
   assert.equal(get('DomNode:now:time:h').text, 'Memo feels calm and playful', 'the mood is said in words, never by colour alone');
 }
+// A PEER THAT IS NOT CONNECTED reaches the scene as down (it is greyed out there); one that is up, or one that says nothing about its link (an older seat), is not
+{
+  const base = { moving: [], stuck: [], done: [], queued: [], cards: [], issues: [] };
+  w('Fetch:now:state', 'request_result', mcp({ ...base, minds: [{ id: 'Vm:react', doing: 'idle', woke: '', link: 'up' }, { id: 'Vm:goals', doing: 'idle', woke: '', link: 'down' }, { id: 'Vm:os', doing: 'idle', woke: '' }] }), 100700);
+  const downs = Object.fromEntries(sc().peers.map((p) => [p.id, p.down]));
+  if ('goals' in downs) assert.equal(downs.goals, true, 'a peer whose link is down is down');
+  assert.ok(!downs.react, 'a peer whose link is up is not down');
+  assert.ok(!downs.os, 'a peer that says nothing about its link is not down');
+}
 // THE LONG ANSWER: it scrolls inside its own area and the composer stays whole under it (a tall answer ran under the input box)
 {
   const css = fs.readFileSync(new URL('../../membrane/apps/barest.c1f/ui/app.css', import.meta.url), 'utf8');

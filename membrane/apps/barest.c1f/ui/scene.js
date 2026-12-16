@@ -224,10 +224,10 @@ export class Scene {
       for (const p of a.pulse) { if (p.t < 0) continue; p.t += 0.012 * L.pace; const q = pt(p.fwd ? p.t : 1 - p.t); ctx.fillStyle = '#5eead4'; ctx.shadowColor = '#5eead4'; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(q[0], q[1], 3.6, 0, 6.3); ctx.fill(); ctx.shadowBlur = 0; }
     }
     const pts = [];
-    this.data.peers.forEach((p, i) => { const c = this.clouds[p.id]; if (c) for (const e of c.pts) pts.push({ e, col: PALETTE[i % PALETTE.length].map((v, j) => lerp(v, L.accent[j], L.mix)), q: project(e, view, size) }); });
+    this.data.peers.forEach((p, i) => { const c = this.clouds[p.id]; if (c) for (const e of c.pts) pts.push({ e, down: p.down === true, col: p.down ? [138, 151, 168] : PALETTE[i % PALETTE.length].map((v, j) => lerp(v, L.accent[j], L.mix)), q: project(e, view, size) }); });
     pts.sort((a, b) => b.q.d - a.q.d);
-    for (const { e, col, q } of pts) {
-      const al = Math.max(0.15, Math.min(0.95, (0.95 - q.d / 1400 + 0.1) * L.dot)); e.gt *= 0.97; e.glow += (e.gt - e.glow) * 0.1; const w2 = W(q.x, q.y);
+    for (const { e, col, q, down } of pts) {
+      const al = Math.max(0.15, Math.min(0.95, (0.95 - q.d / 1400 + 0.1) * L.dot)) * (down ? 0.5 : 1); e.gt *= 0.97; e.glow += (e.gt - e.glow) * 0.1; const w2 = W(q.x, q.y);
       ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${Math.min(1, al + e.glow)})`;
       if (e.glow > 0.05) { ctx.shadowColor = `rgb(${col[0]},${col[1]},${col[2]})`; ctx.shadowBlur = 10 * e.glow; }
       ctx.beginPath(); ctx.arc(w2[0], w2[1], e.s * q.k * (1 + e.glow * 1.8), 0, 6.3); ctx.fill(); ctx.shadowBlur = 0;
@@ -237,8 +237,8 @@ export class Scene {
     for (const p of this.data.peers) {
       const pl = this.places[p.id]; if (!pl) continue;
       const lift = 30 + Math.sqrt(p.n || 0) * 2.6, q0 = project({ x: pl.x, y: pl.y - lift, z: pl.z }, view, size), q = W(q0.x, q0.y);
-      ctx.fillStyle = p.id === this.sel ? '#5eead4' : 'rgba(232,237,243,' + Math.max(0.45, Math.min(1, 1.2 - q0.d / 900)) + ')'; ctx.fillText(p.title || p.id, q[0], q[1]);
-      ctx.fillStyle = 'rgba(138,151,168,.9)'; ctx.font = '500 11px ui-sans-serif, -apple-system, system-ui, sans-serif'; ctx.fillText((p.n || 0) + ' entities' + (p.sub ? ' · ' + p.sub : ''), q[0], q[1] + 14); ctx.font = '600 13px ui-sans-serif, -apple-system, system-ui, sans-serif';
+      ctx.fillStyle = p.down ? 'rgba(138,151,168,.55)' : p.id === this.sel ? '#5eead4' : 'rgba(232,237,243,' + Math.max(0.45, Math.min(1, 1.2 - q0.d / 900)) + ')'; ctx.fillText(p.title || p.id, q[0], q[1]);   // a peer that is not connected is grey
+      ctx.fillStyle = p.down ? 'rgba(138,151,168,.5)' : 'rgba(138,151,168,.9)'; ctx.font = '500 11px ui-sans-serif, -apple-system, system-ui, sans-serif'; ctx.fillText((p.n || 0) + ' entities' + (p.down ? ' · not connected' : '') + (p.sub ? ' · ' + p.sub : ''), q[0], q[1] + 14); ctx.font = '600 13px ui-sans-serif, -apple-system, system-ui, sans-serif';
       if (p.bad || p.issues > 0) {                                  // a small red flag by the name (a pole and a pennant, still: nothing flashes), clickable
         const half = Math.max(24, String(p.title || p.id).length * 3.9), fx = q[0] + half + 12, fy = q[1] - 4;
         ctx.strokeStyle = '#ff7a70'; ctx.fillStyle = '#ff7a70'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(fx, fy + 8); ctx.lineTo(fx, fy - 9); ctx.stroke();

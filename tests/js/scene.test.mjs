@@ -261,3 +261,22 @@ assert.deepEqual(follow([], L), { x: 0, y: 0, z: 0 });
   sm.destroy();
 }
 console.log('scene: ok');
+
+// A PEER THAT IS NOT CONNECTED is greyed out: its name, its line under the name and its entities are drawn in grey and dimmer, and the line says so (a peer that is up keeps its colours)
+{
+  const texts = []; let fill = ''; const dots = [];
+  const ctx = new Proxy({}, { get: (t, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : k === 'fillText' ? (s) => { texts.push({ s: String(s), fill }); } : k === 'arc' ? () => { dots.push(fill); } : () => {}), set: (t, k, v) => { if (k === 'fillStyle') fill = String(v); return true; } });
+  const rafs = []; globalThis.requestAnimationFrame = (f) => { rafs.push(f); return rafs.length; }; globalThis.devicePixelRatio = 1;
+  globalThis.matchMedia = () => ({ matches: false }); globalThis.localStorage = { getItem: () => null, setItem() {} }; globalThis.addEventListener = () => {};
+  const el = { width: 0, height: 0, clientWidth: 1000, clientHeight: 800, getContext: () => ctx, addEventListener() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 800 }), setPointerCapture() {} };
+  const sc = new Scene(el, { avoid: () => null, onpick() {} });
+  sc.set({ peers: [{ id: 'react', title: 'Thinking', n: 40 }, { id: 'os', title: 'Computer', n: 40, down: true }], edges: [{ a: 'react', b: 'os', w: 3 }], pulses: [], busy: false });
+  for (let i = 0; i < 4; i++) rafs.shift()(1000 + i * 16);
+  const of = (name) => texts.filter((x) => x.s === name).pop();
+  assert.ok(of('Computer') && of('Thinking'), 'both names are drawn');
+  assert.notEqual(of('Computer').fill, of('Thinking').fill, 'the name of a peer that is down is not drawn in the colour of one that is up');
+  assert.match(of('Computer').fill, /^rgba\(138,\s*151,\s*168,/, 'it is grey');
+  assert.ok(texts.some((x) => /^40 entities · not connected$/.test(x.s)), 'the line under the name says it is not connected');
+  assert.ok(texts.some((x) => /^40 entities$/.test(x.s)), 'and a peer that is up says only its count');
+  assert.ok(dots.some((f) => /^rgba\(138,\s*151,\s*168,/.test(f)), 'the entities of a peer that is down are grey');
+}
