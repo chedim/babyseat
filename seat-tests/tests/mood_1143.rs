@@ -169,7 +169,8 @@ fn the_mood_phrases_are_embedded_once_into_seeds_and_are_not_remembered_as_recen
     let asked: Vec<String> = seen.into_iter().flatten().collect();
     let ids: Vec<String> = WORDS.iter().map(|w| format!("FieldSeed:Mood:{w}")).collect();
     for (w, v) in WORDS.iter().zip(back(&h, &ids.iter().map(String::as_str).collect::<Vec<_>>())) { assert!(v.is_array(), "the seed of {w}"); }
-    assert_eq!(asked.len(), 5, "one phrase per word: {asked:?}");
+    let n = h.get("Mood:main", "words").as_array().unwrap().len();
+    assert_eq!(asked.len(), n, "one phrase per word: {asked:?}");
     assert!(h.get("Mood:main", "recent").as_array().map_or(true, |a| a.is_empty()), "a seed is not a sentence of the chat");
     boot_started(&h, &Map::new(), true); h.pump();
     assert!(drain(&h, &f).is_empty(), "a word that has its seed is not asked again");
@@ -189,4 +190,21 @@ fn the_mood_has_a_phrase_for_the_page_the_nearest_word_and_a_second_one_that_is_
     let mut v = basis(0); v[1] = 0.1;
     setup(&h3, &[("a", v)]);
     assert_eq!(h3.get("Mood:main", "phrase"), json!("calm"), "a word that is barely near is left out");
+}
+
+#[test]
+fn the_vocabulary_is_wide_and_every_word_has_a_phrase_and_a_preset() {
+    let h = seat();
+    let words: Vec<String> = h.get("Mood:main", "words").as_array().unwrap().iter().map(|w| w.as_str().unwrap().to_string()).collect();
+    assert_eq!(&words[..5], &WORDS[..], "the first five keep their places: the other tests read the blend by position");
+    for w in ["bored", "happy", "excited", "tired", "worried", "frustrated", "confused", "proud", "sad", "angry", "lonely", "grateful", "hopeful", "surprised", "determined", "relaxed", "overwhelmed", "embarrassed", "amused"] {
+        assert!(words.iter().any(|x| x == w), "{w} is a mood word");
+    }
+    let (ph, pr) = (h.get("Mood:main", "phrases"), h.get("Mood:main", "presets"));
+    for w in &words {
+        assert!(ph[w.as_str()].as_str().map(|t| t.len() > 12).unwrap_or(false), "{w} has a phrase the field can be measured against");
+        for k in ["bright", "pace", "wires", "tint"] { assert!(pr[w.as_str()][k].as_f64().is_some(), "{w} has the {k} dial"); }
+    }
+    let mut sorted = words.clone(); sorted.sort(); sorted.dedup();
+    assert_eq!(sorted.len(), words.len(), "no word twice");
 }
