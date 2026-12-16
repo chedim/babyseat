@@ -397,6 +397,14 @@ assert.match(screen(), /ship it today/, 'the screen stays');
   const rh = rule('.nv-rh');
   assert.ok(/background:\s*var\(--panel\)/.test(rh) && /backdrop-filter/.test(rh), 'the header over the graph has a backdrop of its own: the labels drawn on the canvas would show through a transparent one and overlap its words');
 }
+// A LOST REQUEST NEVER STALLS THE PAGE: a poll that was asked and never came back (the seat restarted under an open page) is asked again once it is clearly overdue (30 s, past the request's own 20 s)
+w('Nav:now', 'active', true);
+const asked = () => ['state', 'chat', 'machine', 'writes', 'reads'].map((k) => (get('Fetch:now:' + k).request || {}).id);
+w('Shell:main', 'tick', 5045, 5045000); const a0 = asked();
+w('Shell:main', 'tick', 5055, 5055000); const a1 = asked();
+assert.deepEqual(a1, a0, 'ten seconds on, the unanswered requests are still waited for: ' + JSON.stringify([a0, a1]));
+w('Shell:main', 'tick', 5090, 5090000); const a2 = asked();
+a2.forEach((id, i) => assert.notEqual(id, a1[i], 'a request overdue by 30 s is asked again: ' + ['state', 'chat', 'machine', 'writes', 'reads'][i]));
 w('Nav:now', 'active', false);
 const seq = get('NowView:main').seq;
 w('Shell:main', 'tick', 900, 900000);

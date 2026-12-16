@@ -29,17 +29,17 @@ NowView.last_person getter: fold(-1, [${x}['i'] if ${x}['i'] > acc else acc for 
 -- THE ROWS IN A ROW FROM ONE SENDER ARE ONE MESSAGE (operator 2026-12-15: two messages sent before the model answers are one message; so are the model's several answers): the exchange is the person's LAST GROUP
 -- (every person row after the answer before it, up to the last one) and the answer group after it; the texts are joined in order into one bubble.
 -- HOW LONG: the first message nobody has answered was sent at the millisecond its id starts with; the status counts from there ("Working for 2 min 5 s"). No such time, or one in the future (a clock that is off): just "Working"
-NowView.wait_ms getter: num(before(join(head([${x}['id'] for x in (this.waiting or [])], 1), ''), '-')) if len(this.waiting or []) > 0 else None
-NowView.wait_e getter: ${'Shell:main'}['tick'] - this.wait_ms / 1000 if this.wait_ms != None else None
+NowView.work_ms getter: num(before(join(head([${x}['id'] for x in (this.waiting or [])], 1), ''), '-')) if len(this.waiting or []) > 0 else None
+NowView.work_e getter: ${'Shell:main'}['tick'] - this.work_ms / 1000 if this.work_ms != None else None
 -- (no floor in c1f: the whole part of a positive number is the text before its '.')
-NowView.wait_s getter: num(before(str(this.wait_e), '.')) if this.wait_e != None and this.wait_e >= 0 else None
-NowView.wait_m getter: num(before(str(this.wait_s / 60), '.')) if this.wait_s != None else None
-NowView.wait_h getter: num(before(str(this.wait_s / 3600), '.')) if this.wait_s != None else None
+NowView.work_s getter: num(before(str(this.work_e), '.')) if this.work_e != None and this.work_e >= 0 else None
+NowView.work_min getter: num(before(str(this.work_s / 60), '.')) if this.work_s != None else None
+NowView.work_h getter: num(before(str(this.work_s / 3600), '.')) if this.work_s != None else None
 NowView.work_text getter:
-  WHEN this.wait_s == None: 'Working'
-  ELSE WHEN this.wait_s < 60: 'Working for ' + str(this.wait_s) + ' s'
-  ELSE WHEN this.wait_s < 3600: 'Working for ' + str(this.wait_m) + ' min ' + str(this.wait_s - this.wait_m * 60) + ' s'
-  ELSE: 'Working for ' + str(this.wait_h) + ' h ' + str(num(before(str((this.wait_s - this.wait_h * 3600) / 60), '.'))) + ' min'
+  WHEN this.work_s == None: 'Working'
+  ELSE WHEN this.work_s < 60: 'Working for ' + str(this.work_s) + ' s'
+  ELSE WHEN this.work_s < 3600: 'Working for ' + str(this.work_min) + ' min ' + str(this.work_s - this.work_min * 60) + ' s'
+  ELSE: 'Working for ' + str(this.work_h) + ' h ' + str(num(before(str((this.work_s - this.work_h * 3600) / 60), '.'))) + ' min'
 -- the person's messages with no answer after them: the group
 NowView.waiting getter: [x for x in (this.people or []) if ${x}['i'] > this.last_reply]
 -- else the person's last group: its rows come after the answer that came before it
@@ -95,6 +95,7 @@ NowView.link_counts on-setter now-view-rchg:
     ('NowView:main').rhit = concat([h for h in prev if not (${h}['k'] in chg)], [{'k': k, 'f': 'b' if len([h for h in prev if ${h}['k'] == k and ${h}['f'] == 'a']) > 0 else 'a'} for k in chg]) if len(chg) > 0 else prev
     ('NowView:main').rprev = this.link_counts
 
+-- A POLL THAT WAS ASKED AND NEVER CAME BACK (the seat restarted under an open page) is asked again once it is overdue: 30 s, past the 20 s the request waits (tried, not decided)
 -- ---- the VITALS STRIP: the worst thing first ----
 NowView.waiting_n getter: len(${this.sv}['cards'] or [])
 -- WORKING (the strip): a turn runs, a goal step moves or a mind is doing something. The SCENE is calmer: it turns and follows only while Memo itself is answering (`busy`: the thinking peer is in a turn), and breathes otherwise, background goal work included
@@ -335,7 +336,7 @@ Fetch.nowq getter:
 
 -- a read starts on the shell's tick, while the tab is in front and that read is not out
 Shell.tick on-setter now-view-ask-chat:
-  WHEN this.open and ${'Nav:now'}['active'] == True and not ${'NowView:main'}['wait_c'] and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_c'] or 0) >= this.status_ms / 1000:
+  WHEN this.open and ${'Nav:now'}['active'] == True and (not ${'NowView:main'}['wait_c'] or this.tick - (${'NowView:main'}['last_c'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_c'] or 0) >= this.status_ms / 1000:
     n = (${'NowView:main'}['seq'] or 0) + 1
     ('NowView:main').seq = n
     ('NowView:main').wait_c = True
@@ -343,7 +344,7 @@ Shell.tick on-setter now-view-ask-chat:
     ('Fetch:now:chat').request = {'timeout_s': 10, 'id': 'now-c-' + str(n), 'url': '/membrane/chat/messages?limit=20'}
 
 Shell.tick on-setter now-view-ask-state:
-  WHEN this.open and ${'Nav:now'}['active'] == True and not ${'NowView:main'}['wait_s'] and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_s'] or 0) >= this.status_ms / 1000:
+  WHEN this.open and ${'Nav:now'}['active'] == True and (not ${'NowView:main'}['wait_s'] or this.tick - (${'NowView:main'}['last_s'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_s'] or 0) >= this.status_ms / 1000:
     n = (${'NowView:main'}['seq_s'] or 0) + 1
     ('NowView:main').seq_s = n
     ('NowView:main').wait_s = True
@@ -358,21 +359,21 @@ Fetch.nowj getter:
   hs = ${rq}['http_status']
   {'ok': ${rq}['status'] == 'ok' and hs != None and hs >= 200 and hs < 300, 'body': bd if bd is Dict else {}} if rq != None else None
 Shell.tick on-setter now-view-ask-machine:
-  WHEN this.open and ${'Nav:now'}['active'] == True and not ${'NowView:main'}['wait_m'] and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_m'] or 0) >= this.status_ms / 1000:
+  WHEN this.open and ${'Nav:now'}['active'] == True and (not ${'NowView:main'}['wait_m'] or this.tick - (${'NowView:main'}['last_m'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_m'] or 0) >= this.status_ms / 1000:
     n = (${'NowView:main'}['seq_t'] or 0) + 1
     ('NowView:main').seq_t = n
     ('NowView:main').wait_m = True
     ('NowView:main').last_m = this.tick
     ('Fetch:now:machine').request = {'timeout_s': 20, 'id': 'now-t-' + str(n), 'url': '/ui/fieldvm/machine'}
 Shell.tick on-setter now-view-ask-writes:
-  WHEN this.open and ${'Nav:now'}['active'] == True and not ${'NowView:main'}['wait_w'] and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_w'] or 0) >= this.status_ms / 1000:
+  WHEN this.open and ${'Nav:now'}['active'] == True and (not ${'NowView:main'}['wait_w'] or this.tick - (${'NowView:main'}['last_w'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_w'] or 0) >= this.status_ms / 1000:
     n = (${'NowView:main'}['seq_w'] or 0) + 1
     ('NowView:main').seq_w = n
     ('NowView:main').wait_w = True
     ('NowView:main').last_w = this.tick
     ('Fetch:now:writes').request = {'timeout_s': 20, 'id': 'now-w-' + str(n), 'url': '/ui/fieldvm/writes?' + ('after=' + str(${'NowView:main'}['wcur']) + '&' if ${'NowView:main'}['wcur'] != None else '') + 'n=200'}
 Shell.tick on-setter now-view-ask-reads:
-  WHEN this.open and ${'Nav:now'}['active'] == True and not ${'NowView:main'}['wait_g'] and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_g'] or 0) >= this.status_ms / 1000:
+  WHEN this.open and ${'Nav:now'}['active'] == True and (not ${'NowView:main'}['wait_g'] or this.tick - (${'NowView:main'}['last_g'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_g'] or 0) >= this.status_ms / 1000:
     n = (${'NowView:main'}['seq_g'] or 0) + 1
     ('NowView:main').seq_g = n
     ('NowView:main').wait_g = True
