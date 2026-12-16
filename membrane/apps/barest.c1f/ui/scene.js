@@ -238,7 +238,7 @@ export class Scene {
       const pl = this.places[p.id]; if (!pl) continue;
       const lift = 30 + Math.sqrt(p.n || 0) * 2.6, q0 = project({ x: pl.x, y: pl.y - lift, z: pl.z }, view, size), q = W(q0.x, q0.y);
       ctx.fillStyle = p.down ? 'rgba(138,151,168,.55)' : p.id === this.sel ? '#5eead4' : 'rgba(232,237,243,' + Math.max(0.45, Math.min(1, 1.2 - q0.d / 900)) + ')'; ctx.fillText(p.title || p.id, q[0], q[1]);   // a peer that is not connected is grey
-      ctx.fillStyle = p.down ? 'rgba(138,151,168,.5)' : 'rgba(138,151,168,.9)'; ctx.font = '500 11px ui-sans-serif, -apple-system, system-ui, sans-serif'; ctx.fillText((p.n || 0) + ' entities' + (p.down ? ' · not connected' : '') + (p.sub ? ' · ' + p.sub : ''), q[0], q[1] + 14); ctx.font = '600 13px ui-sans-serif, -apple-system, system-ui, sans-serif';
+      ctx.fillStyle = p.down ? 'rgba(138,151,168,.5)' : 'rgba(138,151,168,.9)'; ctx.font = '500 11px ui-sans-serif, -apple-system, system-ui, sans-serif'; { const line = [p.n ? p.n + ' entities' : '', p.down ? 'not connected' : '', p.sub || ''].filter(Boolean).join(' · '); if (line) ctx.fillText(line, q[0], q[1] + 14); } ctx.font = '600 13px ui-sans-serif, -apple-system, system-ui, sans-serif';
       if (p.bad || p.issues > 0) {                                  // a small red flag by the name (a pole and a pennant, still: nothing flashes), clickable
         const half = Math.max(24, String(p.title || p.id).length * 3.9), fx = q[0] + half + 12, fy = q[1] - 4;
         ctx.strokeStyle = '#ff7a70'; ctx.fillStyle = '#ff7a70'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(fx, fy + 8); ctx.lineTo(fx, fy - 9); ctx.stroke();

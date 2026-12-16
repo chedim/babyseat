@@ -280,3 +280,19 @@ console.log('scene: ok');
   assert.ok(texts.some((x) => /^40 entities$/.test(x.s)), 'and a peer that is up says only its count');
   assert.ok(dots.some((f) => /^rgba\(138,\s*151,\s*168,/.test(f)), 'the entities of a peer that is down are grey');
 }
+
+// A COUNT OF ZERO IS NOT SAID: a peer whose entities the seat does not hold (they live inside the peer) has n = 0, and "0 entities" there claims something nobody knows; the line under the name is left out,
+// or holds only the rest of what is known (not connected, a problem)
+{
+  const texts = [];
+  const ctx = new Proxy({}, { get: (t, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : k === 'fillText' ? (s) => { texts.push(String(s)); } : () => {}), set: () => true });
+  const rafs = []; globalThis.requestAnimationFrame = (f) => { rafs.push(f); return rafs.length; }; globalThis.devicePixelRatio = 1;
+  globalThis.matchMedia = () => ({ matches: false }); globalThis.localStorage = { getItem: () => null, setItem() {} }; globalThis.addEventListener = () => {};
+  const el = { width: 0, height: 0, clientWidth: 1000, clientHeight: 800, getContext: () => ctx, addEventListener() {}, getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 800 }), setPointerCapture() {} };
+  const sc = new Scene(el, { avoid: () => null, onpick() {} });
+  sc.set({ peers: [{ id: 'goals', title: 'Goals', n: 0 }, { id: 'os', title: 'Computer', n: 0, down: true }, { id: 'seat', title: 'Memory', n: 12 }], edges: [], pulses: [], busy: false });
+  for (let i = 0; i < 4; i++) rafs.shift()(1000 + i * 16);
+  assert.ok(!texts.some((s) => /^0 entities/.test(s)), 'no peer says 0 entities: ' + texts.join(' | '));
+  assert.ok(texts.includes('12 entities'), 'a known count is said');
+  assert.ok(texts.includes('not connected'), 'a peer that is down says so even with no count');
+}
