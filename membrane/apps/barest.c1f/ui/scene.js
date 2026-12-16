@@ -1,0 +1,231 @@
+// The scene of the page (docs/ui-rebuild-plan.md): the PURE parts of the 3D view, with no DOM, so they are tested in Node (tests/js/scene.test.mjs). The drawing (a canvas) is `Scene`, below.
+//   layout(peers, edges, {prior})   where each peer sits: springs by how much each pair talks, a push apart, a hole in the middle for the chat; settles and stops (deterministic)
+//   cloud(peer, place, count)       the entities of a peer: a gaussian cloud around its place, from a seed of its id (the same every time)
+//   warp(x, y, rect)                the oval lens: what projects under the chat panel is moved out around it
+//   sway(t)                         the camera's slow two-axis turn round the middle
+//   follow(events, places)          where it looks while Memo works: towards the peers written to lately (idle: the middle)
+//   flagHit(flags, x, y)            the flag under a click (a peer with a problem has a small red flag by its name)
+//   breathe(t)                      the slow swell of the picture while Memo is idle (the camera turns only while it works)
+//   trail(t, n)                     the samples of a streak of light on a wire: a head and a fading tail
+//   project(p, cam, size)           a point to the screen; pick(places, cam, size, x, y, rect) the peer nearest a click
+
+const hash = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+const rng = (seed) => { let s = (seed % 2147483646) + 1; return () => (s = (s * 16807) % 2147483647) / 2147483647; };
+
+export function layout(peers, edges, opt = {}) {
+  const P = peers.map((p, i) => {
+    const prior = opt.prior && opt.prior[p.id];
+    const a = (i / Math.max(1, peers.length)) * Math.PI * 2, r = rng(hash(p.id));
+    return prior ? { id: p.id, ...prior, vx: 0, vy: 0, vz: 0 } : { id: p.id, x: Math.cos(a) * 200, y: (r() - 0.5) * 120, z: Math.sin(a) * 200, vx: 0, vy: 0, vz: 0 };
+  });
+  const w = new Map(); for (const e of edges) { w.set(e.a + '\u0001' + e.b, e.w); w.set(e.b + '\u0001' + e.a, e.w); }
+  const spring = (a, b) => w.get(a + '\u0001' + b) || 0;
+  for (let it = 0; it < 600; it++) {
+    for (const p of P) {
+      let fx = 0, fy = 0, fz = 0;
+      for (const q of P) {
+        if (p === q) continue;
+        const dx = q.x - p.x, dy = q.y - p.y, dz = q.z - p.z, d = Math.hypot(dx, dy, dz) || 1;
+        const f = -26000 / (d * d) + spring(p.id, q.id) * (d - 170) * 0.012;
+        fx += (dx / d) * f; fy += (dy / d) * f; fz += (dz / d) * f;
+      }
+      const d0 = Math.hypot(p.x, p.y, p.z) || 1;
+      if (d0 < 150) { const f = (150 - d0) * 0.06; fx += (p.x / d0) * f; fy += (p.y / d0) * f; fz += (p.z / d0) * f; }
+      fx -= p.x * 0.002; fy -= p.y * 0.01; fz -= p.z * 0.002;
+      p.vx = (p.vx + fx) * 0.85; p.vy = (p.vy + fy) * 0.85; p.vz = (p.vz + fz) * 0.85;
+    }
+    for (const p of P) { p.x += p.vx; p.y += p.vy; p.z += p.vz; }
+  }
+  const out = {}; for (const p of P) out[p.id] = { x: p.x, y: p.y, z: p.z }; return out;
+}
+
+export function cloud(peer, place, count) {
+  const r = rng(hash(peer.id)), g = () => (r() + r() + r() + r() - 2) * 1.2, rad = 26 + Math.sqrt(Math.max(0, peer.n || 0)) * 2.2, out = [];
+  for (let i = 0; i < count; i++) out.push({ x: place.x + g() * rad, y: place.y + g() * rad * 0.8, z: place.z + g() * rad, s: 1 + r() * 1.2 });
+  return out;
+}
+
+/** The oval lens: an ellipse that encloses `rect` (about 1.4 times its half sizes, and a margin); a point inside its reach (1.7 of it) moves out along the line from the middle, the farthest one not at all. */
+export function warp(x, y, rect, RO = 1.7) {
+  const cx = (rect.left + rect.right) / 2, cy = (rect.top + rect.bottom) / 2;
+  const ha = ((rect.right - rect.left) / 2) * 1.42 + 22, hb = ((rect.bottom - rect.top) / 2) * 1.42 + 22;
+  const dx = x - cx, dy = y - cy, r = Math.hypot(dx / ha, dy / hb);
+  if (r >= RO) return [x, y];
+  if (r < 1e-6) return [x + ha, y];
+  const k = (1 + (r * (RO - 1)) / RO) / r;
+  return [cx + dx * k, cy + dy * k];
+}
+
+// where the camera looks while Memo works: part of the way from the middle to the peers that were written to lately, the newest counting most
+export function follow(events, places) {
+  let sx = 0, sy = 0, sz = 0, sw = 0;
+  for (const e of events) { const p = places[e.to]; if (!p) continue; const wt = 1 / (1 + (e.age || 0)); sx += p.x * wt; sy += p.y * wt; sz += p.z * wt; sw += wt; }
+  return sw === 0 ? { x: 0, y: 0, z: 0 } : { x: (sx / sw) * 0.55, y: (sy / sw) * 0.55, z: (sz / sw) * 0.55 };
+}
+
+// the camera turns gently round the middle on two axes: a slow yaw and a slighter pitch sway (t counts frames; the same t, the same view)
+export function sway(t) { return { yaw: 0.4 + t * 0.0011, pitch: 0.28 + 0.12 * Math.sin(t * 0.0023) }; }
+
+// the flag nearest a click, within a finger's reach (14 px), else null (flags: [{id, x, y}] in screen pixels)
+export function flagHit(flags, x, y, reach = 14) {
+  let best = null, bd = reach * reach + 1;
+  for (const f of flags) { const d = (f.x - x) ** 2 + (f.y - y) ** 2; if (d < bd && d <= reach * reach) { bd = d; best = f.id; } }
+  return best;
+}
+
+// at rest the whole picture swells and settles a few percent, slowly, as if it breathed (t counts frames; about 6 s a breath)
+export function breathe(t) { return 1 + 0.045 * Math.sin(t * 0.0175); }
+
+// a streak of light on a wire: n samples from the head (at t along the wire) back towards the tail, each dimmer (a) and thinner (r); a sample behind the start (t < 0) is not on the wire yet
+export function trail(t, n) { const out = []; for (let i = 0; i < n; i++) out.push({ t: t - i * 0.03, a: 1 - i / n, r: 1 - (i / n) * 0.75 }); return out; }
+
+export function project(p, cam, size) {
+  let x = p.x - cam.focus.x, y = p.y - cam.focus.y, z = p.z - cam.focus.z;
+  let c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); const x1 = x * c - z * s, z1 = x * s + z * c;
+  c = Math.cos(cam.pitch); s = Math.sin(cam.pitch); const y1 = y * c - z1 * s, z2 = y * s + z1 * c;
+  const d = cam.dist + z2, k = 900 / Math.max(60, d);
+  return { x: size.w / 2 + x1 * k, y: size.h / 2 + y1 * k, k, d: z2 };
+}
+
+export function pick(places, cam, size, mx, my, rect) {
+  let best = null, bd = Infinity;
+  for (const id of Object.keys(places)) {
+    const q = project(places[id], cam, size), [wx, wy] = warp(q.x, q.y, rect), d = Math.hypot(wx - mx, wy - my);
+    if (d < bd && d < 100 * q.k) { bd = d; best = id; }
+  }
+  return best;
+}
+
+// ---- the drawing: one canvas, one animation frame loop; the page's host (fieldvm.js) makes it for a DomNode that has a `scene` prop and calls `set` with each new value ----
+const PALETTE = [[94, 234, 212], [242, 180, 90], [122, 167, 255], [176, 148, 246], [143, 227, 160], [255, 159, 176], [208, 216, 106], [139, 152, 169]];
+
+export class Scene {
+  /** `host.avoid()` is the rectangle (px of the screen) that nothing is drawn under; `host.onpick(id)` a click on a peer. */
+  constructor(el, host) {
+    this.el = el; this.host = host; this.ctx = el.getContext('2d'); this.data = { peers: [], edges: [], pulses: [] };
+    this.places = {}; this.clouds = {}; this.arcs = []; this.played = 0; this.flags = []; this.activity = []; this.pairs = new Map(); this.target = {}; this.lens = null; this.zoom = 1; this.br = 0; this.view = null; this.sw = 0; this.seen = new Map(); this.sel = null; this.stop = false; this.t = 0; this.idle = 0;
+    this.cam = { yaw: 0.4, pitch: 0.28, dist: 620, focus: { x: 0, y: 0, z: 0 } }; this.goal = { yaw: 0.4, pitch: 0.28, dist: 620 }; this.tfocus = { x: 0, y: 0, z: 0 };
+    this.reduce = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.drag = null; this.key = '';
+    el.addEventListener('pointerdown', (e) => { this.drag = { x: e.clientX, y: e.clientY, m: 0 }; this.idle = -400; if (el.setPointerCapture && e.pointerId != null) { try { el.setPointerCapture(e.pointerId); } catch {} } });
+    this.up = (e) => { if (this.drag && this.drag.m < 4) this.click(e.clientX, e.clientY); this.drag = null; };
+    this.move = (e) => { if (!this.drag) return; const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y; this.drag.m += Math.abs(dx) + Math.abs(dy); this.drag.x = e.clientX; this.drag.y = e.clientY; this.goal.yaw -= dx * 0.005; this.goal.pitch = Math.max(-1.2, Math.min(1.2, this.goal.pitch + dy * 0.005)); };
+    if (typeof addEventListener === 'function') { addEventListener('pointerup', this.up); addEventListener('pointermove', this.move); }
+    el.addEventListener('wheel', (e) => { this.goal.dist = Math.max(260, Math.min(1100, this.goal.dist * (1 + e.deltaY * 0.001))); this.idle = -400; }, { passive: true });
+    requestAnimationFrame((t) => this.frame(t));
+  }
+  destroy() { this.stop = true; if (typeof removeEventListener === 'function') { removeEventListener('pointerup', this.up); removeEventListener('pointermove', this.move); } }
+  size() { return { w: this.el.clientWidth || 1000, h: this.el.clientHeight || 800 }; }
+  rect() { return (this.host.avoid && this.host.avoid()) || { left: -1, top: -1, right: -1, bottom: -1 }; }
+
+  set(data) {
+    this.data = { peers: data.peers || [], edges: data.edges || [], pulses: data.pulses || [], busy: data.busy === true };
+    // what moves things is WHO is there, nothing else (not how much, not who talks now, not who talked first): a pair that goes quiet keeps its faint wire, one that starts gets a wire, and the picture does not reorganise round activity
+    // (the pairs seen so far shape the layout whenever it is made: when a peer joins or leaves)
+    const ids = new Set(this.data.peers.map((p) => p.id));
+    for (const e of this.data.edges) if (ids.has(e.a) && ids.has(e.b)) { const k = e.a + '\u0001' + e.b, o = this.pairs.get(k); this.pairs.set(k, { a: e.a, b: e.b, w: Math.max(1, e.w || 0, o ? o.w : 0) }); }
+    const pairs = [...this.pairs.values()].filter((e) => ids.has(e.a) && ids.has(e.b));
+    const key = JSON.stringify(this.data.peers.map((p) => p.id));   // only WHO is there lays the picture out again; a pair that talks for the first time gets its wire and moves nothing
+    if (key !== this.key) {
+      this.key = key;
+      let prior = null; try { prior = JSON.parse((typeof localStorage !== 'undefined' && localStorage.getItem('scene.layout')) || 'null'); } catch {}
+      this.target = layout(this.data.peers, pairs, { prior: { ...(prior || {}), ...this.places } });
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem('scene.layout', JSON.stringify(this.target)); } catch {}
+      for (const id of Object.keys(this.places)) if (!this.target[id]) { delete this.places[id]; delete this.clouds[id]; }
+      for (const id of Object.keys(this.target)) if (!this.places[id]) this.places[id] = { ...this.target[id] };   // a peer that joins appears at its place; the others glide
+    }
+    const old = new Map(this.arcs.map((a) => [a.a + '\u0001' + a.b, a]));
+    this.arcs = pairs.map((e) => { const a = old.get(e.a + '\u0001' + e.b) || { a: e.a, b: e.b, pulse: [] }; a.w = 0; return a; });
+    for (const e of this.data.edges) { const a = this.arcs.find((x) => x.a === e.a && x.b === e.b); if (a) a.w = e.w; }
+    for (const p of this.data.peers) {
+      const n = Math.min(p.n || 0, 360), c = this.clouds[p.id];
+      if (c && c.n === n) continue;
+      const fresh = cloud(p, this.places[p.id] || { x: 0, y: 0, z: 0 }, n).map((e) => ({ ...e, glow: 0, gt: 0 }));   // the same seed gives the same first dots: the ones already there stay, only the tail is added or cut
+      this.clouds[p.id] = { n, pts: c ? c.pts.slice(0, n).concat(fresh.slice(c.pts.length)) : fresh };
+    }
+    for (const u of this.data.pulses) {
+      if (this.seen.get(u.k) === u.f) continue;
+      this.seen.set(u.k, u.f);
+      const many = Math.max(1, Math.min(4, Math.floor(u.n) || 1));      // a pair that wrote n times sends n streaks, one after another (the cap of 4 is tried, not decided)
+      this.played += many; this.activity.push({ to: u.b, age: 0 }); if (this.activity.length > 8) this.activity.shift();
+      const arc = this.arcs.find((a) => (a.a === u.a && a.b === u.b) || (a.a === u.b && a.b === u.a));
+      if (arc) for (let i = 0; i < many; i++) arc.pulse.push({ t: -i * 0.2, fwd: arc.a === u.a, kind: String(u.k).endsWith('#w') ? 'w' : 'r' });
+      // a cloud glows at most once every 42 frames (0.7 s) however many pulses arrive, and the glow RISES over frames to at most 0.7: nothing flashes (photosensitivity: far under 3 a second, never a hard on)
+      const c = this.clouds[u.b]; if (c && (c.last === undefined || this.t - c.last >= 42)) { c.last = this.t; c.fired = (c.fired || 0) + 1; for (const e of c.pts) if (((e.x * 7 + e.z * 13) | 0) % 5 === 0) e.gt = 0.7; }
+    }
+  }
+
+  click(x, y) { const b = this.el.getBoundingClientRect(), fx = x - b.left, fy = y - b.top, fid = flagHit(this.flags, fx, fy); if (fid) { if (this.host.onflag) this.host.onflag(fid); return; } const id = pick(this.places, this.view || this.cam, this.size(), fx, fy, this.lens || this.rect()); this.sel = id; if (this.host.onpick) this.host.onpick(id); }
+
+  frame() {
+    if (this.stop) return;
+    this.t++; this.idle++;
+    const { w, h } = this.size(), dpr = (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1;
+    if (this.el.width !== Math.round(w * dpr)) { this.el.width = Math.round(w * dpr); this.el.height = Math.round(h * dpr); }
+    const ctx = this.ctx; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (const id of Object.keys(this.target)) {              // the peers glide to where the layout wants them, their dots with them
+      const p = this.places[id], t = this.target[id], c = this.clouds[id]; if (!p) continue;
+      const e = this.reduce ? 1 : 0.03, dx = (t.x - p.x) * e, dy = (t.y - p.y) * e, dz = (t.z - p.z) * e;
+      if (!dx && !dy && !dz) continue;
+      p.x += dx; p.y += dy; p.z += dz; if (c) for (const q of c.pts) { q.x += dx; q.y += dy; q.z += dz; }
+    }
+    const k = this.reduce ? 1 : 0.045, cam = this.cam, g = this.goal;
+    if (this.idle > 0 && !this.reduce && this.data.busy) { const s0 = sway(this.sw), s1 = sway(++this.sw); g.yaw += s1.yaw - s0.yaw; g.pitch += s1.pitch - s0.pitch; }
+    cam.yaw += (g.yaw - cam.yaw) * k; cam.pitch += (g.pitch - cam.pitch) * k; cam.dist += (g.dist - cam.dist) * k;
+    for (const a of this.activity) a.age += 1 / 60;
+    this.activity = this.activity.filter((a) => a.age < 8);
+    const tf = this.data.busy && this.idle > 0 && !this.reduce ? follow(this.activity, this.places) : { x: 0, y: 0, z: 0 };   // working: towards the activity; idle: back to the middle
+    for (const a of ['x', 'y', 'z']) cam.focus[a] += (tf[a] - cam.focus[a]) * 0.02;
+    // the lens follows the panel's box a little each frame: a panel that changes size is met by a lens that grows or shrinks to it, never a jump
+    // working: the camera turns and the picture is at its size; idle: the camera holds still and the picture breathes
+    const zt = this.data.busy || this.reduce ? 1 : breathe(this.br++); this.zoom += (zt - this.zoom) * 0.05;
+    const view = this.view = { ...cam, dist: cam.dist / this.zoom };
+    const r0 = this.rect(), want = { left: r0.left, top: r0.top, right: r0.right, bottom: r0.bottom };   // copied by name: a DOMRect's fields are getters, a spread of it is empty
+    if (!this.lens || this.reduce) this.lens = want; else for (const e of ['left', 'top', 'right', 'bottom']) { const d = want[e] - this.lens[e]; this.lens[e] = Math.abs(d) < 0.05 ? want[e] : this.lens[e] + d * 0.08; }
+    const rect = this.lens, size = { w, h }, W = (x, y) => warp(x, y, rect);
+    ctx.clearRect(0, 0, w, h);
+    const bg = ctx.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, Math.max(w, h) * 0.7); bg.addColorStop(0, '#101a26'); bg.addColorStop(1, '#070a0f'); ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    for (const a of this.arcs) {
+      const A = project(this.places[a.a], view, size), B = project(this.places[a.b], view, size), mx = (A.x + B.x) / 2, my = (A.y + B.y) / 2 - 60 * A.k;
+      const pt = (t) => { const u = 1 - t; return W(u * u * A.x + 2 * u * t * mx + t * t * B.x, u * u * A.y + 2 * u * t * my + t * t * B.y); };
+      ctx.strokeStyle = 'rgba(120,140,165,' + (0.12 + a.w * 0.012) + ')'; ctx.lineWidth = 1 + a.w * 0.12; ctx.beginPath();
+      for (let i = 0; i <= 28; i++) { const q = pt(i / 28); if (i) ctx.lineTo(q[0], q[1]); else ctx.moveTo(q[0], q[1]); }
+      ctx.stroke();
+      // a getter fired (a read: cool light) or a setter (a write: warm light): a streak runs along the wire, a bright head with a fading tail, added to the light already there
+      a.pulse = a.pulse.filter((p) => p.t < 1.2);
+      ctx.globalCompositeOperation = 'lighter';
+      for (const p of a.pulse) {
+        p.t += 0.014; const col = p.kind === 'w' ? '255,190,92' : '94,234,212';
+        for (const s of trail(p.t, 9)) { if (s.t < 0 || s.t > 1) continue; const q = pt(p.fwd ? s.t : 1 - s.t); ctx.fillStyle = 'rgba(' + col + ',' + (0.85 * s.a) + ')'; ctx.shadowColor = 'rgb(' + col + ')'; ctx.shadowBlur = 16 * s.a; ctx.beginPath(); ctx.arc(q[0], q[1], 1.2 + 2.6 * s.r, 0, 6.3); ctx.fill(); }
+        ctx.shadowBlur = 0;
+      }
+      ctx.globalCompositeOperation = 'source-over';
+      for (const p of a.pulse) { if (p.t < 0) continue; p.t += 0.012; const q = pt(p.fwd ? p.t : 1 - p.t); ctx.fillStyle = '#5eead4'; ctx.shadowColor = '#5eead4'; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(q[0], q[1], 3.6, 0, 6.3); ctx.fill(); ctx.shadowBlur = 0; }
+    }
+    const pts = [];
+    this.data.peers.forEach((p, i) => { const c = this.clouds[p.id]; if (c) for (const e of c.pts) pts.push({ e, col: PALETTE[i % PALETTE.length], q: project(e, view, size) }); });
+    pts.sort((a, b) => b.q.d - a.q.d);
+    for (const { e, col, q } of pts) {
+      const al = Math.max(0.15, Math.min(0.95, 0.95 - q.d / 1400 + 0.1)); e.gt *= 0.97; e.glow += (e.gt - e.glow) * 0.1; const w2 = W(q.x, q.y);
+      ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${Math.min(1, al + e.glow)})`;
+      if (e.glow > 0.05) { ctx.shadowColor = `rgb(${col[0]},${col[1]},${col[2]})`; ctx.shadowBlur = 10 * e.glow; }
+      ctx.beginPath(); ctx.arc(w2[0], w2[1], e.s * q.k * (1 + e.glow * 1.8), 0, 6.3); ctx.fill(); ctx.shadowBlur = 0;
+    }
+    ctx.font = '600 13px ui-sans-serif, -apple-system, system-ui, sans-serif'; ctx.textAlign = 'center';
+    const nextFlags = [];
+    for (const p of this.data.peers) {
+      const pl = this.places[p.id]; if (!pl) continue;
+      const lift = 30 + Math.sqrt(p.n || 0) * 2.6, q0 = project({ x: pl.x, y: pl.y - lift, z: pl.z }, view, size), q = W(q0.x, q0.y);
+      ctx.fillStyle = p.id === this.sel ? '#5eead4' : 'rgba(232,237,243,' + Math.max(0.45, Math.min(1, 1.2 - q0.d / 900)) + ')'; ctx.fillText(p.title || p.id, q[0], q[1]);
+      ctx.fillStyle = 'rgba(138,151,168,.9)'; ctx.font = '500 11px ui-sans-serif, -apple-system, system-ui, sans-serif'; ctx.fillText((p.n || 0) + ' entities' + (p.sub ? ' · ' + p.sub : ''), q[0], q[1] + 14); ctx.font = '600 13px ui-sans-serif, -apple-system, system-ui, sans-serif';
+      if (p.bad || p.issues > 0) {                                  // a small red flag by the name (a pole and a pennant, still: nothing flashes), clickable
+        const half = Math.max(24, String(p.title || p.id).length * 3.9), fx = q[0] + half + 12, fy = q[1] - 4;
+        ctx.strokeStyle = '#ff7a70'; ctx.fillStyle = '#ff7a70'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(fx, fy + 8); ctx.lineTo(fx, fy - 9); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(fx, fy - 9); ctx.lineTo(fx + 11, fy - 5); ctx.lineTo(fx, fy - 1); ctx.closePath(); ctx.fill();
+        nextFlags.push({ id: p.id, x: fx + 4, y: fy - 2 });
+      }
+    }
+    this.flags = nextFlags;
+    requestAnimationFrame((t) => this.frame(t));
+  }
+}

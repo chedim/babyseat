@@ -1,13 +1,13 @@
 // The WHOLE barest page as c1f, END TO END (#1143): a REAL private cliffvm barest seat (the shipped packs + the barest app + the page's ui folder, own store, own port) with a REACTOR STAND-IN
 // (a loop that answers a message by WRITING the reply message and the `delivered` mark, as graphlink-react does; it answers "Final answer to: <prompt>" once the test says `go`; no model, no network),
 // and the page in headless Chrome over the DevTools protocol. What is asserted:
-//   1. the page is the bootstrap + the shell: the nav (Chat, Field, Settings), the status line, the chat by default; Settings is the settings view; screenshots of each view;
+//   1. the page is the bootstrap + the shell: the nav (Now, Chat, Goals, Log, Settings), the status line, the Now view by default (the chat is one click away); Settings is the settings view; screenshots of each view;
 //   2. a message goes (ONE POST for three Enters), shows, and the reply message REPLACES "Waiting for a turn…": the view returns to idle (status line too);
 //   3. a reload while a message waits for its reply: the page comes back with the pending message and shows the reply when it comes;
 //   5. a read that hangs or fails (the stream dropped, the seat away) never wedges the view: after it the finished turn is shown (the cause of the "Waiting for a turn…" that never ended: a poll
 //      with no answer held `polling` for ever; every call now carries a timeout);
 //   6. ONE chat: no sessions column or New session, no /session list call, the chat has the full width;
-//   7. the field view opens lazily, a click on a node slides the detail panel over the chat (id, class, properties, edges), a click outside / Esc / Close closes it, a draft typed in the chat survives;
+//   7. the field graph is drawn inside Now, a click on a node slides the detail panel over the chat (id, class, properties, edges), a click outside / Esc / Close closes it, a draft typed in the chat survives;
 //   8. no script error. SHOTS=<dir> saves a screenshot of each view.
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -52,7 +52,7 @@ const tagOf = (p) => [...p].map((c) => (/[A-Za-z0-9]/.test(c) ? c : '_')).join('
 const packs = readFileSync(path.join(repo, 'membrane/apps/barest.packs'), 'utf8').split('\n').map((l) => l.trim()).filter((l) => l && !l.startsWith('#')).map((n) => `membrane/packs/${n}.c1f`);
 let nseat = 0;
 const goes = new Set();
-// `apps`: more app folders after barest.c1f (the field view is the app folder membrane/apps/field.c1f: DISABLED in the default launch, operator 2026-11-14; a test of the field view loads it here)
+// `apps`: more app folders after barest.c1f (none now: the field graph is part of the Now view)
 function startSeat({ facts = [], apps = [] } = {}) {
   const port = 22000 + Math.floor(Math.random() * 1000) + 7 * nseat++;
   const dir = mkdtempSync(path.join(tmpdir(), 'shell-page-'));
@@ -117,7 +117,7 @@ const click = (sel) => `${Q(sel)}.dispatchEvent(new MouseEvent('click', {bubbles
 const answers = `[...document.querySelectorAll('[data-key$=":ans"]:not([hidden])')].map((e) => e.textContent)`;
 const sent = `[...document.querySelectorAll('[data-key$=":me"]')].filter((e) => e.textContent).length`;
 
-const seat = startSeat({ facts: ['chat_poll_timeout_s=2', 'chat_chat_unused=1', 'field_window=40'], apps: ['membrane/apps/field.c1f'] });
+const seat = startSeat({ facts: ['chat_poll_timeout_s=2', 'chat_chat_unused=1', 'field_window=40'] });
 const bare = startSeat();
 const re = reactor(seat, (text) => (goes.has(text) ? 'Final answer to: ' + text : null));
 const b = await browser();
@@ -131,10 +131,12 @@ try {
   const html = await (await fetch(`${seat.url}/`)).text();
   assert.ok(html.includes('id="app"') && html.includes('boot.js') && !html.includes('<canvas') && html.length < 700, 'index.html is a bootstrap');
   await b.open(`${seat.url}/`);
-  await b.until(Q(K('DomNode:chat:input')), 'the chat composer (the c1f chat is the default)');
+  await b.until(Q(K('DomNode:now:input')), 'the Now composer (the Now view is the default)');
   assert.equal(await b.ev(`!!document.getElementById('boot')`), false, 'the boot text is gone');
-  assert.deepEqual(await b.ev(`[...document.querySelectorAll('.nav button')].map((e) => e.textContent)`), ['Chat', 'Field', 'Goals', 'Log', 'Settings']);
-  assert.equal(await b.ev(`document.querySelector('.nav [aria-current="page"]').textContent`), 'Chat');
+  assert.deepEqual(await b.ev(`[...document.querySelectorAll('.nav button')].map((e) => e.textContent)`), ['Now', 'History', 'Goals', 'Log', 'Settings']);
+  assert.equal(await b.ev(`document.querySelector('.nav [aria-current="page"]').textContent`), 'Now');
+  await b.ev(click(K('DomNode:shell:nav:chat')));
+  await b.until(Q(K('DomNode:chat:input')), 'the chat composer (one click away)');
   await b.until(`/^connected · idle$/.test(${status})`, 'the status line says connected and idle');
   assert.equal(await b.ev(`window.MEMBRANE_PAGE.clockId !== null`), true, 'the page runs the clock');
   await b.shot('chat-empty');
@@ -197,9 +199,8 @@ try {
   for (const e of ['Zed:a', 'Zed:a:x', 'Zed:b']) await call(seat, 'entity_write', { spec: e, prop: 'note', value: 'x'.repeat(450) });
   await b.until(`${sent} === 4`, 'back in the main chat');
   await b.type('a draft that must survive');
-  assert.equal(await b.ev(`!!${Q(K('DomNode:f:root'))}`), false, 'the field view is not drawn until it is shown');
-  await b.ev(click(K('DomNode:shell:nav:field')));
-  await b.until(`document.querySelectorAll('.fdots circle').length >= 3`, 'the field draws');
+  await b.ev(click(K('DomNode:shell:nav:now')));
+  await b.until(`document.querySelectorAll('.fdots circle').length >= 3`, 'the field draws inside Now');
   assert.equal(await b.ev(`${Q(K('DomNode:shell:slot:chat'))}.hidden`), true);
   await b.shot('field');
   assert.equal(await b.ev(`${Q('.panel')}.getAttribute('data-open')`), 'false');
@@ -275,13 +276,12 @@ try {
   await b.shot('chat-mobile');
   assert.equal(await b.ev(`document.documentElement.scrollWidth <= window.innerWidth`), true, 'no horizontal scroll at phone width');
 
-  // the default launch has NO field view (operator 2026-11-14): the nav is Chat, Goals, Log and Settings, no Field button, no slot of it, no request of its feed
+  // the Field is no tab (the graph is part of Now): the nav is Now, Chat, Goals, Log and Settings, no Field button, no slot of it
   await b.size(1100, 680);
   await b.open(`${bare.url}/`);
-  await b.until(Q(K('DomNode:chat:input')), 'the default seat chat');
-  assert.deepEqual(await b.ev(`[...document.querySelectorAll('.nav button')].map((e) => e.textContent)`), ['Chat', 'Goals', 'Log', 'Settings'], 'no Field tab');
-  assert.equal(await b.ev(`!!${Q(K('DomNode:shell:nav:field'))} || !!${Q(K('DomNode:shell:slot:field'))} || !!${Q(K('DomNode:f:root'))}`), false, 'no Field node, no empty slot');
-  assert.equal(await b.ev(`performance.getEntriesByType('resource').filter((r) => /fieldvm\\/(active|events|edges|entity)/.test(r.name)).length`), 0, 'no request of the field feed');
+  await b.until(Q(K('DomNode:now:input')), 'the default seat opens on Now');
+  assert.deepEqual(await b.ev(`[...document.querySelectorAll('.nav button')].map((e) => e.textContent)`), ['Now', 'History', 'Goals', 'Log', 'Settings'], 'no Field tab');
+  assert.equal(await b.ev(`!!${Q(K('DomNode:shell:nav:field'))} || !!${Q(K('DomNode:shell:slot:field'))}`), false, 'no Field button, no empty slot');
   assert.deepEqual(b.errors, [], 'no script error in the page');
   console.log('shell page: ok');
 } finally { re.stop(); await b.close(); seat.stop(); bare.stop(); }

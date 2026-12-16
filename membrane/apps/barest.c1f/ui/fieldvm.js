@@ -6,6 +6,8 @@
 //   text    its text (textContent); `innerHTML` is the element's property like any other
 //   parent  the DomNode it sits in (the mount's root when empty)
 //   class, title, hidden, style, src, href, onclick ...: any other property is the element's own property, or its attribute (no table, nothing refused)
+//   scene: on a canvas, the page's 3D view (scene.js) draws {peers: [{id, title, n, bad, sub}], edges: [{a, b, w}], pulses: [{k, a, b}], follow}; `avoid` names the DomNode whose box nothing is drawn under; a click on a peer is written back as `picked` {id, time}.
+//   measure: true makes the host report the element's box as `size` {w, h} (whole pixels) when it is first seen and each time it changes (a ResizeObserver); false stops it
 //   value, focused: a pack's write sets the element's value / focus (no echo; the user's caret is not clobbered)
 // Any tag is an element (svg and math start their namespace, their children inherit it). `call` / `get` / `set` / `listen` on a DomNode or on a `Js:` entity reach the element's methods and any JavaScript object (below).
 // Events are written back: pointerdown/pointermove (button held)/pointerup -> `pointer` {type, x, y, w, h, buttons, time} (x, y in the element's box); wheel (on an `svg` element only: the browser scrolls everything else natively) -> `wheel` {dy, x, y, w, h, time}; click -> `clicked` (time); input -> `value`; submit -> `submitted` (time); keydown ->
@@ -24,6 +26,7 @@
 // fire on it (a birth's own getters compute silently, as everywhere).
 import init, { Field } from './fieldvm_core.js';
 import { WASM_VERSION } from './fieldvm_version.js';
+import { Scene } from './scene.js';
 
 export const DOM_PACK = "PACK dom 1\n-- the page's DOM as entities: DomNode:<key>\nDomNode.tag getter: this.tag or 'div'\n";
 
@@ -36,7 +39,7 @@ const HTML_NS = 'http://www.w3.org/1999/xhtml', SVG_NS = 'http://www.w3.org/2000
 const VALUE_TAGS = new Set(['input', 'textarea', 'select']);          // `value` is a property there
 // the properties the HOST owns on a DomNode (a pack's write of one is no element property): what the host reads, and what it writes back
 const HOST_PROPS = new Set(['tag', 'parent', 'before', 'text', 'reload', 'copy', 'focused', 'scroll', 'call', 'get', 'set', 'listen', 'event', 'call_result', 'get_result', 'set_result', 'listen_result',
-  'clicked', 'submitted', 'key', 'pointer', 'wheel', 'error', 'retire']);
+  'clicked', 'submitted', 'key', 'pointer', 'wheel', 'error', 'retire', 'measure', 'size', 'scene', 'avoid', 'picked', 'flagged']);
 const JS = 'Js:';
 const JS_VERBS = new Set(['call', 'get', 'set', 'listen']);
 
@@ -574,8 +577,35 @@ class Host {
     else if (fallback()) done(true); else done(false, 'the browser has no clipboard');
   }
 
+  /** `measure`: the element's box is written back as `size` {w, h}, now and at every change; a pack that lays something out around an element reads it (the page's graph keeps clear of the conversation box). */
+  measure(el, eid, on) {
+    this.observers = this.observers || new Map();
+    const had = this.observers.get(eid);
+    if (!on) { if (had) { had.disconnect(); this.observers.delete(eid); } return; }
+    if (had || typeof ResizeObserver === 'undefined') return;
+    let last = '';
+    const ro = new ResizeObserver(() => {
+      const b = el.getBoundingClientRect(), s = { w: Math.round(b.width), h: Math.round(b.height) }, k = s.w + 'x' + s.h;
+      if (k !== last) { last = k; this.write(eid, 'size', s); }
+    });
+    ro.observe(el); this.observers.set(eid, ro);
+  }
+
+  /** `scene` (on a canvas): the page's 3D view (scene.js) draws {peers, edges, pulses, follow}; `avoid` is the DomNode whose box nothing is drawn under (the conversation); a click on a peer is written back as `picked` {id, time}. */
+  scene(el, eid, v) {
+    this.scenes = this.scenes || new Map();
+    let s = this.scenes.get(eid);
+    if (!s) {
+      s = new Scene(el, { avoid: () => { const a = (this.get(eid) || {}).avoid, n = typeof a === 'string' && this.node(a); return n ? n.getBoundingClientRect() : null; }, onpick: (id) => this.write(eid, 'picked', { id, time: this.now() }), onflag: (id) => this.write(eid, 'flagged', { id, time: this.now() }) });
+      this.scenes.set(eid, s);
+    }
+    if (v && typeof v === 'object') s.set(v);
+  }
+
   set(el, eid, prop, v) {
-    if (prop === 'text') el.textContent = v == null ? '' : String(v);
+    if (prop === 'scene') this.scene(el, eid, v);
+    else if (prop === 'measure') this.measure(el, eid, v === true);
+    else if (prop === 'text') el.textContent = v == null ? '' : String(v);
     else if (prop === 'parent') this.attach(el, v, (this.get(eid) || {}).before);
     else if (prop === 'before') { if (!(this.made && this.made.has(eid))) this.attach(el, (this.get(eid) || {}).parent, v, true); }   // a node made this round is already in place
     else if (prop === 'reload') { if (v === true) globalThis.location.reload(); }   // a pack's `reload = True`: the page is loaded again (the sign-in and sign-out screens: the seat has set or cleared the cookie)

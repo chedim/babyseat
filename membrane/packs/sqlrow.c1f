@@ -1,0 +1,64 @@
+PACK sqlrow 1
+IMPORT sql 1
+VIRTUAL SqlRow
+-- A ROW OF A SQLITE FILE AS AN ENTITY (#1143, operator 2026-12-15): a pointer, never a copy in the seat's store (the class is VIRTUAL: RAM only, not journalled, born again by the query).
+--   SqlQuery:<q> {source, sql, rows_table, rows_key}   a query that names the TABLE its rows come from and the KEY column (one that identifies a row) births
+--   SqlRow:row:<q>:<key value> {kind, query, table, key, cells}   one entity per row its run returns; `cells` is the row as a dict, as the receipt has it.
+--   SqlRow.set = {col, value}   ONE bound UPDATE of that row on the query's source (which must be `rw`); the cells follow the file (the query runs again).
+--   SqlRow.drop = true          ONE bound DELETE of that row; the entity goes.
+-- `col` is spliced into the statement, so it must be a column the row HAS and hold no quote; the value and the key are BOUND, never text. A refusal is said on the row:
+-- `set_error` (the words) and `set_error_n` (a count, so the same refusal twice is two writes). The statements run through two helper queries of the same source,
+-- `SqlQuery:<q>_set` and `SqlQuery:<q>_del` (their `row` says which row asked); a row whose query is gone or whose source is read-only is refused, not guessed.
+-- A virtual entity lives while a live entity HOLDS it (docs/cliffvm.md, "Garbage collection of virtual entities"): the query holds its rows in `rows_held`, so the next run of
+-- the query (the rows it returns now) lets go of a row the file no longer has, and that row is collected.
+
+SqlRow.kind getter: 'sql_row'
+SqlRow.source_name getter: ${'SqlQuery:' + this.query}['source']
+SqlRow.mode getter: ${'SqlSource:' + this.source_name}['mode_eff']
+SqlRow.key_value getter: ${this.cells}[this.key]
+
+-- the rows are born when a run lands
+SqlQuery.run_result on-setter sqlrow-born:
+  WHEN this.rows_table != None and this.rows_key != None and ${this.run_result}['status'] == 'ok':
+    qn = after(this.eid, 'SqlQuery:')
+    rws = ${this.run_result}['rows'] or []
+    ks = [str(${r}[this.rows_key]) for r in rws]
+    FOR r IN rws:
+      SqlRow:row[qn][str(${r}[this.rows_key])] = SqlRow(query: qn, table: this.rows_table, key: this.rows_key, cells: r)
+      SqlRow:row[qn][str(${r}[this.rows_key])].cells = r
+    this.rows_held = [SqlRow:row[qn][k] for k in ks]
+
+-- a write of a cell
+SqlRow.set on-setter sqlrow-set:
+  WHEN this.set != None and this.mode != 'rw':
+    this.set_error = 'the source ' + str(this.source_name) + ' is ' + str(this.mode) + ': a row is written only on an rw source'
+    this.set_error_n = (this.set_error_n or 0) + 1
+  ELSE WHEN this.set != None and (not (${this.set}['col'] in this.cells) or '"' in str(${this.set}['col'])):
+    this.set_error = 'the row has no column ' + str(${this.set}['col'])
+    this.set_error_n = (this.set_error_n or 0) + 1
+  ELSE WHEN this.set != None:
+    ('SqlQuery:' + this.query + '_set').source = this.source_name
+    ('SqlQuery:' + this.query + '_set').sql = 'UPDATE "' + this.table + '" SET "' + ${this.set}['col'] + '" = ? WHERE "' + this.key + '" = ?'
+    ('SqlQuery:' + this.query + '_set').row = this.eid
+    ('SqlQuery:' + this.query + '_set').run = {'id': 'set-' + str(clock), 'args': [${this.set}['value'], this.key_value]}
+
+-- a delete of the row
+SqlRow.drop on-setter sqlrow-drop:
+  WHEN this.drop == True and this.mode != 'rw':
+    this.set_error = 'the source ' + str(this.source_name) + ' is ' + str(this.mode) + ': a row is deleted only on an rw source'
+    this.set_error_n = (this.set_error_n or 0) + 1
+  ELSE WHEN this.drop == True:
+    ('SqlQuery:' + this.query + '_del').source = this.source_name
+    ('SqlQuery:' + this.query + '_del').sql = 'DELETE FROM "' + this.table + '" WHERE "' + this.key + '" = ?'
+    ('SqlQuery:' + this.query + '_del').row = this.eid
+    ('SqlQuery:' + this.query + '_del').run = {'id': 'del-' + str(clock), 'args': [this.key_value]}
+
+-- what the helper queries' runs say: a failed one is said on the row; a good set runs the row's own query again (the cells follow the file); a good delete retires the row
+SqlQuery.run_result on-setter sqlrow-written:
+  WHEN this.row != None and ${this.run_result}['status'] != 'ok':
+    (this.row).set_error = str(${this.run_result}['head'])
+    (this.row).set_error_n = (${this.row}['set_error_n'] or 0) + 1
+  ELSE WHEN this.row != None and endswith(this.eid, '_del'):
+    (this.row).retire = True
+  ELSE WHEN this.row != None:
+    ('SqlQuery:' + ${this.row}['query']).run = {'id': 'again-' + str(clock), 'args': ${${'SqlQuery:' + ${this.row}['query']}['run']}['args'] or []}

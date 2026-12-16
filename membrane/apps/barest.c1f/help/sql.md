@@ -55,17 +55,8 @@ then `SqlQuery:syn.run = {id: '1', args: ['big']}`, then read `SqlQuery:syn.rows
 
 Set `mode` to `rw` and the same entities write. The receipt's `changes` says how many rows moved.
 
-```c1f-run
--- sqlite notes.sqlite = CREATE TABLE note (id INTEGER PRIMARY KEY, body TEXT);
--- write SqlSource:scratch.path = "notes.sqlite"
--- write SqlSource:scratch.mode = "rw"
--- write SqlQuery:add.source = "scratch"
--- write SqlQuery:add.sql = "INSERT INTO note (body) VALUES (?)"
--- write SqlQuery:add.run = {"id": "w1", "args": ["first"]}
--- receipt SqlQuery:add.run_result.status = "ok"
--- receipt SqlQuery:add.run_result.changes = 1
--- reads SqlQuery:add.changes = 1
-```
+For example, on an `rw` source `notes` (a file with `CREATE TABLE note (id INTEGER PRIMARY KEY, body TEXT)`): write `SqlQuery:all.source = 'notes'`, `SqlQuery:all.sql = 'SELECT id, body FROM note ORDER BY id'`,
+`SqlQuery:all.rows_table = 'note'`, `SqlQuery:all.rows_key = 'id'`, then `SqlQuery:all.run = {id: '1', args: []}`; once the receipt is `ok`, the row with `id` 2 is `SqlRow:row:all:2` and its `cells` read `{id: 2, body: '...'}`.
 
 On a `ro` source the same INSERT comes back as `status: error` with SQLite's own words (a read-only database) in `head`, and the file is untouched.
 
@@ -77,3 +68,33 @@ On a `ro` source the same INSERT comes back as `status: error` with SQLite's own
 
 A launch can declare sources up front with the fact `sql_sources`, a list: `--fact sql_sources='[{"name": "lex", "path": "/path/words.sqlite", "mode": "ro"}]'` makes `SqlSource:lex` as if you had written it
 (`mode` is optional). The fact SEEDS a source that is not there: a source that already has a path (you wrote it, or an earlier run kept it) is left as it is. Writing the entities by hand needs no fact.
+
+## Rows as entities
+
+A query that names the table its rows come from (`rows_table`) and the column that identifies a row (`rows_key`) makes an entity of each row it returns: `SqlRow:row:<query>:<key value>`, with `cells`
+(the row as a dict), `query`, `table` and `key`. A row is a POINTER to the file, never a copy in your own store: the class is virtual, so a restart forgets the rows and the query's next run makes them again,
+and a row the query no longer returns is let go on its next run.
+
+```c1f-run
+-- sqlite notes.sqlite = CREATE TABLE note (id INTEGER PRIMARY KEY, body TEXT); INSERT INTO note VALUES (1,'first'),(2,'second');
+-- write SqlSource:notes.path = "notes.sqlite"
+-- write SqlSource:notes.mode = "rw"
+-- write SqlQuery:all.source = "notes"
+-- write SqlQuery:all.sql = "SELECT id, body FROM note ORDER BY id"
+-- write SqlQuery:all.rows_table = "note"
+-- write SqlQuery:all.rows_key = "id"
+-- write SqlQuery:all.run = {"id": "1", "args": []}
+-- receipt SqlQuery:all.run_result.status = "ok"
+-- reads SqlRow:row:all:2.cells = {"id": 2, "body": "second"}
+```
+
+`SqlRow:row:all:2.set = {col: 'body', value: 'changed'}` is ONE bound UPDATE of that row on the query's source (it must be `rw`); the cells follow the file when the query runs again by itself.
+`SqlRow:row:all:2.drop = true` is ONE DELETE and the entity goes. The column is spliced into the statement, so it must be one the row has and hold no quote; the value and the key are bound.
+A refusal is on the row: `set_error` says why and `set_error_n` counts the refusals. Adding a row is an INSERT query of your own, then run the listing again.
+
+## Your own journal
+
+Your own store is never a `SqlSource` (it is open and changing), but you can read its journal, the record of every write, as rows. Write `Journal:<name>` with `like_eid` and/or `like_writer` (SQL LIKE
+patterns, `Chat:%` or `link:%`; empty means any) and `n` (how many: 50 by default, no ceiling), then read `Journal:<name>.rows`: the newest first, each `{k, op, writer, eid, prop, ts}`. The patterns are bound,
+never text of the statement. It is a read: the journal is the record, not a place to write.
+

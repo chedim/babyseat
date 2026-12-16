@@ -2,7 +2,6 @@ PACK firstrun_view 1
 IMPORT dom 1
 IMPORT fetch 1
 IMPORT shell_view 1
-IMPORT settings_view 1
 -- THE FIRST-RUN WINDOW, A VIEW PACK (#1143, operator 2026-11-16: the seat's default backend is the local Ollama and no model is chosen until the person picks one). It runs in the PAGE's field engine (it imports `dom`).
 -- It is a window over the page with TWO fields: a DROPDOWN (a real select) of the models the seat lists (the local Ollama's chat models: no embedding model), and the seat's NAME (the setting the doctrine opens with,
 -- `Setting:chat.name`). One submit writes both through the one write door the Settings rows use (ONE `POST /mcp`, `entity_write` of `Setting:<id>.set`), then the window closes.
@@ -24,7 +23,19 @@ FirstRun.want on-setter firstrun-load:
     this.seq = n
     ('Fetch:firstrun').request = {'timeout_s': 10, 'id': 'frfeed-' + str(n), 'url': '/ui/settings'}
 
--- the read lands (`Fetch.gv` is the receipt reader of settings_view.c1f): the two rows, as the seat tells them
+-- the receipt of a read, once: ok = the seat said 2xx and no error; `rows` what it answered, `why` what to say when not
+Fetch.gv getter:
+  rq = this.request_result
+  bd = json(str(${rq}['body'] or ''))
+  jb = {} if bd is Error else bd
+  jd = jb if jb is Dict else {}
+  hs = ${rq}['http_status']
+  er = ${jd}['error']
+  msg = ${er}['message'] if er is Dict else er
+  good = ${rq}['status'] == 'ok' and hs != None and hs >= 200 and hs < 300 and not er and not ${${jd}['result']}['isError']
+  {'rid': ${rq}['id'], 'ok': good, 'rows': ${jd}['settings'], 'why': (str(msg) if msg else ('the seat answered ' + str(hs))) if ${rq}['status'] == 'ok' else str(${rq}['head'] or 'the request failed')} if rq != None else None
+
+-- the read lands: the two rows, as the seat tells them
 Fetch.gv on-setter firstrun-feed:
   WHEN this.eid == 'Fetch:firstrun' and ${this.gv}['rid'] == ${${'Fetch:firstrun'}['request']}['id'] and ${this.gv}['ok'] and ${this.gv}['rows'] is List:
     mr = [r for r in ${this.gv}['rows'] if ${r}['id'] == 'model.chat']

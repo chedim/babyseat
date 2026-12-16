@@ -1,0 +1,9 @@
+PACK journal 1
+-- THE SEAT'S OWN JOURNAL AS ROWS (#1143, operator 2026-12-15: "memo cant reach the db"). The seat's own store is never a `SqlSource` (it is open and changing), but a getter's `sql()` reads it, and this is that getter:
+--   Journal:<name> {like_eid, like_writer, n}   `rows` = the newest rows of the journal, newest first: {k, op, writer, eid, prop, ts}. `like_eid` and `like_writer` are SQL LIKE patterns (`Chat:%`, `link:%`),
+--   BOUND, never text of the statement; empty means any. `n` is how many (default 50, no ceiling).
+-- A write of the journal is not here (the journal is the record, not a place to write); the rows are a read.
+
+Journal.kind getter: 'journal'
+Journal.limit getter: 50 if this.n == None else this.n
+Journal.rows getter: sql("SELECT k, json_extract(body, '$.op') AS op, json_extract(body, '$.writer') AS writer, json_extract(body, '$.eid') AS eid, json_extract(body, '$.prop') AS prop, json_extract(body, '$.ts') AS ts FROM c_journal WHERE (?1 = '' OR json_extract(body, '$.eid') LIKE ?1) AND (?2 = '' OR json_extract(body, '$.writer') LIKE ?2) ORDER BY k DESC LIMIT ?3", this.like_eid or '', this.like_writer or '', this.limit)

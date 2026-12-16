@@ -1,0 +1,32 @@
+PACK memory 1
+IMPORT boot 1
+IMPORT sql 1
+IMPORT sqlrow 1
+-- MEMO'S DURABLE NOTES (#1143, operator 2026-12-15). The seat runs in DERIVATION mode (docs/field-as-derivation.md): only packs persist, so an entity written by hand (a query, a row) is gone at the next start.
+-- The notes live in the SQLite file of `SqlSource:memory` (the launcher declares it: the fact `sql_sources`); the QUERIES that reach them are seeded here every time that source gets its path:
+--   SqlQuery:mem_init  the table `note (id, topic, text, at)`, made if missing, at every start
+--   SqlQuery:mem_add   INSERT a note: run = {id: <new>, args: [topic, text, time]}
+--   SqlQuery:mem_notes the newest 50 notes, born as `SqlRow:row:mem_notes:<id>` (their `cells`), listed again at start and after every add
+-- Without a `memory` source nothing here happens.
+
+SqlSource.path on-setter memory-seed:
+  WHEN this.eid == 'SqlSource:memory' and this.path != None:
+    ('SqlQuery:mem_init').source = 'memory'
+    ('SqlQuery:mem_init').sql = 'CREATE TABLE IF NOT EXISTS note (id INTEGER PRIMARY KEY, topic TEXT, text TEXT, at REAL)'
+    ('SqlQuery:mem_add').source = 'memory'
+    ('SqlQuery:mem_add').sql = 'INSERT INTO note (topic, text, at) VALUES (?, ?, ?)'
+    ('SqlQuery:mem_notes').source = 'memory'
+    ('SqlQuery:mem_notes').sql = 'SELECT id, topic, text, at FROM note ORDER BY id DESC LIMIT 50'
+    ('SqlQuery:mem_notes').rows_table = 'note'
+    ('SqlQuery:mem_notes').rows_key = 'id'
+    ('SqlQuery:mem_init').run = {'id': 'init-' + str(clock), 'args': []}
+
+-- a start where the source already has its path (a seat that keeps its entities): the same first run, which lists the notes
+Boot.started on-setter memory-start:
+  WHEN ${'SqlSource:memory'}['path'] != None:
+    ('SqlQuery:mem_init').run = {'id': 'start-' + str(clock), 'args': []}
+
+-- the table is there: list the notes; a note was added: list them again
+SqlQuery.run_result on-setter memory-list:
+  WHEN (this.eid == 'SqlQuery:mem_init' or this.eid == 'SqlQuery:mem_add') and ${this.run_result}['status'] == 'ok':
+    ('SqlQuery:mem_notes').run = {'id': 'list-' + str(clock), 'args': []}

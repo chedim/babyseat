@@ -61,7 +61,7 @@ FieldVm.snapshot getter:
     {'packs': ({} if pk is Error else (pk or {})), 'entities': [{'eid': 'Boot:seat', 'cls': 'Boot', 'props': {'chat_page_size': ${bt}['chat_page_size'], 'chat_poll_size': ${bt}['chat_poll_size'], 'chat_list_poll_ms': ${bt}['chat_list_poll_ms'], 'chat_active_poll_ms': ${bt}['chat_active_poll_ms'], 'chat_stick_px': ${bt}['chat_stick_px'], 'chat_tool_chars': ${bt}['chat_tool_chars'], 'field_window': ${'Setting:map.window'}['current'] or ${bt}['field_window'], 'field_poll_ms': ${'Setting:map.poll_ms'}['current'] or ${bt}['field_poll_ms'], 'chat_poll_timeout_s': ${bt}['chat_poll_timeout_s'], 'shell_status_ms': ${bt}['shell_status_ms'], 'shell_panel_chars': ${bt}['shell_panel_chars']}}]}
   ELSE: None
 
-Request.o_fieldvm getter: this.route in ['/ui/fieldvm', '/ui/fieldvm/active', '/ui/fieldvm/edges', '/ui/fieldvm/entity']
+Request.o_fieldvm getter: this.route in ['/ui/fieldvm', '/ui/fieldvm/active', '/ui/fieldvm/edges', '/ui/fieldvm/entity', '/ui/fieldvm/writes', '/ui/fieldvm/machine']
 Request.m_fieldvm getter: ['GET']
 Request.fv_seat getter: ([s for s in instances('FieldVm') if s.eid == 'FieldVm:seat'] or [None])[0]
 -- THE PAGE'S NAME (#1143, the graph link slice 1, docs/graph-link.md): each load of the page gets `page` = `p` + 8 hex digits (32 random bits, so two loads of one seat share a name about once in 4 billion pairs;
@@ -86,10 +86,12 @@ Request.fa_prefixes getter: [strip(x) for x in ${'Setting:map.hidden_prefix'}['c
 Request.fa_ok getter: this.fa_m != None and this.fa_m >= 1
 Request.fa_rows getter: sql("WITH w AS (SELECT k, cls, updated FROM c_field WHERE cls NOT IN (SELECT value FROM json_each(?)) AND NOT EXISTS (SELECT 1 FROM json_each(?) WHERE substr(k, 1 + (CASE WHEN instr(k, '::') > 1 AND instr(substr(k, 1, instr(k, '::') - 1), ':') = 0 THEN instr(k, '::') + 1 ELSE 0 END), length(value)) = value) ORDER BY updated DESC, k LIMIT ?) SELECT w.k AS id, w.cls AS cls, w.updated AS updated, (SELECT p.k FROM w p WHERE p.k != w.k AND substr(w.k, 1, length(p.k) + 1) = p.k || ':' ORDER BY length(p.k) DESC LIMIT 1) AS parent FROM w ORDER BY w.updated DESC, w.k", this.fa_hidden, this.fa_prefixes, this.fa_m) if this.fa_ok else None
 Request.fa_total getter: sql("SELECT count(*) AS n FROM c_field WHERE cls NOT IN (SELECT value FROM json_each(?)) AND NOT EXISTS (SELECT 1 FROM json_each(?) WHERE substr(k, 1 + (CASE WHEN instr(k, '::') > 1 AND instr(substr(k, 1, instr(k, '::') - 1), ':') = 0 THEN instr(k, '::') + 1 ELSE 0 END), length(value)) = value)", this.fa_hidden, this.fa_prefixes) if this.fa_ok else None
+-- `getters`: for each listed entity whose getters read something, `{id, to}`: the entities (distinct ids) they read, the engine's `reads(id)`; an entity the seat has not loaded has none, so it is not listed.
+Request.fa_getters getter: [{'id': r['id'], 'to': distinct(fold([], [concat(acc, [c['eid'] for c in reads(r['id'])[g]]) for g in keys(reads(r['id']))]))} for r in this.fa_rows if len(keys(reads(r['id']))) > 0] if this.fa_rows != None else None
 Request.fa_answer getter:
   WHEN not this.fa_ok: {'status': 400, 'body': {'error': {'message': 'm (the number of entities, at least 1) is required', 'type': 'membrane_error'}}}
   ELSE WHEN this.fa_rows == None or this.fa_total == None: None
-  ELSE: {'status': 200, 'body': {'nodes': this.fa_rows, 'n_total': ${this.fa_total[0]}['n'], 'hidden': this.fa_hidden, 'hidden_prefixes': this.fa_prefixes, 'm': this.fa_m}}
+  ELSE: {'status': 200, 'body': {'nodes': this.fa_rows, 'n_total': ${this.fa_total[0]}['n'], 'hidden': this.fa_hidden, 'hidden_prefixes': this.fa_prefixes, 'm': this.fa_m, 'getters': this.fa_getters}}
 
 -- THE EDGE LIST OF ONE ENTITY (operator 2026-11-14: the card's "near" is replaced by the edges): `GET /ui/fieldvm/edges?eid=<eid>&n=<cap>` answers `{eid, owner, children, refs}`: the owner (the nearest colon-prefix
 -- ancestor that exists: the key column), the direct children (the key column's range; at most `n`, the view's window), and the entities this one points at by a `$ref` value (the ONE row's body; a ref to an entity
@@ -100,10 +102,12 @@ Request.fe_ok getter: this.fe_eid != '' and this.fe_n != None and this.fe_n >= 1
 Request.fe_owner getter: sql("SELECT k AS id, cls FROM c_field WHERE k IN (WITH RECURSIVE c(i) AS (SELECT instr(?1, ':') UNION ALL SELECT i + instr(substr(?1, i + 1), ':') FROM c WHERE instr(substr(?1, i + 1), ':') > 0) SELECT substr(?1, 1, i - 1) FROM c WHERE i > 1) ORDER BY length(k) DESC LIMIT 1", this.fe_eid) if this.fe_ok else None
 Request.fe_kids getter: sql("SELECT k AS id, cls FROM c_field WHERE k >= ?1 || ':' AND k < ?1 || ';' AND instr(substr(k, length(?1) + 2), ':') = 0 ORDER BY k LIMIT ?2", this.fe_eid, this.fe_n) if this.fe_ok else None
 Request.fe_refs getter: sql("SELECT f.k AS id, f.cls AS cls FROM c_field f WHERE f.k IN (SELECT DISTINCT t.value FROM c_field c, json_tree(c.body, '$.props') t WHERE c.k = ?1 AND t.key = '$ref')", this.fe_eid) if this.fe_ok else None
+-- `reads`: per getter of the entity, the cells it read in its last evaluation, `{getter: [{eid, prop}]}` (the engine's `reads(eid)`; an entity the seat has not loaded has none). The view draws them as edges.
+Request.fe_reads getter: reads(this.fe_eid) if this.fe_ok else None
 Request.fe_answer getter:
   WHEN not this.fe_ok: {'status': 400, 'body': {'error': {'message': 'eid and n (at least 1) are required', 'type': 'membrane_error'}}}
   ELSE WHEN this.fe_owner == None or this.fe_kids == None or this.fe_refs == None: None
-  ELSE: {'status': 200, 'body': {'eid': this.fe_eid, 'owner': (this.fe_owner[0] if len(this.fe_owner) > 0 else None), 'children': this.fe_kids, 'refs': this.fe_refs}}
+  ELSE: {'status': 200, 'body': {'eid': this.fe_eid, 'owner': (this.fe_owner[0] if len(this.fe_owner) > 0 else None), 'children': this.fe_kids, 'refs': this.fe_refs, 'reads': this.fe_reads}}
 
 -- ONE ENTITY'S PROPERTIES (the shell's detail panel, ui shell_view.c1f / field_view.c1f): `GET /ui/fieldvm/entity?eid=<eid>` answers `{eid, cls, props: [{k, v}]}` from the ONE row (its class column and its body's
 -- props: a text is the text, a number or a bool its value, an object or a list its JSON text), 404 when there is no such row, 400 without `eid`. The entity stays unloaded.
@@ -116,8 +120,34 @@ Request.fn_answer getter:
   ELSE WHEN len(this.fn_row) == 0: {'status': 404, 'body': {'error': {'message': 'no such entity', 'type': 'membrane_error'}}}
   ELSE: {'status': 200, 'body': {'eid': this.fn_eid, 'cls': ${this.fn_row[0]}['cls'], 'props': this.fn_props}}
 
+-- THE RECENT WRITES (operator 2026-12-15: "edges that animate when activated"): `GET /ui/fieldvm/writes?after=<key>&n=<cap>` answers `{head, rows: [{k, writer, eid, prop, ts}]}`: the journal's `write` rows AFTER the key `after`, NEWEST first, at most `n`
+-- (a cap above the flow keeps the newest and drops the older: the feed is for the eye, not a record), and `head`, the key of the journal's last row (the cursor to ask from next). WITHOUT `after` it answers the head and no rows (where to start from).
+-- The journal's key is a zero-padded counter, so this is a range read of the primary key: never a scan. `writer` says who wrote (a peer is `link:<ns>`, a rule of the seat `host:virtual:<name>`); the page maps a peer's namespace to its node (`Vm:<ns>`).
+-- `n` is required (at least 1: no default here), as for the edges.
+Request.fw_after getter: strip(concat([r[1] for r in this.qpairs if r[0] == 'after'], [''])[0])
+Request.fw_n getter: num(concat([r[1] for r in this.qpairs if r[0] == 'n'], [''])[0])
+Request.fw_ok getter: this.fw_n != None and this.fw_n >= 1
+Request.fw_head getter: sql("SELECT k AS head FROM c_journal ORDER BY k DESC LIMIT 1") if this.route == '/ui/fieldvm/writes' and this.fw_ok else None
+Request.fw_rows getter: (sql("SELECT k, json_extract(body, '$.writer') AS writer, json_extract(body, '$.eid') AS eid, json_extract(body, '$.prop') AS prop, json_extract(body, '$.ts') AS ts FROM c_journal WHERE k > ?1 AND json_extract(body, '$.op') = 'write' ORDER BY k DESC LIMIT ?2", this.fw_after, this.fw_n) if this.fw_after != '' else []) if this.route == '/ui/fieldvm/writes' and this.fw_ok else None
+Request.fw_answer getter:
+  WHEN not this.fw_ok: {'status': 400, 'body': {'error': {'message': 'n (the cap, at least 1) is required', 'type': 'membrane_error'}}}
+  ELSE WHEN this.fw_head == None or this.fw_rows == None: None
+  ELSE: {'status': 200, 'body': {'head': (${this.fw_head[0]}['head'] if len(this.fw_head) > 0 else ''), 'rows': this.fw_rows}}
+
+-- THE MACHINERY (operator 2026-12-15: "I want the whole structure of the graph and peers and everything that is happening on the vm"): `GET /ui/fieldvm/machine` answers `{nodes, total}`, the structure of the WHOLE graph in a few
+-- dozen rows: a node per NAMESPACE (the text of an id before `::`; the seat's own bare ids are `seat`): `{id: 'Ns:<ns>', cls: 'Peer', n, parent: null}`, and under it a node per CLASS in it: `{id: 'Ns:<ns>/<cls>', cls, n, parent: 'Ns:<ns>'}`,
+-- `n` the number of entities, `updated` the newest write. A peer reached THROUGH another peer carries `via` (the other's namespace) on its `Vm:<ns>`; its node's `parent` is that peer's node (null for one the seat reaches itself). A CONNECTED PEER (a `Vm:<ns>` entity, or a `link:<ns>` that wrote in the journal's last 400 rows) is a namespace node even when it holds nothing (`n` 0): its writes need a node to come from. Nothing is hidden (the active window hides classes; this is the whole machine). It reads the columns `k`, `cls`, `updated` and never a body.
+Request.fm_rows getter: sql("SELECT ns, cls, count(*) AS n, max(updated) AS updated FROM (SELECT CASE WHEN instr(k, '::') > 1 AND instr(substr(k, 1, instr(k, '::') - 1), ':') = 0 THEN substr(k, 1, instr(k, '::') - 1) ELSE 'seat' END AS ns, cls, updated FROM c_field) GROUP BY ns, cls ORDER BY ns, cls") if this.route == '/ui/fieldvm/machine' else None
+Request.fm_nss getter: sql("SELECT ns, sum(n) AS n, max(updated) AS updated FROM (SELECT CASE WHEN instr(k, '::') > 1 AND instr(substr(k, 1, instr(k, '::') - 1), ':') = 0 THEN substr(k, 1, instr(k, '::') - 1) ELSE 'seat' END AS ns, 1 AS n, updated FROM c_field UNION ALL SELECT substr(k, 4) AS ns, 0 AS n, updated FROM c_field WHERE cls = 'Vm' AND length(k) > 3 AND instr(substr(k, 4), ':') = 0 UNION ALL SELECT substr(w, 6) AS ns, 0 AS n, 0 AS updated FROM (SELECT DISTINCT json_extract(body, '$.writer') AS w FROM (SELECT body FROM c_journal ORDER BY k DESC LIMIT 400)) WHERE w LIKE 'link:%') GROUP BY ns ORDER BY ns") if this.route == '/ui/fieldvm/machine' else None
+Request.fm_vias getter: sql("SELECT substr(k, 4) AS ns, json_extract(body, '$.props.via') AS via FROM c_field WHERE cls = 'Vm' AND length(k) > 3 AND instr(substr(k, 4), ':') = 0") if this.route == '/ui/fieldvm/machine' else None
+Request.fm_answer getter:
+  WHEN this.fm_rows == None or this.fm_nss == None or this.fm_vias == None: None
+  ELSE: {'status': 200, 'body': {'nodes': concat([{'id': 'Ns:' + str(${a}['ns']), 'cls': 'Peer', 'n': ${a}['n'], 'parent': (join(['Ns:' + str(${v}['via']) for v in this.fm_vias if ${v}['ns'] == ${a}['ns'] and ${v}['via'] != None and str(${v}['via']) != ''], '') or None), 'updated': ${a}['updated']} for a in this.fm_nss], [{'id': 'Ns:' + str(${r}['ns']) + '/' + str(${r}['cls']), 'cls': ${r}['cls'], 'n': ${r}['n'], 'parent': 'Ns:' + str(${r}['ns']), 'updated': ${r}['updated']} for r in this.fm_rows]), 'total': fold(0, [acc + ${a}['n'] for a in this.fm_nss])}}
+
 Request.r_fieldvm getter:
   WHEN this.route == '/ui/fieldvm/entity': this.fn_answer
   ELSE WHEN this.route == '/ui/fieldvm/edges': this.fe_answer
   ELSE WHEN this.route == '/ui/fieldvm/active': this.fa_answer
+  ELSE WHEN this.route == '/ui/fieldvm/writes': this.fw_answer
+  ELSE WHEN this.route == '/ui/fieldvm/machine': this.fm_answer
   ELSE: {'status': 200, 'body': this.fv_body} if this.fv_body != None else None

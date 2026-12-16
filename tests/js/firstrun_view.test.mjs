@@ -14,7 +14,7 @@ const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'ut
 const DOM = "PACK dom 1\nDomNode.tag getter: this.tag or 'div'\n";
 const FETCH = read('../../membrane/packs/fetch.c1f');
 const app = (n) => read('../../membrane/apps/barest.c1f/' + n + '.c1f');
-const PACKS = { markdown: app('markdown'), shell_view: app('shell_view'), chat_view: app('chat_view'), settings_view: app('settings_view'), firstrun_view: app('firstrun_view') };
+const PACKS = { shell_view: app('shell_view'), firstrun_view: app('firstrun_view') };
 
 const T0 = 1_000_000;
 function world(extra = {}) {

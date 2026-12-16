@@ -289,6 +289,42 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .gv-task.stuck, .gv-task.failed { color: var(--bad); }
 .gv-card { font-weight: 650; padding: 8px 12px; border-radius: 8px; background: var(--note); color: var(--note-ink); }
 .gv-receipt { margin: 0 0 2px 16px; font: 11px/1.4 var(--mono); color: var(--mute); white-space: pre-wrap; word-break: break-word; }
+/* the now view (now_view.c1f): the field graph IS the page (the person is its centre), the conversation floats over it, flags hang on the nodes, what the graph cannot place waits in a corner stack */
+
+.fhead button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+/* a write that just happened (field_view.c1f): the written node pulses; a peer's write is an arc from its node. The class flips between a and b so the animation plays again (the two keyframes are the same on purpose). */
+.fpulse { fill: none; stroke: var(--accent); stroke-width: 1.2; opacity: 0; pointer-events: none; }
+.fpulse.a { animation: fpulse-a 1.8s ease-out 1; }
+.fpulse.b { animation: fpulse-b 1.8s ease-out 1; }
+@keyframes fpulse-a { from { r: 3; opacity: 1; } to { r: 24; opacity: 0; } }
+@keyframes fpulse-b { from { r: 3; opacity: 1; } to { r: 24; opacity: 0; } }
+.fsvg .ftc { font: 3px var(--sans); fill: var(--mute); }
+.fsvg line.farc { stroke: var(--accent); stroke-width: 1.4; opacity: 0; stroke-linecap: round; pointer-events: none; }
+.fsvg line.farc.a { animation: farc-a 2.6s ease-out 1; }
+.fsvg line.farc.b { animation: farc-b 2.6s ease-out 1; }
+@keyframes farc-a { from { opacity: .9; } to { opacity: 0; } }
+@keyframes farc-b { from { opacity: .9; } to { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .fpulse.a, .fpulse.b, .fsvg line.farc.a, .fsvg line.farc.b { animation-duration: .01s; } }
+.fflag { stroke-width: .3; }
+.fflag.doing { fill: var(--panel); stroke: var(--edge); }
+.fflag.moving { fill: var(--accent); stroke: none; }
+.fflag.ask { fill: var(--note); stroke: var(--bad); }
+.fflagt { font: 500 3.4px var(--sans); fill: var(--ink); pointer-events: none; }
+.fflagt.moving { fill: var(--accent-ink); }
+.fflagt.ask { fill: var(--note-ink); font-weight: 650; }
+.nv-asks:empty, .nv-exchange:empty { display: none; }
+.nv-me { align-self: flex-end; max-width: 90%; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: var(--accent); color: var(--accent-ink); font: 15px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; }
+.nv-seat { align-self: flex-start; max-width: 94%; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: var(--seat); font: 15px/1.55 var(--sans); white-space: pre-wrap; word-break: break-word; }
+.nv-st { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px; border-radius: 999px; background: var(--seat); color: var(--mute); font: 600 11px var(--sans); letter-spacing: .02em; }
+.nv-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.nv-st.running { color: var(--accent); }
+.nv-st.running::before { background: var(--accent); animation: nvpulse 1.2s ease-in-out infinite; }
+.nv-st.queued::before { background: var(--edge); }
+.nv-st.error::before { background: var(--bad); }
+@keyframes nvpulse { 50% { opacity: .25; } }
+.nv-h { font-weight: 650; color: var(--bad); text-transform: uppercase; font-size: 11px; letter-spacing: .08em; }
+.nv-card { font: 600 13px/1.4 var(--sans); padding: 10px 14px; border-radius: 12px; background: var(--note); color: var(--note-ink); word-break: break-word; }
+/* the peers as cards around the person (now_view.c1f): a card says what the peer is doing and lists its steps and asks; a card that has a page opens it */
 .tools-run li.d1 { margin-left: 14px; border-left: 1px solid var(--mute); padding-left: 6px; }
 .tools-run li.d2 { margin-left: 28px; border-left: 1px solid var(--mute); padding-left: 6px; }
 .tools-run li.d3 { margin-left: 42px; border-left: 1px solid var(--mute); padding-left: 6px; }
@@ -299,3 +335,85 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .tools-run .tline.running { color: var(--ink); }
 .tools-run .tline.done { color: var(--mute); }
 .tools-run .tline.error { color: #d94141; }
+
+/* the peers as tiles of the scene round the box (now_view.c1f feeds them, field_view.c1f draws them): the graph's dots are drawn over them, inside the tile of the peer they belong to */
+@media (prefers-reduced-motion: reduce) { .fsvg .ftile.a, .fsvg .ftile.b { animation-duration: .01s; } }
+.fsvg .frd { stroke: var(--accent); stroke-width: .6; stroke-dasharray: 2 1.4; fill: none; pointer-events: none; }   /* a getter reads that entity */
+
+/* ---- THE NOW TAB, THE WORLD (now_view.c1f, scene.js, docs/ui-rebuild-plan.md): one full-page scene; the conversation in the middle of it, a strip on top, TIME in a corner. Dark, calm; red only for a real fault; a status is never colour alone ---- */
+.nowview { --err: #ff7a70; --warn: #f2b45a; --glow: #5eead4; --ink: #e8edf3; --mute: #8a97a8; --line: #232d3a; --line2: #2e3a4a; --panel: rgba(20, 26, 35, .82); --ok: #6ee7a0; --edge: #5b6878;
+  position: fixed; inset: 0; z-index: 30; background: #070a0f; color: var(--ink); font-family: var(--sans); overflow: hidden; }
+.nv-world { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; }
+.nv-world:active { cursor: grabbing; }
+.nv-bar { position: absolute; top: 0; left: 0; right: 0; z-index: 2; display: flex; align-items: center; gap: 14px; padding: 14px 22px; font: 500 12.5px var(--sans); color: var(--mute); pointer-events: none; }
+.nv-bar > * { pointer-events: auto; }
+.nv-bn { font: 700 13px var(--mono); letter-spacing: .2em; text-transform: uppercase; color: var(--ink); }
+.nv-bt { font: 650 13px var(--sans); color: var(--ink); padding: 5px 12px; border: 1px solid var(--line2); border-radius: 999px; background: var(--panel); backdrop-filter: blur(8px); order: 1; }
+.nv-bar .nv-dot { order: 1; margin-right: -8px; position: relative; z-index: 1; margin-left: 12px; }
+.nv-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 16%, transparent); }
+.nv-bar.busy .nv-dot { background: var(--glow); box-shadow: 0 0 0 4px color-mix(in srgb, var(--glow) 18%, transparent); animation: nv-breathe 2.4s ease-in-out infinite; }
+.nv-bar.wait .nv-dot { background: var(--warn); box-shadow: 0 0 0 4px color-mix(in srgb, var(--warn) 18%, transparent); }
+.nv-bar.bad .nv-dot { background: var(--err); box-shadow: 0 0 0 4px color-mix(in srgb, var(--err) 18%, transparent); }
+.nv-bar.bad .nv-bt { color: var(--err); } .nv-bar.wait .nv-bt { color: var(--warn); }
+.nv-be { order: 2; font: 500 12px var(--mono); } .nv-bw { order: 2; }
+.nv-go { order: 3; margin-left: auto; appearance: none; border: 1px solid var(--line2); background: var(--panel); color: var(--ink); font: 600 12.5px var(--sans); padding: 6px 13px; border-radius: 9px; cursor: pointer; backdrop-filter: blur(8px); }
+.nv-go ~ .nv-go { margin-left: 0; }
+.nv-go:hover, .nv-go:focus-visible { border-color: var(--glow); outline: none; }
+@keyframes nv-breathe { 50% { opacity: .45; } }
+/* the conversation: in the middle of the scene (the scene keeps clear of it); the answer is the thing read most */
+.nv-main { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; width: min(700px, 88vw); max-height: 68vh; display: flex; flex-direction: column; gap: 12px; padding: 20px 22px;
+  border: 1px solid var(--line2); border-radius: 20px; background: var(--panel); backdrop-filter: blur(14px); box-shadow: 0 24px 70px rgba(0, 0, 0, .55); overflow-y: auto; }
+.nv-asks, .nv-exchange { display: flex; flex-direction: column; gap: 10px; padding: 0; border: 0; background: none; box-shadow: none; }
+.nv-asks:empty, .nv-exchange:empty { display: none; }
+.nv-asks { color: var(--warn); }
+.nv-exchange { font-size: 16.5px; line-height: 1.65; min-height: 0; }
+/* the person's words quiet, Memo's answer large: no bubbles, no boxes; the panel's one border is the only one */
+.nv-me { align-self: stretch; max-width: none; padding: 0; border-radius: 0; background: none; color: var(--mute); font: 14px/1.5 var(--sans); }
+.nv-seat { align-self: stretch; max-width: none; padding: 0; border-radius: 0; background: none; color: var(--ink); font: 16.5px/1.65 var(--sans); }
+.nv-st { background: none; padding: 0; color: var(--mute); }
+.nv-st.running { color: var(--glow); } .nv-st.running::before { background: var(--glow); }
+.nv-composer { display: block; padding: 0; border: 0; box-shadow: none; background: none; }
+/* the box: the text, and the two round buttons docked inside it at the bottom right, one row, one size */
+.nv-box { position: relative; }
+.nv-box textarea { display: block; width: 100%; box-sizing: border-box; min-height: 56px; max-height: 160px; resize: none; background: rgba(0, 0, 0, .35); color: var(--ink); border: 1px solid var(--line2); border-radius: 14px; padding: 12px 92px 12px 14px; font: 14px/1.5 var(--sans); }
+.nv-box textarea:focus { outline: none; border-color: var(--glow); }
+.nv-box .nv-send, .nv-box .nv-mic { position: absolute; bottom: 9px; width: 34px; height: 34px; padding: 0; margin: 0; align-self: auto; min-width: 0; border-radius: 50%; display: grid; place-items: center; font-size: 0; cursor: pointer; background-repeat: no-repeat; background-position: center; background-size: 18px; }
+.nv-box .nv-send { right: 9px; border: 0; background-color: var(--glow); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2304201c' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 19V5M5 12l7-7 7 7'/%3E%3C/svg%3E"); }
+.nv-box .nv-mic { right: 51px; border: 1px solid var(--line2); background-color: rgba(255, 255, 255, .04); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23aab4c0' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v3'/%3E%3C/svg%3E"); }
+.nv-box .nv-mic[hidden] { display: none; }
+.nv-box .nv-mic:hover { border-color: var(--glow); }
+.nv-box .nv-mic.on { background-color: var(--glow); border-color: var(--glow); background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2304201c' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='3' width='6' height='11' rx='3'/%3E%3Cpath d='M5 11a7 7 0 0 0 14 0M12 18v3'/%3E%3C/svg%3E"); }
+.nv-box .nv-send:focus-visible, .nv-box .nv-mic:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.nv-box .nv-send:disabled { opacity: .5; cursor: default; }
+/* THE FLAG PANEL: in the place of the chat panel; the peer's words, its buttons, a close */
+.nv-main[hidden], .nv-issue[hidden] { display: none; }
+.nv-issue { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; width: min(620px, 88vw); max-height: 68vh; overflow-y: auto; box-sizing: border-box; padding: 20px 22px 18px; background: rgba(12, 18, 27, .72); backdrop-filter: blur(14px); border: 1px solid var(--line2); border-radius: 18px; color: var(--ink); }
+.nv-ih { margin: 0 34px 12px 0; font: 700 15px/1.3 var(--sans); }
+.nv-issue .nv-x { position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; padding: 0; border-radius: 50%; border: 1px solid var(--line2); background: rgba(255, 255, 255, .04); color: var(--mute); font: 600 14px var(--sans); cursor: pointer; }
+.nv-issue .nv-x:hover { color: var(--ink); border-color: var(--glow); }
+.nv-ib { display: flex; flex-direction: column; gap: 8px; }
+.nv-is { font: 700 10.5px var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--mute); margin-top: 6px; }
+.nv-il { font: 500 13.5px/1.45 var(--sans); color: var(--ink); padding-left: 12px; border-left: 2px solid #ff7a70; }
+.nv-it { font: 650 15px/1.4 var(--sans); margin-top: 8px; }
+.nv-ix { font: 14px/1.55 var(--sans); color: var(--mute); }
+.nv-ib .nv-ia { align-self: flex-start; padding: 9px 16px; border-radius: 10px; border: 1px solid var(--glow); background: transparent; color: var(--glow); font: 650 13px var(--sans); cursor: pointer; }
+.nv-ib .nv-ia:hover { background: var(--glow); color: #04201c; }
+.nv-ib .nv-ia:focus-visible, .nv-issue .nv-x:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.nv-in { margin-top: 12px; font: 600 13px/1.4 var(--sans); color: var(--ink); }
+/* TIME: a list in a corner, over the scene */
+.nv-rail { position: absolute; right: 22px; bottom: 20px; width: 300px; text-align: right; max-height: 44vh; z-index: 2; display: flex; flex-direction: column; overflow-y: auto; pointer-events: none; }
+.nv-rh { font: 700 10.5px var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--edge); padding: 2px 4px 6px; }
+.nv-ev { position: relative; padding: 5px 18px 5px 4px; font: 500 12.5px/1.35 var(--sans); color: var(--mute); overflow-wrap: anywhere; border-right: 1px solid var(--line2); margin-right: 6px; }
+.nv-ev::before { content: ""; position: absolute; right: -4px; top: 10px; width: 7px; height: 7px; border-radius: 50%; background: #070a0f; border: 1px solid var(--edge); }
+.nv-ev.done::before { background: var(--ok); border-color: var(--ok); }
+.nv-ev.line { color: var(--glow); font: 700 10.5px var(--mono); letter-spacing: .16em; text-transform: uppercase; border-right-color: var(--glow); }
+.nv-ev.line::before { background: var(--glow); border-color: var(--glow); box-shadow: 0 0 8px var(--glow); }
+.nv-ev.run { color: var(--ink); } .nv-ev.run::before { background: var(--glow); border-color: var(--glow); }
+.nv-ev.ask { color: var(--warn); font-weight: 600; } .nv-ev.ask::before { background: var(--warn); border-color: var(--warn); } .nv-ev.ask::after { content: "  needs you"; font-weight: 500; }
+.nv-ev.next { color: var(--ink); } .nv-ev.next::before { border-style: dashed; }
+.nv-ev.hd { color: var(--mute); font: 700 10.5px var(--mono); letter-spacing: .16em; text-transform: uppercase; border-right-color: transparent; padding-top: 14px; }
+.nv-ev.hd::before { display: none; }
+.nv-ev.feed { color: var(--mute); animation: nv-fresh 1.6s ease-out 1; } .nv-ev.feed::before { width: 5px; height: 5px; right: -3px; top: 12px; background: var(--edge); border: 0; }
+@keyframes nv-fresh { from { color: var(--glow); } }
+@media (prefers-reduced-motion: reduce) { .nv-bar.busy .nv-dot, .nv-ev.feed { animation: none; } }
+@media (max-width: 700px) { .nv-rail { display: none; } .nv-main { width: 94vw; max-height: 60vh; } }

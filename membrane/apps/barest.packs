@@ -13,6 +13,9 @@ cron
 fetch
 router
 sql
+sqlrow
+memory
+journal
 store
 door_tools
 semtext

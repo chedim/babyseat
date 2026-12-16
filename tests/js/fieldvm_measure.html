@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- a DomNode with `measure = true` reports its box as `size` {w, h} and keeps it up to date (run by fieldvm_measure.test.mjs in headless Chrome) -->
+<body>
+<div id="mount"></div>
+<pre id="result">pending</pre>
+<script type="module">
+import { start } from '/membrane/apps/barest.c1f/ui/fieldvm.js';
+const PACK = `PACK t 1
+IMPORT dom 1
+Thing.make on-setter mk:
+  ALWAYS:
+    ('DomNode:t:b').tag = 'div'
+    ('DomNode:t:b').style = 'width:120px;height:40px'
+    ('DomNode:t:b').measure = True
+Thing.grow on-setter gr:
+  WHEN this.grow != None:
+    ('DomNode:t:b').style = 'width:200px;height:90px'
+`;
+const res = {};
+try {
+  const host = await start(document.getElementById('mount'), { packs: { t: PACK } });
+  res.errors = host.errors; host.schedule = (fn) => setTimeout(fn, 0);
+  const wait = () => new Promise(r => setTimeout(r, 150));
+  host.feed('Thing:1', 'Thing', { make: true }, true);
+  await wait();
+  res.first = JSON.parse(host.f.get('DomNode:t:b')).size;
+  host.feed('Thing:1', 'Thing', { grow: 1 }, true);
+  await wait();
+  res.second = JSON.parse(host.f.get('DomNode:t:b')).size;
+  res.done = true;
+} catch (e) { res.error = String(e && e.stack || e); res.done = true; }
+document.getElementById('result').textContent = JSON.stringify(res);
+</script>
