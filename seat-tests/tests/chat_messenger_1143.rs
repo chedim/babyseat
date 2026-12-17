@@ -419,3 +419,32 @@ fn the_replica_keeps_the_answered_message_and_shows_the_next_one_after_it() {
     send(&run, "third");
     assert!(replica_becomes(&cells, "third", 60), "a message after an answered one shows: {}", replica_text(&cells));
 }
+
+/// the REAL petri peer (the binary Memo runs; `PETRI_BIN` names it, the test is skipped without it) against a throwaway seat that declares it as Memo does:
+/// a funclet written to `petri::Dish:main.funclet`, a person's message, and the recall the funclet made comes back as `membrane::PetriRecall:main.text`
+fn put(run: &Run, eid: &str, prop: &str, v: J) {
+    let body = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "entity_write", "arguments": {"spec": eid, "prop": prop, "value": v}}}).to_string();
+    let _ = authed(run, "POST", "/mcp", &body);
+}
+struct Kill(Child);
+impl Drop for Kill { fn drop(&mut self) { let _ = self.0.kill(); let _ = self.0.wait(); } }
+#[test]
+fn the_real_petri_peer_turns_a_persons_message_into_a_recall_through_a_funclet_written_to_its_dish() {
+    let Ok(bin) = std::env::var("PETRI_BIN") else { eprintln!("skipped: PETRI_BIN names the graphlink-petri binary"); return };
+    let name = peer_name();
+    let _names = Names(name.clone());
+    let decl_p = json!([{"name": name, "ns": "petri", "ring_bytes": 65536, "slots": 2048, "key_cap": 128, "val_cap": 65536, "spins": 1_000_000, "depth": 32}]).to_string();
+    let mut facts = vec![format!("peers={decl_p}")];
+    facts.extend(brain_facts("react"));
+    let run = start_ex(&tmp("petri-real"), &facts, &[]);
+    let token = graphlink_auth::mint_with(&secret(&run.dir), "peer:petri", "P", &[("ns", json!("petri")), ("grants", json!(["membrane::PetriRecall:"]))], 600.0, now()).unwrap();
+    let tf = run.dir.join("petri.token"); std::fs::write(&tf, &token).unwrap();
+    let child = Command::new(&bin).args(["serve", "--peer", &name, "--ns", "petri", "--seed", "1", "--recall-lines", "20", "--slots", "2048", "--key-cap", "128", "--val-cap", "65536", "--epoch", "1", "--spins", "1000000", "--depth", "32", "--nap-ms", "200", "--die-with-parent", "--token-file", tf.to_str().unwrap()])
+        .stderr(std::fs::File::create(run.dir.join("petri.err")).unwrap()).spawn().unwrap();
+    let _kill = Kill(child);
+    assert!(wait_for(&run, "Vm:petri", "link", "up", 60).contains("up"), "the real petri peer's link comes up: {}", std::fs::read_to_string(run.dir.join("petri.err")).unwrap_or_default());
+    put(&run, "petri::Dish:main", "funclet", json!({"id": "probe-1", "patterns": [{"name": "m", "fields": ["text"]}], "lines": ["m.topic = 'greeting'", "m.heard = 1", "this"], "copies": 1}));
+    send(&run, "hello Brenna");
+    let got = wait_for(&run, "membrane::PetriRecall:main", "text", "topic: greeting", 60);
+    assert!(got.contains("topic: greeting") && got.contains("heard: 1"), "the recall the funclet made: {got:?}; peer log: {}", std::fs::read_to_string(run.dir.join("petri.err")).unwrap_or_default());
+}
