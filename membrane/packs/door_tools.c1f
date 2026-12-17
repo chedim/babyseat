@@ -236,6 +236,8 @@ Cliff.said on-setter cliff-peer-finish:
 -- A LANE node carries `reply_msg` (the lane message's eid): the value is written onto that message's `.reply` (+ `replied_at`), so goalgraph collects it by id -- no chat message, no
 -- ambiguity when several lanes share a goal chat. Otherwise the node's `reply_chat` (default `main`) names the chat to answer: the seat builds a ChatMessage there (its SemText body with
 -- mention, the time row, the chat's two-way list, `last` and the doorbell). There is no `Chat.send` setter. `<ms>` is `clock` in ms; `<cid>` is the node's id suffix.
+-- `turn_at` (written by the mind before its program, epoch seconds) is when the turn that wrote the reply BEGAN: the reply is stamped with it (`Chat.post` `at`), so a turn that was already running when the person wrote
+-- cannot answer that message (`Vm.unprocessed`, link.c1f); without it the reply is stamped with the clock.
 Cliff.chat getter: strip(str(this.reply_chat)) if (this.reply_chat != None and strip(str(this.reply_chat)) != '') else 'main'
 Cliff.speak getter: this.val if this.val is Text and strip(str(this.val)) != '' and this.quiet != True else None
 Cliff.speak on-setter cliff-peer-speak:
@@ -245,7 +247,7 @@ Cliff.speak on-setter cliff-peer-speak:
   ELSE WHEN this.speak != None:
     mid = str(clock) + '-r' + this.cid
     cn = this.chat
-    ('membrane::Chat:' + cn).post = {'id': mid, 'text': this.speak, 'by': 'reactor', 'via': 'reactor'}
+    ('membrane::Chat:' + cn).post = {'id': mid, 'text': this.speak, 'by': 'reactor', 'via': 'reactor', 'at': this.turn_at}
     ('Doorbell:chat').at = clock
 
 -- A LANE THAT CANNOT RUN ANSWERS: a finished lane whose program spoke no text (an eval error, a bare word, an empty value)

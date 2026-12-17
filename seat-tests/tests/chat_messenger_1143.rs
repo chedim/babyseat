@@ -276,3 +276,59 @@ fn the_history_starts_at_this_seat_and_post_makes_an_id_when_none_is_given() {
     assert!(read(&run, &eid, "text").contains("post-probe"), "the message carries the text: {eid}");
     assert!(read(&run, &eid, "sent_by").contains("seat"), "an absent by is the seat, never the person: {}", read(&run, &eid, "sent_by"));
 }
+
+// ---- a reply is stamped with when its turn BEGAN: a turn already running when the person wrote cannot answer that message ----
+
+/// the reactor answers as above but first tells the seat when its turn began (`turn_at`, epoch seconds), so the reply is stamped with that time.
+fn reactor_reply_from_turn(peer: &mut PeerEnd, cid: &str, text: &str, turn_at: f64) {
+    assert_eq!(ask(peer, &format!("membrane::Cliff:kitchen:{cid}"), "turn_at", json!(turn_at)), None, "the turn's start is accepted");
+    reactor_reply(peer, cid, text);
+}
+fn at_of(run: &Run, eid: &str) -> f64 { read(run, eid, "at").trim().trim_matches('"').parse().unwrap_or(f64::NAN) }
+
+#[test]
+fn a_reply_is_stamped_with_the_time_its_turn_began() {
+    let (run, _n, mut peer) = seat_with_grants("ms-turnat", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    let id = send(&run, "hello");
+    let said = at_of(&run, &eid(&id, ""));
+    reactor_reply_from_turn(&mut peer, "one", "words from an idle turn", said - 5.0);
+    let reply = wait_reply(&run, &id, 30);
+    assert!(read(&run, &reply, "text").contains("words from an idle turn"), "{}", read(&run, &reply, "text"));
+    assert!((at_of(&run, &reply) - (said - 5.0)).abs() < 1e-6, "the reply carries its turn's start ({}), not the time it was written ({})", said - 5.0, at_of(&run, &reply));
+}
+
+#[test]
+fn a_reply_from_a_turn_that_began_before_the_message_does_not_answer_it() {
+    let (run, _n, mut peer) = seat_with_grants("ms-notans", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    let id = send(&run, "are you there?");
+    let said = at_of(&run, &eid(&id, ""));
+    reactor_reply_from_turn(&mut peer, "one", "idle chatter from a turn that began earlier", said - 5.0);
+    let reply = wait_reply(&run, &id, 30);
+    assert!(read(&run, &reply, "text").contains("idle chatter"), "the reply was written (it is the chat's last message): {}", read(&run, &reply, "text"));
+    let u = read(&run, "Vm:kitchen", "unprocessed");
+    assert!(u.contains(&id), "the person's message is still unprocessed: {u}");
+}
+
+#[test]
+fn a_reply_from_a_turn_that_began_after_the_message_answers_it() {
+    let (run, _n, mut peer) = seat_with_grants("ms-ans", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    let id = send(&run, "are you there?");
+    let said = at_of(&run, &eid(&id, ""));
+    reactor_reply_from_turn(&mut peer, "one", "yes", said + 1.0);
+    wait_reply(&run, &id, 30);
+    let u = read(&run, "Vm:kitchen", "unprocessed");
+    assert!(u.starts_with("null"), "answered: {u}");
+}
+
+#[test]
+fn a_reply_with_no_turn_start_is_stamped_with_the_clock_and_answers_the_message() {
+    let (run, _n, mut peer) = seat_with_grants("ms-noturn", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    let id = send(&run, "hello");
+    reactor_reply(&mut peer, "one", "hello person");
+    wait_reply(&run, &id, 30);
+    assert!(read(&run, "Vm:kitchen", "unprocessed").starts_with("null"), "an answer written after the message is stamped after it: {}", read(&run, "Vm:kitchen", "unprocessed"));
+}

@@ -21,7 +21,7 @@
    },
    {
     "eid": "membrane::Chat:main:message:m1",
-    "class": "ChatMessage",
+    "class": "Chat",
     "props": {
      "text": "one",
      "at": 100,
@@ -30,7 +30,7 @@
    },
    {
     "eid": "membrane::Chat:main:message:m2",
-    "class": "ChatMessage",
+    "class": "Chat",
     "props": {
      "text": "two",
      "at": 200,
@@ -102,7 +102,7 @@
    },
    {
     "eid": "membrane::Chat:main:message:m1",
-    "class": "ChatMessage",
+    "class": "Chat",
     "props": {
      "text": "one",
      "at": 100,
@@ -111,7 +111,7 @@
    },
    {
     "eid": "membrane::Chat:main:message:m1-r1",
-    "class": "ChatMessage",
+    "class": "Chat",
     "props": {
      "text": "one, answered",
      "at": 100.001,
@@ -150,5 +150,30 @@
     "none": true
    }
   ]
- }
+ },
+  {
+    "name": "a reply stamped BEFORE the person's message (its turn began earlier) does not answer it, even though it is the chat's last message",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/chat.c1f",
+      "membrane/packs/link.c1f"
+    ],
+    "given": [
+      { "eid": "Boot:seat", "class": "Boot", "props": {} },
+      { "eid": "membrane::Chat:main", "class": "Chat", "props": {} },
+      { "eid": "membrane::Chat:main:message:m2", "class": "Chat", "props": { "text": "two", "at": 200, "sent_by": "" } },
+      { "eid": "membrane::Chat:main:message:h1", "class": "Chat", "props": { "text": "idle chatter", "at": 150, "sent_by": "reactor" } },
+      { "eid": "Vm:react", "class": "Vm", "props": { "kind": "peer" } }
+    ],
+    "writes": [
+      { "eid": "membrane::Chat:main", "prop": "last_person", "value": "membrane::Chat:main:message:m2" },
+      { "eid": "membrane::Chat:main", "prop": "last", "value": "membrane::Chat:main:message:h1" }
+    ],
+    "expect": [
+      { "eid": "Vm:react", "prop": "unprocessed.eid", "equals": "membrane::Chat:main:message:m2" },
+      { "eid": "Vm:react", "prop": "unprocessed.text", "equals": "two" }
+    ]
+  }
 ]

@@ -47,6 +47,7 @@ Chat.page_view getter: this.flat
 -- caller repeating the birth. Write `('membrane::Chat:' + cn).post = {id, text, by?, link?, queued?}`:
 --   id      the caller's id (its scheme is stable, e.g. the lane id the reply is collected by); made from the clock when absent;
 --   via     who sent it (voice, chat, api, reactor, ...); optional
+--   at      the time stamped on the message; `clock` when absent (the reactor passes the time its turn BEGAN, so a reply from a turn that was already running sorts above a message written during it)
 --   by      the speaker; ABSENT means `seat` (never the person), '' means the person/goal and must be explicit; the reactor still answers through its own sail, unchanged;
 --   link    true (default) joins the two-way list and moves `last`; false for an isolated lane message;
 --   queued  sets the queued mark (the reactor's outstanding work), when given.
@@ -58,7 +59,8 @@ Chat.post on-setter chat-post:
     id = pid if pid != '' else words(replace(str(clock * 1000), '.', ' '))[0] + '-p'
     txt = str(${this.post}['text'] or '')
     by = str(${this.post}['by']) if ${this.post}['by'] != None else 'seat'
-    membrane::Chat[cn]:message[id] = ChatMessage(text: txt, at: clock, sent_by: by, via: str(${this.post}['via'] or ''))
+    at = ${this.post}['at'] if ${this.post}['at'] != None else clock
+    membrane::Chat[cn]:message[id] = ChatMessage(text: txt, at: at, sent_by: by, via: str(${this.post}['via'] or ''))
     membrane::Chat[cn]:message[id]:body = SemText(text: txt)
     FOR m IN ([1] if ${this.post}['lane'] == None else []):
       membrane::Chat[cn]:message[id]:body.mention = True
