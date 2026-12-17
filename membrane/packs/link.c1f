@@ -47,13 +47,17 @@ Vm.state getter:
   ELSE: 'connected'
 -- a Vm with a `link` (written by the seat's peer driver, cliffvm:src/peers.rs: `up` or `gone`) is a PEER (a program on this machine over shared memory); any other is a page
 Vm.kind getter: 'peer' if this.link != None else 'page'
--- THE MIND'S WORK (the reactor's notification): `Vm:<ns>.unprocessed` is the LAST PERSON message as `{eid, text, sent_by}` -- but ONLY while it is still UNANSWERED, that is while it is
--- also `Chat:main.last`. The mind answers by writing a new message, which moves `Chat:main.last` to the answer and NEVER touches `last_person`: so once a message is answered the getter yields
--- None, the signal stops, and a mind that restarts (or re-subscribes) does not re-answer it. NOTHING reads it, so it is an UNCOVERED getter: its change is an engine SIGNAL the mind reacts to --
--- no subscription, no poll, no inbox append. A person message that arrived mid-turn fired the getter when it arrived; the answer, stamped UNDER it, only moves `last` after, so it is not swallowed.
+-- THE MIND'S WORK (the reactor's notification): `Vm:<ns>.unprocessed` is the LAST PERSON message as `{eid, text, sent_by}`, until a turn of the mind has TAKEN it. A turn takes the message that is there when it
+-- BEGINS to wake for a person's message: the mind writes `Vm:<ns>.woke` = `a person's message` at that moment and `Vm.woke` (below) stores the message as `Vm.took`. An answer that is written after
+-- the message by a turn that was already running (an idle heartbeat turn) takes nothing, so it cannot hide the message (it used to: the getter compared the message with `Chat:main.last`, and such an answer moved `last`
+-- past it, so the signal came out empty and the message was lost). `took` is stored, so a mind that restarts does not answer a message twice. NOTHING reads `unprocessed`, so it is an UNCOVERED getter: its change is an engine SIGNAL the mind reacts to --
+-- no subscription, no poll, no inbox append. The words `a person's message` are the mind's own (graphlink-react, `pending_woke`).
+Vm.woke on-setter take-person-message:
+  WHEN this.woke == "a person's message":
+    this.took = str(${'membrane::Chat:main'}['last_person'])
 Vm.unprocessed getter:
   m = ${'membrane::Chat:main'}['last_person']
-  {'eid': str(m), 'text': str(${m}['text'] or ''), 'sent_by': 'person', 'at': ${m}['at']} if (m != None and m == ${'membrane::Chat:main'}['last']) else None
+  {'eid': str(m), 'text': str(${m}['text'] or ''), 'sent_by': 'person', 'at': ${m}['at']} if (m != None and str(m) != this.took) else None
 -- THE MIND'S HEARTBEAT (the clock): `Vm:<ns>.beat` is the current MINUTE. Uncovered -> its change is a SIGNAL once a minute, so the mind wakes periodically
 -- (to work or to speak out of turn) with nothing pushed at it.
 Vm.beat getter: words(replace(str(clock / 60), '.', ' '))[0]
