@@ -337,4 +337,16 @@ fn a_write_the_peer_accepts_leaves_the_writer_alone_and_a_namespace_nobody_owns_
     while Instant::now() < end { got = read_prop(&run, "Crate:a", "refused"); if got.contains("nobody is not connected") { break; } std::thread::sleep(Duration::from_millis(150)); }
     assert!(got.contains("nobody is not connected"), "refused in the round of the write: {got}");
 }
+
+#[test]
+fn a_direct_write_to_a_peers_entity_reaches_the_peer_too() {
+    // Memo's smoke test wrote `petri::Dish:main.funclet` with entity_write and got a bare null: no Dish ever appeared (2026-12-16)
+    let (run, _n, mut peer) = seat_with_grants("lc-wr-direct", Some(json!(["*"])), &[]);
+    link_up(&run);
+    put(&run, "kitchen::Dish:main", "funclet", json!({"id": "probe-1", "patterns": [], "lines": ["this"], "copies": 1}));
+    assert!(peer.until(30_000, |ev| wr_seen_in(ev).is_some()), "a direct write never reached the peer: {:?}", peer.events);
+    let (_, id, prop, value) = wr_seen(&mut peer).unwrap();
+    assert_eq!((id.as_str(), prop.as_str()), ("kitchen::Dish:main", "funclet"));
+    assert_eq!(value["id"], "probe-1");
+}
 fn wr_seen_in(ev: &[Event]) -> Option<()> { ev.iter().find_map(|e| if let Event::Op(Op::Wr { .. }) = e { Some(()) } else { None }) }
