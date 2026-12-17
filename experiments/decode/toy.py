@@ -16,6 +16,8 @@ class Config:
     steps: int = 600     # tried, not decided (600 steps at this rate reach accuracy 1.0 in about 30 s)
     batch: int = 128
     lr: float = 8e-3
+    task: str = "induction"   # `induction`, or `addprev`: predict (this token + the previous token) mod vocab
+    mlp: int = 0          # the width of an MLP after each layer's attention (0: none)
 
 
 def init(cfg, rng, dtype=np.float32):
@@ -25,10 +27,25 @@ def init(cfg, rng, dtype=np.float32):
     for l in range(cfg.layers):
         for k in ("Wq", "Wk", "Wv"): p[f"{k}{l}"] = n(cfg.heads, cfg.d, cfg.dh)
         p[f"Wo{l}"] = n(cfg.heads, cfg.dh, cfg.d)
+        if cfg.mlp: p[f"Wi{l}"] = n(cfg.d, cfg.mlp); p[f"Wm{l}"] = n(cfg.mlp, cfg.d)
     return p
 
 
+def targets(cfg, toks):
+    """What each input place must predict (one per input place: every token but the last)."""
+    if cfg.task == "addprev":
+        t = np.zeros_like(toks[:, :-1]); t[:, 1:] = (toks[:, 1:-1] + toks[:, :-2]) % cfg.vocab; return t
+    return toks[:, 1:]
+
+
 def batch(cfg, rng, size):
+    if cfg.task == "addprev":
+        toks = rng.integers(0, cfg.vocab, (size, cfg.length)); mask = np.zeros((size, cfg.length - 1)); mask[:, 1:] = 1
+        return toks, mask
+    return _runs(cfg, rng, size)
+
+
+def _runs(cfg, rng, size):
     """`size` sequences of `length` places: a run of `run` distinct tokens twice, at places that change every time, and random filler (never a token of the run) everywhere else. `mask` marks the inputs
     whose target is a token of the second run after its first."""
     N, r = cfg.length, cfg.run
@@ -47,7 +64,7 @@ def _softmax(s):
     s = s - s.max(-1, keepdims=True); e = np.exp(s); return e / e.sum(-1, keepdims=True)
 
 
-def forward(cfg, p, toks, patterns=None, removed=()):
+def forward(cfg, p, toks, patterns=None, removed=(), mlp_override=None):
     """Logits for the inputs (every token but the last). `patterns[(layer, head)]` is a function from the input tokens to attention patterns that stands in for the head's own; `removed` heads write nothing."""
     x_in = toks[:, :-1]; B, L = x_in.shape
     x = p["E"][x_in] + p["P"][:L]
@@ -62,14 +79,19 @@ def forward(cfg, p, toks, patterns=None, removed=()):
         o = np.einsum("bhlm,bhme->bhle", a, v)
         for h in range(cfg.heads):
             if (l, h) in removed: o[:, h] = 0
-        cache.append((x, q, k, v, a, o))
+        x_att = x
         x = x + np.einsum("bhle,hed->bld", o, p[f"Wo{l}"])
+        xp = x; h = None
+        if cfg.mlp:
+            h = np.maximum(0, x @ p[f"Wi{l}"])
+            x = x + (mlp_override[l](x_in) if mlp_override and l in mlp_override else h @ p[f"Wm{l}"])
+        cache.append((x_att, q, k, v, a, o, xp, h))
     return x @ p["U"], (x, cache)
 
 
 def loss_and_grads(cfg, p, toks, mask):
     logits, (xf, cache) = forward(cfg, p, toks)
-    tgt = toks[:, 1:]; probs = _softmax(logits); B, L, V = probs.shape
+    tgt = targets(cfg, toks); probs = _softmax(logits); B, L, V = probs.shape
     n = mask.sum()
     loss = -(np.log(np.take_along_axis(probs, tgt[..., None], -1)[..., 0] + 1e-30) * mask).sum() / n
     d = probs.copy(); np.put_along_axis(d, tgt[..., None], np.take_along_axis(d, tgt[..., None], -1) - 1, -1); d *= (mask / n)[..., None]
@@ -77,7 +99,12 @@ def loss_and_grads(cfg, p, toks, mask):
     dx = d @ p["U"].T
     scale = 1.0 / np.sqrt(cfg.dh)
     for l in reversed(range(cfg.layers)):
-        x, q, k, v, a, o = cache[l]
+        x, q, k, v, a, o, xp, hh = cache[l]
+        if cfg.mlp:
+            g[f"Wm{l}"] = np.einsum("blf,bld->fd", hh, dx)
+            dh = (dx @ p[f"Wm{l}"].T) * (hh > 0)
+            g[f"Wi{l}"] = np.einsum("bld,blf->df", xp, dh)
+            dx = dx + dh @ p[f"Wi{l}"].T
         g[f"Wo{l}"] = np.einsum("bhle,bld->hed", o, dx)
         do = np.einsum("bld,hed->bhle", dx, p[f"Wo{l}"])
         da = np.einsum("bhle,bhme->bhlm", do, v); dv = np.einsum("bhlm,bhle->bhme", a, do)
@@ -106,7 +133,7 @@ def train(cfg, seed=0):
 def _accuracy(cfg, p, rng, n, **kw):
     toks, mask = batch(cfg, rng, n)
     pred = forward(cfg, p, toks, **kw)[0].argmax(-1)
-    hit = (pred == toks[:, 1:]) * mask
+    hit = (pred == targets(cfg, toks)) * mask
     return float(hit.sum() / mask.sum())
 
 
@@ -168,6 +195,46 @@ def render(cfg, found):
         lines.append(f"{eid}.source getter: {_SAYS[r]}")
         lines.append(f"{eid}.value setter: its learned value of that place, through Wv and Wo, added to this place's stream")
     return "\n".join(lines)
+
+
+def decode_mlp(cfg, p, rng, n):
+    """The adding task, decoded: the heads by rule (as `roles`), and each layer's MLP as a TABLE over the two tokens it can see (this one and the one before): its average output for every pair, measured. Reports
+    the accuracy of the model, of rules in place of the heads, of tables in place of the MLPs, and of both; whether the model answers (a + b) mod vocab for each pair; and how many pairs each neuron fires on."""
+    V = cfg.vocab
+    heads = roles(cfg, p, rng, n)
+    toks, mask = batch(cfg, rng, n); x = toks[:, :-1]
+    _, (_, cache) = forward(cfg, p, toks)
+    tables, active = {}, []
+    a_tok, b_tok = x[:, 1:], x[:, :-1]
+    pair = (a_tok * V + b_tok).ravel()
+    for l in range(cfg.layers):
+        out = (cache[l][7] @ p[f"Wm{l}"])[:, 1:].reshape(-1, cfg.d)
+        T = np.zeros((V * V, cfg.d)); cnt = np.bincount(pair, minlength=V * V)
+        np.add.at(T, pair, out); T = T / np.maximum(cnt, 1)[:, None]
+        tables[l] = T
+        h = cache[l][7][:, 1:].reshape(-1, cfg.mlp)
+        on = np.zeros((V * V, cfg.mlp)); np.add.at(on, pair, (h > 0).astype(float)); on = on / np.maximum(cnt, 1)[:, None]
+        seen = cnt > 0
+        active.append(((on[seen] > 0.5).mean(0)))
+    def table_fn(l):
+        def f(xin):
+            B, L = xin.shape; o = np.zeros((B, L, cfg.d)); o[:, 1:] = tables[l][xin[:, 1:] * V + xin[:, :-1]]; return o
+        return f
+    ruled = {(h["layer"], h["head"]): RULES[h["role"]] for h in heads if h["mass"][h["role"]] > 0.5}
+    mo = {l: table_fn(l) for l in range(cfg.layers)}
+    acc = {"model": _accuracy(cfg, p, np.random.default_rng(11), n),
+           "rules": _accuracy(cfg, p, np.random.default_rng(11), n, patterns=ruled),
+           "table": _accuracy(cfg, p, np.random.default_rng(11), n, mlp_override=mo),
+           "rules_and_table": _accuracy(cfg, p, np.random.default_rng(11), n, patterns=ruled, mlp_override=mo)}
+    pred = forward(cfg, p, toks)[0].argmax(-1)[:, 1:].ravel()
+    modal_ok = 0; seen_pairs = 0
+    for k in np.nonzero(np.bincount(pair, minlength=V * V))[0]:
+        votes = np.bincount(pred[pair == k], minlength=V); seen_pairs += 1; modal_ok += int(votes.argmax() == ((k // V) + (k % V)) % V)
+    share = np.concatenate(active) if active else np.array([])
+    selective = int((share < 0.25).sum())
+    summary = (f"{selective} of {share.size} MLP neurons are selective (fire on under a quarter of the token pairs: tried, not decided); the median neuron fires on {np.median(share):.0%} of pairs"
+               if share.size else "no MLP")
+    return {"heads": heads, "accuracy": acc, "table_rule_share": modal_ok / max(seen_pairs, 1), "neuron_active_share": [float(v) for v in share], "summary": summary}
 
 
 if __name__ == "__main__":

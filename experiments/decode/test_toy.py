@@ -92,3 +92,44 @@ class Decodes(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AddsThePrevious(unittest.TestCase):
+    """The second task needs an MLP: predict (this token + the previous token) mod vocab. The head must fetch the previous token; the MLP must add."""
+    @classmethod
+    def setUpClass(cls):
+        cls.cfg = toy.Config(task="addprev", vocab=11, length=12, layers=1, heads=2, mlp=128, steps=1500, lr=1e-2)
+        cls.p, cls.curve = toy.train(cls.cfg, seed=0)
+
+    def test_the_backward_pass_with_an_mlp_matches_finite_differences(self):
+        rng = np.random.default_rng(3)
+        cfg = toy.Config(task="addprev", vocab=7, length=6, layers=2, heads=2, d=8, dh=4, mlp=10)
+        p = toy.init(cfg, rng, dtype=np.float64)
+        toks, mask = toy.batch(cfg, rng, 4)
+        _, grads = toy.loss_and_grads(cfg, p, toks, mask)
+        for name in ["E", "P", "U", "Wq0", "Wo0", "Wi0", "Wm0", "Wi1", "Wm1", "Wv1"]:
+            g, w = grads[name], p[name]
+            for idx in [tuple(rng.integers(0, s) for s in w.shape) for _ in range(4)]:
+                eps = 1e-6; old = w[idx]
+                w[idx] = old + eps; hi = toy.loss_and_grads(cfg, p, toks, mask)[0]
+                w[idx] = old - eps; lo = toy.loss_and_grads(cfg, p, toks, mask)[0]
+                w[idx] = old
+                self.assertAlmostEqual(g[idx], (hi - lo) / (2 * eps), places=5, msg=f"{name}{idx}")
+
+    def test_it_learns_to_add(self):
+        self.assertGreater(toy.accuracy(self.cfg, self.p, np.random.default_rng(9), 500), 0.97, f"loss {self.curve[0]:.2f} -> {self.curve[-1]:.3f}")
+
+    def test_the_head_is_a_previous_token_rule_and_the_mlp_is_a_table_over_two_tokens(self):
+        d = toy.decode_mlp(self.cfg, self.p, np.random.default_rng(5), 600)
+        heads = d["heads"]
+        self.assertTrue(any(h["role"] == "previous" and h["mass"]["previous"] > 0.5 for h in heads), heads)
+        base = d["accuracy"]["model"]
+        self.assertGreater(d["accuracy"]["rules_and_table"], base - 0.03, f"previous-token rule + a table over (token, previous token) in place of head and MLP: {d['accuracy']}")
+        self.assertGreater(d["table_rule_share"], 0.95, "the table's answer is (token + previous) mod vocab for nearly every pair")
+        self.assertEqual(len(d["neuron_active_share"]), self.cfg.mlp)
+
+    def test_the_neurons_are_counted_by_how_many_pairs_they_fire_on(self):
+        d = toy.decode_mlp(self.cfg, self.p, np.random.default_rng(5), 600)
+        s = np.array(d["neuron_active_share"])
+        self.assertTrue(((0 <= s) & (s <= 1)).all())
+        self.assertIn("selective", d["summary"]); self.assertIn("neurons", d["summary"])
