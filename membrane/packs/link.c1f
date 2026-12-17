@@ -4,6 +4,7 @@ RESIDENT Vm
 VIRTUAL Page
 RESIDENT LinkWrite
 RESIDENT Peers
+RESIDENT GoalState
 -- THE GRAPH LINK, SLICE 1: WHAT THE PAGE TELLS THE SEAT (#1143, docs/graph-link.md sections 2 and 8, "Slice 1: built"). The page is a second field engine; it cannot be asked, so it tells.
 -- Its own pack (apps/barest.c1f/link_view.c1f, run in the browser) writes through the ordinary door (`POST /mcp`, `entity_write`; whoever reaches the page may write, there are no per-person rights):
 --   Vm:<ns>.caps              what this page can do, ONE write at start: protocol, encodings, frames, the DOM allow-list, the packs it runs (`provides`, each with its `requires`), the classes it can evaluate, limits, device class

@@ -255,15 +255,11 @@ cosine against every vector. Keep a loop off lists that grow without end (every 
 
 A block whose last line is a write (`<entity>.<prop> = value`) runs its lines as writes, like a setter body (locals feed the lines below). It answers
 with the `reactions:` of the round (the values the engine wrote on the entities the block wrote, in full, with the setter or getter that wrote it and, for a null, its `why`; every other entity's changes only as counts on an `other changes:` line, `Class.prop xN`, plus any change that carries a reason). A write that starts an
-effect (`Command:x.run = ...`) has its receipt in a LATER round: read `<entity>.<verb>_result` afterwards (`Help:c1f`, "Effects are writes"). A Command is a port (`Help:c1f`): define it once, then each call is a `run` write with a new `id` and its `args`. A first call can be ONE write, with the `cmd` in the run value:
+effect (`Process:x.run = ...`) has its receipt in a LATER round: read `<entity>.<verb>_result` afterwards (`Help:c1f`, "Effects are writes"). A Process is a port (`Help:c1f`): define it once, then each call is a `run` write with a new `id` and its `args`. A first call can be ONE write, with the `cmd` in the run value:
 
 A command that outlives its `timeout_s` (default 120 s; set your own estimate in the run value, `timeout_s: 600`) is killed, and its `output`, `errors`, `ok` and `rc` read as an Error whose reason tells you how to retry:
-`${'Command:cl'}['output']` answers `Error: Command:cl timed out after 120 s (killed); start it again with a bigger timeout_s ...`. What was collected is in `partial_output`.
+`${'Process:cl'}['output']` answers `Error: Process:cl timed out after 120 s (killed); start it again with a bigger timeout_s ...`. What was collected is in `partial_output`.
 
-```c1f-run
--- write Command:cl.run = {"id": "c1", "cmd": ["echo", "from a block"]}
--- receipt Command:cl.run_result.stdout = "from a block\n"
-```
 
 ```cliff-write
 -- given Lamp:desk {"watts": 40}

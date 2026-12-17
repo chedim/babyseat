@@ -25,7 +25,7 @@ over the one place the value lives, so nothing drifts. `kind` is `text | model |
 | Map | `map.hidden`, `map.hidden_prefix` (lists), `map.window` (default 150, 1 to 10000), `map.poll_ms` (default 2000, 200 to 600000); `map.fade_s` (read-only) | the row's own `value` | live; the Map rows are hidden in the window while the field view is disabled |
 | Import | `import.sources` (`SqlSource:<name>`: `ro` or `rw`), `import.embeddings` ("Sentence vectors": `Embed:queue.line`, how many texts have their vectors or why the queue waits; fact `embed_model` names the model, default `mxbai-embed-large`; `packs/embed.c1f`) | the launch, `SqlSource`, `Embed:queue` | read-only, restart |
 | Access | `access.token_life` (fact `admin_token_ttl_s`, 30 days), `access.token_file` (path only), `access.mode` (tokens required / open), `access.port` | the launch | read-only, restart |
-| Limits | `limits.command_timeout_s` (120), `effect_workers` (4), `warm_rows` (1000), `memory_budget_mb`, `unload_soft`, `unload_hard`, `unload_batch`, `eval_stats` (on), `eval_stats_window_s` (10) | the launch | read-only, restart |
+| Limits | `limits.process timeout` (120), `effect_workers` (4), `warm_rows` (1000), `memory_budget_mb`, `unload_soft`, `unload_hard`, `unload_batch`, `eval_stats` (on), `eval_stats_window_s` (10) | the launch | read-only, restart |
 
 `Setting` is in the default hidden classes of the map (Message, SemText, Span, Request, DomNode, View, Fetch, Setting). The settings pack is granted privilege in `boot.c1f` (as `door_tools` and `unload` are) because it writes
 `Minds`, a class of a pack the barest seat does not always load; the surface snapshot shows the grant.

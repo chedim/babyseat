@@ -1,7 +1,7 @@
 # Help:sql - a second SQLite file, read (and written) as entities
 
 A SQLite file other than your own store is a `SqlSource`; a statement on it is a `SqlQuery`; running the statement is a write. No builtin is involved: you write entities
-and read the receipt back, as with `Command` and `Fetch`. Every example below is run by a test.
+and read the receipt back, as with `Process` and `Fetch`. Every example below is run by a test.
 
 ## The two entities
 

@@ -8,7 +8,6 @@ door
 door_auth
 fs
 edit
-proc
 cron
 fetch
 router
@@ -18,8 +17,8 @@ door_tools
 semtext
 mentions
 window
-llm_peer
 llm
+llm_peer
 vector
 embed
 context

@@ -1,0 +1,70 @@
+PACK voice_view 1
+IMPORT dom 1
+IMPORT shell_view 1
+-- THE VOICE BAR: the browser's microphone and speaker, as one small bar over every view.
+-- `ui/voice.js` (a plain JavaScript effect, the W7 island the UI plan names) owns the browser APIs; it feeds
+-- `VoicePage:main` and this pack draws it. One click starts or stops the browser's voice; the seat's VoiceRoom
+-- (packs/voice_room.c1f) decides whether this page listens and speaks, so the phone can take over when it is the
+-- better microphone or output.
+--
+-- The bar is a page-level control, not a view: it sits on `DomNode:shell:root` and stays while the person switches
+-- Chat/Settings. The button calls the page global `Js:GraphLinkVoice.toggle`; the JS writes the state back.
+
+-- the engine drops a write to a class no loaded pack declares (a getter is enough): the page global is `Js`
+Js.kind getter: 'js'
+
+VoicePage.mic_text getter: 'mic: ' + (str(this.mic) if this.mic != None and str(this.mic) != '' else '—')
+VoicePage.out_text getter: 'out: ' + (str(this.out) if this.out != None and str(this.out) != '' else '—')
+VoicePage.room_text getter: 'room: ' + (str(this.room) if this.room != None and str(this.room) != '' else '—')
+
+Shell.open on-setter voice-draw:
+  WHEN this.open:
+    ('DomNode:voice').parent = 'DomNode:shell:root'
+    ('DomNode:voice').tag = 'div'
+    ('DomNode:voice').class = 'voicebar'
+    ('DomNode:voice').role = 'group'
+    ('DomNode:voice').aria-label = 'Voice'
+    ('DomNode:voice:toggle').parent = 'DomNode:voice'
+    ('DomNode:voice:toggle').tag = 'button'
+    ('DomNode:voice:toggle').type = 'button'
+    ('DomNode:voice:toggle').class = 'voicebtn'
+    ('DomNode:voice:toggle').text = 'Start voice'
+    ('DomNode:voice:toggle').title = 'Start or stop the browser microphone; the seat decides whether this page or the phone listens'
+    ('DomNode:voice:line').parent = 'DomNode:voice'
+    ('DomNode:voice:line').tag = 'span'
+    ('DomNode:voice:line').class = 'voiceline'
+    ('DomNode:voice:line').role = 'status'
+    ('DomNode:voice:line').aria-live = 'polite'
+    ('DomNode:voice:line').text = 'Voice is off'
+    ('DomNode:voice:devices').parent = 'DomNode:voice'
+    ('DomNode:voice:devices').tag = 'span'
+    ('DomNode:voice:devices').class = 'voicedevices'
+    ('DomNode:voice:mic').parent = 'DomNode:voice:devices'
+    ('DomNode:voice:mic').tag = 'span'
+    ('DomNode:voice:mic').text = 'mic: —'
+    ('DomNode:voice:out').parent = 'DomNode:voice:devices'
+    ('DomNode:voice:out').tag = 'span'
+    ('DomNode:voice:out').text = 'out: —'
+    ('DomNode:voice:room').parent = 'DomNode:voice:devices'
+    ('DomNode:voice:room').tag = 'span'
+    ('DomNode:voice:room').text = 'room: —'
+
+VoicePage.running on-setter voice-running:
+  WHEN this.running != None:
+    ('DomNode:voice:toggle').text = 'Stop voice' if this.running == True else 'Start voice'
+VoicePage.line on-setter voice-line:
+  WHEN this.line != None:
+    ('DomNode:voice:line').text = str(this.line or 'Voice is off')
+VoicePage.mic_text on-setter voice-mic:
+  WHEN this.mic_text != None:
+    ('DomNode:voice:mic').text = this.mic_text
+VoicePage.out_text on-setter voice-out:
+  WHEN this.out_text != None:
+    ('DomNode:voice:out').text = this.out_text
+VoicePage.room_text on-setter voice-room:
+  WHEN this.room_text != None:
+    ('DomNode:voice:room').text = this.room_text
+
+DomNode.clicked on-setter voice-toggle-click:
+  WHEN this.eid == 'DomNode:voice:toggle':
+    ('Js:GraphLinkVoice').call = {'id': 'voice-' + str(clock), 'method': 'toggle', 'args': []}

@@ -282,75 +282,31 @@ Shelf.add on-setter add-book:
 
 ## Effects are writes
 
-A driver is an entity class whose verb property is the effect; its receipt lands as `<verb>_result` on the same entity. A `Command` is a PORT to a program, not a record of one call: name it for its purpose (`Command:git`, `Command:backup`) and define it once, its `cmd` (an argument list, or a text that `sh -c` runs)
-being the fixed part. Each call is a `run` write on the same port, with a new `id` and its `args`, and its receipt comes back on that port. Give a Command to each purpose, not to each call:
+A driver is an entity class whose verb property is the effect; its receipt lands as `<verb>_result` on the same entity. A `Process` is a PORT to a program, not a record of one call: name it for its purpose (`Process:git`, `Process:backup`) and define it once, its `cmd` (an argument list, or a text that `sh -c` runs)
+being the fixed part. Each call is a `run` write on the same port, with a new `id` and its `args`, and its receipt comes back on that port. Give a Process to each purpose, not to each call:
 
-```c1f
-IMPORT proc 1
-Job.go on-setter start:
-  ALWAYS:
-    Command:build.cmd = ['ls', '-l']
-    Command:build.run = {'id': 'b1', 'args': []}
-Job.report getter: Command:build.output
-```
 
-`Command:<name>.run = {id, args}` runs the program (the `args` are added after `cmd`) and lands the receipt `run_result` (`id`, `status`, `rc`, `started`, `finished`, `ms`,
+`Process:<name>.run = {id, args}` runs the program (the `args` are added after `cmd`) and lands the receipt `run_result` (`id`, `status`, `rc`, `started`, `finished`, `ms`,
 `stdout`, `stderr`, `stdout_bytes`, `stderr_bytes`), `run_rc` and the getters `output` (the whole stdout), `errors` (the whole stderr) and `status` (`running` while the run is in flight,
 then `ok` or `error`). A `run` without a `cmd` is answered with `a command needs cmd`. The same `run` value written again runs it again, and its receipt is new by its `started`/`finished`
-seconds. The reply of `entity_write` carries the first and last 8 KB of each stream with its size (the whole text when it is 16 KB or less) and says where the full text is (`Command:x.output`). This runs for real here:
+seconds. The reply of `entity_write` carries the first and last 8 KB of each stream with its size (the whole text when it is 16 KB or less) and says where the full text is (`Process:x.output`). This runs for real here:
 
-```c1f-run
--- write Command:hello.cmd = ["echo", "hi"]
--- write Command:hello.run = {"id": "h1", "args": ["there"]}
--- receipt Command:hello.run_result.stdout = "hi there\n"
--- write Command:hello.run = {"id": "h2", "args": ["again"]}
--- receipt Command:hello.run_result.stdout = "hi again\n"
-```
 
-A command has a TIME LIMIT, and you set it: `timeout_s` is your estimate, in seconds, of the longest the command may run (in the run value, or `Command:x.timeout_s = N` before the run). Without it the limit is
-120 s (the boot fact `command_timeout_s`); a long job states a bigger number (`timeout_s: 3600`); 0 or less is refused. Past the limit the seat stops the command and everything it started (SIGTERM, then SIGKILL 2 s later),
-frees its slot and answers `status: timeout`, `rc: 124`, `killed: true`, with the partial output. The result props of that run (`output`, `errors`, `ok`, `rc`) are then an Error WITH ITS REASON: `why(Command:x.output)` says
-how to start it again with a bigger `timeout_s`, and the getters built on them carry the same Error; what was collected stays in `Command:x.partial_output`. This runs for real here (a 30 s `sleep` with a limit of 1 s):
+A command has a TIME LIMIT, and you set it: `timeout_s` is your estimate, in seconds, of the longest the command may run (in the run value, or `Process:x.timeout_s = N` before the run). Without it the limit is
+120 s (the boot fact `process timeout`); a long job states a bigger number (`timeout_s: 3600`); 0 or less is refused. Past the limit the seat stops the command and everything it started (SIGTERM, then SIGKILL 2 s later),
+frees its slot and answers `status: timeout`, `rc: 124`, `killed: true`, with the partial output. The result props of that run (`output`, `errors`, `ok`, `rc`) are then an Error WITH ITS REASON: `why(Process:x.output)` says
+how to start it again with a bigger `timeout_s`, and the getters built on them carry the same Error; what was collected stays in `Process:x.partial_output`. This runs for real here (a 30 s `sleep` with a limit of 1 s):
 
-```c1f-run
--- write Command:slow.run = {"id": "w1", "cmd": ["sleep", "30"], "timeout_s": 1}
--- receipt Command:slow.run_result.status = "timeout"
--- receipt Command:slow.run_result.killed = true
-```
 
 ONE write starts a command: the `cmd` rides in the run value (it is kept on the entity, so later runs may leave it out):
 
-```c1f-run
--- write Command:solo.run = {"id": "s1", "cmd": ["echo", "one", "write"]}
--- receipt Command:solo.run_result.stdout = "one write\n"
-```
-
-### Channels: a port that stays open
-
-A `Command` runs one program per `run`. A `Channel:<name>` starts a program ONCE and keeps it open, so what the program remembers (a shell's working directory and variables, an interpreter's state) lasts between calls. Use a Command for one call; use a Channel when later calls depend on earlier ones.
-Four writes, each receipt landing on the same entity as `<verb>_result`:
-
-- `open = {id, cmd?, cwd?}` starts the program (`cmd` is an argument list, or a text that `sh -c` runs; or set `Channel:<name>.cmd` first). Receipt `{id, status, rc, pid}`; it is refused when already open, with no `cmd`, or when the program does not start.
-- `send = {id, text, until?, quiet_ms?, timeout_s?}` writes `text` and a newline (`raw: true` for no newline). The receipt holds what the program said since the last receipt (`stdout`, `stderr`, `matched`, `ms`). It returns when the output contains `until`, or when the program is quiet for `quiet_ms` (400), or after `timeout_s` (30; the channel stays open). A slow answer needs `until` or a bigger `quiet_ms`. If the program exits, `status` is `exited`.
-- `read = {id, until?, quiet_ms?, timeout_s?}` collects what the program said on its own, without writing.
-- `close = {id}` ends the program; the channel can be opened again.
-
-```c1f-run
--- write Channel:shell.open = {"id": "o1", "cmd": "sh"}
--- write Channel:shell.send = {"id": "s1", "text": "cd /"}
--- write Channel:shell.send = {"id": "s2", "text": "pwd"}
--- receipt Channel:shell.send_result.stdout = "/\n"
--- write Channel:shell.close = {"id": "c1"}
-```
-
-Channels end when the seat restarts: open them again. At most 8 are open at once. The chat's own shell is not one of these: it is the OS peer's `os::Shell:main` (one bash that is opened again when it dies), which the reactor runs the model's `<sh>` lines through.
 
 ### Verbs: a shortcut you name
 
 When a look or an action will happen twice, make it a verb: an entity of a class you define, named for what it does, that carries its own description. Then use it in one read or one write, in place of the several calls it stands for.
 
-- A READ verb is a getter: the look happens when the entity is read (`read`, `stat`, `listdir`, a `match`), with no Command row and no agent.
-- A DO verb is a setter in front of a port: one write sets a `Command` (or a `Channel`) going, and the receipt is read back from the same verb.
+- A READ verb is a getter: the look happens when the entity is read (`read`, `stat`, `listdir`, a `match`), with no Process row and no agent.
+- A DO verb is a setter in front of a port: one write sets a `Process` (or a `Process`) going, and the receipt is read back from the same verb.
 - A verb describes itself. Its `doc` is data on the entity, so a fresh seat reads the vocabulary (`entity_query {q: "kind:Verb"}`, then `Verb:<name>.help`) in place of being briefed.
 
 Keep a getter that reads a file or a program's output uncached: a `lazy cached` getter keeps its value until a cell it read changes, and a file or an output is not a cell.
@@ -368,14 +324,6 @@ Verb.out getter: join([i.text for i in instances('Idea') if i.status == 'open'],
 
 A do verb names a port and hands it its call:
 
-```c1f
-IMPORT proc 1
-Verb.say on-setter say-verb:
-  WHEN this.say != None:
-    ('Command:' + this.name).cmd = this.cmd
-    ('Command:' + this.name).run = {'id': this.say, 'args': this.args or []}
-Verb.out getter: ${'Command:' + this.name}['output']
-```
 
 `File:<name>.write` and `Store:<name>.run` follow the same shape: write, then read the receipt back.
 
@@ -408,11 +356,11 @@ Cron.fired on-setter nightly-note:
 The previous seat's store is kept as the read-only source `legacy`; `Help:legacy` says what it holds and how to look things up in it.
 
 What `entity_write` returns: the line `wrote <entity>.<prop>`, then for a write that starts an effect the `receipt:` JSON line (`id`, `status`, `rc`, `ok`, `started`, `finished` as epoch
-seconds, `ms`, `stdout_bytes`, `stderr_bytes`) with a `stdout:` and a `stderr:` line (the whole text; it is also `Command:x.output` and `Command:x.errors`), or, while the run is in flight, `pending: id: <id>, status: running, started: <seconds>, timeout_s: <limit>, left: <seconds>; read <entity>.<verb>_result later`;
+seconds, `ms`, `stdout_bytes`, `stderr_bytes`) with a `stdout:` and a `stderr:` line (the whole text; it is also `Process:x.output` and `Process:x.errors`), or, while the run is in flight, `pending: id: <id>, status: running, started: <seconds>, timeout_s: <limit>, left: <seconds>; read <entity>.<verb>_result later`;
 then the `reactions:` (every REAL change the engine made in the
 round of your write ON THE ENTITY YOU WROTE AND ITS CHILDREN `<eid>:...`: a setter that fired, a getter that recomputed, each with `by`, its `cls` and, for a null, its `why`; any change that carries a reason is listed in full on any entity) and an `other changes:` line that counts the changes on every other entity as `Class.prop xN` (no values: read the entity for one). The receipt always lives on the
 entity as `<verb>_result`. Add `wait` (seconds) to `entity_write` to hold the reply until the receipt arrives or that time has passed:
-`{spec: "Command:build", prop: "run", value: {id: "b1", args: []}, wait: 30}` answers with the program's stdout. Calls that wait run side by
+`{spec: "Process:build", prop: "run", value: {id: "b1", args: []}, wait: 30}` answers with the program's stdout. Calls that wait run side by
 side with your other calls.
 
 ## Finding entities: the query line of entity_query

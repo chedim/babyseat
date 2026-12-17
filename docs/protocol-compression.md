@@ -17,8 +17,7 @@ Everything that follows is one of: a table entry (define once), a reference (cal
 
 | piece | what it does for the channel | where |
 |---|---|---|
-| a getter, a method, a port (`Command`, `Channel`) | a table entry: defined once, then a short reference (`entity_read X.report`, `Command:git.run {args}`) | `Help:c1f`, `proc.c1f`, `cliffvm:src/channel.rs` |
-| `Channel` | a port that stays open: state lives in the program, so a send carries only the new input and a receipt only the new output | `docs/cliffvm.md`, "Channels" |
+| a getter, a method, a port (`Process`, `Process`) | a table entry: defined once, then a short reference (`entity_read X.report`, `Process:git.run {args}`) | `Help:c1f`, `proc.c1f`, `cliffvm:src/channel.rs` |
 | `match` with `count`, `collect`, `sum`, grouping | the question travels, not the rows | `docs/cliffvm.md`, "`match`" |
 | a verb | a table entry with a name: a read verb is a getter, a do verb a setter in front of a port, and it describes itself; a convention taught in `Help:c1f` ("Verbs: a shortcut you name"), no class or pack ships for it | `Help:c1f` |
 | a cached lazy getter (`lazy cached`) | a table entry kept consistent: a change of anything it read drops it, and the next read computes it again | `docs/cliffvm.md`, "Lazy getters" |

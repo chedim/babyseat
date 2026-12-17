@@ -2,7 +2,7 @@ PACK semtext 1
 VIRTUAL Span
 -- SEMTEXT (#1143, docs/semtext-and-legs.md): TEXT IS A FLAT STRING WITH LABELS ON TOP. `SemText` is a CLASS: an entity of any eid is one
 -- when a write makes it, explicitly, with a constructor: `membrane::Chat:message[id]:body = SemText(text: ...)` (the chat's message body),
--- `Command:tests:output = SemText(text: ...)` (a model's pack: a sensor's leg).
+-- `Process:tests:output = SemText(text: ...)` (a model's pack: a sensor's leg).
 --   text         the ONE stored string (a write of it recomputes every layer below)
 --   sentences words identifiers paths urls numbers
 --                the layers: `[{start, end, text}]`, offsets in chars, each recomputed when `text` changes. They are getters over the

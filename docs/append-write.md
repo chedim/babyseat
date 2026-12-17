@@ -5,7 +5,7 @@ question is not asked again from nothing. Recommendation: do not build it yet; t
 
 ## The problem
 Inside one cascade a (entity, property) is written once; a second write is refused (`loop: (<e>, <p>) already written this round by the field; refused ...`, `cliffvm:src/fields.rs`, `emit_as`).
-A write assigns the whole value, so "add to a list" is a read-modify-write (`concat(this.l or [], [x])`) and two producers in one round collide. Driver verbs (`Request.send`, `Command.run`, ...) are exempt
+A write assigns the whole value, so "add to a list" is a read-modify-write (`concat(this.l or [], [x])`) and two producers in one round collide. Driver verbs (`Request.send`, `Process.run`, ...) are exempt
 (`is_driver_verb`): a verb is a command, one effect per write, and its slot is consumed.
 
 ## Where it shows in the shipped packs

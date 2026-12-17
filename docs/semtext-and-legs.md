@@ -31,12 +31,12 @@ packs) building the graph from text.
 
 ## The model builds more legs
 A leg is just a SemText, so any pack the model writes can make one: a command's output
-(`membrane::Command:tests:output = SemText(text: …)`), a file entity's content when it changes, a fetched page, its own plan. These
+(`membrane::Process:tests:output = SemText(text: …)`), a file entity's content when it changes, a fetched page, its own plan. These
 are its senses. The model can also add or override mention rules in a layer above the shipped ones (`docs/c1f-layers.md`).
 
 ## Origin is the graph
 There is no `origin` property. The owner chain says where a leg came from: `Chat:main › message › body` for the conversation,
-`Command:tests › output` for a sensor. Per-stream statistics (a background per origin, boilerplate frequency) are not built; they would be keyed by that chain (the owner's class or the path prefix), so a noisy command's legs never mix with the conversation's.
+`Process:tests › output` for a sensor. Per-stream statistics (a background per origin, boilerplate frequency) are not built; they would be keyed by that chain (the owner's class or the path prefix), so a noisy command's legs never mix with the conversation's.
 
 Lexicon (synonyms, broader/narrower terms, idioms, base forms from WordNet, read in place): design note `docs/lexicon-design.md` (not built).
 

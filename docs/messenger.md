@@ -4,7 +4,7 @@ Status: built; merged to `main` (PR #1253). The reactor side is `graphlink-react
 
 **Live now (2026-12-13): the reply is the final plain-text assistant message (no c1f program); the reactor asks for at most two short paragraphs, and a person's tool-loop turn stops at 8 rounds / 75 s (3 / 30 s otherwise). The program-reply notes below are historical.**
 
-The chat of the seat is an ICQ-style messenger: ONE flat list of messages, `membrane::Chat:main:message:<id>`. A message is `text`, `sent_by`, `at`, a place in a two-way list (`prev`, `next`, and `Chat:main.last`) and a time row (`ChatLine`).
+The chat of the seat is an ICQ-style messenger: ONE flat list of messages, `membrane::Chat:main:message:<id>`. A message is `text`, `sent_by`, `via`, `at`, a place in a two-way list (`prev`, `next`, and `Chat:main.last`) and a time row (`ChatLine`). `via` names the client or path that sent a user message (`voice`, `web-voice`, `chat`, `api`, ...); a reactor answer says `reactor`.
 It controls nothing. There is no turn, no response, no tool row, and nothing in the seat starts a model or a program for a message. The page looks as before; only how it works changed.
 
 ## The contract

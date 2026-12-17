@@ -13,7 +13,7 @@ Shape (operator, 2026-11-12): everything that decides is `.c1f`; Rust stays mini
 2. **No Python logic.** A driver (Rust) performs the bare effect and returns raw data; parsing, policy, wording and formatting are
    getters/setters in a pack.
 3. **Writes, not calls.** New capability = an entity property or a verb write (`Request.respond`, `Store.run`, `Fetch.request`,
-   `Command.run`), never a new builtin or host callback. New Rust only when strictly necessary.
+   `Process.run`), never a new builtin or host callback. New Rust only when strictly necessary.
 4. **Never invent.** Build what the area needs with existing mechanisms; if a design fork is genuinely new, stop and report it.
 5. **Keep the seat bootable; never deploy, never restart or stop a seat you did not start.**
 6. Commits: message ends with `(#issue)` only, no AI attribution lines. Do not edit CHANGELOG.md. Base on your branch's start.

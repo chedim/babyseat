@@ -8,21 +8,77 @@
    "membrane/packs/link_route.c1f"
   ],
   "given": [
-   { "eid": "Boot:seat", "class": "Boot", "props": {} },
-   { "eid": "Request:1", "class": "Request", "props": { "path": "/ui/link" } },
-   { "eid": "Request:2", "class": "Request", "props": { "path": "/membrane/chat/messages" } }
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {}
+   },
+   {
+    "eid": "Request:1",
+    "class": "Request",
+    "props": {
+     "path": "/ui/link"
+    }
+   },
+   {
+    "eid": "Request:2",
+    "class": "Request",
+    "props": {
+     "path": "/membrane/chat/messages"
+    }
+   }
   ],
   "writes": [
-   { "eid": "Boot:seat", "prop": "started", "value": 5 }
+   {
+    "eid": "Boot:seat",
+    "prop": "started",
+    "value": 5
+   }
   ],
   "expect": [
-   { "eid": "Request:1", "prop": "o_link", "equals": true },
-   { "eid": "Request:1", "prop": "m_link", "equals": ["POST"] },
-   { "eid": "Request:1", "prop": "r_link", "none": true },
-   { "eid": "Request:2", "prop": "o_link", "equals": false },
-   { "eid": "LinkAllow:setting", "prop": "prefixes", "equals": ["Setting:"] },
-   { "eid": "LinkAllow:doorbell", "prop": "prefixes", "equals": ["Doorbell:"] },
-   { "eid": "LinkAllow:logview", "prop": "prefixes", "equals": ["LogView:"] }
+   {
+    "eid": "Request:1",
+    "prop": "o_link",
+    "equals": true
+   },
+   {
+    "eid": "Request:1",
+    "prop": "m_link",
+    "equals": [
+     "POST"
+    ]
+   },
+   {
+    "eid": "Request:1",
+    "prop": "r_link",
+    "none": true
+   },
+   {
+    "eid": "Request:2",
+    "prop": "o_link",
+    "equals": false
+   },
+   {
+    "eid": "LinkAllow:setting",
+    "prop": "prefixes",
+    "equals": [
+     "Setting:"
+    ]
+   },
+   {
+    "eid": "LinkAllow:doorbell",
+    "prop": "prefixes",
+    "equals": [
+     "Doorbell:"
+    ]
+   },
+   {
+    "eid": "LinkAllow:logview",
+    "prop": "prefixes",
+    "equals": [
+     "LogView:"
+    ]
+   }
   ]
  }
 ]

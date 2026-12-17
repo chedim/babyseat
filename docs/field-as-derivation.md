@@ -103,7 +103,7 @@ Everything the engine does not ship, the model defines through the **add** rule.
   cache with eviction.
 - **Unchanged.** Getters/setters, rounds, early cutoff, the dependency graph; classes and `parents`; `$ref` and colon-path
   ownership; the class and reverse-ref indices; vectors/recall; the step budget; reasoned nulls; packs; the effect drivers
-  (`Command`, `File`, `Fetch`, `Cron`, `Http`).
+  (`Process`, `File`, `Fetch`, `Cron`, `Http`).
 
 ## Engine change map (`cliffvm`)
 

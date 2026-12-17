@@ -28,14 +28,14 @@ key, so the question is a key-prefix range of the `(cls, k)` index: index-only, 
 ## Order across sessions: the time rows
 
 The page shows ONE chat: every turn of every session in time order. With the sid in the key, order across sessions is not key order. So every message
-is born with a second, tiny row `Chat:main:time:<id>:<where>` (`<where>` = `main` or `session:<sid>`; it sits under `Chat:main`, which the map already hides). The history
+is born with a second, tiny row `Chat:main:time:<id>:<where>` (`<where>` = `main` or `session:<sid>`; it sits under `Chat:main`, which the map already hides). The history (the `hs_*` getters) shows only the rows of THIS seat run (`at >= Boot.started`; older rows stay in the field); the history
 without `sid` is a range over `Chat:main:time:` (newest first, LIMIT page + 1): the row's key names the message (`<where>` is the chat path, `<id>` the id). It is a
 new mechanism (one extra tiny entity per message); it is the cheapest one that keeps the cross-session read index-only and bounded.
 
 ## Who builds, parses or matches a message eid
 
 - packs/chat.c1f: the constructors (`cm_at` setters; each also makes the message's `:body` SemText and writes `mention` on it (its sentence vectors are asked by the SemText itself, packs/embed.c1f), docs/semtext-and-legs.md), `cp` / `mid` / `sid` getters (`cp` = the key below `membrane::Chat:`, `mid` = the id, `sid` read from the key and never stored), the one-message GET (`/membrane/chat/message/<id>[?sid=<sid>]`: the id is inside its chat), the history (`hs_*`).
-- packs/chat_turn.c1f, chat_oai.c1f: every write below a message is `membrane::Chat[this.cp]:turn...`; `Command:chat:<cp>`, `Fetch:oai:<cp>:...` are named by `cp`. `Boot.interrupted` reads the turn keys.
+- packs/chat_turn.c1f, chat_oai.c1f: every write below a message is `membrane::Chat[this.cp]:turn...`; `Process:chat:<cp>`, `Fetch:oai:<cp>:...` are named by `cp`. `Boot.interrupted` reads the turn keys.
 - packs/door_session.c1f: the session list, create, delete, status (the sid is cut out of the running turns' KEYS), the message POST, `GET /session/<sid>/message` (`ml_*`), the one row, abort, the event producers.
 - packs/legacy_import.c1f: writes `membrane::Chat:session[this.cur]:message[id]` directly (the sid needs no filter) and the time row.
 - packs/ha.c1f: the metrics read the turn keys (`membrane::Chat:%:message:%:turn`).

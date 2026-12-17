@@ -46,7 +46,7 @@ so ~265k would be ~1.5 s and ~100+ MB noted-but-unloaded: an extrapolation, not 
 ## (c) How a pack reads it, the smallest way
 Today `sql(query, args)` reads only the seat's own store (`cliffvm:src/sqlexec.rs`: read-only, `query_only`, ATTACH refused in the writer, async
 `Pending`), so the file needs a way in. Options, from least to most native:
-1. **No native piece:** a `Command` runs `sqlite3 lexicon.sqlite "..."` (grep or sqlite per word, one process per batch).
+1. **No native piece:** a `Process` runs `sqlite3 lexicon.sqlite "..."` (grep or sqlite per word, one process per batch).
    Works today, async, but a process per ask and a `sqlite3` binary on PATH. Fine as the stop-gap, not as the SemText path (it would run per mention).
 2. **The Sql driver: a second SQLite file as entities** (decided, built): `SqlSource:lex.path = '<seat>/.membrane/lexicon.sqlite'` (mode `ro`, the default: the file is
    opened read-only with SQLite's immutable setting, so it must not change while the seat runs; a launch may pre-declare it with `--fact sql_sources='[{"name": "lex", "path": "..."}]'`,

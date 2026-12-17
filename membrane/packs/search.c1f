@@ -1,0 +1,9 @@
+PACK search 1
+-- THE search PACK: native filesystem search as getters (cliffvm src/drivers.rs `walk`/`grep`): no shell, no external binary.
+--   Search:<name> {root, pattern, max}
+--   Search.files   = files under root whose relative path holds pattern, as [{path, size, mtime}]
+--   Search.matches = the lines holding pattern, as [{path, line, text}]
+-- Skips hidden folders and build/VCS/deps (.git, target, node_modules, .venv, ...), binary files and files over 4 MB.
+-- `max` defaults 200 (at most 2000) rows: walk counts files, grep counts matching lines.
+Search.files getter: walk(this.root or '.', this.pattern or '', this.max or 200) if this.root else []
+Search.matches getter: grep(this.root or '.', this.pattern or '', this.max or 200) if this.root else []

@@ -1,0 +1,236 @@
+[
+ {
+  "name": "the voice room: a web client reports its microphone and output, and the lease answers what it may do",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/voice_room.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {}
+   },
+   {
+    "eid": "Request:1",
+    "class": "Request",
+    "props": {
+     "method": "POST",
+     "path": "/membrane/voice/room",
+     "query": "",
+     "headers": {},
+     "peer": "127.0.0.1:5",
+     "authed": true,
+     "sub": "admin",
+     "claims": {
+      "sub": "admin"
+     }
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "Request:1",
+    "prop": "body",
+    "value": "{\"client\":\"web-1\",\"kind\":\"web\",\"mic\":\"mac\",\"out\":\"headset\",\"listening\":true}"
+   }
+  ],
+  "expect": [
+   {
+    "eid": "Request:1",
+    "prop": "reply.status",
+    "equals": 200
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.ok",
+    "equals": true
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.listen",
+    "equals": true
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.speak",
+    "equals": true
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.mic.path",
+    "equals": "mac"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.out.path",
+    "equals": "headset"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.policy.mic.mac",
+    "equals": 0
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.policy.out.headset",
+    "equals": 0
+   }
+  ]
+ },
+ {
+  "name": "the voice room: the phone wins the microphone over a Mac client using the headset mic, while the Mac still speaks",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/voice_room.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {}
+   },
+   {
+    "eid": "membrane::VoiceClient:client:phone-1",
+    "class": "VoiceClient",
+    "props": {
+     "kind": "android",
+     "mic": "phone",
+     "out": "headset",
+     "on": true,
+     "seen": 0
+    }
+   },
+   {
+    "eid": "Request:1",
+    "class": "Request",
+    "props": {
+     "method": "POST",
+     "path": "/membrane/voice/room",
+     "query": "",
+     "headers": {},
+     "peer": "127.0.0.1:5",
+     "authed": true,
+     "sub": "admin",
+     "claims": {
+      "sub": "admin"
+     }
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "Request:1",
+    "prop": "body",
+    "value": "{\"client\":\"web-1\",\"kind\":\"web\",\"mic\":\"headset\",\"out\":\"headset\",\"listening\":true}"
+   }
+  ],
+  "expect": [
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.listen",
+    "equals": false
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.speak",
+    "equals": true
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.mic.client",
+    "equals": "phone-1"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.mic.path",
+    "equals": "phone"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.out.client",
+    "equals": "web-1"
+   }
+  ]
+ },
+ {
+  "name": "the voice room: the policy is data a model can change, not a constant in the client",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/voice_room.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {}
+   },
+   {
+    "eid": "VoicePolicy:main",
+    "class": "VoicePolicy",
+    "props": {
+     "mic_prio": {
+      "mac": 9,
+      "phone": 1,
+      "headset": 0,
+      "": 9
+     }
+    }
+   },
+   {
+    "eid": "membrane::VoiceClient:client:phone-1",
+    "class": "VoiceClient",
+    "props": {
+     "kind": "android",
+     "mic": "phone",
+     "out": "headset",
+     "on": true,
+     "seen": 0
+    }
+   },
+   {
+    "eid": "Request:1",
+    "class": "Request",
+    "props": {
+     "method": "POST",
+     "path": "/membrane/voice/room",
+     "query": "",
+     "headers": {},
+     "peer": "127.0.0.1:5",
+     "authed": true,
+     "sub": "admin",
+     "claims": {
+      "sub": "admin"
+     }
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "Request:1",
+    "prop": "body",
+    "value": "{\"client\":\"web-1\",\"kind\":\"web\",\"mic\":\"mac\",\"out\":\"headset\",\"listening\":true}"
+   }
+  ],
+  "expect": [
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.listen",
+    "equals": false
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.mic.client",
+    "equals": "phone-1"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.policy.mic.mac",
+    "equals": 9
+   }
+  ]
+ }
+]

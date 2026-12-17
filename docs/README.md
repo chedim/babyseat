@@ -8,6 +8,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | page | what it is |
 |---|---|
 | [../README.md](../README.md) | what it is, install, the quick start, which model answers (Ollama first), upgrading from the Python seat |
+| [voice.md](voice.md) | the browser and phone voice: one room, one microphone, one speaker; the mic/output policy (`mac`, `phone`, `headset`) and how the seat model changes it |
 
 ## If you run a seat (operator)
 

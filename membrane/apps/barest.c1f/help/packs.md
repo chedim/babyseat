@@ -24,7 +24,6 @@ Comments start with `--`.
 
 ```c1f
 PACK lamps 1
-IMPORT proc 1
 -- a class this pack owns, with a getter and a setter
 Lamp.lit getter: this.power == 'on'
 Lamp.power on-setter log:
@@ -39,24 +38,16 @@ the reply lists the `reactions:` (the values your write made the engine write on
 ## Who owns a class
 
 - Rule A: the pack that declares a getter or setter on a class OWNS the class; only the owner defines its getters and setters. A pack
-  that wants to add to a class another pack owns writes `IMPORT <owner> <major>`. A getter on `Command` without that import is refused
-  with `add IMPORT proc`:
+  that wants to add to a class another pack owns writes `IMPORT <owner> <major>`. A getter on a class another pack owns without that import is refused
+  with `add IMPORT <owner>`:
 
-```c1f-error
--- error: IMPORT
-Command.shout getter: lower(this.cmd)
-```
 
 - Rule B: a pack WRITES only entities of the classes it owns or imports (or of a class no pack owns yet). `entity_write` itself is
   privileged: your writes through it reach and create any class, including one your own pack owns. A pack you load is not privileged;
   grant it with `entity_write {spec: "Pack:lamps", prop: "privileged", value: true}` (only a privileged writer grants).
-- A pack's setter starts a command with one write, the `cmd` in the run value: `Command:x.run = {id: 'b1', cmd: ['make', 'all']}` (the write makes the Command and keeps the `cmd`; add `timeout_s: N`, your estimate in seconds of the longest it may run, default 120: past it the command is killed and its `output` reads as an Error that says how to start it again); the receipt is `Command:x.run_result` (`Help:c1f`):
+- A pack's setter starts a command with one write, the `cmd` in the run value: `Process:x.run = {id: 'b1', cmd: ['make', 'all']}` (the write makes the Process and keeps the `cmd`; add `timeout_s: N`, your estimate in seconds of the longest it may run, default 120: past it the command is killed and its `output` reads as an Error that says how to start it again); the receipt is `Process:x.run_result` (`Help:c1f`):
 
-```c1f-run
--- write Command:pk.run = {"id": "k1", "cmd": ["echo", "from a pack"]}
--- receipt Command:pk.run_result.rc = 0
-```
-- The shipped packs of this seat, which you may import: `boot` (Boot facts), `door` (Request), `fs` (File, Dir), `proc` (Command),
+- The shipped packs of this seat, which you may import: `boot` (Boot facts), `door` (Request), `fs` (File, Dir),
   `fetch` (Fetch), `store` (Store), `default_banner` (Banner), `door_tools`, `chat`.
 
 ## Layers
@@ -142,12 +133,6 @@ Stop.late getter: this.due != None and this.due < 100
 Report.count getter: len(instances('Stop'))
 ```
 
-```c1f-error
--- error: only the owner
-PACK greedy 1
-IMPORT proc 1
-VIRTUAL Command
-```
 
 Every entity also has `updated`, read-only and provided by the VM: the time of its last write (seconds since 1970), stamped with the write; reading it causes no recompute, writing it is refused:
 `Note:a.updated`.

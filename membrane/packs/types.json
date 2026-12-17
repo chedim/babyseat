@@ -137,11 +137,9 @@
   },
   "chat": {
     "getters": {
-      "Chat.adopt": "Bool",
       "Chat.flat": "Dict",
       "Chat.history_view": "Dict",
       "Chat.page_view": "Dict",
-      "Chat.pending": "Bool",
       "Chat.person": "Bool",
       "Chat.seat_base": "Any",
       "Chat.seat_model": "Any",
@@ -152,53 +150,65 @@
       "ChatMessage.cp": "Text",
       "ChatMessage.mid": "Text",
       "ChatMessage.sid": "Text?",
+      "ChatView.n": "Int",
+      "ChatView.rows": "Any",
+      "ChatView.since": "Any",
+      "ChatView.turns": "List(Any)",
+      "Request.cm_dup": "Bool",
       "Request.cm_eid": "Text?",
       "Request.cm_events": "Bool",
       "Request.cm_get": "Dict",
       "Request.cm_gid": "Text",
       "Request.cm_go": "Bool",
+      "Request.cm_last_voice_at": "Num",
+      "Request.cm_last_voice_id": "Text",
+      "Request.cm_last_voice_norm": "Text",
+      "Request.cm_last_voice_text": "Text",
+      "Request.cm_norm": "Text",
       "Request.cm_post": "Dict?",
       "Request.cm_qsid": "Text?",
       "Request.cm_sid": "Text",
       "Request.cm_sid_bad": "Bool",
       "Request.cm_stream": "Dict",
       "Request.cm_text": "Text",
+      "Request.cm_via": "Text",
       "Request.cm_view": "Any",
+      "Request.cm_voice": "Bool",
       "Request.ev_snap": "Any",
-      "Request.hs_bad": "Bool",
-      "Request.hs_before": "Text?",
-      "Request.hs_cut": "Any",
-      "Request.hs_cut_hi": "Text?",
-      "Request.hs_cut_lo": "Text?",
-      "Request.hs_end": "Text",
       "Request.hs_get": "Dict?",
-      "Request.hs_hi": "Text?",
-      "Request.hs_ids": "List(Dict)?",
       "Request.hs_limit": "Num",
-      "Request.hs_more": "Bool",
-      "Request.hs_msgs": "List(Any)?",
+      "Request.hs_msgs": "Any",
       "Request.hs_on": "Bool",
-      "Request.hs_page": "List(Dict)",
-      "Request.hs_prefix": "Text?",
-      "Request.hs_rows": "Any",
-      "Request.hs_sid": "Text?",
-      "Request.hs_sql_msg": "Text",
-      "Request.hs_sql_time": "Text",
+      "Request.hs_page": "List(Entity(Chat))?",
+      "Request.hs_prefix": "Text",
+      "Request.hs_since": "Any",
       "Request.m_session": "List(Text)",
       "Request.o_session": "Bool",
       "Request.r_session": "Dict?"
     },
     "writes": {
-      "*.next": "Any",
-      "Chat.last": "Any",
+      "*.next": "Text?",
+      "*.recall_on": "None",
+      "Chat.lane": "Any",
+      "Chat.last": "Text?",
+      "Chat.last_person": "Text?",
+      "Chat.last_voice_at": "Num",
+      "Chat.last_voice_id": "Text?",
+      "Chat.last_voice_text": "Text",
       "Chat.mention": "Bool",
+      "Chat.pick": "Any",
       "Chat.prev": "Any",
-      "Chat.queued": "Bool",
+      "Chat.queued": "Any",
+      "Chat.recall_on": "Bool",
+      "Chat.role": "Any",
+      "Chat.text": "Text",
+      "Chat.via": "Text",
       "Doorbell.at": "Num",
       "Request.cm_at": "Num",
       "Request.cm_id": "Text?",
       "Request.end": "Dict",
-      "Request.send": "Dict"
+      "Request.send": "Dict",
+      "membrane.last": "Text?"
     },
     "findings": [],
     "resident": [
@@ -210,10 +220,6 @@
       "Component.state": "Text"
     },
     "writes": {
-      "Command.run": "Dict",
-      "Component.autoload": "Any",
-      "Component.binary": "Text",
-      "Component.ns": "Text",
       "Component.refused": "Text"
     },
     "findings": [],
@@ -341,13 +347,6 @@
       "File.write": "Dict",
       "Notify.summary": "Text",
       "Notify.tell": "Dict"
-    },
-    "findings": []
-  },
-  "dev": {
-    "getters": {},
-    "writes": {
-      "Command.cmd": "List(Text)"
     },
     "findings": []
   },
@@ -818,6 +817,7 @@
   },
   "door_tools": {
     "getters": {
+      "Cliff.chat": "Text",
       "Cliff.cid": "Text",
       "Cliff.from_peer": "Bool",
       "Cliff.id_bad": "Bool",
@@ -825,9 +825,12 @@
       "Cliff.ns": "Text",
       "Cliff.refusal": "Text?",
       "Cliff.said": "Dict?",
+      "Cliff.speak": "Any",
       "Cliff.start": "Any",
       "Cliff.tail": "Text",
       "Pack.state": "Text",
+      "Query.kind": "Text",
+      "Query.rows": "Any",
       "Request.births_to": "Any",
       "Request.cl_bad": "Text?",
       "Request.cl_code": "Text",
@@ -945,18 +948,23 @@
     "writes": {
       "*.[${this.mc_write}['prop']]": "Any",
       "*.[k]": "Any",
+      "*.replied_at": "Num",
+      "*.reply": "Any",
       "*.this.cl_val": "Text?",
       "*.this.fin": "Text",
       "*.this.val": "Any",
       "Cliff.error": "Any",
       "Cliff.finished": "Bool",
       "Cliff.result": "Any",
+      "Doorbell.at": "Num",
+      "Pack.text": "Text",
       "Request.en_done": "Bool",
       "Request.mc_done": "Bool",
       "Request.mc_r_t0": "Num",
       "Request.mc_w_old": "Any",
       "Request.mc_w_returned": "Entity(Return)",
-      "Request.mc_w_t0": "Num"
+      "Request.mc_w_t0": "Num",
+      "membrane.post": "Dict"
     },
     "findings": [],
     "virtual": [
@@ -1240,11 +1248,18 @@
       "File.text": "Any"
     },
     "writes": {},
-    "findings": [],
-    "resident": [
-      "File",
-      "Dir"
-    ]
+    "findings": []
+  },
+  "git": {
+    "getters": {
+      "Git.branches": "Any",
+      "Git.diff": "Any",
+      "Git.log": "Any",
+      "Git.status": "Any",
+      "Git.worktrees": "Any"
+    },
+    "writes": {},
+    "findings": []
   },
   "goalgraph": {
     "getters": {
@@ -1281,19 +1296,15 @@
       "Wait.finished": "Bool",
       "Wait.is_blocked": "Bool",
       "Wait.is_ready": "Bool",
-      "Wait.method_cmd": "Text?",
-      "Wait.method_out": "Text?",
       "Wait.open_blockers": "Int"
     },
     "writes": {
       "*.blocks": "List(Any)",
       "*.replan": "Text?",
-      "*.run": "Dict",
       "*.status": "Text",
       "*.take": "Bool",
       "*.tell": "Any",
       "*.worker_prompt": "Any",
-      "Chat.queued": "Bool",
       "Decision.escalated_ts": "Num",
       "Goal.claim": "Text?",
       "Goal.idled": "Text?",
@@ -1308,9 +1319,9 @@
       "Goal.planned_ts": "Num",
       "Goal.planner_reply": "Any",
       "Goal.replan": "Text?",
+      "Goal.report": "Text?",
       "Goal.reported_graph": "Text",
       "Goal.reported_ts": "Num",
-      "Goal.tell": "Text?",
       "Goal.tell_n": "Num?",
       "Pool.pump": "Num",
       "Task.carry": "Text",
@@ -1334,10 +1345,10 @@
       "Wait.escalate": "Text",
       "Wait.last_check_result": "Text",
       "Wait.last_check_ts": "Any",
-      "Wait.method_call": "Any",
-      "Wait.method_seen": "Text?",
       "Wait.receipt": "Text",
-      "Wait.status": "Text"
+      "Wait.status": "Text",
+      "membrane.lanes": "List(Text)",
+      "membrane.post": "Dict"
     },
     "findings": [],
     "resident": [
@@ -1422,6 +1433,8 @@
       "Boot.lk_window": "Num?",
       "Boot.old_vms": "Any",
       "Boot.pw_rules": "Any",
+      "GoalReports.kind": "Text",
+      "GoalState.kind": "Text",
       "LinkWrite.allowed": "Bool",
       "LinkWrite.by_grant": "Bool",
       "LinkWrite.by_rule": "Bool",
@@ -1430,13 +1443,20 @@
       "LinkWrite.verdict": "Text",
       "Page.ns": "Text",
       "Peers.kind": "Text",
+      "Peers.mind": "Text",
+      "Peers.turns": "List(Any)",
       "Peers.up": "List(Text)",
+      "Vm.beat": "Text?",
       "Vm.hidden": "Any",
       "Vm.kind": "Text",
+      "Vm.lanes": "Any",
       "Vm.last": "Any",
       "Vm.lease_s": "Num?",
+      "Vm.recall": "Any",
+      "Vm.reports": "List(Any)",
       "Vm.silent": "Num?",
-      "Vm.state": "Text?"
+      "Vm.state": "Text?",
+      "Vm.unprocessed": "Dict?"
     },
     "writes": {
       "*.retire": "Bool",
@@ -1498,6 +1518,30 @@
     "writes": {
       "Fetch.request": "Dict?",
       "LlmCall.retire": "Bool"
+    },
+    "findings": []
+  },
+  "llm_peer": {
+    "getters": {
+      "Boot.old_llm": "Any",
+      "LlmMsg.kind": "Text",
+      "LlmRequest.answer": "Dict?",
+      "LlmRequest.chunks_in": "List(Any)",
+      "LlmRequest.kind": "Text",
+      "LlmRequest.nchunks": "Any",
+      "LlmRequest.ns": "Text",
+      "LlmRequest.rcalls": "Any",
+      "LlmRequest.reply_e": "Text",
+      "LlmRequest.rerr": "Any",
+      "LlmRequest.rfinish": "Any",
+      "LlmRequest.rid": "Text",
+      "LlmRequest.rstate": "Any",
+      "LlmRequest.whole": "Bool",
+      "LlmTool.kind": "Text"
+    },
+    "writes": {
+      "*.retire": "Bool",
+      "Boot.llm_swept": "Bool"
     },
     "findings": []
   },
@@ -1600,7 +1644,7 @@
       "SemText.r_kept": "List(Dict)?",
       "SemText.r_mine": "Text?",
       "SemText.r_msg": "Text?",
-      "SemText.r_older": "Any",
+      "SemText.r_older": "List(Dict)",
       "SemText.r_pairs": "List(Dict)?",
       "SemText.r_qrows": "List(Dict)?",
       "SemText.r_query": "List(Float)?",
@@ -1650,72 +1694,6 @@
     "getters": {},
     "writes": {},
     "findings": []
-  },
-  "methods": {
-    "getters": {
-      "Boot.have": "List(Any)",
-      "Boot.m_review": "List(Dict)",
-      "Boot.m_todo": "List(Entity(Tool))",
-      "Methods.count": "Int",
-      "Tool.is_method": "Bool",
-      "Tool.m_a1": "Text",
-      "Tool.m_a2": "Text",
-      "Tool.m_a3": "Text",
-      "Tool.m_a4": "Text",
-      "Tool.m_badn": "Int",
-      "Tool.m_badn1": "Int",
-      "Tool.m_badn2": "Int",
-      "Tool.m_c1": "Text",
-      "Tool.m_c2": "Text",
-      "Tool.m_c3": "Text",
-      "Tool.m_c4": "Text",
-      "Tool.m_cname": "Text",
-      "Tool.m_d1": "Text",
-      "Tool.m_d2": "Text",
-      "Tool.m_d3": "Text",
-      "Tool.m_g0": "Text",
-      "Tool.m_g1": "Text",
-      "Tool.m_g2": "Text",
-      "Tool.m_g3": "Text",
-      "Tool.m_label": "Text",
-      "Tool.m_n1": "Text",
-      "Tool.m_n2": "Text",
-      "Tool.m_n3": "Text",
-      "Tool.m_n4": "Text",
-      "Tool.m_names": "List(Text)",
-      "Tool.m_p": "List(Text)",
-      "Tool.m_p0": "Text?",
-      "Tool.m_p1": "Text?",
-      "Tool.m_p2": "Text?",
-      "Tool.m_p3": "Text?",
-      "Tool.m_q1": "Int",
-      "Tool.m_q2": "Int",
-      "Tool.m_q3": "Int",
-      "Tool.m_q4": "Int",
-      "Tool.m_s1": "Bool",
-      "Tool.m_s2": "Bool",
-      "Tool.m_s3": "Bool",
-      "Tool.m_s4": "Bool",
-      "Tool.m_sh": "Text",
-      "Tool.m_sq": "Bool",
-      "Tool.m_tpl": "Text",
-      "Tool.m_w1": "Text",
-      "Tool.m_w2": "Text",
-      "Tool.m_w3": "Text",
-      "Tool.m_why": "Text?",
-      "Tool.mech": "Bool"
-    },
-    "writes": {
-      "Command.cmd": "Text",
-      "Command.from_method": "Any",
-      "Command.params": "List(Text)",
-      "Command.read_only": "Bool",
-      "Methods.untranslated": "List(Dict)"
-    },
-    "findings": [],
-    "resident": [
-      "Tool"
-    ]
   },
   "movelog": {
     "getters": {
@@ -1785,34 +1763,16 @@
     "writes": {},
     "findings": []
   },
-  "proc": {
+  "reactor": {
     "getters": {
-      "Command.errors": "Any",
-      "Command.ok": "(Bool|Error)?",
-      "Command.output": "Any",
-      "Command.partial_errors": "Any",
-      "Command.partial_output": "Any",
-      "Command.rc": "Any",
-      "Command.status": "Any",
-      "Command.timed_out": "Bool",
-      "Command.timeout_default": "Any",
-      "Command.timeout_why": "Text"
+      "Reactor.schedule": "Text",
+      "Reactor.tool_loop": "Bool",
+      "Reactor.why": "Text"
     },
-    "writes": {
-      "Channel.close_result": "None",
-      "Channel.delivered": "None",
-      "Channel.open_result": "None",
-      "Channel.read_result": "None",
-      "Channel.send_result": "None",
-      "Command.delivered": "None",
-      "Command.run_rc": "None",
-      "Command.run_result": "None",
-      "Command.running": "None"
-    },
+    "writes": {},
     "findings": [],
     "resident": [
-      "Command",
-      "Channel"
+      "Reactor"
     ]
   },
   "router": {
@@ -1856,6 +1816,14 @@
       "Model",
       "Minds"
     ]
+  },
+  "search": {
+    "getters": {
+      "Search.files": "Any",
+      "Search.matches": "Any"
+    },
+    "writes": {},
+    "findings": []
   },
   "semtext": {
     "getters": {
@@ -2022,6 +1990,51 @@
     "writes": {},
     "findings": []
   },
+  "voice_room": {
+    "getters": {
+      "Request.m_voice": "List(Text)",
+      "Request.o_voice": "Bool",
+      "Request.r_voice": "Dict?",
+      "Request.vr_client": "Text",
+      "Request.vr_go": "Bool",
+      "Request.vr_kind": "Text",
+      "Request.vr_listen": "Bool",
+      "Request.vr_live": "List(Entity(VoiceClient))",
+      "Request.vr_mic": "Dict?",
+      "Request.vr_mic_row": "Dict?",
+      "Request.vr_mic_sorted": "List(Dict)",
+      "Request.vr_mic_want": "Text",
+      "Request.vr_on": "Bool",
+      "Request.vr_out_row": "Dict?",
+      "Request.vr_out_sorted": "List(Dict)",
+      "Request.vr_out_want": "Text",
+      "Request.vr_put": "Bool?",
+      "Request.vr_reply": "Dict?",
+      "Request.vr_rows": "List(Dict)",
+      "Request.vr_speak": "Bool",
+      "Request.vr_speaker": "Dict?",
+      "VoiceClient.client": "Text",
+      "VoiceClient.client_map": "Any",
+      "VoiceClient.kind_prio": "Num?",
+      "VoiceClient.mic_map": "Any",
+      "VoiceClient.mic_prio": "Num?",
+      "VoiceClient.out_map": "Any",
+      "VoiceClient.out_prio": "Num?",
+      "VoiceClient.policy": "Entity(VoicePolicy)?",
+      "VoicePolicy.client_map": "Any",
+      "VoicePolicy.mic_map": "Any",
+      "VoicePolicy.out_map": "Any"
+    },
+    "writes": {
+      "Request.vr_written": "Bool",
+      "VoiceClient.kind": "Text",
+      "VoiceClient.mic": "Text",
+      "VoiceClient.on": "Bool",
+      "VoiceClient.out": "Text",
+      "VoiceClient.seen": "Num"
+    },
+    "findings": []
+  },
   "watchdog": {
     "getters": {
       "Alert.live": "Bool",
@@ -2046,6 +2059,14 @@
       "Alert",
       "Snap",
       "Watchdog"
+    ]
+  },
+  "window": {
+    "getters": {},
+    "writes": {},
+    "findings": [],
+    "resident": [
+      "Window"
     ]
   }
 }

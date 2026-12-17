@@ -69,5 +69,5 @@ None if ${'Note:a'}['text'] == None or ${'Note:b'}['text'] == None else {'wrote'
 
 ### Doing the work
 
-A script does not only look things up: `run` does what the message asks. A file is changed with an `Edit:` entity — set `path`, `old` and `new`, then `apply` (`Help:edit` shows each part) — and read with `read('/path')` in the results. A command runs with a `Command` entity: set `.cmd`, then `.run = {'id': ...}`; builds, tests, `git` and `gh` (commit and push too) are the script's to run.
+A script does not only look things up: `run` does what the message asks. A file is changed with an `Edit:` entity — set `path`, `old` and `new`, then `apply` (`Help:edit` shows each part) — and read with `read('/path')` in the results. A command runs with a `Process` entity: set `.cmd`, then `.run = {'id': ...}`; builds, tests, `git` and `gh` (commit and push too) are the script's to run.
 

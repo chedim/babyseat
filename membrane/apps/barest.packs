@@ -10,7 +10,6 @@ door
 door_auth
 fs
 edit
-proc
 cron
 fetch
 router
@@ -21,8 +20,8 @@ semtext
 mentions
 chat
 window
-llm_peer
 llm
+llm_peer
 vector
 embed
 context
@@ -38,4 +37,5 @@ settings
 link_route
 logview
 placement
+voice_room
 reactor

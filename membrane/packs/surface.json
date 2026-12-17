@@ -110,20 +110,34 @@
       "Chat",
       "ChatLine",
       "ChatMessage",
+      "ChatView",
       "Request"
     ],
-    "members": 53,
+    "members": 50,
     "writes": [
       "*.next",
+      "*.recall_on",
       "Doorbell:chat.at",
+      "membrane:*.lane",
+      "membrane:*.last",
       "membrane:*.mention",
+      "membrane:*.pick",
       "membrane:*.prev",
       "membrane:*.queued",
+      "membrane:*.recall_on",
+      "membrane:*.role",
+      "membrane:*.text",
+      "membrane:*.via",
       "membrane:*=ChatLine()",
       "membrane:*=ChatMessage()",
       "membrane:*=SemText()",
       "membrane::Chat:main.last",
-      "membrane::Chat:main=Chat()"
+      "membrane::Chat:main.last_person",
+      "membrane::Chat:main.last_voice_at",
+      "membrane::Chat:main.last_voice_id",
+      "membrane::Chat:main.last_voice_text",
+      "membrane::Chat:main=Chat()",
+      "membrane::ChatView:main=ChatView()"
     ],
     "claims": [
       "/membrane/chat/message",
@@ -131,7 +145,8 @@
       "/membrane/chat/messages"
     ],
     "boot_facts": [
-      "seat_default"
+      "seat_default",
+      "started"
     ],
     "resident": [
       "Doorbell"
@@ -139,23 +154,13 @@
   },
   "components": {
     "imports": [
-      "boot",
-      "link",
-      "proc"
+      "link"
     ],
     "classes": [
-      "Boot",
-      "Command",
       "Component"
     ],
-    "members": 5,
-    "writes": [
-      "Command:components_scan.run",
-      "Command:components_scan=Command()",
-      "Component:*.autoload",
-      "Component:*.binary",
-      "Component:*.ns"
-    ],
+    "members": 3,
+    "writes": [],
     "claims": [],
     "boot_facts": [],
     "resident": [
@@ -220,22 +225,6 @@
     "boot_facts": [
       "ledger"
     ]
-  },
-  "dev": {
-    "imports": [
-      "boot",
-      "proc"
-    ],
-    "classes": [
-      "Boot"
-    ],
-    "members": 1,
-    "writes": [
-      "Command:gh.cmd",
-      "Command:git.cmd"
-    ],
-    "claims": [],
-    "boot_facts": []
   },
   "door": {
     "imports": [
@@ -494,7 +483,6 @@
     "imports": [
       "door",
       "fs",
-      "proc",
       "fetch",
       "sql",
       "store"
@@ -502,13 +490,18 @@
     "classes": [
       "Cliff",
       "Pack",
+      "Query",
       "Request",
       "Return"
     ],
-    "members": 123,
+    "members": 129,
     "writes": [
       "*.[]",
-      "Return:*=Return()"
+      "*.replied_at",
+      "*.reply",
+      "Doorbell:chat.at",
+      "Return:*=Return()",
+      "membrane:*.post"
     ],
     "claims": [
       "/mcp"
@@ -706,18 +699,23 @@
     "members": 4,
     "writes": [],
     "claims": [],
-    "boot_facts": [],
-    "resident": [
-      "File",
-      "Dir"
-    ]
+    "boot_facts": []
+  },
+  "git": {
+    "imports": [],
+    "classes": [
+      "Git"
+    ],
+    "members": 5,
+    "writes": [],
+    "claims": [],
+    "boot_facts": []
   },
   "goalgraph": {
     "imports": [
       "boot",
       "chat",
-      "semtext",
-      "proc"
+      "semtext"
     ],
     "classes": [
       "Boot",
@@ -727,18 +725,17 @@
       "Task",
       "Wait"
     ],
-    "members": 54,
+    "members": 52,
     "writes": [
+      "Pool:workers.pump",
       "Task:*.status",
-      "membrane:*.queued",
+      "membrane:*.lanes",
+      "membrane:*.post",
       "membrane:*=Chat()",
-      "membrane:*=ChatLine()",
-      "membrane:*=ChatMessage()",
-      "membrane:*=SemText()",
+      "membrane::Chat:main.post",
       "membrane::Chat:main=Chat()",
       "ref(goal).replan",
       "ref(goal).tell",
-      "ref(method_cmd).run",
       "ref(parent).status"
     ],
     "claims": [],
@@ -809,12 +806,14 @@
     ],
     "classes": [
       "Boot",
+      "GoalReports",
+      "GoalState",
       "LinkWrite",
       "Page",
       "Peers",
       "Vm"
     ],
-    "members": 30,
+    "members": 39,
     "writes": [
       "*.retire",
       "Peers:seat.born",
@@ -858,6 +857,7 @@
     ],
     "members": 4,
     "writes": [
+      "LinkAllow:chatview.prefixes",
       "LinkAllow:doorbell.prefixes",
       "LinkAllow:log.prefixes",
       "LinkAllow:logview.prefixes",
@@ -889,6 +889,26 @@
     "boot_facts": [
       "cloud_models",
       "seat_default"
+    ]
+  },
+  "llm_peer": {
+    "imports": [
+      "boot"
+    ],
+    "classes": [
+      "Boot",
+      "LlmMsg",
+      "LlmRequest",
+      "LlmTool"
+    ],
+    "members": 15,
+    "writes": [
+      "*.retire"
+    ],
+    "claims": [],
+    "boot_facts": [
+      "llm_swept",
+      "started"
     ]
   },
   "logview": {
@@ -991,30 +1011,6 @@
     "claims": [],
     "boot_facts": []
   },
-  "methods": {
-    "imports": [
-      "boot",
-      "proc"
-    ],
-    "classes": [
-      "Boot",
-      "Methods",
-      "Tool"
-    ],
-    "members": 52,
-    "writes": [
-      "Command:*.cmd",
-      "Command:*.from_method",
-      "Command:*.params",
-      "Command:*.read_only",
-      "Methods:review.untranslated"
-    ],
-    "claims": [],
-    "boot_facts": [],
-    "resident": [
-      "Tool"
-    ]
-  },
   "movelog": {
     "imports": [
       "semtext",
@@ -1093,21 +1089,22 @@
     "claims": [],
     "boot_facts": []
   },
-  "proc": {
-    "imports": [],
+  "reactor": {
+    "imports": [
+      "boot"
+    ],
     "classes": [
-      "Channel",
-      "Command"
+      "Boot",
+      "Reactor"
     ],
-    "members": 12,
-    "writes": [],
+    "members": 4,
+    "writes": [
+      "Reactor:main=Reactor()"
+    ],
     "claims": [],
-    "boot_facts": [
-      "command_timeout_s"
-    ],
+    "boot_facts": [],
     "resident": [
-      "Command",
-      "Channel"
+      "Reactor"
     ]
   },
   "router": {
@@ -1155,6 +1152,16 @@
       "Model",
       "Minds"
     ]
+  },
+  "search": {
+    "imports": [],
+    "classes": [
+      "Search"
+    ],
+    "members": 2,
+    "writes": [],
+    "claims": [],
+    "boot_facts": []
   },
   "semtext": {
     "imports": [],
@@ -1291,6 +1298,29 @@
     "claims": [],
     "boot_facts": []
   },
+  "voice_room": {
+    "imports": [
+      "door"
+    ],
+    "classes": [
+      "Request",
+      "VoiceClient",
+      "VoicePolicy"
+    ],
+    "members": 32,
+    "writes": [
+      "membrane:*.kind",
+      "membrane:*.mic",
+      "membrane:*.on",
+      "membrane:*.out",
+      "membrane:*.seen",
+      "membrane:*=VoiceClient()"
+    ],
+    "claims": [
+      "/membrane/voice/room"
+    ],
+    "boot_facts": []
+  },
   "watchdog": {
     "imports": [
       "boot",
@@ -1319,6 +1349,17 @@
       "Alert",
       "Snap",
       "Watchdog"
+    ]
+  },
+  "window": {
+    "imports": [],
+    "classes": [],
+    "members": 0,
+    "writes": [],
+    "claims": [],
+    "boot_facts": [],
+    "resident": [
+      "Window"
     ]
   }
 }
