@@ -410,6 +410,11 @@ w('Shell:main', 'tick', 5055, 5055000); const a1 = asked();
 assert.deepEqual(a1, a0, 'ten seconds on, the unanswered requests are still waited for: ' + JSON.stringify([a0, a1]));
 w('Shell:main', 'tick', 5090, 5090000); const a2 = asked();
 a2.forEach((id, i) => assert.notEqual(id, a1[i], 'a request overdue by 30 s is asked again: ' + ['state', 'chat', 'machine', 'writes', 'reads'][i]));
+// A POLL THE SEAT ANSWERED WITH AN ERROR says the seat's own words, not "the seat answered 200" (2026-12-17: the clifflet of the state read ran past its time and the person saw only the status)
+w('Nav:now', 'active', true);
+w('Fetch:now:state', 'request_result', { id: 'now-s-x', status: 'ok', http_status: 200, body: JSON.stringify({ jsonrpc: '2.0', id: 1, result: { isError: true, content: [{ type: 'text', text: 'the block ran past its time (30 s)' }] } }) }, 6000001);
+assert.match(get('DomNode:now:note').text, /the seat did not answer the Now tab: the block ran past its time/, 'the seat\'s reason is said: ' + get('DomNode:now:note').text);
+assert.ok(!/seat answered 200/.test(get('DomNode:now:note').text), 'never the bare status');
 w('Nav:now', 'active', false);
 const seq = get('NowView:main').seq;
 w('Shell:main', 'tick', 900, 900000);

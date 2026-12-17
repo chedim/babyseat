@@ -334,7 +334,7 @@ Fetch.nowq getter:
   hs = ${rq}['http_status']
   cs = ${${jd}['result']}['content'] or []
   er = ${jd}['error']
-  {'rid': ${rq}['id'], 'id': str(${jd}['id'] or ''), 'ok': ${rq}['status'] == 'ok' and hs != None and hs >= 200 and hs < 300 and not er and not ${${jd}['result']}['isError'], 'text': ${cs[0]}['text'] if len(cs) > 0 else None, 'msgs': ${jd}['messages'], 'more': ${jd}['more'] == True, 'why': (str(${rq}['head'] or 'the request failed') if ${rq}['status'] != 'ok' else ((str(${er}['message']) if er is Dict else str(er)) if er else 'the seat answered ' + str(hs)))} if rq != None else None
+  {'rid': ${rq}['id'], 'id': str(${jd}['id'] or ''), 'ok': ${rq}['status'] == 'ok' and hs != None and hs >= 200 and hs < 300 and not er and not ${${jd}['result']}['isError'], 'text': ${cs[0]}['text'] if len(cs) > 0 else None, 'msgs': ${jd}['messages'], 'more': ${jd}['more'] == True, 'why': (str(${rq}['head'] or 'the request failed') if ${rq}['status'] != 'ok' else ((str(${er}['message']) if er is Dict else str(er)) if er else (clip(str(${cs[0]}['text'] or ''), 160) if (${${jd}['result']}['isError'] and len(cs) > 0 and str(${cs[0]}['text'] or '') != '') else 'the seat answered ' + str(hs))))} if rq != None else None
 
 -- a read starts on the shell's tick, while the tab is in front and that read is not out
 Shell.tick on-setter now-view-ask-chat:
