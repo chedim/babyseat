@@ -73,6 +73,9 @@ Chat.post on-setter chat-post:
       membrane::Chat[cn]:message[id].lane = v
     FOR v IN ([${this.post}['role']] if ${this.post}['role'] != None else []):
       membrane::Chat[cn]:message[id].role = v
+    -- the latest time a REACTOR message is stamped with (`Chat.last_reply_at`): `Vm.unprocessed` reads this one value, not a scan of the messages
+    FOR r IN ([1] if by == 'reactor' and (${'membrane::Chat:' + cn}['last_reply_at'] == None or at > ${'membrane::Chat:' + cn}['last_reply_at']) else []):
+      ('membrane::Chat:' + cn).last_reply_at = at
     FOR x IN ([1] if ${this.post}['link'] != False else []):
       FOR q IN [y for y in [${'membrane::Chat:' + cn}['last']] if y != None]:
         membrane::Chat[cn]:message[id].prev = q

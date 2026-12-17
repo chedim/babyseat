@@ -136,6 +136,11 @@
     "eid": "membrane::Chat:main",
     "prop": "last",
     "value": "membrane::Chat:main:message:m1-r1"
+   },
+   {
+    "eid": "membrane::Chat:main",
+    "prop": "last_reply_at",
+    "value": 100.001
    }
   ],
   "expect": [
@@ -169,7 +174,8 @@
     ],
     "writes": [
       { "eid": "membrane::Chat:main", "prop": "last_person", "value": "membrane::Chat:main:message:m2" },
-      { "eid": "membrane::Chat:main", "prop": "last", "value": "membrane::Chat:main:message:h1" }
+      { "eid": "membrane::Chat:main", "prop": "last", "value": "membrane::Chat:main:message:h1" },
+      { "eid": "membrane::Chat:main", "prop": "last_reply_at", "value": 150 }
     ],
     "expect": [
       { "eid": "Vm:react", "prop": "unprocessed.eid", "equals": "membrane::Chat:main:message:m2" },

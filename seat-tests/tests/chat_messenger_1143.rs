@@ -332,3 +332,42 @@ fn a_reply_with_no_turn_start_is_stamped_with_the_clock_and_answers_the_message(
     wait_reply(&run, &id, 30);
     assert!(read(&run, "Vm:kitchen", "unprocessed").starts_with("null"), "an answer written after the message is stamped after it: {}", read(&run, "Vm:kitchen", "unprocessed"));
 }
+
+// ---- the mind's WAKE-UP: `Vm:<ns>.unprocessed` is an uncovered getter, its change is a SIGNAL pushed to the peer that subscribed ----
+
+fn subscribe(peer: &mut PeerEnd) { say(peer, vec![Op::Signals { since: 0.0 }]); }
+/// the texts the seat has signalled for `Vm:kitchen.unprocessed` so far, in order (a null value shows as "-")
+fn signalled(ev: &[Event]) -> Vec<String> {
+    ev.iter().filter_map(|e| match e {
+        Event::Op(Op::Signal { eid, prop, value, .. }) if eid == "Vm:kitchen" && prop == "unprocessed" => Some(value["text"].as_str().unwrap_or("-").to_string()),
+        _ => None,
+    }).collect()
+}
+fn heard(peer: &mut PeerEnd, text: &str) -> bool { let t = text.to_string(); peer.until(60_000, move |ev| signalled(ev).iter().any(|x| *x == t)) }
+
+#[test]
+fn every_person_message_is_signalled_to_the_mind_even_while_the_one_before_is_unanswered() {
+    let (run, _n, mut peer) = seat_with_grants("ms-sig", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    subscribe(&mut peer);
+    send(&run, "first");
+    assert!(heard(&mut peer, "first"), "the first message is signalled: {:?}", signalled(&peer.events));
+    send(&run, "second");
+    assert!(heard(&mut peer, "second"), "the second one too, while the first is still unanswered: {:?}", signalled(&peer.events));
+}
+
+#[test]
+fn a_message_written_after_an_idle_turns_late_reply_is_signalled() {
+    let (run, _n, mut peer) = seat_with_grants("ms-sig2", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    subscribe(&mut peer);
+    let id = send(&run, "first");
+    let said = at_of(&run, &eid(&id, ""));
+    assert!(heard(&mut peer, "first"), "{:?}", signalled(&peer.events));
+    reactor_reply_from_turn(&mut peer, "one", "answer to first", said + 0.001);
+    wait_reply(&run, &id, 30);
+    let before = read(&run, "Vm:kitchen", "unprocessed");
+    send(&run, "third");
+    let ok = heard(&mut peer, "third");
+    assert!(ok, "a message after an answered one is signalled: signals {:?}; unprocessed before {before}, after {}", signalled(&peer.events), read(&run, "Vm:kitchen", "unprocessed"));
+}
