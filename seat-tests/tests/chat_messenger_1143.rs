@@ -371,3 +371,51 @@ fn a_message_written_after_an_idle_turns_late_reply_is_signalled() {
     let ok = heard(&mut peer, "third");
     assert!(ok, "a message after an answered one is signalled: signals {:?}; unprocessed before {before}, after {}", signalled(&peer.events), read(&run, "Vm:kitchen", "unprocessed"));
 }
+
+use graphlink_shm::cells::{Cell, CellsReader};
+fn seat_cells(name: &str) -> CellsReader {
+    let end = Instant::now() + Duration::from_secs(60);
+    loop { match CellsReader::attach(format!("/gl-{name}-sc")) { Ok(r) => return r, Err(e) => { assert!(Instant::now() < end, "no cell table: {e}"); std::thread::sleep(Duration::from_millis(50)); } } }
+}
+/// the peer subscribes its own `Vm:kitchen.unprocessed` the way the reactor does: a prefix with the one prop; the seat publishes the CURRENT value into a cell the peer reads
+fn sub_unprocessed(peer: &mut PeerEnd) { say(peer, vec![Op::Sub { target: graphlink_core::frame::Target::Prefix("Vm:kitchen".into()), props: Some(vec!["unprocessed".into()]), limit: None }]); }
+/// the text of the `unprocessed` value in the peer's replica ("-" for null or no cell yet)
+fn replica_text(r: &CellsReader) -> String {
+    let c: Option<Cell> = r.get("Vm:kitchen\u{1}unprocessed", 1_000_000, 32).unwrap();
+    c.and_then(|c| c.value["text"].as_str().map(String::from)).unwrap_or_else(|| "-".into())
+}
+fn unprocessed_is_null(run: &Run) -> bool { read(run, "Vm:kitchen", "unprocessed").starts_with("null") }
+fn replica_becomes(r: &CellsReader, text: &str, secs: u64) -> bool {
+    let end = Instant::now() + Duration::from_secs(secs);
+    while Instant::now() < end { if replica_text(r) == text { return true; } std::thread::sleep(Duration::from_millis(100)); }
+    false
+}
+
+#[test]
+fn the_seat_publishes_the_unprocessed_value_to_a_peer_that_subscribed_it_and_keeps_it_current() {
+    let (run, n, mut peer) = seat_with_grants("ms-val", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    let cells = seat_cells(&n.0);
+    sub_unprocessed(&mut peer);
+    send(&run, "first");
+    assert!(replica_becomes(&cells, "first", 60), "the replica shows the message once it arrives: {}", replica_text(&cells));
+    send(&run, "second");
+    assert!(replica_becomes(&cells, "second", 60), "and the next one, while the first is unanswered: {}", replica_text(&cells));
+}
+
+#[test]
+fn the_replica_keeps_the_answered_message_and_shows_the_next_one_after_it() {
+    let (run, n, mut peer) = seat_with_grants("ms-val2", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    let cells = seat_cells(&n.0);
+    sub_unprocessed(&mut peer);
+    let id = send(&run, "first");
+    let said = at_of(&run, &eid(&id, ""));
+    assert!(replica_becomes(&cells, "first", 60), "{}", replica_text(&cells));
+    reactor_reply_from_turn(&mut peer, "one", "answer to first", said + 0.001);
+    wait_reply(&run, &id, 30);
+    // a null is NOT published: the replica keeps the last message (the reactor keeps its own set of answered messages, so it does not answer it twice)
+    assert!(unprocessed_is_null(&run), "the seat's value is null once answered");
+    send(&run, "third");
+    assert!(replica_becomes(&cells, "third", 60), "a message after an answered one shows: {}", replica_text(&cells));
+}
