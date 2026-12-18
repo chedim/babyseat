@@ -34,3 +34,30 @@ fn the_reactors_own_machinery_is_not_shown_when_the_target_is_the_reactor() {
     h.pump();
     assert_eq!((h.get("Reactor:1", "ins"), h.get("Reactor:1", "outs")), (json!([]), json!([])));
 }
+
+fn reply(h: &Host, id: u32, text: &str) {
+    h.write("Reactor:1", "reply", json!({"id": id, "text": text}), "person");
+    h.pump();
+}
+fn target(h: &Host, t: &str) {
+    h.write("Reactor:1", "stack", json!([{"t": t, "c": "a pack"}]), "person");
+    h.pump();
+}
+
+#[test]
+fn a_reply_to_a_pack_target_loads_its_text_and_a_refused_text_comes_back_as_its_error() {
+    let h = host();
+    h.born("Reactor:1", "Reactor", props(json!({})), "person");
+    h.born("Pack:mine", "Pack", props(json!({})), "person");
+    target(&h, "Pack:mine");
+    reply(&h, 1, r#"[["text", "PACK mine 1\nMine.hello getter: 'hi'"]]"#);
+    assert_eq!(h.get("Pack:mine", "loaded"), json!(true));
+    target(&h, "Pack:mine");
+    h.write("Reactor:1", "turn_at", json!(1), "person");
+    h.pump();
+    reply(&h, 2, r#"[["text", "PACK mine 1\nMine.hello getter: ("]]"#);
+    let e = h.get("Pack:mine", "error");
+    assert!(e.as_str().map_or(false, |s| !s.is_empty()), "{e:?}");
+    target(&h, "Pack:mine");
+    assert!(prompt(&h).contains("\nCHANGED") && prompt(&h).contains("None -> pack mine"), "{}", prompt(&h));
+}
