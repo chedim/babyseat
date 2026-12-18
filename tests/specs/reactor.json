@@ -360,5 +360,86 @@
         "equals": "Note:1"
       }
     ]
+  },
+  {
+    "name": "reactor: the prompt shows the target's getters as IN and the slots its setters fill as OUT, with their current values",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/cron.c1f",
+      "membrane/packs/reactor.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Reactor:1",
+        "class": "Reactor",
+        "props": {
+          "stack": [
+            {
+              "t": "Cron:a",
+              "c": ""
+            }
+          ]
+        }
+      },
+      {
+        "eid": "Cron:a",
+        "class": "Cron",
+        "props": {
+          "schedule": "@every 5m",
+          "enabled": true
+        }
+      }
+    ],
+    "writes": [],
+    "expect": [
+      {
+        "eid": "Reactor:1",
+        "prop": "prompt",
+        "contains": "\nIN [["
+      },
+      {
+        "eid": "Reactor:1",
+        "prop": "prompt",
+        "contains": "'text', '@every 5m'"
+      },
+      {
+        "eid": "Reactor:1",
+        "prop": "prompt",
+        "contains": "\nOUT [["
+      },
+      {
+        "eid": "Reactor:1",
+        "prop": "prompt",
+        "contains": "'schedule', '@every 5m'"
+      }
+    ]
+  },
+  {
+    "name": "reactor: the reactor's own machinery is not shown when the target is the reactor itself",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/cron.c1f",
+      "membrane/packs/reactor.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Reactor:1",
+        "class": "Reactor",
+        "props": {}
+      }
+    ],
+    "writes": [],
+    "expect": [
+      {
+        "eid": "Reactor:1",
+        "prop": "ins",
+        "equals": []
+      },
+      {
+        "eid": "Reactor:1",
+        "prop": "outs",
+        "equals": []
+      }
+    ]
   }
 ]
