@@ -18,10 +18,10 @@ A chat is a Reactor by carrying the class (`parents` has `cls:reactor`): its `IN
 
 The model answers with a call of one of two tools, and nothing else; its text is not read. The first call of `edit` or `return` in the answer is the answer, later calls are ignored.
 
-- **`edit(target, context)`** goes to a different entity: it pushes a frame `{t: target, c: context}` on the reactor's `stack` and leaves the frame it was called from below it, waiting, like a method call. `context` is a note the model writes to itself, shown at the top of the turn. An `edit` of the target itself pushes nothing and is unusable.
-- **`return(slots, report)`** finishes the edit session of the target: `slots` (an object, `{slot: value}`, may be empty) is set on the target, the frame pops, and `report` (text) is handed on. A class is a pack text; it is compiled, and a refused text shows as `error` on the next turn (`CHANGED`), until it compiles.
-  - A frame above the bottom hands its `report` to the frame below: the lower frame's note gets a line `RETURNED <target>: <report>`, and the model is asked again about that frame.
-  - The bottom frame (the reactor entity itself) hands its `report` to the entity: it is written as `Reactor.report`. A chat is such an entity, and the chat pack posts its `report` as the reactor's message. So a long job is one chain of frames, each report refining the one below, and only the last `report` reaches the chat.
+- **`edit(target, context)`** is a function call into another entity: it pushes a frame `{t: target, c: context}` on the reactor's `stack` and leaves the frame it was called from below it, waiting. `context` is a note the model writes to itself, shown at the top of the turn. An `edit` of the target itself pushes nothing and is unusable.
+- **`return(slots, report)`** is the function's return: `slots` (an object, `{slot: value}`, may be empty) is set on the target, the frame pops, and `report` (text) is the return value. A class is a pack text; it is compiled, and a refused text shows as `error` on the next turn (`CHANGED`), until it compiles.
+  - **To the caller:** each frame keeps its own conversation `m`, the messages after its first prompt. An `edit` appends the model's call to the caller's `m` (an assistant message with `tool_calls`); when the callee returns, its `report` is appended to the caller's `m` as the tool result (a `tool` message), and the caller is asked again, so the model sees its own call and what came back, like a function call.
+  - **To the entity:** the bottom frame (the reactor entity itself) hands its `report` to the entity: it is written as `Reactor.report` `{id, text}`. A chat is such an entity, and the chat pack posts its `report` as the reactor's message. So a long job is one chain of calls, and only the last `report` reaches the chat.
 
 The `return` of a frame whose slots hold a reasoned ref to something absent or pending opens create mode (below) after the pop.
 
@@ -33,7 +33,7 @@ The engine's own `refused` note (written on an entity when one of its writes is 
 
 ## The two tools
 
-The ask offers both as function tools (`LlmTool:<rid>:0` is `edit`, `LlmTool:<rid>:1` is `return`, both listed in the request's `tools`). `arguments` is an object or its JSON text. The prompt's `TARGET` line says the model is editing that entity now. The tool nodes are retired with the round.
+The ask sends, in order: the owner's `how` (system), the frame's prompt (user; what the target is NOW, built again at every ask), then the frame's own conversation `m`; and it offers both tools (`LlmTool:<rid>:0` is `edit`, `LlmTool:<rid>:1` is `return`, both listed in the request's `tools`). `arguments` is an object or its JSON text. The prompt's `TARGET` line says the model is editing that entity now. The messages and the tool nodes of a round are retired with it.
 
 ## A reasoned ref in a field creates
 

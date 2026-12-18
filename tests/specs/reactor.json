@@ -226,7 +226,7 @@
     ]
   },
   {
-    "name": "reactor: return pops to the frame below and hands it the report",
+    "name": "reactor: return pops to the frame below",
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/llm_peer.c1f",
@@ -288,11 +288,6 @@
         "eid": "Reactor:1",
         "prop": "cur",
         "equals": "Note:1"
-      },
-      {
-        "eid": "Reactor:1",
-        "prop": "note",
-        "equals": "\nRETURNED Note:2: all fine"
       }
     ]
   },
