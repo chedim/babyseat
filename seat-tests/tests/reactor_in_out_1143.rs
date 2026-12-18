@@ -92,3 +92,17 @@ fn the_target_line_says_the_model_is_editing_it_now() {
     let p = prompt(&h);
     assert!(p.contains("TARGET Reactor:1 (you are editing it now: answer with its slots; call edit only to go to a different entity)"), "{p}");
 }
+
+#[test]
+fn a_hidden_field_of_the_owner_is_not_shown_and_a_change_of_it_asks_nothing() {
+    let h = host();
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "settings": {"max_new": 7}, "mood": "calm", "last": "m1", "hidden": ["last"]})), "person");
+    h.pump();
+    let p = prompt(&h);
+    assert!(p.contains("mood") && !p.contains("last"), "{p}");
+    let open = h.get("Reactor:1", "open");
+    h.write("Reactor:1", "last", json!("m2"), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "shown"), h.get("Reactor:1", "sent"), "nothing the model sees changed");
+    assert_eq!(h.get("Reactor:1", "open"), open);
+}
