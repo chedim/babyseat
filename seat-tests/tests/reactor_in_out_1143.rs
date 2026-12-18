@@ -61,3 +61,15 @@ fn a_reply_to_a_pack_target_loads_its_text_and_a_refused_text_comes_back_as_its_
     target(&h, "Pack:mine");
     assert!(prompt(&h).contains("\nCHANGED") && prompt(&h).contains("None -> pack mine"), "{}", prompt(&h));
 }
+
+#[test]
+fn a_pack_target_shows_the_c1f_help_and_another_target_does_not() {
+    let h = host();
+    h.born("Help:c1f", "Help", props(json!({"text": "HOW TO WRITE C1F"})), "person");
+    h.born("Pack:mine", "Pack", props(json!({})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({})), "person");
+    target(&h, "Pack:mine");
+    assert!(prompt(&h).contains("\nHELP HOW TO WRITE C1F"), "{}", prompt(&h));
+    target(&h, "Reactor:1");
+    assert!(!prompt(&h).contains("HELP"), "{}", prompt(&h));
+}

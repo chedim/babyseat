@@ -9,7 +9,7 @@ An entity that carries the class `Reactor` is served by a model: the entity is "
 ONE target at a time, serialized, and nothing else. The target starts as the reactor entity itself.
 
 - **An entity** is shown as `IN` (its getters: what flows into the model), `OUT` (its setters: the slots the model fills, with the setter's comment) and `SET` (its stored values). A field that changed since the model was last asked (`turn_at` stamps `seen`) is listed again on a `CHANGED` line as `[name, "old -> new"]`, so the model sees what moved.
-- **A class** is its pack: the target `Pack:<name>` (docs/cliffvm.md, "Pack entities"), shown as `SET` of `text` (the c1f), `loaded` and `error` (the loader's reason, kept while the old text still runs). A reply `[["text", "<c1f>"]]` loads it.
+- **A class** is its pack: the target `Pack:<name>` (docs/cliffvm.md, "Pack entities"), shown as `SET` of `text` (the c1f), `loaded` and `error` (the loader's reason, kept while the old text still runs). A reply `[["text", "<c1f>"]]` loads it. A pack target also shows `HELP`: the text of `Help:c1f`, how to write c1f, so the model knows the language it is writing.
 - The model is asked when what it is shown changes, and only then: an idle reactor costs nothing.
 
 ## What the model answers
