@@ -76,3 +76,18 @@ fn an_error_answer_is_not_a_reply_and_the_request_stays_open() {
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"));
     assert!(h.exists("membrane::LlmRequest:Reactor-1-1"));
 }
+
+#[test]
+fn an_entity_that_carries_the_class_asks_again_when_its_values_change_even_if_its_own_class_has_a_getter_of_a_reactor_name() {
+    let h = host();
+    h.load_pack("room", "PACK room 1\nRoom.view getter: 'same'\n").unwrap();
+    h.rebuild();
+    h.born("Room:a", "Room", props(json!({"parents": ["cls:room", "cls:reactor"], "server": "claude", "mood": "calm"})), "person");
+    h.pump();
+    assert_eq!(h.get("Room:a", "open"), json!("Room-a-1"));
+    answer(&h, "Room-a-1", "done", "[]");
+    assert_eq!(h.get("Room:a", "open"), J::Null, "an empty reply: nothing more is asked while nothing changed");
+    h.write("Room:a", "mood", json!("angry"), "person");
+    h.pump();
+    assert_eq!(h.get("Room:a", "open"), json!("Room-a-2"), "a stored value changed: the model is asked again");
+}
