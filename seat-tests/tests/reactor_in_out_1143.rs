@@ -73,3 +73,12 @@ fn a_pack_target_shows_the_c1f_help_and_another_target_does_not() {
     target(&h, "Reactor:1");
     assert!(!prompt(&h).contains("HELP"), "{}", prompt(&h));
 }
+
+#[test]
+fn the_owners_fields_are_not_shown_to_the_model_when_the_target_is_the_reactor() {
+    let h = host();
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "settings": {"max_new": 7}, "how": "SECRET INSTRUCTION", "mood": "calm"})), "person");
+    h.pump();
+    let p = prompt(&h);
+    assert!(p.contains("mood") && !p.contains("SECRET INSTRUCTION") && !p.contains("max_new") && !p.contains("claude"), "{p}");
+}

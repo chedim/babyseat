@@ -16,7 +16,7 @@ Reactor.values getter: [[q, ${this.cur}[q]] for q in this.slots]
 Reactor.was getter: ${this.seen}['v'] if (this.seen != None and ${this.seen}['t'] == this.cur) else []
 Reactor.changes getter: [[p[0], str(head([w[1] for w in this.was if w[0] == p[0]], 1)[0]) + ' -> ' + str(p[1])] for p in this.values if len([w for w in this.was if w[0] == p[0] and w[1] != p[1]]) > 0]
 -- IN: the target's getters with their values (what flows into the model); OUT: the slots its setters fill with the value each holds now. Each member that has a comment block above its definition carries it as its last element. The reactor's own machinery (`mine`) is not shown when the target is the reactor itself: a view that listed `prompt` among its own getters would be built from itself.
-Reactor.mine getter: ['kind', 'frames', 'top', 'cur', 'note', 'slots', 'values', 'help', 'was', 'changes', 'gdocs', 'sdocs', 'ins', 'outs', 'mine', 'prompt', 'turn_at', 'picks', 'pairs', 'opens', 'fresh', 'act', 'stack', 'seen', 'reply', 'done', 'shown', 'nextrid', 'want', 'req', 'ans', 'got', 'rid', 'open', 'sent', 'n', 'fin']
+Reactor.mine getter: ['kind', 'frames', 'top', 'cur', 'note', 'slots', 'values', 'help', 'was', 'changes', 'gdocs', 'sdocs', 'ins', 'outs', 'mine', 'prompt', 'turn_at', 'picks', 'pairs', 'opens', 'fresh', 'act', 'stack', 'seen', 'reply', 'done', 'shown', 'nextrid', 'want', 'req', 'ans', 'got', 'rid', 'open', 'sent', 'n', 'fin', 'server', 'settings', 'how']
 Reactor.gdocs getter: meta(this.cur)['getter_docs']
 Reactor.sdocs getter: meta(this.cur)['setter_docs']
 Reactor.ins getter: [concat([g, ${this.cur}[g]], ([str(${this.gdocs}[g])] if ${this.gdocs}[g] != None else [])) for g in meta(this.cur)['getters'] if not (this.cur == this.eid and g in this.mine)]
