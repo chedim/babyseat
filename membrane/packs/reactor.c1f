@@ -57,7 +57,7 @@ Reactor.want getter: this.view if (this.server != None and this.open == None and
 Reactor.want on-setter reactor-ask:
   WHEN this.want != None:
     ('membrane::LlmMsg:' + this.nextrid + ':0') = LlmMsg(role: 'user', content: this.prompt)
-    ('membrane::LlmRequest:' + this.nextrid) = LlmRequest(server: this.server, messages: ['membrane::LlmMsg:' + this.nextrid + ':0'])
+    ('membrane::LlmRequest:' + this.nextrid) = LlmRequest(server: this.server, settings: this.settings, messages: ['membrane::LlmMsg:' + this.nextrid + ':0'])
     this.sent = this.view
     this.turn_at = (this.n or 0) + 1
     this.n = (this.n or 0) + 1

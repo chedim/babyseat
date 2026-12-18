@@ -17,7 +17,7 @@ fn host() -> Host {
 }
 fn reactor(h: &Host) {
     h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
-    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "stack": [{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a thing"}]})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "settings": {"max_new": 7}, "stack": [{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a thing"}]})), "person");
     h.pump();
 }
 fn answer(h: &Host, rid: &str, state: &str, text: &str) {
@@ -35,6 +35,7 @@ fn a_change_of_what_the_model_is_shown_writes_a_request_with_the_prompt_and_keep
     reactor(&h);
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"));
     assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "server"), json!("claude"));
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "settings"), json!({"max_new": 7}), "the owner's settings go on the request");
     let p = h.get("Reactor:1", "prompt");
     assert_eq!(h.get("membrane::LlmMsg:Reactor-1-1:0", "content"), p);
     assert_eq!(h.get("membrane::LlmMsg:Reactor-1-1:0", "role"), json!("user"));
