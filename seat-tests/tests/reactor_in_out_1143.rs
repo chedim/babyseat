@@ -1,0 +1,36 @@
+//! The Reactor class (docs/reactor.md): the prompt shows the target's getters as IN and the slots its setters fill as OUT. The spec harness does not build the class members `meta` reads, so this runs on a host.
+mod common;
+use cliffvm::host::{Host, Options};
+use serde_json::{json, Map, Value as J};
+
+fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
+fn host() -> Host {
+    let n = common::unique();
+    let mut o = Options::new(Some(std::env::temp_dir().join(format!("reactor-{}-{n}.sqlite3", std::process::id())).to_string_lossy().to_string()));
+    o.effects = false;
+    let h = Host::open(o).unwrap();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    for n in ["boot", "cron", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
+    h.rebuild();
+    h
+}
+fn prompt(h: &Host) -> String { h.get("Reactor:1", "prompt").as_str().unwrap_or("").to_string() }
+
+#[test]
+fn the_prompt_shows_getters_as_in_and_setter_slots_as_out_with_their_values() {
+    let h = host();
+    h.born("Cron:a", "Cron", props(json!({"schedule": "@every 5m", "enabled": true})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"stack": [{"t": "Cron:a", "c": ""}]})), "person");
+    h.pump();
+    let p = prompt(&h);
+    assert!(p.contains("\nIN [[") && p.contains("[\"text\",\"@every 5m\""), "{p}");
+    assert!(p.contains("\nOUT [[") && p.contains("[\"schedule\",\"@every 5m\""), "{p}");
+}
+
+#[test]
+fn the_reactors_own_machinery_is_not_shown_when_the_target_is_the_reactor() {
+    let h = host();
+    h.born("Reactor:1", "Reactor", props(json!({})), "person");
+    h.pump();
+    assert_eq!((h.get("Reactor:1", "ins"), h.get("Reactor:1", "outs")), (json!([]), json!([])));
+}

@@ -386,7 +386,10 @@
         "class": "Cron",
         "props": {
           "schedule": "@every 5m",
-          "enabled": true
+          "enabled": true,
+          "parents": [
+            "cls:Cron"
+          ]
         }
       }
     ],
@@ -411,34 +414,6 @@
         "eid": "Reactor:1",
         "prop": "prompt",
         "contains": "'schedule', '@every 5m'"
-      }
-    ]
-  },
-  {
-    "name": "reactor: the reactor's own machinery is not shown when the target is the reactor itself",
-    "packs": [
-      "membrane/packs/boot.c1f",
-      "membrane/packs/cron.c1f",
-      "membrane/packs/reactor.c1f"
-    ],
-    "given": [
-      {
-        "eid": "Reactor:1",
-        "class": "Reactor",
-        "props": {}
-      }
-    ],
-    "writes": [],
-    "expect": [
-      {
-        "eid": "Reactor:1",
-        "prop": "ins",
-        "equals": []
-      },
-      {
-        "eid": "Reactor:1",
-        "prop": "outs",
-        "equals": []
       }
     ]
   }
