@@ -243,3 +243,16 @@ fn a_return_sets_only_slots_the_target_has_and_a_new_name_is_not_made() {
     assert_eq!(h.get("Thing:a", "n"), json!(5), "a slot it has is set");
     assert!(h.get("Thing:a", "cmd").is_null(), "a name it does not have is not made");
 }
+
+#[test]
+fn a_usable_answer_that_only_clears_the_told_line_asks_nothing_more() {
+    let h = host();
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "settings": {"max_new": 7}, "mood": "calm"})), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"));
+    feed(&h, "Reactor-1-1", "done", "stop", "I have nothing to do.", None);
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the unusable answer is told to the model");
+    ret(&h, "Reactor-1-2", json!({}), "");
+    assert!(h.get("Reactor:1", "flaw").is_null(), "the told-line is cleared");
+    assert!(h.get("Reactor:1", "open").is_null(), "and nothing is asked again: {}", h.get("Reactor:1", "open"));
+}

@@ -94,15 +94,18 @@ fn the_target_line_says_the_model_is_editing_it_now() {
 }
 
 #[test]
-fn a_hidden_field_of_the_owner_is_not_shown_and_a_change_of_it_asks_nothing() {
+fn a_disabled_field_is_shown_but_a_change_of_it_asks_nothing_and_a_return_cannot_set_it() {
     let h = host();
-    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "settings": {"max_new": 7}, "mood": "calm", "last": "m1", "hidden": ["last"]})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "settings": {"max_new": 7}, "mood": "calm", "last": "m1", "disabled": ["last"]})), "person");
     h.pump();
-    let p = prompt(&h);
-    assert!(p.contains("mood") && !p.contains("last"), "{p}");
+    assert!(prompt(&h).contains("last"), "it is shown");
     let open = h.get("Reactor:1", "open");
     h.write("Reactor:1", "last", json!("m2"), "person");
     h.pump();
-    assert_eq!(h.get("Reactor:1", "shown"), h.get("Reactor:1", "sent"), "nothing the model sees changed");
+    assert_eq!(h.get("Reactor:1", "shown"), h.get("Reactor:1", "sent"), "nothing that counts changed");
     assert_eq!(h.get("Reactor:1", "open"), open);
+    h.write("Reactor:1", "reply", json!({"id": "Reactor-1-1", "text": "", "calls": [{"name": "return", "arguments": {"slots": {"last": "forged", "mood": "sad"}, "report": ""}}]}), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "last"), json!("m2"), "a disabled field is not set");
+    assert_eq!(h.get("Reactor:1", "mood"), json!("sad"));
 }
