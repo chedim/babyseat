@@ -1,6 +1,7 @@
 PACK reactor 1
 IMPORT boot 1
 IMPORT llm_peer 1
+IMPORT fs 1
 -- THE REACTOR CLASS, THE REACTIVE I (docs/reactor.md): an entity that carries the class Reactor is served by a model. The model's whole context is ONE target, `prompt`; its whole answer is a call of `edit` (go to another entity) or of `return` (finish: set slots, report).
 -- `stack` is a list of frames {t: target, c: the model's own note}; the top frame is the target, the bottom (an empty stack) is the reactor entity itself.
 -- `edit` pushes a frame; `return` sets slots on the target, pops, and hands its report to the frame below (the bottom frame: to `report` on the entity).
@@ -20,7 +21,7 @@ Reactor.values getter: [[q, ${this.cur}[q]] for q in this.slots]
 Reactor.was getter: ${this.seen}['v'] if (this.seen != None and ${this.seen}['t'] == this.cur) else []
 Reactor.changes getter: [[p[0], str(head([w[1] for w in this.was if w[0] == p[0]], 1)[0]) + ' -> ' + str(p[1])] for p in this.values if len([w for w in this.was if w[0] == p[0] and w[1] != p[1]]) > 0]
 -- IN: the target's getters with their values (what flows into the model); OUT: the slots its setters fill with the value each holds now. Each member that has a comment block above its definition carries it as its last element. The reactor's own machinery (`mine`) is not shown when the target is the reactor itself: a view that listed `prompt` among its own getters would be built from itself.
-Reactor.mine getter: ['kind', 'frames', 'top', 'cur', 'note', 'slots', 'values', 'help', 'was', 'changes', 'gdocs', 'sdocs', 'ins', 'outs', 'mine', 'prompt', 'turn_at', 'fresh', 'act', 'stack', 'seen', 'reply', 'done', 'shown', 'nextrid', 'want', 'req', 'ans', 'got', 'rid', 'open', 'sent', 'n', 'fin', 'flaw', 'server', 'settings', 'how', 'refused', 'below', 'convo', 'indexed', 'callmsg', 'calls', 'pick', 'kind_of', 'push', 'pairs', 'opens', 'said', 'report']
+Reactor.mine getter: ['kind', 'frames', 'top', 'cur', 'note', 'slots', 'values', 'help', 'was', 'changes', 'gdocs', 'sdocs', 'ins', 'outs', 'mine', 'prompt', 'turn_at', 'fresh', 'act', 'stack', 'seen', 'reply', 'done', 'shown', 'nextrid', 'want', 'req', 'ans', 'got', 'rid', 'open', 'sent', 'n', 'fin', 'flaw', 'server', 'settings', 'how', 'refused', 'below', 'settable', 'record', 'convo', 'indexed', 'callmsg', 'calls', 'pick', 'kind_of', 'push', 'pairs', 'opens', 'said', 'report']
 Reactor.gdocs getter: meta(this.cur)['getter_docs']
 Reactor.sdocs getter: meta(this.cur)['setter_docs']
 Reactor.ins getter: [concat([g, ${this.cur}[g]], ([str(${this.gdocs}[g])] if ${this.gdocs}[g] != None else [])) for g in meta(this.cur)['getters'] if not (this.cur == this.eid and g in this.mine)]
@@ -37,7 +38,9 @@ Reactor.calls getter: [{'n': c['name'], 'a': (c['arguments'] if c['arguments'] i
 Reactor.pick getter: head(this.calls, 1)[0] if len(this.calls) > 0 else None
 Reactor.kind_of getter: ${this.pick}['n'] if (this.pick != None and ((${this.pick}['n'] == 'return' and ${this.pick}['a'] is Dict) or (${this.pick}['n'] == 'edit' and ${this.pick}['a'] is Dict and ${this.pick}['a']['target'] != None and str(${this.pick}['a']['target']) != this.cur))) else None
 -- `return`: the slots to set ([name, value] pairs, in order) and the report
-Reactor.pairs getter: [[k, ${${this.pick}['a']}['slots'][k]] for k in keys(${${this.pick}['a']}['slots'])] if (this.kind_of == 'return' and ${${this.pick}['a']}['slots'] is Dict) else []
+-- the names a `return` may set: the properties the target holds (and a pack's text) and the ones a setter takes: a name the target does not have is never made
+Reactor.settable getter: concat(this.slots, [o[0] for o in this.outs])
+Reactor.pairs getter: [[k, ${${this.pick}['a']}['slots'][k]] for k in keys(${${this.pick}['a']}['slots']) if k in this.settable] if (this.kind_of == 'return' and ${${this.pick}['a']}['slots'] is Dict) else []
 Reactor.said getter: str(${${this.pick}['a']}['report'] or '') if this.kind_of == 'return' else ''
 -- a reasoned ref in a slot that points at something absent or pending opens create mode on it: a frame with the ref's `why` as its note (the last one listed ends on top). Nothing is made by opening it.
 Reactor.opens getter: [{'t': r['$ref'], 'c': str(r['why'] or '')} for r in fold([], [concat(acc, (p[1] if p[1] is List else [p[1]])) for p in this.pairs]) if (r is Dict and r['$ref'] != None and (startswith(str(why(meta(r['$ref']))), 'absent') or startswith(str(why(meta(r['$ref']))), 'pending')))]
@@ -46,10 +49,14 @@ Reactor.callmsg getter: {'role': 'assistant', 'content': '', 'tool_calls': [{'id
 Reactor.push getter: {'t': str(${${this.pick}['a']}['target']), 'c': str(${${this.pick}['a']}['context'] or '')} if this.kind_of == 'edit' else None
 -- a reply nobody handled yet: `done` is the id of the last one, so a handled reply is never read again; the getter is what the setter below fires on (a setter cannot read a getter that depends on its own trigger). An answer that is neither (prose, nothing) is `flaw`: it changes nothing and the model is told on the next ask.
 Reactor.act getter: {'id': ${this.reply}['id'], 'kind': this.kind_of, 'pairs': this.pairs, 'opens': this.opens, 'push': this.push, 'callmsg': this.callmsg, 'report': this.said, 'flaw': (str(${this.reply}['text'] or '') or '(nothing)') if this.kind_of == None else None} if (this.reply != None and ${this.reply}['id'] != this.done) else None
+-- the line of the model log: what the model got (the request's messages and tool specs) and its raw answer
+Reactor.record getter: str({'at': clock, 'id': ${this.reply}['id'], 'messages': [{'role': ${m}['role'], 'content': ${m}['content'], 'tool_calls': ${m}['tool_calls']} for m in ${'membrane::LlmRequest:' + str(${this.reply}['id'])}['messages']], 'tools': [${t}['spec'] for t in ['membrane::LlmTool:' + str(${this.reply}['id']) + ':0', 'membrane::LlmTool:' + str(${this.reply}['id']) + ':1']], 'answer': this.reply}) if (this.reply != None and ${'membrane::LlmRequest:' + str(${this.reply}['id'])}['messages'] != None) else None
 Reactor.act on-setter reactor-apply:
   WHEN this.act != None:
     this.done = ${this.act}['id']
     this.flaw = ${this.act}['flaw']
+    ('File:reactor-model-log') = File(path: 'reactor-model.log')
+    ('File:reactor-model-log').write = {'id': 'r' + str(${this.act}['id']), 'content': this.record + '\n', 'append': True}
     FOR p IN ${this.act}['pairs']:
       (this.cur).[p[0]] = p[1]
     FOR mid IN (${'membrane::LlmRequest:' + str(${this.act}['id'])}['messages'] or []):

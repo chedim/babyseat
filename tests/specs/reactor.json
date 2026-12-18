@@ -3,6 +3,7 @@
     "name": "reactor: the prompt shows the target's values and each field that changed since the last ask as old -> new",
     "packs": [
       "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
       "membrane/packs/llm_peer.c1f",
       "membrane/packs/reactor.c1f"
     ],
@@ -59,6 +60,7 @@
     "name": "reactor: a field that did not change since the last ask shows no old -> new",
     "packs": [
       "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
       "membrane/packs/llm_peer.c1f",
       "membrane/packs/reactor.c1f"
     ],
@@ -105,6 +107,7 @@
     "name": "reactor: edit pushes a frame with its context on top of the caller; the entity itself is the bottom frame",
     "packs": [
       "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
       "membrane/packs/llm_peer.c1f",
       "membrane/packs/reactor.c1f"
     ],
@@ -160,6 +163,7 @@
     "name": "reactor: a reply sets slots on the target only",
     "packs": [
       "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
       "membrane/packs/llm_peer.c1f",
       "membrane/packs/reactor.c1f"
     ],
@@ -229,6 +233,7 @@
     "name": "reactor: return pops to the frame below",
     "packs": [
       "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
       "membrane/packs/llm_peer.c1f",
       "membrane/packs/reactor.c1f"
     ],
@@ -295,6 +300,7 @@
     "name": "reactor: a reasoned ref to an entity that does not exist opens a frame on it with the why",
     "packs": [
       "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
       "membrane/packs/llm_peer.c1f",
       "membrane/packs/reactor.c1f"
     ],
@@ -331,7 +337,7 @@
               "name": "return",
               "arguments": {
                 "slots": {
-                  "kid": {
+                  "body": {
                     "$ref": "Note:9",
                     "why": "make it"
                   }
@@ -360,6 +366,7 @@
     "name": "reactor: a reasoned ref to an entity that exists opens nothing: the bottom frame returned, so the reactor itself is the target",
     "packs": [
       "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
       "membrane/packs/llm_peer.c1f",
       "membrane/packs/reactor.c1f"
     ],
@@ -403,7 +410,7 @@
               "name": "return",
               "arguments": {
                 "slots": {
-                  "kid": {
+                  "body": {
                     "$ref": "Note:2",
                     "why": "see"
                   }
@@ -420,6 +427,111 @@
         "eid": "Reactor:1",
         "prop": "cur",
         "equals": "Reactor:1"
+      }
+    ]
+  },
+  {
+    "name": "reactor: a round is appended to the model log with the request's id",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/llm_peer.c1f",
+      "membrane/packs/reactor.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Reactor:1",
+        "class": "Reactor",
+        "props": {
+          "stack": [
+            {
+              "t": "Note:1",
+              "c": ""
+            }
+          ]
+        }
+      },
+      {
+        "eid": "Note:1",
+        "class": "Note",
+        "props": {
+          "body": "x"
+        }
+      },
+      {
+        "eid": "Note:2",
+        "class": "Note",
+        "props": {
+          "body": "keep"
+        }
+      },
+      {
+        "eid": "membrane::LlmMsg:1:0",
+        "class": "LlmMsg",
+        "props": {
+          "role": "user",
+          "content": "the prompt"
+        }
+      },
+      {
+        "eid": "membrane::LlmTool:1:0",
+        "class": "LlmTool",
+        "props": {
+          "spec": {
+            "name": "edit"
+          }
+        }
+      },
+      {
+        "eid": "membrane::LlmTool:1:1",
+        "class": "LlmTool",
+        "props": {
+          "spec": {
+            "name": "return"
+          }
+        }
+      },
+      {
+        "eid": "membrane::LlmRequest:1",
+        "class": "LlmRequest",
+        "props": {
+          "messages": [
+            "membrane::LlmMsg:1:0"
+          ]
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "Reactor:1",
+        "prop": "reply",
+        "value": {
+          "id": 1,
+          "text": "",
+          "calls": [
+            {
+              "name": "return",
+              "arguments": {
+                "slots": {
+                  "body": "y"
+                },
+                "report": "set"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "expect": [
+      {
+        "eid": "File:reactor-model-log",
+        "prop": "path",
+        "equals": "reactor-model.log"
+      },
+      {
+        "eid": "File:reactor-model-log",
+        "prop": "write_result.id",
+        "equals": "r1"
       }
     ]
   }

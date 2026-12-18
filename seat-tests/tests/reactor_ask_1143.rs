@@ -11,7 +11,7 @@ fn host() -> Host {
     o.effects = false;
     let h = Host::open(o).unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    for n in ["boot", "cron", "llm_peer", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
+    for n in ["boot", "cron", "fs", "llm_peer", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
     h.rebuild();
     h
 }
@@ -233,4 +233,13 @@ fn the_engines_refused_note_is_not_shown_and_does_not_ask_again() {
     h.pump();
     assert_eq!(h.get("Reactor:1", "n"), n, "a refused note is not a change the model is asked about");
     assert!(!h.get("Reactor:1", "prompt").as_str().unwrap().contains("something was refused"));
+}
+
+#[test]
+fn a_return_sets_only_slots_the_target_has_and_a_new_name_is_not_made() {
+    let h = host();
+    reactor(&h);
+    call(&h, "Reactor-1-1", "return", json!({"slots": {"n": 5, "cmd": {"id": "c1", "text": "uname -a"}}, "report": ""}));
+    assert_eq!(h.get("Thing:a", "n"), json!(5), "a slot it has is set");
+    assert!(h.get("Thing:a", "cmd").is_null(), "a name it does not have is not made");
 }
