@@ -1,0 +1,35 @@
+PACK reactor 1
+IMPORT boot 1
+-- THE REACTOR CLASS, THE REACTIVE I (docs/reactor.md): an entity that carries the class Reactor is served by a model. The model's whole context is ONE target, `prompt`; its whole reply is the target changed.
+-- `stack` is a list of frames {t: target, c: the model's own note}; the top frame is the target, the bottom (an empty stack) is the reactor entity itself.
+-- `picks` (the model's `edit`: a list of frames) push; an applied reply and an empty reply both pop one, back to the frame below.
+Reactor.kind getter: 'reactor'
+Reactor.frames getter: this.stack or [{'t': this.eid, 'c': ''}]
+Reactor.top getter: this.frames[-1]
+Reactor.cur getter: ${this.top}['t']
+Reactor.note getter: ${this.top}['c']
+-- the target's stored values as [name, value] pairs, and what they were when the model was last asked (`seen`, written by `turn_at`): a field that differs is shown as `old -> new`
+Reactor.values getter: [[q, ${this.cur}[q]] for q in meta(this.cur)['properties']]
+Reactor.was getter: ${this.seen}['v'] if (this.seen != None and ${this.seen}['t'] == this.cur) else []
+Reactor.changes getter: [[p[0], str(head([w[1] for w in this.was if w[0] == p[0]], 1)[0]) + ' -> ' + str(p[1])] for p in this.values if len([w for w in this.was if w[0] == p[0] and w[1] != p[1]]) > 0]
+Reactor.prompt getter: 'CONTEXT ' + str(this.note or '') + '\nTARGET ' + this.cur + '\nSET ' + str(this.values) + ('\nCHANGED ' + str(this.changes) if len(this.changes) > 0 else '')
+-- the peer writes `turn_at` (when the turn began) before it asks: what the target is now is what the next prompt compares with
+Reactor.turn_at on-setter reactor-asked:
+  WHEN this.turn_at != None:
+    this.seen = {'t': this.cur, 'v': this.values}
+Reactor.picks on-setter reactor-push:
+  WHEN this.picks != None:
+    this.stack = concat(this.frames, this.picks)
+    this.picks = None
+-- the reply: a JSON list of [slot, value] pairs, or nothing
+Reactor.pairs getter: json(${this.reply}['text']) if (this.reply != None and strip(str(${this.reply}['text'])) != '') else []
+-- a reasoned ref in a slot that points at something absent or pending opens create mode on it: a frame with the ref's `why` as its note (the last one listed ends on top). Nothing is made by opening it.
+Reactor.opens getter: [{'t': r['$ref'], 'c': str(r['why'] or '')} for r in fold([], [concat(acc, (p[1] if p[1] is List else [p[1]])) for p in this.pairs]) if (r is Dict and r['$ref'] != None and (startswith(str(why(meta(r['$ref']))), 'absent') or startswith(str(why(meta(r['$ref']))), 'pending')))]
+-- a reply nobody handled yet: `done` is the id of the last one, so a handled reply is never read again; the getter is what the setter below fires on (a setter cannot read a getter that depends on its own trigger)
+Reactor.act getter: {'id': ${this.reply}['id'], 'pairs': this.pairs, 'opens': this.opens} if (this.reply != None and ${this.reply}['id'] != this.done) else None
+Reactor.act on-setter reactor-apply:
+  WHEN this.act != None:
+    this.done = ${this.act}['id']
+    FOR p IN ${this.act}['pairs']:
+      (this.cur).[p[0]] = p[1]
+    this.stack = concat((head(this.frames, len(this.frames) - 1) if len(this.frames) > 1 else this.frames), ${this.act}['opens'])

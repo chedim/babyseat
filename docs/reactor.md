@@ -1,6 +1,6 @@
 # The Reactor class: the reactive I
 
-Status: designed (operator, 2026-12-17 and 2026-12-18), NOT built. In progress on the branch `reactor-doc`. The earlier build is on the branch `i-editor` (`membrane/packs/head.c1f`) and carries pieces that were never asked for; this page is the design to build from.
+Status: in progress on the branch `reactor-doc` (operator, 2026-12-17 and 2026-12-18). BUILT in `membrane/packs/reactor.c1f` (specs `tests/specs/reactor.json`): the stack, `edit` (`picks`), the reply, `SET` with `old -> new`, a reasoned ref to a missing entity. NOT built: `IN` and `OUT`, a class as a target, the peer that asks the model, the pack list entry. The earlier build is on the branch `i-editor` (`membrane/packs/head.c1f`) and carries pieces that were never asked for; this page is the design to build from.
 
 An entity that carries the class `Reactor` is served by a model: the entity is "reactive". It is the same idea as `I`, for any entity.
 
@@ -8,7 +8,7 @@ An entity that carries the class `Reactor` is served by a model: the entity is "
 
 ONE target at a time, serialized, and nothing else. The target starts as the reactor entity itself.
 
-- **An entity** is shown as `IN` (its getters: what flows into the model), `OUT` (its setters: the slots the model fills, with the setter's comment) and `SET` (its stored values). Every field also shows its last change as `old -> new`, so the model sees what moved since it last looked.
+- **An entity** is shown as `IN` (its getters: what flows into the model), `OUT` (its setters: the slots the model fills, with the setter's comment) and `SET` (its stored values). A field that changed since the model was last asked (`turn_at` stamps `seen`) is listed again on a `CHANGED` line as `[name, "old -> new"]`, so the model sees what moved.
 - **A class** is shown as its getters and setters (one class per pack, `Pack:<Class>`).
 - The model is asked when what it is shown changes, and only then: an idle reactor costs nothing.
 
