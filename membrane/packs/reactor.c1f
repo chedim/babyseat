@@ -63,7 +63,7 @@ Reactor.want on-setter reactor-ask:
   WHEN this.want != None:
     FOR h IN ([this.how] if this.how != None else []):
       ('membrane::LlmMsg:' + this.nextrid + ':s') = LlmMsg(role: 'system', content: h)
-    ('membrane::LlmTool:' + this.nextrid + ':0') = LlmTool(spec: {'type': 'function', 'function': {'name': 'edit', 'description': 'Switch to another entity: you are then shown it (IN, OUT, SET) and your reply is applied to it. Its context is a note to yourself, shown at the top.', 'parameters': {'type': 'object', 'properties': {'target': {'type': 'string', 'description': 'the id of the entity to edit'}, 'context': {'type': 'string', 'description': 'what you want to do there'}}, 'required': ['target']}}})
+    ('membrane::LlmTool:' + this.nextrid + ':0') = LlmTool(spec: {'type': 'function', 'function': {'name': 'edit', 'description': 'Switch to an entity OTHER than the current TARGET (never the TARGET itself: you are already editing it, answer with its slots). You are then shown it (IN, OUT, SET) and your next reply is applied to it. The context is a note to yourself, shown at the top.', 'parameters': {'type': 'object', 'properties': {'target': {'type': 'string', 'description': 'the id of the entity to edit'}, 'context': {'type': 'string', 'description': 'what you want to do there'}}, 'required': ['target']}}})
     ('membrane::LlmMsg:' + this.nextrid + ':0') = LlmMsg(role: 'user', content: this.prompt)
     ('membrane::LlmRequest:' + this.nextrid) = LlmRequest(server: this.server, settings: this.settings, messages: concat((['membrane::LlmMsg:' + this.nextrid + ':s'] if this.how != None else []), ['membrane::LlmMsg:' + this.nextrid + ':0']), tools: ['membrane::LlmTool:' + this.nextrid + ':0'])
     this.sent = this.shown
