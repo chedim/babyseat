@@ -165,3 +165,28 @@ fn the_engines_refused_note_is_not_shown_and_does_not_ask_again() {
     assert_eq!(h.get("Reactor:1", "n"), n, "a refused note is not a change the model is asked about");
     assert!(!h.get("Reactor:1", "prompt").as_str().unwrap().contains("something was refused"));
 }
+
+#[test]
+fn an_unusable_answer_is_told_to_the_model_on_the_next_ask_and_the_line_goes_with_the_next_applied_answer() {
+    let h = host();
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "stack": [{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a"}]})), "person");
+    h.pump();
+    answer(&h, "Reactor-1-1", "done", r#"[["n", 9]"#);
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "asked again");
+    let p = h.get("Reactor:1", "prompt");
+    assert!(p.as_str().unwrap().contains("YOUR LAST ANSWER COULD NOT BE USED (it must be a list of [slot, value] pairs or a call of edit): [[\"n\", 9]"), "{p}");
+    answer(&h, "Reactor-1-2", "done", "[]");
+    assert!(!h.get("Reactor:1", "prompt").as_str().unwrap().contains("COULD NOT BE USED"), "told once");
+}
+
+#[test]
+fn an_empty_answer_and_a_list_of_pairs_are_usable_and_say_nothing_is_wrong() {
+    let h = host();
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "stack": [{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a"}]})), "person");
+    h.pump();
+    answer(&h, "Reactor-1-1", "done", r#"[["n", 9]]"#);
+    assert_eq!(h.get("Thing:a", "n"), json!(9));
+    assert!(!h.get("Reactor:1", "prompt").as_str().unwrap().contains("COULD NOT BE USED"));
+}
