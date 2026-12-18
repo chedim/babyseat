@@ -144,3 +144,6 @@ Request.r_session getter:
   ELSE WHEN this.hs_on: this.hs_get
   ELSE WHEN this.cm_events: this.cm_stream
   ELSE: this.cm_get
+-- THE LAST PERSON MESSAGE AS LONG AS IT IS UNANSWERED (the main chat): `{eid, text, sent_by, at}`, while it is also `Chat:main.last`. The mind answers by writing a new message, which moves `last` to the answer and never touches `last_person`: once answered this is None. `Vm:<ns>.unprocessed` (link.c1f) is this value; a Reactor that is the chat sees it in `IN`.
+Chat.unanswered getter:
+  {'eid': str(this.last_person), 'text': str(${this.last_person}['text'] or ''), 'sent_by': 'person', 'at': ${this.last_person}['at']} if (this.eid == 'membrane::Chat:main' and this.last_person != None and this.last_person == this.last) else None

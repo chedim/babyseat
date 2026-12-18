@@ -51,9 +51,7 @@ Vm.kind getter: 'peer' if this.link != None else 'page'
 -- also `Chat:main.last`. The mind answers by writing a new message, which moves `Chat:main.last` to the answer and NEVER touches `last_person`: so once a message is answered the getter yields
 -- None, the signal stops, and a mind that restarts (or re-subscribes) does not re-answer it. NOTHING reads it, so it is an UNCOVERED getter: its change is an engine SIGNAL the mind reacts to --
 -- no subscription, no poll, no inbox append. A person message that arrived mid-turn fired the getter when it arrived; the answer, stamped UNDER it, only moves `last` after, so it is not swallowed.
-Vm.unprocessed getter:
-  m = ${'membrane::Chat:main'}['last_person']
-  {'eid': str(m), 'text': str(${m}['text'] or ''), 'sent_by': 'person', 'at': ${m}['at']} if (m != None and m == ${'membrane::Chat:main'}['last']) else None
+Vm.unprocessed getter: ${'membrane::Chat:main'}['unanswered']
 -- THE MIND'S HEARTBEAT (the clock): `Vm:<ns>.beat` is the current MINUTE. Uncovered -> its change is a SIGNAL once a minute, so the mind wakes periodically
 -- (to work or to speak out of turn) with nothing pushed at it.
 Vm.beat getter: words(replace(str(clock / 60), '.', ' '))[0]

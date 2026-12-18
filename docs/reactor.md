@@ -12,6 +12,8 @@ ONE target at a time, serialized, and nothing else. The target starts as the rea
 - **A class** is its pack: the target `Pack:<name>` (docs/cliffvm.md, "Pack entities"), shown as `SET` of `text` (the c1f), `loaded` and `error` (the loader's reason, kept while the old text still runs). A reply `[["text", "<c1f>"]]` loads it. A pack target also shows `HELP`: the text of `Help:c1f`, how to write c1f, so the model knows the language it is writing.
 - The model is asked when what it is shown changes, and only then: an idle reactor costs nothing.
 
+A chat is a Reactor by carrying the class (`parents` has `cls:reactor`): its `IN` then holds `unanswered`, the text of the last person message while it is unanswered (empty once it is answered, so the model is not asked about its own reply).
+
 ## What the model answers
 
 Its whole reply is the target changed: a list of `[slot, value]`. An empty reply means unchanged. A class is a pack text; it is compiled, and a refused text shows as `error` on the next turn (`CHANGED`), until it compiles or the reply is empty. There is no loop guard; pausing the seat is the stop.

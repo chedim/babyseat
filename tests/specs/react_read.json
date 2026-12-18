@@ -23,6 +23,8 @@
       { "eid": "membrane::Chat:main", "prop": "last_person", "equals": "membrane::Chat:main:message:m2" },
       { "eid": "Vm:react", "prop": "unprocessed.eid", "equals": "membrane::Chat:main:message:m2" },
       { "eid": "Vm:react", "prop": "unprocessed.text", "equals": "two" },
+      { "eid": "membrane::Chat:main", "prop": "unanswered.text", "equals": "two" },
+      { "eid": "membrane::Chat:main", "prop": "unanswered.eid", "equals": "membrane::Chat:main:message:m2" },
       { "eid": "Vm:react", "prop": "unprocessed.sent_by", "equals": "person" }
     ]
   },
