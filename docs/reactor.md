@@ -20,6 +20,10 @@ Its whole reply is the target changed: a list of `[slot, value]`. An empty reply
 
 A reply that is not a list of `[slot, value]` pairs (a JSON object, a number, prose) applies nothing and counts as an empty reply: the round closes and the frame pops. The reactor never stays open on an answer it cannot use.
 
+A property that appears on the target after the model was asked (the first message of a chat that had none) is a change like any other: it shows in the values and the model is asked again.
+
+The engine's own `refused` note (written on an entity when one of its writes is refused) is the reactor's machinery too: it is not shown to the model, so a refused write does not change what is shown and never asks again.
+
 ## The one tool: `edit(target, context)`
 
 The prompt's `TARGET` line says the model is editing that entity now: it answers with that entity's slots, and calls `edit` only to go to a different one.

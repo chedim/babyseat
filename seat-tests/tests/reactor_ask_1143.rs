@@ -136,3 +136,32 @@ fn an_answer_that_is_not_a_list_of_pairs_applies_nothing_and_closes_the_round() 
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the pop asks about the reactor itself");
     assert_eq!(h.get("Reactor:1", "stack"), json!([{"t": "Reactor:1", "c": ""}]), "the frame popped");
 }
+
+#[test]
+fn a_property_that_appears_after_the_first_ask_is_a_change_and_asks_again() {
+    let h = host();
+    h.load_pack("room", "PACK room 1\nRoom.kind getter: 'room'\n").unwrap();
+    h.rebuild();
+    h.born("Room:a", "Room", props(json!({"parents": ["cls:room", "cls:reactor"], "server": "claude"})), "person");
+    h.pump();
+    assert_eq!(h.get("Room:a", "open"), json!("Room-a-1"));
+    answer(&h, "Room-a-1", "done", "[]");
+    assert_eq!(h.get("Room:a", "open"), J::Null);
+    h.write("Room:a", "last", json!("m1"), "person");
+    h.pump();
+    assert_eq!(h.get("Room:a", "values"), json!([["last", "m1"]]), "the new property is shown");
+    assert_eq!(h.get("Room:a", "open"), json!("Room-a-2"), "and the model is asked again");
+}
+
+#[test]
+fn the_engines_refused_note_is_not_shown_and_does_not_ask_again() {
+    let h = host();
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "mood": "calm"})), "person");
+    h.pump();
+    answer(&h, "Reactor-1-1", "done", "[]");
+    let n = h.get("Reactor:1", "n");
+    h.write("Reactor:1", "refused", json!("loop: something was refused"), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "n"), n, "a refused note is not a change the model is asked about");
+    assert!(!h.get("Reactor:1", "prompt").as_str().unwrap().contains("something was refused"));
+}
