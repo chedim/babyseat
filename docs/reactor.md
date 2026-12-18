@@ -1,6 +1,6 @@
 # The Reactor class: the reactive I
 
-Status: in progress on the branch `reactor-doc` (operator, 2026-12-17 and 2026-12-18). BUILT in `membrane/packs/reactor.c1f` (specs `tests/specs/reactor.json`): the stack, `edit` (`picks`), the reply, `IN`, `OUT` and `SET` with `old -> new` (IN and OUT are tested on a host, `seat-tests/tests/reactor_in_out_1143.rs`), a reasoned ref to a missing entity. a pack as a target (`seat-tests/tests/reactor_in_out_1143.rs`). NOT built: the peer that asks the model, the pack list entry. The earlier build is on the branch `i-editor` (`membrane/packs/head.c1f`) and carries pieces that were never asked for; this page is the design to build from.
+Status: in progress on the branch `reactor-doc` (operator, 2026-12-17 and 2026-12-18). BUILT in `membrane/packs/reactor.c1f` (specs `tests/specs/reactor.json`): the stack, `edit` (`picks`), the reply, `IN`, `OUT` and `SET` with `old -> new` (IN and OUT are tested on a host, `seat-tests/tests/reactor_in_out_1143.rs`), a reasoned ref to a missing entity. a pack as a target (`seat-tests/tests/reactor_in_out_1143.rs`). the ask through the model peers (`llm_peer`). NOT built: the pack list entry. The earlier build is on the branch `i-editor` (`membrane/packs/head.c1f`) and carries pieces that were never asked for; this page is the design to build from.
 
 An entity that carries the class `Reactor` is served by a model: the entity is "reactive". It is the same idea as `I`, for any entity.
 
@@ -32,4 +32,6 @@ No `FOLLOWING`, no `told` marker, no registry of reactor ids, no `Talk` or `Work
 
 ## Where it runs
 
-A peer serves the reactors, with its own peer pack (docs/c1f-layers.md, "A peer pack"): `NS head`, `IMPORT` of the seat pack it reads, `EXPORT Reactor`. The behaviour (the prompt, the stack, applying a reply) is c1f; the peer only carries the model call.
+The Reactor asks the model through the model peers (`graphlink-claude`, `-openai`, `-anthropic`), by the pack `llm_peer` (the seat reads the peer's reply and keeps one answer on the request). It has no peer of its own. `Reactor.server` is the namespace of the model peer; the owner sets it, there is no default.
+
+When what the model is shown changes (the target, the note or the stored values; not the `CHANGED` line), the Reactor writes `LlmMsg:<rid>:0` (`role` user, `content` the prompt) and `LlmRequest:<rid>` (`server`, `messages`) and keeps the id as `open`. While a request is `open` nothing more is asked. The answer of the request (`LlmRequest.answer`, state `done`) is the reply: it is applied as above, the request and its message are retired and `open` is cleared; the next change asks again. An answer in the state `error` is not a reply: it stays on the request, which stays open.

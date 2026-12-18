@@ -1,0 +1,65 @@
+//! The Reactor asks the model through the model peers (docs/reactor.md, "Where it runs"): an `LlmMsg` and an `LlmRequest` when what the model is shown changes, the answer of the request is the reply.
+mod common;
+use cliffvm::fields::LinkVal;
+use cliffvm::host::{Host, Options};
+use serde_json::{json, Map, Value as J};
+
+fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
+fn host() -> Host {
+    let n = common::unique();
+    let mut o = Options::new(Some(std::env::temp_dir().join(format!("reactor-ask-{}-{n}.sqlite3", std::process::id())).to_string_lossy().to_string()));
+    o.effects = false;
+    let h = Host::open(o).unwrap();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    for n in ["boot", "cron", "llm_peer", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
+    h.rebuild();
+    h
+}
+fn reactor(h: &Host) {
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "stack": [{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a thing"}]})), "person");
+    h.pump();
+}
+fn answer(h: &Host, rid: &str, state: &str, text: &str) {
+    let mut reply = Map::new();
+    reply.insert("state".into(), json!(state)); reply.insert("chunks".into(), json!(1)); reply.insert("finish".into(), json!("stop"));
+    if state == "error" { reply.insert("error".into(), json!("it broke")); }
+    h.feed_val(&format!("claude::Reply:{rid}"), LinkVal::Props(reply), 1.0);
+    h.feed_val(&format!("claude::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": text}))), 1.0);
+    h.pump();
+}
+
+#[test]
+fn a_change_of_what_the_model_is_shown_writes_a_request_with_the_prompt_and_keeps_it_open() {
+    let h = host();
+    reactor(&h);
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"));
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "server"), json!("claude"));
+    let p = h.get("Reactor:1", "prompt");
+    assert_eq!(h.get("membrane::LlmMsg:Reactor-1-1:0", "content"), p);
+    assert_eq!(h.get("membrane::LlmMsg:Reactor-1-1:0", "role"), json!("user"));
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"), "nothing more is asked while a request is open");
+}
+
+#[test]
+fn the_answer_is_applied_the_request_retired_and_the_pop_asks_about_the_reactor_itself() {
+    let h = host();
+    reactor(&h);
+    answer(&h, "Reactor-1-1", "done", r#"[["n", 5]]"#);
+    assert_eq!(h.get("Thing:a", "n"), json!(5));
+    assert!(!h.exists("membrane::LlmRequest:Reactor-1-1") && !h.exists("membrane::LlmMsg:Reactor-1-1:0"), "the round's nodes are retired");
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the applied reply popped the frame: what the model is shown changed, so it is asked again");
+    let c = h.get("membrane::LlmMsg:Reactor-1-2:0", "content");
+    assert!(c.as_str().map_or(false, |c| c.contains("TARGET Reactor:1")), "{c:?}");
+}
+
+#[test]
+fn an_error_answer_is_not_a_reply_and_the_request_stays_open() {
+    let h = host();
+    reactor(&h);
+    answer(&h, "Reactor-1-1", "error", "");
+    assert_eq!(h.get("Thing:a", "n"), json!(1));
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"));
+    assert!(h.exists("membrane::LlmRequest:Reactor-1-1"));
+}

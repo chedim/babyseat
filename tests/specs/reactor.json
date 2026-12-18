@@ -3,6 +3,7 @@
     "name": "reactor: the prompt shows the target's values and each field that changed since the last ask as old -> new",
     "packs": [
       "membrane/packs/boot.c1f",
+      "membrane/packs/llm_peer.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -58,6 +59,7 @@
     "name": "reactor: a field that did not change since the last ask shows no old -> new",
     "packs": [
       "membrane/packs/boot.c1f",
+      "membrane/packs/llm_peer.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -103,6 +105,7 @@
     "name": "reactor: edit pushes a frame with its context; the entity itself is the bottom frame",
     "packs": [
       "membrane/packs/boot.c1f",
+      "membrane/packs/llm_peer.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -150,6 +153,7 @@
     "name": "reactor: a reply sets slots on the target only",
     "packs": [
       "membrane/packs/boot.c1f",
+      "membrane/packs/llm_peer.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -207,6 +211,7 @@
     "name": "reactor: an empty reply pops to the frame below",
     "packs": [
       "membrane/packs/boot.c1f",
+      "membrane/packs/llm_peer.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -263,6 +268,7 @@
     "name": "reactor: a reasoned ref to an entity that does not exist opens a frame on it with the why",
     "packs": [
       "membrane/packs/boot.c1f",
+      "membrane/packs/llm_peer.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -313,6 +319,7 @@
     "name": "reactor: a reasoned ref to an entity that exists opens nothing",
     "packs": [
       "membrane/packs/boot.c1f",
+      "membrane/packs/llm_peer.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
