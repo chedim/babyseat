@@ -18,6 +18,8 @@ A chat is a Reactor by carrying the class (`parents` has `cls:reactor`): its `IN
 
 Its whole reply is the target changed: a list of `[slot, value]`. An empty reply means unchanged. A class is a pack text; it is compiled, and a refused text shows as `error` on the next turn (`CHANGED`), until it compiles or the reply is empty. There is no loop guard; pausing the seat is the stop.
 
+A reply that is not a list of `[slot, value]` pairs (a JSON object, a number, prose) applies nothing and counts as an empty reply: the round closes and the frame pops. The reactor never stays open on an answer it cannot use.
+
 ## The one tool: `edit(target, context)`
 
 The prompt's `TARGET` line says the model is editing that entity now: it answers with that entity's slots, and calls `edit` only to go to a different one.

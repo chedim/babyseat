@@ -123,3 +123,16 @@ fn a_call_with_its_arguments_as_json_text_and_a_call_of_another_name() {
     answer_calls(&h, "Reactor-1-1", "", json!([{"name": "other", "arguments": "{}"}, {"name": "edit", "arguments": "{\"target\": \"Thing:c\", \"context\": \"c\"}"}]));
     assert_eq!(h.get("Reactor:1", "stack"), json!([{"t": "Reactor:1", "c": ""}, {"t": "Thing:c", "c": "c"}]));
 }
+
+#[test]
+fn an_answer_that_is_not_a_list_of_pairs_applies_nothing_and_closes_the_round() {
+    let h = host();
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "stack": [{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a"}]})), "person");
+    h.pump();
+    answer(&h, "Reactor-1-1", "done", r#"{"pairs": [["n", 9]]}"#);
+    assert_eq!(h.get("Thing:a", "n"), json!(1), "nothing was applied");
+    assert!(!h.exists("membrane::LlmRequest:Reactor-1-1"), "the round is closed");
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the pop asks about the reactor itself");
+    assert_eq!(h.get("Reactor:1", "stack"), json!([{"t": "Reactor:1", "c": ""}]), "the frame popped");
+}
