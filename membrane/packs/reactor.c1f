@@ -16,16 +16,18 @@ Reactor.cur getter: ${this.top}['t']
 Reactor.note getter: ${this.top}['c']
 -- the target's stored values as [name, value] pairs, and what they were when the model was last asked (`seen`, written by `turn_at`): a field that differs is shown as `old -> new`
 -- a pack target (`Pack:<name>`) has no properties of its own to list: its text, whether it loaded and the loader's error are the slots
-Reactor.slots getter: ['text', 'loaded', 'error'] if startswith(this.cur, 'Pack:') else [q for q in meta(this.cur)['properties'] if not (this.cur == this.eid and q in this.mine)]
+-- the owner's fields that do not exist for the reactor: its own machinery and the names the owner lists in `disabled`
+Reactor.gone getter: concat(this.mine, this.disabled or [])
+Reactor.slots getter: ['text', 'loaded', 'error'] if startswith(this.cur, 'Pack:') else [q for q in meta(this.cur)['properties'] if not (this.cur == this.eid and q in this.gone)]
 Reactor.values getter: [[q, ${this.cur}[q]] for q in this.slots]
 Reactor.was getter: ${this.seen}['v'] if (this.seen != None and ${this.seen}['t'] == this.cur) else []
 Reactor.changes getter: [[p[0], str(head([w[1] for w in this.was if w[0] == p[0]], 1)[0]) + ' -> ' + str(p[1])] for p in this.values if len([w for w in this.was if w[0] == p[0] and w[1] != p[1]]) > 0]
 -- IN: the target's getters with their values (what flows into the model); OUT: the slots its setters fill with the value each holds now. Each member that has a comment block above its definition carries it as its last element. The reactor's own machinery (`mine`) is not shown when the target is the reactor itself: a view that listed `prompt` among its own getters would be built from itself.
-Reactor.mine getter: ['kind', 'frames', 'top', 'cur', 'note', 'slots', 'values', 'help', 'was', 'changes', 'gdocs', 'sdocs', 'ins', 'outs', 'mine', 'prompt', 'turn_at', 'fresh', 'act', 'stack', 'seen', 'reply', 'done', 'shown', 'nextrid', 'want', 'req', 'ans', 'got', 'rid', 'open', 'sent', 'n', 'fin', 'flaw', 'server', 'settings', 'how', 'refused', 'below', 'moved', 'disabled', 'settable', 'record', 'convo', 'indexed', 'callmsg', 'calls', 'pick', 'kind_of', 'push', 'pairs', 'opens', 'said', 'report']
+Reactor.mine getter: ['kind', 'frames', 'top', 'cur', 'note', 'slots', 'values', 'help', 'was', 'changes', 'gdocs', 'sdocs', 'ins', 'outs', 'mine', 'prompt', 'turn_at', 'fresh', 'act', 'stack', 'seen', 'reply', 'done', 'shown', 'nextrid', 'want', 'req', 'ans', 'got', 'rid', 'open', 'sent', 'n', 'fin', 'flaw', 'server', 'settings', 'how', 'refused', 'below', 'moved', 'gone', 'disabled', 'settable', 'record', 'convo', 'indexed', 'callmsg', 'calls', 'pick', 'kind_of', 'push', 'pairs', 'opens', 'said', 'report']
 Reactor.gdocs getter: meta(this.cur)['getter_docs']
 Reactor.sdocs getter: meta(this.cur)['setter_docs']
-Reactor.ins getter: [concat([g, ${this.cur}[g]], ([str(${this.gdocs}[g])] if ${this.gdocs}[g] != None else [])) for g in meta(this.cur)['getters'] if not (this.cur == this.eid and g in this.mine)]
-Reactor.outs getter: [concat([p, ${this.cur}[p]], head([[str(${this.sdocs}[s['name']])] for s in meta(this.cur)['setters'] if s['prop'] == p and ${this.sdocs}[s['name']] != None], 1)[0] if len([s for s in meta(this.cur)['setters'] if s['prop'] == p and ${this.sdocs}[s['name']] != None]) > 0 else []) for p in distinct([s['prop'] for s in meta(this.cur)['setters'] if not (this.cur == this.eid and s['prop'] in this.mine)])]
+Reactor.ins getter: [concat([g, ${this.cur}[g]], ([str(${this.gdocs}[g])] if ${this.gdocs}[g] != None else [])) for g in meta(this.cur)['getters'] if not (this.cur == this.eid and g in this.gone)]
+Reactor.outs getter: [concat([p, ${this.cur}[p]], head([[str(${this.sdocs}[s['name']])] for s in meta(this.cur)['setters'] if s['prop'] == p and ${this.sdocs}[s['name']] != None], 1)[0] if len([s for s in meta(this.cur)['setters'] if s['prop'] == p and ${this.sdocs}[s['name']] != None]) > 0 else []) for p in distinct([s['prop'] for s in meta(this.cur)['setters'] if not (this.cur == this.eid and s['prop'] in this.gone)])]
 -- a pack target is written in c1f: the model is shown how (`Help:c1f`)
 Reactor.help getter: str(${'Help:c1f'}['text']) if (startswith(this.cur, 'Pack:') and ${'Help:c1f'}['text'] != None) else ''
 Reactor.prompt getter: 'CONTEXT ' + str(this.note or '') + '\nTARGET ' + this.cur + ' (you are editing it now: answer with its slots; call edit only to go to a different entity)' + ('\nIN ' + str(this.ins) if len(this.ins) > 0 else '') + ('\nOUT ' + str(this.outs) if len(this.outs) > 0 else '') + ('\nHELP ' + this.help if this.help != '' else '') + '\nSET ' + str(this.values) + ('\nCHANGED ' + str(this.changes) if len(this.changes) > 0 else '') + ('\nYOUR LAST ANSWER COULD NOT BE USED (call return(slots, report) to finish, or edit(target, context) to go to a different entity): ' + str(this.flaw) if this.flaw != None else '')
@@ -38,8 +40,8 @@ Reactor.calls getter: [{'n': c['name'], 'a': (c['arguments'] if c['arguments'] i
 Reactor.pick getter: head(this.calls, 1)[0] if len(this.calls) > 0 else None
 Reactor.kind_of getter: ${this.pick}['n'] if (this.pick != None and ((${this.pick}['n'] == 'return' and ${this.pick}['a'] is Dict) or (${this.pick}['n'] == 'edit' and ${this.pick}['a'] is Dict and ${this.pick}['a']['target'] != None and str(${this.pick}['a']['target']) != this.cur))) else None
 -- `return`: the slots to set ([name, value] pairs, in order) and the report
--- the names a `return` may set: the properties the target holds (and a pack's text) and the ones a setter takes, but not the owner's `disabled`: a name the target does not have is never made
-Reactor.settable getter: [n for n in concat(this.slots, [o[0] for o in this.outs]) if n not in (this.disabled or [])]
+-- the names a `return` may set: the properties the target holds (and a pack's text) and the ones a setter takes (neither lists a disabled field): a name the target does not have is never made
+Reactor.settable getter: concat(this.slots, [o[0] for o in this.outs])
 Reactor.pairs getter: [[k, ${${this.pick}['a']}['slots'][k]] for k in keys(${${this.pick}['a']}['slots']) if k in this.settable] if (this.kind_of == 'return' and ${${this.pick}['a']}['slots'] is Dict) else []
 Reactor.said getter: str(${${this.pick}['a']}['report'] or '') if this.kind_of == 'return' else ''
 -- a reasoned ref in a slot that points at something absent or pending opens create mode on it: a frame with the ref's `why` as its note (the last one listed ends on top). Nothing is made by opening it.
@@ -68,7 +70,7 @@ Reactor.act on-setter reactor-apply:
     this.stack = concat(head(this.frames, len(this.frames) - 1), [{'t': ${this.top}['t'], 'c': ${this.top}['c'], 'm': concat(this.convo, [${this.act}['callmsg']])}, ${this.act}['push']]) if ${this.act}['kind'] == 'edit' else (this.frames if ${this.act}['kind'] == None else (concat(head(this.frames, len(this.frames) - 2), [{'t': ${this.below}['t'], 'c': ${this.below}['c'], 'm': concat(${this.below}['m'] or [], [{'role': 'tool', 'content': ${this.act}['report']}] if (len(${this.below}['m'] or []) > 0 and ${(${this.below}['m'])[-1]}['role'] == 'assistant') else [])}], ${this.act}['opens']) if len(this.frames) > 1 else concat([], ${this.act}['opens'])))
     this.report = {'id': ${this.act}['id'], 'text': ${this.act}['report']} if (${this.act}['kind'] == 'return' and len(this.frames) == 1 and ${this.act}['report'] != '') else this.report
 -- THE ASK (docs/reactor.md, "Where it runs"): through the model peers, by `llm_peer`. `server` is the model peer's namespace (the owner's; no default). What the model is shown (`view`: the target, the note, the stored values; not the CHANGED line, which is what the last ask left behind) is asked about when it differs from what was last asked (`sent`) and no request is `open`.
-Reactor.shown getter: {'t': this.cur, 'c': this.note, 'v': [x for x in this.values if x[0] not in (this.disabled or [])], 'f': this.flaw, 'm': this.convo}
+Reactor.shown getter: {'t': this.cur, 'c': this.note, 'v': this.values, 'f': this.flaw, 'm': this.convo}
 Reactor.nextrid getter: replace(this.eid, ':', '-') + '-' + str((this.n or 0) + 1)
 -- `n` asks have been made and `fin` of them are finished: the request of the last ask (`rid`) is `open` until its answer is applied
 Reactor.rid getter: replace(this.eid, ':', '-') + '-' + str(this.n)

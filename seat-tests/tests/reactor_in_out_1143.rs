@@ -94,11 +94,11 @@ fn the_target_line_says_the_model_is_editing_it_now() {
 }
 
 #[test]
-fn a_disabled_field_is_shown_but_a_change_of_it_asks_nothing_and_a_return_cannot_set_it() {
+fn a_disabled_field_does_not_exist_for_the_reactor_not_shown_not_set_and_a_change_of_it_asks_nothing() {
     let h = host();
     h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "settings": {"max_new": 7}, "mood": "calm", "last": "m1", "disabled": ["last"]})), "person");
     h.pump();
-    assert!(prompt(&h).contains("last"), "it is shown");
+    assert!(prompt(&h).contains("mood") && !prompt(&h).contains("last"), "{}", prompt(&h));
     let open = h.get("Reactor:1", "open");
     h.write("Reactor:1", "last", json!("m2"), "person");
     h.pump();
