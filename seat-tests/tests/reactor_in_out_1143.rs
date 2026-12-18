@@ -82,3 +82,12 @@ fn the_owners_fields_are_not_shown_to_the_model_when_the_target_is_the_reactor()
     let p = prompt(&h);
     assert!(p.contains("mood") && !p.contains("SECRET INSTRUCTION") && !p.contains("max_new") && !p.contains("claude"), "{p}");
 }
+
+#[test]
+fn the_target_line_says_the_model_is_editing_it_now() {
+    let h = host();
+    h.born("Reactor:1", "Reactor", props(json!({"mood": "calm"})), "person");
+    h.pump();
+    let p = prompt(&h);
+    assert!(p.contains("TARGET Reactor:1 (you are editing it now: answer with its slots; call edit only to go to a different entity)"), "{p}");
+}

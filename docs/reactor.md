@@ -20,6 +20,8 @@ Its whole reply is the target changed: a list of `[slot, value]`. An empty reply
 
 ## The one tool: `edit(target, context)`
 
+The prompt's `TARGET` line says the model is editing that entity now: it answers with that entity's slots, and calls `edit` only to go to a different one.
+
 The ask offers it to the model as a function tool (`LlmTool:<rid>:0`, listed in the request's `tools`; `target` and `context` are strings). The answer's `tool_calls` hold the model's calls, each `{name, arguments}` (`arguments` an object or its JSON text): every call named `edit` pushes a frame `{t: target, c: context}`, in the order given, after the frame that was answered is popped; the reply's text, if any, is still applied to the target it was about. A call of another name is ignored. The tool node is retired with the round.
 
 `edit` switches the target. Edits stack like method calls: each `edit` pushes a frame `{target, context}` on the reactor's `stack`; an applied reply or an empty reply pops to the frame below. The reactor entity is the bottom frame. `context` is a note the model writes to itself, shown at the top of the turn.

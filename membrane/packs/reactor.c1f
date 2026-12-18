@@ -23,7 +23,7 @@ Reactor.ins getter: [concat([g, ${this.cur}[g]], ([str(${this.gdocs}[g])] if ${t
 Reactor.outs getter: [concat([p, ${this.cur}[p]], head([[str(${this.sdocs}[s['name']])] for s in meta(this.cur)['setters'] if s['prop'] == p and ${this.sdocs}[s['name']] != None], 1)[0] if len([s for s in meta(this.cur)['setters'] if s['prop'] == p and ${this.sdocs}[s['name']] != None]) > 0 else []) for p in distinct([s['prop'] for s in meta(this.cur)['setters'] if not (this.cur == this.eid and s['prop'] in this.mine)])]
 -- a pack target is written in c1f: the model is shown how (`Help:c1f`)
 Reactor.help getter: str(${'Help:c1f'}['text']) if (startswith(this.cur, 'Pack:') and ${'Help:c1f'}['text'] != None) else ''
-Reactor.prompt getter: 'CONTEXT ' + str(this.note or '') + '\nTARGET ' + this.cur + ('\nIN ' + str(this.ins) if len(this.ins) > 0 else '') + ('\nOUT ' + str(this.outs) if len(this.outs) > 0 else '') + ('\nHELP ' + this.help if this.help != '' else '') + '\nSET ' + str(this.values) + ('\nCHANGED ' + str(this.changes) if len(this.changes) > 0 else '')
+Reactor.prompt getter: 'CONTEXT ' + str(this.note or '') + '\nTARGET ' + this.cur + ' (you are editing it now: answer with its slots; call edit only to go to a different entity)' + ('\nIN ' + str(this.ins) if len(this.ins) > 0 else '') + ('\nOUT ' + str(this.outs) if len(this.outs) > 0 else '') + ('\nHELP ' + this.help if this.help != '' else '') + '\nSET ' + str(this.values) + ('\nCHANGED ' + str(this.changes) if len(this.changes) > 0 else '')
 -- the peer writes `turn_at` (when the turn began) before it asks: what the target is now is what the next prompt compares with
 Reactor.turn_at on-setter reactor-asked:
   WHEN this.turn_at != None:
