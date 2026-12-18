@@ -20,11 +20,11 @@ Its whole reply is the target changed: a list of `[slot, value]`. An empty reply
 
 `edit` switches the target. Edits stack like method calls: each `edit` pushes a frame `{target, context}` on the reactor's `stack`; an applied reply or an empty reply pops to the frame below. The reactor entity is the bottom frame. `context` is a note the model writes to itself, shown at the top of the turn.
 
-## A reasoned ref in a field of the reactor creates
+## A reasoned ref in a field creates
 
-The reactor entity holds a reasoned ref in one of its own fields: `{"$ref": "<eid>", "why": "<what it is for>"}` (docs/cliffvm.md, "reasoned reference"). When `<eid>` does not exist, the ref reads `absent`; that makes the missing entity the model's next target, with the `why` as its context, and the model creates it by answering with its `[slot, value]` list. The ref is the only link: nothing is written on the created entity, and the reactor holds what it points at alive.
+A field of the target (the reactor entity itself, or any entity it is editing) holds a reasoned ref: `{"$ref": "<eid>", "why": "<what it is for>"}` (docs/cliffvm.md, "reasoned reference"), or a list of them. When `<eid>` does not exist (`absent`) or has not answered yet (`pending`), the ref opens create mode on it: a frame with the ref's `why` as its context is pushed (the last one listed ends on top). The model answers on that frame with its `[slot, value]` list, and the entity exists when that write is accepted. Opening the frame makes nothing; a ref to what exists opens nothing.
 
-A ref in a field is shown with the state of what it points at (`absent`, `pending`, or its values) and its `why`, so the model sees the entities it asked for and sees them change.
+The ref is the only link: nothing is written on the created entity, and a reference holds what it points at alive. A ref in a field is shown with the state of what it points at (`absent`, `pending`, or its values) and its `why`, so the model sees the entities it asked for and sees them change.
 
 ## What is not here
 
