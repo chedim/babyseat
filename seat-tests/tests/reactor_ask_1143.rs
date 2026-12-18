@@ -44,6 +44,18 @@ fn a_change_of_what_the_model_is_shown_writes_a_request_with_the_prompt_and_keep
 }
 
 #[test]
+fn the_owners_instruction_goes_first_as_a_system_message_and_is_retired_with_the_round() {
+    let h = host();
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "how": "Reply with a JSON list of [slot, value].", "stack": [{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a thing"}]})), "person");
+    h.pump();
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "messages"), json!(["membrane::LlmMsg:Reactor-1-1:s", "membrane::LlmMsg:Reactor-1-1:0"]));
+    assert_eq!((h.get("membrane::LlmMsg:Reactor-1-1:s", "role"), h.get("membrane::LlmMsg:Reactor-1-1:s", "content")), (json!("system"), json!("Reply with a JSON list of [slot, value].")));
+    answer(&h, "Reactor-1-1", "done", r#"[["n", 5]]"#);
+    assert!(!h.exists("membrane::LlmMsg:Reactor-1-1:s"), "the instruction of the round is retired too");
+}
+
+#[test]
 fn the_answer_is_applied_the_request_retired_and_the_pop_asks_about_the_reactor_itself() {
     let h = host();
     reactor(&h);
