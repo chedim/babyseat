@@ -20,6 +20,14 @@ fn reactor(h: &Host) {
     h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "settings": {"max_new": 7}, "stack": [{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a thing"}]})), "person");
     h.pump();
 }
+fn answer_calls(h: &Host, rid: &str, text: &str, calls: J) {
+    let mut reply = Map::new();
+    reply.insert("state".into(), json!("done")); reply.insert("chunks".into(), json!(1)); reply.insert("finish".into(), json!("tool_calls")); reply.insert("tool_calls".into(), calls);
+    h.feed_val(&format!("claude::Reply:{rid}"), LinkVal::Props(reply), 1.0);
+    h.feed_val(&format!("claude::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": text}))), 1.0);
+    h.pump();
+}
+
 fn answer(h: &Host, rid: &str, state: &str, text: &str) {
     let mut reply = Map::new();
     reply.insert("state".into(), json!(state)); reply.insert("chunks".into(), json!(1)); reply.insert("finish".into(), json!("stop"));
@@ -90,4 +98,28 @@ fn an_entity_that_carries_the_class_asks_again_when_its_values_change_even_if_it
     h.write("Room:a", "mood", json!("angry"), "person");
     h.pump();
     assert_eq!(h.get("Room:a", "open"), json!("Room-a-2"), "a stored value changed: the model is asked again");
+}
+
+#[test]
+fn the_ask_offers_edit_as_a_tool_and_a_call_of_it_pushes_a_frame_after_the_pop() {
+    let h = host();
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Thing:b", "Thing", props(json!({"n": 2})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "stack": [{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a"}]})), "person");
+    h.pump();
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "tools"), json!(["membrane::LlmTool:Reactor-1-1:0"]));
+    assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:0", "spec")["function"]["name"], json!("edit"));
+    answer_calls(&h, "Reactor-1-1", "", json!([{"name": "edit", "arguments": {"target": "Thing:b", "context": "look at b"}}]));
+    assert_eq!(h.get("Reactor:1", "stack"), json!([{"t": "Reactor:1", "c": ""}, {"t": "Thing:b", "c": "look at b"}]));
+    assert!(!h.exists("membrane::LlmTool:Reactor-1-1:0"), "the tool node is retired with the round");
+}
+
+#[test]
+fn a_call_with_its_arguments_as_json_text_and_a_call_of_another_name() {
+    let h = host();
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "stack": [{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a"}]})), "person");
+    h.pump();
+    answer_calls(&h, "Reactor-1-1", "", json!([{"name": "other", "arguments": "{}"}, {"name": "edit", "arguments": "{\"target\": \"Thing:c\", \"context\": \"c\"}"}]));
+    assert_eq!(h.get("Reactor:1", "stack"), json!([{"t": "Reactor:1", "c": ""}, {"t": "Thing:c", "c": "c"}]));
 }

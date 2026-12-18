@@ -343,7 +343,7 @@ Four writes, each receipt landing on the same entity as `<verb>_result`:
 -- write Channel:shell.close = {"id": "c1"}
 ```
 
-Channels end when the seat restarts: open them again. At most 8 are open at once. The chat's own shell is not one of these: it is the OS peer's `os::Shell:main` (one bash that is opened again when it dies), which the reactor runs the model's `<sh>` lines through.
+Channels end when the seat restarts: open them again. At most 8 are open at once. The chat's own shell is not one of these: it is the OS peer's `os::Shell:main` (one bash that is opened again when it dies), which the model reaches by editing it (`edit os::Shell:main`) and setting `cmd`; the line's answer is `done`.
 
 ### Verbs: a shortcut you name
 
