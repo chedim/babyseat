@@ -1,0 +1,364 @@
+[
+  {
+    "name": "reactor: the prompt shows the target's values and each field that changed since the last ask as old -> new",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/reactor.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Reactor:1",
+        "class": "Reactor",
+        "props": {
+          "stack": [
+            {
+              "t": "Note:1",
+              "c": "look at it"
+            }
+          ],
+          "seen": {
+            "t": "Note:1",
+            "v": [
+              [
+                "body",
+                "a"
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "eid": "Note:1",
+        "class": "Note",
+        "props": {
+          "body": "x"
+        }
+      }
+    ],
+    "writes": [],
+    "expect": [
+      {
+        "eid": "Reactor:1",
+        "prop": "prompt",
+        "contains": "CONTEXT look at it"
+      },
+      {
+        "eid": "Reactor:1",
+        "prop": "prompt",
+        "contains": "TARGET Note:1"
+      },
+      {
+        "eid": "Reactor:1",
+        "prop": "prompt",
+        "contains": "a -> x"
+      }
+    ]
+  },
+  {
+    "name": "reactor: a field that did not change since the last ask shows no old -> new",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/reactor.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Reactor:1",
+        "class": "Reactor",
+        "props": {
+          "stack": [
+            {
+              "t": "Note:1",
+              "c": ""
+            }
+          ],
+          "seen": {
+            "t": "Note:1",
+            "v": [
+              [
+                "body",
+                "x"
+              ]
+            ]
+          }
+        }
+      },
+      {
+        "eid": "Note:1",
+        "class": "Note",
+        "props": {
+          "body": "x"
+        }
+      }
+    ],
+    "writes": [],
+    "expect": [
+      {
+        "eid": "Reactor:1",
+        "prop": "changes",
+        "equals": []
+      }
+    ]
+  },
+  {
+    "name": "reactor: edit pushes a frame with its context; the entity itself is the bottom frame",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/reactor.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Reactor:1",
+        "class": "Reactor",
+        "props": {
+          "stack": []
+        }
+      },
+      {
+        "eid": "Note:2",
+        "class": "Note",
+        "props": {
+          "body": "b"
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "Reactor:1",
+        "prop": "picks",
+        "value": [
+          {
+            "t": "Note:2",
+            "c": "why"
+          }
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "eid": "Reactor:1",
+        "prop": "cur",
+        "equals": "Note:2"
+      },
+      {
+        "eid": "Reactor:1",
+        "prop": "note",
+        "equals": "why"
+      }
+    ]
+  },
+  {
+    "name": "reactor: a reply sets slots on the target only",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/reactor.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Reactor:1",
+        "class": "Reactor",
+        "props": {
+          "stack": [
+            {
+              "t": "Note:1",
+              "c": ""
+            }
+          ]
+        }
+      },
+      {
+        "eid": "Note:1",
+        "class": "Note",
+        "props": {
+          "body": "x"
+        }
+      },
+      {
+        "eid": "Note:2",
+        "class": "Note",
+        "props": {
+          "body": "keep"
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "Reactor:1",
+        "prop": "reply",
+        "value": {
+          "id": 1,
+          "text": "[[\"body\",\"y\"]]"
+        }
+      }
+    ],
+    "expect": [
+      {
+        "eid": "Note:1",
+        "prop": "body",
+        "equals": "y"
+      },
+      {
+        "eid": "Note:2",
+        "prop": "body",
+        "equals": "keep"
+      }
+    ]
+  },
+  {
+    "name": "reactor: an empty reply pops to the frame below",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/reactor.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Reactor:1",
+        "class": "Reactor",
+        "props": {
+          "stack": [
+            {
+              "t": "Note:1",
+              "c": ""
+            },
+            {
+              "t": "Note:2",
+              "c": "why"
+            }
+          ]
+        }
+      },
+      {
+        "eid": "Note:1",
+        "class": "Note",
+        "props": {
+          "body": "x"
+        }
+      },
+      {
+        "eid": "Note:2",
+        "class": "Note",
+        "props": {
+          "body": "b"
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "Reactor:1",
+        "prop": "reply",
+        "value": {
+          "id": 1,
+          "text": ""
+        }
+      }
+    ],
+    "expect": [
+      {
+        "eid": "Reactor:1",
+        "prop": "cur",
+        "equals": "Note:1"
+      }
+    ]
+  },
+  {
+    "name": "reactor: a reasoned ref to an entity that does not exist opens a frame on it with the why",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/reactor.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Reactor:1",
+        "class": "Reactor",
+        "props": {
+          "stack": [
+            {
+              "t": "Note:1",
+              "c": ""
+            }
+          ]
+        }
+      },
+      {
+        "eid": "Note:1",
+        "class": "Note",
+        "props": {
+          "body": "x"
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "Reactor:1",
+        "prop": "reply",
+        "value": {
+          "id": 1,
+          "text": "[[\"kid\",{\"$ref\":\"Note:9\",\"why\":\"make it\"}]]"
+        }
+      }
+    ],
+    "expect": [
+      {
+        "eid": "Reactor:1",
+        "prop": "cur",
+        "equals": "Note:9"
+      },
+      {
+        "eid": "Reactor:1",
+        "prop": "note",
+        "equals": "make it"
+      }
+    ]
+  },
+  {
+    "name": "reactor: a reasoned ref to an entity that exists opens nothing",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/reactor.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Reactor:1",
+        "class": "Reactor",
+        "props": {
+          "stack": [
+            {
+              "t": "Note:1",
+              "c": ""
+            }
+          ]
+        }
+      },
+      {
+        "eid": "Note:1",
+        "class": "Note",
+        "props": {
+          "body": "x"
+        }
+      },
+      {
+        "eid": "Note:2",
+        "class": "Note",
+        "props": {
+          "body": "b"
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "Reactor:1",
+        "prop": "reply",
+        "value": {
+          "id": 1,
+          "text": "[[\"kid\",{\"$ref\":\"Note:2\",\"why\":\"see\"}]]"
+        }
+      }
+    ],
+    "expect": [
+      {
+        "eid": "Reactor:1",
+        "prop": "cur",
+        "equals": "Note:1"
+      }
+    ]
+  }
+]
