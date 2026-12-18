@@ -1,6 +1,6 @@
 # The Reactor class: the reactive I
 
-Status: in progress on the branch `reactor-doc` (operator, 2026-12-17 and 2026-12-18). BUILT in `membrane/packs/reactor.c1f` (specs `tests/specs/reactor.json`): the stack, `edit` (`picks`), the reply, `IN`, `OUT` and `SET` with `old -> new` (IN and OUT are tested on a host, `seat-tests/tests/reactor_in_out_1143.rs`), a reasoned ref to a missing entity, a pack as a target (same test file), and the ask through the model peers (`llm_peer`; `seat-tests/tests/reactor_ask_1143.rs`). NOT built: the pack list entry. The earlier build is on the branch `i-editor` (`membrane/packs/head.c1f`) and carries pieces that were never asked for; this page is the design to build from.
+Status: in progress on the branch `reactor-doc` (operator, 2026-12-17 and 2026-12-18). BUILT in `membrane/packs/reactor.c1f` (specs `tests/specs/reactor.json`): the stack, `edit` and `return`, `IN`, `OUT` and `SET` with `old -> new` (IN and OUT are tested on a host, `seat-tests/tests/reactor_in_out_1143.rs`), a reasoned ref to a missing entity, a pack as a target (same test file), and the ask through the model peers (`llm_peer`; `seat-tests/tests/reactor_ask_1143.rs`). NOT built in the repo: the chat pack posting the entity's `report` as the chat's message (Memo's own chat pack does it with `Chat.report`; the repo's `chat.c1f` has no `post` yet), the pack list entry; the out-of-turn glue (a person's message that arrives while a turn runs). The earlier build is on the branch `i-editor` (`membrane/packs/head.c1f`) and carries pieces that were never asked for; this page is the design to build from.
 
 An entity that carries the class `Reactor` is served by a model: the entity is "reactive". It is the same idea as `I`, for any entity.
 
@@ -16,25 +16,28 @@ A chat is a Reactor by carrying the class (`parents` has `cls:reactor`): its `IN
 
 ## What the model answers
 
-Its whole reply is the target changed: a list of `[slot, value]`. An empty reply means unchanged. A class is a pack text; it is compiled, and a refused text shows as `error` on the next turn (`CHANGED`), until it compiles or the reply is empty. There is no loop guard; pausing the seat is the stop.
+The model answers with a call of one of two tools, and nothing else; its text is not read. The first call of `edit` or `return` in the answer is the answer, later calls are ignored.
 
-A reply that is not a list of `[slot, value]` pairs (a JSON object, a number, prose) applies nothing and counts as an empty reply: the round closes and the frame pops. The reactor never stays open on an answer it cannot use. The model is told: the next prompt carries a line `YOUR LAST ANSWER COULD NOT BE USED (it must be a list of [slot, value] pairs or a call of edit to a different entity): <what it wrote>`, and a prompt that carries it differs from the one before, so the model is asked again. The line goes with the next applied answer (usable or `[]`). An answer that is empty, a list of pairs, or has a call of `edit` to a DIFFERENT entity than the target is usable; a call of `edit` to the target itself pushes nothing and is unusable.
+- **`edit(target, context)`** goes to a different entity: it pushes a frame `{t: target, c: context}` on the reactor's `stack` and leaves the frame it was called from below it, waiting, like a method call. `context` is a note the model writes to itself, shown at the top of the turn. An `edit` of the target itself pushes nothing and is unusable.
+- **`return(slots, report)`** finishes the edit session of the target: `slots` (an object, `{slot: value}`, may be empty) is set on the target, the frame pops, and `report` (text) is handed on. A class is a pack text; it is compiled, and a refused text shows as `error` on the next turn (`CHANGED`), until it compiles.
+  - A frame above the bottom hands its `report` to the frame below: the lower frame's note gets a line `RETURNED <target>: <report>`, and the model is asked again about that frame.
+  - The bottom frame (the reactor entity itself) hands its `report` to the entity: it is written as `Reactor.report`. A chat is such an entity, and the chat pack posts its `report` as the reactor's message. So a long job is one chain of frames, each report refining the one below, and only the last `report` reaches the chat.
+
+The `return` of a frame whose slots hold a reasoned ref to something absent or pending opens create mode (below) after the pop.
+
+An answer with no call of `edit` to a different entity and no call of `return` (prose, a list, nothing) applies nothing, pops nothing and is unusable. The model is told: the next prompt carries a line `YOUR LAST ANSWER COULD NOT BE USED (call return(slots, report) to finish, or edit(target, context) to go to a different entity): <what it wrote>`, and a prompt that carries it differs from the one before, so the model is asked again. The line goes with the next applied answer. There is no loop guard; pausing the seat is the stop.
 
 A property that appears on the target after the model was asked (the first message of a chat that had none) is a change like any other: it shows in the values and the model is asked again.
 
 The engine's own `refused` note (written on an entity when one of its writes is refused) is the reactor's machinery too: it is not shown to the model, so a refused write does not change what is shown and never asks again.
 
-## The one tool: `edit(target, context)`
+## The two tools
 
-The prompt's `TARGET` line says the model is editing that entity now: it answers with that entity's slots, and calls `edit` only to go to a different one.
-
-The ask offers it to the model as a function tool (`LlmTool:<rid>:0`, listed in the request's `tools`; `target` and `context` are strings). The answer's `tool_calls` hold the model's calls, each `{name, arguments}` (`arguments` an object or its JSON text): every call named `edit` pushes a frame `{t: target, c: context}`, in the order given, after the frame that was answered is popped; the reply's text, if any, is still applied to the target it was about. A call of another name is ignored. The tool node is retired with the round.
-
-`edit` switches the target. Edits stack like method calls: each `edit` pushes a frame `{target, context}` on the reactor's `stack`; an applied reply or an empty reply pops to the frame below. The reactor entity is the bottom frame. `context` is a note the model writes to itself, shown at the top of the turn.
+The ask offers both as function tools (`LlmTool:<rid>:0` is `edit`, `LlmTool:<rid>:1` is `return`, both listed in the request's `tools`). `arguments` is an object or its JSON text. The prompt's `TARGET` line says the model is editing that entity now. The tool nodes are retired with the round.
 
 ## A reasoned ref in a field creates
 
-A field of the target (the reactor entity itself, or any entity it is editing) holds a reasoned ref: `{"$ref": "<eid>", "why": "<what it is for>"}` (docs/cliffvm.md, "reasoned reference"), or a list of them. When `<eid>` does not exist (`absent`) or has not answered yet (`pending`), the ref opens create mode on it: a frame with the ref's `why` as its context is pushed (the last one listed ends on top). The model answers on that frame with its `[slot, value]` list, and the entity exists when that write is accepted. Opening the frame makes nothing; a ref to what exists opens nothing.
+A field of the target (the reactor entity itself, or any entity it is editing) holds a reasoned ref: `{"$ref": "<eid>", "why": "<what it is for>"}` (docs/cliffvm.md, "reasoned reference"), or a list of them. When `<eid>` does not exist (`absent`) or has not answered yet (`pending`), the ref opens create mode on it: a frame with the ref's `why` as its context is pushed (the last one listed ends on top). The model answers on that frame with `return(slots, report)`, and the entity exists when that write is accepted. Opening the frame makes nothing; a ref to what exists opens nothing.
 
 The ref is the only link: nothing is written on the created entity, and a reference holds what it points at alive. A ref in a field is shown with the state of what it points at (`absent`, `pending`, or its values) and its `why`, so the model sees the entities it asked for and sees them change.
 

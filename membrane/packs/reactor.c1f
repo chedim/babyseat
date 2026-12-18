@@ -1,11 +1,12 @@
 PACK reactor 1
 IMPORT boot 1
 IMPORT llm_peer 1
--- THE REACTOR CLASS, THE REACTIVE I (docs/reactor.md): an entity that carries the class Reactor is served by a model. The model's whole context is ONE target, `prompt`; its whole reply is the target changed.
+-- THE REACTOR CLASS, THE REACTIVE I (docs/reactor.md): an entity that carries the class Reactor is served by a model. The model's whole context is ONE target, `prompt`; its whole answer is a call of `edit` (go to another entity) or of `return` (finish: set slots, report).
 -- `stack` is a list of frames {t: target, c: the model's own note}; the top frame is the target, the bottom (an empty stack) is the reactor entity itself.
--- `picks` (the model's `edit`: a list of frames) push; an applied reply and an empty reply both pop one, back to the frame below.
+-- `edit` pushes a frame; `return` sets slots on the target, pops, and hands its report to the frame below (the bottom frame: to `report` on the entity).
 Reactor.kind getter: 'reactor'
 Reactor.frames getter: this.stack or [{'t': this.eid, 'c': ''}]
+Reactor.below getter: this.frames[-2] if len(this.frames) > 1 else None
 Reactor.top getter: this.frames[-1]
 Reactor.cur getter: ${this.top}['t']
 Reactor.note getter: ${this.top}['c']
@@ -16,33 +17,31 @@ Reactor.values getter: [[q, ${this.cur}[q]] for q in this.slots]
 Reactor.was getter: ${this.seen}['v'] if (this.seen != None and ${this.seen}['t'] == this.cur) else []
 Reactor.changes getter: [[p[0], str(head([w[1] for w in this.was if w[0] == p[0]], 1)[0]) + ' -> ' + str(p[1])] for p in this.values if len([w for w in this.was if w[0] == p[0] and w[1] != p[1]]) > 0]
 -- IN: the target's getters with their values (what flows into the model); OUT: the slots its setters fill with the value each holds now. Each member that has a comment block above its definition carries it as its last element. The reactor's own machinery (`mine`) is not shown when the target is the reactor itself: a view that listed `prompt` among its own getters would be built from itself.
-Reactor.mine getter: ['kind', 'frames', 'top', 'cur', 'note', 'slots', 'values', 'help', 'was', 'changes', 'gdocs', 'sdocs', 'ins', 'outs', 'mine', 'prompt', 'turn_at', 'picks', 'said', 'pairs', 'opens', 'fresh', 'act', 'stack', 'seen', 'reply', 'done', 'shown', 'nextrid', 'want', 'req', 'ans', 'got', 'rid', 'open', 'sent', 'n', 'fin', 'moves', 'flaw', 'unusable', 'server', 'settings', 'how', 'refused']
+Reactor.mine getter: ['kind', 'frames', 'top', 'cur', 'note', 'slots', 'values', 'help', 'was', 'changes', 'gdocs', 'sdocs', 'ins', 'outs', 'mine', 'prompt', 'turn_at', 'fresh', 'act', 'stack', 'seen', 'reply', 'done', 'shown', 'nextrid', 'want', 'req', 'ans', 'got', 'rid', 'open', 'sent', 'n', 'fin', 'flaw', 'server', 'settings', 'how', 'refused', 'below', 'calls', 'pick', 'kind_of', 'push', 'pairs', 'opens', 'said', 'report']
 Reactor.gdocs getter: meta(this.cur)['getter_docs']
 Reactor.sdocs getter: meta(this.cur)['setter_docs']
 Reactor.ins getter: [concat([g, ${this.cur}[g]], ([str(${this.gdocs}[g])] if ${this.gdocs}[g] != None else [])) for g in meta(this.cur)['getters'] if not (this.cur == this.eid and g in this.mine)]
 Reactor.outs getter: [concat([p, ${this.cur}[p]], head([[str(${this.sdocs}[s['name']])] for s in meta(this.cur)['setters'] if s['prop'] == p and ${this.sdocs}[s['name']] != None], 1)[0] if len([s for s in meta(this.cur)['setters'] if s['prop'] == p and ${this.sdocs}[s['name']] != None]) > 0 else []) for p in distinct([s['prop'] for s in meta(this.cur)['setters'] if not (this.cur == this.eid and s['prop'] in this.mine)])]
 -- a pack target is written in c1f: the model is shown how (`Help:c1f`)
 Reactor.help getter: str(${'Help:c1f'}['text']) if (startswith(this.cur, 'Pack:') and ${'Help:c1f'}['text'] != None) else ''
-Reactor.prompt getter: 'CONTEXT ' + str(this.note or '') + '\nTARGET ' + this.cur + ' (you are editing it now: answer with its slots; call edit only to go to a different entity)' + ('\nIN ' + str(this.ins) if len(this.ins) > 0 else '') + ('\nOUT ' + str(this.outs) if len(this.outs) > 0 else '') + ('\nHELP ' + this.help if this.help != '' else '') + '\nSET ' + str(this.values) + ('\nCHANGED ' + str(this.changes) if len(this.changes) > 0 else '') + ('\nYOUR LAST ANSWER COULD NOT BE USED (it must be a list of [slot, value] pairs or a call of edit to a different entity): ' + str(this.flaw) if this.flaw != None else '')
+Reactor.prompt getter: 'CONTEXT ' + str(this.note or '') + '\nTARGET ' + this.cur + ' (you are editing it now: answer with its slots; call edit only to go to a different entity)' + ('\nIN ' + str(this.ins) if len(this.ins) > 0 else '') + ('\nOUT ' + str(this.outs) if len(this.outs) > 0 else '') + ('\nHELP ' + this.help if this.help != '' else '') + '\nSET ' + str(this.values) + ('\nCHANGED ' + str(this.changes) if len(this.changes) > 0 else '') + ('\nYOUR LAST ANSWER COULD NOT BE USED (call return(slots, report) to finish, or edit(target, context) to go to a different entity): ' + str(this.flaw) if this.flaw != None else '')
 -- the peer writes `turn_at` (when the turn began) before it asks: what the target is now is what the next prompt compares with
 Reactor.turn_at on-setter reactor-asked:
   WHEN this.turn_at != None:
     this.seen = {'t': this.cur, 'v': this.values}
-Reactor.picks on-setter reactor-push:
-  WHEN this.picks != None:
-    this.stack = concat(this.frames, this.picks)
-    this.picks = None
--- the reply: a JSON list of [slot, value] pairs, or nothing
-Reactor.said getter: json(${this.reply}['text']) if (this.reply != None and strip(str(${this.reply}['text'])) != '') else []
-Reactor.pairs getter: [p for p in this.said if p is List and len(p) == 2] if this.said is List else []
+-- the answer is a call: the FIRST call of `edit` or `return` is it (`arguments` an object or its JSON text); the text is not read
+Reactor.calls getter: [{'n': c['name'], 'a': (c['arguments'] if c['arguments'] is Dict else json(c['arguments']))} for c in (${this.reply}['calls'] or []) if ${c}['name'] in ['edit', 'return']]
+Reactor.pick getter: head(this.calls, 1)[0] if len(this.calls) > 0 else None
+Reactor.kind_of getter: ${this.pick}['n'] if (this.pick != None and ((${this.pick}['n'] == 'return' and ${this.pick}['a'] is Dict) or (${this.pick}['n'] == 'edit' and ${this.pick}['a'] is Dict and ${this.pick}['a']['target'] != None and str(${this.pick}['a']['target']) != this.cur))) else None
+-- `return`: the slots to set ([name, value] pairs, in order) and the report
+Reactor.pairs getter: [[k, ${${this.pick}['a']}['slots'][k]] for k in keys(${${this.pick}['a']}['slots'])] if (this.kind_of == 'return' and ${${this.pick}['a']}['slots'] is Dict) else []
+Reactor.said getter: str(${${this.pick}['a']}['report'] or '') if this.kind_of == 'return' else ''
 -- a reasoned ref in a slot that points at something absent or pending opens create mode on it: a frame with the ref's `why` as its note (the last one listed ends on top). Nothing is made by opening it.
 Reactor.opens getter: [{'t': r['$ref'], 'c': str(r['why'] or '')} for r in fold([], [concat(acc, (p[1] if p[1] is List else [p[1]])) for p in this.pairs]) if (r is Dict and r['$ref'] != None and (startswith(str(why(meta(r['$ref']))), 'absent') or startswith(str(why(meta(r['$ref']))), 'pending')))]
--- the model's `edit` calls (`arguments` an object or its JSON text), each a frame to push; a call of another name is ignored
-Reactor.moves getter: [{'t': str(r['target']), 'c': str(r['context'] or '')} for r in [(c['arguments'] if c['arguments'] is Dict else json(c['arguments'])) for c in (${this.reply}['calls'] or []) if ${c}['name'] == 'edit'] if r is Dict and r['target'] != None and str(r['target']) != this.cur]
--- an answer the reactor cannot use (text that is not a list of pairs, or a list none of whose entries is a pair, and no call of `edit`): the model is told on the next ask, by `flaw`
-Reactor.unusable getter: this.reply != None and strip(str(${this.reply}['text'] or '')) != '' and len(this.moves) == 0 and (not (this.said is List) or (len(this.said) > 0 and len(this.pairs) == 0))
--- a reply nobody handled yet: `done` is the id of the last one, so a handled reply is never read again; the getter is what the setter below fires on (a setter cannot read a getter that depends on its own trigger)
-Reactor.act getter: {'id': ${this.reply}['id'], 'pairs': this.pairs, 'opens': this.opens, 'moves': this.moves, 'flaw': str(${this.reply}['text']) if this.unusable else None} if (this.reply != None and ${this.reply}['id'] != this.done) else None
+-- `edit`: the frame to push
+Reactor.push getter: {'t': str(${${this.pick}['a']}['target']), 'c': str(${${this.pick}['a']}['context'] or '')} if this.kind_of == 'edit' else None
+-- a reply nobody handled yet: `done` is the id of the last one, so a handled reply is never read again; the getter is what the setter below fires on (a setter cannot read a getter that depends on its own trigger). An answer that is neither (prose, nothing) is `flaw`: it changes nothing and the model is told on the next ask.
+Reactor.act getter: {'id': ${this.reply}['id'], 'kind': this.kind_of, 'pairs': this.pairs, 'opens': this.opens, 'push': this.push, 'report': this.said, 'flaw': (str(${this.reply}['text'] or '') or '(nothing)') if this.kind_of == None else None} if (this.reply != None and ${this.reply}['id'] != this.done) else None
 Reactor.act on-setter reactor-apply:
   WHEN this.act != None:
     this.done = ${this.act}['id']
@@ -52,10 +51,12 @@ Reactor.act on-setter reactor-apply:
     ('membrane::LlmRequest:' + str(${this.act}['id'])).retire = True
     ('membrane::LlmMsg:' + str(${this.act}['id']) + ':0').retire = True
     ('membrane::LlmTool:' + str(${this.act}['id']) + ':0').retire = True
+    ('membrane::LlmTool:' + str(${this.act}['id']) + ':1').retire = True
     FOR h IN ([this.how] if this.how != None else []):
       ('membrane::LlmMsg:' + str(${this.act}['id']) + ':s').retire = True
     this.fin = this.n
-    this.stack = concat((head(this.frames, len(this.frames) - 1) if len(this.frames) > 1 else this.frames), concat(${this.act}['opens'], ${this.act}['moves']))
+    this.stack = concat(this.frames, [${this.act}['push']]) if ${this.act}['kind'] == 'edit' else (this.frames if ${this.act}['kind'] == None else (concat(head(this.frames, len(this.frames) - 2), [{'t': ${this.below}['t'], 'c': str(${this.below}['c']) + '\nRETURNED ' + this.cur + ': ' + ${this.act}['report']}], ${this.act}['opens']) if len(this.frames) > 1 else concat([], ${this.act}['opens'])))
+    this.report = {'id': ${this.act}['id'], 'text': ${this.act}['report']} if (${this.act}['kind'] == 'return' and len(this.frames) == 1 and ${this.act}['report'] != '') else this.report
 -- THE ASK (docs/reactor.md, "Where it runs"): through the model peers, by `llm_peer`. `server` is the model peer's namespace (the owner's; no default). What the model is shown (`view`: the target, the note, the stored values; not the CHANGED line, which is what the last ask left behind) is asked about when it differs from what was last asked (`sent`) and no request is `open`.
 Reactor.shown getter: {'t': this.cur, 'c': this.note, 'v': this.values, 'f': this.flaw}
 Reactor.nextrid getter: replace(this.eid, ':', '-') + '-' + str((this.n or 0) + 1)
@@ -67,9 +68,10 @@ Reactor.want on-setter reactor-ask:
   WHEN this.want != None:
     FOR h IN ([this.how] if this.how != None else []):
       ('membrane::LlmMsg:' + this.nextrid + ':s') = LlmMsg(role: 'system', content: h)
-    ('membrane::LlmTool:' + this.nextrid + ':0') = LlmTool(spec: {'type': 'function', 'function': {'name': 'edit', 'description': 'Switch to an entity OTHER than the current TARGET (never the TARGET itself: you are already editing it, answer with its slots). You are then shown it (IN, OUT, SET) and your next reply is applied to it. The context is a note to yourself, shown at the top.', 'parameters': {'type': 'object', 'properties': {'target': {'type': 'string', 'description': 'the id of the entity to edit'}, 'context': {'type': 'string', 'description': 'what you want to do there'}}, 'required': ['target']}}})
+    ('membrane::LlmTool:' + this.nextrid + ':0') = LlmTool(spec: {'type': 'function', 'function': {'name': 'edit', 'description': 'Go to an entity OTHER than the current TARGET (never the TARGET itself: you are already editing it, finish it with return). You are then shown it (IN, OUT, SET); finish there with return, and its report comes back to you here. The context is a note to yourself, shown at the top.', 'parameters': {'type': 'object', 'properties': {'target': {'type': 'string', 'description': 'the id of the entity to edit'}, 'context': {'type': 'string', 'description': 'what you want to do there'}}, 'required': ['target']}}})
+    ('membrane::LlmTool:' + this.nextrid + ':1') = LlmTool(spec: {'type': 'function', 'function': {'name': 'return', 'description': 'Finish editing the current TARGET: set the slots you want on it (an object {slot: value}, may be empty) and give a report, the text for whoever asked (for the entity you were called from, or for the person). Every answer ends with this call or with edit.', 'parameters': {'type': 'object', 'properties': {'slots': {'type': 'object', 'description': 'slot names and their new values'}, 'report': {'type': 'string', 'description': 'what you did, or your answer for the person'}}, 'required': ['report']}}})
     ('membrane::LlmMsg:' + this.nextrid + ':0') = LlmMsg(role: 'user', content: this.prompt)
-    ('membrane::LlmRequest:' + this.nextrid) = LlmRequest(server: this.server, settings: this.settings, messages: concat((['membrane::LlmMsg:' + this.nextrid + ':s'] if this.how != None else []), ['membrane::LlmMsg:' + this.nextrid + ':0']), tools: ['membrane::LlmTool:' + this.nextrid + ':0'])
+    ('membrane::LlmRequest:' + this.nextrid) = LlmRequest(server: this.server, settings: this.settings, messages: concat((['membrane::LlmMsg:' + this.nextrid + ':s'] if this.how != None else []), ['membrane::LlmMsg:' + this.nextrid + ':0']), tools: ['membrane::LlmTool:' + this.nextrid + ':0', 'membrane::LlmTool:' + this.nextrid + ':1'])
     this.sent = this.shown
     this.turn_at = (this.n or 0) + 1
     this.n = (this.n or 0) + 1

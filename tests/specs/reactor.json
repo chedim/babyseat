@@ -102,7 +102,7 @@
     ]
   },
   {
-    "name": "reactor: edit pushes a frame with its context; the entity itself is the bottom frame",
+    "name": "reactor: edit pushes a frame with its context on top of the caller; the entity itself is the bottom frame",
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/llm_peer.c1f",
@@ -127,13 +127,20 @@
     "writes": [
       {
         "eid": "Reactor:1",
-        "prop": "picks",
-        "value": [
-          {
-            "t": "Note:2",
-            "c": "why"
-          }
-        ]
+        "prop": "reply",
+        "value": {
+          "id": 1,
+          "text": "",
+          "calls": [
+            {
+              "name": "edit",
+              "arguments": {
+                "target": "Note:2",
+                "context": "why"
+              }
+            }
+          ]
+        }
       }
     ],
     "expect": [
@@ -190,7 +197,18 @@
         "prop": "reply",
         "value": {
           "id": 1,
-          "text": "[[\"body\",\"y\"]]"
+          "text": "",
+          "calls": [
+            {
+              "name": "return",
+              "arguments": {
+                "slots": {
+                  "body": "y"
+                },
+                "report": "set"
+              }
+            }
+          ]
         }
       }
     ],
@@ -208,7 +226,7 @@
     ]
   },
   {
-    "name": "reactor: an empty reply pops to the frame below",
+    "name": "reactor: return pops to the frame below and hands it the report",
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/llm_peer.c1f",
@@ -252,7 +270,16 @@
         "prop": "reply",
         "value": {
           "id": 1,
-          "text": ""
+          "text": "",
+          "calls": [
+            {
+              "name": "return",
+              "arguments": {
+                "slots": {},
+                "report": "all fine"
+              }
+            }
+          ]
         }
       }
     ],
@@ -261,6 +288,11 @@
         "eid": "Reactor:1",
         "prop": "cur",
         "equals": "Note:1"
+      },
+      {
+        "eid": "Reactor:1",
+        "prop": "note",
+        "equals": "\nRETURNED Note:2: all fine"
       }
     ]
   },
@@ -298,7 +330,21 @@
         "prop": "reply",
         "value": {
           "id": 1,
-          "text": "[[\"kid\",{\"$ref\":\"Note:9\",\"why\":\"make it\"}]]"
+          "text": "",
+          "calls": [
+            {
+              "name": "return",
+              "arguments": {
+                "slots": {
+                  "kid": {
+                    "$ref": "Note:9",
+                    "why": "make it"
+                  }
+                },
+                "report": ""
+              }
+            }
+          ]
         }
       }
     ],
@@ -316,7 +362,7 @@
     ]
   },
   {
-    "name": "reactor: a reasoned ref to an entity that exists opens nothing",
+    "name": "reactor: a reasoned ref to an entity that exists opens nothing: the bottom frame returned, so the reactor itself is the target",
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/llm_peer.c1f",
@@ -356,7 +402,21 @@
         "prop": "reply",
         "value": {
           "id": 1,
-          "text": "[[\"kid\",{\"$ref\":\"Note:2\",\"why\":\"see\"}]]"
+          "text": "",
+          "calls": [
+            {
+              "name": "return",
+              "arguments": {
+                "slots": {
+                  "kid": {
+                    "$ref": "Note:2",
+                    "why": "see"
+                  }
+                },
+                "report": ""
+              }
+            }
+          ]
         }
       }
     ],
@@ -364,7 +424,7 @@
       {
         "eid": "Reactor:1",
         "prop": "cur",
-        "equals": "Note:1"
+        "equals": "Reactor:1"
       }
     ]
   }
