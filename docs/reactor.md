@@ -1,6 +1,6 @@
 # The Reactor class: the reactive I
 
-Status: in progress on the branch `reactor-doc` (operator, 2026-12-17 and 2026-12-18). BUILT in `membrane/packs/reactor.c1f` (specs `tests/specs/reactor.json`): the stack, `edit` (`picks`), the reply, `IN`, `OUT` and `SET` with `old -> new` (IN and OUT are tested on a host, `seat-tests/tests/reactor_in_out_1143.rs`), a reasoned ref to a missing entity. a pack as a target (`seat-tests/tests/reactor_in_out_1143.rs`). the ask through the model peers (`llm_peer`). NOT built: the pack list entry. The earlier build is on the branch `i-editor` (`membrane/packs/head.c1f`) and carries pieces that were never asked for; this page is the design to build from.
+Status: in progress on the branch `reactor-doc` (operator, 2026-12-17 and 2026-12-18). BUILT in `membrane/packs/reactor.c1f` (specs `tests/specs/reactor.json`): the stack, `edit` (`picks`), the reply, `IN`, `OUT` and `SET` with `old -> new` (IN and OUT are tested on a host, `seat-tests/tests/reactor_in_out_1143.rs`), a reasoned ref to a missing entity, a pack as a target (same test file), and the ask through the model peers (`llm_peer`; `seat-tests/tests/reactor_ask_1143.rs`). NOT built: the pack list entry. The earlier build is on the branch `i-editor` (`membrane/packs/head.c1f`) and carries pieces that were never asked for; this page is the design to build from.
 
 An entity that carries the class `Reactor` is served by a model: the entity is "reactive". It is the same idea as `I`, for any entity.
 
