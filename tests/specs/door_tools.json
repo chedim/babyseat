@@ -899,7 +899,7 @@
    {
     "eid": "Request:1",
     "prop": "reply.body.result.content.0.text",
-    "equals": "Scratch:a {\"class\":\"Scratch\",\"parents\":[\"Scratch\"],\"properties\":[\"n\"],\"getters\":[],\"setters\":[],\"verbs\":[]}"
+    "equals": "Scratch:a {\"class\":\"Scratch\",\"parents\":[\"Scratch\"],\"properties\":[\"n\"],\"uncovered\":[],\"getters\":[],\"setters\":[],\"verbs\":[]}"
    }
   ]
  },
