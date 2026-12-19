@@ -128,6 +128,21 @@ fn the_model_is_not_asked_about_an_entity_whose_ask_is_not_ready_until_it_is() {
     h.write("Room2:a", "go", json!(true), "person");
     h.pump();
     assert_ne!(h.get("Room2:a", "open"), J::Null, "ready: asked");
+    let open = h.get("Room2:a", "open");
+    let said = h.get(&format!("membrane::LlmMsg:{}:0", open.as_str().unwrap()), "content").to_string();
+    assert!(said.contains("ask_ready = True") && !said.contains("ask_ready = False"), "the ask shows the state it was released by: {said}");
+}
+
+#[test]
+fn a_text_is_shown_with_its_text_and_what_it_reminds_of_and_no_other_getter() {
+    let h = host();
+    h.load_pack("note2", "PACK note2 1\nIMPORT reactor 1\nIMPORT semtext 1\nSemText.bulky getter: 'x' * 50\n").unwrap();
+    h.rebuild();
+    h.born("SemText:n", "SemText", props(json!({"parents": ["cls:semtext"], "text": "Quokkas eat grass."})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"parents": ["cls:reactor"], "server": "claude", "returns": "text", "stack": [{"t": "Reactor:1", "c": "", "k": "edit"}, {"t": "SemText:n", "c": "a note", "k": "examine"}]})), "person");
+    h.pump();
+    let said = h.get("Reactor:1", "prompt").to_string();
+    assert!(said.contains("SemText:n.text") && !said.contains("SemText:n.bulky") && !said.contains("SemText:n.sentences"), "{said}");
 }
 
 #[test]
