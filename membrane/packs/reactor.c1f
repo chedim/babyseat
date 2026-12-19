@@ -68,7 +68,7 @@ Reactor.heldlines getter: fold([], [concat(acc, [h[0] + '  # ' + h[1] + ('  [' +
 Reactor.remembering getter: ${this.top}['k'] == 'recall'
 -- searching while the note's own embedding call is out (`in_flight`, mentions.c1f: the call's own 10 s limit bounds it; the same wait as door_tools.c1f `mc_w_ready`): the model is not asked then
 -- an entity may say that its ask is not ready (`ask_ready` false: the chat while its message's recall is out): the bottom frame waits for it as a recall frame waits for its note
-Reactor.searching getter: (this.remembering and ${this.cur}['in_flight'] == True) or (len(this.frames) == 1 and ${this.eid}['ask_ready'] == False)
+Reactor.searching getter: (this.remembering and ${this.cur}['in_flight'] == True) or (this.cur == this.eid and ${this.eid}['ask_ready'] == False)
 Reactor.recall_text getter: str(${this.cur}['associations'] or ('(searching: it is shown to you again when it answers)' if this.searching else '(nothing found)'))
 Reactor.recall_q getter: str(${${this.pick}['a']}['query'] or '') if (this.pick != None and ${this.pick}['n'] == 'recall' and ${this.pick}['a'] is Dict) else ''
 -- a `hold` is for what is still on its way: the entity is not there yet, or a value of it has not arrived. A settled entity has nothing to wait for, and the hold is refused.
