@@ -241,6 +241,21 @@ fn a_call_of_a_verb_tool_writes_the_verb_and_its_result_is_the_receipt_when_it_h
 }
 
 #[test]
+fn a_declared_verb_and_its_receipt_are_not_slots_of_the_frame() {
+    let h = host();
+    // a pack that reacts to a receipt makes the receipt slot a setter, as edit.c1f does for File.write_result
+    h.load_pack("probe", "PACK probe 1\nIMPORT fs 1\nFile.write_result on-setter probe-landed:\n  WHEN this.write_result != None:\n    this.seen = 1\n").unwrap();
+    h.rebuild();
+    file_frame(&h, "edit");
+    let p = h.get("membrane::LlmMsg:Reactor-1-1:0", "content");
+    let p = p.as_str().unwrap();
+    assert!(!p.contains(".write_result") && !p.contains(".write_rc") && !p.contains(".move_result"), "no receipt slot is shown: {p}");
+    ret_slots(&h, "Reactor-1-1", json!({"write_result": "verbs work"}));
+    assert_eq!(tops(&h).len(), 2, "a return that names a receipt slot pops nothing");
+    assert!(h.get("Reactor:1", "prompt").as_str().unwrap().contains("ERROR"), "and says so");
+}
+
+#[test]
 fn a_write_the_signature_refuses_is_a_receipt_too_and_names_the_argument() {
     let h = host();
     file_frame(&h, "edit");
