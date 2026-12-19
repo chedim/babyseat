@@ -44,7 +44,7 @@ An answer that is not usable applies nothing and pops nothing: an answer with no
 
 A property that appears on the target after the model was asked (the first message of a chat that had none) is a change like any other: it shows in the values and the model is asked again.
 
-A text (an entity whose `parents` has `cls:semtext`: a note, a message's body, a help page) is shown with its `text` and what it `reminds` of and no other getter: the rest is the recall's own working rows (tens of thousands of characters), which would fill the model's window.
+An entity's frame shows its **uncovered** getters only (`meta(eid)['uncovered']`, docs/cliffvm.md): the getters nothing else reads. A getter that another getter builds on is a working row of that one, not a result: a message's body then shows what it `reminds` of, not the recall's rows behind it (tens of thousands of characters, which would fill the model's window).
 
 The engine's own `refused` note (written on an entity when one of its writes is refused) is the reactor's machinery too: it is not shown to the model, so a refused write does not change what is shown and never asks again.
 

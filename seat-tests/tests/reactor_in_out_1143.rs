@@ -23,7 +23,7 @@ fn the_prompt_shows_getters_as_in_and_setter_slots_as_out_with_their_values() {
     h.born("Reactor:1", "Reactor", props(json!({"stack": [{"t": "Cron:a", "c": ""}]})), "person");
     h.pump();
     let p = prompt(&h);
-    assert!(p.contains("\nIN\nCron:a.text = '@every 5m'"), "{p}");
+    assert!(p.contains("\nIN\nCron:a.next = ") && p.contains("Cron:a.last = ") && !p.contains("Cron:a.text") && !p.contains("Cron:a.every_s"), "only the getters nothing else reads are shown, not the ~30 rows behind them: {p}");
     assert!(p.contains("\nOUT\nCron:a.schedule"), "{p}");
     assert!(p.contains("\nSET\n") && p.contains("Cron:a.enabled = True"), "{p}");
 }

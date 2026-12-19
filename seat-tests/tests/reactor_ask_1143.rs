@@ -134,15 +134,15 @@ fn the_model_is_not_asked_about_an_entity_whose_ask_is_not_ready_until_it_is() {
 }
 
 #[test]
-fn a_text_is_shown_with_its_text_and_what_it_reminds_of_and_no_other_getter() {
+fn only_the_uncovered_getters_of_an_entity_are_shown_not_the_rows_another_getter_builds_on() {
     let h = host();
-    h.load_pack("note2", "PACK note2 1\nIMPORT reactor 1\nIMPORT semtext 1\nSemText.bulky getter: 'x' * 50\n").unwrap();
+    h.load_pack("note2", "PACK note2 1\nIMPORT reactor 1\nIMPORT semtext 1\nSemText.rows getter: 'x' * 50\nSemText.answer getter: this.rows + '!'\n").unwrap();
     h.rebuild();
     h.born("SemText:n", "SemText", props(json!({"parents": ["cls:semtext"], "text": "Quokkas eat grass."})), "person");
     h.born("Reactor:1", "Reactor", props(json!({"parents": ["cls:reactor"], "server": "claude", "returns": "text", "stack": [{"t": "Reactor:1", "c": "", "k": "edit"}, {"t": "SemText:n", "c": "a note", "k": "examine"}]})), "person");
     h.pump();
     let said = h.get("Reactor:1", "prompt").to_string();
-    assert!(said.contains("SemText:n.text") && !said.contains("SemText:n.bulky") && !said.contains("SemText:n.sentences"), "{said}");
+    assert!(said.contains("SemText:n.answer") && !said.contains("SemText:n.rows"), "the getter at the end of the chain is shown, the row it builds on is not: {said}");
 }
 
 #[test]
@@ -339,7 +339,7 @@ fn an_examine_frame_on_an_absent_file_is_shown_as_existing_after_create() {
     let p = h.get("Reactor:1", "prompt");
     let p = p.as_str().unwrap();
     assert!(!p.contains("META absent"), "the entity exists now: {p}");
-    assert!(p.contains("File:/tmp/y.md.at = '/tmp/y.md'") || p.contains("at = \"/tmp/y.md\""), "its values are shown: {p}");
+    assert!(p.contains("File:/tmp/y.md.info = "), "its values are shown: {p}");
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-3"), "the model is asked again");
 }
 
