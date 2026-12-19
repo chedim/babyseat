@@ -591,6 +591,7 @@ fn a_name_an_existing_entity_does_not_have_is_an_explicit_error_and_nothing_is_a
     assert_eq!(tops(&h), ["Reactor:1", "Thing:a"], "the frame stays");
     let flaw = h.get("Reactor:1", "flaw");
     assert!(flaw.as_str().unwrap().contains("Thing:a has no slot `colour`"), "{flaw}");
+    assert!(flaw.as_str().unwrap().contains("To leave this frame without setting anything, return {}."), "an unknown slot says how to finish: {flaw}");
 }
 
 #[test]
