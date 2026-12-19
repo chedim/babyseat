@@ -111,6 +111,7 @@ fn the_system_prompt_carries_the_text_of_the_mode_the_model_is_in_and_not_the_ot
         assert!(!sys.contains("To run a program"), "the recipe for a program is in Help:os, not in every message: {sys}");
     }
     assert!(sys_of(json!([{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a", "k": "edit"}])).contains("Lamp:z.level: 1 -> 3"), "the example is the edit mode's");
+    assert!(sys_of(json!([{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a", "k": "edit"}])).contains("only while the receipt is not there"), "a receipt that is there is read, not waited for");
     assert!(!sys_of(json!([{"t": "Reactor:1", "c": ""}])).contains("Lamp:z.level"), "the other modes do not carry it");
 }
 
