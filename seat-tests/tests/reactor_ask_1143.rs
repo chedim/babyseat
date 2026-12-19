@@ -146,6 +146,17 @@ fn only_the_uncovered_getters_of_an_entity_are_shown_not_the_rows_another_getter
 }
 
 #[test]
+fn the_reactors_own_input_is_shown_even_when_another_getter_of_it_reads_it() {
+    let h = host();
+    h.load_pack("room3", "PACK room3 1\nIMPORT reactor 1\nRoom3.input getter: 'a person is waiting'\nRoom3.ready getter: this.input != None\n").unwrap();
+    h.rebuild();
+    h.born("Room3:a", "Room3", props(json!({"parents": ["cls:room3", "cls:reactor"], "server": "claude", "returns": "text"})), "person");
+    h.pump();
+    let said = h.get("Room3:a", "prompt").to_string();
+    assert!(said.contains("Room3:a.input = "), "the entity's own input is shown though its own getter reads it: {said}");
+}
+
+#[test]
 fn the_graphs_name_opens_the_system_prompt_and_the_class_text_follows_the_general_one() {
     let h = host();
     h.load_pack("setting", "PACK setting 1\nSetting.current getter: this.value\n").unwrap();

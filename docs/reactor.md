@@ -44,7 +44,7 @@ An answer that is not usable applies nothing and pops nothing: an answer with no
 
 A property that appears on the target after the model was asked (the first message of a chat that had none) is a change like any other: it shows in the values and the model is asked again.
 
-An entity's frame shows its **uncovered** getters only (`meta(eid)['uncovered']`, docs/cliffvm.md): the getters nothing else reads. A getter that another getter builds on is a working row of that one, not a result: a message's body then shows what it `reminds` of, not the recall's rows behind it (tens of thousands of characters, which would fill the model's window).
+The frame of **another entity** (one the model examines or edits) shows its **uncovered** getters only (`meta(eid)['uncovered']`, docs/cliffvm.md): the getters nothing else reads. The reactor's own entity is not cut this way: its input (`unanswered` of a chat) is read by the entity's own setters and still has to be shown, and its machinery is hidden by name as above. A getter that another getter builds on is a working row of that one, not a result: a message's body then shows what it `reminds` of, not the recall's rows behind it (tens of thousands of characters, which would fill the model's window).
 
 The engine's own `refused` note (written on an entity when one of its writes is refused) is the reactor's machinery too: it is not shown to the model, so a refused write does not change what is shown and never asks again.
 
