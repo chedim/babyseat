@@ -256,6 +256,25 @@ fn a_declared_verb_and_its_receipt_are_not_slots_of_the_frame() {
 }
 
 #[test]
+fn the_result_of_an_edit_whose_frame_ran_a_verb_is_its_receipt_not_nothing_set() {
+    let h = host();
+    let d = std::env::temp_dir().join(format!("reactor-verb-{}-{}", std::process::id(), common::unique()));
+    std::fs::create_dir_all(&d).unwrap();
+    let p = d.join("v.txt").to_string_lossy().to_string();
+    h.born(&format!("File:{p}"), "File", props(json!({"path": p})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
+    h.pump();
+    call(&h, "Reactor-1-1", "edit", json!({"target": format!("File:{p}"), "why": "write it", "context": "c"}));
+    call(&h, "Reactor-1-2", "write", json!({"content": "hi\n", "why": "w"}));
+    until_asked_again(&h, "Reactor-1-2");
+    ret_slots(&h, "Reactor-1-3", json!({}));
+    assert_eq!(tops(&h), vec!["Reactor:1".to_string()], "the frame was left");
+    let t = h.get("membrane::LlmMsg:Reactor-1-4:m1", "content");
+    let t = t.as_str().unwrap();
+    assert!(t.starts_with("write on File:") && t.contains("\"status\":\"ok\"") && !t.contains("nothing set"), "the caller is told what the frame did: {t}");
+}
+
+#[test]
 fn a_write_the_signature_refuses_is_a_receipt_too_and_names_the_argument() {
     let h = host();
     file_frame(&h, "edit");
@@ -386,11 +405,15 @@ fn the_report_of_the_bottom_frame_is_the_entitys_report() {
     h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "mood": "calm", "returns": "text"})), "person");
     h.pump();
     ret_text(&h, "Reactor-1-1", "hello person");
-    assert_eq!(h.get("Reactor:1", "report"), json!({"id": "Reactor-1-1", "text": "hello person"}));
+    let r = h.get("Reactor:1", "report");
+    assert_eq!((r["id"].clone(), r["text"].clone()), (json!("Reactor-1-1"), json!("hello person")));
+    assert!(r["since"].as_f64().unwrap() > 1.0e9, "the report says when the ask it answers was made: {r}");
     h.write("Reactor:1", "mood", json!("tense"), "person");
     h.pump();
     ret_text(&h, "Reactor-1-2", "hello person");
-    assert_eq!(h.get("Reactor:1", "report"), json!({"id": "Reactor-1-2", "text": "hello person"}), "two equal texts are two reports");
+    let r2 = h.get("Reactor:1", "report");
+    assert_eq!((r2["id"].clone(), r2["text"].clone()), (json!("Reactor-1-2"), json!("hello person")), "two equal texts are two reports");
+    assert!(r2["since"].as_f64().unwrap() >= r["since"].as_f64().unwrap(), "a later ask is not earlier");
     h.write("Reactor:1", "mood", json!("angry"), "person");
     h.pump();
     ret_text(&h, "Reactor-1-3", "");

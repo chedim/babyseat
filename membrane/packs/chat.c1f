@@ -224,9 +224,9 @@ Request.r_session getter:
 -- THE LAST PERSON MESSAGE AS LONG AS IT IS UNANSWERED (the main chat): `{eid, text, sent_by, at}`, until a reactor message is stamped at or after it (`last_reply_at`). `Vm:<ns>.unprocessed` (link.c1f) is this value; a Reactor that is the chat sees it in `IN`.
 Chat.unanswered getter:
   {'eid': str(this.last_person), 'text': str(${this.last_person}['text'] or ''), 'sent_by': 'person', 'at': ${this.last_person}['at']} if (this.eid == 'membrane::Chat:main' and this.last_person != None and (this.last_reply_at == None or this.last_reply_at < ${this.last_person}['at'])) else None
--- THE REACTOR'S REPORT IS THE CHAT'S WORDS (docs/reactor.md, "What the model answers"): the final `return` of the main chat's reactor writes `report` {id, text}; its text is posted as the reactor's message while a person is waiting (`unanswered`) or the model was shown something it holds (`sent`'s `h`), never otherwise. The id makes two equal texts two reports.
+-- THE REACTOR'S REPORT IS THE CHAT'S WORDS (docs/reactor.md, "What the model answers"): the final `return` of the main chat's reactor writes `report` {id, text, since}; its text is posted as the reactor's message while a person is waiting (`unanswered`) and their message was there when the model was asked (`since`: the time of that ask) or the model was shown something it holds (`sent`'s `h`), never otherwise. The id makes two equal texts two reports.
 Chat.report on-setter chat-report:
-  WHEN this.report != None and this.eid == 'membrane::Chat:main' and (this.unanswered != None or len((${this.sent}['h'] if this.sent != None else []) or []) > 0):
+  WHEN this.report != None and this.eid == 'membrane::Chat:main' and ((this.unanswered != None and ${this.report}['since'] != None and ${this.unanswered}['at'] <= ${this.report}['since']) or len((${this.sent}['h'] if this.sent != None else []) or []) > 0):
     this.post = {'text': ${this.report}['text'], 'by': 'reactor', 'via': 'reactor'}
 
 -- THE CHAT'S PART OF THE REACTOR'S SYSTEM PROMPT (docs/reactor.md, "The prompt"): how this class works; the general text comes first
