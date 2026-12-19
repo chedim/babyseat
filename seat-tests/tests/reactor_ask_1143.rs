@@ -111,7 +111,7 @@ fn the_system_prompt_carries_the_text_of_the_mode_the_model_is_in_and_not_the_ot
         assert!(!sys.contains("To run a program"), "the recipe for a program is in Help:os, not in every message: {sys}");
     }
     assert!(sys_of(json!([{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a", "k": "edit"}])).contains("Lamp:z.level: 1 -> 3"), "the example is the edit mode's");
-    assert!(sys_of(json!([{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a", "k": "edit"}])).contains("only while the receipt is not there"), "a receipt that is there is read, not waited for");
+    assert!(sys_of(json!([{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a", "k": "edit"}])).contains("its result is its receipt"), "a receipt that is there is read, not waited for");
     assert!(!sys_of(json!([{"t": "Reactor:1", "c": ""}])).contains("Lamp:z.level"), "the other modes do not carry it");
 }
 
@@ -219,17 +219,36 @@ fn an_examine_frame_and_a_frame_on_an_entity_with_no_declared_verb_offer_the_six
     assert_eq!(tool_names(&h, "Reactor-1-1").len(), 6, "a Thing declares none");
 }
 
+/// pump until the reactor has been asked again (a new request is open), the host has no clock of its own here
+fn until_asked_again(h: &Host, was: &str) {
+    for _ in 0..80 { if h.get("Reactor:1", "open") != json!(was) && h.get("Reactor:1", "open") != J::Null { return; } std::thread::sleep(std::time::Duration::from_millis(50)); h.pump(); }
+}
+
 #[test]
-fn a_call_of_a_verb_tool_writes_the_verb_with_its_arguments_keeps_the_frame_and_is_asked_again() {
+fn a_call_of_a_verb_tool_writes_the_verb_and_its_result_is_the_receipt_when_it_has_landed() {
     let h = host();
     let p = file_frame(&h, "edit");
     call(&h, "Reactor-1-1", "write", json!({"content": "hi\n", "why": "note it", "context": "next: read it"}));
-    for _ in 0..50 { if std::path::Path::new(&p).exists() { break; } std::thread::sleep(std::time::Duration::from_millis(100)); h.pump(); }
+    until_asked_again(&h, "Reactor-1-1");
     assert_eq!(std::fs::read_to_string(&p).unwrap(), "hi\n", "the verb ran");
     assert_eq!(tops(&h), vec!["Reactor:1".to_string(), format!("File:{p}")], "no frame was pushed or popped");
-    let m = h.get("Reactor:1", "stack")[1]["m"].clone();
-    assert_eq!(m[1], json!({"role": "tool", "content": format!("accepted: write on File:{p}; the receipt is its write_result")}), "{m}");
-    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "asked again");
+    let t = h.get("membrane::LlmMsg:Reactor-1-2:m1", "content");
+    let t = t.as_str().unwrap();
+    assert_eq!(h.get("membrane::LlmMsg:Reactor-1-2:m1", "role"), json!("tool"), "the receipt is sent to the model as the result of its call");
+    assert!(t.starts_with(&format!("write on File:{p}: ")) && t.contains("\"status\":\"ok\"") && t.contains("\"id\":\"write-"), "the receipt is the result: {t}");
+    assert!(!t.contains("accepted"), "{t}");
+    assert_ne!(h.get("Reactor:1", "open"), J::Null, "asked again, with the receipt in the conversation");
+}
+
+#[test]
+fn a_write_the_signature_refuses_is_a_receipt_too_and_names_the_argument() {
+    let h = host();
+    file_frame(&h, "edit");
+    call(&h, "Reactor-1-1", "write", json!({"why": "forgot the text"}));
+    until_asked_again(&h, "Reactor-1-1");
+    let t = h.get("membrane::LlmMsg:Reactor-1-2:m1", "content");
+    let t = t.as_str().unwrap();
+    assert!(t.contains("\"status\":\"error\"") && t.contains("missing the argument `content`"), "{t}");
 }
 
 #[test]
@@ -691,3 +710,4 @@ fn a_held_entry_stays_while_it_was_pending_and_leaves_at_the_return_after_it_set
     ret_slots(&h, "Reactor-1-3", json!({}));
     assert_eq!(h.get("Reactor:1", "held"), json!([]), "it was settled in what the model was shown: it leaves");
 }
+
