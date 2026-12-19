@@ -608,6 +608,14 @@ fn a_slot_of_a_declared_type_takes_that_type_only_and_the_error_names_the_slot_t
 }
 
 #[test]
+fn a_create_of_a_peer_namespaced_cron_asks_again() {
+    let h = host();
+    reactor_at_bottom(&h);
+    call(&h, "Reactor-1-1", "create", json!({"target": "os::Cron:test-typed", "why": "x"}));
+    assert_ne!(h.get("Reactor:1", "open"), json!("Reactor-1-1"), "asked again");
+}
+
+#[test]
 fn a_return_names_only_slots_the_target_has_and_a_new_name_is_an_error_that_applies_nothing() {
     let h = host();
     reactor(&h);
