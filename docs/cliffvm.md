@@ -300,6 +300,25 @@ Programs that share the seat's graph with no socket are declared in the boot fac
 
 Tests: `seat-tests/tests/peers_1143.rs`, `peers_auth_1143.rs`, `peers_super_1143.rs`, `bridge_e2e_1143.rs` (real processes: a seat, the bridge, a remote over TCP, and two seats); the version 2 link: `cliffvm:tests/peers_v2_1143.rs`.
 
+## Verb signatures: an effect declared in a pack
+
+An effect (`File.write`, `File.move`, `File.delete`, `Command.run`, `SqlQuery.run`, a peer's `Process.spawn`) is a native verb: a write of an object on a slot, run by a driver (`cliffvm:src/drivers.rs`, `VERBS`). The pack that owns the class says nothing of its arguments, so the model reads them from prose (`Help:os`, `fs.c1f`'s header) and writes them as a free-form object. **The pack declares the verb's signature, and the declaration is the one source for the checks, the docs and the model's tool.**
+
+```
+VERB File.write(content: text, append: bool = false)
+VERB File.move(to: text)
+VERB File.delete()
+VERB Process.spawn(argv: list of text, cwd: Dir = none, stdin_from: File = none, timeout_s: number = none)
+```
+
+- **A declaration** names the class and the verb, then the arguments: `name: type`, with `= default` for an optional one. Types: `text`, `number`, `bool`, `object`, `list of <type>`, and **a class name** (`File`, `Dir`, `Entity` for any): the argument is an entity of that class, given by its id. It is checked when the verb is written: the entity must exist and its class list (`parents`) must hold the class, else the write is refused with a receipt that names the argument and the class. `list of File` is a list of such ids. The model passes the id as text; the host does not make the entity. The lines of `--` comment directly above it are its doc, as a getter's.
+- **The id is not an argument.** Every effect carries an `id` that its receipt (`<verb>_result {id, status, rc, head}`) echoes. A write of a declared verb may leave it out: the engine gives it one, `<verb>-<n>`, and the receipt carries it. A write by hand may still name its own `id`. `why` and `context`, the reasoning every model tool carries, are let through by the check and ignored by the drivers.
+- **The check.** A write of the verb's slot whose object does not match the signature (a missing required argument, an unknown name, a wrong type) is refused with a receipt that names the argument. A verb with no declaration is written as before, unchecked.
+- **A declared verb is offered as a tool** to a reactor (docs/reactor.md, "The tools of the entity") while it is in an edit frame on an entity of that class. The tool's arguments are the signature, its description is the doc, its name is the verb. A verb whose name is one of the core tools (`edit`, `examine`, `recall`, `create`, `return`, `hold`) is not offered: the reactor keeps the core name.
+- **A peer's verbs** (`os::Process.spawn`, `.stop`, `.signal`, `.stdin`) are declared by the peer: it publishes the signatures with the rest of what it says about itself (`<ns>::About:main`, docs/graph-link.md), and the host reads them from there. Open until the link carries them.
+- **`meta(eid)['verbs']`** lists the declared verbs of the entity's classes: `{verb, doc, args: [{name, type, required, default}], schema}`, `schema` being the JSON-schema of a tool (the arguments by type, plus `why` required and `context`). `[]` when the classes declare none. The browser engine takes a declaration as written; the native one checks that the class has the verb.
+- **Not changed.** The engine still runs the effect on a write; a plain data slot (`Lamp:z.on`) has no verb and is set through the `return` of an edit frame.
+
 ## The host loop (`cliffvm:src/host.rs`)
 
 The minimum the door and the boot need:

@@ -8,9 +8,15 @@ PACK fs 1
 -- A `path` written on the entity wins over the key (`at` is the one the reads use), and the effect verbs below take their path from the written `path` only. Reads are asked like sql(): the field reads None until
 -- the answer lands, and never waits for the disk. They recompute when `path` or `seen` is written (a watcher may write
 -- `seen`).
--- Effects (writes; the receipt lands as <verb>_result {id, status, rc, head} and <verb>_rc):
---   File.write = {id, content, append}    File.move = {id, to}    File.delete = {id}
+-- Effects (writes; the receipt lands as <verb>_result {id, status, rc, head} and <verb>_rc). Each is declared with its arguments: a write that does not match is refused, and a model is offered each as a tool (docs/cliffvm.md, "Verb signatures").
 -- Reach: everything the seat's OS user can do. Entity scripts never run an effect; a peer's write runs one only where the peer's token granted it (`grants`, packs/link.c1f).
+
+-- write the text into the file: it replaces what is there, or follows it with append
+VERB File.write(content: text, append: bool = false)
+-- move the file to the path in `to`
+VERB File.move(to: text)
+-- delete the file
+VERB File.delete()
 
 File.at getter: this.path or after(this.eid, 'File:')
 Dir.at getter: this.path or after(this.eid, 'Dir:')

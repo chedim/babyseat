@@ -105,6 +105,10 @@ The ask sends, in order: the system prompt (`Reactor.general` and the class's `R
 
 A round is asked when what the model is shown has changed since the last ask, except that the told-line of an unusable answer going away (an applied answer clears it) is not a change: a usable answer that leaves everything else as it was ends the asking.
 
+## The tools of the entity
+
+In an edit frame, the verbs the entity's class declares (docs/cliffvm.md, "Verb signatures") are offered as tools next to the six core ones, and only there: an examine frame stays read-only, and a frame on another entity offers that entity's verbs. A call writes the verb's slot with the call's arguments as they are (`why` and `context` included; the engine gives the write its `id`), and the result is the acceptance: `accepted: <verb> on <entity>; the receipt is its <verb>_result`. The frame does not change, as with `hold` and `create`. The receipt arrives later as a value of the entity, so the model holds the entity (`hold`) and answers when it lands. The write passes the same permission rules as any write (`grants`, privileged setters): a tool is offered only where its write is allowed, and a refused write is the tool result, in words. A plain slot is not a tool: it is set by the `return` of the frame. The run-a-program recipe of the general text and the argument shapes in `Help:os` become the signatures of `spawn`, `stop`, `signal` and `stdin`.
+
 ## A reasoned ref in a field creates
 
 A field of the target (the reactor entity itself, or any entity it is editing) holds a reasoned ref: `{"$ref": "<eid>", "why": "<what it is for>"}` (docs/cliffvm.md, "reasoned reference"), or a list of them. When `<eid>` does not exist (`absent`) or has not answered yet (`pending`), the ref opens create mode on it: a frame with the ref's `why` as its context is pushed (the last one listed ends on top). The model answers on that frame with `return(value)`, the slots, and the entity exists when that write is accepted. Opening the frame makes nothing; a ref to what exists opens nothing.

@@ -8,7 +8,7 @@ fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
 fn host() -> Host {
     let n = common::unique();
     let mut o = Options::new(Some(std::env::temp_dir().join(format!("reactor-ask-{}-{n}.sqlite3", std::process::id())).to_string_lossy().to_string()));
-    o.effects = false;
+    o.effects = true;
     let h = Host::open(o).unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     for n in ["boot", "cron", "fs", "llm_peer", "semtext", "fetch", "mentions", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
@@ -154,6 +154,57 @@ fn a_settled_note_that_reminds_of_nothing_says_nothing_found() {
     h.pump();
     assert!(h.get("Reactor:1", "prompt").as_str().unwrap().contains("RECALL\n(nothing found)\nRETURN text"), "{}", h.get("Reactor:1", "prompt"));
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"));
+}
+
+/// a frame on a File that exists, in the given mode, in a folder of its own
+fn file_frame(h: &Host, mode: &str) -> String {
+    let d = std::env::temp_dir().join(format!("reactor-verb-{}-{}", std::process::id(), common::unique()));
+    std::fs::create_dir_all(&d).unwrap();
+    let p = d.join("v.txt").to_string_lossy().to_string();
+    h.born(&format!("File:{p}"), "File", props(json!({"path": p})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "stack": [{"t": "Reactor:1", "c": ""}, {"t": format!("File:{p}"), "c": "w", "k": mode}]})), "person");
+    h.pump();
+    p
+}
+fn tool_names(h: &Host, rid: &str) -> Vec<String> {
+    h.get(&format!("membrane::LlmRequest:{rid}"), "tools").as_array().unwrap().iter().map(|t| h.get(t.as_str().unwrap(), "spec")["function"]["name"].as_str().unwrap().to_string()).collect()
+}
+
+#[test]
+fn an_edit_frame_offers_the_verbs_its_class_declares_as_tools_with_the_signature_as_their_arguments() {
+    let h = host();
+    file_frame(&h, "edit");
+    assert_eq!(tool_names(&h, "Reactor-1-1"), vec!["edit", "return", "hold", "examine", "recall", "create", "write", "move", "delete"]);
+    let w = h.get("membrane::LlmTool:Reactor-1-1:6", "spec")["function"].clone();
+    assert_eq!(w["name"], json!("write"));
+    assert_eq!(w["parameters"]["properties"]["content"]["type"], json!("string"));
+    assert_eq!(w["parameters"]["properties"]["append"]["type"], json!("boolean"));
+    assert!(w["parameters"]["properties"]["why"].is_object() && w["parameters"]["properties"]["context"].is_object());
+    assert_eq!(w["parameters"]["required"], json!(["content", "why"]), "the required arguments of the signature, and the why");
+    assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:7", "spec")["function"]["parameters"]["required"], json!(["to", "why"]));
+}
+
+#[test]
+fn an_examine_frame_and_a_frame_on_an_entity_with_no_declared_verb_offer_the_six_only() {
+    let h = host();
+    file_frame(&h, "examine");
+    assert_eq!(tool_names(&h, "Reactor-1-1").len(), 6, "read-only: no effect tools");
+    let h = host();
+    two_frames(&h);
+    assert_eq!(tool_names(&h, "Reactor-1-1").len(), 6, "a Thing declares none");
+}
+
+#[test]
+fn a_call_of_a_verb_tool_writes_the_verb_with_its_arguments_keeps_the_frame_and_is_asked_again() {
+    let h = host();
+    let p = file_frame(&h, "edit");
+    call(&h, "Reactor-1-1", "write", json!({"content": "hi\n", "why": "note it", "context": "next: read it"}));
+    for _ in 0..50 { if std::path::Path::new(&p).exists() { break; } std::thread::sleep(std::time::Duration::from_millis(100)); h.pump(); }
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), "hi\n", "the verb ran");
+    assert_eq!(tops(&h), vec!["Reactor:1".to_string(), format!("File:{p}")], "no frame was pushed or popped");
+    let m = h.get("Reactor:1", "stack")[1]["m"].clone();
+    assert_eq!(m[1], json!({"role": "tool", "content": format!("accepted: write on File:{p}; the receipt is its write_result")}), "{m}");
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "asked again");
 }
 
 #[test]

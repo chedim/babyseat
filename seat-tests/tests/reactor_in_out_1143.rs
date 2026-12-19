@@ -7,7 +7,7 @@ fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
 fn host() -> Host {
     let n = common::unique();
     let mut o = Options::new(Some(std::env::temp_dir().join(format!("reactor-{}-{n}.sqlite3", std::process::id())).to_string_lossy().to_string()));
-    o.effects = false;
+    o.effects = true;
     let h = Host::open(o).unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     for n in ["boot", "cron", "fs", "llm_peer", "semtext", "fetch", "mentions", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
