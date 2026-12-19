@@ -91,6 +91,30 @@ fn the_system_message_is_the_general_prompt_then_the_class_prompt_and_is_retired
 }
 
 #[test]
+fn the_system_prompt_carries_the_text_of_the_mode_the_model_is_in_and_not_the_other_modes() {
+    let sys_of = |frames: J| {
+        let h = host();
+        h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+        h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "stack": frames})), "person");
+        h.pump();
+        h.get("membrane::LlmMsg:Reactor-1-1:s", "content").as_str().unwrap().to_string()
+    };
+    let bottom = json!([{"t": "Reactor:1", "c": ""}]);
+    let edit = json!([{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a", "k": "edit"}]);
+    let exam = json!([{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a", "k": "examine"}]);
+    let rec = json!([{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a", "k": "recall"}]);
+    let modes = ["Reacting: you react", "Editing: you were sent here", "Examining: you were sent here", "Recalling: you were sent here"];
+    for (frames, mine) in [(bottom, 0), (edit, 1), (exam, 2), (rec, 3)] {
+        let sys = sys_of(frames);
+        for (i, m) in modes.iter().enumerate() { assert_eq!(sys.contains(m), i == mine, "mode {mine}, text {m}: {sys}"); }
+        assert!(sys.contains("Help:index, the main index") && sys.contains("To finish a frame, call the return tool"), "the general text is in every mode");
+        assert!(!sys.contains("To run a program"), "the recipe for a program is in Help:os, not in every message: {sys}");
+    }
+    assert!(sys_of(json!([{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a", "k": "edit"}])).contains("Lamp:z.level: 1 -> 3"), "the example is the edit mode's");
+    assert!(!sys_of(json!([{"t": "Reactor:1", "c": ""}])).contains("Lamp:z.level"), "the other modes do not carry it");
+}
+
+#[test]
 fn the_graphs_name_opens_the_system_prompt_and_the_class_text_follows_the_general_one() {
     let h = host();
     h.load_pack("setting", "PACK setting 1\nSetting.current getter: this.value\n").unwrap();
