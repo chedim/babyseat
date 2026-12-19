@@ -93,6 +93,8 @@ Cron.last getter: ${this.fired}['at'] if this.fired != None else None
 
 -- ---- arming ----------------------------------------------------------------------------------------------------------------------------
 -- a schedule or `enabled` written, or the seat started: plan from now. (A restore runs no setter: the boot's does it for every Cron.)
+PROP Cron.schedule: text
+PROP Cron.enabled: bool
 Cron.schedule on-setter cron-schedule:
   ALWAYS:
     this.base = clock

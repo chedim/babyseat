@@ -593,6 +593,21 @@ fn the_engines_refused_note_is_not_shown_and_does_not_ask_again() {
 }
 
 #[test]
+fn a_slot_of_a_declared_type_takes_that_type_only_and_the_error_names_the_slot_the_type_and_the_value() {
+    let h = host();
+    h.load_pack("thingt", "PACK thingt 1\nPROP Thing.n: number\n").unwrap();
+    h.rebuild();
+    reactor(&h);
+    ret_slots(&h, "Reactor-1-1", json!({"n": "five"}));
+    assert_eq!(h.get("Thing:a", "n"), json!(1), "nothing is applied");
+    let f = h.get("Reactor:1", "flaw");
+    assert!(f.as_str().unwrap().contains("slot `n` is a number") && f.as_str().unwrap().contains("five"), "{f}");
+    let open = h.get("Reactor:1", "open");
+    ret_slots(&h, open.as_str().unwrap(), json!({"n": 5}));
+    assert_eq!(h.get("Thing:a", "n"), json!(5), "the open ask was {open}");
+}
+
+#[test]
 fn a_return_names_only_slots_the_target_has_and_a_new_name_is_an_error_that_applies_nothing() {
     let h = host();
     reactor(&h);

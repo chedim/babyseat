@@ -300,6 +300,17 @@ Programs that share the seat's graph with no socket are declared in the boot fac
 
 Tests: `seat-tests/tests/peers_1143.rs`, `peers_auth_1143.rs`, `peers_super_1143.rs`, `bridge_e2e_1143.rs` (real processes: a seat, the bridge, a remote over TCP, and two seats); the version 2 link: `cliffvm:tests/peers_v2_1143.rs`.
 
+## Property types: a slot declared in a pack
+
+```
+PROP Cron.schedule: text
+PROP Cron.enabled: bool
+```
+
+- **A declaration** names the class and the property, then its type, written as a verb argument's: `text`, `number`, `bool`, `object`, `list of <type>`, or a class name (an existing entity of that class: its id). One line per property, in a pack; a property is declared once.
+- **The check.** A write of a declared property whose value does not have the type is refused: the value is not applied and a receipt (`refused`) on the entity names the property and the type. A null write (clearing it) is always allowed. A property with no declaration is written as before. It binds every writer: a person, a setter, a peer.
+- **`meta(eid)['types']`** lists the declared properties of the entity's classes: `[{prop, type}]`, `type` being the words of the declaration. A reactor checks its answer against it before it writes (docs/reactor.md): the model gets the error in words and is asked again, since a refused write note is machinery that the model is not shown.
+
 ## Verb signatures: an effect declared in a pack
 
 An effect (`File.write`, `File.move`, `File.delete`, `Command.run`, `SqlQuery.run`, a peer's `Process.spawn`) is a native verb: a write of an object on a slot, run by a driver (`cliffvm:src/drivers.rs`, `VERBS`). The pack that owns the class says nothing of its arguments, so the model reads them from prose (`Help:os`, `fs.c1f`'s header) and writes them as a free-form object. **The pack declares the verb's signature, and the declaration is the one source for the checks, the docs and the model's tool.**
