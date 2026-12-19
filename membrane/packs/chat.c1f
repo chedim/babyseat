@@ -222,9 +222,9 @@ Request.r_session getter:
   ELSE WHEN this.cm_events: this.cm_stream
   ELSE: this.cm_get
 -- THE LAST PERSON MESSAGE AS LONG AS IT IS UNANSWERED (the main chat): `{eid, text, sent_by, at}`, until a reactor message is stamped at or after it (`last_reply_at`). `Vm:<ns>.unprocessed` (link.c1f) is this value; a Reactor that is the chat sees it in `IN`.
--- the body of the last person message, the ask whose recall the door armed (`recall_on`), and whether that recall is settled: the same test as the banner part's `ready` (recall.c1f): false ONLY while the ask's own embedding call is out
+-- the body of the last person message, the ask whose recall the door armed (`recall_on`), and whether that recall is settled: the same test as the banner part's `ready` (recall.c1f): false until the door has armed the body AND its recall has settled (the window between the message and the arming is not ready either)
 Chat.ask_body getter: str(this.last_person) + ':body'
-Chat.ask_ready getter: not (this.unanswered != None and (${this.ask_body}['in_flight'] == True or (${this.ask_body}['recall_on'] == True and ${this.ask_body}['r_win'] == None and ${this.ask_body}['text'] != None)))
+Chat.ask_ready getter: this.unanswered == None or (${this.ask_body}['recall_on'] == True and not (${this.ask_body}['in_flight'] == True) and (${this.ask_body}['r_win'] != None or ${this.ask_body}['text'] == None))
 Chat.unanswered getter:
   {'eid': str(this.last_person), 'text': str(${this.last_person}['text'] or ''), 'sent_by': 'person', 'at': ${this.last_person}['at'], 'recalled': str(${this.ask_body}['reminds'] or '')} if (this.eid == 'membrane::Chat:main' and this.last_person != None and (this.last_reply_at == None or this.last_reply_at < ${this.last_person}['at'])) else None
 -- THE REACTOR'S REPORT IS THE CHAT'S WORDS (docs/reactor.md, "What the model answers"): the final `return` of the main chat's reactor writes `report` {id, text, since}; its text is posted as the reactor's message while a person is waiting (`unanswered`) and their message was there when the model was asked (`since`: the time of that ask) or the model was shown something it holds (`sent`'s `h`), never otherwise. The id makes two equal texts two reports.

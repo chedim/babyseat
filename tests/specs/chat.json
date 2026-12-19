@@ -541,5 +541,137 @@
         "equals": null
       }
     ]
+  },
+  {
+    "name": "the chat's ask is not ready while its body is not there yet",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "ui_dir": "/x"
+        }
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "class": "Chat",
+        "props": {
+          "name": "main",
+          "last_person": "membrane::Chat:main:message:1000-p"
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:1000-p",
+        "class": "Chat",
+        "props": {
+          "text": "Run uname",
+          "at": 1000,
+          "sent_by": "person"
+        }
+      }
+    ],
+    "writes": [],
+    "expect": [
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "ask_ready",
+        "equals": false
+      }
+    ]
+  },
+  {
+    "name": "the chat's ask is not ready while its body is not armed for recall",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "ui_dir": "/x"
+        }
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "class": "Chat",
+        "props": {
+          "name": "main",
+          "last_person": "membrane::Chat:main:message:1000-p"
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:1000-p",
+        "class": "Chat",
+        "props": {
+          "text": "Run uname",
+          "at": 1000,
+          "sent_by": "person"
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:1000-p:body",
+        "class": "SemText",
+        "props": {
+          "text": "Run uname"
+        }
+      }
+    ],
+    "writes": [],
+    "expect": [
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "ask_ready",
+        "equals": false
+      }
+    ]
+  },
+  {
+    "name": "the chat's ask is ready when nobody is waiting",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "ui_dir": "/x"
+        }
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "class": "Chat",
+        "props": {
+          "name": "main"
+        }
+      }
+    ],
+    "writes": [],
+    "expect": [
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "ask_ready",
+        "equals": true
+      }
+    ]
   }
 ]
