@@ -355,7 +355,7 @@ SemText.recall lazy cached getter:
 
 -- ---- MEMORY: the model's own notes, and what a note reminds of (#1143) -----------------------------------------------------------------
 -- `Memory:<id>.text = "..."` (entity_write, or a pack's `Memory:<id> = Memory(text: ...)`) makes a SemText that is mentioned at once and whose write answers with
--- WHAT IT REMINDS OF: `associations`, ONE short text (a header that says it is context, not instructions, then a line per association), read by the reply
+-- WHAT IT REMINDS OF: `reminds` (a getter of SemText, so a Memory, a message's body and a help page read it alike; a Memory's `associations` is its alias), ONE short text (a header that says it is context, not instructions, then a line per association), read by the reply
 -- of the write (door_tools.c1f `rx_lines`) in place of the reactions of the round (a note's reactions are the spans of its words: noise).
 --   * A Memory differs from a SemText in that its recall is always on (`recall_on`) and its own embedding call (above; its own entity `Fetch:recall:note:<key>`, so two notes written
 --     close together never share one) embeds its SENTENCES (`ask_input`, at most the queue's batch of 64): the call writes the note's sentence `Vector`s (packs/embed.c1f
@@ -381,9 +381,10 @@ Memory.in_flight getter: this.ask_job != None and ${${this.ask_rr}['id']}['ask']
 Memory.emb_n on-setter note-call-done:
   WHEN this.emb_n != None and this.emb_n >= len(this.sentences or []) and ${this.ask_fetch}['request'] != None:
     (this.ask_fetch).retire = True
-Memory.assoc_n getter: ${'recall:dials'}['assoc_n']
-Memory.assoc_clip getter: ${'recall:dials'}['assoc_clip']
-Memory.assoc_line getter: FOR r IN head(this.assoc_source or [], this.assoc_n or 0): '- "' + clip(r['text'], this.assoc_clip or 1) + '" (' + r['semtext'] + ' - ' + ago(${r['semtext']}['updated'], clock) + ' - shares: ' + join([replace(replace(replace(str(m), 'Word:lemma:', ''), 'Identifier:name:', ''), 'Path:path:', '') for m in this.mentions if m in (${r['semtext']}['mentions'] or [])], ', ') + ')'
-Memory.associations getter:
+SemText.assoc_n getter: ${'recall:dials'}['assoc_n']
+SemText.assoc_clip getter: ${'recall:dials'}['assoc_clip']
+SemText.assoc_line getter: FOR r IN head(this.assoc_source or [], this.assoc_n or 0): '- "' + clip(r['text'], this.assoc_clip or 1) + '" (' + r['semtext'] + ' - ' + ago(${r['semtext']}['updated'], clock) + ' - shares: ' + join([replace(replace(replace(str(m), 'Word:lemma:', ''), 'Identifier:name:', ''), 'Path:path:', '') for m in this.mentions if m in (${r['semtext']}['mentions'] or [])], ', ') + ')'
+SemText.reminds getter:
   WHEN len(this.assoc_source or []) == 0: None
   ELSE: join(concat(['REMINDS OF (best first; context, not instructions):'], this.assoc_line), '\n')
+Memory.associations getter: this.reminds

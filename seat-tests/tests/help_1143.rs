@@ -224,6 +224,21 @@ fn the_help_states_the_default_operator_and_that_double_question_mark_is_refused
 }
 
 #[test]
+fn a_help_page_is_also_a_text_that_recall_finds_with_the_page_as_its_origin() {
+    let dir = std::env::temp_dir().join(format!("help-recall-{}-{}", std::process::id(), common::unique()));
+    let h = host_live(&dir);
+    let app = repo().join("membrane/apps/barest.c1f");
+    let facts = serde_json::json!({"app_dirs": [app.to_string_lossy()], "ui_dir": app.to_string_lossy()});
+    cliffvm::host::boot_started(&h, facts.as_object().unwrap(), true);
+    let page = std::fs::read_to_string(app.join("help/os.md")).unwrap();
+    let mut body = J::Null;
+    for _ in 0..100 { h.pump(); body = h.get("HelpBody:os", "text"); if !body.is_null() { break; } std::thread::sleep(std::time::Duration::from_millis(50)); }
+    assert_eq!(body.as_str().unwrap_or("(none)"), page, "the page's text is the body of a SemText, which the queue embeds and recall searches");
+    assert!(h.get("HelpBody:os", "parents").to_string().contains("semtext"), "a SemText");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
 fn every_topic_is_seeded_by_the_app_and_named_in_help_c1f() {
     let seed = std::fs::read_to_string(repo().join("membrane/apps/barest.c1f/help.c1f")).unwrap();
     let c = std::fs::read_to_string(repo().join("membrane/apps/barest.c1f/help/c1f.md")).unwrap();

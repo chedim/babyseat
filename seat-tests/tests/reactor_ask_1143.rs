@@ -108,11 +108,26 @@ fn the_system_prompt_carries_the_text_of_the_mode_the_model_is_in_and_not_the_ot
         let sys = sys_of(frames);
         for (i, m) in modes.iter().enumerate() { assert_eq!(sys.contains(m), i == mine, "mode {mine}, text {m}: {sys}"); }
         assert!(sys.contains("Help:index, the main index") && sys.contains("To finish a frame, call the return tool"), "the general text is in every mode");
+        assert!(sys.contains("HelpBody:<topic> is the page Help:<topic>"), "a recall hit from a help page says which page it is");
         assert!(!sys.contains("To run a program"), "the recipe for a program is in Help:os, not in every message: {sys}");
     }
     assert!(sys_of(json!([{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a", "k": "edit"}])).contains("Lamp:z.level: 1 -> 3"), "the example is the edit mode's");
     assert!(sys_of(json!([{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a", "k": "edit"}])).contains("its result is its receipt"), "a receipt that is there is read, not waited for");
     assert!(!sys_of(json!([{"t": "Reactor:1", "c": ""}])).contains("Lamp:z.level"), "the other modes do not carry it");
+}
+
+#[test]
+fn the_model_is_not_asked_about_an_entity_whose_ask_is_not_ready_until_it_is() {
+    let h = host();
+    h.load_pack("room2", "PACK room2 1\nIMPORT reactor 1\nRoom2.ask_ready getter: this.go == True\n").unwrap();
+    h.rebuild();
+    h.born("Room2:a", "Room2", props(json!({"parents": ["cls:room2", "cls:reactor"], "server": "claude", "returns": "text"})), "person");
+    h.pump();
+    for _ in 0..5 { std::thread::sleep(std::time::Duration::from_millis(40)); h.pump(); }
+    assert_eq!(h.get("Room2:a", "open"), J::Null, "the entity says its ask is not ready: nothing is asked");
+    h.write("Room2:a", "go", json!(true), "person");
+    h.pump();
+    assert_ne!(h.get("Room2:a", "open"), J::Null, "ready: asked");
 }
 
 #[test]
