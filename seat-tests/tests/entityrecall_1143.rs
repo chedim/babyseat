@@ -2,6 +2,8 @@
 //! by their WORLDLINE (a young entity's mean, an old one's episodes), centred on the field's background, then the texts that moved those entities, each scored by the sum over
 //! the entities of (similarity x the move the text made of it). One getter, `SemText.entity_votes`, rows `{key, of, text, score}`; the vote of `recall` reads it (vote_1143.rs).
 //! Every test runs the shipped packs in process, with no model server: the receipts are written by the test (the field_1143 harness).
+mod common;
+
 use cliffvm::host::{boot_started, Host, Options};
 use serde_json::{json, Map, Value as J};
 use std::path::PathBuf;
@@ -17,8 +19,7 @@ Box.q on-setter q:\n  WHEN this.q != None:\n    Leaf:x[${this.q}['id']]:body = S
 
 fn load(h: &Host, layer: Option<&str>) {
     let r = repo();
-    let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
-    for (i, n) in list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).enumerate() {
+    for (i, n) in common::seat_packs(&r, &["entityrecall"], &["mood"]).iter().enumerate() {
         let l = h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap_or_else(|e| panic!("{n}: {e}"));
         assert!(l.msgs.is_empty() || !n.starts_with("entityrecall"), "the entity recall pack loads: {:?}", l.msgs);
     }

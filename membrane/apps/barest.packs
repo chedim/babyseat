@@ -1,5 +1,3 @@
-# The packs of the barest seat, in load order (one shipped pack name per line, membrane/packs/<name>.c1f). scripts/seat and the seat tests read this.
-# The first is the root of trust. The app folder membrane/apps/barest.c1f (the page, the request collector) loads after them.
 boot
 entity
 stats
@@ -8,7 +6,6 @@ door
 door_auth
 fs
 edit
-proc
 cron
 fetch
 router
@@ -19,12 +16,12 @@ semtext
 mentions
 chat
 llm
+llm_peer
 vector
 embed
-context
 field
-entityrecall
-movelog
+mood
+window
 door_fieldvm
 door_state
 door_models
@@ -34,3 +31,5 @@ settings
 link_route
 logview
 placement
+voice_room
+reactor

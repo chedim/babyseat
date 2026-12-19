@@ -67,3 +67,14 @@ pub fn engine_version() -> &'static str {
     static V: std::sync::OnceLock<String> = std::sync::OnceLock::new();
     V.get_or_init(|| std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../CLIFFVM_VERSION")).expect("CLIFFVM_VERSION").trim().to_string())
 }
+
+/// the packs of the seat's list (membrane/apps/barest.packs) in load order: those of `skip` left out (a test of one pack does not start the packs
+/// that talk through it, e.g. `mood` asks the embed queue for its own phrases), those of `add` loaded just before `door_fieldvm` (packs the seat's list does not carry)
+#[allow(dead_code)]
+pub fn seat_packs(repo: &std::path::Path, add: &[&str], skip: &[&str]) -> Vec<String> {
+    let list = std::fs::read_to_string(repo.join("membrane/apps/barest.packs")).unwrap();
+    let mut names: Vec<String> = list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#') && !skip.contains(l)).map(String::from).collect();
+    let at = names.iter().position(|n| n == "door_fieldvm").unwrap_or(names.len());
+    for (i, a) in add.iter().enumerate() { if !names.iter().any(|n| n == a) { names.insert(at + i, (*a).into()); } }
+    names
+}

@@ -1,17 +1,20 @@
 PACK fs 1
-RESIDENT File
-RESIDENT Dir
+-- File/Dir are DERIVED, not stored (no RESIDENT): a File:<name>/Dir:<name> is a COORDINATE whose props are getters over the real filesystem
+-- (`read`/`stat`/`listdir`) -- the graph is a web of values, not a store of rows (`docs/field-as-derivation.md`).
 -- THE fs STDLIB PACK (#1044): files and folders as entities, read by getters, changed by writes. Native, no Python.
---   File:<name> {path}: text (the file's text), info {exists, kind, size, mtime}
---   Dir:<name>  {path}: entries [{name, kind, size, mtime}], names
--- A path is absolute, ~/..., or relative to the seat's folder. Reads are asked like sql(): the field reads None until
+--   File:<path> text (the file's text), info {exists, kind, size, mtime}
+--   Dir:<path>  entries [{name, kind, size, mtime}], names
+-- The KEY IS THE PATH (`File:~/notes/a.md`, `Dir:/tmp`): a path is absolute, ~/..., or relative to the seat's folder, and reads need nothing else.
+-- A `path` written on the entity wins over the key (`at` is the one the reads use), and the effect verbs below take their path from the written `path` only. Reads are asked like sql(): the field reads None until
 -- the answer lands, and never waits for the disk. They recompute when `path` or `seen` is written (a watcher may write
 -- `seen`).
 -- Effects (writes; the receipt lands as <verb>_result {id, status, rc, head} and <verb>_rc):
 --   File.write = {id, content, append}    File.move = {id, to}    File.delete = {id}
 -- Reach: everything the seat's OS user can do. Entity scripts never run an effect; a peer's write runs one only where the peer's token granted it (`grants`, packs/link.c1f).
 
-File.text getter: read(this.path) if this.path and (this.seen or True) else None
-File.info getter: stat(this.path) if this.path and (this.seen or True) else None
-Dir.entries getter: listdir(this.path) if this.path and (this.seen or True) else []
+File.at getter: this.path or after(this.eid, 'File:')
+Dir.at getter: this.path or after(this.eid, 'Dir:')
+File.text getter: read(this.at) if this.at and (this.seen or True) else None
+File.info getter: stat(this.at) if this.at and (this.seen or True) else None
+Dir.entries getter: listdir(this.at) if this.at and (this.seen or True) else []
 Dir.names getter: [${e}['name'] for e in (this.entries or [])]

@@ -26,8 +26,8 @@ fn load(h: &Host, extra: &str) { load_skip(h, extra, &[]) }
 /// the seat's packs but those named (`embed`: a store from before the sentence vectors, whose texts no ask ever named)
 fn load_skip(h: &Host, extra: &str, skip: &[&str]) {
     let r = repo();
-    let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
-    let names: Vec<String> = list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#') && !skip.contains(l)).map(String::from).collect();
+    let skip: Vec<&str> = skip.iter().copied().chain(["mood"]).collect();
+    let names = common::seat_packs(&r, &[], &skip);
     for (i, n) in names.iter().enumerate() { h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap_or_else(|e| panic!("{n}: {e}")); }
     h.load_app(&r.join("membrane/packs/launcher.c1f"), false).unwrap();
     h.load_app(&r.join("membrane/apps/barest.c1f"), false).unwrap();
@@ -254,8 +254,7 @@ fn a_wrong_answer_and_a_timeout_are_visible_states_too() {
 fn a_seat_with_no_embedding_model_is_stuck_in_plain_words_and_sends_nothing() {
     let h = open(None, false);
     let r = repo();
-    let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
-    for (i, n) in list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).enumerate() { h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap(); }
+    for (i, n) in common::seat_packs(&r, &[], &["mood"]).iter().enumerate() { h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap(); }
     h.load_pack("embmaker", MAKER).unwrap();
     h.rebuild();
     start(&h, &[]);

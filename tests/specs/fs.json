@@ -1,0 +1,44 @@
+[
+  {
+    "name": "fs: a File or a Dir reads the path in its key, and a written path wins",
+    "packs": [
+      "membrane/packs/fs.c1f"
+    ],
+    "given": [
+      {
+        "eid": "File:~/notes/a.md",
+        "class": "File",
+        "props": {}
+      },
+      {
+        "eid": "Dir:/tmp",
+        "class": "Dir",
+        "props": {}
+      },
+      {
+        "eid": "File:k",
+        "class": "File",
+        "props": {
+          "path": "/etc/hosts"
+        }
+      }
+    ],
+    "expect": [
+      {
+        "eid": "File:~/notes/a.md",
+        "prop": "at",
+        "equals": "~/notes/a.md"
+      },
+      {
+        "eid": "Dir:/tmp",
+        "prop": "at",
+        "equals": "/tmp"
+      },
+      {
+        "eid": "File:k",
+        "prop": "at",
+        "equals": "/etc/hosts"
+      }
+    ]
+  }
+]

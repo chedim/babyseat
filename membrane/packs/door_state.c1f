@@ -20,6 +20,8 @@ RESIDENT Seat
 
 -- the class is declared here so the engine mirrors the presence entity
 Seat.is_presence getter: this.eid == 'membrane::presence'
+-- the pause flag's class, declared the same way
+Pause.is_flag getter: this.eid == 'membrane::Pause:main'
 
 Request.o_state getter: this.route in ['/membrane/seat', '/membrane/seat/pause', '/membrane/seat/control', '/membrane/state', '/state', '/membrane/self/card', '/membrane/stats', '/membrane/quota', '/membrane/quota/resume', '/membrane/minds']
 
@@ -29,7 +31,9 @@ Request.st_state getter: ${this.st_seat}['state'] or {}
 Request.st_events getter: ${this.st_seat}['events'] or []
 Request.st_self getter: ${this.st_state}['self'] or {}
 Request.st_off getter: ([b.nerve_pause_off for b in this.boots] or [False])[0] == True
-Request.st_paused getter: ${this.st_state}['paused'] == True and not this.st_off
+-- THE PAUSE FLAG: `membrane::Pause:main.paused` (true/false), written by the verified person's POST /membrane/seat/pause. Paused means NO MODEL USAGE: the seat and every other cliff keep running, a call that needs a model is refused with the reason.
+Request.st_flag getter: ${'membrane::Pause:main'}['paused'] == True
+Request.st_paused getter: this.st_flag and not this.st_off
 
 -- ---- the answers --------------------------------------------------------------------------------------------------------------------
 Request.st_seat_body getter: {'state': this.st_state, 'events': this.st_events, 'controls': ['paused', 'loops_max', 'self', 'accept', 'self_name']} if this.st_seat != None else {}
@@ -56,10 +60,14 @@ Request.m_state getter:
 Request.st_pause_ok getter: this.route == '/membrane/seat/pause' and (${this.jbody}['paused'] == True or ${this.jbody}['paused'] == False)
 Request.st_ctl_ok getter: this.route == '/membrane/seat/control' and len([k for k in ['paused', 'loops_max', 'self', 'accept', 'self_name'] if ${this.jbody}[k] != None]) > 0
 Request.st_by getter: 'user:' + str(this.sub)
-Request.st_ask getter: {'id': this.eid, 'by': this.st_by, 'body': this.jbody} if this.method == 'POST' and this.authed == True and this.st_seat != None and (this.st_pause_ok or this.st_ctl_ok) else None
+Request.st_ask getter: {'id': this.eid, 'by': this.st_by, 'body': this.jbody} if this.method == 'POST' and this.authed == True and (this.st_pause_ok or (this.st_ctl_ok and this.st_seat != None)) else None
 Request.st_ask on-setter st-control:
-  WHEN this.st_ask != None:
+  WHEN this.st_ask != None and this.route != '/membrane/seat/pause':
     ('membrane::presence').control = this.st_ask
+Request.st_flag_ask getter: ${this.jbody}['paused'] if this.method == 'POST' and this.authed == True and this.st_pause_ok and not this.st_off else None
+Request.st_flag_ask on-setter st-pause:
+  WHEN this.st_flag_ask != None:
+    ('membrane::Pause:main').paused = this.st_flag_ask
 
 -- ---- the reply ---------------------------------------------------------------------------------------------------------------------------
 Request.st_gap getter: (this.route in ['/membrane/state', '/state'] and 'section=' in this.query)
@@ -90,6 +98,6 @@ Request.r_state getter:
   ELSE WHEN this.route == '/membrane/quota/resume': {'status': 200, 'body': {'now': clock, 'paused': [], 'probe_s': this.st_probe_s, 'resumed': False}}
   ELSE WHEN this.st_gap: {'status': 501, 'body': {'error': 'not ported yet: reads the live seat'}}
   ELSE WHEN this.st_post and not (this.st_pause_ok or this.st_ctl_ok): {'status': 400, 'body': {'error': 'the body is {"paused": true|false}' if this.route == '/membrane/seat/pause' else 'the body names a control: paused, loops_max, self, accept or self_name'}}
-  ELSE WHEN this.st_post and this.st_seat == None: {'status': 503, 'body': {'error': 'no seat'}}
+  ELSE WHEN this.st_post and this.route != '/membrane/seat/pause' and this.st_seat == None: {'status': 503, 'body': {'error': 'no seat'}}
   ELSE WHEN this.st_post: {'status': 202, 'body': {'ok': True, 'queued': this.st_ask, 'state': this.st_state}}
   ELSE: {'status': 200, 'body': this.st_read}

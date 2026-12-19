@@ -5,6 +5,9 @@
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
       "membrane/packs/llm_peer.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/fetch.c1f",
+      "membrane/packs/mentions.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -42,12 +45,12 @@
       {
         "eid": "Reactor:1",
         "prop": "prompt",
-        "contains": "CONTEXT look at it"
+        "contains": "WHY look at it"
       },
       {
         "eid": "Reactor:1",
         "prop": "prompt",
-        "contains": "TARGET Note:1"
+        "contains": "Reacting at Note:1"
       },
       {
         "eid": "Reactor:1",
@@ -62,6 +65,9 @@
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
       "membrane/packs/llm_peer.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/fetch.c1f",
+      "membrane/packs/mentions.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -109,6 +115,9 @@
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
       "membrane/packs/llm_peer.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/fetch.c1f",
+      "membrane/packs/mentions.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -139,7 +148,7 @@
               "name": "edit",
               "arguments": {
                 "target": "Note:2",
-                "context": "why"
+                "why": "why"
               }
             }
           ]
@@ -165,6 +174,9 @@
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
       "membrane/packs/llm_peer.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/fetch.c1f",
+      "membrane/packs/mentions.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -206,10 +218,10 @@
             {
               "name": "return",
               "arguments": {
-                "slots": {
+                "value": {
                   "body": "y"
                 },
-                "report": "set"
+                "why": "t"
               }
             }
           ]
@@ -235,6 +247,9 @@
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
       "membrane/packs/llm_peer.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/fetch.c1f",
+      "membrane/packs/mentions.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -280,8 +295,8 @@
             {
               "name": "return",
               "arguments": {
-                "slots": {},
-                "report": "all fine"
+                "value": {},
+                "why": "t"
               }
             }
           ]
@@ -302,6 +317,9 @@
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
       "membrane/packs/llm_peer.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/fetch.c1f",
+      "membrane/packs/mentions.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -336,13 +354,13 @@
             {
               "name": "return",
               "arguments": {
-                "slots": {
+                "value": {
                   "body": {
                     "$ref": "Note:9",
                     "why": "make it"
                   }
                 },
-                "report": ""
+                "why": "t"
               }
             }
           ]
@@ -368,6 +386,9 @@
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
       "membrane/packs/llm_peer.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/fetch.c1f",
+      "membrane/packs/mentions.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -409,13 +430,13 @@
             {
               "name": "return",
               "arguments": {
-                "slots": {
+                "value": {
                   "body": {
                     "$ref": "Note:2",
                     "why": "see"
                   }
                 },
-                "report": ""
+                "why": "t"
               }
             }
           ]
@@ -436,6 +457,9 @@
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
       "membrane/packs/llm_peer.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/fetch.c1f",
+      "membrane/packs/mentions.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -512,10 +536,10 @@
             {
               "name": "return",
               "arguments": {
-                "slots": {
+                "value": {
                   "body": "y"
                 },
-                "report": "set"
+                "why": "t"
               }
             }
           ]

@@ -1,0 +1,89 @@
+PACK voice_room 1
+IMPORT door 1
+-- THE VOICE ROOM: which client holds the microphone and which one speaks. A person may have the page open on a
+-- Mac and the phone in a pocket; both hear the same room, both can answer, and without a rule both would listen
+-- and both would talk. This pack is that rule, as data:
+--
+--   POST /membrane/voice/room {client, kind, mic, out, listening}
+--     A client's heartbeat. The seat records it under `membrane::VoiceClient:client:<client>` and answers which
+--     client should LISTEN now and which should SPEAK now, plus the live members and the policy in force.
+--     A client is live for 20 s after its last heartbeat. A client that is not listening is no candidate for
+--     the microphone (it can still be the speaker); a client that is silent is gone.
+--
+--   VoicePolicy:main.mic_prio      path -> rank for the microphone (default mac 0, phone 1, headset 2)
+--   VoicePolicy:main.out_prio      path -> rank for the output (default headset 0, mac 1, phone 2)
+--   VoicePolicy:main.client_prio   client kind -> rank for ties (default web 0, android 1)
+--
+-- The policy is DATA: the person's seat model ("Bob") or the operator writes
+--   entity_write {spec: "VoicePolicy:main", prop: "mic_prio", value: {"mac": 0, "phone": 1, "headset": 2}}
+-- and the next heartbeat follows it. The defaults are only what a new seat starts with.
+--
+-- Why these defaults: the Mac's microphone sounds better than the phone's, and the phone's is better than a
+-- Bluetooth headset's (the headset's SCO microphone is narrow-band and makes speech recognition worse); sound
+-- goes through the headset first, and a Mac client wins a tie with the phone because its audio path is better.
+-- A headset microphone is therefore the fallback, never the automatic choice.
+--
+-- The client chooses the actual device; the room only ranks what the client reports. `kind` is the client
+-- family (`web`, `android`), `mic`/`out` are the audio paths it reports (`mac`, `phone`, `headset`).
+
+VoicePolicy.mic_map getter: this.mic_prio or {'mac': 0, 'phone': 1, 'headset': 2, '': 9}
+VoicePolicy.out_map getter: this.out_prio or {'headset': 0, 'mac': 1, 'phone': 2, '': 9}
+VoicePolicy.client_map getter: this.client_prio or {'web': 0, 'android': 1, '': 9}
+
+VoiceClient.client getter: after(this.eid, ':client:')
+VoiceClient.policy getter: ([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main'] or [None])[0]
+VoiceClient.mic_map getter: ${this.policy}['mic_map'] if this.policy != None else {'mac': 0, 'phone': 1, 'headset': 2, '': 9}
+VoiceClient.out_map getter: ${this.policy}['out_map'] if this.policy != None else {'headset': 0, 'mac': 1, 'phone': 2, '': 9}
+VoiceClient.client_map getter: ${this.policy}['client_map'] if this.policy != None else {'web': 0, 'android': 1, '': 9}
+VoiceClient.mic_prio getter: num(${this.mic_map}[this.mic]) if ${this.mic_map}[this.mic] != None else 9
+VoiceClient.out_prio getter: num(${this.out_map}[this.out]) if ${this.out_map}[this.out] != None else 9
+VoiceClient.kind_prio getter: num(${this.client_map}[this.kind]) if ${this.client_map}[this.kind] != None else 9
+-- (no `age`/`rank` getter here: `clock` is not a dependency of a cached getter, so a getter that reads it keeps the
+-- value it first computed. A Request is born for one heartbeat, so its getters below read the CURRENT clock.)
+
+Request.o_voice getter: this.route == '/membrane/voice/room'
+Request.m_voice getter: ['POST']
+Request.vr_go getter: this.route == '/membrane/voice/room' and this.method == 'POST'
+-- a client name is a safe key: lowercase, every run of other characters one '-', nothing left = unknown
+Request.vr_client getter: join(words(plain(replace(replace(replace(replace(replace(replace(lower(str(${this.jbody}['client'] or '')), '_', ' '), '#', ' '), '.', ' '), '/', ' '), ':', ' '), '-', ' '))), '-') or 'unknown'
+Request.vr_kind getter: str(${this.jbody}['kind'] or '')
+Request.vr_mic_want getter: str(${this.jbody}['mic'] or '')
+Request.vr_out_want getter: str(${this.jbody}['out'] or '')
+Request.vr_on getter: ${this.jbody}['listening'] == True
+Request.vr_put getter: True if (this.vr_go and this.body != None and this.vr_written != True) else None
+Request.vr_put on-setter voice-client:
+  WHEN this.vr_put == True:
+    this.vr_written = True
+    -- the constructor makes the row; the explicit writes refresh an existing row (a constructor is idempotent and
+    -- leaves the old values, which kept `seen` at the first heartbeat and made every client stale after 20 s)
+    membrane::VoiceClient:client[this.vr_client] = VoiceClient(kind: this.vr_kind, mic: this.vr_mic_want, out: this.vr_out_want, on: this.vr_on, seen: clock)
+    membrane::VoiceClient:client[this.vr_client].kind = this.vr_kind
+    membrane::VoiceClient:client[this.vr_client].mic = this.vr_mic_want
+    membrane::VoiceClient:client[this.vr_client].out = this.vr_out_want
+    membrane::VoiceClient:client[this.vr_client].on = this.vr_on
+    membrane::VoiceClient:client[this.vr_client].seen = clock
+
+Request.vr_live getter: [c for c in instances('VoiceClient') if c.seen != None and clock - c.seen <= 20]
+-- the rank is one ascending number: the microphone path, then the client kind, then the newest heartbeat.
+-- sort_by reads DICT keys, so the candidates are plain rows (not entity refs), and the winner is a row too.
+Request.vr_mic_sorted getter: sort_by([{'client': c.client, 'kind': c.kind, 'mic': c.mic, 'rank': c.mic_prio * 1000 + c.kind_prio * 100 - (clock - c.seen)} for c in this.vr_live if c.on == True], 'rank')
+Request.vr_out_sorted getter: sort_by([{'client': c.client, 'kind': c.kind, 'out': c.out, 'rank': c.out_prio * 1000 + c.kind_prio * 100 - (clock - c.seen)} for c in this.vr_live], 'rank')
+Request.vr_mic getter: this.vr_mic_sorted[0] if len(this.vr_mic_sorted) > 0 else None
+Request.vr_speaker getter: this.vr_out_sorted[0] if len(this.vr_out_sorted) > 0 else None
+Request.vr_listen getter: this.vr_mic == None or ${this.vr_mic}['client'] == this.vr_client
+Request.vr_speak getter: this.vr_speaker == None or ${this.vr_speaker}['client'] == this.vr_client
+Request.vr_mic_row getter: {'client': ${this.vr_mic}['client'], 'kind': ${this.vr_mic}['kind'], 'path': ${this.vr_mic}['mic']} if this.vr_mic != None else None
+Request.vr_out_row getter: {'client': ${this.vr_speaker}['client'], 'kind': ${this.vr_speaker}['kind'], 'path': ${this.vr_speaker}['out']} if this.vr_speaker != None else None
+Request.vr_rows getter: [{'client': c.client, 'kind': c.kind, 'mic': c.mic, 'out': c.out, 'listening': c.on == True, 'age': clock - c.seen} for c in this.vr_live]
+Request.vr_reply getter:
+  WHEN not this.vr_go: {'status': 404, 'body': {'error': 'not found'}}
+  ELSE WHEN this.vr_written != True: None
+  ELSE: {'status': 200, 'body': {'ok': True, 'now': clock, 'stale_s': 20, 'client': this.vr_client,
+    'listen': this.vr_listen, 'speak': this.vr_speak,
+    'mic': this.vr_mic_row, 'out': this.vr_out_row,
+    'clients': this.vr_rows,
+    'policy': {'mic': ([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main'] or [None])[0]['mic_map'] if len([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main']) > 0 else {'mac': 0, 'phone': 1, 'headset': 2, '': 9},
+               'out': ([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main'] or [None])[0]['out_map'] if len([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main']) > 0 else {'headset': 0, 'mac': 1, 'phone': 2, '': 9},
+               'client': ([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main'] or [None])[0]['client_map'] if len([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main']) > 0 else {'web': 0, 'android': 1, '': 9}}}}
+
+Request.r_voice getter: this.vr_reply

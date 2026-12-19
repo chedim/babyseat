@@ -42,7 +42,7 @@ SqlQuery.changes getter:
 SqlQuery.truncated getter: ${this.run_result}['truncated'] == True if this.run_result and not this.failed_run else None
 SqlQuery.prepared getter: ${this.run_result}['prepared'] if this.run_result else None
 SqlQuery.reused getter: ${this.run_result}['reused'] if this.run_result else None
--- a run in flight is told apart from one never started (the same rule as Command.status)
+-- a run in flight is told apart from one never started (the same rule as a Process.status)
 SqlQuery.status getter:
   WHEN this.running == None and not this.run_result: None(str(this.eid) + ' has not been run: write run = {id, args: []} (a run in flight reads status running)')
   ELSE WHEN this.running == None: ${this.run_result}['status']

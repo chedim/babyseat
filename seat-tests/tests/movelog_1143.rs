@@ -67,8 +67,7 @@ fn seat_with(layer: Option<&str>) -> Host {
     let o = Options::new(Some(tmpfile()));
     let h = Host::open(o).unwrap();
     let r = repo();
-    let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
-    for (i, n) in list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).enumerate() {
+    for (i, n) in common::seat_packs(&r, &["movelog"], &["mood"]).iter().enumerate() {
         let l = h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap_or_else(|e| panic!("{n}: {e}"));
         assert!(n != "movelog" || l.msgs.is_empty(), "the movelog pack loads clean: {:?}", l.msgs);
     }

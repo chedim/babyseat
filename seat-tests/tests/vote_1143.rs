@@ -5,6 +5,8 @@
 //! stay hits with no points (no cut-off); the ask is never a row. The rerank of the first `rerank_top` reads the `legacy` weight set.
 //! The ported scenarios of the old `tests/test_recall_vote_0752.py`: Borda by rank, a missing voter, ties by key, an item one voter finds, the move log outranks, the sum
 //! across voters, no cut-off, the ask never a row. The voters are stubbed by a layer (`votestub`) so the points are exact; one test runs the real voters.
+mod common;
+
 use cliffvm::host::{self, Host, Options};
 use serde_json::{json, Map, Value as J};
 use std::path::PathBuf;
@@ -31,8 +33,7 @@ fn seat_with(layers: &[&str]) -> Host {
     o.effects = false;
     let h = Host::open(o).unwrap();
     let r = repo();
-    let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
-    for (i, n) in list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).enumerate() {
+    for (i, n) in common::seat_packs(&r, &["entityrecall", "movelog"], &["mood"]).iter().enumerate() {
         h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap_or_else(|e| panic!("{n}: {e}"));
     }
     h.load_app(&r.join("membrane/packs/launcher.c1f"), false).unwrap();

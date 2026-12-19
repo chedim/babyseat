@@ -21,8 +21,7 @@ Box.ask on-setter ask:\n  WHEN this.ask != None:\n    membrane::Chat:main:messag
 
 fn load(h: &Host, layer: Option<&str>) {
     let r = repo();
-    let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
-    let names: Vec<String> = list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect();
+    let names = common::seat_packs(&r, &["movelog"], &["mood"]);
     for (i, n) in names.iter().enumerate() {
         let l = h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap_or_else(|e| panic!("{n}: {e}"));
         assert!(n != "field" || l.msgs.is_empty(), "the field pack loads: {:?}", l.msgs);

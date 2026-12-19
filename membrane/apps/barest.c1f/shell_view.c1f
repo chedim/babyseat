@@ -4,7 +4,7 @@ IMPORT fetch 1
 -- THE BAREST PAGE'S SHELL, A VIEW PACK (#1143, operator 2026-11-14: "rewrite the new ui completely into c1f running under wasm vm"). It owns the whole page: the layout, the navigation,
 -- the status line, the errors as text and the theme. It runs in the PAGE's field engine (it imports `dom`; the seat sends it with `GET /ui/fieldvm`, door_fieldvm.c1f,
 -- and does not run it). The page (ui/index.html + ui/boot.js) is a bootstrap: it starts the engine, feeds the entities below and gives the shell one DOM mount.
---   Shell:main     {view, theme, open}: the nav's current view, the theme, `open` draws the page. The bootstrap writes `view` ('chat') first, `open` last. There is ONE chat (no sessions).
+--   Shell:main     {view, theme, open}: the nav's current view, the theme, `open` draws the page. The bootstrap writes `view` ('now': the Now tab is the home; a seat without it falls back to 'chat') first, `open` last. There is ONE chat (no sessions).
 --   Nav:<name>     one view of the page: {title, order} from the view pack that registers it, `active` from the shell, `filled` from the view pack once it has drawn into its slot.
 --   Fetch:status   the status line's poll (the page's Fetch, GET /membrane/chat/messages?limit=1).
 -- THE VIEW-PACK CONTRACT (docs/ui-rebuild-plan.md "The shell and the view-pack contract"): a pack that is a view of the page
@@ -102,9 +102,6 @@ Shell.open on-setter shell-draw:
     ('DomNode:shell:panel:extra').parent = 'DomNode:shell:panel'
     ('DomNode:shell:panel:extra').tag = 'div'
     ('DomNode:shell:panel:extra').class = 'panelextra'
-    -- the Settings slot is the shell's own placeholder until a view pack registers over it
-    ('Nav:settings').title = 'Settings'
-    ('Nav:settings').order = 90
     this.status_ms = ([b.shell_status_ms for b in instances('Boot') if b.shell_status_ms != None] or [3000])[0]
     this.seq = 1
     this.polling = True
@@ -141,7 +138,7 @@ Shell.nav_names on-setter shell-nav-clean:
       (d).retire = True
 Shell.nav_names on-setter shell-nav-home:
   WHEN this.open and this.nav_names != None and len(this.nav_names) > 0 and not (this.view in this.nav_names):
-    ('Shell:main').view = 'chat'
+    ('Shell:main').view = 'now'
 
 -- a view that registers is active or not at once (the slot is hidden by `active`, nothing else)
 Nav.title on-setter nav-registered:

@@ -36,8 +36,7 @@ fn seat_opts(facts: &Map<String, J>, store: bool) -> Host {
     o.effects = store;
     let h = Host::open(o).unwrap();
     let r = repo();
-    let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
-    for (i, n) in list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).enumerate() {
+    for (i, n) in common::seat_packs(&r, &["entityrecall", "movelog"], &["mood"]).iter().enumerate() {
         h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap_or_else(|e| panic!("{n}: {e}"));
     }
     let l = h.load_app(&r.join("membrane/apps/barest.c1f"), false).unwrap();

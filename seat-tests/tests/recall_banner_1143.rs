@@ -3,6 +3,8 @@
 //! (sentence vectors), with the move log and entity recall, combined by the vote (vote_1143.rs), reranked by the fitted weights, shown with their origin under the header recall always had.
 //! Every test runs on the SHIPPED packs of the barest seat. Until the native `near` builtin and the embedding pipeline merge, the cosine lane's hits are
 //! written by the test (`cos_in`) and the ask's vector arrives as a stubbed receipt of the one embedding call.
+mod common;
+
 use cliffvm::host::{self, Host, Options};
 use serde_json::{json, Map, Value as J};
 use std::path::PathBuf;
@@ -21,8 +23,7 @@ fn seat_opts(facts: &Map<String, J>, effects: bool) -> Host {
     o.effects = effects;
     let h = Host::open(o).unwrap();
     let r = repo();
-    let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
-    for (i, n) in list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).enumerate() {
+    for (i, n) in common::seat_packs(&r, &["context", "entityrecall", "movelog"], &["mood"]).iter().enumerate() {
         let l = h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap_or_else(|e| panic!("{n}: {e}")); if n == "chat_turn" { assert!(l.msgs.is_empty(), "chat_turn: {:?}", l.msgs); }
     }
     // a seat with a model backend is a launched seat: the launcher's defaults (the embedding model among them, launcher.c1f) fill what the facts do not name

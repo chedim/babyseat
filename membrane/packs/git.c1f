@@ -1,0 +1,13 @@
+PACK git 1
+-- THE git PACK: native git reads as getters (cliffvm src/drivers.rs `git`): argv only, no shell.
+--   Git:<name> {root, spec?, n?}
+--   Git.status    = {branch, entries: [{xy, path}]}
+--   Git.diff      = the diff text (this.spec is a rev or path)
+--   Git.log       = [{hash, subject}] (this.n, default 20)
+--   Git.branches  = [{name, sha}] (local and remote)
+--   Git.worktrees = [{path, head, branch}]
+Git.status getter: git(this.root or '.', 'status', '') if this.root else None
+Git.diff getter: git(this.root or '.', 'diff', this.spec or '') if this.root else ''
+Git.log getter: git(this.root or '.', 'log', this.n or 20) if this.root else []
+Git.branches getter: git(this.root or '.', 'branches', '') if this.root else []
+Git.worktrees getter: git(this.root or '.', 'worktrees', '') if this.root else []

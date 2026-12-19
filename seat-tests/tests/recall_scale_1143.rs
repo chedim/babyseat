@@ -1,6 +1,8 @@
 //! THE RECALL SCALES (#1143, operator 2026-11-15): the parts of `SemText.recall` that read long lists hand them to builtins that cost one step each (`props`, `vmean`,
 //! `group_by` with sums), so their steps do not grow with the mentions they read. Measured here by the engine's own accounting (`stats`): the steps of the candidates'
 //! means in entity recall (`entityrecall.c1f`) and of the edge lane (`mentions.c1f` `r_edge`) on a field where three words are in every text.
+mod common;
+
 use cliffvm::host::{boot_started, Host, Options};
 use serde_json::{json, Map, Value as J};
 use std::path::PathBuf;
@@ -16,8 +18,7 @@ fn seat() -> Host {
     o.effects = false;
     let h = Host::open(o).unwrap();
     let r = repo();
-    let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
-    for (i, n) in list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).enumerate() {
+    for (i, n) in common::seat_packs(&r, &["entityrecall", "movelog"], &["mood"]).iter().enumerate() {
         h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap_or_else(|e| panic!("{n}: {e}"));
     }
     h.load_app(&r.join("membrane/packs/launcher.c1f"), false).unwrap();

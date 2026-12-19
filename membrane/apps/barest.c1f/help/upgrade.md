@@ -179,5 +179,6 @@ The same removal, from outside a pack, is a write of a plain `None` to the entit
 -- given Box:b {"w": 9}
 -- given Query:q {}
 -- reads Query:q.heavy = 1
+IMPORT door_tools 1
 Query.heavy getter: len([b for b in instances('Box') if b.w > 5])
 ```

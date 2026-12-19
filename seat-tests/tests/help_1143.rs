@@ -9,7 +9,7 @@ use serde_json::Value as J;
 use std::path::PathBuf;
 
 fn repo() -> PathBuf { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap() }
-const TOPICS: [&str; 15] = ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "settings", "page", "environment", "edit", "peers", "script"];
+const TOPICS: [&str; 19] = ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "settings", "page", "environment", "edit", "peers", "script", "os", "files", "chat", "index"];
 
 struct Block { topic: String, kind: String, body: String, line: usize }
 
@@ -33,8 +33,8 @@ fn host_live(dir: &std::path::Path) -> Host { std::fs::create_dir_all(dir.join("
 fn host_with(o: Options) -> Host {
     let h = Host::open(o).unwrap();
     let r = repo();
-    let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
-    for (i, n) in list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).enumerate() {
+    // the examples import packs the seat's list does not carry (`proc`: a `Command`; the recall packs) and read a seat without `mood` (it asks the embed queue for its own phrases)
+    for (i, n) in common::seat_packs(&r, &["context", "entityrecall", "movelog", "proc"], &["mood"]).iter().enumerate() {
         h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap();
     }
     for n in ["door_state"] { h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), false).unwrap(); }

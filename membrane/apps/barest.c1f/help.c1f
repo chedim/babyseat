@@ -25,3 +25,8 @@ Boot.started on-setter seed-help:
     Help:edit.file = dir + '/help/edit.md'
     Help:peers.file = dir + '/help/peers.md'
     Help:script.file = dir + '/help/script.md'
+    Help:os.file = dir + '/help/os.md'
+    Help:files.file = dir + '/help/files.md'
+    Help:chat.file = dir + '/help/chat.md'
+    Help:index.file = dir + '/help/index.md'
+    Help:petri.file = dir + '/help/petri.md'

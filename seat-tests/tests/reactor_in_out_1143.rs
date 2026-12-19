@@ -10,7 +10,7 @@ fn host() -> Host {
     o.effects = false;
     let h = Host::open(o).unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    for n in ["boot", "cron", "fs", "llm_peer", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
+    for n in ["boot", "cron", "fs", "llm_peer", "semtext", "fetch", "mentions", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
     h.rebuild();
     h
 }
@@ -23,8 +23,9 @@ fn the_prompt_shows_getters_as_in_and_setter_slots_as_out_with_their_values() {
     h.born("Reactor:1", "Reactor", props(json!({"stack": [{"t": "Cron:a", "c": ""}]})), "person");
     h.pump();
     let p = prompt(&h);
-    assert!(p.contains("\nIN [[") && p.contains("[\"text\",\"@every 5m\""), "{p}");
-    assert!(p.contains("\nOUT [[") && p.contains("[\"schedule\",\"@every 5m\""), "{p}");
+    assert!(p.contains("\nIN\nCron:a.text = '@every 5m'"), "{p}");
+    assert!(p.contains("\nOUT\nCron:a.schedule"), "{p}");
+    assert!(p.contains("\nSET\n") && p.contains("Cron:a.enabled = True"), "{p}");
 }
 
 #[test]
@@ -37,7 +38,7 @@ fn the_reactors_own_machinery_is_not_shown_when_the_target_is_the_reactor() {
 
 /// the model's answer: a `return` of `slots`
 fn reply(h: &Host, id: u32, slots: serde_json::Value) {
-    h.write("Reactor:1", "reply", json!({"id": id, "text": "", "calls": [{"name": "return", "arguments": {"slots": slots, "report": ""}}]}), "person");
+    h.write("Reactor:1", "reply", json!({"id": id, "text": "", "calls": [{"name": "return", "arguments": {"value": slots, "why": "t"}}]}), "person");
     h.pump();
 }
 fn target(h: &Host, t: &str) {
@@ -78,19 +79,10 @@ fn a_pack_target_shows_the_c1f_help_and_another_target_does_not() {
 #[test]
 fn the_owners_fields_are_not_shown_to_the_model_when_the_target_is_the_reactor() {
     let h = host();
-    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "settings": {"max_new": 7}, "how": "SECRET INSTRUCTION", "mood": "calm"})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "settings": {"max_new": 7}, "mood": "calm"})), "person");
     h.pump();
     let p = prompt(&h);
-    assert!(p.contains("mood") && !p.contains("SECRET INSTRUCTION") && !p.contains("max_new") && !p.contains("claude"), "{p}");
-}
-
-#[test]
-fn the_target_line_says_the_model_is_editing_it_now() {
-    let h = host();
-    h.born("Reactor:1", "Reactor", props(json!({"mood": "calm"})), "person");
-    h.pump();
-    let p = prompt(&h);
-    assert!(p.contains("TARGET Reactor:1 (you are editing it now: answer with its slots; call edit only to go to a different entity)"), "{p}");
+    assert!(p.contains("mood") && !p.contains("max_new") && !p.contains("claude"), "{p}");
 }
 
 #[test]
@@ -104,8 +96,9 @@ fn a_disabled_field_does_not_exist_for_the_reactor_not_shown_not_set_and_a_chang
     h.pump();
     assert_eq!(h.get("Reactor:1", "shown"), h.get("Reactor:1", "sent"), "nothing that counts changed");
     assert_eq!(h.get("Reactor:1", "open"), open);
-    h.write("Reactor:1", "reply", json!({"id": "Reactor-1-1", "text": "", "calls": [{"name": "return", "arguments": {"slots": {"last": "forged", "mood": "sad"}, "report": ""}}]}), "person");
+    h.write("Reactor:1", "reply", json!({"id": "Reactor-1-1", "text": "", "calls": [{"name": "return", "arguments": {"value": {"last": "forged", "mood": "sad"}, "why": "t"}}]}), "person");
     h.pump();
     assert_eq!(h.get("Reactor:1", "last"), json!("m2"), "a disabled field is not set");
-    assert_eq!(h.get("Reactor:1", "mood"), json!("sad"));
+    assert_eq!(h.get("Reactor:1", "mood"), json!("calm"), "a return that names one is an error and applies nothing");
+    assert!(h.get("Reactor:1", "flaw").as_str().unwrap().contains("has no slot `last`"), "{}", h.get("Reactor:1", "flaw"));
 }

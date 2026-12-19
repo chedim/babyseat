@@ -4,7 +4,6 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
-      "membrane/packs/proc.c1f",
       "membrane/packs/banner.c1f",
       "membrane/packs/door.c1f",
       "membrane/packs/semtext.c1f",
@@ -81,7 +80,6 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
-      "membrane/packs/proc.c1f",
       "membrane/packs/banner.c1f",
       "membrane/packs/door.c1f",
       "membrane/packs/semtext.c1f",
@@ -135,7 +133,6 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
-      "membrane/packs/proc.c1f",
       "membrane/packs/banner.c1f",
       "membrane/packs/door.c1f",
       "membrane/packs/semtext.c1f",
@@ -189,7 +186,6 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
-      "membrane/packs/proc.c1f",
       "membrane/packs/banner.c1f",
       "membrane/packs/door.c1f",
       "membrane/packs/semtext.c1f",
@@ -242,7 +238,6 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
-      "membrane/packs/proc.c1f",
       "membrane/packs/banner.c1f",
       "membrane/packs/door.c1f",
       "membrane/packs/semtext.c1f",
@@ -295,7 +290,6 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
-      "membrane/packs/proc.c1f",
       "membrane/packs/banner.c1f",
       "membrane/packs/door.c1f",
       "membrane/packs/semtext.c1f",
@@ -335,6 +329,106 @@
         "eid": "Request:1",
         "prop": "reply.status",
         "equals": 404
+      }
+    ]
+  },
+  {
+    "name": "a reactor report is not posted while nobody is waiting",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "ui_dir": "/x"
+        }
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "class": "Chat",
+        "props": {
+          "name": "main"
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "report",
+        "value": {
+          "id": "r1",
+          "text": "I am checking the chat"
+        }
+      }
+    ],
+    "expect": [
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "last",
+        "equals": null
+      }
+    ]
+  },
+  {
+    "name": "a reactor report is posted while the model was shown something it holds, though nobody is waiting",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "ui_dir": "/x"
+        }
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "class": "Chat",
+        "props": {
+          "name": "main",
+          "sent": {
+            "t": "membrane::Chat:main",
+            "h": [
+              [
+                "os::Process:k",
+                "tell the person the output",
+                [],
+                "",
+                true
+              ]
+            ]
+          }
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "report",
+        "value": {
+          "id": "r2",
+          "text": "it printed Darwin"
+        }
+      }
+    ],
+    "expect": [
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "last",
+        "equals": "membrane::Chat:main:message:2000-p"
       }
     ]
   }
