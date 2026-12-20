@@ -224,6 +224,17 @@ fn several_calls_in_one_answer_run_one_after_another_and_the_caller_gets_one_res
 }
 
 #[test]
+fn a_second_visit_to_an_entity_shows_what_the_last_visit_returned_and_the_first_visit_shows_nothing() {
+    let h = fan_host();
+    call(&h, "Reactor-1-1", "examine", json!({"target": "Thing:a", "why": "first question"}));
+    assert!(!h.get("Reactor:1", "prompt").to_string().contains("LAST TIME"), "a first visit shows no last visit");
+    ret_text(&h, "Reactor-1-2", "found a");
+    call(&h, "Reactor-1-3", "examine", json!({"target": "Thing:a", "why": "second question"}));
+    let p = h.get("Reactor:1", "prompt").to_string();
+    assert!(p.contains("LAST TIME you came here (first question): found a"), "{p}");
+}
+
+#[test]
 fn two_recalls_in_one_answer_each_get_their_own_note_and_both_notes_are_retired_when_they_return() {
     let h = fan_host();
     calls(&h, "Reactor-1-1", json!([{"name": "recall", "arguments": {"query": "boats", "why": "a"}}, {"name": "recall", "arguments": {"query": "tides", "why": "b"}}]));

@@ -6,6 +6,7 @@ You have five tools, and every one takes a `why` (a few words on why you make th
 - `edit <id>`: change an entity. A frame opens on it; finish it with `return {slot: value, ...}`. An id with an address (`Class:key`, no spaces) that is not there is made by the edit.
 - `recall <query>`: ask the graph's memory what it holds about the query, by meaning. Return what you found as a text.
 - `return`: finish the frame you are in, with the value its `RETURN` line asks for.
+- **A second visit:** when you go to an entity you have already examined or edited, the frame shows `LAST TIME you came here`, with your reason then and what you returned: build on it, and read the entity again only for what you still lack.
 - **Several at once:** `examine`, `edit` and `recall` may be called together in one answer. They run one after another in the order you wrote them, and you are asked again when the last has returned, with one result for each call, in the same order. Call a `return`, a `hold` or a declared verb on its own; if any one call of a group is wrong, none runs and you are told which.
 - `hold <id>`: keep an entity in front of you when a value of it is still pending (a program you started). Call it alone, then return a text that says it is running; you are asked again when the values arrive.
 
