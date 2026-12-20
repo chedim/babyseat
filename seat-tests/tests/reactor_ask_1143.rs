@@ -455,48 +455,29 @@ fn tool_names(h: &Host, rid: &str) -> Vec<String> {
 }
 
 #[test]
-fn an_edit_frame_offers_the_verbs_its_class_declares_as_tools_with_the_signature_as_their_arguments() {
-    let h = host();
-    file_frame(&h, "edit");
-    assert_eq!(tool_names(&h, "Reactor-1-1"), vec!["edit", "return", "hold", "examine", "recall", "write", "move", "delete"]);
-    let w = h.get("membrane::LlmTool:Reactor-1-1:5", "spec")["function"].clone();
-    assert_eq!(w["name"], json!("write"));
-    assert_eq!(w["parameters"]["properties"]["content"]["type"], json!("string"));
-    assert_eq!(w["parameters"]["properties"]["append"]["type"], json!("boolean"));
-    assert!(w["parameters"]["properties"]["why"].is_object() && w["parameters"]["properties"]["context"].is_object());
-    assert_eq!(w["parameters"]["required"], json!(["content", "why"]), "the required arguments of the signature, and the why");
-    assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:6", "spec")["function"]["parameters"]["required"], json!(["to", "why"]));
+fn every_frame_offers_the_five_tools_only() {
+    for name in ["edit", "examine"] {
+        let h = host();
+        file_frame(&h, name);
+        assert_eq!(tool_names(&h, "Reactor-1-1"), vec!["edit", "return", "hold", "examine", "recall"], "{name}");
+    }
 }
 
 #[test]
-fn an_examine_frame_and_a_frame_on_an_entity_with_no_declared_verb_offer_the_five_only() {
+fn a_return_of_folder_entries_moves_and_deletes_those_files_and_no_other() {
     let h = host();
-    file_frame(&h, "examine");
-    assert_eq!(tool_names(&h, "Reactor-1-1").len(), 5, "read-only: no effect tools");
-    let h = host();
-    two_frames(&h);
-    assert_eq!(tool_names(&h, "Reactor-1-1").len(), 5, "a Thing declares none");
-}
-
-/// pump until the reactor has been asked again (a new request is open), the host has no clock of its own here
-fn until_asked_again(h: &Host, was: &str) {
-    for _ in 0..80 { if h.get("Reactor:1", "open") != json!(was) && h.get("Reactor:1", "open") != J::Null { return; } std::thread::sleep(std::time::Duration::from_millis(50)); h.pump(); }
-}
-
-#[test]
-fn a_call_of_a_verb_tool_writes_the_verb_and_its_result_is_the_receipt_when_it_has_landed() {
-    let h = host();
-    let p = file_frame(&h, "edit");
-    call(&h, "Reactor-1-1", "write", json!({"content": "hi\n", "why": "note it", "context": "next: read it"}));
-    until_asked_again(&h, "Reactor-1-1");
-    assert_eq!(std::fs::read_to_string(&p).unwrap(), "hi\n", "the verb ran");
-    assert_eq!(tops(&h), vec!["Reactor:1".to_string(), format!("File:{p}")], "no frame was pushed or popped");
-    let t = h.get("membrane::LlmMsg:Reactor-1-2:m1", "content");
-    let t = t.as_str().unwrap();
-    assert_eq!(h.get("membrane::LlmMsg:Reactor-1-2:m1", "role"), json!("tool"), "the receipt is sent to the model as the result of its call");
-    assert!(t.starts_with(&format!("write on File:{p}: ")) && t.contains("\"status\":\"ok\"") && t.contains("\"id\":\"write-"), "the receipt is the result: {t}");
-    assert!(!t.contains("accepted"), "{t}");
-    assert_ne!(h.get("Reactor:1", "open"), J::Null, "asked again, with the receipt in the conversation");
+    let d = std::env::temp_dir().join(format!("reactor-entries-{}-{}", std::process::id(), common::unique()));
+    std::fs::create_dir_all(&d).unwrap();
+    let d = d.canonicalize().unwrap();
+    for f in ["gone.txt", "old.txt", "kept.txt"] { std::fs::write(d.join(f), f).unwrap(); }
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
+    h.pump();
+    call(&h, "Reactor-1-1", "edit", json!({"target": format!("Dir:{}", d.display()), "why": "tidy", "context": "c"}));
+    ret_slots(&h, "Reactor-1-2", json!({"entries": {"gone.txt": null, "new.txt": format!("File:{}/old.txt", d.display())}}));
+    for _ in 0..200 { h.pump(); if !d.join("gone.txt").exists() && d.join("new.txt").exists() { break; } std::thread::sleep(std::time::Duration::from_millis(10)); }
+    let mut left: Vec<String> = std::fs::read_dir(&d).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
+    left.sort();
+    assert_eq!(left, vec!["kept.txt", "new.txt"], "{}", h.get("Reactor:1", "flaw"));
 }
 
 #[test]
@@ -512,58 +493,6 @@ fn a_declared_verb_and_its_receipt_are_not_slots_of_the_frame() {
     ret_slots(&h, "Reactor-1-1", json!({"write_result": "verbs work"}));
     assert_eq!(tops(&h).len(), 2, "a return that names a receipt slot pops nothing");
     assert!(h.get("Reactor:1", "prompt").as_str().unwrap().contains("ERROR"), "and says so");
-}
-
-#[test]
-fn the_result_of_an_edit_whose_frame_ran_a_verb_is_its_receipt_not_nothing_set() {
-    let h = host();
-    let d = std::env::temp_dir().join(format!("reactor-verb-{}-{}", std::process::id(), common::unique()));
-    std::fs::create_dir_all(&d).unwrap();
-    let p = d.join("v.txt").to_string_lossy().to_string();
-    h.born(&format!("File:{p}"), "File", props(json!({"path": p})), "person");
-    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
-    h.pump();
-    call(&h, "Reactor-1-1", "edit", json!({"target": format!("File:{p}"), "why": "write it", "context": "c"}));
-    call(&h, "Reactor-1-2", "write", json!({"content": "hi\n", "why": "w"}));
-    until_asked_again(&h, "Reactor-1-2");
-    ret_slots(&h, "Reactor-1-3", json!({}));
-    assert_eq!(tops(&h), vec!["Reactor:1".to_string()], "the frame was left");
-    let t = h.get("membrane::LlmMsg:Reactor-1-4:m1", "content");
-    let t = t.as_str().unwrap();
-    assert!(t.starts_with("write on File:") && t.contains("\"status\":\"ok\"") && !t.contains("nothing set"), "the caller is told what the frame did: {t}");
-}
-
-#[test]
-fn a_verb_receipt_outlives_the_next_call_of_its_frame_and_is_still_reported_when_it_returns() {
-    let h = host();
-    let d = std::env::temp_dir().join(format!("reactor-verb2-{}-{}", std::process::id(), common::unique()));
-    std::fs::create_dir_all(&d).unwrap();
-    let p = d.join("v.txt").to_string_lossy().to_string();
-    h.born(&format!("File:{p}"), "File", props(json!({"path": p})), "person");
-    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
-    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
-    h.pump();
-    call(&h, "Reactor-1-1", "edit", json!({"target": format!("File:{p}"), "why": "write it", "context": "c"}));
-    call(&h, "Reactor-1-2", "write", json!({"content": "hi\n", "why": "w"}));
-    until_asked_again(&h, "Reactor-1-2");
-    call(&h, "Reactor-1-3", "examine", json!({"target": "Thing:a", "why": "look"}));
-    ret_text(&h, "Reactor-1-4", "a is 1");
-    ret_slots(&h, "Reactor-1-5", json!({}));
-    assert_eq!(tops(&h), vec!["Reactor:1".to_string()]);
-    let t = h.get("membrane::LlmMsg:Reactor-1-6:m1", "content");
-    let t = t.as_str().unwrap();
-    assert!(t.starts_with("write on File:") && t.contains("\"status\":\"ok\""), "the receipt of the write was kept through the examine: {t}");
-}
-
-#[test]
-fn a_write_the_signature_refuses_is_a_receipt_too_and_names_the_argument() {
-    let h = host();
-    file_frame(&h, "edit");
-    call(&h, "Reactor-1-1", "write", json!({"why": "forgot the text"}));
-    until_asked_again(&h, "Reactor-1-1");
-    let t = h.get("membrane::LlmMsg:Reactor-1-2:m1", "content");
-    let t = t.as_str().unwrap();
-    assert!(t.contains("\"status\":\"error\"") && t.contains("missing the argument `content`"), "{t}");
 }
 
 #[test]

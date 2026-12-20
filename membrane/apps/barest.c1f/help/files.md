@@ -6,12 +6,12 @@ A file is `File:<path>` and a folder is `Dir:<path>`: the key is the path itself
 
 Read a file: examine `File:<path>` (it is made when you look) and read `text` (the file's text) and `info` (`exists`, `kind`, `size`, `mtime`). List a folder: examine `Dir:<path>` and read `names`, or `entries`: each name with the `File:` or `Dir:` of that name. A read answers a moment after the entity is first looked at; until then the value is empty. Write `seen` with anything new to read again.
 
-**Change files by writing those same properties.** To write a file, your `return` is enough. A move or a delete is one key of a folder's `entries`: a pack's setter writes it; from your edit frame on a file, use the `move` and `delete` tools.
+**Change files by writing those same properties.** Your `return` is enough for all of it.
 
 - **Write a file** (new or old): edit `File:<path>` and return `{text: "the whole new content"}`.
 - **Append** (in a pack's setter): `(File:x).text += 'one more line\n'`.
-- **Move or rename:** give a folder's entry the file: `(Dir:/new/folder).entries['name.txt'] = 'File:/old/folder/name.txt'`. The file is `File:/new/folder/name.txt` from then on.
-- **Delete:** take the entry away: `(Dir:/folder).entries['name.txt'] = None`.
+- **Move or rename:** edit `Dir:/new/folder` and return `{entries: {"name.txt": "File:/old/folder/name.txt"}}` (in a setter: `(Dir:/new/folder).entries['name.txt'] = …`). The file is `File:/new/folder/name.txt` from then on.
+- **Delete:** edit `Dir:/folder` and return `{entries: {"name.txt": null}}` (in a setter: `= None`). Only the names you return are touched; the other entries stay.
 
 After a write the property shows what the disk holds. How it went is in `write_result`, `move_result` or `delete_result` (`id`, `status`, `rc`, `head`) on the file.
 
