@@ -4,7 +4,7 @@ In progress on the branch `reactor-doc`. The pack `membrane/packs/migrate_rosie.
 
 **Why.** An old store keeps a turn as the person's message plus `<id>:turn` and `<id>:turn:response`. The chat now is one two-way list of messages (`prev`, `next`, `Chat.last`), so the model cannot walk back through the old history or read its old replies as messages.
 
-**Not the chat page.** The page and `GET /membrane/chat/messages` show only the messages of the current run (`at >= Boot.started`), migrated or not.
+**Not the chat page.** The page and `GET /membrane/chat/messages` show only the messages of the current run (`at >= Boot.started`), migrated or not, and of those only the last two runs (docs/messenger.md, "The window").
 
 **What it does**, when `Migrate:rosie.go` is written and `membrane::Chat:main` has no `last`:
 - every person's message of the main chat is linked, oldest first;

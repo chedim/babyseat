@@ -673,5 +673,445 @@
         "equals": true
       }
     ]
+  },
+  {
+    "name": "the chat page shows the last two runs: I M, then I gives M I (the first I is out)",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/chat.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "started": 50
+        }
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "class": "Chat",
+        "props": {}
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "class": "ChatView",
+        "props": {
+          "n": 20
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m1",
+        "class": "Chat",
+        "props": {
+          "text": "tm1",
+          "at": 100,
+          "sent_by": ""
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m2",
+        "class": "Chat",
+        "props": {
+          "text": "tm2",
+          "at": 200,
+          "sent_by": "reactor"
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m3",
+        "class": "Chat",
+        "props": {
+          "text": "tm3",
+          "at": 300,
+          "sent_by": ""
+        }
+      }
+    ],
+    "writes": [],
+    "expect": [
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.0.id",
+        "equals": "m2"
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.1.id",
+        "equals": "m3"
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.2",
+        "equals": null
+      }
+    ]
+  },
+  {
+    "name": "a reactor follow-up appends to its run: I M M",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/chat.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "started": 50
+        }
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "class": "Chat",
+        "props": {}
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "class": "ChatView",
+        "props": {
+          "n": 20
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m1",
+        "class": "Chat",
+        "props": {
+          "text": "tm1",
+          "at": 100,
+          "sent_by": ""
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m2",
+        "class": "Chat",
+        "props": {
+          "text": "tm2",
+          "at": 200,
+          "sent_by": "reactor"
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m3",
+        "class": "Chat",
+        "props": {
+          "text": "tm3",
+          "at": 300,
+          "sent_by": "reactor"
+        }
+      }
+    ],
+    "writes": [],
+    "expect": [
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.0.id",
+        "equals": "m1"
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.1.id",
+        "equals": "m2"
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.2.id",
+        "equals": "m3"
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.3",
+        "equals": null
+      }
+    ]
+  },
+  {
+    "name": "I M M I I: the person's two messages after M M push the first I out",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/chat.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "started": 50
+        }
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "class": "Chat",
+        "props": {}
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "class": "ChatView",
+        "props": {
+          "n": 20
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m1",
+        "class": "Chat",
+        "props": {
+          "text": "tm1",
+          "at": 100,
+          "sent_by": ""
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m2",
+        "class": "Chat",
+        "props": {
+          "text": "tm2",
+          "at": 200,
+          "sent_by": "reactor"
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m3",
+        "class": "Chat",
+        "props": {
+          "text": "tm3",
+          "at": 300,
+          "sent_by": "reactor"
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m4",
+        "class": "Chat",
+        "props": {
+          "text": "tm4",
+          "at": 400,
+          "sent_by": ""
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m5",
+        "class": "Chat",
+        "props": {
+          "text": "tm5",
+          "at": 500,
+          "sent_by": ""
+        }
+      }
+    ],
+    "writes": [],
+    "expect": [
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.0.id",
+        "equals": "m2"
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.1.id",
+        "equals": "m3"
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.2.id",
+        "equals": "m4"
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.3.id",
+        "equals": "m5"
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.4",
+        "equals": null
+      }
+    ]
+  },
+  {
+    "name": "one run, or none, shows everything: I I",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/chat.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "started": 50
+        }
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "class": "Chat",
+        "props": {}
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "class": "ChatView",
+        "props": {
+          "n": 20
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m1",
+        "class": "Chat",
+        "props": {
+          "text": "tm1",
+          "at": 100,
+          "sent_by": ""
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m2",
+        "class": "Chat",
+        "props": {
+          "text": "tm2",
+          "at": 200,
+          "sent_by": ""
+        }
+      }
+    ],
+    "writes": [],
+    "expect": [
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.0.id",
+        "equals": "m1"
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.1.id",
+        "equals": "m2"
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.2",
+        "equals": null
+      }
+    ]
+  },
+  {
+    "name": "an old message of the run before the previous one is out: I M I M I I M",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/chat.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "started": 50
+        }
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "class": "Chat",
+        "props": {}
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "class": "ChatView",
+        "props": {
+          "n": 20
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m1",
+        "class": "Chat",
+        "props": {
+          "text": "tm1",
+          "at": 100,
+          "sent_by": ""
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m2",
+        "class": "Chat",
+        "props": {
+          "text": "tm2",
+          "at": 200,
+          "sent_by": "reactor"
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m3",
+        "class": "Chat",
+        "props": {
+          "text": "tm3",
+          "at": 300,
+          "sent_by": ""
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m4",
+        "class": "Chat",
+        "props": {
+          "text": "tm4",
+          "at": 400,
+          "sent_by": "reactor"
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m5",
+        "class": "Chat",
+        "props": {
+          "text": "tm5",
+          "at": 500,
+          "sent_by": ""
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m6",
+        "class": "Chat",
+        "props": {
+          "text": "tm6",
+          "at": 600,
+          "sent_by": ""
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:m7",
+        "class": "Chat",
+        "props": {
+          "text": "tm7",
+          "at": 700,
+          "sent_by": "reactor"
+        }
+      }
+    ],
+    "writes": [],
+    "expect": [
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.0.id",
+        "equals": "m5"
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.1.id",
+        "equals": "m6"
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.2.id",
+        "equals": "m7"
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.3",
+        "equals": null
+      }
+    ]
   }
 ]

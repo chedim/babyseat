@@ -27,3 +27,7 @@ Not built: interrupting a line that never ends (a reader waits for it, and the O
 
 The in-seat turn engine (`chat_turn`), the backends (claude CLI, OpenAI-compatible, membrama), agents, the batch lane, watches, the opencode-style session door and the import of the previous seat's chat history. Doctrine moved into the reactor's prompt, in graphlink.
 Anything of these that comes back is a graphlink module or a rewrite.
+
+## The window
+
+The page and `GET /membrane/chat/messages` show the messages of the current run (`at >= Boot.started`), and of those the **last two runs**. A run is consecutive messages of one side: the person's (`sent_by` empty) or the reactor's. With `I` a person's message, `M` a message of the reactor and `?` the reactor working, the page shows, in time order: `()`, `(I ?)`, `(I M)`, then a new `I` gives `(M I ?)` (the earlier `I` is out: a message that comes after the other side's pushes out the earlier ones of its own side), the answer gives `(I M)`, a follow-up `(I M M)` (the reactor's follow-ups append, they never replace), then `(M M I ?)`, `(M M I I ?)`, `(I I M)`. The rule: the window starts after the newest message of the last run's side that is older than the previous run; with one run, or none, it holds everything. The older messages stay in the field.
