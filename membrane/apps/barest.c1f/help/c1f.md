@@ -523,7 +523,7 @@ What a value that says why usually means; each row is run here:
 | `Lamp:nowhere.watts` | the null with the reason `absent: Lamp:nowhere does not exist` | no entity has that id |
 | a getter that gave no value, `None` | `null` | a plain null, with no reason |
 | `near(q, 'Vector', 3)` over no vectors | the null with the reason `empty: no vectors in class Vector` | nothing to search yet |
-| a file-backed read (`Help:x.text`, `File:x.text`) the first time | the null with the reason `pending: read(<path>)` | the seat is reading the file; the value is there in a LATER round, so do not build on it yet: hold the entity, then answer from the value when it arrives |
+| a file-backed read (`Help:x.text`, `File:x.content`) the first time | the null with the reason `pending: read(<path>)` | the seat is reading the file; the value is there in a LATER round, so do not build on it yet: hold the entity, then answer from the value when it arrives |
 | `Int('a')`, `Error('...')` | an Error with the reason | something FAILED; the reason says what to do |
 
 ```cliff

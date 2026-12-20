@@ -314,7 +314,7 @@ Tests: `seat-tests/tests/peers_1143.rs`, `peers_auth_1143.rs`, `peers_super_1143
 
 ## Files and folders
 
-`File:<path>` and `Dir:<path>` (`membrane/packs/fs.c1f`) read the disk, and writing their properties writes it: `File.text = …` writes the file, `+=` appends to it, `Dir.entries[name] = File:<other>` moves that file there and `= None` deletes it. The handlers are `on-write`, so a change made by another program is read and never written back. A `read`, `listdir` or `stat` that overlaps a write of its path is made again (`cliffvm:src/drivers.rs`), so a property never keeps a half-written answer.
+`File:<path>` and `Dir:<path>` (`membrane/packs/fs.c1f`) read the disk, and writing their properties writes it: `File.content = …` writes the file, `+=` appends to it, `Dir.entries[name] = File:<other>` moves that file there and `= None` deletes it. The handlers are `on-write`, so a change made by another program is read and never written back. A `read`, `listdir` or `stat` that overlaps a write of its path is made again (`cliffvm:src/drivers.rs`), so a property never keeps a half-written answer.
 
 ## Property types: a slot declared in a pack
 

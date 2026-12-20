@@ -275,7 +275,7 @@ fn the_index_says_there_is_no_shell_and_names_the_entity_for_each_thing_done_on_
     let read = |t: &str| std::fs::read_to_string(repo().join(format!("membrane/apps/barest.c1f/help/{t}.md"))).unwrap();
     let idx = read("index");
     assert!(idx.contains("There is no shell"), "the index says it");
-    for row in ["| read a file | examine `File:<path>`, read `text` |", "| list a folder | examine `Dir:<path>`, read `names` (`entries` has the `File:` or `Dir:` of each name) |", "| run a program | edit `os::Process:<key>` and return its `spawn` (`Help:os`) |", "| keep a fact | edit `Memory:<name>` and return its `text` |", "| find what was said or kept | `recall` |", "| read a help page | examine `Help:<topic>` |"] {
+    for row in ["| read a file | examine `File:<path>`, read `content` |", "| list a folder | examine `Dir:<path>`, read `names` (`entries` has the `File:` or `Dir:` of each name) |", "| run a program | edit `os::Process:<key>` and return its `spawn` (`Help:os`) |", "| keep a fact | edit `Memory:<name>` and return its `text` |", "| find what was said or kept | `recall` |", "| read a help page | examine `Help:<topic>` |"] {
         assert!(idx.contains(row), "the index lacks the row {row}");
     }
     assert!(idx.contains("`Help:files` - files and folders as entities (`File:<path>`, `Dir:<path>`)"), "the files line names both");

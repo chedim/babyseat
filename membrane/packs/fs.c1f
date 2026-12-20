@@ -2,7 +2,7 @@ PACK fs 1
 -- File/Dir are DERIVED, not stored (no RESIDENT): a File:<name>/Dir:<name> is a COORDINATE whose props are getters over the real filesystem
 -- (`read`/`stat`/`listdir`) -- the graph is a web of values, not a store of rows (`docs/field-as-derivation.md`).
 -- THE fs STDLIB PACK (#1044): files and folders as entities, read by getters, changed by writes. Native, no Python.
---   File:<path> text (the file's text), info {exists, kind, size, mtime}
+--   File:<path> content (what is in the file), info {exists, kind, size, mtime}
 --   Dir:<path>  entries [{name, kind, size, mtime}], names
 -- The KEY IS THE PATH (`File:~/notes/a.md`, `Dir:/tmp`): a path is absolute, ~/..., or relative to the seat's folder, and reads need nothing else.
 -- A `path` written on the entity wins over the key (`at` is the one the reads use), and the effect verbs below take their path from the written `path` only. Reads are asked like sql(): the field reads None until
@@ -20,7 +20,7 @@ VERB File.delete()
 
 File.at getter: this.path or after(this.eid, 'File:')
 Dir.at getter: this.path or after(this.eid, 'Dir:')
-File.text getter: read(this.at) if this.at and (this.seen or True) else None
+File.content getter: read(this.at) if this.at and (this.seen or True) else None
 File.info getter: stat(this.at) if this.at and (this.seen or True) else None
 -- a folder's entries: name -> the File or Dir of that name (their `info` has kind and size)
 Dir.listed getter: listdir(this.at) if this.at and (this.seen or True) else []
@@ -29,11 +29,11 @@ Dir.entries getter: dict([[${e}['name'], ('Dir:' if ${e}['kind'] == 'dir' else '
 Dir.names getter: keys(this.entries or {})
 
 -- WRITING THE PROPERTIES IS WRITING THE DISK. The handlers run for writes only, so a file changed by another program is read, never written back.
-File.text on-write write-file:
-  WHEN this.text != None:
-    this.write = {'id': 'text-' + str(clock), 'content': this.text}
-File.text on-append append-file:
-  this.write = {'id': 'append-' + str(clock), 'content': this.text, 'append': True}
+File.content on-write write-file:
+  WHEN this.content != None:
+    this.write = {'id': 'content-' + str(clock), 'content': this.content}
+File.content on-append append-file:
+  this.write = {'id': 'append-' + str(clock), 'content': this.content, 'append': True}
 -- giving a folder's entry a File moves that file there; taking the entry away (None) deletes the file
 Dir.entries[name] on-write place:
   WHEN this.entries[name] == None:

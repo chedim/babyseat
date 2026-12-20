@@ -1013,7 +1013,7 @@ fn a_held_entry_stays_while_it_was_pending_and_leaves_at_the_return_after_it_set
 
 
 #[test]
-fn an_edit_frame_on_a_file_returns_its_text_and_the_file_is_written() {
+fn an_edit_frame_on_a_file_returns_its_content_and_the_file_is_written() {
     let h = host();
     let d = std::env::temp_dir().join(format!("reactor-text-{}-{}", std::process::id(), common::unique()));
     std::fs::create_dir_all(&d).unwrap();
@@ -1021,8 +1021,21 @@ fn an_edit_frame_on_a_file_returns_its_text_and_the_file_is_written() {
     h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
     h.pump();
     call(&h, "Reactor-1-1", "edit", json!({"target": format!("File:{p}"), "why": "write it", "context": "c"}));
-    ret_slots(&h, "Reactor-1-2", json!({"text": "hello\n"}));
+    ret_slots(&h, "Reactor-1-2", json!({"content": "hello\n"}));
     for _ in 0..100 { h.pump(); if std::fs::read_to_string(&p).is_ok() { break; } std::thread::sleep(std::time::Duration::from_millis(10)); }
     assert_eq!(std::fs::read_to_string(&p).unwrap_or_default(), "hello\n", "{}", h.get("Reactor:1", "flaw"));
     assert_eq!(tops(&h), vec!["Reactor:1".to_string()], "the frame was left");
+}
+
+#[test]
+fn a_frame_on_a_file_shows_what_is_in_it() {
+    let h = host();
+    let p = std::env::temp_dir().join(format!("reactor-shows-{}-{}.txt", std::process::id(), common::unique()));
+    std::fs::write(&p, "the words in the file\n").unwrap();
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
+    h.pump();
+    call(&h, "Reactor-1-1", "examine", json!({"target": format!("File:{}", p.display()), "why": "read it"}));
+    for _ in 0..100 { h.pump(); if h.get("Reactor:1", "prompt").as_str().unwrap_or_default().contains("the words in the file") { break; } std::thread::sleep(std::time::Duration::from_millis(10)); }
+    let prompt = h.get("Reactor:1", "prompt");
+    assert!(prompt.as_str().unwrap().contains("the words in the file"), "{prompt}");
 }

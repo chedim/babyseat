@@ -6,9 +6,9 @@ There is no shell, and no `Path`, `ls` or `cat`: the machine is reached through 
 
 | you want to | do |
 |---|---|
-| read a file | examine `File:<path>`, read `text` |
+| read a file | examine `File:<path>`, read `content` |
 | list a folder | examine `Dir:<path>`, read `names` (`entries` has the `File:` or `Dir:` of each name) |
-| change a file | edit `File:<path>` and return its `text` (`Help:files`), or a hunk (`Help:edit`) |
+| change a file | edit `File:<path>` and return its `content` (`Help:files`), or a hunk (`Help:edit`) |
 | read a file's errors and outline from a language server | create `lsp::Server:<name>` and `lsp::Doc:<path>`, read the Doc (`Help:lsp`) |
 | run a program | edit `os::Process:<key>` and return its `spawn` (`Help:os`) |
 | keep a fact | edit `Memory:<name>` and return its `text` |
