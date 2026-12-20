@@ -207,7 +207,7 @@ fn recall_pushes_a_frame_on_a_memory_note_of_the_query_asks_when_it_has_answered
     let p = h.get("Reactor:1", "prompt");
     let p = p.as_str().unwrap();
     assert!(p.starts_with("Recalling Memory:rq-Reactor-1-1\nWHY they asked about a trip\nCONTEXT next: answer them"), "{p}");
-    assert!(p.contains("\nQUERY where did the person go on holiday\nRECALL\n(searching: it is shown to you again when it answers)\nRETURN text"), "{p}");
+    assert!(!p.contains("searching"), "no text says that something is still being made: {p}");
     assert!(!p.contains("\nIN\n") && !p.contains("\nSET\n"), "the note's own values are not shown: {p}");
     assert_eq!(h.get("Reactor:1", "open"), J::Null, "the model is not asked while the note is still searching");
     h.write("Memory:rq-Reactor-1-1", "emb_n", json!(1), "person");
@@ -221,6 +221,20 @@ fn recall_pushes_a_frame_on_a_memory_note_of_the_query_asks_when_it_has_answered
     ret_text(&h, "Reactor-1-2", "they went to Lisbon");
     assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a"], "the recall popped");
     assert_eq!(h.get("Reactor:1", "stack")[1]["m"][1], json!({"role": "tool", "content": "they went to Lisbon"}), "the finding is the result of the call");
+    assert!(!h.exists("Memory:rq-Reactor-1-1"), "the query note is retired with its frame: a query is never a memory");
+}
+
+#[test]
+fn a_recall_called_from_inside_a_recall_frame_is_an_explicit_error_and_pushes_nothing() {
+    let h = host();
+    two_frames(&h);
+    call(&h, "Reactor-1-1", "recall", json!({"query": "the boat", "why": "w"}));
+    h.write("Memory:rq-Reactor-1-1", "emb_n", json!(1), "person");
+    h.pump();
+    call(&h, "Reactor-1-2", "recall", json!({"query": "the boat again", "why": "w"}));
+    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a", "Memory:rq-Reactor-1-1"], "no second frame");
+    assert!(h.get("Reactor:1", "flaw").as_str().unwrap().contains("you are in a recall"), "{}", h.get("Reactor:1", "flaw"));
+    assert!(!h.exists("Memory:rq-Reactor-1-2"));
 }
 
 #[test]
