@@ -121,6 +121,7 @@ fn the_system_prompt_carries_the_text_of_the_mode_the_model_is_in_and_not_the_ot
         for (i, m) in modes.iter().enumerate() { assert_eq!(sys.contains(m), i == mine, "mode {mine}, text {m}: {sys}"); }
         assert!(sys.contains("Help:index, the main index") && sys.contains("To finish a frame, call the return tool") && sys.contains("edit `Memory:<short-name>` and return its `text` slot") && sys.contains("There is no shell") && sys.contains("`Dir:<path>`") && sys.contains("`os::Process:<key>`"), "the general text is in every mode");
         assert!(sys.contains("HelpBody:<topic> is the page Help:<topic>"), "a recall hit from a help page says which page it is");
+        assert!(sys.contains("you CAN run any command: write `spawn` = {id, argv, cwd}"), "a fresh turn knows how to run a command: {sys}");
         assert!(!sys.contains("To run a program"), "the recipe for a program is in Help:os, not in every message: {sys}");
     }
     assert!(sys_of(json!([{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a", "k": "edit"}])).contains("Lamp:z.level: 1 -> 3"), "the example is the edit mode's");
