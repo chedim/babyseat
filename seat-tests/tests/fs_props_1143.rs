@@ -99,3 +99,15 @@ fn taking_an_entry_away_deletes_the_file() {
     until(&h, || !x.exists() && h.get(&a, "names") == json!([]));
     assert_eq!((x.exists(), h.get(&a, "names")), (false, json!([])));
 }
+
+#[test]
+fn a_file_that_was_looked_at_before_it_existed_is_made_by_writing_its_content() {
+    let (h, d) = (host(), dir());
+    let x = d.join("a/new.txt");
+    let id = format!("File:{}", x.display());
+    h.born(&id, "File", Map::new(), "person");
+    until(&h, || h.get(&id, "failed") != J::Null);
+    h.write(&id, "content", json!("made\n"), "person");
+    until(&h, || read(&x) == "made\n" && h.get(&id, "content") == json!("made\n"));
+    assert_eq!(read(&x), "made\n", "{} {}", h.get(&id, "write_result"), h.get(&id, "refused"));
+}
