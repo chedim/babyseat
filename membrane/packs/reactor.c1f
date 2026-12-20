@@ -193,6 +193,8 @@ Reactor.hold_seen getter: [(dict(concat([[k, ${e}[k]] for k in keys(e)], [['seen
 Reactor.held_next getter: concat([e for e in this.hold_seen if not (e['t'] in this.hold_t)], [{'t': t, 'c': str(${${this.pick}['a']}['why'] or '')} for t in this.hold_t]) if this.kind_of == 'hold' else concat(this.hold_seen, [{'t': 'ForkReport:' + str(${this.reply}['id']), 'c': str(${${this.pick}['a']}['why'] or '')}]) if this.kind_of == 'fork' else ([e for e in this.hold_seen if e['t'] in this.kept] if (this.kind_of == 'return' and len(this.frames) == 1) else this.hold_seen)
 -- THE FORK (docs/reactor.md, "Forking a job"): the job as the one frame of a new reactor, and where its text goes
 Reactor.fork_msg getter: {'eid': 'Reactor:fork-' + str(${this.reply}['id']), 'to': 'ForkReport:' + str(${this.reply}['id']), 'frame': {'t': (this.tgts[0] if len(this.tgts) == 1 else this.tgts), 'c': this.expanded_why, 'x': this.expanded, 'u': str(${${this.pick}['a']}['gate'] or ''), 'k': 'fork'}} if this.kind_of == 'fork' else None
+-- every reactor is loaded at the start: a fork's or a job's has nothing that refers to it, and the start must find it to ask its lost request again
+RESIDENT Reactor
 -- what a fork returned, held by the one who forked it
 RESIDENT ForkReport
 ForkReport.kind getter: 'report'

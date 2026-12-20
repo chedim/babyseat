@@ -5,9 +5,9 @@ use cliffvm::host::{Host, Options};
 use serde_json::{json, Map, Value as J};
 
 fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
-fn host() -> Host {
-    let n = common::unique();
-    let mut o = Options::new(Some(std::env::temp_dir().join(format!("reactor-ask-{}-{n}.sqlite3", std::process::id())).to_string_lossy().to_string()));
+fn host() -> Host { host_at(&std::env::temp_dir().join(format!("reactor-ask-{}-{}.sqlite3", std::process::id(), common::unique()))) }
+fn host_at(store: &std::path::Path) -> Host {
+    let mut o = Options::new(Some(store.to_string_lossy().to_string()));
     o.effects = true;
     let h = Host::open(o).unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
@@ -385,6 +385,23 @@ fn a_request_that_was_out_when_the_seat_restarted_is_asked_again_and_not_waited_
     cliffvm::host::boot_started(&h, &serde_json::Map::new(), true);
     h.pump();
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the lost request is not waited for: ask 2 is out, on the same view");
+}
+
+#[test]
+fn a_forks_reactor_that_was_asking_when_the_seat_stopped_asks_again_after_the_start() {
+    let store = std::env::temp_dir().join(format!("reactor-ask-restart-{}-{}.sqlite3", std::process::id(), common::unique()));
+    {
+        let h = host_at(&store);
+        h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+        h.born("Reactor:fork-x", "Reactor", props(json!({"server": "claude", "report_to": "ForkReport:x", "stack": [{"t": "Thing:a", "c": "a", "k": "fork"}]})), "person");
+        h.pump();
+        assert_eq!(h.get("Reactor:fork-x", "open"), json!("Reactor-fork-x-1"), "it was asking");
+    }
+    let h = host_at(&store);
+    h.load_stored_entities();
+    cliffvm::host::boot_started(&h, &serde_json::Map::new(), true);
+    h.pump();
+    assert!(h.exists("membrane::LlmRequest:Reactor-fork-x-2"), "it is asked again, though nothing had read it");
 }
 
 #[test]
