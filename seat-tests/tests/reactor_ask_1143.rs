@@ -52,20 +52,19 @@ fn two_frames(h: &Host) {
 }
 
 #[test]
-fn a_change_of_what_the_model_is_shown_writes_a_request_with_the_prompt_the_six_tools_and_keeps_it_open() {
+fn a_change_of_what_the_model_is_shown_writes_a_request_with_the_prompt_the_five_tools_and_keeps_it_open() {
     let h = host();
     reactor(&h);
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"));
     assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "server"), json!("claude"));
     assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "settings"), json!({"max_new": 7}), "the owner's settings go on the request");
-    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "tools"), json!(["membrane::LlmTool:Reactor-1-1:0", "membrane::LlmTool:Reactor-1-1:1", "membrane::LlmTool:Reactor-1-1:2", "membrane::LlmTool:Reactor-1-1:3", "membrane::LlmTool:Reactor-1-1:4", "membrane::LlmTool:Reactor-1-1:5"]));
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "tools"), json!(["membrane::LlmTool:Reactor-1-1:0", "membrane::LlmTool:Reactor-1-1:1", "membrane::LlmTool:Reactor-1-1:2", "membrane::LlmTool:Reactor-1-1:3", "membrane::LlmTool:Reactor-1-1:4"]));
     assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:0", "spec")["function"]["name"], json!("edit"));
     assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:1", "spec")["function"]["name"], json!("return"));
     assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:2", "spec")["function"]["name"], json!("hold"));
     assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:3", "spec")["function"]["name"], json!("examine"));
     assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:4", "spec")["function"]["name"], json!("recall"));
-    assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:5", "spec")["function"]["name"], json!("create"));
-    for i in 0..6 { assert!(h.get(&format!("membrane::LlmTool:Reactor-1-1:{i}"), "spec")["function"]["parameters"]["properties"]["why"].is_object(), "tool {i} carries a why"); }
+    for i in 0..5 { assert!(h.get(&format!("membrane::LlmTool:Reactor-1-1:{i}"), "spec")["function"]["parameters"]["properties"]["why"].is_object(), "tool {i} carries a why"); }
     let p = h.get("Reactor:1", "prompt");
     assert_eq!(h.get("membrane::LlmMsg:Reactor-1-1:0", "content"), p);
     assert_eq!(h.get("membrane::LlmMsg:Reactor-1-1:0", "role"), json!("user"));
@@ -253,24 +252,24 @@ fn tool_names(h: &Host, rid: &str) -> Vec<String> {
 fn an_edit_frame_offers_the_verbs_its_class_declares_as_tools_with_the_signature_as_their_arguments() {
     let h = host();
     file_frame(&h, "edit");
-    assert_eq!(tool_names(&h, "Reactor-1-1"), vec!["edit", "return", "hold", "examine", "recall", "create", "write", "move", "delete"]);
-    let w = h.get("membrane::LlmTool:Reactor-1-1:6", "spec")["function"].clone();
+    assert_eq!(tool_names(&h, "Reactor-1-1"), vec!["edit", "return", "hold", "examine", "recall", "write", "move", "delete"]);
+    let w = h.get("membrane::LlmTool:Reactor-1-1:5", "spec")["function"].clone();
     assert_eq!(w["name"], json!("write"));
     assert_eq!(w["parameters"]["properties"]["content"]["type"], json!("string"));
     assert_eq!(w["parameters"]["properties"]["append"]["type"], json!("boolean"));
     assert!(w["parameters"]["properties"]["why"].is_object() && w["parameters"]["properties"]["context"].is_object());
     assert_eq!(w["parameters"]["required"], json!(["content", "why"]), "the required arguments of the signature, and the why");
-    assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:7", "spec")["function"]["parameters"]["required"], json!(["to", "why"]));
+    assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:6", "spec")["function"]["parameters"]["required"], json!(["to", "why"]));
 }
 
 #[test]
-fn an_examine_frame_and_a_frame_on_an_entity_with_no_declared_verb_offer_the_six_only() {
+fn an_examine_frame_and_a_frame_on_an_entity_with_no_declared_verb_offer_the_five_only() {
     let h = host();
     file_frame(&h, "examine");
-    assert_eq!(tool_names(&h, "Reactor-1-1").len(), 6, "read-only: no effect tools");
+    assert_eq!(tool_names(&h, "Reactor-1-1").len(), 5, "read-only: no effect tools");
     let h = host();
     two_frames(&h);
-    assert_eq!(tool_names(&h, "Reactor-1-1").len(), 6, "a Thing declares none");
+    assert_eq!(tool_names(&h, "Reactor-1-1").len(), 5, "a Thing declares none");
 }
 
 /// pump until the reactor has been asked again (a new request is open), the host has no clock of its own here
@@ -340,31 +339,48 @@ fn a_write_the_signature_refuses_is_a_receipt_too_and_names_the_argument() {
 }
 
 #[test]
-fn create_makes_an_absent_entity_blank_with_the_class_its_id_names_and_keeps_the_frame() {
+fn an_examine_of_an_absent_file_makes_it_blank_with_the_class_its_id_names_and_shows_it() {
     let h = host();
     two_frames(&h);
     assert!(!h.exists("File:/tmp/x.md"));
-    call(&h, "Reactor-1-1", "create", json!({"target": "File:/tmp/x.md", "why": "to read it", "context": "next: examine it"}));
+    call(&h, "Reactor-1-1", "examine", json!({"target": "File:/tmp/x.md", "why": "to read it"}));
     assert!(h.exists("File:/tmp/x.md"), "the entity exists now");
     assert_eq!(h.get("File:/tmp/x.md", "at"), json!("/tmp/x.md"), "it is a File: its getters work");
-    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a"], "no frame was pushed");
-    let m = h.get("Reactor:1", "stack")[1]["m"].clone();
-    assert_eq!(m[1], json!({"role": "tool", "content": "created File:/tmp/x.md"}), "the tool result says so: {m}");
-    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the model is asked again, now that it exists");
+    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a", "File:/tmp/x.md"], "the frame is the file");
+    let p = h.get("Reactor:1", "prompt");
+    assert!(!p.as_str().unwrap().contains("META absent") && p.as_str().unwrap().contains("File:/tmp/x.md.info = "), "{p}");
 }
 
 #[test]
-fn an_examine_frame_on_an_absent_file_is_shown_as_existing_after_create() {
+fn an_edit_of_an_absent_entity_opens_its_frame_and_makes_nothing_until_the_return() {
     let h = host();
     two_frames(&h);
-    call(&h, "Reactor-1-1", "examine", json!({"target": "File:/tmp/y.md", "why": "read it"}));
-    assert!(h.get("Reactor:1", "prompt").as_str().unwrap().contains("META absent: File:/tmp/y.md does not exist. It is not in the graph yet, which says nothing about the world outside it: to make it, call create."), "{}", h.get("Reactor:1", "prompt"));
-    call(&h, "Reactor-1-2", "create", json!({"target": "File:/tmp/y.md", "why": "to read it"}));
-    let p = h.get("Reactor:1", "prompt");
-    let p = p.as_str().unwrap();
-    assert!(!p.contains("META absent"), "the entity exists now: {p}");
-    assert!(p.contains("File:/tmp/y.md.info = "), "its values are shown: {p}");
-    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-3"), "the model is asked again");
+    call(&h, "Reactor-1-1", "edit", json!({"target": "Thing:boat", "why": "keep the boat"}));
+    assert!(!h.exists("Thing:boat"), "nothing is made by the call");
+    assert!(h.get("Reactor:1", "prompt").as_str().unwrap().contains("Editing Thing:boat"), "{}", h.get("Reactor:1", "prompt"));
+}
+
+#[test]
+fn a_target_that_is_not_an_address_is_an_explicit_error_for_an_edit_and_an_examine() {
+    let h = host();
+    two_frames(&h);
+    call(&h, "Reactor-1-1", "edit", json!({"target": "boat info", "why": "x"}));
+    let f = h.get("Reactor:1", "flaw");
+    assert!(f.as_str().unwrap().contains("is not an address") && f.as_str().unwrap().contains("boat info"), "{f}");
+    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a"]);
+    call(&h, "Reactor-1-2", "examine", json!({"target": "Note:two words", "why": "x"}));
+    assert!(h.get("Reactor:1", "flaw").as_str().unwrap().contains("is not an address"), "{}", h.get("Reactor:1", "flaw"));
+    assert!(!h.exists("Note:two words"));
+}
+
+#[test]
+fn an_examine_of_a_peers_absent_entity_makes_nothing_here() {
+    let h = host();
+    two_frames(&h);
+    h.born("Vm:os", "Vm", props(json!({"kind": "peer", "link": "up"})), "person");
+    h.pump();
+    call(&h, "Reactor-1-1", "examine", json!({"target": "os::Process:p1", "why": "x"}));
+    assert!(!h.exists("os::Process:p1"), "a peer's entity is the peer's to make");
 }
 
 #[test]
@@ -376,31 +392,6 @@ fn the_same_wrong_call_twice_is_an_explicit_error_both_times_and_the_model_is_as
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "asked again with the error");
     call(&h, "Reactor-1-2", "examine", json!({"target": "Thing:a", "why": "again"}));
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-3"), "the same error again: the model is asked again, not left waiting");
-}
-
-#[test]
-fn create_of_an_entity_that_exists_is_an_explicit_error_and_applies_nothing() {
-    let h = host();
-    two_frames(&h);
-    call(&h, "Reactor-1-1", "create", json!({"target": "Thing:a", "why": "x"}));
-    let f = h.get("Reactor:1", "flaw");
-    assert!(f.as_str().unwrap().contains("Thing:a already exists"), "{f}");
-    assert_eq!(h.get("Thing:a", "n"), json!(1));
-    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a"]);
-}
-
-#[test]
-fn create_of_a_peers_entity_or_without_a_target_is_an_explicit_error() {
-    let h = host();
-    two_frames(&h);
-    h.born("Vm:os", "Vm", props(json!({"kind": "peer", "link": "up"})), "person");
-    h.pump();
-    call(&h, "Reactor-1-1", "create", json!({"target": "os::Process:p1", "why": "x"}));
-    let f = h.get("Reactor:1", "flaw");
-    assert!(f.as_str().unwrap().contains("belongs to a peer"), "{f}");
-    assert!(!h.exists("os::Process:p1"));
-    call(&h, "Reactor-1-2", "create", json!({"why": "x"}));
-    assert!(h.get("Reactor:1", "flaw").as_str().unwrap().contains("create needs a target"), "{}", h.get("Reactor:1", "flaw"));
 }
 
 #[test]
@@ -623,28 +614,28 @@ fn a_slot_of_a_declared_type_takes_that_type_only_and_the_error_names_the_slot_t
 }
 
 #[test]
-fn a_create_of_an_entity_of_a_class_another_pack_owns_is_made_once_the_seat_has_started() {
+fn an_edit_that_makes_an_entity_of_a_class_another_pack_owns_works_once_the_seat_has_started() {
     let h = host();
     cliffvm::host::boot_started(&h, &serde_json::Map::new(), true);   // the start grants the reactor its reach (boot.c1f)
     h.pump();
     reactor_at_bottom(&h);
-    call(&h, "Reactor-1-1", "create", json!({"target": "Cron:test-typed", "why": "x"}));
+    call(&h, "Reactor-1-1", "edit", json!({"target": "Cron:test-typed", "why": "x"}));
+    ret_slots(&h, "Reactor-1-2", json!({"schedule": "@every 5m", "enabled": true}));
     assert!(h.exists("Cron:test-typed"), "made: {}", h.get("Reactor:1", "refused"));
-    assert_ne!(h.get("Reactor:1", "open"), json!("Reactor-1-1"), "asked again, in the new frame");
+    assert_eq!(h.get("Cron:test-typed", "schedule"), json!("@every 5m"));
 }
 
 #[test]
 fn a_target_in_a_namespace_no_peer_serves_is_refused_loudly_and_one_that_is_up_is_not() {
     let h = host();
     reactor_at_bottom(&h);
-    call(&h, "Reactor-1-1", "create", json!({"target": "os::Cron:test-typed", "why": "x"}));
+    call(&h, "Reactor-1-1", "edit", json!({"target": "os::Cron:test-typed", "why": "x"}));
     let f = h.get("Reactor:1", "flaw");
     assert!(f.as_str().unwrap().contains("no peer named os is connected") && f.as_str().unwrap().contains("os::Cron:test-typed"), "{f}");
     assert_ne!(h.get("Reactor:1", "open"), json!("Reactor-1-1"), "asked again");
     h.born("Vm:os", "Vm", props(json!({"kind": "peer", "link": "up"})), "person");
     h.pump();
-    let n = h.get("Reactor:1", "open");
-    call(&h, n.as_str().unwrap(), "create", json!({"target": "os::Cron:test-typed", "why": "x"}));
+    call(&h, "Reactor-1-2", "edit", json!({"target": "os::Cron:test-typed", "why": "x"}));
     assert!(!h.get("Reactor:1", "flaw").to_string().contains("no peer named"), "{}", h.get("Reactor:1", "flaw"));
 }
 
@@ -692,6 +683,8 @@ fn an_absent_entity_of_a_peer_is_shown_with_what_the_peer_says_about_itself() {
     call(&h, "Reactor-1-1", "edit", json!({"target": "Thing:fresh", "why": "make it"}));
     assert_eq!(h.get("Reactor:1", "help"), json!(""), "a local absent entity has no peer to ask");
     ret_slots(&h, "Reactor-1-2", json!({}));
+    h.born("Vm:os", "Vm", props(json!({"kind": "peer", "link": "up"})), "person");
+    h.pump();
     call(&h, "Reactor-1-3", "edit", json!({"target": "os::Process:k", "why": "run it"}));
     assert_eq!(h.get("Reactor:1", "help"), json!(""), "the peer has not answered yet");
     h.feed_val("os::#meta:Process:k", LinkVal::Gone, 1.0);   // the peer's answer to the names of an entity it does not have
