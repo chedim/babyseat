@@ -3,6 +3,7 @@
 // This file starts the engine, hands it the seat's packs and facts (`GET /ui/fieldvm`), gives the shell its DOM mount and the page's <html> element, starts the clock, and says
 // in plain text when any of that fails (nothing fails silently).
 import { start } from './fieldvm.js';
+import { startVoice } from './voice.js';
 
 const CLOCK_MS = 100;                       // the ONE clock of the page: the packs' rules compare time, so a fast tick only checks sooner (the Field view needs 100 ms)
 const app = document.getElementById('app');
@@ -66,10 +67,11 @@ async function sign_in() {
   host.page.set('DomNode:page:html', document.documentElement);     // the theme: the shell writes `data-theme` on it (an allow-listed attribute)
   host.track_hidden();                                                // Conn:page.hidden: the polls pause in a hidden tab
   link_facts(host);                                                   // Host:page: what the page holds, for the link pack (link_view.c1f) to tell the seat
-  host.feed('Shell:main', 'Shell', { view: 'chat', load_errors: host.errors }, true);
+  host.feed('Shell:main', 'Shell', { view: 'now', load_errors: host.errors }, true);
   host.feed('Shell:main', 'Shell', { open: true }, true);
   app.replaceChildren(mount);
   host.run_clock(CLOCK_MS);
   host.start_link();                                                  // the graph link (fieldvm.js `Link`): subscriptions of the seat's values, one frame per flush to /ui/link; it does not start on an engine without the hooks
   window.MEMBRANE_PAGE = host;                                        // for tests and the console
+  startVoice(host);                                                   // the browser's voice client (ui/voice.js): the Mic bar and the VoicePage entity
 })().catch((e) => say('The page could not start: ' + (e && e.message ? e.message : e)));

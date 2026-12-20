@@ -1,0 +1,185 @@
+PACK head 1
+IMPORT boot 1
+IMPORT link 1
+IMPORT chat 1
+IMPORT goalgraph 1
+-- THE REACTOR'S MACHINERY (operator, 2026-12-17): the model's whole context is ONE target, serialized, and its whole reply is the target changed.
+-- `<entity>.stack` is a list of frames {t: target, c: the model's own note}; the top frame is what the model sees, the bottom (an empty stack) is the entity the head is for.
+-- `picks` (the model's `edit`: one or a list) push frames; an applied reply and an empty reply both pop one, back to the frame below.
+-- A target that is an entity serializes as IN (its getters' values: what flows into the model), OUT (its setters: the slots the model fills, with the setter's name)
+-- and SET (its stored values), each a JSON list of [name, value] pairs (c1f has no dict with computed keys); the reply is the list of [slot, value] it sets, from OUT or SET. Only the target is ever written. The peer writes `reply` as
+-- {id, text} (the id makes each turn's reply a change) and `turn_at` (when the turn began) before it asks.
+-- WHAT THE REACTOR IS MADE OF: its own machinery (these getters and the values it keeps) is not shown to the model when the target is the reactor itself: a view that listed `prompt` among its own getters would be built from itself.
+Reactor.mine getter: ['frames', 'top', 'cur', 'note', 'is_class', 'pack', 'values', 'gdocs', 'sdocs', 'ins', 'outs', 'body', 'blank', 'peer_state', 'help', 'following', 'err', 'prompt', 'own', 'said', 'fresh', 'parsed', 'pairlist', 'act', 'picks', 'apack', 'agood', 'aerr', 'verdict', 'gone', 'live', 'kind', 'stack', 'reply', 'done', 'turn_at', 'seen', 'flaw', 'refused', 'followed', 'attempt', 'n', 'tools']
+Reactor.frames getter: this.stack or [{'t': this.eid, 'c': ''}]
+Reactor.top getter: this.frames[-1]
+Reactor.cur getter: ${this.top}['t']
+Reactor.note getter: ${this.top}['c']
+-- an entity's id is Class:id; a bare name is a CLASS. A class is edited as its own pack, `Pack:<Class>`, whose text the model writes whole.
+Reactor.is_class getter: len(replace(this.cur, ':', '')) == len(this.cur)
+Reactor.pack getter: 'Pack:' + this.cur
+-- a slot's value that is a reasoned reference ({"$ref": id, "why": text}), or a list of them, is shown with the state of what it points at (absent, pending, or its own values) and the why:
+-- the slot's name is the mind's own choice; reading the target makes the view change when the target does, which wakes the mind.
+Reactor.values getter: [[k, ([{'ref': i['$ref'], 'why': i['why'], 'state': ('absent' if startswith(str(why(meta(i['$ref']))), 'absent') else ('pending' if startswith(str(why(meta(i['$ref']))), 'pending') else [[q, ${i['$ref']}[q]] for q in meta(i['$ref'])['properties']]))} if (i is Dict and i['$ref'] != None) else i for i in ${this.cur}[k]] if ${this.cur}[k] is List else ({'ref': ${this.cur}[k]['$ref'], 'why': ${this.cur}[k]['why'], 'state': ('absent' if startswith(str(why(meta(${this.cur}[k]['$ref']))), 'absent') else ('pending' if startswith(str(why(meta(${this.cur}[k]['$ref']))), 'pending') else [[q, ${${this.cur}[k]['$ref']}[q]] for q in meta(${this.cur}[k]['$ref'])['properties']]))} if (${this.cur}[k] is Dict and ${this.cur}[k]['$ref'] != None) else ${this.cur}[k]))] for k in [q for q in meta(this.cur)['properties'] if not (this.cur == this.eid and q in this.mine)]]
+-- what each getter and setter of the target is for: the comment block above its definition (the engine's `meta`, cut at its size limit). IN and OUT carry it as the last element of a member that has one.
+Reactor.gdocs getter: meta(this.cur)['getter_docs']
+Reactor.sdocs getter: meta(this.cur)['setter_docs']
+Reactor.ins getter: [concat([g, ${this.cur}[g]], ([str(${this.gdocs}[g])] if ${this.gdocs}[g] != None else [])) for g in [q for q in meta(this.cur)['getters'] if not (this.cur == this.eid and q in this.mine)]]
+-- OUT: each slot the target has a setter for, with the value it holds now (what was last set on it; null while nothing was) and the doc of its setter, like IN. A slot with two setters is listed once.
+Reactor.outs getter: [concat([p, ${this.cur}[p]], head([[str(${this.sdocs}[s['name']])] for s in meta(this.cur)['setters'] if s['prop'] == p and ${this.sdocs}[s['name']] != None], 1)[0] if len([s for s in meta(this.cur)['setters'] if s['prop'] == p and ${this.sdocs}[s['name']] != None]) > 0 else []) for p in distinct([s['prop'] for s in meta(this.cur)['setters'] if not (this.cur == this.eid and s['prop'] in this.mine)])]
+Reactor.body getter:
+  WHEN this.is_class: 'CLASS ' + this.cur + ('\nBELOW ' + str(structure(this.cur)) if structure(this.cur) != None else '\nBELOW (no class named ' + this.cur + ' exists yet: the text you write makes it; a peer\'s entities are not a class of that name, they are ' + this.cur + '::Class:id)') + '\nYOURS\n' + str(${this.pack}['text'] or '')
+  ELSE: 'TARGET ' + this.cur + ('\nIN ' + str(this.ins) if len(this.ins) > 0 else '') + ('\nOUT ' + str(this.outs) if len(this.outs) > 0 else '') + '\nSET ' + str(this.values)
+-- A target in a peer's own namespace (`<ns>::Class:id`) is shown with that peer's help: the text of `<ns>::About:main` (the convention: each peer writes its own doc and help there). An entity of a peer that does not exist yet has no IN, OUT or
+-- SET to learn from, so the help is the only place it says how to make one work.
+-- a peer's entity that shows nothing yet: no IN, OUT or SET, because the entity does not exist or its values have not arrived. An empty reply does not close such a frame while its values may still arrive (`pending`: the next ask shows what arrived); on one that does not exist (`absent`) it leaves, as on any frame.
+Reactor.blank getter: (not this.is_class) and '::' in this.cur and len(this.ins) == 0 and len(this.outs) == 0 and len(this.values) == 0
+-- what the peer says of the target: its names (`meta`) are `pending` until the owner answers, `absent` when the owner has no such entity, else they are there. The reasoned null decides, not a guess from empty values.
+Reactor.peer_state getter: ('' if (this.is_class or not '::' in this.cur) else ('absent' if startswith(str(why(meta(this.cur))), 'absent') else ('pending' if startswith(str(why(meta(this.cur))), 'pending') else '')))
+Reactor.help getter: ('HELP ' + before(this.cur, '::') + ': ' + str(${before(this.cur, '::') + '::About:main'}['text'] or '') + ('\nNEW you are on this target: answer with the list [[\"<slot>\", <value>]] naming a slot the help gives (the slot is only the word after the dot of a line like `<target>.spawn = ...` (here: spawn), never the key of the target), never by editing it again' if this.peer_state == 'absent' else '') + ('\nWAIT its values have not arrived yet' if this.peer_state == 'pending' else '')) if (not this.is_class and '::' in this.cur and ${before(this.cur, '::') + '::About:main'}['text'] != None) else ''
+-- THE PEERS' ENTITIES THE MIND ACTED ON: a reply made on a peer's entity (`<ns>::Class:id`) that sets something puts it in `followed`, for good. They are shown on every frame as `FOLLOWING`, each with its values as they are
+-- now, so what the peer says of them later (a process's output, its end) reaches the mind and, being in the view, wakes the head when it changes. Nothing the mind has to remember to do, and no slot of its own.
+Reactor.following getter: [[i, [[q, ${i}[q]] for q in meta(i)['properties']]] for i in (this.followed or [])]
+Reactor.err getter: ('\nERROR ' + str(this.flaw) if this.flaw != None else ('\nERROR ' + str(this.refused) if this.refused != None else ''))
+-- A CLASS'S OWN PROMPT: an entity whose class defines an `own` getter shows that text on its home frame (the bottom of the stack), and only that, plus the error line: the class says what the model needs, not every getter with its doc.
+-- On any other frame (a target the mind went to) the generic prompt below is shown.
+Reactor.prompt getter:
+  WHEN len(this.frames) == 1 and this.own != None: str(this.own) + this.err
+  ELSE: 'CONTEXT ' + str(this.note or '') + '\n' + this.body + ('\nTOOLS none' if ${this.cur}['tools'] == 'none' else '') + ('\nFOLLOWING ' + str(this.following) if len(this.followed or []) > 0 else '') + ('\n' + this.help if this.help != '' else '') + ('\nDELETED ' + join(${this.gone}['ts'], ', ') if this.gone != None else '') + this.err
+-- a reply belongs to the frame it was made on: `done` is the id of the last one handled, so a handled reply is never read again by the frame below
+Reactor.said getter: ${this.reply}['text'] if this.reply != None else None
+-- a reply carries `on`, the target the turn was asked about: one that comes after its frame is gone (a late second answer) is not applied to whatever frame is on now
+Reactor.fresh getter: this.reply != None and ${this.reply}['id'] != this.done and (${this.reply}['on'] == None or ${this.reply}['on'] == this.cur)
+Reactor.parsed getter: json(this.said) if (this.fresh and not this.is_class and strip(str(this.said)) != '') else None
+-- the reply is a list whose every element is itself a pair (a list); one bare pair is the shape slip a mind makes, and it gets told
+Reactor.pairlist getter: this.parsed is Error or this.parsed == None or (startswith(strip(str(this.said)), '[') and len([p for p in this.parsed if not startswith(str(p), '[')]) == 0)
+Reactor.act getter: {'id': ${this.reply}['id'], 'class': this.is_class, 'text': str(this.said), 'pairs': ([] if (this.parsed is Error or this.parsed == None or not this.pairlist) else this.parsed), 'bad': (('your reply is not JSON (' + str(why(this.parsed)) + '): answer with a list of [name, value] pairs in square brackets, the names and the text in double quotes, like [["<slot>", <value>]]') if this.parsed is Error else ('the reply is a list of [name, value] pairs, like [["<slot>", <value>]]: each pair is itself a list' if not this.pairlist else ('this target shows nothing yet: look again, or answer with a slot from the help' if (this.blank and this.peer_state == 'pending' and this.parsed != None and len(this.parsed) == 0) else None)))} if this.fresh else None
+-- the picks are a list (one `edit` call; the peer sends them in PUSH order, so the first listed ends on top): a list that names the target the mind is ON goes nowhere: no frame is pushed, and the prompt says so (a mind that kept calling `edit` on its own target stacked frames forever)
+Reactor.picks on-setter head-push:
+  WHEN this.picks != None and len([p for p in this.picks if p['t'] == this.cur]) > 0:
+    this.flaw = 'you are already on ' + this.cur + ': answer with the list [[\"<slot>\", <value>]] to change it, or edit a different target'
+  ELSE WHEN this.picks != None:
+    this.flaw = None
+    this.gone = None
+    this.stack = concat(this.frames, this.picks)
+-- an applied reply: an entity gets its pairs written and the frame pops; a class gets its pack text written (the host loads it at once and says `good_text` or `error`), and `verdict` below settles it
+Reactor.act on-setter head-apply:
+  WHEN this.act != None:
+    this.done = ${this.act}['id']
+    this.gone = None
+    this.flaw = ${this.act}['bad']
+    FOR p IN ${this.act}['pairs']:
+      (this.cur).[p[0]] = p[1]
+    FOR f IN ([this.cur] if (len(${this.act}['pairs']) > 0 and '::' in this.cur and not this.is_class and not (this.cur in (this.followed or []))) else []):
+      this.followed = concat(this.followed or [], [f])
+    FOR t IN ([${this.act}['text']] if (${this.act}['class'] and strip(${this.act}['text']) != '') else []):
+      (this.pack).text = t
+      this.attempt = {'id': ${this.act}['id'], 'text': t, 'pack': this.pack}
+    FOR q IN ([1] if (${this.act}['bad'] == None and (len([{'t': r['$ref'], 'c': str(r['why'] or '')} for r in fold([], [concat(acc, (p[1] if p[1] is List else [p[1]])) for p in ${this.act}['pairs']]) if (r is Dict and r['$ref'] != None and (startswith(str(why(meta(r['$ref']))), 'absent') or startswith(str(why(meta(r['$ref']))), 'pending')))]) > 0 or (not (${this.act}['class'] and strip(${this.act}['text']) != '') and len(this.frames) > 1))) else []):
+      this.stack = concat((head(this.frames, len(this.frames) - 1) if (len(this.frames) > 1 and not (${this.act}['class'] and strip(${this.act}['text']) != '')) else this.frames), [{'t': r['$ref'], 'c': str(r['why'] or '')} for r in fold([], [concat(acc, (p[1] if p[1] is List else [p[1]])) for p in ${this.act}['pairs']]) if (r is Dict and r['$ref'] != None and (startswith(str(why(meta(r['$ref']))), 'absent') or startswith(str(why(meta(r['$ref']))), 'pending')))])
+-- a reasoned reference written into any slot that points at something that does not exist (absent) or has not answered (pending) opens create mode on it: a frame with the reference's `why` as its note (the last one listed ends on top).
+-- Nothing is made by opening it: the entity exists when a write to it is accepted. A reference to what exists opens nothing.
+Reactor.apack getter: ${this.attempt}['pack'] if this.attempt != None else None
+Reactor.agood getter: ${this.apack}['good_text'] if this.apack != None else None
+Reactor.aerr getter: ${this.apack}['error'] if this.apack != None else None
+Reactor.verdict getter:
+  WHEN this.attempt == None: None
+  ELSE WHEN this.agood == ${this.attempt}['text']: {'ok': True}
+  ELSE WHEN this.aerr != None: {'ok': False, 'why': str(this.aerr)}
+  ELSE: None
+Reactor.verdict on-setter head-settle:
+  WHEN this.verdict != None:
+    this.attempt = None
+    FOR w IN ([1] if ${this.verdict}['ok'] else []):
+      this.flaw = None
+      this.stack = head(this.frames, len(this.frames) - 1)
+    FOR w IN ([1] if not ${this.verdict}['ok'] else []):
+      this.flaw = ${this.verdict}['why']
+
+-- THE BIRTH: the seat's start makes the chat mind (`Talk:main`, below). There is no `I`: the work is entities of their own, each with a head.
+Boot.started on-setter head-born:
+  WHEN this.started != None:
+    ('membrane::Chat:main').parents = ['cls:Chat', 'cls:reactor']
+    -- the head peer sees a reactor when it changes: a head that was stored and has not changed since the restart would never be asked, so each start stamps it
+    ('membrane::Chat:main').turn_at = this.started
+    ('membrane::Chat:main').stack = [{'t': 'membrane::Chat:main', 'c': ''}]
+
+-- THE REACTOR (operator, 2026-12-17: no separate Head entity; an entity just implements the Reactor class): an entity that carries the class `Reactor` (in its `parents` list) is served by the head peer, one model call at a time,
+-- and asked again only when its prompt changed: an idle one costs nothing. Its stack, reply and the rest of what the model works with are properties of the entity itself.
+-- A reactor is served while it still carries the class: a goal that is done drops it and goes quiet. The peer reads the live ones from `Vm:head.reactors`.
+Reactor.kind getter: 'reactor'
+-- The live reactors, for the peer to serve: the entities that carry the class (it reads this list on its own node).
+-- `instances` finds an entity by its own class, not by its `parents` list, so a reactor writes its id on the peer's node when it goes live (`reactor_ids`, only ever added to); the list the peer serves is those that still carry the class.
+Reactor.live on-setter reactor-register:
+  WHEN this.live == True:
+    ('Vm:head').reactor_ids = distinct(concat(${'Vm:head'}['reactor_ids'] or [], [this.eid]))
+Vm.reactors getter: [x for x in (this.reactor_ids or []) if 'cls:reactor' in (${x}['parents'] or [])] if this.eid == 'Vm:head' else None
+-- WHAT THE HEAD PEER SAYS (no entity is made for it): after each turn the peer writes ONE value on its own node, `Vm:head.said`, a dict that is new every time (its `id` is):
+--   head      the reactor the turn was for (its entity id)
+--   turn_at   when the turn began; the head's `turn_at` and the stamp on what it said in the chat
+--   say       the words the mind put on `write`, each {id, text}: posted to the main chat, in order, as the mind's own messages (`Chat:main.post`, the same call the clifflet runner's speak makes)
+--   text      the rest of its reply (a JSON list of [name, value] pairs), handed to the head as its `reply`; or
+--   picks     [{id, t, c}]: the mind called `edit`, handed to the head as its `picks` (push order)
+Vm.said on-setter head-took:
+  WHEN this.eid == 'Vm:head' and this.said != None:
+    (${this.said}['head']).turn_at = ${this.said}['turn_at']
+    (${this.said}['head']).seen = {'t': ${${this.said}['head']}['cur'], 'v': ${${this.said}['head']}['now']}
+Vm.said on-setter head-picked:
+  WHEN this.eid == 'Vm:head' and this.said != None and ${this.said}['picks'] != None:
+    (${this.said}['head']).picks = ${this.said}['picks']
+-- a delete the mind asked for: the peer hands `dels` {id, ts}; the head takes it as `gone` (its setter retires the entity), the frame is unchanged, and the prompt says DELETED until the next push or applied reply
+Vm.said on-setter head-deleted:
+  WHEN this.eid == 'Vm:head' and this.said != None and ${this.said}['dels'] != None:
+    (${this.said}['head']).gone = ${this.said}['dels']
+Reactor.gone on-setter head-delete:
+  WHEN this.gone != None:
+    FOR x IN ${this.gone}['ts']:
+      (x).retire = True
+Vm.said on-setter head-replied:
+  WHEN this.eid == 'Vm:head' and this.said != None and ${this.said}['text'] != None:
+    (${this.said}['head']).reply = {'id': ${this.said}['id'], 'text': ${this.said}['text'], 'on': ${this.said}['on']}
+Reactor.live getter: 'cls:reactor' in (this.parents or [])
+
+-- THE CHAT (operator, 2026-12-17: the chat is reactive, and each Reactor class has its own prompt): `membrane::Chat:main` carries the class Reactive, so it has a head of its own. Its prompt is this getter: the name, the last lines of
+-- the conversation and the message that waits, the goals, and the two slots it fills. Only the main chat has one (the other `Chat` entities are messages and the goal chats). Its reply is `[["write", "<words>"]]` or `[["start", "<task>"]]`.
+Chat.own getter:
+  WHEN this.eid != 'membrane::Chat:main': None
+  ELSE:
+    cr_rows = ${'membrane::ChatView:main'}['rows'] or []
+    -- a message is answered by words, or by a goal started after it (the id of a goal is the start of the turn that made it; the id of a message starts with its time, both in milliseconds)
+    cr_waiting = len(cr_rows) > 0 and cr_rows[-1]['response'] == None and len([g for g in instances('Goal') if after(g.eid, 'Goal:') > words(replace(str(cr_rows[-1]['id']), '-', ' '))[0]]) == 0
+    cr_last = head(fold([], [concat([q], acc) for q in cr_rows]), 6)
+    cr_convo = fold([], [concat([{'by': ('person' if r['response'] == None else 'you'), 'text': str(r['text'] if r['response'] == None else r['response'])}], acc) for r in cr_last]) if cr_waiting else []
+    cr_gs = head(sort_by([{'k': 0 - (g['born'] or 0), 'text': g['text'], 'state': ('done' if g['status'] == 'fulfilled' else 'working'), 'outcome': str(g['outcome'] or '')} for g in instances('Goal') if g['told'] != True and g['status'] == 'fulfilled'], 'k'), 5)
+    'CONTEXT \nTARGET membrane::Chat:main\nIN ' + str([['name', ${'Boot:seat'}['seat_name'] or 'Bob', 'Who you are: the name the person knows you by.'], ['log', cr_convo, 'The last lines of the conversation, oldest first (who said it: person or you), while a message waits.'], ['read', ([{'text': str(cr_rows[-1]['text'])}] if cr_waiting else []), 'The person message that waits for an answer; empty when none waits.'], ['goals', [{'text': x['text'], 'state': x['state'], 'outcome': x['outcome']} for x in cr_gs], 'The goals you started that are done and that you have not yet told the person about, newest first (5 at most, tried, not decided): each with its outcome. Tell the person what it found; once you have spoken it is gone from here.']]) + '\nOUT ' + str([['write', '', 'What you say to the person, in words. Say only what the conversation and goals show you; for anything that needs the computer or a lookup, start a goal and say you are on it.'], ['start', '', 'Start a goal: the task in plain words, when a message asks for something you cannot answer from the conversation (run, look up, check).']]) + '\nTOOLS none'
+-- What you say to the person: posted to the main chat as its own message, stamped with the time its turn began; the goals that are finished count as told.
+Chat.write on-setter chat-say:
+  WHEN this.eid == 'membrane::Chat:main' and this.write != None and strip(str(this.write)) != '':
+    this.post = {'id': words(replace(str(this.turn_at * 1000), '.', ' '))[0] + '-chat', 'text': str(this.write), 'by': 'reactor', 'via': 'reactor', 'at': this.turn_at}
+    ('Doorbell:chat').at = clock
+    FOR g IN [x for x in instances('Goal') if x['status'] == 'fulfilled' and x['told'] != True]:
+      (g.eid).told = True
+    this.write = ''
+-- Starts a goal from the task: a Goal that carries the class Reactive, so it has a head of its own. Its id is the start of the turn that started it.
+Chat.start on-setter chat-start:
+  WHEN this.eid == 'membrane::Chat:main' and this.start != None and strip(str(this.start)) != '':
+    id = 'Goal:' + words(replace(str(this.turn_at * 1000), '.', ' '))[0]
+    (id).text = str(this.start)
+    (id).born = this.turn_at
+    (id).parents = ['cls:Goal', 'cls:reactor']
+    this.start = ''
+
+-- THE GOAL (a Reactor): a Goal that carries the class Reactor is worked by the model, with this prompt: the task in `read` (empty once it is done), how to use the peers, what the mind acted on (FOLLOWING), and the slot it
+-- answers in. The answer ends it: the goal is fulfilled with that outcome, drops the class Reactive and its head goes quiet; the chat sees the outcome in `goals`.
+Goal.own getter:
+  WHEN not ('cls:reactor' in (this.parents or [])): None
+  ELSE:
+    fin = this.status == 'fulfilled'
+    fl = this.following or []
+    'CONTEXT \nTARGET ' + this.eid + '\nIN ' + str([['read', ([] if fin else [{'text': this.text}]), 'The task you have to do now, in the words of the person who asked.'], ['how', 'To do the task, take these steps. 1. Call the tool `edit` with the target `os::Process:<a short new name of yours>` and a note of what you run. 2. You are then on that target: answer with the list [["spawn", {"id": "<your id>", "argv": ["/bin/sh", "-c", "<the command>"]}]]. 3. Its status and output now show under FOLLOWING on this goal; once the output is there, answer with the list [["write", "<what you found, in words for the person>"]]. You know nothing of this computer: to find anything out, run a command. To read how a peer works, edit its About:main (target `<ns>::About:main`).']]) + '\nOUT ' + str([['write', '', 'Your answer when the task is done: what you found or did, in words for the person. Say nothing you were not shown.']]) + ('\nFOLLOWING ' + str(fl) if len(fl) > 0 else '')
+-- The goal's answer: it is fulfilled, with this outcome (the chat's `goals` shows it), and it is no longer reactive.
+Goal.write on-setter goal-done:
+  WHEN 'cls:reactor' in (this.parents or []) and this.write != None and strip(str(this.write)) != '':
+    this.outcome = str(this.write)
+    this.status = 'fulfilled'
+    this.parents = ['cls:Goal']

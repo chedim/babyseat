@@ -7,7 +7,7 @@ RESIDENT Snap
 RESIDENT Watchdog
 -- THE CONTINUITY WATCHDOG (operator 2026-11-17): it keeps what must survive a turn where the next turn reads it, and says so when something is lost.
 -- An OPTIONAL pack: the seat does not load it (it is not in apps/barest.packs). The model loads it by writing this text to `Pack:watchdog`, then puts `Watchdog:main.banner` in its own
--- `Banner.text` (default_banner.c1f; a pack that imports `default_banner` and `watchdog`). Deterministic, no prose matching: it reads structured entities only.
+-- `Banner.text` (Help:banner; a pack that imports `default_banner` and `watchdog`). Deterministic, no prose matching: it reads structured entities only.
 --   Pin:<slug> {kind, text, done}   something that must survive turns. kind = goal | loop | focus | fact; done = true when it is finished. Write one for each goal or open loop.
 --   Snap:s<n> {at, pins, words, prev}   a checkpoint of the open pins and of the notes (`Banner:work.words`), taken by Cron:watchdog every 10 minutes (seeded at start) or by
 --                                      `Watchdog:main.checkpoint = <any new number>`. The last three are kept.

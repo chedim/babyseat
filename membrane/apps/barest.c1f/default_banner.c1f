@@ -6,7 +6,7 @@ RESIDENT Banner
 -- as the Python era wrote it. `Banner.text` is a getter (cached, recomputed when what it reads changes), so the banner is live by nature.
 -- KEPT from RecallBanner: the header (NOW, the conversation). DROPPED, for want of a source on this seat: recall, goals (OPEN), the ledger (DECIDED, STABLE),
 -- the sql-over-events sections (ABOUT, WORKING ON, SINCE) and the layout budget. The dials are properties of the instance: header_label.
--- THE MODEL REPLACES IT with a pack that imports this one and defines `Banner.text` (default_banner.c1f): a runtime pack is the upper layer, its
+-- THE MODEL REPLACES IT with a pack that imports this one and defines `Banner.text` (Help:banner): a runtime pack is the upper layer, its
 -- arm wins (docs/c1f-layers.md). The instance is born once: the host restores stored entities at start, so `seeded` and the dials come back.
 
 Banner.header_label getter: this.header_dial or 'CONVERSATION'
