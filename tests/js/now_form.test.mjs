@@ -25,11 +25,11 @@ write('Nav:now', 'active', true);
 const FORM = { eid: 'membrane::Form:ask1', title: 'Pick a model', submit: 'Save', fields: [
   { name: 'model', label: 'Model', kind: 'select', options: ['qwen3:8b', 'qwen3:1.7b'] },
   { name: 'name', label: 'Name' }] };
-const answerRead = (input) => {
+const answerRead = (input, name) => {
   const id = (get('Fetch:now:chat').request || {}).id || 'now-c-1';
   write('Fetch:now:chat', 'request', { id, url: '/membrane/chat/messages?limit=20', timeout_s: 30 });
   write('Fetch:now:chat', 'request_result', { id: (get('Fetch:now:chat').request || {}).id, status: 'ok', rc: 0, head: '200', http_status: 200, headers: {},
-    body: JSON.stringify({ messages: [], more: false, next: null, input }), started: t, finished: t, ms: 1 });
+    body: JSON.stringify({ messages: [], more: false, next: null, input, name }), started: t, finished: t, ms: 1 });
 };
 
 // the text box is there while no form is open
@@ -64,4 +64,9 @@ write('Fetch:now:send', 'request_result', { id: req.id, status: 'ok', rc: 0, hea
 answerRead(null);
 assert.equal(get('DomNode:now:input').hidden === true, false, 'the text box is back');
 assert.equal(get('DomNode:now:fv').hidden, true, 'the form is gone');
+// the page names the seat by its name, Bob until the read says otherwise (never a hardcoded other name)
+assert.equal(get('NowView:main').who, 'Bob');
+answerRead(null, 'Bobzard');
+assert.equal(get('NowView:main').who, 'Bobzard');
+assert.equal(get('DomNode:now:bar:n').text, 'Bobzard');
 console.log('ok now_form');

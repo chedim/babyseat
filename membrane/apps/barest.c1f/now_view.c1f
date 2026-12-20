@@ -89,7 +89,7 @@ NowView.lines_ask getter:
   cs = [str(c) for c in (${this.sv}['cards'] or [])]
   concat([{'c': 'nv-h', 't': 'Waiting for you'}], [{'c': 'nv-card', 't': '? ' + c} for c in cs]) if len(cs) > 0 else []
 -- WHAT EACH PEER IS, in plain words, in the order of what it is for (`o`: the thinking first, then the models it can ask, the goals, the experiments, the computer, the memory) (a name nobody has described is shown as it is, "A connected peer"). My wording, tried, not decided: the person should never have to know the internal names.
-NowView.roles getter: [{'o': 5, 'ns': 'seat', 'title': 'Memory', 'what': 'Everything Memo knows: its entities, packs and settings'}, {'o': 6, 'ns': 'membrane', 'title': 'Common graph', 'what': 'The graph Memo shares with its peers'}, {'o': 0, 'ns': 'react', 'title': 'Thinking', 'what': 'Reads your messages and answers them'}, {'o': 0, 'ns': 'head', 'title': 'Thinking', 'what': 'Reads your messages and answers them'}, {'o': 2, 'ns': 'goals', 'title': 'Goals', 'what': 'Plans longer tasks and works through them'}, {'o': 4, 'ns': 'os', 'title': 'Computer', 'what': 'Runs programs and works with files'}, {'o': 3, 'ns': 'petri', 'title': 'Experiments', 'what': 'Tries ideas out and recalls what it learned'}, {'o': 1, 'ns': 'claude', 'title': 'Claude', 'what': 'A hosted model Memo can ask'}, {'o': 8, 'ns': 'agent', 'title': 'Agents', 'what': 'Runs coding agents such as Claude Code and keeps their chats'}, {'o': 9, 'ns': 'selfdev', 'title': 'Selfdev', 'what': 'A live developer/Claude mailbox for debugging Memo'}, {'o': 7, 'ns': 'page', 'title': 'This page', 'what': 'Your browser, connected to Memo'}]
+NowView.roles getter: [{'o': 5, 'ns': 'seat', 'title': 'Memory', 'what': 'Everything ' + this.who + ' knows: its entities, packs and settings'}, {'o': 6, 'ns': 'membrane', 'title': 'Common graph', 'what': 'The graph ' + this.who + ' shares with its peers'}, {'o': 0, 'ns': 'react', 'title': 'Thinking', 'what': 'Reads your messages and answers them'}, {'o': 0, 'ns': 'head', 'title': 'Thinking', 'what': 'Reads your messages and answers them'}, {'o': 2, 'ns': 'goals', 'title': 'Goals', 'what': 'Plans longer tasks and works through them'}, {'o': 4, 'ns': 'os', 'title': 'Computer', 'what': 'Runs programs and works with files'}, {'o': 3, 'ns': 'petri', 'title': 'Experiments', 'what': 'Tries ideas out and recalls what it learned'}, {'o': 1, 'ns': 'claude', 'title': 'Claude', 'what': 'A hosted model ' + this.who + ' can ask'}, {'o': 8, 'ns': 'agent', 'title': 'Agents', 'what': 'Runs coding agents such as Claude Code and keeps their chats'}, {'o': 9, 'ns': 'selfdev', 'title': 'Selfdev', 'what': 'A live developer/Claude mailbox for debugging ' + this.who}, {'o': 7, 'ns': 'page', 'title': 'This page', 'what': 'Your browser, connected to ' + this.who}]
 -- the tabs that are registered (a view pack has written its `Nav:<name>.title`)
 NowView.mch getter: this.machine if this.machine is Dict else {}
 NowView.nodes getter: ${this.mch}['nodes'] or []
@@ -129,13 +129,13 @@ NowView.vital getter:
   ELSE WHEN this.working: {'c': 'busy', 't': 'Working'}
   ELSE: {'c': 'ok', 't': 'Idle'}
 NowView.go_nodes getter: [{'k': 'DomNode:now:bar:go:' + replace(${n}['eid'], 'Nav:', ''), 'p': 'DomNode:now:bar', 'tag': 'button', 'c': 'nv-go', 't': ${n}['title']} for n in sort_by([{'eid': x.eid, 'title': x.title, 'o': x.order or 50} for x in instances('Nav') if x.title != None and x.eid != 'Nav:now'], 'o')]
-NowView.bar_nodes getter: concat([{'k': 'DomNode:now:bar', 'p': 'DomNode:now:root', 'tag': 'div', 'c': 'nv-bar ' + str(${this.vital}['c']), 't': None}, {'k': 'DomNode:now:bar:n', 'p': 'DomNode:now:bar', 'tag': 'span', 'c': 'nv-bn', 't': 'Memo'}, {'k': 'DomNode:now:bar:d', 'p': 'DomNode:now:bar', 'tag': 'span', 'c': 'nv-dot', 't': None}, {'k': 'DomNode:now:bar:t', 'p': 'DomNode:now:bar', 'tag': 'button', 'c': 'nv-bt nv-sw', 't': ${this.vital}['t']}, {'k': 'DomNode:now:bar:e', 'p': 'DomNode:now:bar', 'tag': 'span', 'c': 'nv-be', 't': (str(num(${this.mch}['total'])) + ' entities') if num(${this.mch}['total'] or 0) > 0 else ''}, {'k': 'DomNode:now:bar:w', 'p': 'DomNode:now:bar', 'tag': 'span', 'c': 'nv-bw', 't': (str(this.waiting_n) + ' waiting for you') if this.waiting_n > 0 else 'Nothing waiting for you'}], this.go_nodes or [])
+NowView.bar_nodes getter: concat([{'k': 'DomNode:now:bar', 'p': 'DomNode:now:root', 'tag': 'div', 'c': 'nv-bar ' + str(${this.vital}['c']), 't': None}, {'k': 'DomNode:now:bar:n', 'p': 'DomNode:now:bar', 'tag': 'span', 'c': 'nv-bn', 't': this.who}, {'k': 'DomNode:now:bar:d', 'p': 'DomNode:now:bar', 'tag': 'span', 'c': 'nv-dot', 't': None}, {'k': 'DomNode:now:bar:t', 'p': 'DomNode:now:bar', 'tag': 'button', 'c': 'nv-bt nv-sw', 't': ${this.vital}['t']}, {'k': 'DomNode:now:bar:e', 'p': 'DomNode:now:bar', 'tag': 'span', 'c': 'nv-be', 't': (str(num(${this.mch}['total'])) + ' entities') if num(${this.mch}['total'] or 0) > 0 else ''}, {'k': 'DomNode:now:bar:w', 'p': 'DomNode:now:bar', 'tag': 'span', 'c': 'nv-bw', 't': (str(this.waiting_n) + ' waiting for you') if this.waiting_n > 0 else 'Nothing waiting for you'}], this.go_nodes or [])
 -- ---- TIME: what was done (the newest nearest the line), the line, what runs, what waits for the person, what is next ----
 NowView.events getter:
   st_ = this.sv
   concat(concat(concat(concat([{'c': 'done', 't': clip(str(x), 90)} for x in (${st_}['done'] or [])], [{'c': 'line', 't': 'Now'}]), [{'c': 'run', 't': clip(str(x), 90)} for x in (${st_}['moving'] or [])]), [{'c': 'ask', 't': str(x)} for x in (${st_}['cards'] or [])]), concat([{'c': 'next', 't': clip(str(x), 90)} for x in (${st_}['queued'] or [])], concat([{'c': 'hd', 't': 'Just happened'}] if len(this.wfeed or []) > 0 else [], [{'c': 'feed', 't': str(${x}['t'])} for x in (this.wfeed or [])])))
 NowView.event_nodes getter: fold([], [concat(acc, [{'k': 'DomNode:now:e:' + str(len(acc)), 'p': 'DomNode:now:time', 'tag': 'div', 'c': 'nv-ev ' + str(${e}['c']), 't': ${e}['t'], 'st': None}]) for e in (this.events or [])])
-NowView.frame_nodes getter: concat(this.bar_nodes or [], [{'k': 'DomNode:now:world', 'p': 'DomNode:now:root', 'tag': 'canvas', 'c': 'nv-world', 't': None, 'st': None}, {'k': 'DomNode:now:time', 'p': 'DomNode:now:root', 'tag': 'div', 'c': 'nv-rail nv-time', 't': None}, {'k': 'DomNode:now:time:h', 'p': 'DomNode:now:time', 'tag': 'div', 'c': 'nv-rh', 't': ('Memo feels ' + str(${this.sv}['mood_phrase'])) if ${this.sv}['mood_phrase'] else 'Memo right now'}])
+NowView.frame_nodes getter: concat(this.bar_nodes or [], [{'k': 'DomNode:now:world', 'p': 'DomNode:now:root', 'tag': 'canvas', 'c': 'nv-world', 't': None, 'st': None}, {'k': 'DomNode:now:time', 'p': 'DomNode:now:root', 'tag': 'div', 'c': 'nv-rail nv-time', 't': None}, {'k': 'DomNode:now:time:h', 'p': 'DomNode:now:time', 'tag': 'div', 'c': 'nv-rh', 't': (this.who + ' feels ' + str(${this.sv}['mood_phrase'])) if ${this.sv}['mood_phrase'] else this.who + ' right now'}])
 -- ---- THE SCENE the page draws (ui/scene.js): the peers in the order of what each is for, how much each pair talks (the edges), and what just moved between two peers (the pulses) ----
 NowView.rpairs getter: [{'p': (before(${c}['k'], '>') + '>' + after(${c}['k'], '>')) if before(${c}['k'], '>') < after(${c}['k'], '>') else (after(${c}['k'], '>') + '>' + before(${c}['k'], '>')), 'n': ${c}['n']} for c in (this.link_counts or [])]
 NowView.wpairs getter: [{'p': (before(${h}['k'], '>') + '>' + after(${h}['k'], '>')) if before(${h}['k'], '>') < after(${h}['k'], '>') else (after(${h}['k'], '>') + '>' + before(${h}['k'], '>')), 'n': 3} for h in (this.whit or [])]
@@ -372,6 +372,9 @@ DomNode.clicked on-setter now-go-click:
     ('Shell:main').view = replace(this.eid, 'DomNode:now:bar:go:', '')
 
 
+-- the name the seat goes by (the history read carries it: Setting:chat.name), Bob until the read lands
+NowView.who getter: strip(str(this.seat_name or '')) or 'Bob'
+
 -- ---- THE INPUT SLOT (docs/messenger.md): an open form from the history read takes the place of the text box; the mic and Send stay in the box where they are, and Send submits the form ----
 NowView.form getter: this.input if (this.input != None and ${this.input}['eid'] != this.skipped) else None
 NowView.form on-setter now-form-slot:
@@ -445,7 +448,7 @@ Fetch.nowq getter:
   hs = ${rq}['http_status']
   cs = ${${jd}['result']}['content'] or []
   er = ${jd}['error']
-  {'rid': ${rq}['id'], 'id': str(${jd}['id'] or ''), 'ok': ${rq}['status'] == 'ok' and hs != None and hs >= 200 and hs < 300 and not er and not ${${jd}['result']}['isError'], 'text': ${cs[0]}['text'] if len(cs) > 0 else None, 'msgs': ${jd}['messages'], 'input': ${jd}['input'], 'more': ${jd}['more'] == True, 'why': (str(${rq}['head'] or 'the request failed') if ${rq}['status'] != 'ok' else ((str(${er}['message']) if er is Dict else str(er)) if er else 'the seat answered ' + str(hs)))} if rq != None else None
+  {'rid': ${rq}['id'], 'id': str(${jd}['id'] or ''), 'ok': ${rq}['status'] == 'ok' and hs != None and hs >= 200 and hs < 300 and not er and not ${${jd}['result']}['isError'], 'text': ${cs[0]}['text'] if len(cs) > 0 else None, 'msgs': ${jd}['messages'], 'input': ${jd}['input'], 'name': ${jd}['name'], 'more': ${jd}['more'] == True, 'why': (str(${rq}['head'] or 'the request failed') if ${rq}['status'] != 'ok' else ((str(${er}['message']) if er is Dict else str(er)) if er else 'the seat answered ' + str(hs)))} if rq != None else None
 
 -- a read starts on the shell's tick, while the tab is in front and that read is not out
 Shell.tick on-setter now-view-ask-chat:
@@ -525,6 +528,7 @@ Fetch.nowq on-setter now-view-got:
     ('NowView:main').chat = ms if ms is List else (${'NowView:main'}['chat'] or [])
     ('NowView:main').more = ${this.nowq}['more']
     ('NowView:main').input = ${this.nowq}['input']
+    ('NowView:main').seat_name = ${this.nowq}['name']
     ('NowView:main').note = '' if ms is List else 'the seat answered the Now tab with something that is not a list of messages'
     ('NowView:main').wait_c = False
   ELSE WHEN this.eid == 'Fetch:now:state' and this.nowq != None and not ${this.nowq}['ok']:

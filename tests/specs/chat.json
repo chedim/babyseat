@@ -1185,6 +1185,13 @@
             "sub": "owner"
           }
         }
+      },
+      {
+        "eid": "Setting:chat.name",
+        "class": "Setting",
+        "props": {
+          "current": "Bobzard"
+        }
       }
     ],
     "writes": [
@@ -1214,6 +1221,11 @@
         "eid": "Request:1",
         "prop": "reply.body.input.fields.0.name",
         "equals": "model"
+      },
+      {
+        "eid": "Request:1",
+        "prop": "reply.body.name",
+        "equals": "Bobzard"
       }
     ]
   },

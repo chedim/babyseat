@@ -38,7 +38,7 @@ The box where the person types can hold a form for one turn. A form is a `Form` 
 
 The Now page draws the open form in the place of the text box. The mic and Send buttons do not move: they stay in the same row whatever is in the slot, and Send submits the form. A "type a message instead" link hides the form on that page.
 
-A submit is one `POST /membrane/chat/message` with `{text, form, answer}`: `text` is the answer as a message of the person (`Label: value, Label: value`), so the thread reads as a conversation and the reactor gets it in `unanswered`; `answer` (a list of `{name, label, value}`, one per field; a select not touched answers its first option) is written to `Form.answer`; and the slot is cleared, so the text box is back. `GET /membrane/chat/messages` carries the open form as `input` (`{eid, title, fields, submit}`, None when the slot holds none). A form already answered is not shown. Secret fields are not built.
+A submit is one `POST /membrane/chat/message` with `{text, form, answer}`: `text` is the answer as a message of the person (`Label: value, Label: value`), so the thread reads as a conversation and the reactor gets it in `unanswered`; `answer` (a list of `{name, label, value}`, one per field; a select not touched answers its first option) is written to `Form.answer`; and the slot is cleared, so the text box is back. `GET /membrane/chat/messages` carries the seat's name as `name` (`Setting:chat.name`; the Now page shows it where it names the seat) and the open form as `input` (`{eid, title, fields, submit}`, None when the slot holds none). A form already answered is not shown. Secret fields are not built.
 
 ### The first-use wizard
 

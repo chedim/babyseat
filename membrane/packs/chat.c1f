@@ -235,7 +235,7 @@ Request.hs_prefix getter: 'membrane::Chat:main:message:'
 Request.hs_since getter: ([b.started for b in instances('Boot') if b.started != None] or [0])[0]
 Request.hs_page getter: (${'membrane::ChatView:main'}['window'] or []) if this.hs_on else None
 Request.hs_msgs getter: fold([], [concat([${x}['page_view']], acc) for x in head(this.hs_page, this.hs_limit)]) if this.hs_page != None else None
-Request.hs_get getter: {'status': 200, 'body': {'messages': this.hs_msgs or [], 'more': False, 'next': None, 'input': this.hs_input}} if this.hs_on else None
+Request.hs_get getter: {'status': 200, 'body': {'messages': this.hs_msgs or [], 'more': False, 'next': None, 'input': this.hs_input, 'name': ${'Setting:chat.name'}['current']}} if this.hs_on else None
 
 Request.r_session getter:
   WHEN this.route == '/membrane/chat/message': this.cm_post
