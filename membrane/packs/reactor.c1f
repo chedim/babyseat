@@ -169,7 +169,7 @@ Reactor.shown getter: {'t': this.cur, 'c': this.note, 'v': this.values, 'f': ([t
 Reactor.nextrid getter: replace(this.eid, ':', '-') + '-' + str((this.n or 0) + 1)
 -- `n` asks have been made and `fin` of them are finished: the request of the last ask (`rid`) is `open` until its answer is applied
 Reactor.rid getter: replace(this.eid, ':', '-') + '-' + str(this.n)
-Reactor.open getter: this.rid if (this.n != None and this.fin != this.n) else None
+Reactor.open getter: this.rid if (this.n != None and this.fin != this.n and not startswith(str(why(meta('membrane::LlmRequest:' + this.rid))), 'absent')) else None
 -- what the model is shown changed since the last ask; the told-line of an unusable answer going away is not a change
 Reactor.moved getter: this.sent == None or [${this.shown}[k] for k in ['t', 'c', 'v', 'm', 'h', 'fs']] != [${this.sent}[k] for k in ['t', 'c', 'v', 'm', 'h', 'fs']] or (${this.shown}['f'] != ${this.sent}['f'] and ${this.shown}['f'] != None)
 Reactor.want getter: this.shown if (this.server != None and this.open == None and this.moved and not this.searching and (this.vwait == None or this.vland != None)) else None

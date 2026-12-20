@@ -191,6 +191,17 @@ fn an_examine_of_the_entity_the_frame_is_on_with_fields_changes_the_rows_it_show
 }
 
 #[test]
+fn a_request_that_was_out_when_the_seat_restarted_is_asked_again_and_not_waited_for_for_ever() {
+    let h = host();
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    // as a restart leaves it: ask 1 was made (n = 1) and never answered (fin = 0), and its request entity is gone (memory only)
+    h.born("Reactor:1", "Reactor", props(json!({"parents": ["cls:reactor"], "server": "claude", "returns": "text", "n": 1, "fin": 0, "stack": [{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "look", "k": "examine"}]})), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the lost request is not waited for: ask 2 is out");
+    assert!(h.exists("membrane::LlmRequest:Reactor-1-2"));
+}
+
+#[test]
 fn the_fields_of_an_examine_call_are_kept_in_its_frame() {
     let h = host();
     two_frames(&h);
