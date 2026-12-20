@@ -1176,6 +1176,8 @@ fn a_program_is_spawned_by_an_edit_and_then_held_from_the_frame_it_returns_to() 
     h.feed_val("os::#meta:Process:k", LinkVal::Gone, 1.0);
     h.pump();
     ret_slots(&h, "Reactor-1-2", json!({"spawn": {"id": "u1", "argv": ["uname"]}}));
+    h.answered("Reactor:1");
+    h.pump();
     assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a"], "back in the caller: {}", h.get("Reactor:1", "flaw"));
     call(&h, "Reactor-1-3", "hold", json!({"targets": ["os::Process:k"], "why": "tell the person the output"}));
     assert_eq!(h.get("Reactor:1", "held")[0]["t"], json!("os::Process:k"), "{}", h.get("Reactor:1", "flaw"));
@@ -1402,4 +1404,45 @@ fn a_name_is_put_into_the_why_too_and_a_call_waits_for_it() {
     h.pump();
     let p = h.get("Reactor:job-Reactor-1-1-1", "prompt");
     assert!(p.as_str().unwrap().contains("WHY count is twelve"), "{p}");
+}
+
+#[test]
+fn an_edit_that_writes_to_a_peer_returns_only_when_the_peer_has_answered_its_writes() {
+    let h = host();
+    h.set_linked("os", true);
+    reactor(&h);
+    h.born("Vm:os", "Vm", props(json!({"kind": "peer", "link": "up"})), "person");
+    h.pump();
+    call(&h, "Reactor-1-1", "edit", json!({"targets": ["os::Process:k"], "why": "run it", "gate": "True"}));
+    h.feed_val("os::#meta:Process:k", LinkVal::Gone, 1.0);
+    h.pump();
+    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a", "os::Process:k"], "the edit opened its frame: {}", h.get("Reactor:1", "flaw"));
+    ret_slots(&h, "Reactor-1-2", json!({"spawn": {"id": "u1", "argv": ["uname"]}}));
+    assert_eq!(h.get("Reactor:1", "outbox"), json!(1), "one write is on its way");
+    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a", "os::Process:k"], "the frame has not returned: the peer has not answered");
+    h.answered("Reactor:1");
+    h.pump();
+    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a"], "answered: back in the caller: {}", h.get("Reactor:1", "flaw"));
+}
+
+#[test]
+fn an_edit_whose_write_a_peer_refused_has_not_returned_and_the_model_is_told_in_the_result_of_its_return() {
+    let h = host();
+    h.set_linked("os", true);
+    reactor(&h);
+    h.born("Vm:os", "Vm", props(json!({"kind": "peer", "link": "up"})), "person");
+    h.pump();
+    call(&h, "Reactor-1-1", "edit", json!({"targets": ["os::Process:k"], "why": "run it", "gate": "True"}));
+    h.feed_val("os::#meta:Process:k", LinkVal::Gone, 1.0);
+    h.pump();
+    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a", "os::Process:k"], "the edit opened its frame: {}", h.get("Reactor:1", "flaw"));
+    ret_slots(&h, "Reactor-1-2", json!({"argv": ["uname"]}));
+    h.refuse("Reactor:1", "refused: Process k: .argv is not writable (spawn, stop, signal, stdin, retire)".to_string());
+    h.pump();
+    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a", "os::Process:k"], "the frame stays: nothing goes back to the caller");
+    let top = h.get("Reactor:1", "stack").as_array().unwrap().last().unwrap().clone();
+    let told = top["m"].as_array().unwrap().last().unwrap()["content"].to_string();
+    assert!(told.contains("a write of your return was refused") && told.contains(".argv is not writable"), "told: {told}");
+    assert_eq!(h.get("Reactor:1", "outbox"), json!(0));
+    assert_eq!(h.get("Reactor:1", "refused"), J::Null, "told once: it is not shown again as an ERROR");
 }

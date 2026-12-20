@@ -98,6 +98,7 @@ How frames meet a parallel engine (rounds, setters as transactions, what `res` s
 - Replicas: not authoritative. At boot nothing is restored; subscribers resubscribe. Whether their `val` writes are JOURNALLED is a real choice (D17): journalled = a replay recomputes the getters that read them (cost: journal growth proportional to page churn);
   not journalled = the precedent of `Mem:host` (`host.rs:59` `SENSOR_WRITER`: "a reading of this process is not history"), replay diverges on getters of replicas. My pick: not journalled for the page's replicas of the seat (the page has no journal anyway), journalled for the seat's replicas of page values the MODEL decided on (slice 1+).
 - A forwarded `wr` is applied by the OWNER as an outside write with writer `link:<ns>:<person>` and journalled THERE. The sender journals only the effect request and the `res` receipt.
+- **A writer knows what is still on its way** (`cliffvm:tests/foreign_write_1143.rs`): the entity whose setter made a foreign write carries `outbox`, the number of its forwarded writes the owner has not answered yet. It counts up in the round of the write and down when the `res` arrives, whether `ok` or a refusal (the refusal is also the writer's `refused`), or when the link goes before answering. `0` when nothing is on its way. A reader of `outbox` is woken by each change; it is derived (never journalled).
 - Deterministic by construction: the engine never blocks; the arrival order of `val`s is the order of the journal's outside writes.
 
 ## 6. Transport (point 6)
