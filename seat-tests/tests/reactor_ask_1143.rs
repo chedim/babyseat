@@ -235,6 +235,21 @@ fn a_second_visit_to_an_entity_shows_what_the_last_visit_returned_and_the_first_
 }
 
 #[test]
+fn the_last_visit_is_of_the_entity_whatever_tool_went_there() {
+    let h = fan_host();
+    call(&h, "Reactor-1-1", "examine", json!({"target": "Thing:a", "why": "first question"}));
+    ret_text(&h, "Reactor-1-2", "found a");
+    call(&h, "Reactor-1-3", "edit", json!({"target": "Thing:a", "why": "change it", "context": "c"}));
+    let p = h.get("Reactor:1", "prompt").to_string();
+    assert!(p.contains("LAST TIME you came here (first question): found a"), "an edit sees what an examine of the entity asked and returned: {p}");
+    ret_slots(&h, "Reactor-1-4", json!({}));
+    call(&h, "Reactor-1-5", "examine", json!({"target": "Thing:a", "why": "again"}));
+    let p = h.get("Reactor:1", "prompt").to_string();
+    assert!(p.contains("LAST TIME you came here (change it)"), "and an examine sees what the edit asked and returned: {p}");
+    assert_eq!(h.get("Reactor:1", "visits").as_array().unwrap().len(), 1, "one record per entity");
+}
+
+#[test]
 fn a_frame_keeps_only_its_last_exchange_so_it_does_not_grow_with_the_calls_it_makes() {
     let h = fan_host();
     call(&h, "Reactor-1-1", "examine", json!({"target": "Thing:a", "why": "a"}));
