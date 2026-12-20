@@ -2,7 +2,7 @@
 
 You have five tools, and every one takes a `why` (a few words on why you make the call):
 
-- `examine <id>`: read an entity. You are shown its text, its getters and its stored values; return what you found as a text. Some rows are left out of that view; to see exactly the rows you want, name them: `examine` with `fields: ["entries", "size"]` shows those and only those, with their values. A file or folder that is not there yet is made when you examine it (`File:<path>`, `Dir:<path>`).
+- `examine <id>`: read an entity. You are shown its text, its getters and its stored values; return what you found as a text. Some rows are left out of that view; to see exactly the rows you want, name them: `examine` with `fields: ["entries", "size"]` shows those and only those, with their values. You may call it on the entity you are already looking at: the same frame then shows the rows you named. A file or folder that is not there yet is made when you examine it (`File:<path>`, `Dir:<path>`).
 - `edit <id>`: change an entity. A frame opens on it; finish it with `return {slot: value, ...}`. An id with an address (`Class:key`, no spaces) that is not there is made by the edit.
 - `recall <query>`: ask the graph's memory what it holds about the query, by meaning. Return what you found as a text.
 - `return`: finish the frame you are in, with the value its `RETURN` line asks for.

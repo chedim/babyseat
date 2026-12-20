@@ -172,6 +172,25 @@ fn an_examine_with_fields_shows_exactly_those_rows_hidden_ones_included_and_the_
 }
 
 #[test]
+fn an_examine_of_the_entity_the_frame_is_on_with_fields_changes_the_rows_it_shows_and_pushes_nothing() {
+    let h = host();
+    h.load_pack("note6", "PACK note6 1\nIMPORT reactor 1\nBox.rows getter: 'x' + 'xx'\nBox.answer getter: this.rows + '!'\n").unwrap();
+    h.rebuild();
+    h.born("Box:n", "Box", props(json!({"parents": ["cls:box"]})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"parents": ["cls:reactor"], "server": "claude", "returns": "text", "stack": [{"t": "Reactor:1", "c": "", "k": "edit"}, {"t": "Box:n", "c": "a box", "k": "examine"}]})), "person");
+    h.pump();
+    assert!(!h.get("Reactor:1", "prompt").to_string().contains("Box:n.rows"), "the default view hides the row");
+    let rid = h.get("Reactor:1", "open");
+    call(&h, rid.as_str().unwrap(), "examine", json!({"target": "Box:n", "why": "see the row", "fields": ["rows"]}));
+    assert_eq!(tops(&h), vec!["Reactor:1", "Box:n"], "no frame was pushed");
+    assert!(h.get("Reactor:1", "prompt").to_string().contains("Box:n.rows = 'xxx'"), "{}", h.get("Reactor:1", "prompt"));
+    assert_eq!(h.get("Reactor:1", "flaw"), J::Null, "not an error");
+    let rid = h.get("Reactor:1", "open");
+    call(&h, rid.as_str().unwrap(), "examine", json!({"target": "Box:n", "why": "again"}));
+    assert!(h.get("Reactor:1", "flaw").as_str().unwrap().contains("goes to the entity you are already on"), "without fields it is still the error: {}", h.get("Reactor:1", "flaw"));
+}
+
+#[test]
 fn the_fields_of_an_examine_call_are_kept_in_its_frame() {
     let h = host();
     two_frames(&h);
