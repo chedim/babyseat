@@ -17,6 +17,7 @@ mentions
 window
 llm
 llm_peer
+grammar
 vector
 door_fieldvm
 door_state
