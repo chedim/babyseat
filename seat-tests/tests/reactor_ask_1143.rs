@@ -1151,6 +1151,20 @@ fn hold_keeps_an_entity_in_front_of_the_model_and_the_frame_stays() {
 }
 
 #[test]
+fn a_program_is_spawned_by_an_edit_and_then_held_from_the_frame_it_returns_to() {
+    let h = host();
+    h.set_linked("os", true);
+    reactor(&h);
+    call(&h, "Reactor-1-1", "edit", json!({"targets": ["os::Process:k"], "why": "run it"}));
+    h.feed_val("os::#meta:Process:k", LinkVal::Gone, 1.0);
+    h.pump();
+    ret_slots(&h, "Reactor-1-2", json!({"spawn": {"id": "u1", "argv": ["uname"]}}));
+    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a"], "back in the caller: {}", h.get("Reactor:1", "flaw"));
+    call(&h, "Reactor-1-3", "hold", json!({"targets": ["os::Process:k"], "why": "tell the person the output"}));
+    assert_eq!(h.get("Reactor:1", "held")[0]["t"], json!("os::Process:k"), "{}", h.get("Reactor:1", "flaw"));
+}
+
+#[test]
 fn the_return_of_a_frame_above_the_bottom_releases_nothing_that_is_held() {
     let h = host();
     h.born("Thing:b", "Thing", props(json!({"n": 2})), "person");
