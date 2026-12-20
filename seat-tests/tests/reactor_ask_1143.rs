@@ -235,6 +235,23 @@ fn a_second_visit_to_an_entity_shows_what_the_last_visit_returned_and_the_first_
 }
 
 #[test]
+fn a_frame_keeps_only_its_last_exchange_so_it_does_not_grow_with_the_calls_it_makes() {
+    let h = fan_host();
+    call(&h, "Reactor-1-1", "examine", json!({"target": "Thing:a", "why": "a"}));
+    ret_text(&h, "Reactor-1-2", "found a");
+    let m = h.get("Reactor:1", "stack")[0]["m"].clone();
+    assert_eq!(m.as_array().unwrap().len(), 2, "the first call and its result: {m}");
+    call(&h, "Reactor-1-3", "examine", json!({"target": "Thing:b", "why": "b"}));
+    let m = h.get("Reactor:1", "stack")[0]["m"].clone();
+    assert_eq!(m.as_array().unwrap().len(), 1, "the next call replaced the first exchange: {m}");
+    assert_eq!(m[0]["tool_calls"][0]["function"]["arguments"]["target"], json!("Thing:b"));
+    ret_text(&h, "Reactor-1-4", "found b");
+    let m = h.get("Reactor:1", "stack")[0]["m"].clone();
+    let roles: Vec<&str> = m.as_array().unwrap().iter().map(|x| x["role"].as_str().unwrap()).collect();
+    assert_eq!((roles, m[1]["content"].as_str().unwrap()), (vec!["assistant", "tool"], "found b"), "only the last exchange: {m}");
+}
+
+#[test]
 fn two_recalls_in_one_answer_each_get_their_own_note_and_both_notes_are_retired_when_they_return() {
     let h = fan_host();
     calls(&h, "Reactor-1-1", json!([{"name": "recall", "arguments": {"query": "boats", "why": "a"}}, {"name": "recall", "arguments": {"query": "tides", "why": "b"}}]));
@@ -499,6 +516,28 @@ fn the_result_of_an_edit_whose_frame_ran_a_verb_is_its_receipt_not_nothing_set()
     let t = h.get("membrane::LlmMsg:Reactor-1-4:m1", "content");
     let t = t.as_str().unwrap();
     assert!(t.starts_with("write on File:") && t.contains("\"status\":\"ok\"") && !t.contains("nothing set"), "the caller is told what the frame did: {t}");
+}
+
+#[test]
+fn a_verb_receipt_outlives_the_next_call_of_its_frame_and_is_still_reported_when_it_returns() {
+    let h = host();
+    let d = std::env::temp_dir().join(format!("reactor-verb2-{}-{}", std::process::id(), common::unique()));
+    std::fs::create_dir_all(&d).unwrap();
+    let p = d.join("v.txt").to_string_lossy().to_string();
+    h.born(&format!("File:{p}"), "File", props(json!({"path": p})), "person");
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
+    h.pump();
+    call(&h, "Reactor-1-1", "edit", json!({"target": format!("File:{p}"), "why": "write it", "context": "c"}));
+    call(&h, "Reactor-1-2", "write", json!({"content": "hi\n", "why": "w"}));
+    until_asked_again(&h, "Reactor-1-2");
+    call(&h, "Reactor-1-3", "examine", json!({"target": "Thing:a", "why": "look"}));
+    ret_text(&h, "Reactor-1-4", "a is 1");
+    ret_slots(&h, "Reactor-1-5", json!({}));
+    assert_eq!(tops(&h), vec!["Reactor:1".to_string()]);
+    let t = h.get("membrane::LlmMsg:Reactor-1-6:m1", "content");
+    let t = t.as_str().unwrap();
+    assert!(t.starts_with("write on File:") && t.contains("\"status\":\"ok\""), "the receipt of the write was kept through the examine: {t}");
 }
 
 #[test]
