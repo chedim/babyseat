@@ -7,7 +7,7 @@ There is no shell, and no `Path`, `ls` or `cat`: the machine is reached through 
 | you want to | do |
 |---|---|
 | read a file | examine `File:<path>`, read `text` |
-| list a folder | examine `Dir:<path>`, read `names` (`entries` has size and kind) |
+| list a folder | examine `Dir:<path>`, read `names` (examine it with `fields: ["entries"]` for size and kind) |
 | change a file | a write on `File:<path>` (`Help:files`) or a hunk (`Help:edit`) |
 | run a program | edit `os::Process:<key>` and return its `spawn` (`Help:os`) |
 | keep a fact | edit `Memory:<name>` and return its `text` |
