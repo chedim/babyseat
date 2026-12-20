@@ -254,6 +254,28 @@ fn a_fan_mixed_with_a_return_or_a_hold_applies_nothing() {
 }
 
 #[test]
+fn an_idle_bottom_frame_is_not_asked_and_is_asked_again_when_it_is_not_idle() {
+    let h = host();
+    h.load_pack("idler", "PACK idler 1\nIMPORT reactor 1\nIdler.idle getter: this.quiet == True\n").unwrap();
+    h.rebuild();
+    h.born("Reactor:1", "Reactor", props(json!({"parents": ["cls:idler", "cls:reactor"], "server": "claude", "returns": "text", "quiet": true})), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "an idle reactor is not asked");
+    h.write("Reactor:1", "mood", json!("restless"), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "a change of what it is shown does not ask while it is idle");
+    h.write("Reactor:1", "quiet", json!(false), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"), "no longer idle: asked");
+    h.write("Reactor:1", "quiet", json!(true), "person");
+    ret_text(&h, "Reactor-1-1", "done");
+    h.write("Reactor:1", "mood", json!("calm"), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "its own return, and what the return changed, ask nothing while it is idle again");
+    assert_eq!(h.get("Reactor:1", "n"), json!(1), "one ask in all");
+}
+
+#[test]
 fn a_request_that_was_out_when_the_seat_restarted_is_asked_again_and_not_waited_for_for_ever() {
     let h = host();
     two_frames(&h);

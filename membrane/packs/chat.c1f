@@ -223,6 +223,8 @@ Request.r_session getter:
   ELSE: this.cm_get
 -- THE LAST PERSON MESSAGE AS LONG AS IT IS UNANSWERED (the main chat): `{eid, text, sent_by, at}`, until a reactor message is stamped at or after it (`last_reply_at`). `Vm:<ns>.unprocessed` (link.c1f) is this value; a Reactor that is the chat sees it in `IN`.
 -- the body of the last person message, the ask whose recall the door armed (`recall_on`), and whether that recall is settled: the same test as the banner part's `ready` (recall.c1f): false until the door has armed the body AND its recall has settled (the window between the message and the arming is not ready either)
+-- nothing of the person's is unanswered and nothing is held: the reactor is not asked (docs/reactor.md, "Where it runs")
+Chat.idle getter: this.unanswered == None and len(this.hold_list) == 0
 Chat.ask_body getter: str(this.last_person) + ':body'
 Chat.ask_ready getter: this.unanswered == None or (${this.ask_body}['recall_on'] == True and not (${this.ask_body}['in_flight'] == True) and (${this.ask_body}['r_win'] != None or ${this.ask_body}['text'] == None))
 Chat.unanswered getter:
