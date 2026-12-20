@@ -1082,3 +1082,18 @@ fn a_held_entry_stays_while_it_was_pending_and_leaves_at_the_return_after_it_set
     assert_eq!(h.get("Reactor:1", "held"), json!([]), "it was settled in what the model was shown: it leaves");
 }
 
+
+#[test]
+fn an_edit_frame_on_a_file_returns_its_text_and_the_file_is_written() {
+    let h = host();
+    let d = std::env::temp_dir().join(format!("reactor-text-{}-{}", std::process::id(), common::unique()));
+    std::fs::create_dir_all(&d).unwrap();
+    let p = d.join("v.txt").to_string_lossy().to_string();
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
+    h.pump();
+    call(&h, "Reactor-1-1", "edit", json!({"target": format!("File:{p}"), "why": "write it", "context": "c"}));
+    ret_slots(&h, "Reactor-1-2", json!({"text": "hello\n"}));
+    for _ in 0..100 { h.pump(); if std::fs::read_to_string(&p).is_ok() { break; } std::thread::sleep(std::time::Duration::from_millis(10)); }
+    assert_eq!(std::fs::read_to_string(&p).unwrap_or_default(), "hello\n", "{}", h.get("Reactor:1", "flaw"));
+    assert_eq!(tops(&h), vec!["Reactor:1".to_string()], "the frame was left");
+}

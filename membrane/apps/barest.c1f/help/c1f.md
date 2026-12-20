@@ -159,7 +159,7 @@ V.sum getter: fold(0, [acc + x for x in this.xs])
 V.spread getter: fold([], [concat(acc, [x]) for x in this.xs if len([k for k in acc if abs(k - x) <= 1]) == 0])
 ```
 
-`keys(d)` is the keys of a dict as a list of text, in the order the dict holds them (`keys({'b': 1, 'a': 2})` is `['b', 'a']`).
+`keys(d)` is the keys of a dict as a list of text, in the order the dict holds them (`keys({'b': 1, 'a': 2})` is `['b', 'a']`). `dict(pairs)` makes a dict from `[key, value]` pairs, for keys that are computed (`dict([[w, len(w)] for w in ['a', 'bb']])`); a later pair of the same key wins. `split(text, separator)` is the list of the parts, the pair of `join`.
 
 `meta(eid)` says what an entity is made of, as a dict of names and no value: `class`, `parents`, `properties` (what it holds; a getter's value is not one), `getters` and `setters` (`{prop, name}`: a write of `prop` runs it).
 

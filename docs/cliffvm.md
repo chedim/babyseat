@@ -254,7 +254,7 @@ against that fresh text and stat and then writes (status `pending` in between), 
 `cliffvm:src/sqldrv.rs`, `membrane/packs/sql.c1f`, `Help:sql`, tests `seat-tests/tests/sql_driver_1143.rs` and `sql_door_1143.rs`. No builtin and no change to `sql()` (which reads the seat's own store): a second
 SQLite file (the old store of the migration, the lexicon, a scratch database) is two kinds of entity and one driver verb.
 - `SqlSource:<name>` {`path`, `mode`}: `mode` is `ro` (the default) or `rw`. Written by the model with `entity_write` (the admin's tool; the tools pack imports `sql` as it imports `proc` and `fetch`, so the pack
-  needs no grant beyond theirs) or pre-declared at launch by the fact `sql_sources`, a LIST `[{name, path, mode}]` (`keys(d)` lists a dict's keys, in order) that the `sql` pack turns
+  needs no grant beyond theirs) or pre-declared at launch by the fact `sql_sources`, a LIST `[{name, path, mode}]` (`keys(d)` lists a dict's keys, in order; `dict(pairs)` makes a dict of `[key, value]` pairs; `split(text, separator)` is the pair of `join`) that the `sql` pack turns
   into the same entities (the fact SEEDS: a source that already has a path, written by the model or kept from an earlier run, is left alone, so a restart never undoes the model's choice; 2026-11-14, #1143). A `ro` source is opened with SQLite's **immutable** URI (`file:<path>?immutable=1`, read-only, `query_only`): no lock, nothing written beside the file, and **the file must not change while the
   seat runs** (a changed file is read as it was when the source opened, WAL files are ignored: a live database being written is read from a snapshot copy). `rw` opens an existing file read-write. The connection is
   opened lazily by the first run and opened again by the next run after `path` or `mode` was rewritten.
@@ -311,6 +311,10 @@ Tests: `seat-tests/tests/peers_1143.rs`, `peers_auth_1143.rs`, `peers_super_1143
 ## Appending: `+=`
 
 `target.prop += value` in a setter (`cliffvm:tests/append_assign_1143.rs`) joins the value to what the property holds: text after text, a list's items after a list, number plus number; an empty property takes the value and a `None` appends nothing; anything else is refused with a receipt. The appends of one setter run are one write (a `FOR` appends once per pass); appends from different triggers join; two setters appending to each other stop as any loop does. A local cannot be appended to.
+
+## Files and folders
+
+`File:<path>` and `Dir:<path>` (`membrane/packs/fs.c1f`) read the disk, and writing their properties writes it: `File.text = …` writes the file, `+=` appends to it, `Dir.entries[name] = File:<other>` moves that file there and `= None` deletes it. The handlers are `on-write`, so a change made by another program is read and never written back. A `read`, `listdir` or `stat` that overlaps a write of its path is made again (`cliffvm:src/drivers.rs`), so a property never keeps a half-written answer.
 
 ## Property types: a slot declared in a pack
 

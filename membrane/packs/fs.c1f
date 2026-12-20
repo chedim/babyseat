@@ -22,5 +22,37 @@ File.at getter: this.path or after(this.eid, 'File:')
 Dir.at getter: this.path or after(this.eid, 'Dir:')
 File.text getter: read(this.at) if this.at and (this.seen or True) else None
 File.info getter: stat(this.at) if this.at and (this.seen or True) else None
-Dir.entries getter: listdir(this.at) if this.at and (this.seen or True) else []
-Dir.names getter: [${e}['name'] for e in (this.entries or [])]
+-- a folder's entries: name -> the File or Dir of that name (their `info` has kind and size)
+Dir.listed getter: listdir(this.at) if this.at and (this.seen or True) else []
+Dir.base getter: this.at if endswith(this.at, '/') else this.at + '/'
+Dir.entries getter: dict([[${e}['name'], ('Dir:' if ${e}['kind'] == 'dir' else 'File:') + this.base + ${e}['name']] for e in (this.listed or [])])
+Dir.names getter: keys(this.entries or {})
+
+-- WRITING THE PROPERTIES IS WRITING THE DISK. The handlers run for writes only, so a file changed by another program is read, never written back.
+File.text on-write write-file:
+  WHEN this.text != None:
+    this.write = {'id': 'text-' + str(clock), 'content': this.text}
+File.text on-append append-file:
+  this.write = {'id': 'append-' + str(clock), 'content': this.text, 'append': True}
+-- giving a folder's entry a File moves that file there; taking the entry away (None) deletes the file
+Dir.entries[name] on-write place:
+  WHEN this.entries[name] == None:
+    ('File:' + (this.base + name)).gone_from = this.eid
+    ('File:' + (this.base + name)).delete = {'id': 'delete-' + str(clock)}
+  ELSE WHEN str(this.entries[name]) != 'File:' + (this.base + name):
+    (this.entries[name]).moved_to = (this.base + name)
+    (this.entries[name]).gone_from = 'Dir:' + join(head(split(after(str(this.entries[name]), 'File:'), '/'), len(split(str(this.entries[name]), '/')) - 1), '/')
+    (this.entries[name]).arrives_at = this.eid
+    (this.entries[name]).move = {'id': 'move-' + str(clock), 'to': (this.base + name)}
+
+-- the receipts: what changed is read again (the file, the folder it left, the folder and the file it came to)
+File.write_result on-setter file-written:
+  this.seen = ${this.write_result}['finished']
+File.move_result on-setter file-moved:
+  this.seen = ${this.move_result}['finished']
+  (this.gone_from).seen = ${this.move_result}['finished']
+  (this.arrives_at).seen = ${this.move_result}['finished']
+  ('File:' + this.moved_to).seen = ${this.move_result}['finished']
+File.delete_result on-setter file-deleted:
+  this.seen = ${this.delete_result}['finished']
+  (this.gone_from).seen = ${this.delete_result}['finished']

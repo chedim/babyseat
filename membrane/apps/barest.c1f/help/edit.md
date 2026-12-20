@@ -1,6 +1,6 @@
 # Help:edit - change a file by a hunk, and take it back
 
-An `Edit:<name>` is one change to one file (it is the entity class `Edit`, not the `edit` tool that goes to an entity; to write a whole file use `File:<path>.write`, `Help:files`): the text to replace (`old`), the text that replaces it (`new`), and the file (`path`). You send only the hunk and read back only the
+An `Edit:<name>` is one change to one file (it is the entity class `Edit`, not the `edit` tool that goes to an entity; to write a whole file write its `text`, `Help:files`): the text to replace (`old`), the text that replaces it (`new`), and the file (`path`). You send only the hunk and read back only the
 diff, never the whole file. Nothing touches the disk until you return `apply`, so a draft is also the dry run.
 
 ## The slots you return
