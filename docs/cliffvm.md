@@ -304,6 +304,8 @@ Tests: `seat-tests/tests/peers_1143.rs`, `peers_auth_1143.rs`, `peers_super_1143
 
 `Class.prop on-write name:` (`cliffvm:tests/on_write_1143.rs`) handles a write to a property that a getter computes. It runs for writes only, never for the getter's own values; during the run `this.prop` is the written value; afterwards the getter is computed again, so the written value does not take its place. (An `on-setter` on the same property still hears every change, the getter's too.) A write equal to what the property holds changes nothing and runs nothing.
 
+`Class.prop on-append name:` (`cliffvm:tests/on_append_1143.rs`) is the same for `+=`: it runs for appends only and `this.prop` is only what is added (the appends of one setter run arrive together); afterwards the getter is computed again. An append does not run `on-write` or `on-setter`; the getter's new value runs `on-setter`.
+
 ## Appending: `+=`
 
 `target.prop += value` in a setter (`cliffvm:tests/append_assign_1143.rs`) joins the value to what the property holds: text after text, a list's items after a list, number plus number; an empty property takes the value and a `None` appends nothing; anything else is refused with a receipt. The appends of one setter run are one write (a `FOR` appends once per pass); two setters appending to each other stop as any loop does. A local cannot be appended to.
