@@ -768,6 +768,22 @@ fn words_at_the_bottom_frame_are_the_entitys_report() {
 }
 
 #[test]
+fn a_call_written_out_as_words_is_not_a_reply_it_is_refused_and_asked_again_with_the_error() {
+    for text in ["return (text=\"hi\")", "return(text='hi')", "  examine (target: Thing:a)", "edit(target=\"Thing:a\")"] {
+        let h = host();
+        reactor_at_bottom(&h);
+        prose(&h, "Reactor-1-1", text);
+        assert_eq!(h.get("Reactor:1", "report"), J::Null, "{text}: nothing is posted as the reply");
+        let f = h.get("Reactor:1", "flaw").to_string();
+        assert!(f.contains("a call written out as words") && f.contains("invoke the return tool"), "{text}: {f}");
+    }
+    let h = host();
+    reactor_at_bottom(&h);
+    prose(&h, "Reactor-1-1", "I would return (text) the answer to you.");
+    assert_eq!(h.get("Reactor:1", "report")["text"], json!("I would return (text) the answer to you."), "words that only mention a tool are a reply");
+}
+
+#[test]
 fn an_answer_with_nothing_in_it_is_an_explicit_error() {
     let h = host();
     two_frames(&h);

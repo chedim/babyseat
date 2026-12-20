@@ -282,6 +282,7 @@ fn the_index_says_there_is_no_shell_and_names_the_entity_for_each_thing_done_on_
     assert!(read("files").contains("There is no `ls`, no `cat` and no `Path`"), "files.md says what does not exist");
     assert!(read("start").contains("Several at once"), "start.md says calls may be made together");
     assert!(read("start").contains("LAST TIME you came here"), "start.md says a second visit shows the last one");
+    assert!(read("start").contains("do not depend on each other"), "start.md says independent calls go in one answer");
     assert!(read("start").contains("keeps your last call and its result"), "start.md says a frame keeps only the last exchange");
     for page in ["files", "index"] { assert!(read(page).contains("`Path:path:…` is only a note that a path was written in a message, never the file: read `File:<path>`"), "{page}.md says a Path entity is not the file"); }
     // every topic the index lists is a page
