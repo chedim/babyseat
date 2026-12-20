@@ -306,9 +306,11 @@ Tests: `seat-tests/tests/peers_1143.rs`, `peers_auth_1143.rs`, `peers_super_1143
 
 `Class.prop on-append name:` (`cliffvm:tests/on_append_1143.rs`) is the same for `+=`: it runs for appends only and `this.prop` is only what is added (the appends of one setter run arrive together); afterwards the getter is computed again. An append does not run `on-write` or `on-setter`; the getter's new value runs `on-setter`.
 
+`Class.prop[name] on-write n:` (`cliffvm:tests/keyed_write_1143.rs`) handles a write of ONE key of a map property (`x.prop['k'] = value`, `x.prop[k] = value`): `name` is the key, `this.prop[name]` the value, `None` meaning the key is removed. Each key written runs it once; the getter is computed again. A class without such a handler keeps the old meaning (`x.prop` names an entity).
+
 ## Appending: `+=`
 
-`target.prop += value` in a setter (`cliffvm:tests/append_assign_1143.rs`) joins the value to what the property holds: text after text, a list's items after a list, number plus number; an empty property takes the value and a `None` appends nothing; anything else is refused with a receipt. The appends of one setter run are one write (a `FOR` appends once per pass); two setters appending to each other stop as any loop does. A local cannot be appended to.
+`target.prop += value` in a setter (`cliffvm:tests/append_assign_1143.rs`) joins the value to what the property holds: text after text, a list's items after a list, number plus number; an empty property takes the value and a `None` appends nothing; anything else is refused with a receipt. The appends of one setter run are one write (a `FOR` appends once per pass); appends from different triggers join; two setters appending to each other stop as any loop does. A local cannot be appended to.
 
 ## Property types: a slot declared in a pack
 
