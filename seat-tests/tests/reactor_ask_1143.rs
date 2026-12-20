@@ -66,7 +66,7 @@ fn a_change_of_what_the_model_is_shown_writes_a_request_with_the_prompt_the_five
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"));
     assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "server"), json!("claude"));
     assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "settings"), json!({"max_new": 7}), "the owner's settings go on the request");
-    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "tools"), json!(["membrane::LlmTool:Reactor-1-1:0", "membrane::LlmTool:Reactor-1-1:1", "membrane::LlmTool:Reactor-1-1:2", "membrane::LlmTool:Reactor-1-1:3", "membrane::LlmTool:Reactor-1-1:4", "membrane::LlmTool:Reactor-1-1:5", "membrane::LlmTool:Reactor-1-1:6"]));
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "tools"), json!(["membrane::LlmTool:Reactor-1-1:0", "membrane::LlmTool:Reactor-1-1:1", "membrane::LlmTool:Reactor-1-1:2", "membrane::LlmTool:Reactor-1-1:3", "membrane::LlmTool:Reactor-1-1:4", "membrane::LlmTool:Reactor-1-1:5", "membrane::LlmTool:Reactor-1-1:6", "membrane::LlmTool:Reactor-1-1:7"]));
     assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:6", "spec")["function"]["name"], json!("fork"));
     assert!(h.get("membrane::LlmTool:Reactor-1-1:6", "spec")["function"]["parameters"]["required"].as_array().unwrap().contains(&json!("gate")));
     assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:0", "spec")["function"]["name"], json!("edit"));
@@ -531,11 +531,11 @@ fn tool_names(h: &Host, rid: &str) -> Vec<String> {
 }
 
 #[test]
-fn every_frame_offers_the_five_tools_only() {
+fn every_frame_offers_the_eight_tools_only() {
     for name in ["edit", "examine"] {
         let h = host();
         file_frame(&h, name);
-        assert_eq!(tool_names(&h, "Reactor-1-1"), vec!["edit", "return", "hold", "examine", "recall", "think", "fork"], "{name}");
+        assert_eq!(tool_names(&h, "Reactor-1-1"), vec!["edit", "return", "hold", "examine", "recall", "think", "fork", "release"], "{name}");
     }
 }
 
@@ -1472,4 +1472,39 @@ fn an_edit_whose_write_a_setter_of_the_target_refuses_has_not_returned_and_the_m
     ret_slots(&h, "Reactor-1-2", json!({"n": 2}));
     assert_eq!(tops(&h), vec!["Reactor:1"], "back in the caller: {}", h.get("Reactor:1", "flaw"));
     assert_eq!(h.get("Thing:a", "m"), json!(5.0));
+}
+
+#[test]
+fn release_ends_a_hold_and_leaves_the_frame_where_it_is() {
+    let h = host();
+    h.set_linked("os", true);
+    reactor(&h);
+    call(&h, "Reactor-1-1", "hold", json!({"targets": ["os::Process:k"], "why": "wait for it"}));
+    assert_eq!(h.get("Reactor:1", "held").as_array().unwrap().len(), 1);
+    call(&h, "Reactor-1-2", "release", json!({"targets": ["os::Process:k"], "why": "it was never started"}));
+    assert_eq!(h.get("Reactor:1", "held"), json!([]), "{}", h.get("Reactor:1", "flaw"));
+    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a"], "release pushes and pops nothing");
+    let top = h.get("Reactor:1", "stack").as_array().unwrap().last().unwrap().clone();
+    assert_eq!(top["m"].as_array().unwrap().last().unwrap(), &json!({"role": "tool", "content": "released os::Process:k"}));
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-3"), "the model is asked again in the same frame");
+}
+
+#[test]
+fn release_of_what_is_not_held_is_an_explicit_error_and_releases_nothing() {
+    let h = host();
+    h.set_linked("os", true);
+    reactor(&h);
+    call(&h, "Reactor-1-1", "hold", json!({"targets": ["os::Process:k"], "why": "wait for it"}));
+    call(&h, "Reactor-1-2", "release", json!({"targets": ["os::Process:k", "Thing:zz"], "why": "x"}));
+    let f = h.get("Reactor:1", "flaw").to_string();
+    assert!(f.contains("release(Thing:zz) is not held"), "{f}");
+    assert_eq!(h.get("Reactor:1", "held").as_array().unwrap().len(), 1, "nothing was released");
+}
+
+#[test]
+fn the_model_is_offered_eight_tools_and_release_is_one() {
+    let h = host();
+    reactor(&h);
+    let names: Vec<String> = (0..8).map(|i| h.get(&format!("membrane::LlmTool:Reactor-1-1:{i}"), "spec")["function"]["name"].as_str().unwrap_or("").to_string()).collect();
+    assert!(names.contains(&"release".to_string()) && !names.contains(&"".to_string()), "{names:?}");
 }
