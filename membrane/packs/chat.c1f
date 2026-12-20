@@ -104,6 +104,11 @@ ChatView.rows getter: fold([], [concat([${x}['page_view']], acc) for x in head(t
 -- chat view the page already follows (`membrane::ChatView:main`), so the page reads it with the value it subscribes -- it never subscribes a peer root (`Peers:`, `Vm:`) itself.
 ChatView.turns getter: sort_by(fold([], [concat(acc, v.turns) for v in instances('Vm') if v.kind == 'peer' and v.turns != None]), 'at', False)
 
+-- THE INPUT SLOT (docs/messenger.md, "The input slot"): `Chat:main.input` is the eid of a `Form` the page draws in the place of the text box, for one turn. `Form.spec` is what the page gets; a form already answered is not shown.
+Form.spec getter: {'eid': this.eid, 'title': this.title or '', 'fields': this.fields or [], 'submit': this.submit or 'Send'}
+Chat.open_form getter: ${${this.input}['spec']} if (this.input != None and ${this.input}['answer'] == None) else None
+Request.hs_input getter: ${'membrane::Chat:main'}['open_form'] if this.hs_on else None
+
 Request.o_session getter: this.route == '/membrane/chat/message' or this.route == '/membrane/chat/messages' or startswith(this.route, '/membrane/chat/message/')
 Request.m_session getter: ['POST'] if this.route == '/membrane/chat/message' else ['GET']
 
@@ -147,6 +152,10 @@ Request.cm_at on-setter chat-message:
     FOR c IN ([1] if len([x for x in instances('Chat') if x.eid == 'membrane::Chat:main']) == 0 else []):
       membrane::Chat:main = Chat(name: 'main')
     membrane::ChatView:main = ChatView(n: 20)
+    -- a submit of the open form: its answer is the form's, and the slot is back to the text box
+    FOR fm IN ([${this.jbody}['form']] if (${this.jbody}['form'] != None and ${this.jbody}['form'] == ${'membrane::Chat:main'}['input']) else []):
+      (fm).answer = ${this.jbody}['answer'] or {}
+      membrane::Chat:main.input = None
     dup = this.cm_dup
     id = this.cm_last_voice_id if dup else words(replace(str(this.cm_at * 1000), '.', ' '))[0] + '-' + tail('00000000' + replace(this.eid, 'Request:', ''), 8)
     FOR x IN ([1] if not dup else []):
@@ -226,7 +235,7 @@ Request.hs_prefix getter: 'membrane::Chat:main:message:'
 Request.hs_since getter: ([b.started for b in instances('Boot') if b.started != None] or [0])[0]
 Request.hs_page getter: (${'membrane::ChatView:main'}['window'] or []) if this.hs_on else None
 Request.hs_msgs getter: fold([], [concat([${x}['page_view']], acc) for x in head(this.hs_page, this.hs_limit)]) if this.hs_page != None else None
-Request.hs_get getter: {'status': 200, 'body': {'messages': this.hs_msgs or [], 'more': False, 'next': None}} if this.hs_on else None
+Request.hs_get getter: {'status': 200, 'body': {'messages': this.hs_msgs or [], 'more': False, 'next': None, 'input': this.hs_input}} if this.hs_on else None
 
 Request.r_session getter:
   WHEN this.route == '/membrane/chat/message': this.cm_post

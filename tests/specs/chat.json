@@ -1113,5 +1113,399 @@
         "equals": null
       }
     ]
+  },
+  {
+    "name": "the history carries the open form as input",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "ui_dir": "/x",
+          "started": 50
+        }
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "class": "Chat",
+        "props": {
+          "name": "main",
+          "input": "membrane::Form:ask1"
+        }
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "class": "ChatView",
+        "props": {
+          "n": 20
+        }
+      },
+      {
+        "eid": "membrane::Form:ask1",
+        "class": "Form",
+        "props": {
+          "title": "Pick",
+          "fields": [
+            {
+              "name": "model",
+              "label": "Model",
+              "kind": "select",
+              "options": [
+                "a",
+                "b"
+              ]
+            }
+          ],
+          "submit": "Save"
+        }
+      },
+      {
+        "eid": "Request:1",
+        "class": "Request",
+        "props": {
+          "method": "GET",
+          "path": "/membrane/chat/messages",
+          "query": "",
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body": "",
+          "peer": "127.0.0.1:5",
+          "authed": true,
+          "sub": "owner",
+          "claims": {
+            "sub": "owner"
+          }
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "Request:1",
+        "prop": "body",
+        "value": ""
+      }
+    ],
+    "expect": [
+      {
+        "eid": "Request:1",
+        "prop": "reply.body.input.eid",
+        "equals": "membrane::Form:ask1"
+      },
+      {
+        "eid": "Request:1",
+        "prop": "reply.body.input.title",
+        "equals": "Pick"
+      },
+      {
+        "eid": "Request:1",
+        "prop": "reply.body.input.submit",
+        "equals": "Save"
+      },
+      {
+        "eid": "Request:1",
+        "prop": "reply.body.input.fields.0.name",
+        "equals": "model"
+      }
+    ]
+  },
+  {
+    "name": "an answered form is not shown in the history",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "ui_dir": "/x",
+          "started": 50
+        }
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "class": "Chat",
+        "props": {
+          "name": "main",
+          "input": "membrane::Form:ask1"
+        }
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "class": "ChatView",
+        "props": {
+          "n": 20
+        }
+      },
+      {
+        "eid": "membrane::Form:ask1",
+        "class": "Form",
+        "props": {
+          "title": "Pick",
+          "fields": [
+            {
+              "name": "model",
+              "label": "Model",
+              "kind": "select",
+              "options": [
+                "a",
+                "b"
+              ]
+            }
+          ],
+          "submit": "Save",
+          "answer": [
+            {
+              "name": "model",
+              "label": "Model",
+              "value": "a"
+            }
+          ]
+        }
+      },
+      {
+        "eid": "Request:1",
+        "class": "Request",
+        "props": {
+          "method": "GET",
+          "path": "/membrane/chat/messages",
+          "query": "",
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body": "",
+          "peer": "127.0.0.1:5",
+          "authed": true,
+          "sub": "owner",
+          "claims": {
+            "sub": "owner"
+          }
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "Request:1",
+        "prop": "body",
+        "value": ""
+      }
+    ],
+    "expect": [
+      {
+        "eid": "Request:1",
+        "prop": "reply.body.input",
+        "equals": null
+      }
+    ]
+  },
+  {
+    "name": "a submit posts the answer as a message, writes Form.answer and clears the slot",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "ui_dir": "/x",
+          "started": 50
+        }
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "class": "Chat",
+        "props": {
+          "name": "main",
+          "input": "membrane::Form:ask1"
+        }
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "class": "ChatView",
+        "props": {
+          "n": 20
+        }
+      },
+      {
+        "eid": "membrane::Form:ask1",
+        "class": "Form",
+        "props": {
+          "title": "Pick",
+          "fields": [
+            {
+              "name": "model",
+              "label": "Model",
+              "kind": "select",
+              "options": [
+                "a",
+                "b"
+              ]
+            }
+          ],
+          "submit": "Save"
+        }
+      },
+      {
+        "eid": "Request:1",
+        "class": "Request",
+        "props": {
+          "method": "POST",
+          "path": "/membrane/chat/message",
+          "query": "",
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body": "",
+          "peer": "127.0.0.1:5",
+          "authed": true,
+          "sub": "owner",
+          "claims": {
+            "sub": "owner"
+          }
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "Request:1",
+        "prop": "body",
+        "value": "{\"text\": \"Model: a\", \"form\": \"membrane::Form:ask1\", \"answer\": [{\"name\": \"model\", \"label\": \"Model\", \"value\": \"a\"}]}"
+      }
+    ],
+    "expect": [
+      {
+        "eid": "Request:1",
+        "prop": "reply.status",
+        "equals": 202
+      },
+      {
+        "eid": "membrane::Form:ask1",
+        "prop": "answer.0.value",
+        "equals": "a"
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "input",
+        "equals": null
+      },
+      {
+        "eid": "membrane::Chat:main:message:2000-00000001",
+        "prop": "text",
+        "equals": "Model: a"
+      }
+    ]
+  },
+  {
+    "name": "a message with no form key leaves the slot as it is",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "ui_dir": "/x",
+          "started": 50
+        }
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "class": "Chat",
+        "props": {
+          "name": "main",
+          "input": "membrane::Form:ask1"
+        }
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "class": "ChatView",
+        "props": {
+          "n": 20
+        }
+      },
+      {
+        "eid": "membrane::Form:ask1",
+        "class": "Form",
+        "props": {
+          "title": "Pick",
+          "fields": [
+            {
+              "name": "model",
+              "label": "Model",
+              "kind": "select",
+              "options": [
+                "a",
+                "b"
+              ]
+            }
+          ],
+          "submit": "Save"
+        }
+      },
+      {
+        "eid": "Request:1",
+        "class": "Request",
+        "props": {
+          "method": "POST",
+          "path": "/membrane/chat/message",
+          "query": "",
+          "headers": {
+            "content-type": "application/json"
+          },
+          "body": "",
+          "peer": "127.0.0.1:5",
+          "authed": true,
+          "sub": "owner",
+          "claims": {
+            "sub": "owner"
+          }
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "Request:1",
+        "prop": "body",
+        "value": "{\"text\": \"hello\"}"
+      }
+    ],
+    "expect": [
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "input",
+        "equals": "membrane::Form:ask1"
+      },
+      {
+        "eid": "membrane::Form:ask1",
+        "prop": "answer",
+        "equals": null
+      }
+    ]
   }
 ]

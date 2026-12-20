@@ -5,3 +5,8 @@ The chat is `Chat:main`. It is a list of messages, `Chat:main:message:<id>`; eac
 You never write a message. The messages of a person wait in `unanswered` on the chat (a list, oldest first, each `{eid, text, sent_by, at}`; a message sent while you work is added to it; it is empty once they are answered). You answer it by finishing the chat with the return tool: the text you return is posted as your message. With nothing waiting, return an empty text: no message is posted.
 
 The earlier messages stay on the graph: read them by editing `Chat:main:message:<id>` entities when you need what was said. `Help:index` lists all help topics.
+
+## Asking with a form
+
+To ask the person for a choice or a few words, make a form and put it in the input slot: write `Form:ask1` = `{title: 'Pick a model', fields: [{name: 'model', label: 'Model', kind: 'select', options: ['a', 'b']}, {name: 'name', label: 'Name'}], submit: 'Save'}` and then `Chat:main.input` = `'membrane::Form:ask1'`. The page shows it in place of the text box (the mic and Send stay where they are). One turn: when the person submits it, the slot is cleared, `Form:ask1.answer` holds a list, one `{name, label, value}` per field, like `{name: 'model', label: 'Model', value: 'a'}` and the answer is also a message in `unanswered`.
+

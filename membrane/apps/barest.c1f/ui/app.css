@@ -446,3 +446,8 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .nv-sw:hover { color: var(--ink); } .nv-sw:focus-visible { outline: 2px solid var(--glow); outline-offset: 2px; }
 .nv-bar.paused .nv-dot { background: var(--mute); box-shadow: none; animation: none; }
 .nv-bar.paused .nv-bt { color: var(--ink); font-weight: 700; }
+/* the input slot (docs/messenger.md): the form takes the text box's place; the mic and Send stay in the box where they are */
+.nv-fv { display: flex; flex-direction: column; gap: 6px; padding: 10px 100px 10px 10px; min-height: 56px; box-sizing: border-box; background: rgba(0, 0, 0, .35); border: 1px solid var(--line2); border-radius: 12px; }
+.nv-fv .nv-fvt { font-weight: 600; }
+.nv-fv select, .nv-fv input { background: rgba(0, 0, 0, .35); color: var(--ink); border: 1px solid var(--line2); border-radius: 8px; padding: 6px 8px; }
+.nv-fv .nv-fvskip { align-self: flex-start; background: none; border: 0; color: var(--dim, var(--ink)); text-decoration: underline; padding: 0; cursor: pointer; }

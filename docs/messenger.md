@@ -31,3 +31,12 @@ Anything of these that comes back is a graphlink module or a rewrite.
 ## The window
 
 The page and `GET /membrane/chat/messages` show the messages of the current run (`at >= Boot.started`), and of those the **last two runs**. A run is consecutive messages of one side: the person's (`sent_by` empty) or the reactor's. With `I` a person's message, `M` a message of the reactor and `?` the reactor working, the page shows, in time order: `()`, `(I ?)`, `(I M)`, then a new `I` gives `(M I ?)` (the earlier `I` is out: a message that comes after the other side's pushes out the earlier ones of its own side), the answer gives `(I M)`, a follow-up `(I M M)` (the reactor's follow-ups append, they never replace), then `(M M I ?)`, `(M M I I ?)`, `(I I M)`. The rule: the window starts after the newest message of the last run's side that is older than the previous run; with one run, or none, it holds everything. The older messages stay in the field.
+
+## The input slot
+
+The box where the person types can hold a form for one turn. A form is a `Form` entity (`title`, `fields`, `submit`, and `answer` once answered) and the slot is `Chat:main.input`, the eid of the form (None: the text box). A field is `{name, label, kind, options}`; `kind` is `text` (the default) or `select` (`options` is a list of words).
+
+The Now page draws the open form in the place of the text box. The mic and Send buttons do not move: they stay in the same row whatever is in the slot, and Send submits the form. A "type a message instead" link hides the form on that page.
+
+A submit is one `POST /membrane/chat/message` with `{text, form, answer}`: `text` is the answer as a message of the person (`Label: value, Label: value`), so the thread reads as a conversation and the reactor gets it in `unanswered`; `answer` (a list of `{name, label, value}`, one per field; a select not touched answers its first option) is written to `Form.answer`; and the slot is cleared, so the text box is back. `GET /membrane/chat/messages` carries the open form as `input` (`{eid, title, fields, submit}`, None when the slot holds none). A form already answered is not shown. Secret fields are not built.
+

@@ -274,6 +274,10 @@ Nav.active on-setter now-view-draw:
     ('DomNode:now:input').rows = 2
     ('DomNode:now:input').placeholder = 'Enter your message. Enter sends, Shift+Enter adds a line.'
     ('DomNode:now:input').aria-label = 'Message'
+    ('DomNode:now:fv').parent = 'DomNode:now:box'
+    ('DomNode:now:fv').tag = 'div'
+    ('DomNode:now:fv').class = 'nv-fv'
+    ('DomNode:now:fv').hidden = True
     ('DomNode:now:mic').parent = 'DomNode:now:box'
     ('DomNode:now:mic').tag = 'button'
     ('DomNode:now:mic').type = 'button'
@@ -368,6 +372,45 @@ DomNode.clicked on-setter now-go-click:
     ('Shell:main').view = replace(this.eid, 'DomNode:now:bar:go:', '')
 
 
+-- ---- THE INPUT SLOT (docs/messenger.md): an open form from the history read takes the place of the text box; the mic and Send stay in the box where they are, and Send submits the form ----
+NowView.form getter: this.input if (this.input != None and ${this.input}['eid'] != this.skipped) else None
+NowView.form on-setter now-form-slot:
+  ALWAYS:
+    ('DomNode:now:input').hidden = this.form != None
+    ('DomNode:now:fv').hidden = this.form == None
+NowView.form on-setter now-form-draw:
+  WHEN this.form != None:
+    fm = this.form
+    ('DomNode:now:fv:title').parent = 'DomNode:now:fv'
+    ('DomNode:now:fv:title').tag = 'div'
+    ('DomNode:now:fv:title').class = 'nv-fvt'
+    ('DomNode:now:fv:title').text = ${fm}['title']
+    FOR x IN ${fm}['fields']:
+      ('DomNode:now:fv:' + ${x}['name'] + ':l').parent = 'DomNode:now:fv'
+      ('DomNode:now:fv:' + ${x}['name'] + ':l').tag = 'label'
+      ('DomNode:now:fv:' + ${x}['name'] + ':l').text = ${x}['label'] or ${x}['name']
+      ('DomNode:now:fv:' + ${x}['name']).parent = 'DomNode:now:fv'
+      ('DomNode:now:fv:' + ${x}['name']).tag = 'select' if ${x}['kind'] == 'select' else 'input'
+      ('DomNode:now:fv:' + ${x}['name']).aria-label = ${x}['label'] or ${x}['name']
+      FOR o IN (${x}['options'] or []):
+        ('DomNode:now:fv:' + ${x}['name'] + ':o:' + o).parent = 'DomNode:now:fv:' + ${x}['name']
+        ('DomNode:now:fv:' + ${x}['name'] + ':o:' + o).tag = 'option'
+        ('DomNode:now:fv:' + ${x}['name'] + ':o:' + o).value = o
+        ('DomNode:now:fv:' + ${x}['name'] + ':o:' + o).text = o
+    ('DomNode:now:fv:skip').parent = 'DomNode:now:fv'
+    ('DomNode:now:fv:skip').tag = 'button'
+    ('DomNode:now:fv:skip').type = 'button'
+    ('DomNode:now:fv:skip').class = 'nv-fvskip'
+    ('DomNode:now:fv:skip').text = 'type a message instead'
+    keep = concat(['DomNode:now:fv:title', 'DomNode:now:fv:skip'], fold([], [concat(acc, ['DomNode:now:fv:' + ${x}['name'], 'DomNode:now:fv:' + ${x}['name'] + ':l'], ['DomNode:now:fv:' + ${x}['name'] + ':o:' + o for o in (${x}['options'] or [])]) for x in ${fm}['fields']]))
+    FOR j IN [j for j in instances('DomNode') if startswith(j.eid, 'DomNode:now:fv:') and not (j.eid in keep)]:
+      (j.eid).retire = True
+DomNode.clicked on-setter now-form-skip:
+  WHEN this.eid == 'DomNode:now:fv:skip': ('NowView:main').skipped = ${${'NowView:main'}['input']}['eid']
+-- the answer: one `{name, label, value}` per field; a select not touched answers its first option
+NowView.answer getter: [{'name': ${x}['name'], 'label': ${x}['label'] or ${x}['name'], 'value': str(${'DomNode:now:fv:' + ${x}['name']}['value'] or (${x}['options'][0] if (${x}['kind'] == 'select' and len(${x}['options'] or []) > 0) else ''))} for x in (${this.form}['fields'] or [])] if this.form != None else []
+NowView.answer_text getter: join([${a}['label'] + ': ' + ${a}['value'] for a in this.answer], ', ')
+
 -- ---- the composer: Enter (without Shift, and not the end of an IME composition) or the Send button sends; ONE POST at a time ----
 DomNode.value on-setter now-draft:
   WHEN this.eid == 'DomNode:now:input': ('NowComposer:main').draft = this.value
@@ -377,7 +420,12 @@ DomNode.key on-setter now-enter:
 DomNode.submitted on-setter now-submit:
   WHEN this.eid == 'DomNode:now:form': ('NowComposer:main').go = (${'NowComposer:main'}['go'] or 0) + 1
 NowComposer.go on-setter now-send:
-  WHEN not this.sending and strip(str(this.draft or '')) != '':
+  WHEN not this.sending and ${'NowView:main'}['form'] != None:
+    n = (${'NowView:main'}['seq_m'] or 0) + 1
+    ('NowView:main').seq_m = n
+    this.sending = True
+    ('Fetch:now:send').request = {'timeout_s': 10, 'id': 'now-m-' + str(n), 'url': '/membrane/chat/message', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': str({'text': ${'NowView:main'}['answer_text'], 'form': ${${'NowView:main'}['form']}['eid'], 'answer': ${'NowView:main'}['answer']})}
+  ELSE WHEN not this.sending and strip(str(this.draft or '')) != '':
     n = (${'NowView:main'}['seq_m'] or 0) + 1
     ('NowView:main').seq_m = n
     this.sending = True
@@ -397,7 +445,7 @@ Fetch.nowq getter:
   hs = ${rq}['http_status']
   cs = ${${jd}['result']}['content'] or []
   er = ${jd}['error']
-  {'rid': ${rq}['id'], 'id': str(${jd}['id'] or ''), 'ok': ${rq}['status'] == 'ok' and hs != None and hs >= 200 and hs < 300 and not er and not ${${jd}['result']}['isError'], 'text': ${cs[0]}['text'] if len(cs) > 0 else None, 'msgs': ${jd}['messages'], 'more': ${jd}['more'] == True, 'why': (str(${rq}['head'] or 'the request failed') if ${rq}['status'] != 'ok' else ((str(${er}['message']) if er is Dict else str(er)) if er else 'the seat answered ' + str(hs)))} if rq != None else None
+  {'rid': ${rq}['id'], 'id': str(${jd}['id'] or ''), 'ok': ${rq}['status'] == 'ok' and hs != None and hs >= 200 and hs < 300 and not er and not ${${jd}['result']}['isError'], 'text': ${cs[0]}['text'] if len(cs) > 0 else None, 'msgs': ${jd}['messages'], 'input': ${jd}['input'], 'more': ${jd}['more'] == True, 'why': (str(${rq}['head'] or 'the request failed') if ${rq}['status'] != 'ok' else ((str(${er}['message']) if er is Dict else str(er)) if er else 'the seat answered ' + str(hs)))} if rq != None else None
 
 -- a read starts on the shell's tick, while the tab is in front and that read is not out
 Shell.tick on-setter now-view-ask-chat:
@@ -476,6 +524,7 @@ Fetch.nowq on-setter now-view-got:
     ms = ${this.nowq}['msgs']
     ('NowView:main').chat = ms if ms is List else (${'NowView:main'}['chat'] or [])
     ('NowView:main').more = ${this.nowq}['more']
+    ('NowView:main').input = ${this.nowq}['input']
     ('NowView:main').note = '' if ms is List else 'the seat answered the Now tab with something that is not a list of messages'
     ('NowView:main').wait_c = False
   ELSE WHEN this.eid == 'Fetch:now:state' and this.nowq != None and not ${this.nowq}['ok']:
@@ -488,7 +537,8 @@ Fetch.nowq on-setter now-view-got:
   ELSE WHEN this.eid == 'Fetch:now:act' and this.nowq != None:
     ('NowView:main').act_note = ('Done: ' + str(${${'NowView:main'}['act_pick']}['l']) + '.') if ${this.nowq}['ok'] else ('That did not work: ' + str(${this.nowq}['why']) + '.')
   ELSE WHEN this.eid == 'Fetch:now:send' and this.nowq != None and ${this.nowq}['ok'] and ${this.nowq}['id'] != '':
-    ('NowView:main').chat = concat(${'NowView:main'}['chat'] or [], [{'id': ${this.nowq}['id'], 'text': strip(str(${'NowComposer:main'}['draft'] or '')), 'state': 'queued', 'response': None, 'sent_by': None}])
+    ('NowView:main').chat = concat(${'NowView:main'}['chat'] or [], [{'id': ${this.nowq}['id'], 'text': strip(str(${'NowComposer:main'}['draft'] or '')) or str(${'NowView:main'}['answer_text'] or ''), 'state': 'queued', 'response': None, 'sent_by': None}])
+    ('NowView:main').input = None
     ('NowView:main').last_c = 0
     ('NowComposer:main').sending = False
     ('NowComposer:main').draft = ''
