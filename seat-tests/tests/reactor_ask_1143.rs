@@ -236,7 +236,7 @@ fn several_calls_in_one_answer_run_at_the_same_time_and_the_caller_gets_one_resu
     assert_eq!(roles, vec!["assistant", "tool", "tool"], "{m}");
     assert_eq!(results(&h), vec!["found a", "found b"], "in the order of the calls, not of the returns");
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "asked once, with both");
-    assert!(!h.exists("Reactor:job-Reactor-1-1-0") && !h.exists("Report:Reactor-1-1-0"), "the jobs and their reports are gone");
+    assert!(!h.exists("Reactor:job-Reactor-1-1-0") && !h.exists("ForkReport:Reactor-1-1-0"), "the jobs and their reports are gone");
 }
 
 #[test]
@@ -1279,9 +1279,9 @@ const FORK: &str = "Reactor:fork-Reactor-1-1";
 fn a_fork_starts_a_reactor_on_the_job_and_the_caller_holds_its_report_and_may_answer() {
     let h = host();
     forked(&h);
-    assert_eq!(h.get("Reactor:1", "held"), json!([{"t": "Report:Reactor-1-1", "c": "count the boats"}]));
+    assert_eq!(h.get("Reactor:1", "held"), json!([{"t": "ForkReport:Reactor-1-1", "c": "count the boats"}]));
     assert_eq!(tops(&h), Vec::<String>::new().into_iter().chain(["Reactor:1".to_string()]).collect::<Vec<_>>(), "the caller stays where it was");
-    assert!(h.get("Reactor:1", "prompt").as_str().unwrap().contains("Report:Reactor-1-1  # count the boats"));
+    assert!(h.get("Reactor:1", "prompt").as_str().unwrap().contains("ForkReport:Reactor-1-1  # count the boats"));
     assert_eq!(h.get(FORK, "server"), json!("claude"));
     let p = h.get(FORK, "prompt");
     let p = p.as_str().unwrap();
@@ -1290,7 +1290,7 @@ fn a_fork_starts_a_reactor_on_the_job_and_the_caller_holds_its_report_and_may_an
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"));
     ret_text(&h, "Reactor-1-2", "running it");
     assert_eq!(h.get("Reactor:1", "report")["text"], json!("running it"));
-    assert_eq!(h.get("Reactor:1", "held"), json!([{"t": "Report:Reactor-1-1", "c": "count the boats"}]), "what is not there yet stays held");
+    assert_eq!(h.get("Reactor:1", "held"), json!([{"t": "ForkReport:Reactor-1-1", "c": "count the boats"}]), "what is not there yet stays held");
 }
 
 #[test]
@@ -1304,10 +1304,10 @@ fn what_a_fork_returns_is_the_report_the_caller_is_asked_about_and_the_fork_is_g
     let open = h.get(FORK, "open");
     ret_text(&h, open.as_str().unwrap_or(fork_ask), "two boats");
     h.pump();
-    assert_eq!(h.get("Report:Reactor-1-1", "text"), json!("two boats"));
+    assert_eq!(h.get("ForkReport:Reactor-1-1", "text"), json!("two boats"));
     assert!(!h.exists(FORK), "a fork is asked once for its job and is gone");
     let p = h.get("Reactor:1", "prompt");
-    assert!(p.as_str().unwrap().contains("Report:Reactor-1-1.text = 'two boats'"), "{p}");
+    assert!(p.as_str().unwrap().contains("ForkReport:Reactor-1-1.text = 'two boats'"), "{p}");
     assert_ne!(h.get("Reactor:1", "open"), J::Null, "the report asks the caller again");
 }
 
@@ -1317,5 +1317,40 @@ fn a_fork_may_give_up_and_its_report_says_why() {
     forked(&h);
     call(&h, "Reactor-fork-Reactor-1-1-1", "return", json!({"failed": "no boats", "why": "t"}));
     h.pump();
-    assert_eq!(h.get("Report:Reactor-1-1", "text"), json!("failed: no boats"));
+    assert_eq!(h.get("ForkReport:Reactor-1-1", "text"), json!("failed: no boats"));
+}
+
+#[test]
+fn a_held_entity_that_was_there_and_is_gone_is_shown_once_and_dropped() {
+    let h = host();
+    reactor_at_bottom(&h);
+    call(&h, "Reactor-1-1", "hold", json!({"targets": ["Thing:p"], "why": "a program"}));
+    h.born("Thing:p", "Thing", props(json!({"rc": 0})), "person");
+    h.pump();
+    let stale = h.get("Reactor:1", "open").as_str().unwrap().to_string();
+    call(&h, &stale, "think", json!({"notes": "waiting", "why": "t"}));
+    let shown = h.get("Reactor:1", "open").as_str().unwrap().to_string();
+    again(&h, &shown, "examine", json!({"targets": ["Thing:p"], "why": "look"}));
+    h.write("Thing:p", "retire", json!(true), "person");
+    h.pump();
+    let inner = h.get("Reactor:1", "open").as_str().unwrap().to_string();
+    assert!(h.get("Reactor:1", "prompt").as_str().unwrap().contains("Thing:p  # a program  [absent"), "shown gone");
+    ret_text(&h, &inner, "it is gone");
+    h.pump();
+    let after = h.get("Reactor:1", "open").as_str().unwrap().to_string();
+    ret_text(&h, &after, "noted");
+    assert_eq!(h.get("Reactor:1", "held"), json!([]), "and dropped once an ask has shown it gone");
+}
+
+#[test]
+fn a_name_is_put_into_the_why_too_and_a_call_waits_for_it() {
+    let h = fan_host();
+    calls(&h, "Reactor-1-1", json!([{"name": "examine", "arguments": {"targets": ["Thing:a"], "why": "a", "ref": "n"}}, {"name": "examine", "arguments": {"targets": ["Thing:b"], "why": "count is $n"}}]));
+    h.pump();
+    assert!(!h.exists("Reactor:job-Reactor-1-1-1"), "the second waits");
+    let a = job(&h, "Reactor-1-1", 0);
+    ret_text(&h, &a, "twelve");
+    h.pump();
+    let p = h.get("Reactor:job-Reactor-1-1-1", "prompt");
+    assert!(p.as_str().unwrap().contains("WHY count is twelve"), "{p}");
 }
