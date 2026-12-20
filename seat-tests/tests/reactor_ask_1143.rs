@@ -11,7 +11,8 @@ fn host() -> Host {
     o.effects = true;
     let h = Host::open(o).unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    for n in ["boot", "cron", "fs", "llm_peer", "semtext", "fetch", "mentions", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
+    h.load_app(&root.join("membrane/packs/boot.c1f"), true).unwrap();   // the first pack is the trusted one, as on the seat
+    for n in ["cron", "fs", "llm_peer", "semtext", "fetch", "mentions", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
     h.rebuild();
     h
 }
@@ -607,6 +608,17 @@ fn a_slot_of_a_declared_type_takes_that_type_only_and_the_error_names_the_slot_t
     let open = h.get("Reactor:1", "open");
     ret_slots(&h, open.as_str().unwrap(), json!({"n": 5}));
     assert_eq!(h.get("Thing:a", "n"), json!(5), "the open ask was {open}");
+}
+
+#[test]
+fn a_create_of_an_entity_of_a_class_another_pack_owns_is_made_once_the_seat_has_started() {
+    let h = host();
+    cliffvm::host::boot_started(&h, &serde_json::Map::new(), true);   // the start grants the reactor its reach (boot.c1f)
+    h.pump();
+    reactor_at_bottom(&h);
+    call(&h, "Reactor-1-1", "create", json!({"target": "Cron:test-typed", "why": "x"}));
+    assert!(h.exists("Cron:test-typed"), "made: {}", h.get("Reactor:1", "refused"));
+    assert_ne!(h.get("Reactor:1", "open"), json!("Reactor-1-1"), "asked again, in the new frame");
 }
 
 #[test]
