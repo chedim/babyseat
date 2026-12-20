@@ -364,7 +364,8 @@ SemText.recall lazy cached getter:
 --   * `SemText.assoc_source` is the ONE place the associations come from: the shared recall (`recall`, above). A source row has `semtext` and `text`.
 --   * HOW MANY and HOW LONG: the dials `assoc_n` and `assoc_clip` of `recall:dials` (one set of dials for the banner and Memory).
 --   * A line: `- "<the sentence, clipped>" (<the text's id: where it came from> - <when it last changed> - shares: <the entities both texts mention>)`.
-SemText.assoc_source getter: this.recall
+-- a recall's query note (`Memory:rq-<id>`, packs/reactor.c1f) is a question, not a memory, and a dropped one leaves a row with no text: neither is something a text reminds of
+SemText.assoc_source getter: [r for r in (this.recall or []) if not startswith(r['semtext'], 'Memory:rq-') and strip(str(r['text'] or '')) != '']
 Memory.text on-setter remember:
   WHEN this.text != None:
     this.parents = ['cls:memory', 'cls:semtext']

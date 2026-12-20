@@ -349,3 +349,23 @@ fn a_context_a_model_defines_follows_only_the_texts_under_its_prefix() {
     assert_eq!(h.get("membrane::Context:two", "n"), json!(1));
 }
 
+
+fn note(h: &Host, eid: &str, text: &str) {
+    h.born(eid, "Memory", Map::new(), "person"); h.pump();
+    h.write(eid, "text", json!(text), "person"); h.pump();
+}
+
+#[test]
+fn a_recall_query_note_is_never_what_something_reminds_of_alive_or_dropped() {
+    let h = seat();
+    said(&h, "m1", "Quokkas eat grass.", 1_700_000_000.0);
+    note(&h, "Memory:rq-old", "quokka food");
+    note(&h, "Memory:q", "What do quokkas eat?");
+    let a = || h.get("Memory:q", "associations").as_str().unwrap_or("").to_string();
+    assert!(a().contains("Quokkas eat grass."), "{}", a());
+    assert!(!a().contains("Memory:rq-"), "a query is not a memory: {}", a());
+    h.write("Memory:rq-old", "retire", json!(true), "person"); h.pump();
+    note(&h, "Memory:q2", "Do quokkas like grass?");
+    let b = h.get("Memory:q2", "associations").as_str().unwrap_or("").to_string();
+    assert!(!b.contains("Memory:rq-") && !b.contains("- \"\""), "no blank row of a dropped query: {b}");
+}
