@@ -137,13 +137,25 @@ fn the_model_is_not_asked_about_an_entity_whose_ask_is_not_ready_until_it_is() {
 #[test]
 fn only_the_uncovered_getters_of_an_entity_are_shown_not_the_rows_another_getter_builds_on() {
     let h = host();
-    h.load_pack("note2", "PACK note2 1\nIMPORT reactor 1\nIMPORT semtext 1\nSemText.rows getter: 'x' * 50\nSemText.answer getter: this.rows + '!'\n").unwrap();
+    h.load_pack("note2", "PACK note2 1\nIMPORT reactor 1\nBox.rows getter: 'x' * 50\nBox.answer getter: this.rows + '!'\n").unwrap();
+    h.rebuild();
+    h.born("Box:n", "Box", props(json!({"parents": ["cls:box"]})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"parents": ["cls:reactor"], "server": "claude", "returns": "text", "stack": [{"t": "Reactor:1", "c": "", "k": "edit"}, {"t": "Box:n", "c": "a box", "k": "examine"}]})), "person");
+    h.pump();
+    let said = h.get("Reactor:1", "prompt").to_string();
+    assert!(said.contains("Box:n.answer") && !said.contains("Box:n.rows"), "the getter at the end of the chain is shown, the row it builds on is not: {said}");
+}
+
+#[test]
+fn a_text_is_shown_with_its_text_and_what_it_reminds_of_and_no_other_getter_even_an_uncovered_one() {
+    let h = host();
+    h.load_pack("note3", "PACK note3 1\nIMPORT reactor 1\nIMPORT semtext 1\nSemText.lone getter: 'x' * 50\n").unwrap();
     h.rebuild();
     h.born("SemText:n", "SemText", props(json!({"parents": ["cls:semtext"], "text": "Quokkas eat grass."})), "person");
     h.born("Reactor:1", "Reactor", props(json!({"parents": ["cls:reactor"], "server": "claude", "returns": "text", "stack": [{"t": "Reactor:1", "c": "", "k": "edit"}, {"t": "SemText:n", "c": "a note", "k": "examine"}]})), "person");
     h.pump();
     let said = h.get("Reactor:1", "prompt").to_string();
-    assert!(said.contains("SemText:n.answer") && !said.contains("SemText:n.rows"), "the getter at the end of the chain is shown, the row it builds on is not: {said}");
+    assert!(said.contains("SemText:n.text") && !said.contains("SemText:n.lone"), "{said}");
 }
 
 #[test]
