@@ -1334,7 +1334,7 @@ fn a_held_entity_that_was_there_and_is_gone_is_shown_once_and_dropped() {
     h.write("Thing:p", "retire", json!(true), "person");
     h.pump();
     let inner = h.get("Reactor:1", "open").as_str().unwrap().to_string();
-    assert!(h.get("Reactor:1", "prompt").as_str().unwrap().contains("Thing:p  # a program  [absent"), "shown gone");
+    assert!(h.get("Reactor:1", "prompt").as_str().unwrap().contains("Thing:p  # a program  [error: gone"), "shown gone, and that it leaves");
     ret_text(&h, &inner, "it is gone");
     h.pump();
     let after = h.get("Reactor:1", "open").as_str().unwrap().to_string();
