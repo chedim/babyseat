@@ -107,7 +107,7 @@ fn the_system_prompt_carries_the_text_of_the_mode_the_model_is_in_and_not_the_ot
     for (frames, mine) in [(bottom, 0), (edit, 1), (exam, 2), (rec, 3)] {
         let sys = sys_of(frames);
         for (i, m) in modes.iter().enumerate() { assert_eq!(sys.contains(m), i == mine, "mode {mine}, text {m}: {sys}"); }
-        assert!(sys.contains("Help:index, the main index") && sys.contains("To finish a frame, call the return tool") && sys.contains("edit `Memory:<short-name>` and return its `text` slot"), "the general text is in every mode");
+        assert!(sys.contains("Help:index, the main index") && sys.contains("To finish a frame, call the return tool") && sys.contains("edit `Memory:<short-name>` and return its `text` slot") && sys.contains("There is no shell") && sys.contains("`Dir:<path>`") && sys.contains("`os::Process:<key>`"), "the general text is in every mode");
         assert!(sys.contains("HelpBody:<topic> is the page Help:<topic>"), "a recall hit from a help page says which page it is");
         assert!(!sys.contains("To run a program"), "the recipe for a program is in Help:os, not in every message: {sys}");
     }
