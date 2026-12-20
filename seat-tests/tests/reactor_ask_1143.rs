@@ -66,7 +66,9 @@ fn a_change_of_what_the_model_is_shown_writes_a_request_with_the_prompt_the_five
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"));
     assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "server"), json!("claude"));
     assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "settings"), json!({"max_new": 7}), "the owner's settings go on the request");
-    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "tools"), json!(["membrane::LlmTool:Reactor-1-1:0", "membrane::LlmTool:Reactor-1-1:1", "membrane::LlmTool:Reactor-1-1:2", "membrane::LlmTool:Reactor-1-1:3", "membrane::LlmTool:Reactor-1-1:4", "membrane::LlmTool:Reactor-1-1:5"]));
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-1", "tools"), json!(["membrane::LlmTool:Reactor-1-1:0", "membrane::LlmTool:Reactor-1-1:1", "membrane::LlmTool:Reactor-1-1:2", "membrane::LlmTool:Reactor-1-1:3", "membrane::LlmTool:Reactor-1-1:4", "membrane::LlmTool:Reactor-1-1:5", "membrane::LlmTool:Reactor-1-1:6"]));
+    assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:6", "spec")["function"]["name"], json!("fork"));
+    assert!(h.get("membrane::LlmTool:Reactor-1-1:6", "spec")["function"]["parameters"]["required"].as_array().unwrap().contains(&json!("gate")));
     assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:0", "spec")["function"]["name"], json!("edit"));
     assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:1", "spec")["function"]["name"], json!("return"));
     assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:2", "spec")["function"]["name"], json!("hold"));
@@ -469,7 +471,7 @@ fn every_frame_offers_the_five_tools_only() {
     for name in ["edit", "examine"] {
         let h = host();
         file_frame(&h, name);
-        assert_eq!(tool_names(&h, "Reactor-1-1"), vec!["edit", "return", "hold", "examine", "recall", "think"], "{name}");
+        assert_eq!(tool_names(&h, "Reactor-1-1"), vec!["edit", "return", "hold", "examine", "recall", "think", "fork"], "{name}");
     }
 }
 
@@ -1216,4 +1218,58 @@ fn a_gate_is_judged_after_the_slots_are_written() {
     ret_slots(&h, "Reactor-1-3", json!({"n": 9}));
     assert_eq!(tops(&h), vec!["Reactor:1"], "{}", flaw(&h));
     assert_eq!(h.get("Thing:b", "n"), json!(9));
+}
+
+/// the chat forks a job: a new reactor works on it, the chat holds its report
+fn forked(h: &Host) {
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    reactor_at_bottom(h);
+    call(h, "Reactor-1-1", "fork", json!({"targets": ["Thing:a"], "why": "count the boats", "context": "ctx-9", "gate": "this.n == 2"}));
+    h.pump();
+}
+const FORK: &str = "Reactor:fork-Reactor-1-1";
+
+#[test]
+fn a_fork_starts_a_reactor_on_the_job_and_the_caller_holds_its_report_and_may_answer() {
+    let h = host();
+    forked(&h);
+    assert_eq!(h.get("Reactor:1", "held"), json!([{"t": "Report:Reactor-1-1", "c": "count the boats"}]));
+    assert_eq!(tops(&h), Vec::<String>::new().into_iter().chain(["Reactor:1".to_string()]).collect::<Vec<_>>(), "the caller stays where it was");
+    assert!(h.get("Reactor:1", "prompt").as_str().unwrap().contains("Report:Reactor-1-1  # count the boats"));
+    assert_eq!(h.get(FORK, "server"), json!("claude"));
+    let p = h.get(FORK, "prompt");
+    let p = p.as_str().unwrap();
+    assert!(p.starts_with("Working on Thing:a\n") && p.contains("WHY count the boats") && p.contains("CONTEXT ctx-9") && p.contains("GATE this.n == 2") && p.contains("RETURN text"), "{p}");
+    assert_eq!(h.get(FORK, "open"), json!("Reactor-fork-Reactor-1-1-1"), "the fork is asked while the caller is");
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"));
+    ret_text(&h, "Reactor-1-2", "running it");
+    assert_eq!(h.get("Reactor:1", "report")["text"], json!("running it"));
+    assert_eq!(h.get("Reactor:1", "held"), json!([{"t": "Report:Reactor-1-1", "c": "count the boats"}]), "what is not there yet stays held");
+}
+
+#[test]
+fn what_a_fork_returns_is_the_report_the_caller_is_asked_about_and_the_fork_is_gone() {
+    let h = host();
+    forked(&h);
+    ret_text(&h, "Reactor-1-2", "running it");
+    let fork_ask = "Reactor-fork-Reactor-1-1-1";
+    h.write("Thing:a", "n", json!(2), "person");
+    h.pump();
+    let open = h.get(FORK, "open");
+    ret_text(&h, open.as_str().unwrap_or(fork_ask), "two boats");
+    h.pump();
+    assert_eq!(h.get("Report:Reactor-1-1", "text"), json!("two boats"));
+    assert!(!h.exists(FORK), "a fork is asked once for its job and is gone");
+    let p = h.get("Reactor:1", "prompt");
+    assert!(p.as_str().unwrap().contains("Report:Reactor-1-1.text = 'two boats'"), "{p}");
+    assert_ne!(h.get("Reactor:1", "open"), J::Null, "the report asks the caller again");
+}
+
+#[test]
+fn a_fork_may_give_up_and_its_report_says_why() {
+    let h = host();
+    forked(&h);
+    call(&h, "Reactor-fork-Reactor-1-1-1", "return", json!({"failed": "no boats", "why": "t"}));
+    h.pump();
+    assert_eq!(h.get("Report:Reactor-1-1", "text"), json!("failed: no boats"));
 }
