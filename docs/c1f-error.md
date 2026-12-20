@@ -1,6 +1,6 @@
 # c1f `Error`: a value kind for failure, distinct from null
 
-Built (#1143). Tests: `cliffvm:tests/error_1143.rs`, `error_ops_1143.rs`, `error_producers_1143.rs`, `error_store_1143.rs`, `error_infer_1143.rs`, `error_class_1143.rs`. The model-facing page is `Help:c1f` (and "Errors" in `Help:upgrade`).
+Built (#1143). Tests: `cliffvm:tests/error_1143.rs`, `error_ops_1143.rs`, `error_producers_1143.rs`, `error_store_1143.rs`, `error_infer_1143.rs`, `error_class_1143.rs`. The model-facing page is `Help:c1f` (its "Errors" section).
 
 `null` means not initialised, absent or not applicable; it may carry a reason (`why(x)`). `Error` means something FAILED; it is a value kind that carries its reason (the remedy is part of the text).
 `x == None` is False for an Error. `or` stays the default operator and never hides an Error (there is no `??`). `x is Error` tests it, `x is not Error` is accepted, `why(x)` reads its text.

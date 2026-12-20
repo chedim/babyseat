@@ -1,9 +1,11 @@
 # Help:edit - change a file by a hunk, and take it back
 
-An `Edit:<name>` is one change to one file: the text to replace (`old`), the text that replaces it (`new`), and the file (`path`). You send only the hunk and read back only the
-diff, never the whole file. Nothing touches the disk until you write `apply`, so a draft is also the dry run.
+An `Edit:<name>` is one change to one file (it is the entity class `Edit`, not the `edit` tool that goes to an entity; to write a whole file use `File:<path>.write`, `Help:files`): the text to replace (`old`), the text that replaces it (`new`), and the file (`path`). You send only the hunk and read back only the
+diff, never the whole file. Nothing touches the disk until you return `apply`, so a draft is also the dry run.
 
-## The properties you write
+## The slots you return
+
+You set them with `edit Edit:<name>` and `return {path: ..., old: ..., new: ...}`.
 
 - `path`: the file (absolute, `~/...`, or relative to the seat's folder).
 - `old`: the text to replace. It has to occur in the file exactly once; add a line or two of context until it does.
@@ -22,16 +24,11 @@ diff, never the whole file. Nothing touches the disk until you write `apply`, so
 
 ## A change, start to finish
 
-```
-Edit:greeting.path = "notes/hello.txt"
-Edit:greeting.old = "hello world"
-Edit:greeting.new = "hello there"
-read Edit:greeting.diff, Edit:greeting.problem    -- a problem of nothing means the hunk is ready
-Edit:greeting.apply = {"id": "a1"}
-read Edit:greeting.status                         -- applied
-Edit:greeting.revert = {"id": "r1"}               -- the file is as it was
-```
+1. `edit Edit:greeting`, then `return {path: "notes/hello.txt", old: "hello world", new: "hello there"}`.
+2. `examine Edit:greeting`: read `diff` and `problem`. A `problem` of nothing means the hunk is ready.
+3. `edit Edit:greeting`, then `return {apply: {id: "a1"}}`. Examine it again: `status` is `applied`.
+4. To take it back: `edit Edit:greeting`, then `return {revert: {id: "r1"}}`; the file is as it was.
 
-A refused `apply` leaves the file as it is and names the reason in `refused`; fix the hunk (more context in `old`, a fresh `base_mtime`) and write `apply` again with a new id (an `apply` reads the file again first, so it is checked against the file as it is now).
+A refused `apply` leaves the file as it is and names the reason in `refused`; fix the hunk (more context in `old`, a fresh `base_mtime`) and return `apply` again with a new id (an `apply` reads the file again first, so it is checked against the file as it is now).
 A `revert` is refused when the file is no longer as the edit left it, so it never undoes somebody else's change.
-To change the same file again, write a new `Edit:<name>`; each edit keeps its own pre-image.
+To change the same file again, use a new `Edit:<name>`; each edit keeps its own pre-image.

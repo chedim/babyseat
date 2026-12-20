@@ -1,18 +1,17 @@
 # Help:settings - the settings of the seat
 
-Every setting a person may look at or change is an entity, `Setting:<group>.<key>`. `entity_query` `kind:Setting` lists them all. The groups, in the order a window shows them: `model`, `chat`, `map`, `home`, `import`, `access`, `limits`.
+Every setting a person may look at or change is an entity, `Setting:<group>.<key>`: `examine Setting:chat.name` shows its row. The groups are `model`, `chat`, `map`, `import`, `access` and `limits`; recall by meaning (`recall`) finds a setting you do not know the name of.
 A row is data you read: `label`, `help` (one sentence), `kind`, `live`, `order`, and for a number `min`, `max`, `whole` and `unit`; `default`; `how` (what a row that is only shown says about changing it).
 `current` is the value in force right now. It reads the one source of the value, so it never drifts: the value written to the row, else the launch fact the row names (`fact`), else `default`.
 
 ## kind and live
 
-- `text`, `number` and `list` rows are changed by writing. `readonly` rows are shown, and say in `how` what changes them.
+- `text`, `number` and `list` rows are changed by an edit (below). `readonly` rows are shown, and say in `how` what changes them.
 - `live` is `live` when a write is in force at once (the next message, the next read of the map) and `restart` when the value is fixed when the seat starts. A `restart` row is always `readonly`.
 
-## Change a setting: write `set`
+## Change a setting: edit it, return `set`
 
-`Setting:<group>.<key>.set = <value>` is the one door. A good value is written to its source, `applied` says when, and `refused` is empty. A value that does not fit is refused with the reason, in `refused`, and nothing else is written: a number outside its range is never rounded into it.
-Everyone with access is the admin, so the write is the same for everyone; when the seat itself turns a write down, the reply holds the reason as text.
+`edit Setting:<group>.<key>`, then `return {set: <value>}` (the slot `set`; the examples below write it directly). A good value is written to its source, `applied` says when, and `refused` is empty. A value that does not fit is refused with the reason, in `refused`, and nothing else is written: a number outside its range is never rounded into it.
 
 ```c1f
 -- given Setting:chat.timeout {"label": "Answer time limit", "kind": "number", "live": "live", "default": 21600, "min": 1, "max": 604800}
@@ -41,11 +40,9 @@ A whole number is asked for where it says `whole`, and a list holds names that a
 
 ## What is live
 
-- `chat.max_steps`, `chat.timeout`: the next message runs with them; a message that is running keeps what it started with.
-- `map.hidden`, `map.hidden_prefix`: the next read of the map. `map.window` (how many of the most recently active things it shows) and `map.poll_ms`: the next time the page asks for its settings; a read of the map that names no size uses `map.window`.
-- `model.chat`: the model that answers a message with no pick of its own, the next message. An empty name leaves the pick to the seat's fallback.
+- `model.chat`: the model that answers a message with no pick of its own. An empty name leaves the pick to the seat's fallback (`model.default`).
 
 ## What is shown only
 
-`model.cloud`, `model.signin`, `model.cli`, the `import.*` rows (the other databases show their mode: `ro` reads only, `rw` lets the model change the file, so a person sets it by writing that source's own entity), and the `access.*` and `limits.*` rows are `readonly`.
+`model.cloud`, `model.signin`, `model.cli`, the `import.*` rows (the other databases show their mode: `ro` reads only, `rw` lets the model change the file, so a person sets it on that source's own entity), and the `access.*` and `limits.*` rows are `readonly`.
 No setting holds or shows a secret. A key or a token appears only as the NAME of its environment variable, or as the path of a file; `model.signin` says `api_key` or `login`.

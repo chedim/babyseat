@@ -78,7 +78,7 @@ owner of a class declares its storage mode"). One class per line; a class that i
 
 ## A runtime pack's place
 
-A model-loaded `Pack:<name>` entity (docs/cliffvm.md, "Pack entities") is loaded last and is therefore on top: its arms win over the packs below it (the model replaces the banner this way: `Help:banner`).
+A model-loaded `Pack:<name>` entity (docs/cliffvm.md, "Pack entities") is loaded last and is therefore on top: its arms win over the packs below it (a door agent replaces the banner this way: `default_banner.c1f`).
 
 ## Privilege (built 2026-11-13, #1143)
 

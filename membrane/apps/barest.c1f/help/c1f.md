@@ -1,11 +1,11 @@
 # Help:c1f - the language of the field (cliffhanger, c1f)
 
-> You work through five tools, `edit`, `examine`, `recall`, `return` and `hold` (the doctrine in your first message). `examine` takes you to an entity to learn something: you are shown it, and a `Help:<topic>` entity shows you its page as `text`; you return what you found. `edit` takes you there to change it. `recall` asks the graph what it remembers (what the person told you before, your own notes): the answer is shown to you as `RECALL`. `return` finishes the entity you are on with the value its RETURN line asks for: slots to set on it, or a text. The blocks below that call `entity_query`, `entity_read`, `entity_write` or `run_cliff` come from a seat that has those tools: for you a write of a property is a slot of your `return`, and a pack of the language is the `text` slot of a `Pack:<name>` entity.
+> You work through five tools: `edit`, `examine`, `recall`, `return` and `hold` (the doctrine in your first message), and, inside an `edit` frame, one tool for each verb the entity's class declares. `examine <id>` shows you an entity: its text, its getters and its stored values (for a `Help:<topic>` its page is the `text`); you return what you found. `edit <id>` opens a frame on it to change it, and the frame ends with `return {slot: value, ...}`: each slot is a property written on that entity. `recall(query)` asks the graph what it remembers (what the person told you before, your own notes); the answer is shown to you as `RECALL`. `hold` keeps an entity in front of you while a value of it is still pending. Nothing else is a tool: the rest of this page is the language the packs are written in.
 
 A pack is a text of getters and setters over entities. A getter is a cached value that recomputes when what it read changes. A
 setter runs when its property is written. Acting is writing. Every code block below is loaded and run by a test, so it is real.
 
-The help is a set of entities, one per topic: examine `Help:<topic>` to read its `text`. `Help:start` is the first minutes (what to read on arrival, when to act and when to ask), `Help:c1f` (this page) is the language, `Help:packs` writing and loading a pack, `Help:banner` your banner, `Help:cliff` a block of the language run in one call (the `run_cliff` tool), `Help:semtext` a text read by its sentences, words and the things it mentions, `Help:sql` a second SQLite file read and written as entities, `Help:legacy` the previous store as a read-only SQL source, `Help:settings` the settings of the seat (what is shown, what is changed by one write), `Help:environment` the environment variables of the seat, `Help:page` the page the person talks through, `Help:edit` a change to a file by a hunk (apply, revert), `Help:peers` the programs and seats linked to this one (how they show up, how to read their nodes), `Help:script` worked examples of an answer written as a script (a `run` block and a `read` block), `Help:files` files and folders as entities (read a file, list a folder), `Help:os` the os peer and its `Process` entities (programs started by argv), `Help:chat` the chat and how it is answered, `Help:index` the short list of all topics, `Help:upgrade` what is new. The tools you hold are `edit` (go to an entity: you are shown it) and `return` (finish it: set slots, report); everything else is an entity you make and write to.
+The help is a set of entities, one per topic: examine `Help:<topic>` to read its `text`. `Help:index` is the short list of the topics and the table of which entity each thing on the machine is done through. `Help:start` is the first minutes (what to read on arrival, when to act and when to ask), `Help:c1f` (this page) is the language, `Help:packs` writing and loading a pack, `Help:semtext` a text read by its sentences, words and the things it mentions, `Help:sql` a second SQLite file read and written as entities, `Help:settings` the settings of the seat (what is shown, what is changed by one write), `Help:environment` the environment variables of the seat, `Help:page` the page the person talks through, `Help:edit` a change to a file by a hunk (apply, revert), `Help:peers` the programs and seats linked to this one (how they show up, how to read their nodes), `Help:os` the os peer and its `Process` entities (programs started by argv), `Help:files` files and folders as entities, `Help:chat` the chat and how it is answered.
 
 ## Getters
 
@@ -28,7 +28,7 @@ Box.size getter:
   ELSE: 'small'
 ```
 
-A getter body is a BLOCK: one line `name = expr` makes a local (visible to the lines below it, in that block only, never stored),
+A getter body is a BLOCK: one line `name = expr` makes a local (visible to the lines below it, in that block only, never stored; a local may not take the name of a property, a getter, a builtin or a loop variable, and the loader says which),
 and the last line is the value:
 
 ```c1f
@@ -78,7 +78,7 @@ Box.safe getter: (this.total or 0) + 1
 Box.source getter: None('no path named yet') if this.path == None else this.path
 ```
 
-Casts check a type and give an Error (a failure, not a null) otherwise: `Int(x)`, `Float(x)`, `Num(x)`, `Text(x)`, `Bool(x)`, `List(x)`, `Dict(x)`. `x is Error` tests a failure, `x is Int` (or `Float Text Bool List Dict`) a value's kind, `x is Num` an Int or a Float (an Int is also a Num: `x is (Int, Num)` holds for an Int; `Num` is reserved like `Error`), `json(text)` of text that is not JSON is an Error (`j = json(t)`, then `j if j is not Error else {}`), `x is Task` an entity's class (a failed entity also carries the class `Error`, with its reasons in `failed`: `x is Error` is true for it); `or` never hides an Error (`Help:upgrade`, "Errors").
+Casts check a type and give an Error (a failure, not a null) otherwise: `Int(x)`, `Float(x)`, `Num(x)`, `Text(x)`, `Bool(x)`, `List(x)`, `Dict(x)`. `x is Error` tests a failure, `x is Int` (or `Float Text Bool List Dict`) a value's kind, `x is Num` an Int or a Float (an Int is also a Num: `x is (Int, Num)` holds for an Int; `Num` is reserved like `Error`), `json(text)` of text that is not JSON is an Error (`j = json(t)`, then `j if j is not Error else {}`), `x is Task` an entity's class (a failed entity also carries the class `Error`, with its reasons in `failed`: `x is Error` is true for it); `or` never hides an Error ("Nulls and Errors" below).
 
 ## Operators and builtins
 
@@ -179,7 +179,7 @@ P.picked getter: ${this.ids}.tags[this.at]
 P.names getter: meta('Lamp:a')['properties']
 ```
 
-An id with no `::` that no entity holds reads the entity of that name under the seat's own prefix: `entity_query` lists ids with the prefix (`<prefix>::Lamp:a`), and `Lamp:a` reads the same entity. An entity that holds the bare id wins; an id with another namespace in front is never mapped; an id found nowhere is absent. A write names the id you give it.
+An id with no `::` that no entity holds reads the entity of that name under the seat's own prefix: `Lamp:a` reads the same entity as `<prefix>::Lamp:a`. An entity that holds the bare id wins; an id with another namespace in front is never mapped; an id found nowhere is absent. A write names the id you give it.
 
 A long list is cheaper in one builtin than in a comprehension (a builtin is one step, a comprehension pays per item): `vmean(ids)` is the mean of the unit vectors `v`
 of a list of entities (an id with no vector is skipped), and `group_by(rows, key, ['col'])` also totals each named column per group:
@@ -278,7 +278,7 @@ Shelf.add on-setter add-book:
     Book:copy[slug] = Book(title: this.add)
 ```
 
-`target.[expr] = value` writes the property whose NAME the expression gives. `this.retire = True` removes an entity; so does writing a plain None to it, the mirror of a birth: `Stop:3 = None` (a computed identity: `('Stop:' + this.n) = None`; the tool: `entity_write {spec: "Stop:3", value: null}` with no prop). Only a plain `None` destroys: a null that has a reason, an Error or any other value is refused with its reason and nothing is destroyed.
+`target.[expr] = value` writes the property whose NAME the expression gives. `this.retire = True` removes an entity; so does writing a plain None to it, the mirror of a birth: `Stop:3 = None` (a computed identity: `('Stop:' + this.n) = None`). Only a plain `None` destroys: a null that has a reason, an Error or any other value is refused with its reason and nothing is destroyed.
 
 ## Effects are writes
 
@@ -297,7 +297,7 @@ Job.report getter: Command:build.output
 `Command:<name>.run = {id, args}` runs the program (the `args` are added after `cmd`) and lands the receipt `run_result` (`id`, `status`, `rc`, `started`, `finished`, `ms`,
 `stdout`, `stderr`, `stdout_bytes`, `stderr_bytes`), `run_rc` and the getters `output` (the whole stdout), `errors` (the whole stderr) and `status` (`running` while the run is in flight,
 then `ok` or `error`). A `run` without a `cmd` is answered with `a command needs cmd`. The same `run` value written again runs it again, and its receipt is new by its `started`/`finished`
-seconds. The reply of `entity_write` carries the first and last 8 KB of each stream with its size (the whole text when it is 16 KB or less) and says where the full text is (`Command:x.output`). This runs for real here:
+seconds. This runs for real here:
 
 ```c1f-run
 -- write Command:hello.cmd = ["echo", "hi"]
@@ -343,7 +343,7 @@ Four writes, each receipt landing on the same entity as `<verb>_result`:
 -- write Channel:shell.close = {"id": "c1"}
 ```
 
-Channels end when the seat restarts: open them again. At most 8 are open at once. The chat's own shell is not one of these: it is the OS peer's `os::Shell:main` (one bash that is opened again when it dies), which the model reaches by editing it (`edit os::Shell:main`) and setting `cmd`; the line's answer is `done`.
+Channels end when the seat restarts: open them again. At most 8 are open at once. There is no shell: a program is started through `os::Process:<key>` (`Help:os`); a `Channel` is a port a pack defines, and it runs the `cmd` it is given.
 
 ### Verbs: a shortcut you name
 
@@ -351,7 +351,7 @@ When a look or an action will happen twice, make it a verb: an entity of a class
 
 - A READ verb is a getter: the look happens when the entity is read (`read`, `stat`, `listdir`, a `match`), with no Command row and no agent.
 - A DO verb is a setter in front of a port: one write sets a `Command` (or a `Channel`) going, and the receipt is read back from the same verb.
-- A verb describes itself. Its `doc` is data on the entity, so a fresh seat reads the vocabulary (`entity_query {q: "kind:Verb"}`, then `Verb:<name>.help`) in place of being briefed.
+- A verb describes itself. Its `doc` is data on the entity, so you read the vocabulary by examining `Verb:<name>` and its `help`, in place of being briefed.
 
 Keep a getter that reads a file or a program's output uncached: a `lazy cached` getter keeps its value until a cell it read changes, and a file or an output is not a cell.
 
@@ -405,40 +405,249 @@ Cron.fired on-setter nightly-note:
 ```
 
 `SqlSource:<name>` and `SqlQuery:<name>.run` follow the same shape for a second SQLite file (`Help:sql`): write the source's `path`, the query's `source` and `sql`, then `run = {id, args}` and read `rows`.
-The previous seat's store is kept as the read-only source `legacy`; `Help:legacy` says what it holds and how to look things up in it.
 
-What `entity_write` returns: the line `wrote <entity>.<prop>`, then for a write that starts an effect the `receipt:` JSON line (`id`, `status`, `rc`, `ok`, `started`, `finished` as epoch
-seconds, `ms`, `stdout_bytes`, `stderr_bytes`) with a `stdout:` and a `stderr:` line (the whole text; it is also `Command:x.output` and `Command:x.errors`), or, while the run is in flight, `pending: id: <id>, status: running, started: <seconds>, timeout_s: <limit>, left: <seconds>; read <entity>.<verb>_result later`;
-then the `reactions:` (every REAL change the engine made in the
-round of your write ON THE ENTITY YOU WROTE AND ITS CHILDREN `<eid>:...`: a setter that fired, a getter that recomputed, each with `by`, its `cls` and, for a null, its `why`; any change that carries a reason is listed in full on any entity) and an `other changes:` line that counts the changes on every other entity as `Class.prop xN` (no values: read the entity for one). The receipt always lives on the
-entity as `<verb>_result`. Add `wait` (seconds) to `entity_write` to hold the reply until the receipt arrives or that time has passed:
-`{spec: "Command:build", prop: "run", value: {id: "b1", args: []}, wait: 30}` answers with the program's stdout. Calls that wait run side by
-side with your other calls.
+## A pattern: `match`
 
-## Finding entities: the query line of entity_query
+A join over links is a `match`, written as in Cypher (GQL): nodes in parentheses, an edge as `-[:property]->` (the property holds the other entity, or a list of them) or `<-[:property]-` (the entities whose property holds this one).
+The first node needs a class; `where`, `return`, `order by`, `skip` and `limit` follow, and the keywords may be written in capitals. One return item gives a list of its values, several give a list of dicts (a column is named
+`as <name>`, or by the item itself, `a.name`). A `match` lists the entities that are LOADED, as `instances` does (an entity made a moment ago, or a link just written, may read as missing for one round), and is an expression like any other, so it can sit in a getter or inside a list.
 
-`entity_query {q, k, offset, count}` reads the store, so it finds every stored entity, loaded or not (a `VIRTUAL` class is in memory only and is read with `instances` instead). The line `q` holds terms
-joined with `&`; an empty `q` (or `kind:*`) is every entity. The terms:
+In `where`: `==  !=  <  <=  >  >=  in  not in  and  or  not`, and for text `contains`, `starts with` and `ends with` (a regex, `=~`, is not built); `true`, `false` and `null` may be written as Cypher writes them.
+In `return`: a name, `name.property`, or an aggregate: `count(x)`, `count(*)`, `count(distinct x)`, `sum(e)`, `avg(e)`, `min(e)`, `max(e)` and `collect(e)`. With an aggregate, the other items are the groups, as in Cypher; a match over no rows
+gives one row of totals when there is no group (`count` 0, `collect` `[]`) and no row when there is one. `order by` takes an expression, or a returned column by its name or its text (`order by n desc`, `order by count(t) desc`); with an aggregate it names a returned column.
+Not built: `optional match`, undirected edges, paths of any length, `=~`, `with`, `unwind`.
 
-- `kind:<Class>`: the entities whose class is `<Class>` or that carry it on their `parents` list (`kind:ChatMessage` finds the messages, whose id names the class `Chat`);
-- `kind!:<Class>`: every entity except those (neither its class nor on its `parents`);
-- `name~:<eid prefix>`: the entities whose id starts with that text (a prefix, letter for letter).
-- `text~:<words>`: the stored entities whose `text` holds those words, whatever their case. It goes LAST in the line (everything after it is the words), and each row then carries a snippet around the hit: `entity_query {q: "kind:ChatMessage & text~:harbour light"}` finds what was said in one call, in place of paging through the messages.
-
-The first term of each form counts. Any other term is answered with `entity_query: unsupported term <the term> (...)` and the forms. The rows come in id order, one line each, `<eid> (<class>)`; `k` is the
-number of rows (20 unless you say, at most 100), `offset` skips that many (the next page), a row is only its id and its class (with `text~:`, a snippet of the hit), never a value: a value is read with `run_cliff` (`<entity>[name]`, and `${ids}[name]` reads one property of many rows), and `entity_read {spec}` names what an entity holds (its class, parents, properties, getters and setters) without a value, `count: true` answers only the number (`12 entity(ies)`).
-
-```
-entity_query {q: "kind:Note"}                                      every Note
-entity_query {q: "kind:Note & kind!:Error"}                        the Notes with no failed property
-entity_query {q: "name~:Stop:"}                                    the ids that start with Stop:
-entity_query {q: "kind:ChatMessage", k: 50, offset: 50}              the second page of 50 messages
-entity_query {q: "kind:Memory", count: true}                       how many notes you keep
+```cliff
+-- given Task:a {"state": "open", "name": "write"}
+-- given Task:b {"state": "done", "name": "test"}
+-- given Task:c {"state": "open", "name": "ship"}
+-- value [{"t.state": "open", "n": 2, "names": ["write", "ship"]}, {"t.state": "done", "n": 1, "names": ["test"]}]
+match (t:Task) where t.name contains 'i' or t.name starts with 't' return t.state, count(t) as n, collect(t.name) as names order by n desc
 ```
 
-For a question over links, `q` may instead be a `match` pattern (Cypher-shaped, `Help:cliff`, "A pattern: `match`"): `entity_query {q: "match (a:Task)-[:after]->(b:Task) where b.state == 'open' return a.name, b.name as next order by a.name limit 10"}` answers its rows as JSON, one list. It runs as a `run_cliff` block does, so it lists the loaded entities and needs the same verified token.
+```cliff
+-- given Task:a {"name": "write", "n": 3, "state": "open", "after": ["Task:b"]}
+-- given Task:b {"name": "test", "n": 2, "state": "done", "after": []}
+-- given Task:c {"name": "ship", "n": 1, "state": "open", "after": ["Task:b"]}
+-- value [{"a.name": "ship", "then": "test"}, {"a.name": "write", "then": "test"}]
+match (a:Task)-[:after]->(b:Task) where b.state == 'done' return a.name, b.name as then order by a.n
+```
+
+Backwards, from `test` to what comes before it:
+
+```cliff
+-- given Task:a {"name": "write", "after": ["Task:b"]}
+-- given Task:b {"name": "test", "after": []}
+-- value ["write"]
+match (b:Task)<-[:after]-(a) where b.name == 'test' return a.name
+```
+
+## What an entity is called: `eid`, `cls`
+
+Every entity reads `eid` (its id: `Lamp:desk`) and `cls` (its class) next to its own properties; there is no `name` or `id` (those read null; `cls` is the first class of the entity's list, and `kind` is only a property like any other). Test a class with `x is Class`. A Pack whose text is empty or not written yet reads `removed`, a loaded one `loaded`:
+
+```cliff
+-- given Lamp:desk {}
+-- given Pack:demo {}
+-- value [["Pack:demo", "removed"], "Lamp:desk Lamp"]
+concat([[p.eid, p.state] for p in instances('Pack') if startswith(p.eid, 'Pack:d')], [join([l.eid, l.cls], ' ') for l in instances('Lamp')])
+```
+
+## Nulls and Errors
+
+A missing property is a null with the reason `absent: <entity>.<property>`; an operation on a null is that null; `None('reason')` makes one; `or` replaces it. `why(x)` reads the reason. A null inside a list or a dict keeps its reason (`why(rows[0])`).
+Casts `Int Float Num Text Bool List Dict` check a type (`Int('a')` is an Error saying `not-a-type: int expected, got text`: a failure, not a null, see "Errors" below; so `Int(v) or 0` does not default, write `v if v is Int else 0`).
+
+```c1f
+-- given Box:a {"raw": "a"}
+-- reads Box:a.n = 0
+-- reads Box:a.why = null
+-- reads Box:a.gone = "absent: Box:a.price"
+-- reads Box:a.row_gone = "absent: Box:a.price"
+Box.n getter: this.raw if this.raw is Int else 0
+Box.gone getter: why(this.price)
+Box.row getter: [this.raw, this.price]
+Box.row_gone getter: why(this.row[1])
+Box.why getter: None('waiting for a price') if this.price == None else this.price
+```
+
+### Errors: a failure is not a null
+
+A null is "not set, absent, not applicable" (it keeps its reason). An ERROR is a failure: it carries its reason, and the reason says what to do. A failed cast, a getter
+that raised, a block over its step budget, a command that timed out, an entity key that is null or empty text, and `Error('reason')` in a pack are Errors.
+`x is Error` tests one, `why(x)` reads its text, and `x == None` is FALSE for it. An Error spreads: arithmetic, `x[i]`, `x.a`, comparisons, `not`, `and`, `or`, an `if` or
+`WHEN` condition and every call over an Error give that same Error (the first one wins), a getter that reads an Error returns it unchanged, and a `WHEN` over an Error does
+NOT fall through to the next arm. So `or` never hides one: `x or 0` over an Error is the Error; write `0 if x is Error else x`. `x is not Error`, `x is Int` (kinds `Int Float Num
+Text Bool List Dict Error`; `Num` is an Int or a Float, so `x is (Int, Num)` holds for an Int, while `x is (Float, Text)` is a parse error: kinds that can never match together), `x is Task` (an entity of that class, by its `parents`, nearest first, ending at `Entity`) and `x is (Task, Place)` (all of them) read a value without
+spreading it. Stored, a derived Error is a plain null (the old routes see null; the entity carries the class `Error` on top of its `parents` while any property fails, and the reason in its `failed` dict, `{property: reason}`: both stored, so a restart brings them back; the getter still recomputes under the overlay, and a success, a redefinition or a removed pack takes the entry out; `x is (Task, Error)` holds for a failed Task; a property of your own named `failed` would collide); `json(text)` of text that is not JSON is an Error (`j = json(t)` then `{} if j is Error else j`); a setter that writes an Error is
+refused, so a failure is never stored as if it were a value. In a list or dict an Error is kept while one expression runs and is a plain null once stored.
+
+```c1f
+-- given Box:a {"raw": "a"}
+-- reads Box:a.n = 0
+-- reads Box:a.broke = true
+-- reads Box:a.why = "not-a-type: int expected, got text"
+-- reads Box:a.is_null = false
+-- reads Box:a.after = true
+-- reads Box:a.kind = "text"
+Box.bad getter: Int(this.raw)
+Box.n getter: 0 if this.bad is Error else this.bad
+Box.broke getter: this.bad is Error
+Box.why getter: why(this.bad)
+Box.is_null getter: this.bad == None
+Box.after getter: (this.bad + 1) is Error
+Box.kind getter: 'text' if this.raw is Text else 'other'
+```
+
+`Error` is reserved: no class and no local may be called `Error` (the class is the root pack `entity`'s).
+
+```c1f-error
+-- error: reserved
+Error.size getter: 1
+```
+
+What a value that says why usually means; each row is run here:
+
+| an expression | its value | what it means |
+|---|---|---|
+| `None('nothing measured yet')` | the null with the reason `nothing measured yet` | a null that says why: nothing failed, the value is simply not there yet |
+| `Lamp:desk.room` | the null with the reason `absent: Lamp:desk.room` | the entity is there and holds no `room` |
+| `Lamp:nowhere.watts` | the null with the reason `absent: Lamp:nowhere does not exist` | no entity has that id |
+| a getter that gave no value, `None` | `null` | a plain null, with no reason |
+| `near(q, 'Vector', 3)` over no vectors | the null with the reason `empty: no vectors in class Vector` | nothing to search yet |
+| a file-backed read (`Help:x.text`, `File:x.text`) the first time | the null with the reason `pending: read(<path>)` | the seat is reading the file; the value is there in a LATER round, so do not build on it yet: hold the entity, then answer from the value when it arrives |
+| `Int('a')`, `Error('...')` | an Error with the reason | something FAILED; the reason says what to do |
+
+```cliff
+-- given Lamp:desk {"watts": 40}
+-- null: absent: Lamp:desk.room
+Lamp:desk.room
+```
+
+```cliff
+-- null: absent: Lamp:nowhere does not exist
+Lamp:nowhere.watts
+```
+
+```cliff
+-- value null
+None
+```
+
+```cliff
+-- null: empty: no vectors in class Vector
+near([1.0, 0.0], 'Vector', 3)
+```
+
+```cliff
+-- null: pending: read(/a)
+None('pending: read(/a)')
+```
+
+```cliff
+-- error: the light needs a new bulb
+Error('the light needs a new bulb')
+```
+
+
+## The step budget
+
+Every evaluation (a getter or a setter) has 100,000 steps; no expression has a length cap, and time limits nothing: a slow getter returns its normal value, and the same getter on the same data gives the same result on any machine. `Stats:eval.top` has a `slow` count per getter (evaluations that took more than 10 ms of their own time). Each part of an expression it visits costs a step, and a comprehension pays for each item it walks; a native builtin (`len`, `sort_by`,
+`group_by`, `props`, `near`, `vsum` ...) is ONE step however long its input. Past the budget the evaluation is an Error, `budget exceeded (100000 steps)`; the rest of the field keeps running, and a getter
+over budget shows the Error until its inputs change. Three loops of 50 inside one another walk 125,000 items:
+
+```cliff
+-- error: budget exceeded
+xs = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50]
+len([len([len([c for c in xs if c > b]) for b in xs]) for a in xs])
+```
+
+A cheap getter hands the long walk to a builtin: `group_by(rows, key, ['col'])` in place of a total per key, `near` in place of a
+cosine against every vector. Keep a loop off lists that grow without end (every message, every mention of a word: `mentioned_in`), or cut them first with `head` or `tail`.
+
+
+## Builtins added late
+
+Each is also described in its place above:
+
+- `near(list, 'Vector', k)`: the k nearest `Vector`s by cosine, best first, as `{eid, score}`;
+- `vsum(vectors, weights)`: the sum of a list of vectors, each times its weight (the weights are optional);
+- `fold(start, [step for x in xs if keep])`: carries `acc` across a list;
+- `log(x)`: the natural log of a positive number;
+- `vmean(ids)`: the mean of the unit vectors `v` of a list of entities (an id with no vector is skipped);
+- `group_by(rows, key, ['col'])`: the third argument totals each named column per group.
+
+```c1f
+-- given Vector:a {"v": [3.0, 4.0]}
+-- given Vector:b {"v": [0.0, 2.0]}
+-- given P:q {"ids": ["Vector:a", "Vector:b"], "rows": [{"k": "x", "n": 1}, {"k": "y", "n": 5}, {"k": "x", "n": 2}]}
+-- reads P:q.nearest = ["Vector:b"]
+-- reads P:q.added = [2.0, 0.5]
+-- reads P:q.total = 6
+-- reads P:q.ln = 0.0
+-- reads P:q.dims = [2, 2]
+-- reads P:q.mid = [0.30000001192092896, 0.8999999761581421]
+-- reads P:q.per_key = [3, 5]
+P.nearest getter: pluck(near([0.0, 1.0], 'Vector', 1), 'eid')
+P.added getter: vsum([[1, 0], [0, 1]], [2, 0.5])
+P.total getter: fold(0, [acc + x for x in [1, 2, 3]])
+P.ln getter: log(1)
+P.dims getter: [${i}['dim'] for i in this.ids]
+P.mid getter: vmean(this.ids)
+P.per_key getter: pluck(group_by(this.rows, 'k', ['n']), 'n')
+```
+
+## Retire: remove an entity
+
+A write of `retire = True` removes the entity from the field and the store (any writer):
+
+```c1f
+-- given Box:a {}
+-- given Box:b {}
+-- write Box:a.done = true
+-- reads Box:a.done = null
+Box.size getter: 1
+Box.done on-setter bye:
+  WHEN this.done == True:
+    this.retire = True
+```
+
+A plain `None` written to the entity itself removes it the same way (`Box:a = None`, see "Setters"). A pack is removed by a plain `None` too (`Help:packs`).
+
+## If you know SQL, Vue or JavaScript
+
+| you know | in c1f |
+|---|---|
+| SQL `COALESCE(a, b)`, JS `a ?? b` | `a or b` (a null only: `b if a == None else a`) |
+| SQL `CASE WHEN c THEN x ELSE y END`, JS `c ? x : y` | `x if c else y`, or `WHEN c: x` / `ELSE: y` arms |
+| SQL `SELECT ... FROM t WHERE c`, JS `arr.filter(...).map(...)` | `[f(r) for r in instances('T') if c]` |
+| SQL view | a getter |
+| SQL trigger | `Class.prop on-setter name:` |
+| SQL `INSERT`, JS `new Thing(...)` | `Thing:id = Thing(a: 1)` |
+| SQL `DELETE` | `this.retire = True`, or a plain `None` written to the entity |
+| SQL `COUNT(*)`, JS `arr.length` | `len(...)` |
+| Vue `computed` | a getter |
+| Vue `watch` | an on-setter |
+| Vue `ref` / `reactive` | a property of an entity |
+| Vue `v-if`, `v-else` | `WHEN` / `ELSE` |
+| Vue `v-for` | a comprehension (getter) or `FOR x IN xs:` (setter) |
+| JS template literal | `'a ' + str(x)` |
+| JS `const x = ...` | a local line `x = ...` |
+| JS `try / catch` | a null with a reason; test it with `== None`, default it with `or` |
+| JS `fetch(url)`, SQL `SELECT` over the network | write `Fetch:<name>.request = {...}`, read `request_result` |
+| JS `x % y`, `x ** y`, `x // y` | not in c1f: refused when the pack loads |
+
+## Your tools on the field
+
+- Read an entity: `examine <id>`. An absent `File:<path>` or `Dir:<path>` is made when you examine it, and reads the real disk (`Help:files`).
+- Change an entity, or write a property: `edit <id>`, then `return {slot: value, ...}`. A target that is absent but has an address (`Class:key`, no spaces) is made by the edit.
+- Load or change a pack: `edit Pack:<name>`, then `return {text: "<the c1f text>"}` (`Help:packs`).
+- Keep a fact: `edit Memory:<name>`, then `return {text: "..."}`.
+- Find things: `recall(query)` finds by meaning. There is no list or query tool: to count or filter, put a getter with `instances('Class')` in a pack and examine the entity that holds it.
+- A value that is still pending: `hold` the entity, then answer when it arrives.
+- There is no shell: files are `File:<path>`, folders `Dir:<path>`, programs `os::Process:<key>` (`Help:index` has the table).
 
 ## Where things live
 
-- A pack text: `Help:packs`. What changed lately and a SQL / Vue / JS lookup table: `Help:upgrade`.
-- Name what an entity holds with entity_read and read a value with run_cliff (`Help:c1f`), list the topics with entity_query `kind:Help`.
+- Writing and loading a pack: `Help:packs`.
+- What an entity holds: examine it. The topics: examine `Help:index`.

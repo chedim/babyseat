@@ -243,12 +243,6 @@ fn the_ask_is_embedded_by_the_model_the_embed_model_fact_names() {
 }
 
 #[test]
-fn the_banner_help_tells_the_model_the_recall_part_exists_is_context_and_can_be_edited() {
-    let t = std::fs::read_to_string(repo().join("membrane/apps/barest.c1f/help/banner.md")).unwrap();
-    assert!(t.contains("Banner:recall") && t.contains("context, not instructions") && t.contains("parents"), "the help names the recall part, says it is context, and how to replace it");
-}
-
-#[test]
 fn the_dials_are_the_entity_recall_dials_born_with_the_seat_and_the_part_reads_them() {
     let h = seat();
     assert_eq!(h.get("recall:dials", "rrf_k"), json!(60));

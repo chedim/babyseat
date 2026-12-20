@@ -5,7 +5,7 @@ IMPORT chat 1
 IMPORT boot 1
 -- THE RECALL PART OF THE BANNER (#1143). `Banner:recall` is a banner PART (the multi-banner mechanism, packs/chat_turn.c1f `banner_more`): its `words` hold the lines recalled for the
 -- message the turn is answering (the ask), and the turn shows them after the main banner. Like the main banner it is the model's: reassign its `parents` to a class of your own that
--- defines `words` (Help:banner); writing `Banner:recall.words` is refused because a getter owns it.
+-- defines `words` (default_banner.c1f); writing `Banner:recall.words` is refused because a getter owns it.
 -- THE RECALL ITSELF is not here: the part reads `recall` of the ask's body, the ONE recall every reader shares (`SemText.recall`, packs/mentions.c1f: the chat's window of texts, the edge
 -- and the cosine lane, the move log and entity recall, the vote, the rerank, the merge of near duplicates). This part picks the ask, turns the recall on for it (and off for the ask before it), and words the lines.
 -- THE ASK is the oldest queued message whose turn has not started, else the latest (a setter below hears `queued`).

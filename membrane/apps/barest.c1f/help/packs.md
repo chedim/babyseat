@@ -1,24 +1,16 @@
-# Help:packs - writing a pack through entity_write
+# Help:packs - writing a pack
 
-> You have one tool, `run_cliff`, unless your seat lists more: read each `entity_query`, `entity_read` and `entity_write` below as the block `Help:cliff` gives ("If `run_cliff` is the only tool you have").
-
-A pack is the text of getters and setters (see `Help:c1f`). You load one by writing its text to an entity of class `Pack`; its id is the
-pack's name:
+A pack is the text of getters and setters (see `Help:c1f`). You load one with the edit tool: `edit` the entity `Pack:<name>` (the id is the pack's name), then `return` its text as the slot `text`:
 
 ```
-entity_write {spec: "Pack:lamps", prop: "text", value: "<the c1f text>"}
+edit  target: "Pack:lamps"
+return {text: "<the c1f text>"}
 ```
 
-The host loads the text at once: its classes, getters and setters are live for the next write. Read the outcome back:
+The host loads the text at once: its classes, getters and setters are live for the next edit. A frame on a `Pack:` target shows three slots: `text` (the c1f), `loaded` (whether it loaded) and `error` (the loader's message: the line and what it found; it stays while the old text still runs). Read them back with `examine Pack:lamps` after every pack you return: a pack that did not load does nothing, whatever you meant it to do, and a refused text leaves the running pack as it was.
+A pack whose import is not loaded yet waits and activates when it arrives.
 
-- `Pack:lamps.state` is `loaded`, `error` or `waiting` (a pack whose import is not loaded yet waits and activates when it arrives);
-- `Pack:lamps.error` is the loader's message (the line and what it found);
-- `Pack:lamps.good_text` is the last text that loaded. A refused text leaves the running pack as it was.
-
-The reply of the write says it too, on its first lines: `pack <name> loaded`, or `pack <name> did not load: <the loader's message>`. Read that line (or `Pack:<name>.state`, `.error`)
-after every pack you write: a pack that did not load does nothing, whatever you meant it to do.
-
-Write the whole text again to change the pack (it reloads in place). To remove it write a plain null to the entity (`entity_write {spec: "Pack:lamps", value: null}`, no prop; or `Pack:lamps.retire = true`, or an empty `text`): its getters and setters go, what its getters left is cleared, a pack below it shows again, and the reply says `pack lamps unloaded`. An optional first line
+Return the whole text again to change the pack (it reloads in place). An optional first line
 `PACK lamps 1` names the pack (the name must be the id) and `IMPORT <pack> <major>` lines name the packs whose classes you use.
 Comments start with `--`.
 
@@ -32,32 +24,16 @@ Lamp.power on-setter log:
     this.last = this.power
 ```
 
-After loading it, `entity_write {spec: "Lamp:desk", prop: "power", value: "on"}` creates `Lamp:desk` and its getters and setters run;
-the reply lists the `reactions:` (the values your write made the engine write on the entity you wrote and its children, with the setter or getter that wrote it; the changes on other entities are counted on an `other changes:` line as `Class.prop xN`, read the entity for the value); Help:c1f,
+After loading it, `edit Lamp:desk` and `return {power: "on"}` makes `Lamp:desk` (an absent target with an address, `Class:key` and no space, is made by the edit) and its getters and setters run. Examine `Lamp:desk` to read what they wrote; Help:c1f,
 "Effects are writes", says what a write that starts an effect returns, and `wait`.
 
 ## Who owns a class
 
 - Rule A: the pack that declares a getter or setter on a class OWNS the class; only the owner defines its getters and setters. A pack
-  that wants to add to a class another pack owns writes `IMPORT <owner> <major>`. A getter on `Command` without that import is refused
-  with `add IMPORT proc`:
+  that wants to add to a class another pack owns writes `IMPORT <owner> <major>`. A getter on a class another pack owns, without that import, is refused with `add IMPORT <owner>`.
 
-```c1f-error
--- error: IMPORT
-Command.shout getter: lower(this.cmd)
-```
-
-- Rule B: a pack WRITES only entities of the classes it owns or imports (or of a class no pack owns yet). `entity_write` itself is
-  privileged: your writes through it reach and create any class, including one your own pack owns. A pack you load is not privileged;
-  grant it with `entity_write {spec: "Pack:lamps", prop: "privileged", value: true}` (only a privileged writer grants).
-- A pack's setter starts a command with one write, the `cmd` in the run value: `Command:x.run = {id: 'b1', cmd: ['make', 'all']}` (the write makes the Command and keeps the `cmd`; add `timeout_s: N`, your estimate in seconds of the longest it may run, default 120: past it the command is killed and its `output` reads as an Error that says how to start it again); the receipt is `Command:x.run_result` (`Help:c1f`):
-
-```c1f-run
--- write Command:pk.run = {"id": "k1", "cmd": ["echo", "from a pack"]}
--- receipt Command:pk.run_result.rc = 0
-```
-- The shipped packs of this seat, which you may import: `boot` (Boot facts), `door` (Request), `fs` (File, Dir), `proc` (Command),
-  `fetch` (Fetch), `store` (Store), `default_banner` (Banner), `door_tools`, `chat`.
+- Rule B: a pack WRITES only entities of the classes it owns or imports (or of a class no pack owns yet).
+- The shipped packs of this seat, which you may import, are the names in its pack lists: `boot` (Boot facts), `entity`, `stats`, `environment`, `fs` (File, Dir), `edit`, `cron`, `fetch`, `router`, `sql`, `store`, `semtext`, `mentions`, `chat`, `llm`, `llm_peer`, `vector`, `embed`, `field`, `mood`, `window`, `link`, `components`, `settings`, `logview`, `placement`, `voice_room`, `reactor` and the packs of the page and its doors (`door`, `door_auth`, `door_tools`, `door_fieldvm`, `door_state`, `door_models`, `link_route`).
 
 ## Layers
 
@@ -74,8 +50,6 @@ PACK notes2 1
 IMPORT notes 1
 Note.line getter: 'note: ' + this.title + '!'
 ```
-
-- the banner: a pack that imports `default_banner` and defines `Banner.text` replaces the banner you start with (`Help:banner`).
 
 ```c1f
 -- given Note:a {"title": "x"}
@@ -119,13 +93,13 @@ A class has one of three storage modes, and ONLY THE PACK THAT OWNS THE CLASS de
 - (nothing) the default: its entities are STORED and loaded ON DEMAND. A restart does not load them; one loads when something refers to it (a read by id, a write, a getter that names it)
   and the seat also loads the newest ones in the background after it starts. `instances('<Class>')` lists only the entities that are LOADED. Use this for what can grow: messages, notes.
 - `RESIDENT <Class>`: stored and ALWAYS loaded (at start, and the moment the pack declares it). `instances` lists them all. Use it for a class you list or scan as a whole, or that has a sensor, a command or a watcher.
-- `VIRTUAL <Class>`: kept in memory only: never stored, never restored, not in the journal, not in `entity_query` (a block still reads the live ones with `instances` and by id). Use it for
+- `VIRTUAL <Class>`: kept in memory only: never stored, never restored, not in the journal (a block still reads the live ones with `instances` and by id). Use it for
   what describes the running process. What your setters write to stored entities while a virtual one triggers them is journalled, so a replay still ends in the same state.
 
-A class belongs to one pack: a `VIRTUAL` or `RESIDENT` line in any other pack is refused, and naming both modes for one class is refused.
+A class belongs to one pack: a `VIRTUAL` or `RESIDENT` line for a class another pack owns is refused, and naming both modes for one class is refused.
 
 A getter that counts or lists a class (`len(instances('Keep'))`) sees the entities that are loaded. For a class that grows by your writes, and that a getter of yours counts or lists whole, add `RESIDENT <Class>` to the header
-of the pack that owns the class (the pack that defines its getters): a restart then counts every stored one, and a count that fell after a restart was the unloaded ones. Add the line by writing the pack's text again.
+of the pack that owns the class (the pack that defines its getters): a restart then counts every stored one, and a count that fell after a restart was the unloaded ones. Add the line by returning the pack's text again.
 
 A write of the value a property already holds changes nothing, so it runs no setter. A property that triggers a setter (`snap`) takes a new value each time: a counter, or the clock
 (`Watch:main.snap = 2`, then `3`), or let the setter's work be a getter that follows what it reads.
@@ -140,13 +114,6 @@ PACK stops 1
 RESIDENT Stop
 Stop.late getter: this.due != None and this.due < 100
 Report.count getter: len(instances('Stop'))
-```
-
-```c1f-error
--- error: only the owner
-PACK greedy 1
-IMPORT proc 1
-VIRTUAL Command
 ```
 
 Every entity also has `updated`, read-only and provided by the VM: the time of its last write (seconds since 1970), stamped with the write; reading it causes no recompute, writing it is refused:
@@ -181,7 +148,7 @@ A plain read holds nothing (`${x}['k']`, a getter that peeks, an entity literal)
 
 ## Habits that keep packs working
 
-- Load, then read the reply's first lines or `Pack:<name>.state`; fix `error` before anything else.
+- Load, then `examine Pack:<name>`: read `loaded` and `error`; fix `error` before anything else.
 - Extend a pack you wrote by importing it instead of writing a second independent pack on the same getter.
 - Give each class getter a reading of its real source, so reading the entity returns the world as it is now.
 - Keep one idea per getter; name a part of a computation as a getter or a local.

@@ -19,11 +19,8 @@ If what you want is not in this table, it is an entity of a pack: read `Help:pac
 - `Help:start` - the first minutes: what to read on arrival, when to act and when to ask
 - `Help:c1f` - the language of the field (cliffhanger, c1f): getters, setters, entities
 - `Help:packs` - writing and loading a pack
-- `Help:banner` - your banner
-- `Help:cliff` - a block of the language run in one call
 - `Help:semtext` - a text read by its sentences, words and the things it mentions
 - `Help:sql` - a second SQLite file read and written as entities
-- `Help:legacy` - the previous store as a read-only SQL source
 - `Help:settings` - the settings of the seat: what is shown, what one write changes
 - `Help:environment` - the environment variables of the seat
 - `Help:page` - the page the person talks through
@@ -32,5 +29,3 @@ If what you want is not in this table, it is an entity of a pack: read `Help:pac
 - `Help:files` - files and folders as entities (`File:<path>`, `Dir:<path>`): read a file, list a folder, write, move, delete
 - `Help:os` - the os peer and its `Process` entities: programs started by argv
 - `Help:chat` - the chat and how it is answered
-- `Help:script` - worked examples of an answer written as a script
-- `Help:upgrade` - what is new

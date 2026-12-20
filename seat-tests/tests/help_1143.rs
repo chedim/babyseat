@@ -1,4 +1,4 @@
-//! The barest seat's help (#1143): `Help:c1f`, `Help:packs` and `Help:upgrade` are entities whose text is the markdown under
+//! The barest seat's help (#1143): `Help:c1f`, `Help:packs` and the other topics are entities whose text is the markdown under
 //! `membrane/apps/barest.c1f/help/`. Every code block of those files is loaded through the real loader and run through the real
 //! evaluator here, so the help cannot lie. A fence ```c1f is a pack that must load; ```c1f-error is a pack the loader must refuse.
 //! Directives in the block's `--` comments: `-- given <eid> <json props>`, `-- write <eid>.<prop> = <json>`, `-- reads <eid>.<prop> = <json>`
@@ -9,7 +9,7 @@ use serde_json::Value as J;
 use std::path::PathBuf;
 
 fn repo() -> PathBuf { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap() }
-const TOPICS: [&str; 19] = ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "settings", "page", "environment", "edit", "peers", "script", "os", "files", "chat", "index"];
+const TOPICS: [&str; 14] = ["start", "c1f", "packs", "semtext", "sql", "settings", "page", "environment", "edit", "peers", "os", "files", "chat", "index"];
 
 struct Block { topic: String, kind: String, body: String, line: usize }
 
@@ -259,16 +259,14 @@ fn the_help_is_positive_and_domain_neutral() {
     }
 }
 
-const DOCTRINE: &str = "Modify your banner to help you maintain continuity. Keep it fresh: when you see junk or outdated information in it, remove it. Use Help entities for help. Editing the graph and your banner is yours to do: change them whenever it helps you remember and serve the user better, without asking for confirmation. What lies below the graph (programs, files, the network, the house) is reached through ports: Command, File and Fetch entities that you define once and name for what they are for. A signal through a port is a write, and its receipt comes back on the same port and stays (Help:c1f). Defining a port is the deliberate step; using one is cheap. You are the layer that reads what the layers below produce. Process updates on the graph and react to them. Your whole chat history is on the graph as ChatMessage entities: the user\\'s words are in text, your answers in response. Every message continues the conversation on the graph. Before you say you do not know or do not remember, search the ChatMessage entities. Do not guess: if you find nothing, say so, unless the user asks you to guess.";
 
 #[test]
 fn the_help_says_what_num_json_and_a_null_with_a_reason_do() {
-    // operator decisions 2026-11-13: Num is a value kind, json(bad text) is an Error, run_cliff prints `null: <reason>` (not an error)
+    // operator decisions 2026-11-13: Num is a value kind, json(bad text) is an Error, a null with a reason prints `null: <reason>` (not an error)
     let rd = |t: &str| std::fs::read_to_string(repo().join(format!("membrane/apps/barest.c1f/help/{t}.md"))).unwrap();
-    let (c, u, l) = (rd("c1f"), rd("upgrade"), rd("cliff"));
+    let c = rd("c1f");
     assert!(c.contains("`x is Num`") && c.contains("`json(text)`") && c.contains("is an Error"), "Help:c1f");
-    assert!(u.contains("`Int Float Num") && u.contains("`null: <reason>`") && u.contains("`json(text)` of text that is not JSON is an Error"), "Help:upgrade");
-    assert!(l.contains("`null: <the reason>`") && !l.contains("`error: <the reason>`"), "Help:cliff");
+    assert!(c.contains("`Int Float Num") && c.contains("`json(text)` of text that is not JSON is an Error"), "Help:c1f");
 }
 
 /// the model is lost on a machine question: the index says, in one table, which entity each thing is done through, and that there is no shell

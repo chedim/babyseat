@@ -7,7 +7,7 @@ IMPORT boot 1
 --   goals             each Goal with its status
 --   help topics       the names of the Help entities
 -- Every list is in order of name, so the text stays the same while nothing changes. The lists are NOT cut (a seat has a few pages, goals and topics); a seat that grows past that gets a dial then.
--- Like every banner part it is the model's: reassign its `parents` to a class of your own that defines `words` (Help:banner); writing `Banner:structure.words` is refused because a getter owns it.
+-- Like every banner part it is the model's: reassign its `parents` to a class of your own that defines `words` (default_banner.c1f); writing `Banner:structure.words` is refused because a getter owns it.
 StructurePart.kind getter: 'structure'
 StructurePart.page_rows getter: sort_by([{'k': v.eid, 'line': replace(v.eid, 'Vm:', '') + ' (' + str(v.kind) + ', ' + str(v.state) + (', hidden' if v.hidden == True else '') + ')'} for v in instances('Vm')], 'k')
 StructurePart.goal_rows getter: sort_by([{'k': g.eid, 'line': g.eid + ' ' + str(g.status or 'open')} for g in instances('Goal')], 'k')

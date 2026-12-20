@@ -96,7 +96,7 @@ is read from the seat's environment (`OPENAI_API_KEY`) and never stored. Anthrop
 
 ## Upgrading from the Python seat (0.7.x)
 
-The released 0.7.63 seat found the old store by itself, opened it read-only as `SqlSource:legacy` and imported the chat history. On `main` the import is gone: the old store can still be read as a SQL source (`Help:legacy`; name it with `--fact 'sql_sources=[{"name":"legacy","path":"<file>","mode":"ro"}]'`), and nothing is copied for you.
+The released 0.7.63 seat found the old store by itself, opened it read-only as `SqlSource:legacy` and imported the chat history. On `main` the import is gone: the old store can still be read as a SQL source (name it with `--fact 'sql_sources=[{"name":"legacy","path":"<file>","mode":"ro"}]'`), and nothing is copied for you.
 Your old data directory is never written. To stay on the Python line: `pip install babyseat==0.7.53` (the source is the tag `python-seat-last`).
 
 ## macOS
