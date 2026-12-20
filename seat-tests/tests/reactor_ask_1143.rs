@@ -190,6 +190,69 @@ fn an_examine_of_the_entity_the_frame_is_on_with_fields_changes_the_rows_it_show
     assert!(h.get("Reactor:1", "flaw").as_str().unwrap().contains("goes to the entity you are already on"), "without fields it is still the error: {}", h.get("Reactor:1", "flaw"));
 }
 
+/// the model answers with several calls at once (a fan-out)
+fn calls(h: &Host, rid: &str, cs: J) { feed(h, rid, "done", "tool_calls", "", Some(cs)); }
+fn fan_host() -> Host {
+    let h = host();
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Thing:b", "Thing", props(json!({"n": 2})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"parents": ["cls:reactor"], "server": "claude", "returns": "text"})), "person");
+    h.pump();
+    h
+}
+fn two_examines() -> J { json!([{"name": "examine", "arguments": {"target": "Thing:a", "why": "a"}}, {"name": "examine", "arguments": {"target": "Thing:b", "why": "b"}}]) }
+
+#[test]
+fn several_calls_in_one_answer_run_one_after_another_and_the_caller_gets_one_result_per_call_in_order() {
+    let h = fan_host();
+    calls(&h, "Reactor-1-1", two_examines());
+    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a"], "the first call runs first");
+    let m = h.get("Reactor:1", "stack")[0]["m"].clone();
+    assert_eq!(m.as_array().unwrap().len(), 1, "the caller keeps ONE assistant message with all the calls: {m}");
+    assert_eq!(m[0]["tool_calls"].as_array().unwrap().len(), 2);
+    ret_text(&h, &h.get("Reactor:1", "open").as_str().unwrap().to_string(), "found a");
+    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:b"], "the second call runs when the first has returned, the caller still waits");
+    ret_text(&h, &h.get("Reactor:1", "open").as_str().unwrap().to_string(), "found b");
+    assert_eq!(tops(&h), vec!["Reactor:1"]);
+    let m = h.get("Reactor:1", "stack")[0]["m"].clone();
+    let roles: Vec<&str> = m.as_array().unwrap().iter().map(|x| x["role"].as_str().unwrap()).collect();
+    assert_eq!(roles, vec!["assistant", "tool", "tool"], "one assistant message, then one result per call: {m}");
+    assert_eq!((m[1]["content"].as_str().unwrap(), m[2]["content"].as_str().unwrap()), ("found a", "found b"), "in the order of the calls");
+    let ids: Vec<String> = m[0]["tool_calls"].as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap().to_string()).collect();
+    assert_eq!(ids.len(), 2);
+    assert_ne!(ids[0], ids[1], "each call has its own id");
+}
+
+#[test]
+fn two_recalls_in_one_answer_each_get_their_own_note_and_both_notes_are_retired_when_they_return() {
+    let h = fan_host();
+    calls(&h, "Reactor-1-1", json!([{"name": "recall", "arguments": {"query": "boats", "why": "a"}}, {"name": "recall", "arguments": {"query": "tides", "why": "b"}}]));
+    assert_eq!(tops(&h), vec!["Reactor:1", "Memory:rq-Reactor-1-1-0"], "the first recall runs on its own note");
+    ret_text(&h, "Reactor-1-2", "about boats");
+    assert_eq!(tops(&h), vec!["Reactor:1", "Memory:rq-Reactor-1-1-1"], "the second recall has another note");
+    ret_text(&h, "Reactor-1-3", "about tides");
+    assert_eq!(tops(&h), vec!["Reactor:1"]);
+    let m = h.get("Reactor:1", "stack")[0]["m"].clone();
+    assert_eq!((m[1]["content"].as_str().unwrap(), m[2]["content"].as_str().unwrap()), ("about boats", "about tides"));
+}
+
+#[test]
+fn a_fan_with_one_unusable_call_applies_nothing_and_names_the_call() {
+    let h = fan_host();
+    calls(&h, "Reactor-1-1", json!([{"name": "examine", "arguments": {"target": "Thing:a", "why": "a"}}, {"name": "examine", "arguments": {"target": "nocolon", "why": "b"}}]));
+    assert_eq!(tops(&h), vec!["Reactor:1"], "nothing ran");
+    let flaw = h.get("Reactor:1", "flaw").as_str().unwrap().to_string();
+    assert!(flaw.contains("nocolon") && flaw.contains("not an address"), "the error names the call: {flaw}");
+}
+
+#[test]
+fn a_fan_mixed_with_a_return_or_a_hold_applies_nothing() {
+    let h = fan_host();
+    calls(&h, "Reactor-1-1", json!([{"name": "examine", "arguments": {"target": "Thing:a", "why": "a"}}, {"name": "return", "arguments": {"value": "x", "why": "b"}}]));
+    assert_eq!(tops(&h), vec!["Reactor:1"], "nothing ran");
+    assert!(h.get("Reactor:1", "flaw").as_str().unwrap().contains("return"), "the error says return cannot be made together with other calls: {}", h.get("Reactor:1", "flaw"));
+}
+
 #[test]
 fn a_request_that_was_out_when_the_seat_restarted_is_asked_again_and_not_waited_for_for_ever() {
     let h = host();
@@ -585,15 +648,13 @@ fn edit_pushes_a_frame_on_top_and_leaves_the_caller_below() {
 }
 
 #[test]
-fn arguments_may_be_json_text_and_only_the_first_call_of_edit_or_return_counts() {
+fn arguments_may_be_json_text_and_a_call_of_a_tool_that_does_not_exist_is_dropped() {
     let h = host();
     two_frames(&h);
     feed(&h, "Reactor-1-1", "done", "tool_calls", "", Some(json!([
         {"name": "other", "arguments": "{}"},
-        {"name": "edit", "arguments": "{\"target\": \"Thing:c\", \"why\": \"c\"}"},
-        {"name": "return", "arguments": {"value": {"n": 9}, "why": "x"}}])));
-    assert_eq!(tops(&h), ["Reactor:1", "Thing:a", "Thing:c"]);
-    assert_eq!(h.get("Thing:a", "n"), json!(1), "the later return was not run");
+        {"name": "edit", "arguments": "{\"target\": \"Thing:c\", \"why\": \"c\"}"}])));
+    assert_eq!(tops(&h), ["Reactor:1", "Thing:a", "Thing:c"], "the one call that exists is the answer");
 }
 
 #[test]
