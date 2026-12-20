@@ -1446,3 +1446,30 @@ fn an_edit_whose_write_a_peer_refused_has_not_returned_and_the_model_is_told_in_
     assert_eq!(h.get("Reactor:1", "outbox"), json!(0));
     assert_eq!(h.get("Reactor:1", "refused"), J::Null, "told once: it is not shown again as an ERROR");
 }
+
+const DIV: &str = "PACK div 1\nIMPORT reactor 1\nThing.n on-setter div:\n  WHEN this.n != None:\n    this.m = 10 / this.n\n";
+
+fn thing_with_a_setter_that_can_fail(h: &Host) {
+    h.load_pack("div", DIV).unwrap();
+    h.rebuild();
+    cliffvm::host::boot_started(h, &serde_json::Map::new(), true);   // the start grants the reactor its reach
+    h.pump();
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "stack": [{"t": "Reactor:1", "c": ""}, {"t": "Thing:a", "c": "a thing", "u": "True"}]})), "person");
+    h.pump();
+}
+
+#[test]
+fn an_edit_whose_write_a_setter_of_the_target_refuses_has_not_returned_and_the_model_is_told_why() {
+    let h = host();
+    thing_with_a_setter_that_can_fail(&h);
+    ret_slots(&h, "Reactor-1-1", json!({"n": 0}));
+    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a"], "the frame stays: {}", h.get("Reactor:1", "flaw"));
+    let top = h.get("Reactor:1", "stack").as_array().unwrap().last().unwrap().clone();
+    let told = top["m"].as_array().unwrap().last().unwrap()["content"].to_string();
+    assert!(told.contains("a write of your return was refused") && told.contains("division by zero"), "told: {told}");
+    // it writes again, and now it holds
+    ret_slots(&h, "Reactor-1-2", json!({"n": 2}));
+    assert_eq!(tops(&h), vec!["Reactor:1"], "back in the caller: {}", h.get("Reactor:1", "flaw"));
+    assert_eq!(h.get("Thing:a", "m"), json!(5.0));
+}
