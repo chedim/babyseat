@@ -146,6 +146,18 @@ fn only_the_uncovered_getters_of_an_entity_are_shown_not_the_rows_another_getter
 }
 
 #[test]
+fn the_text_of_an_entity_is_shown_though_a_summary_getter_reads_it() {
+    let h = host();
+    h.load_pack("note4", "PACK note4 1\nIMPORT reactor 1\nPage.text getter: 'the content of the page'\nPage.summary getter: 'a page: ' + this.text\n").unwrap();
+    h.rebuild();
+    h.born("Page:n", "Page", props(json!({"parents": ["cls:page"]})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"parents": ["cls:reactor"], "server": "claude", "returns": "text", "stack": [{"t": "Reactor:1", "c": "", "k": "edit"}, {"t": "Page:n", "c": "a page", "k": "examine"}]})), "person");
+    h.pump();
+    let said = h.get("Reactor:1", "prompt").to_string();
+    assert!(said.contains("Page:n.text = 'the content of the page'"), "the content is shown: {said}");
+}
+
+#[test]
 fn a_text_is_shown_with_its_text_and_what_it_reminds_of_and_no_other_getter_even_an_uncovered_one() {
     let h = host();
     h.load_pack("note3", "PACK note3 1\nIMPORT reactor 1\nIMPORT semtext 1\nSemText.lone getter: 'x' * 50\n").unwrap();
