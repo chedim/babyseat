@@ -1,0 +1,198 @@
+[
+  {
+    "name": "a seat with no model and no name asks in the input slot",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/link.c1f",
+      "membrane/packs/components.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/fetch.c1f",
+      "membrane/packs/router.c1f",
+      "membrane/packs/settings.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f",
+      "membrane/packs/wizard.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {}
+      },
+      {
+        "eid": "Model:tiny",
+        "class": "Model",
+        "props": {
+          "name": "tiny",
+          "listed": true,
+          "chat_ok": true
+        }
+      },
+      {
+        "eid": "Model:big",
+        "class": "Model",
+        "props": {
+          "name": "big",
+          "listed": true,
+          "chat_ok": true
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "Boot:seat",
+        "prop": "started",
+        "value": true
+      }
+    ],
+    "expect": [
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "input",
+        "equals": "membrane::Form:wizard"
+      },
+      {
+        "eid": "membrane::Form:wizard",
+        "prop": "spec.title",
+        "equals": "Set up the seat"
+      },
+      {
+        "eid": "membrane::Form:wizard",
+        "prop": "fields.0.name",
+        "equals": "model"
+      },
+      {
+        "eid": "membrane::Form:wizard",
+        "prop": "fields.0.kind",
+        "equals": "select"
+      },
+      {
+        "eid": "membrane::Form:wizard",
+        "prop": "fields.0.options.0",
+        "equals": "big"
+      },
+      {
+        "eid": "membrane::Form:wizard",
+        "prop": "fields.1.name",
+        "equals": "name"
+      }
+    ]
+  },
+  {
+    "name": "a seat that lists no model does not ask yet",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/link.c1f",
+      "membrane/packs/components.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/fetch.c1f",
+      "membrane/packs/router.c1f",
+      "membrane/packs/settings.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f",
+      "membrane/packs/wizard.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {}
+      }
+    ],
+    "writes": [
+      {
+        "eid": "Boot:seat",
+        "prop": "started",
+        "value": true
+      }
+    ],
+    "expect": [
+      {
+        "eid": "membrane::Wizard:main",
+        "prop": "missing",
+        "equals": false
+      }
+    ]
+  },
+  {
+    "name": "the answered form sets the model and the name",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/link.c1f",
+      "membrane/packs/components.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/fetch.c1f",
+      "membrane/packs/router.c1f",
+      "membrane/packs/settings.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f",
+      "membrane/packs/wizard.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {}
+      },
+      {
+        "eid": "Model:tiny",
+        "class": "Model",
+        "props": {
+          "name": "tiny",
+          "listed": true,
+          "chat_ok": true
+        }
+      },
+      {
+        "eid": "Model:big",
+        "class": "Model",
+        "props": {
+          "name": "big",
+          "listed": true,
+          "chat_ok": true
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "Boot:seat",
+        "prop": "started",
+        "value": true
+      },
+      {
+        "eid": "membrane::Form:wizard",
+        "prop": "answer",
+        "value": [
+          {
+            "name": "model",
+            "label": "Model",
+            "value": "tiny"
+          },
+          {
+            "name": "name",
+            "label": "Name",
+            "value": "Bobzard"
+          }
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "eid": "Setting:model.chat",
+        "prop": "current",
+        "equals": "tiny"
+      },
+      {
+        "eid": "Setting:chat.name",
+        "prop": "current",
+        "equals": "Bobzard"
+      }
+    ]
+  }
+]

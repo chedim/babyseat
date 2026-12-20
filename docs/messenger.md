@@ -40,3 +40,7 @@ The Now page draws the open form in the place of the text box. The mic and Send 
 
 A submit is one `POST /membrane/chat/message` with `{text, form, answer}`: `text` is the answer as a message of the person (`Label: value, Label: value`), so the thread reads as a conversation and the reactor gets it in `unanswered`; `answer` (a list of `{name, label, value}`, one per field; a select not touched answers its first option) is written to `Form.answer`; and the slot is cleared, so the text box is back. `GET /membrane/chat/messages` carries the open form as `input` (`{eid, title, fields, submit}`, None when the slot holds none). A form already answered is not shown. Secret fields are not built.
 
+### The first-use wizard
+
+A seat with no model chosen, or no name, asks for them in the input slot (`membrane/packs/wizard.c1f`, no model involved): once the seat lists at least one model (the page's first read of `/ui/settings` makes it ask the model server), it makes `Form:wizard` (title "Set up the seat", a select `model` over the listed models, a text `name`) and puts it in `Chat:main.input`. When the form is answered it writes the chosen model to `Setting:model.chat.set` and a non-empty name to `Setting:chat.name.set`, the same rows the settings window writes. A seat that restarts with a model or name still missing asks again. An API key or a Claude login is not asked here.
+

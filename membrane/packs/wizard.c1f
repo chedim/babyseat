@@ -1,0 +1,24 @@
+PACK wizard 1
+IMPORT boot 1
+IMPORT chat 1
+IMPORT settings 1
+-- THE FIRST-USE WIZARD (docs/messenger.md, "The first-use wizard"): a seat with no model chosen, or no name, asks for them in the chat's input slot. No model is involved:
+-- the form is data and the answer is written to the settings rows the settings window writes.
+Boot.started on-setter wizard-start:
+  WHEN this.started != None:
+    membrane::Wizard:main = Wizard(name: 'main')
+Wizard.models getter: ${'Setting:model.list'}['current'] or []
+-- missing: the model or the name is not chosen yet; asks once the seat lists a model and the form is not answered
+Wizard.missing getter: (${'Setting:model.chat'}['chosen'] != True or ${'Setting:chat.name'}['chosen'] != True) and len(this.models) > 0 and ${'membrane::Form:wizard'}['answer'] == None
+Wizard.missing on-setter wizard-ask:
+  WHEN this.eid == 'membrane::Wizard:main' and this.missing == True:
+    FOR c IN ([1] if len([x for x in instances('Chat') if x.eid == 'membrane::Chat:main']) == 0 else []):
+      membrane::Chat:main = Chat(name: 'main')
+    membrane::Form:wizard = Form(title: 'Set up the seat', fields: [{'name': 'model', 'label': 'Model', 'kind': 'select', 'options': this.models}, {'name': 'name', 'label': 'Name', 'kind': 'text'}], submit: 'Save')
+    membrane::Chat:main.input = 'membrane::Form:wizard'
+Form.answer on-setter wizard-save:
+  WHEN this.eid == 'membrane::Form:wizard' and this.answer is List:
+    FOR m IN [${a}['value'] for a in this.answer if ${a}['name'] == 'model' and strip(str(${a}['value'])) != '']:
+      ('Setting:model.chat').set = m
+    FOR n IN [${a}['value'] for a in this.answer if ${a}['name'] == 'name' and strip(str(${a}['value'])) != '']:
+      ('Setting:chat.name').set = n
