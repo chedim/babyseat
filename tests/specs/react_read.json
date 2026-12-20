@@ -155,5 +155,150 @@
     "none": true
    }
   ]
+ },
+ {
+  "name": "Chat:main.unanswered is every person message since the chat last spoke, oldest first; Vm:<ns>.unprocessed is the newest of them",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/semtext.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/chat.c1f",
+   "membrane/packs/link.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {}
+   },
+   {
+    "eid": "membrane::Chat:main",
+    "class": "Chat",
+    "props": {
+     "waiting": [
+      "membrane::Chat:main:message:m1",
+      "membrane::Chat:main:message:m2"
+     ],
+     "last_person": "membrane::Chat:main:message:m2",
+     "last": "membrane::Chat:main:message:m2"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:m1",
+    "class": "ChatMessage",
+    "props": {
+     "text": "one",
+     "at": 100,
+     "sent_by": ""
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:m2",
+    "class": "ChatMessage",
+    "props": {
+     "text": "two",
+     "at": 200,
+     "sent_by": ""
+    }
+   },
+   {
+    "eid": "Vm:react",
+    "class": "Vm",
+    "props": {
+     "kind": "peer"
+    }
+   }
+  ],
+  "writes": [],
+  "expect": [
+   {
+    "eid": "membrane::Chat:main",
+    "prop": "unanswered.0.text",
+    "equals": "one"
+   },
+   {
+    "eid": "membrane::Chat:main",
+    "prop": "unanswered.1.text",
+    "equals": "two"
+   },
+   {
+    "eid": "Vm:react",
+    "prop": "unprocessed.text",
+    "equals": "two"
+   }
+  ]
+ },
+ {
+  "name": "a reply stamped between two person messages leaves only the later one unanswered",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/semtext.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/chat.c1f",
+   "membrane/packs/link.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {}
+   },
+   {
+    "eid": "membrane::Chat:main",
+    "class": "Chat",
+    "props": {
+     "waiting": [
+      "membrane::Chat:main:message:m1",
+      "membrane::Chat:main:message:m2"
+     ],
+     "last_person": "membrane::Chat:main:message:m2",
+     "last": "membrane::Chat:main:message:m2",
+     "last_reply_at": 150
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:m1",
+    "class": "ChatMessage",
+    "props": {
+     "text": "one",
+     "at": 100,
+     "sent_by": ""
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:m2",
+    "class": "ChatMessage",
+    "props": {
+     "text": "two",
+     "at": 200,
+     "sent_by": ""
+    }
+   },
+   {
+    "eid": "Vm:react",
+    "class": "Vm",
+    "props": {
+     "kind": "peer"
+    }
+   }
+  ],
+  "writes": [],
+  "expect": [
+   {
+    "eid": "membrane::Chat:main",
+    "prop": "unanswered.0.text",
+    "equals": "two"
+   },
+   {
+    "eid": "membrane::Chat:main",
+    "prop": "unanswered.1",
+    "equals": null
+   },
+   {
+    "eid": "Vm:react",
+    "prop": "unprocessed.text",
+    "equals": "two"
+   }
+  ]
  }
 ]

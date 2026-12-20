@@ -53,7 +53,7 @@ Vm.kind getter: 'peer' if this.link != None else 'page'
 -- is stamped before it and does NOT (it used to: the getter compared the message with `Chat:main.last`, and such a reply moved `last` past it, so the signal came out empty and the message was lost). The stamps are stored,
 -- so a mind that restarts does not answer a message twice. NOTHING reads `unprocessed`, so it is an UNCOVERED getter: its change is an engine SIGNAL
 -- the mind reacts to -- no subscription, no poll, no inbox append.
-Vm.unprocessed getter: ${'membrane::Chat:main'}['unanswered']
+Vm.unprocessed getter: ${'membrane::Chat:main'}['newest_unanswered']
 
 -- GOAL REPORTS (internal): the goals whose completion report is not yet handled. Uncovered -> a SIGNAL, so the reactor
 -- picks a report up and closes/sends back the goal with NO chat row; the reactor acknowledges it (report_handled_ts).
