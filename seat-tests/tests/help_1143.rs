@@ -9,7 +9,7 @@ use serde_json::Value as J;
 use std::path::PathBuf;
 
 fn repo() -> PathBuf { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap() }
-const TOPICS: [&str; 14] = ["start", "c1f", "packs", "semtext", "sql", "settings", "page", "environment", "edit", "peers", "os", "files", "chat", "index"];
+const TOPICS: [&str; 15] = ["start", "c1f", "packs", "semtext", "sql", "settings", "page", "environment", "edit", "peers", "os", "lsp", "files", "chat", "index"];
 
 struct Block { topic: String, kind: String, body: String, line: usize }
 

@@ -9,6 +9,7 @@ There is no shell, and no `Path`, `ls` or `cat`: the machine is reached through 
 | read a file | examine `File:<path>`, read `text` |
 | list a folder | examine `Dir:<path>`, read `names` (examine it with `fields: ["entries"]` for size and kind) |
 | change a file | a write on `File:<path>` (`Help:files`) or a hunk (`Help:edit`) |
+| read a file's errors and outline from a language server | create `lsp::Server:<name>` and `lsp::Doc:<path>`, read the Doc (`Help:lsp`) |
 | run a program | edit `os::Process:<key>` and return its `spawn` (`Help:os`) |
 | keep a fact | edit `Memory:<name>` and return its `text` |
 | find what was said or kept | `recall` |
@@ -28,4 +29,5 @@ If what you want is not in this table, it is an entity of a pack: read `Help:pac
 - `Help:peers` - the programs and seats linked to this one: how they show up, how to read their nodes
 - `Help:files` - files and folders as entities (`File:<path>`, `Dir:<path>`): read a file, list a folder, write, move, delete
 - `Help:os` - the os peer and its `Process` entities: programs started by argv
+- `Help:lsp` - the lsp peer: a language server's errors and outline for a file, as entities
 - `Help:chat` - the chat and how it is answered
