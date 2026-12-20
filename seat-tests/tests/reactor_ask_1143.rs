@@ -214,25 +214,70 @@ fn fan_host() -> Host {
 }
 fn two_examines() -> J { json!([{"name": "examine", "arguments": {"targets": ["Thing:a"], "why": "a"}}, {"name": "examine", "arguments": {"targets": ["Thing:b"], "why": "b"}}]) }
 
+/// the request a job of a multicall has open
+fn job(h: &Host, rid: &str, i: usize) -> String { h.get(&format!("Reactor:job-{rid}-{i}"), "open").as_str().unwrap_or_else(|| panic!("job {i} is not asked")).to_string() }
+fn results(h: &Host) -> Vec<String> { h.get("Reactor:1", "stack")[0]["m"].as_array().unwrap().iter().skip(1).map(|x| x["content"].as_str().unwrap().to_string()).collect() }
+
 #[test]
-fn several_calls_in_one_answer_run_one_after_another_and_the_caller_gets_one_result_per_call_in_order() {
+fn several_calls_in_one_answer_run_at_the_same_time_and_the_caller_gets_one_result_per_call_in_order() {
     let h = fan_host();
     calls(&h, "Reactor-1-1", two_examines());
-    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a"], "the first call runs first");
-    let m = h.get("Reactor:1", "stack")[0]["m"].clone();
-    assert_eq!(m.as_array().unwrap().len(), 1, "the caller keeps ONE assistant message with all the calls: {m}");
-    assert_eq!(m[0]["tool_calls"].as_array().unwrap().len(), 2);
-    ret_text(&h, &h.get("Reactor:1", "open").as_str().unwrap().to_string(), "found a");
-    assert_eq!(tops(&h), vec!["Reactor:1", "Thing:b"], "the second call runs when the first has returned, the caller still waits");
-    ret_text(&h, &h.get("Reactor:1", "open").as_str().unwrap().to_string(), "found b");
-    assert_eq!(tops(&h), vec!["Reactor:1"]);
+    h.pump();
+    let (a, b) = (job(&h, "Reactor-1-1", 0), job(&h, "Reactor-1-1", 1));
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "the caller waits");
+    assert!(h.get("Reactor:job-Reactor-1-1-1", "prompt").as_str().unwrap().starts_with("Examining Thing:b"));
+    ret_text(&h, &b, "found b");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "one is still out");
+    ret_text(&h, &a, "found a");
+    h.pump();
     let m = h.get("Reactor:1", "stack")[0]["m"].clone();
     let roles: Vec<&str> = m.as_array().unwrap().iter().map(|x| x["role"].as_str().unwrap()).collect();
-    assert_eq!(roles, vec!["assistant", "tool", "tool"], "one assistant message, then one result per call: {m}");
-    assert_eq!((m[1]["content"].as_str().unwrap(), m[2]["content"].as_str().unwrap()), ("found a", "found b"), "in the order of the calls");
-    let ids: Vec<String> = m[0]["tool_calls"].as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap().to_string()).collect();
-    assert_eq!(ids.len(), 2);
-    assert_ne!(ids[0], ids[1], "each call has its own id");
+    assert_eq!(roles, vec!["assistant", "tool", "tool"], "{m}");
+    assert_eq!(results(&h), vec!["found a", "found b"], "in the order of the calls, not of the returns");
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "asked once, with both");
+    assert!(!h.exists("Reactor:job-Reactor-1-1-0") && !h.exists("Report:Reactor-1-1-0"), "the jobs and their reports are gone");
+}
+
+#[test]
+fn a_call_that_names_an_earlier_one_waits_for_it_and_gets_its_result_in_its_context() {
+    let h = fan_host();
+    calls(&h, "Reactor-1-1", json!([{"name": "examine", "arguments": {"targets": ["Thing:a"], "why": "a", "ref": "spec"}}, {"name": "examine", "arguments": {"targets": ["Thing:b"], "why": "b", "context": "use: $spec; keep $HOME"}}]));
+    h.pump();
+    assert!(!h.exists("Reactor:job-Reactor-1-1-1"), "the second waits");
+    let a = job(&h, "Reactor-1-1", 0);
+    ret_text(&h, &a, "twelve boats");
+    h.pump();
+    let p = h.get("Reactor:job-Reactor-1-1-1", "prompt");
+    assert!(p.as_str().unwrap().contains("CONTEXT use: twelve boats; keep $HOME"), "{p}");
+    let b = job(&h, "Reactor-1-1", 1);
+    ret_text(&h, &b, "done");
+    h.pump();
+    assert!(h.get("Reactor:1", "prompt").as_str().unwrap().contains("REFS $spec"), "the name stays in the frame");
+}
+
+#[test]
+fn a_call_that_names_one_that_gave_up_is_not_run() {
+    let h = fan_host();
+    calls(&h, "Reactor-1-1", json!([{"name": "examine", "arguments": {"targets": ["Thing:a"], "why": "a", "ref": "spec"}}, {"name": "examine", "arguments": {"targets": ["Thing:b"], "why": "b", "context": "$spec"}}]));
+    h.pump();
+    let a = job(&h, "Reactor-1-1", 0);
+    call(&h, &a, "return", json!({"failed": "no spec", "why": "t"}));
+    h.pump();
+    h.pump();
+    assert_eq!(results(&h), vec!["failed: no spec", "failed: waits on $spec, which failed"]);
+}
+
+#[test]
+fn a_name_is_used_in_a_later_answer_until_the_frame_returns() {
+    let h = fan_host();
+    call(&h, "Reactor-1-1", "examine", json!({"targets": ["Thing:a"], "why": "a", "ref": "spec"}));
+    ret_text(&h, "Reactor-1-2", "twelve boats");
+    again(&h, "Reactor-1-3", "examine", json!({"targets": ["Thing:b"], "why": "b", "context": "see $spec"}));
+    assert!(h.get("Reactor:1", "prompt").as_str().unwrap().contains("CONTEXT see twelve boats"));
+    ret_text(&h, "Reactor-1-4", "ok");
+    ret_text(&h, "Reactor-1-5", "answered");
+    assert!(!h.get("Reactor:1", "prompt").to_string().contains("REFS"), "the return ends the names");
 }
 
 #[test]
@@ -282,13 +327,14 @@ fn a_frame_keeps_only_its_last_exchange_so_it_does_not_grow_with_the_calls_it_ma
 fn two_recalls_in_one_answer_each_get_their_own_note_and_both_notes_are_retired_when_they_return() {
     let h = fan_host();
     calls(&h, "Reactor-1-1", json!([{"name": "recall", "arguments": {"query": "boats", "why": "a"}}, {"name": "recall", "arguments": {"query": "tides", "why": "b"}}]));
-    assert_eq!(tops(&h), vec!["Reactor:1", "Memory:rq-Reactor-1-1-0"], "the first recall runs on its own note");
-    ret_text(&h, "Reactor-1-2", "about boats");
-    assert_eq!(tops(&h), vec!["Reactor:1", "Memory:rq-Reactor-1-1-1"], "the second recall has another note");
-    ret_text(&h, "Reactor-1-3", "about tides");
-    assert_eq!(tops(&h), vec!["Reactor:1"]);
-    let m = h.get("Reactor:1", "stack")[0]["m"].clone();
-    assert_eq!((m[1]["content"].as_str().unwrap(), m[2]["content"].as_str().unwrap()), ("about boats", "about tides"));
+    for _ in 0..5 { std::thread::sleep(std::time::Duration::from_millis(40)); h.pump(); }
+    assert!(h.exists("Memory:rq-Reactor-1-1-0") && h.exists("Memory:rq-Reactor-1-1-1"));
+    let (a, b) = (job(&h, "Reactor-1-1", 0), job(&h, "Reactor-1-1", 1));
+    ret_text(&h, &a, "about boats");
+    ret_text(&h, &b, "about tides");
+    h.pump();
+    assert_eq!(results(&h), vec!["about boats", "about tides"]);
+    assert!(!h.exists("Memory:rq-Reactor-1-1-0") && !h.exists("Memory:rq-Reactor-1-1-1"));
 }
 
 #[test]
