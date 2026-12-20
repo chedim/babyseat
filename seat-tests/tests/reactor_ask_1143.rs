@@ -505,7 +505,8 @@ fn file_frame(h: &Host, mode: &str) -> String {
     let p = d.join("v.txt").to_string_lossy().to_string();
     h.born(&format!("File:{p}"), "File", props(json!({"path": p})), "person");
     h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "stack": [{"t": "Reactor:1", "c": ""}, {"t": format!("File:{p}"), "c": "w", "k": mode}]})), "person");
-    h.pump();
+    // the file is read when the prompt first wants it: the ask follows the disk's answer
+    for _ in 0..200 { h.pump(); if h.exists("membrane::LlmRequest:Reactor-1-1") { break; } std::thread::sleep(std::time::Duration::from_millis(10)); }
     p
 }
 fn tool_names(h: &Host, rid: &str) -> Vec<String> {

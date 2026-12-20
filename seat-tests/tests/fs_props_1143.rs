@@ -111,3 +111,19 @@ fn a_file_that_was_looked_at_before_it_existed_is_made_by_writing_its_content() 
     until(&h, || read(&x) == "made\n" && h.get(&id, "content") == json!("made\n"));
     assert_eq!(read(&x), "made\n", "{} {}", h.get(&id, "write_result"), h.get(&id, "refused"));
 }
+
+#[test]
+fn a_files_content_is_not_read_when_nothing_reads_it() {
+    let (h, d) = (host(), dir());
+    let x = d.join("a/x.txt");
+    std::fs::write(&x, "quokka\n").unwrap();
+    thing(&h, &d);
+    let id = format!("File:{}", x.display());
+    h.born(&id, "File", Map::new(), "person");
+    for _ in 0..10 { h.pump(); std::thread::sleep(std::time::Duration::from_millis(10)); }
+    let kept = h.snapshot().get(&id).map(|e| e.to_string()).unwrap_or_default();
+    assert!(!kept.contains("quokka"), "nobody read it: {kept}");
+    until(&h, || h.get(&id, "content") == json!("quokka\n"));
+    assert_eq!(h.get(&id, "content"), json!("quokka\n"), "read when asked, and kept");
+    assert_eq!(h.get(&id, "content"), json!("quokka\n"));
+}

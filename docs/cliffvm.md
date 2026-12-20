@@ -157,7 +157,7 @@ How to replace the banner is in `default_banner.c1f` (its comments), never in th
 - **A read computes.** Reading a dirty getter evaluates it and keeps the value and what it read; reading a clean one returns the value kept. A getter nobody reads is never computed (today a `File`'s `content` is read from disk at every append to it, whether or not anyone looks).
 - **A setter is a reader.** A setter still fires when a value it watches changes: a dirty mark that reaches it makes the round read that getter, and it fires only if the value differs from the last one it saw.
 - **What is outside the engine is a reader too, and keeps being told.** A page, a peer's subscription and a door wait hold a standing read: a mark that reaches what they hold makes the engine read it in that round, so they see changes as they do now.
-- **A slow read finishes.** A getter that asked the disk, a database or the network reads `pending`; the answer marks it dirty again, so whoever holds it reads it then. `lazy getter` does not do this today (a disk read it alone asked for is never finished).
+- **A slow read finishes.** A getter that asked the disk, a database or the network reads `pending`; the answer marks it dirty again, so whoever holds it reads it then. `lazy cached getter` does this today; a plain `lazy getter` keeps nothing, so an outside reader that asks again gets `pending` every other time.
 - **A failure is found by reading.** `failed` and the class `Error` show what the last evaluation found; a getter that was never read has no failure to show. `ent_near_states` and `ent_near_eps` are eager for this reason today and need a standing reader.
 - **Stored queries stay as they are:** `sql` does not see a getter's value in a stored row and refuses such a query, as it does now.
 - **To check before it is built:** `instances` over a property only a getter sets (does listing have to read every one?); the parallel getter threads (docs/waves.md), which evaluate dirty getters ahead of need; the values a warm boot rebuilds; unload, which keeps a dirty getter's old value nowhere to be seen; and the speed of a round, measured before and after.
@@ -323,6 +323,8 @@ Tests: `seat-tests/tests/peers_1143.rs`, `peers_auth_1143.rs`, `peers_super_1143
 `target.prop += value` in a setter (`cliffvm:tests/append_assign_1143.rs`) joins the value to what the property holds: text after text, a list's items after a list, number plus number; an empty property takes the value and a `None` appends nothing; anything else is refused with a receipt. The appends of one setter run are one write (a `FOR` appends once per pass); appends from different triggers join; two setters appending to each other stop as any loop does. A local cannot be appended to.
 
 ## Files and folders
+
+A file's `content` is a `lazy cached getter`: the disk is read when something reads `content`, not when the file changes, and what was read is kept until the file does.
 
 `File:<path>` and `Dir:<path>` (`membrane/packs/fs.c1f`) read the disk, and writing their properties writes it: `File.content = …` writes the file, `+=` appends to it, `Dir.entries[name] = File:<other>` moves that file there and `= None` deletes it. The handlers are `on-write`, so a change made by another program is read and never written back. A `read`, `listdir` or `stat` that overlaps a write of its path is made again (`cliffvm:src/drivers.rs`), so a property never keeps a half-written answer.
 

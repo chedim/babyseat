@@ -20,7 +20,7 @@ VERB File.delete()
 
 File.at getter: this.path or after(this.eid, 'File:')
 Dir.at getter: this.path or after(this.eid, 'Dir:')
-File.content getter: read(this.at) if this.at and (this.seen or True) else None
+File.content lazy cached getter: read(this.at) if this.at and (this.seen or True) else None
 File.info getter: stat(this.at) if this.at and (this.seen or True) else None
 -- a folder's entries: name -> the File or Dir of that name (their `info` has kind and size)
 Dir.listed getter: listdir(this.at) if this.at and (this.seen or True) else []
