@@ -1,0 +1,21 @@
+PACK migrate_rosie 1
+IMPORT chat 1
+-- ONE-OFF (docs/rosie-migration.md): a Rosie-era main chat becomes the two-way list of messages. Run on a COPY: write `Migrate:rosie.go`.
+-- the person's messages of the main chat, oldest first, each with its turn's response when it has one (the key range holds every child too: `parents` says which row is a message)
+Migrate.rows getter: sql("select m.k as k, cast(json_extract(m.body, '$.props.at') as real) as at, cast(json_extract(t.body, '$.props.ended') as real) as ended, json_extract(r.body, '$.props.text') as reply from c_field m left join c_field t on t.k = m.k || ':turn' left join c_field r on r.k = m.k || ':turn:response' where m.k >= 'membrane::Chat:main:message:' and m.k < 'membrane::Chat:main:message;' and json_extract(m.body, '$.props.parents') like '%cls:chatmessage%' order by at") if this.go == True else None
+-- the replies to make: [id, at, text]
+Migrate.replies getter: [['membrane::Chat:main:message:' + before(str(${r}['ended'] * 1000), '.') + '-p', ${r}['ended'], ${r}['reply']] for r in (this.rows or []) if ${r}['reply'] != None and ${r}['ended'] != None]
+-- every message of the new list in order, then each neighbouring pair of it
+Migrate.order getter: sort_by(concat([{'at': ${r}['at'], 'id': ${r}['k']} for r in (this.rows or [])], [{'at': p[1], 'id': p[0]} for p in this.replies]), 'at', False)
+Migrate.places getter: fold([], [concat(acc, [len(acc)]) for m in this.order])
+Migrate.links getter: [[(this.order[i - 1])['id'], (this.order[i])['id']] for i in this.places if i > 0]
+Migrate.links on-setter migrate-rosie:
+  WHEN len(this.order) > 0 and ${'membrane::Chat:main'}['last'] == None:
+    FOR p IN this.replies:
+      (p[0]) = ChatMessage(text: p[2], at: p[1], sent_by: 'reactor', via: 'reactor')
+    FOR l IN this.links:
+      (l[1]).prev = l[0]
+      (l[0]).next = l[1]
+    membrane::Chat:main.last = (this.order[len(this.order) - 1])['id']
+    membrane::Chat:main.last_person = (this.rows[len(this.rows) - 1])['k']
+    membrane::Chat:main.last_reply_at = (this.order[len(this.order) - 1])['at']
