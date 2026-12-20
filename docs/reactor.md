@@ -54,7 +54,7 @@ The frame of **another entity** (one the model examines or edits) shows its **un
 
 **A slot with a declared type** (`PROP Class.name: type`, docs/cliffvm.md) is checked before it is written: an answer that sets it to a value of another type is an explicit error that names the slot, the type and the value (`slot enabled is a bool: you gave the text 'yes'`), and the model is asked again. A slot with no declaration takes any value.
 
-The engine's own `refused` note (written on an entity when one of its writes is refused) is the reactor's machinery too: it is not shown to the model, so a refused write does not change what is shown and never asks again.
+The engine's own `refused` note (written on an entity when one of its writes is refused) is not one of the reactor's values. A refusal from outside (a peer refused a write the model made: `os::Process:x.argv`) is shown in the next ask as `ERROR: a write of yours was refused: <why>`; it asks by itself when nothing else does, and is cleared once an ask that showed it is answered. The engine's `loop:` notes (a second write of one slot in one round) are its own machinery: they are not shown and never ask.
 
 **Paused, the reactor asks nothing.** While `membrane::Pause:main.paused` is true (the person's pause switch) no request is written; everything else goes on, a reply already on its way is applied, and on resume the reactor asks what it is then shown.
 

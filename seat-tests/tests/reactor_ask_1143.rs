@@ -846,6 +846,23 @@ fn the_engines_refused_note_is_not_shown_and_does_not_ask_again() {
 }
 
 #[test]
+fn a_write_a_peer_refused_is_shown_to_the_model_as_an_error_and_only_once() {
+    let h = host();
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "mood": "calm"})), "person");
+    h.pump();
+    // it arrives while an ask is out: the answer of that ask must not lose it
+    h.refuse("Reactor:1", "only spawn can be written".to_string());
+    h.pump();
+    ret_slots(&h, "Reactor-1-1", json!({}));
+    let p = h.get("Reactor:1", "prompt");
+    assert_eq!(h.get("Reactor:1", "n"), json!(2), "asked again");
+    assert!(p.as_str().unwrap().contains("ERROR: a write of yours was refused: only spawn can be written"), "{p}");
+    ret_slots(&h, "Reactor-1-2", json!({}));
+    assert_eq!(h.get("Reactor:1", "n"), json!(2), "shown once, nothing more to ask");
+    assert!(!h.get("Reactor:1", "prompt").as_str().unwrap().contains("was refused"));
+}
+
+#[test]
 fn a_slot_of_a_declared_type_takes_that_type_only_and_the_error_names_the_slot_the_type_and_the_value() {
     let h = host();
     h.load_pack("thingt", "PACK thingt 1\nPROP Thing.n: number\n").unwrap();
