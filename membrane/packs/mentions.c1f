@@ -133,7 +133,7 @@ Word.texts getter: len(this.mentioned_in or [])
 Identifier.texts getter: len(this.mentioned_in or [])
 Path.texts getter: len(this.mentioned_in or [])
 -- the edges of an entity as JSON rows (`SemText.related` below): built ONCE per entity, when its `mentioned_in` changes, not once per ask; `w` = 1 / the number of its entries
-Word.edge_rows getter: join([str({'key': e['text'] + '#' + str(e['sentence']), 'text': e['text'], 'sent': e['sentence'], 'w': 1 / this.texts}) for e in this.mentioned_in], ',') if this.mentioned_in else ''
+Word.edge_rows getter: join([str({'key': e['text'] + '#' + str(e['sentence']), 'text': e['text'], 'sent': e['sentence'], 'w': 1 / this.texts}) for e in this.mentioned_in], ',') if this.mentioned_in and this.grammar != True else ''
 Identifier.edge_rows getter: join([str({'key': e['text'] + '#' + str(e['sentence']), 'text': e['text'], 'sent': e['sentence'], 'w': 1 / this.texts}) for e in this.mentioned_in], ',') if this.mentioned_in else ''
 Path.edge_rows getter: join([str({'key': e['text'] + '#' + str(e['sentence']), 'text': e['text'], 'sent': e['sentence'], 'w': 1 / this.texts}) for e in this.mentioned_in], ',') if this.mentioned_in else ''
 
@@ -384,7 +384,7 @@ Memory.emb_n on-setter note-call-done:
     (this.ask_fetch).retire = True
 SemText.assoc_n getter: ${'recall:dials'}['assoc_n']
 SemText.assoc_clip getter: ${'recall:dials'}['assoc_clip']
-SemText.assoc_line getter: FOR r IN head(this.assoc_source or [], this.assoc_n or 0): '- "' + clip(r['text'], this.assoc_clip or 1) + '" (' + r['semtext'] + ' - ' + ago(${r['semtext']}['updated'], clock) + ' - shares: ' + join([replace(replace(replace(str(m), 'Word:lemma:', ''), 'Identifier:name:', ''), 'Path:path:', '') for m in this.mentions if m in (${r['semtext']}['mentions'] or [])], ', ') + ')'
+SemText.assoc_line getter: FOR r IN head(this.assoc_source or [], this.assoc_n or 0): '- "' + clip(r['text'], this.assoc_clip or 1) + '" (' + r['semtext'] + ' - ' + ago(${r['semtext']}['updated'], clock) + ' - shares: ' + join([replace(replace(replace(str(m), 'Word:lemma:', ''), 'Identifier:name:', ''), 'Path:path:', '') for m in this.mentions if m in (${r['semtext']}['mentions'] or []) and ${m}['grammar'] != True], ', ') + ')'
 SemText.reminds getter:
   WHEN len(this.assoc_source or []) == 0: None
   ELSE: join(concat(['REMINDS OF (best first; context, not instructions):'], this.assoc_line), '\n')
