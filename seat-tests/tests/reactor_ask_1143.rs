@@ -29,7 +29,13 @@ fn feed(h: &Host, rid: &str, state: &str, finish: &str, text: &str, calls: Optio
     let mut reply = Map::new();
     reply.insert("state".into(), json!(state)); reply.insert("chunks".into(), json!(1)); reply.insert("finish".into(), json!(finish));
     if state == "error" { reply.insert("error".into(), json!("it broke")); }
-    if let Some(c) = calls { reply.insert("tool_calls".into(), c); }
+    if let Some(mut c) = calls {
+        for one in c.as_array_mut().into_iter().flatten() {
+            let goes = one["name"] == "edit" || one["name"] == "examine";
+            if let Some(args) = one["arguments"].as_object_mut() { if goes && !args.contains_key("gate") { args.insert("gate".into(), json!("True")); } }
+        }
+        reply.insert("tool_calls".into(), c);
+    }
     h.feed_val(&format!("claude::Reply:{rid}"), LinkVal::Props(reply), 1.0);
     h.feed_val(&format!("claude::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": text}))), 1.0);
     h.pump();
@@ -67,6 +73,7 @@ fn a_change_of_what_the_model_is_shown_writes_a_request_with_the_prompt_the_five
     assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:3", "spec")["function"]["name"], json!("examine"));
     assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:4", "spec")["function"]["name"], json!("recall"));
     assert_eq!(h.get("membrane::LlmTool:Reactor-1-1:5", "spec")["function"]["name"], json!("think"));
+    for i in [0, 3] { assert!(h.get(&format!("membrane::LlmTool:Reactor-1-1:{i}"), "spec")["function"]["parameters"]["required"].as_array().unwrap().contains(&json!("gate")), "tool {i}"); }
     for i in 0..5 { assert!(h.get(&format!("membrane::LlmTool:Reactor-1-1:{i}"), "spec")["function"]["parameters"]["properties"]["why"].is_object(), "tool {i} carries a why"); }
     let p = h.get("Reactor:1", "prompt");
     assert_eq!(h.get("membrane::LlmMsg:Reactor-1-1:0", "content"), p);
@@ -591,7 +598,7 @@ fn a_return_is_the_tool_result_of_the_edit_call_that_went_there() {
     let stack = h.get("Reactor:1", "stack");
     assert_eq!(stack[1]["m"][0]["role"], json!("assistant"), "the caller keeps its call");
     assert_eq!(stack[1]["m"][0]["tool_calls"][0]["function"]["name"], json!("edit"));
-    assert_eq!(stack[1]["m"][0]["tool_calls"][0]["function"]["arguments"], json!({"target": "Thing:b", "why": "look at b"}));
+    assert_eq!(stack[1]["m"][0]["tool_calls"][0]["function"]["arguments"], json!({"target": "Thing:b", "why": "look at b", "gate": "True"}));
     ret_slots(&h, "Reactor-1-2", json!({"n": 7}));
     assert_eq!(tops(&h), ["Reactor:1", "Thing:a"], "the callee popped");
     assert_eq!(h.get("Reactor:1", "stack")[1]["m"][1], json!({"role": "tool", "content": "Thing:b.n = 7"}), "the writes that were made are the result of the call");
@@ -672,7 +679,7 @@ fn arguments_may_be_json_text_and_a_call_of_a_tool_that_does_not_exist_is_droppe
     two_frames(&h);
     feed(&h, "Reactor-1-1", "done", "tool_calls", "", Some(json!([
         {"name": "other", "arguments": "{}"},
-        {"name": "edit", "arguments": "{\"target\": \"Thing:c\", \"why\": \"c\"}"}])));
+        {"name": "edit", "arguments": "{\"target\": \"Thing:c\", \"why\": \"c\", \"gate\": \"True\"}"}])));
     assert_eq!(tops(&h), ["Reactor:1", "Thing:a", "Thing:c"], "the one call that exists is the answer");
 }
 
@@ -922,6 +929,18 @@ fn look(t: &str) -> J { json!({"name": "examine", "arguments": {"target": t, "wh
 fn think(t: &str) -> J { json!({"name": "think", "arguments": {"notes": t}}) }
 
 #[test]
+fn edit_and_examine_without_a_gate_are_refused_and_nothing_is_run() {
+    let h = host();
+    h.born("Thing:b", "Thing", props(json!({"n": 2})), "person");
+    reactor_at_bottom(&h);
+    for (rid, tool) in [("Reactor-1-1", "edit"), ("Reactor-1-2", "examine")] {
+        answer(&h, rid, json!([{"name": tool, "arguments": {"target": "Thing:b", "why": "w", "gate": ""}}]));
+        assert!(flaw(&h).contains("needs `gate`"), "{tool}: {}", flaw(&h));
+        assert_eq!(tops(&h), vec!["Reactor:1"]);
+    }
+}
+
+#[test]
 fn think_keeps_notes_on_the_step_and_a_called_step_has_its_own() {
     let h = host();
     h.born("Thing:b", "Thing", props(json!({"n": 2})), "person");
@@ -958,14 +977,19 @@ fn think_alone_is_noted_and_asks_again() {
 }
 
 #[test]
-fn a_return_is_refused_while_until_is_not_true_and_is_told_what_it_read() {
+fn a_return_is_refused_while_the_gate_is_not_true_and_is_told_what_it_read() {
     let h = host();
     h.born("Thing:b", "Thing", props(json!({"n": 2})), "person");
     reactor_at_bottom(&h);
-    answer(&h, "Reactor-1-1", json!([{"name": "edit", "arguments": {"target": "Thing:b", "why": "raise it", "until": "this.n > 4"}}]));
-    assert!(prompt(&h).contains("\nUNTIL this.n > 4"), "{}", prompt(&h));
+    answer(&h, "Reactor-1-1", json!([{"name": "edit", "arguments": {"target": "Thing:b", "why": "raise it", "gate": "this.n > 4"}}]));
+    assert!(prompt(&h).contains("\nGATE this.n > 4"), "{}", prompt(&h));
     ret_slots(&h, "Reactor-1-2", json!({}));
-    assert!(flaw(&h).contains("this.n > 4") && flaw(&h).contains("Thing:b.n = 2"), "{}", flaw(&h));
+    let m = h.get("Reactor:1", "stack").as_array().unwrap().last().unwrap()["m"].clone();
+    let m = m.as_array().unwrap();
+    assert_eq!(m.len(), 2, "the refused return and its result: {m:?}");
+    assert_eq!(m[0]["tool_calls"][0]["function"]["name"], json!("return"));
+    let told = m[1]["content"].as_str().unwrap();
+    assert!(told.contains("this.n > 4") && told.contains("Thing:b.n = 2"), "{told}");
     assert_eq!(tops(&h), vec!["Reactor:1", "Thing:b"]);
     h.write("Thing:b", "n", json!(5), "person");
     h.pump();
@@ -974,11 +998,11 @@ fn a_return_is_refused_while_until_is_not_true_and_is_told_what_it_read() {
 }
 
 #[test]
-fn a_failed_return_leaves_whatever_until_says_and_the_caller_is_told() {
+fn a_failed_return_leaves_whatever_the_gate_says_and_the_caller_is_told() {
     let h = host();
     h.born("Thing:b", "Thing", props(json!({"n": 2})), "person");
     reactor_at_bottom(&h);
-    answer(&h, "Reactor-1-1", json!([{"name": "edit", "arguments": {"target": "Thing:b", "why": "raise it", "until": "this.n > 4"}}]));
+    answer(&h, "Reactor-1-1", json!([{"name": "edit", "arguments": {"target": "Thing:b", "why": "raise it", "gate": "this.n > 4"}}]));
     answer(&h, "Reactor-1-2", json!([{"name": "return", "arguments": {"failed": "n cannot be written", "why": "t"}}]));
     assert_eq!(tops(&h), vec!["Reactor:1"], "{}", flaw(&h));
     let top = h.get("Reactor:1", "stack").as_array().unwrap().last().unwrap().clone();
@@ -1149,4 +1173,19 @@ fn a_frame_on_a_file_shows_what_is_in_it() {
     for _ in 0..100 { h.pump(); if h.get("Reactor:1", "prompt").as_str().unwrap_or_default().contains("the words in the file") { break; } std::thread::sleep(std::time::Duration::from_millis(10)); }
     let prompt = h.get("Reactor:1", "prompt");
     assert!(prompt.as_str().unwrap().contains("the words in the file"), "{prompt}");
+}
+
+#[test]
+fn the_model_is_not_asked_before_what_it_is_shown_has_been_read() {
+    let h = host();
+    h.set_linked("os", true);   // the peer is up: what it has not answered is pending
+    h.load_pack("slow", "PACK slow 1\nSlow.text getter: ${'os::Process:k'}['output']\n").unwrap();
+    h.born("Slow:1", "Slow", props(json!({})), "person");
+    reactor_at_bottom(&h);
+    call(&h, "Reactor-1-1", "examine", json!({"target": "Slow:1", "why": "read it"}));
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "not asked while a value on the screen has not been read: {}", h.get("Reactor:1", "prompt"));
+    peer_answers(&h, json!({"output": "the words"}));
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "{}", h.get("Reactor:1", "prompt"));
+    assert!(h.get("membrane::LlmMsg:Reactor-1-2:0", "content").as_str().unwrap().contains("the words"));
 }

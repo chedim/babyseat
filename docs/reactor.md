@@ -58,13 +58,17 @@ The engine's own `refused` note (written on an entity when one of its writes is 
 
 **Paused, the reactor asks nothing.** While `membrane::Pause:main.paused` is true (the person's pause switch) no request is written; everything else goes on, a reply already on its way is applied, and on resume the reactor asks what it is then shown.
 
+## When the model is asked
+
+Not while a value of the frame's entity that the prompt would show is still being read (its reason is `pending`): the ask waits for it.
+
 ## A step's notes and its exit condition
 
 **`think(notes)`** keeps notes on the step that says it. It goes in the same answer as the other calls (alone, it is answered `noted` and the model is asked again), a newer one replaces the older, the prompt of that step shows them as `NOTES`, and they are gone when the step returns. Each step has its own: nothing a step it called does can overwrite them. **A step that already has results of `edit`, `examine` or `recall` and no notes may not call again:** the answer is refused and the model is told to `think` what it keeps from them, since the next results replace these.
 
-**`until`** is an optional argument of `edit` and `examine`: a c1f expression about the entity gone to (`this` is that entity). The step is shown `UNTIL <expression>`, and its `return` is refused while the expression is not `True`; the refusal says the value and what the expression read, each as `<id>.<name> = <value>`. A value that changes asks the step again.
+**`gate`** is a required argument of `edit` and `examine` (an answer with a call of either without it applies nothing and the model is told; a look at more fields of the entity it is already on takes none): a c1f expression about the entity gone to (`this` is that entity). The step is shown `GATE <expression>`, and its `return` is refused while the expression is not `True`; the refused `return` and its result, which says the value and what the expression read, each as `<id>.<name> = <value>`, are appended to that step's conversation, so it keeps what it had. A value that changes asks the step again.
 
-**Giving up:** `return(failed: <why>)` leaves the step whatever its `until` says, sets nothing, and its caller's result is `failed: <why>`.
+**Giving up:** `return(failed: <why>)` leaves the step whatever its `gate` says, sets nothing, and its caller's result is `failed: <why>`.
 
 ## The prompt
 

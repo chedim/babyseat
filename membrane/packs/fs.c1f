@@ -25,8 +25,8 @@ File.info getter: stat(this.at) if this.at and (this.seen or True) else None
 -- a folder's entries: name -> the File or Dir of that name (their `info` has kind and size)
 Dir.listed getter: listdir(this.at) if this.at and (this.seen or True) else []
 Dir.base getter: this.at if endswith(this.at, '/') else this.at + '/'
-Dir.entries getter: dict([[${e}['name'], ('Dir:' if ${e}['kind'] == 'dir' else 'File:') + this.base + ${e}['name']] for e in (this.listed or [])])
-Dir.names getter: keys(this.entries or {})
+Dir.entries getter: dict([[${e}['name'], ('Dir:' if ${e}['kind'] == 'dir' else 'File:') + this.base + ${e}['name']] for e in this.listed]) if this.listed != None else this.listed
+Dir.names getter: keys(this.entries) if this.entries != None else this.entries
 
 -- WRITING THE PROPERTIES IS WRITING THE DISK. The handlers run for writes only, so a file changed by another program is read, never written back.
 File.content on-write write-file:
