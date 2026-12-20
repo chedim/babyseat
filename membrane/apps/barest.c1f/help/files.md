@@ -2,7 +2,7 @@
 
 A file is `File:<path>` and a folder is `Dir:<path>`: the key is the path itself, absolute, `~/...`, or relative to the seat's folder (`File:~/notes/a.md`, `Dir:/tmp`). Nothing is stored, they read the real disk.
 
-Read a file: call create on `File:<path>` (it does not exist until you do), then examine it and read `text` (the file's text) and `info` (`exists`, `kind`, `size`, `mtime`). List a folder: the same with `Dir:<path>` and read `entries` (a list of `{name, kind, size, mtime}`) or `names`. A read answers a moment after the entity is first looked at; until then the value is empty. Write `seen` with anything new to read again.
+Read a file: examine `File:<path>` (it is made when you look) and read `text` (the file's text) and `info` (`exists`, `kind`, `size`, `mtime`). List a folder: the same with `Dir:<path>` and read `entries` (a list of `{name, kind, size, mtime}`) or `names`. A read answers a moment after the entity is first looked at; until then the value is empty. Write `seen` with anything new to read again.
 
 A `path` written on the entity wins over the key. Change files with writes on a `File:<path>` whose `path` is written (the effects take the written `path` only), each with an `id`; the receipt lands as `<verb>_result` (`id`, `status`, `rc`, `head`):
 
