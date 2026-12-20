@@ -195,8 +195,8 @@ fn a_request_that_was_out_when_the_seat_restarted_is_asked_again_and_not_waited_
     let h = host();
     two_frames(&h);
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"), "the first ask is out");
-    // a restart: the request entities are memory only and gone, the counters and what was last shown are stored
-    h.write("membrane::LlmRequest:Reactor-1-1", "retire", json!(true), "person");
+    // a restart: the request entities are memory only and gone, the counters and what was last shown are stored; the start forgets the lost request
+    cliffvm::host::boot_started(&h, &serde_json::Map::new(), true);
     h.pump();
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the lost request is not waited for: ask 2 is out, on the same view");
 }

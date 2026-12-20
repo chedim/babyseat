@@ -168,10 +168,16 @@ Reactor.act on-setter reactor-apply:
 Reactor.shown getter: {'t': this.cur, 'c': this.note, 'v': this.values, 'f': ([this.flaw, this.done] if this.flaw != None else None), 'm': this.convo, 'h': this.heldview, 'fs': this.fieldsel}
 Reactor.nextrid getter: replace(this.eid, ':', '-') + '-' + str((this.n or 0) + 1)
 -- `n` asks have been made and `fin` of them are finished: the request of the last ask (`rid`) is `open` until its answer is applied
+-- the requests are memory only: a request that was out when the seat stopped is gone with it; at the start each Reactor forgets it (`fin` is `n`, nothing `sent`) and asks again (docs/reactor.md)
+Boot.started on-setter reactor-lost-requests:
+  ALWAYS:
+    FOR r IN instances('Reactor'):
+      r.fin = r.n
+      r.sent = None
 Reactor.rid getter: replace(this.eid, ':', '-') + '-' + str(this.n)
-Reactor.open getter: this.rid if (this.n != None and this.fin != this.n and not startswith(str(why(meta('membrane::LlmRequest:' + this.rid))), 'absent')) else None
+Reactor.open getter: this.rid if (this.n != None and this.fin != this.n) else None
 -- what the model is shown changed since the last ask; the told-line of an unusable answer going away is not a change
-Reactor.moved getter: this.sent == None or (this.n != None and this.fin != this.n and this.open == None) or [${this.shown}[k] for k in ['t', 'c', 'v', 'm', 'h', 'fs']] != [${this.sent}[k] for k in ['t', 'c', 'v', 'm', 'h', 'fs']] or (${this.shown}['f'] != ${this.sent}['f'] and ${this.shown}['f'] != None)
+Reactor.moved getter: this.sent == None or [${this.shown}[k] for k in ['t', 'c', 'v', 'm', 'h', 'fs']] != [${this.sent}[k] for k in ['t', 'c', 'v', 'm', 'h', 'fs']] or (${this.shown}['f'] != ${this.sent}['f'] and ${this.shown}['f'] != None)
 Reactor.want getter: this.shown if (this.server != None and this.open == None and this.moved and not this.searching and (this.vwait == None or this.vland != None)) else None
 Reactor.want on-setter reactor-ask:
   WHEN this.want != None:
