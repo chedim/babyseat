@@ -278,6 +278,8 @@ Shelf.add on-setter add-book:
     Book:copy[slug] = Book(title: this.add)
 ```
 
+`target.prop += value` appends to what the property holds: text after a text, the items of a list after a list, a number added to a number; a property that holds nothing takes the value. `this.log += 'line'`, `this.seen += [x.eid]`. In a `FOR`, each pass appends.
+
 `target.[expr] = value` writes the property whose NAME the expression gives. `this.retire = True` removes an entity; so does writing a plain None to it, the mirror of a birth: `Stop:3 = None` (a computed identity: `('Stop:' + this.n) = None`). Only a plain `None` destroys: a null that has a reason, an Error or any other value is refused with its reason and nothing is destroyed.
 
 ## Effects are writes

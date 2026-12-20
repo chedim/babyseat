@@ -300,6 +300,10 @@ Programs that share the seat's graph with no socket are declared in the boot fac
 
 Tests: `seat-tests/tests/peers_1143.rs`, `peers_auth_1143.rs`, `peers_super_1143.rs`, `bridge_e2e_1143.rs` (real processes: a seat, the bridge, a remote over TCP, and two seats); the version 2 link: `cliffvm:tests/peers_v2_1143.rs`.
 
+## Appending: `+=`
+
+`target.prop += value` in a setter (`cliffvm:tests/append_assign_1143.rs`) joins the value to what the property holds: text after text, a list's items after a list, number plus number; an empty property takes the value and a `None` appends nothing; anything else is refused with a receipt. The appends of one setter run are one write (a `FOR` appends once per pass); two setters appending to each other stop as any loop does. A local cannot be appended to.
+
 ## Property types: a slot declared in a pack
 
 ```
