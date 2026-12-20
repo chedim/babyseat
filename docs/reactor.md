@@ -56,6 +56,8 @@ The frame of **another entity** (one the model examines or edits) shows its **un
 
 The engine's own `refused` note (written on an entity when one of its writes is refused) is the reactor's machinery too: it is not shown to the model, so a refused write does not change what is shown and never asks again.
 
+**Paused, the reactor asks nothing.** While `membrane::Pause:main.paused` is true (the person's pause switch) no request is written; everything else goes on, a reply already on its way is applied, and on resume the reactor asks what it is then shown.
+
 ## The prompt
 
 The system prompt of every ask is three texts, one after the other: the general one, which every ask gets; the one of the mode the model is in (reacting, editing, examining, recalling), which says what it does here and carries only the tools and examples of that mode; and the one of the entity's class, which says how that class works. All three are getters (`Reactor.general`, `Reactor.mode_text`, and `Reactor.about`, empty unless a class says something), so a layer can replace any. There is no stored `how`: what the model is told is in the pack, never in a seat's data folder. What a program does is not in it: running one is `Help:os`, read with `examine` when it is needed.

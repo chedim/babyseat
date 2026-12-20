@@ -913,6 +913,21 @@ fn a_frame_that_expects_slots_refuses_a_text_and_a_frame_that_expects_text_refus
 }
 
 #[test]
+fn a_paused_seat_asks_no_model_and_asks_again_when_resumed() {
+    let h = host();
+    h.born("membrane::Pause:main", "Pause", props(json!({"paused": true})), "person");
+    reactor(&h);
+    assert_eq!(h.get("Reactor:1", "open"), json!(null), "nothing is asked while paused");
+    h.write("membrane::Pause:main", "paused", json!(false), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"), "resuming asks");
+    h.write("membrane::Pause:main", "paused", json!(true), "person");
+    ret_slots(&h, "Reactor-1-1", json!({}));
+    assert_eq!(tops(&h), vec!["Reactor:1"], "the reply already on its way is applied");
+    assert_eq!(h.get("Reactor:1", "open"), json!(null), "and nothing more is asked");
+}
+
+#[test]
 fn the_return_tool_asks_for_running_notes_as_its_why() {
     let h = host();
     two_frames(&h);
