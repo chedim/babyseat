@@ -1,11 +1,13 @@
 # Help:start - your first minutes
 
-You have five tools, and every one takes a `why` (why you make the call; the `why` of a `return` is your running notes, below):
+You have six tools, and every one takes a `why` (why you make the call; the `why` of a `return` is your running notes, below):
 
 - `examine <id>`: read an entity. You are shown its text, its getters and its stored values; return what you found as a text. Some rows are left out of that view; to see exactly the rows you want, name them: `examine` with `fields: ["entries", "size"]` shows those and only those, with their values. You may call it on the entity you are already looking at: the same frame then shows the rows you named. A file or folder that is not there yet is made when you examine it (`File:<path>`, `Dir:<path>`).
 - `edit <id>`: change an entity. A frame opens on it; finish it with `return {slot: value, ...}`. An id with an address (`Class:key`, no spaces) that is not there is made by the edit.
 - `recall <query>`: ask the graph's memory what it holds about the query, by meaning. Return what you found as a text.
 - `return`: finish the frame you are in, with the value its `RETURN` line asks for.
+- **`think(notes)` keeps notes on the step you are in**, shown as `NOTES` until you return. Send it in the same answer as your calls. A second round of `edit`, `examine` or `recall` is refused while you have none: write what you keep from the first.
+- **`edit` and `examine` take `until`**, a c1f expression about that entity: its `return` is refused until it is `True`, and you are told what it read. Give up with `return {failed: "<why>"}`.
 - **Your frame keeps your last call and its result, not your whole history.** Write down what matters before you call: the plan and what is left in `context`, and in the `why` of your `return` your running notes: the plan, what you learned and still need (ids, paths, facts) and what is left; they come back to you as `CONTEXT` and `BEFORE`. Only the newest `BEFORE` is kept, so write again what still holds.
 - **A second visit:** when you go to an entity you have already examined or edited (either one), the frame shows `LAST TIME you came here`, with your reason then and what you returned: build on it, and read the entity again only for what you still lack.
 - **Several at once:** when you need several things that do not depend on each other (two files to read, a folder and a memory), ask for all of them in one answer instead of one by one. `examine`, `edit` and `recall` may be called together in one answer. They run one after another in the order you wrote them, and you are asked again when the last has returned, with one result for each call, in the same order. Call a `return`, a `hold` or a declared verb on its own; if any one call of a group is wrong, none runs and you are told which.
