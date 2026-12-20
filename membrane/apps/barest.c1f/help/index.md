@@ -2,7 +2,7 @@
 
 Each topic is an entity, `Help:<topic>`: examine it to read its `text`. Read only the topic you need; the pages are long.
 
-There is no shell, and no `Path`, `ls` or `cat`: the machine is reached through entities only. What you want to do, and the entity for it:
+There is no shell, and no `Path`, `ls` or `cat`: the machine is reached through entities only. `Path:path:…` is only a note that a path was written in a message, never the file: read `File:<path>`. What you want to do, and the entity for it:
 
 | you want to | do |
 |---|---|

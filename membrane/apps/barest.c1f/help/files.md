@@ -1,6 +1,6 @@
 # Help:files - files and folders as entities
 
-There is no `ls`, no `cat` and no `Path`: the disk is reached through two entities. To list `/tmp`, examine `Dir:/tmp` and read `names`.
+There is no `ls`, no `cat` and no `Path`: the disk is reached through two entities. To list `/tmp`, examine `Dir:/tmp` and read `names`. `Path:path:…` is only a note that a path was written in a message, never the file: read `File:<path>`.
 
 A file is `File:<path>` and a folder is `Dir:<path>`: the key is the path itself, absolute, `~/...`, or relative to the seat's folder (`File:~/notes/a.md`, `Dir:/tmp`). Nothing is stored, they read the real disk.
 

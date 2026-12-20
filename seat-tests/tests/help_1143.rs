@@ -280,6 +280,7 @@ fn the_index_says_there_is_no_shell_and_names_the_entity_for_each_thing_done_on_
     }
     assert!(idx.contains("`Help:files` - files and folders as entities (`File:<path>`, `Dir:<path>`)"), "the files line names both");
     assert!(read("files").contains("There is no `ls`, no `cat` and no `Path`"), "files.md says what does not exist");
+    for page in ["files", "index"] { assert!(read(page).contains("`Path:path:…` is only a note that a path was written in a message, never the file: read `File:<path>`"), "{page}.md says a Path entity is not the file"); }
     // every topic the index lists is a page
     for l in idx.lines().filter(|l| l.starts_with("- `Help:")) {
         let t = l.trim_start_matches("- `Help:").split('`').next().unwrap();
