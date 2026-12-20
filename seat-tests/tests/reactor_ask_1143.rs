@@ -380,6 +380,8 @@ fn create_of_an_entity_that_exists_is_an_explicit_error_and_applies_nothing() {
 fn create_of_a_peers_entity_or_without_a_target_is_an_explicit_error() {
     let h = host();
     two_frames(&h);
+    h.born("Vm:os", "Vm", props(json!({"kind": "peer", "link": "up"})), "person");
+    h.pump();
     call(&h, "Reactor-1-1", "create", json!({"target": "os::Process:p1", "why": "x"}));
     let f = h.get("Reactor:1", "flaw");
     assert!(f.as_str().unwrap().contains("belongs to a peer"), "{f}");
@@ -608,11 +610,18 @@ fn a_slot_of_a_declared_type_takes_that_type_only_and_the_error_names_the_slot_t
 }
 
 #[test]
-fn a_create_of_a_peer_namespaced_cron_asks_again() {
+fn a_target_in_a_namespace_no_peer_serves_is_refused_loudly_and_one_that_is_up_is_not() {
     let h = host();
     reactor_at_bottom(&h);
     call(&h, "Reactor-1-1", "create", json!({"target": "os::Cron:test-typed", "why": "x"}));
+    let f = h.get("Reactor:1", "flaw");
+    assert!(f.as_str().unwrap().contains("no peer named os is connected") && f.as_str().unwrap().contains("os::Cron:test-typed"), "{f}");
     assert_ne!(h.get("Reactor:1", "open"), json!("Reactor-1-1"), "asked again");
+    h.born("Vm:os", "Vm", props(json!({"kind": "peer", "link": "up"})), "person");
+    h.pump();
+    let n = h.get("Reactor:1", "open");
+    call(&h, n.as_str().unwrap(), "create", json!({"target": "os::Cron:test-typed", "why": "x"}));
+    assert!(!h.get("Reactor:1", "flaw").to_string().contains("no peer named"), "{}", h.get("Reactor:1", "flaw"));
 }
 
 #[test]

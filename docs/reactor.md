@@ -46,6 +46,8 @@ A property that appears on the target after the model was asked (the first messa
 
 The frame of **another entity** (one the model examines or edits) shows its **uncovered** getters only (`meta(eid)['uncovered']`, docs/cliffvm.md): the getters nothing else reads. The reactor's own entity is not cut this way: its input (`unanswered` of a chat) is read by the entity's own setters and still has to be shown, and its machinery is hidden by name as above. A getter that another getter builds on is a working row of that one, not a result: a message's body then shows what it `reminds` of, not the recall's rows behind it (tens of thousands of characters, which would fill the model's window).
 
+**A namespace that is not connected** is an explicit error: a call whose `target` is `<ns>::...` (any `ns` but `membrane`) while no peer `ns` is up (`Vm:<ns>.link` is `up`) touches nothing and says so: `no peer named os is connected: nothing was written to os::Cron:x. Connected: none`; the model is asked again.
+
 **A slot with a declared type** (`PROP Class.name: type`, docs/cliffvm.md) is checked before it is written: an answer that sets it to a value of another type is an explicit error that names the slot, the type and the value (`slot enabled is a bool: you gave the text 'yes'`), and the model is asked again. A slot with no declaration takes any value.
 
 The engine's own `refused` note (written on an entity when one of its writes is refused) is the reactor's machinery too: it is not shown to the model, so a refused write does not change what is shown and never asks again.
