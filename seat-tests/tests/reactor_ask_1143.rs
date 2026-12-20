@@ -913,6 +913,28 @@ fn a_frame_that_expects_slots_refuses_a_text_and_a_frame_that_expects_text_refus
 }
 
 #[test]
+fn the_return_tool_asks_for_running_notes_as_its_why() {
+    let h = host();
+    two_frames(&h);
+    let spec = h.get("membrane::LlmTool:Reactor-1-1:1", "spec");
+    let why = spec["function"]["parameters"]["properties"]["why"]["description"].as_str().unwrap().to_string();
+    for part in ["running notes", "ids, paths, facts", "only the newest is kept"] { assert!(why.contains(part), "{why}"); }
+}
+
+#[test]
+fn no_call_tool_asks_the_model_to_be_terse_about_what_it_passes_on() {
+    let h = host();
+    two_frames(&h);
+    for (n, tool) in [(0, "edit"), (3, "examine"), (4, "recall")] {
+        let props = h.get(&format!("membrane::LlmTool:Reactor-1-1:{n}"), "spec")["function"]["parameters"]["properties"].clone();
+        let (context, why) = (props["context"]["description"].as_str().unwrap().to_string(), props["why"]["description"].as_str().unwrap().to_string());
+        assert!(context.contains("ids, paths, facts") && context.contains("sees only this"), "{tool}: {context}");
+        assert!(!why.contains("a few words"), "{tool}: {why}");
+    }
+    assert!(!h.get("Reactor:1", "general").as_str().unwrap().contains("a few words of your reasoning"));
+}
+
+#[test]
 fn the_why_of_a_return_is_shown_to_the_next_call_as_before() {
     let h = host();
     two_frames(&h);
