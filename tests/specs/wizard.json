@@ -138,7 +138,10 @@
       {
         "eid": "Boot:seat",
         "class": "Boot",
-        "props": {}
+        "props": {
+          "seat_backend": "http://127.0.0.1:11434",
+          "seat_data_dir": "/data"
+        }
       },
       {
         "eid": "Model:tiny",
@@ -192,6 +195,46 @@
         "eid": "Setting:chat.name",
         "prop": "current",
         "equals": "Bobzard"
+      },
+      {
+        "eid": "Peer:openai",
+        "prop": "entry.name",
+        "equals": "openai"
+      },
+      {
+        "eid": "Peer:openai",
+        "prop": "entry.ns",
+        "equals": "openai"
+      },
+      {
+        "eid": "Peer:openai",
+        "prop": "entry.run.argv.0",
+        "equals": "graphlink-openai"
+      },
+      {
+        "eid": "Peer:openai",
+        "prop": "entry.run.argv.9",
+        "equals": "http://127.0.0.1:11434/v1"
+      },
+      {
+        "eid": "Peer:openai",
+        "prop": "entry.run.argv.11",
+        "equals": "tiny"
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "server",
+        "equals": "openai"
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "parents.1",
+        "equals": "cls:reactor"
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "settings.model",
+        "equals": "tiny"
       }
     ]
   }

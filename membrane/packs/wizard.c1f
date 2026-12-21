@@ -2,6 +2,7 @@ PACK wizard 1
 IMPORT boot 1
 IMPORT chat 1
 IMPORT settings 1
+IMPORT components 1
 -- THE FIRST-USE WIZARD (docs/messenger.md, "The first-use wizard"): a seat with no model chosen, or no name, asks for them in the chat's input slot. No model is involved:
 -- the form is data and the answer is written to the settings rows the settings window writes.
 Boot.started on-setter wizard-start:
@@ -16,9 +17,16 @@ Wizard.missing on-setter wizard-ask:
       membrane::Chat:main = Chat(name: 'main')
     membrane::Form:wizard = Form(title: 'Set up the seat', fields: [{'name': 'model', 'label': 'Model', 'kind': 'select', 'options': this.models}, {'name': 'name', 'label': 'Name', 'kind': 'text'}], submit: 'Save')
     membrane::Chat:main.input = 'membrane::Form:wizard'
+Wizard.base getter: str(([b.seat_backend for b in instances('Boot') if b.seat_backend != None] or [''])[0])
+Wizard.tokens getter: str(([b.seat_data_dir for b in instances('Boot') if b.seat_data_dir != None] or [''])[0]) + '/peers'
 Form.answer on-setter wizard-save:
   WHEN this.eid == 'membrane::Form:wizard' and this.answer is List:
     FOR m IN [${a}['value'] for a in this.answer if ${a}['name'] == 'model' and strip(str(${a}['value'])) != '']:
       ('Setting:model.chat').set = m
+      -- the model's peer: a `graphlink-openai` on the model server's /v1, the numbers those of the seat's other peers (docs/graph-link.md, section 18); the chat is a reactor that asks it
+      ('Peer:openai').entry = {'name': 'openai', 'ns': 'openai', 'ring_bytes': 262144, 'slots': 2048, 'key_cap': 128, 'val_cap': 65536, 'spins': 1000000, 'depth': 32, 'run': {'argv': ['graphlink-openai', 'serve', '--peer', 'openai', '--ns', 'openai', '--curl-bin', 'curl', '--base-url', ${'membrane::Wizard:main'}['base'] + '/v1', '--model', m, '--slots', '2048', '--key-cap', '128', '--val-cap', '65536', '--epoch', '1', '--spins', '1000000', '--depth', '32', '--nap-ms', '500', '--term-wait-ms', '5000', '--die-with-parent', '--token-file', ${'membrane::Wizard:main'}['tokens'] + '/openai.token', '--queue-bytes', '1048576', '--window', '64', '--stall-s', '600', '--reassembly-bytes', '4194304'], 'restart_wait_s': 5, 'max_restarts': 60, 'reset_after_s': 60}, 'v2': {'queue_bytes': 1048576, 'window': 64, 'reassembly_bytes': 4194304, 'stall_s': 600}}
+      ('membrane::Chat:main').parents = ['cls:Chat', 'cls:reactor']
+      ('membrane::Chat:main').server = 'openai'
+      ('membrane::Chat:main').settings = {'model': m}
     FOR n IN [${a}['value'] for a in this.answer if ${a}['name'] == 'name' and strip(str(${a}['value'])) != '']:
       ('Setting:chat.name').set = n
