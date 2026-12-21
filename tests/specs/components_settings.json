@@ -124,7 +124,7 @@
    {
     "eid": "Setting:components.add",
     "prop": "how",
-    "contains": "Peer.declare"
+    "contains": "Peer:<name>"
    },
    {
     "eid": "Setting:components.add",
@@ -139,7 +139,7 @@
    {
     "eid": "Setting:components.remove",
     "prop": "how",
-    "contains": "Peer.declare"
+    "contains": "Peer:<name>"
    },
    {
     "eid": "Setting:components.remove",
