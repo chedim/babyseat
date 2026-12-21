@@ -64,5 +64,5 @@ The seat starts with the chat and the configurator; the programs that add abilit
 - `Component:<name>`: `binary` (`graphlink-<name>`), `ns` (the name, the namespace of the peer's `Vm:<ns>`), `autoload` (a flag kept on the graph, false until set).
 - `state` is a getter over one source, `Vm:<ns>.link`: `up` (the peer said hello), `gone` (it closed), `available` (no such Vm: the program exists, nothing is attached).
 - Settings: the group `components` has three READ-ONLY rows: `components.list` (name, state, autoload of each Component), `components.add` and `components.remove` (shown disabled).
-- Out of scope (Phase 1b): loading and unloading at run time. A peer is declared when the seat starts (boot fact `peers`); writing `Component.load` or `.unload` only sets `refused` with that reason. 1b adds the native `Peer.declare` verb for them.
+- Loading and unloading at run time is not done from the window: a peer is the entity `Peer:<name>` (docs/graph-link.md, section 18); writing `Component.load` or `.unload` only sets `refused` with that way.
 - Tests: `tests/specs/components.json`, `tests/specs/components_settings.json`.

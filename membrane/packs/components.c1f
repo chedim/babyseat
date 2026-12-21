@@ -1,24 +1,25 @@
 PACK components 1
 IMPORT link 1
 RESIDENT Component
+RESIDENT Peer
 -- THE COMPONENTS (Phase 1a, read-only): one entity per `graphlink-*` program the host declares, `Component:<name>` (name = the binary without `graphlink-`).
 -- A row is: binary, ns (= name, the namespace of its `Vm:<ns>`), autoload (kept on the graph; false until set), and `state` (a GETTER over the one source, the peer's `Vm:<ns>.link`):
 --   available  no Vm with that namespace: the program exists, nothing is attached to it
 --   up         the peer said hello (Vm.link = up)
 --   gone       the peer closed (Vm.link = gone; the Vm stays, stale)
 -- DISCOVERY IS THE HOST'S: the launcher/peers fact declares what runs (there is no shell scan); a Component is born when the host declares it.
--- LOAD AND UNLOAD ARE NOT HERE YET: the seat's peer driver (cliffvm:src/peers.rs) reads the boot fact `peers` once, at start, and makes the rings and the token then. Writing `load` or
--- `unload` leaves `refused` with that reason and changes nothing. Phase 1b is the native `Peer:<name>.declare` verb that these two will use.
+-- LOAD AND UNLOAD ARE A PEER ENTITY (docs/graph-link.md, section 18, "a peer is an entity"): the seat's peer driver keeps its peers in step with the `Peer:<name>` entities. Create `Peer:<name>` with `entry` (one item of
+-- the boot fact `peers`) to connect a peer, change `entry` to change it, retire the entity to disconnect it. Writing `load` or `unload` here only says so in `refused`.
 
 Component.state getter:
   WHEN ${'Vm:' + str(this.ns)}['link'] == 'up': 'up'
   ELSE WHEN ${'Vm:' + str(this.ns)}['link'] == 'gone': 'gone'
   ELSE: 'available'
 
--- load / unload: refused with the reason until the native declare verb exists (Phase 1b)
+-- load / unload: refused, with the way
 Component.load on-setter component-load:
   WHEN this.load != None:
-    this.refused = 'cannot load ' + str(this.binary) + ' while the seat runs: a peer is declared when the seat starts (boot fact peers); a runtime load needs the native Peer.declare verb'
+    this.refused = 'cannot load ' + str(this.binary) + ' from here: create the entity Peer:' + str(this.ns) + ' with its entry (one item of the boot fact peers; docs/graph-link.md, section 18)'
 Component.unload on-setter component-unload:
   WHEN this.unload != None:
-    this.refused = 'cannot unload ' + str(this.binary) + ' while the seat runs: a peer is declared when the seat starts (boot fact peers); a runtime unload needs the native Peer.declare verb'
+    this.refused = 'cannot unload ' + str(this.binary) + ' from here: retire the entity Peer:' + str(this.ns) + ' (docs/graph-link.md, section 18)'

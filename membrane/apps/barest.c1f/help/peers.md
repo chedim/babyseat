@@ -1,6 +1,6 @@
 # Help:peers - programs and other seats linked to this one
 
-A program or another seat that shares this graph is a PEER. It is declared by the owner (the boot fact `peers`) and shows up here as an entity of its own.
+A program or another seat that shares this graph is a PEER. It is declared by the owner (the boot fact `peers`) or by an entity (below), and shows up here as an entity of its own.
 
 - A link is `Vm:<name>`, for pages and peers; `recall` finds them, and you examine one by its name. A peer has `kind` `peer`, `link` (`up` while its program answers, `gone` when it left), `state` (`connected` or `gone`), `peer_name` and `peer_build`. A peer that left stays in the list as `gone`; it is not deleted.
 - Examine `Vm:<name>` to read what one holds.
@@ -26,3 +26,8 @@ A peer whose program left is `gone`, and comes back `up` by itself when its prog
 -- reads Vm:garage.kind = "peer"
 -- reads Vm:garage.state = "gone"
 ```
+
+## Connecting, changing and disconnecting a peer
+
+A peer is also an entity you can make. `Peer:<name>` with `entry` (one item of the `peers` fact: `{name, ns, ring_bytes, slots, key_cap, val_cap, spins, depth, run: {argv, restart_wait_s, max_restarts, reset_after_s}}`; its `name` is the entity's name) connects it: the seat makes the rings and starts the program. Change `entry` and the peer is made again from the new entry. Retire the entity (`retire` = true) and the program is stopped. An entry the seat cannot make is `refused` on the entity, with the reason, and no peer is made. `Vm:<ns>` says whether it is up. A peer of the boot fact is not changed this way.
+
