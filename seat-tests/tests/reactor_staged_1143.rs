@@ -157,13 +157,13 @@ fn the_chat_takes_only_a_post_from_the_edit_stage_whatever_way_it_is_written() {
 fn a_post_is_the_words_of_the_reactor_with_an_id_and_needs_words() {
     let h = host();
     staged(&h);
-    h.born("Chat:main", "Thing", props(json!({"post": null})), "person");
+    h.born("membrane::Chat:main", "Thing", props(json!({"post": null})), "person");
     h.pump();
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([["Chat:main", "post", "hello"]]));
     assert!(user(&h, "Reactor-1-5").contains("{\"text\""), "a post is an object: {}", user(&h, "Reactor-1-5"));
     say(&h, "Reactor-1-5", json!([["Chat:main", "post", "{\"text\": \"Hello there.\"}"]]));
-    let post = h.get("Chat:main", "post");
+    let post = h.get("membrane::Chat:main", "post");
     assert_eq!(post["text"], json!("Hello there."));
     assert_eq!(post["by"], json!("reactor"));
     assert_eq!(post["via"], json!("reactor"));
@@ -215,12 +215,12 @@ fn a_continuous_reactor_starts_the_next_turn_at_recall_when_a_turn_ends() {
 fn a_post_in_the_answer_that_starts_something_in_a_peer_is_refused_until_its_result_is_seen() {
     let h = host();
     staged(&h);
-    h.born("Chat:main", "Thing", props(json!({"post": null})), "person");
+    h.born("membrane::Chat:main", "Thing", props(json!({"post": null})), "person");
     h.born("Vm:os", "Vm", props(json!({"link": "up"})), "person");
     h.pump();
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([["os::Process:u1", "spawn", "{\"id\": \"1\", \"argv\": [\"uname\"]}"], ["Chat:main", "post", "{\"text\": \"Darwin\"}"]]));
-    assert_eq!(h.get("Chat:main", "post"), J::Null, "nothing was written");
+    assert_eq!(h.get("membrane::Chat:main", "post"), J::Null, "nothing was written");
     assert!(user(&h, "Reactor-1-5").contains("do not know its result yet"), "{}", user(&h, "Reactor-1-5"));
 }
 
@@ -242,7 +242,7 @@ fn the_log_shows_what_an_edit_wrote_as_the_entity_is_now_and_not_as_it_was_writt
 fn an_entity_that_was_shown_there_and_is_gone_no_longer_holds_the_turn_and_a_post_is_taken() {
     let h = host();
     staged(&h);
-    h.born("Chat:main", "Thing", props(json!({"post": null})), "person");
+    h.born("membrane::Chat:main", "Thing", props(json!({"post": null})), "person");
     h.pump();
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
@@ -250,7 +250,7 @@ fn an_entity_that_was_shown_there_and_is_gone_no_longer_holds_the_turn_and_a_pos
     h.write("Thing:a", "retire", json!(true), "person");
     h.pump();
     say(&h, "Reactor-1-8", json!([["Chat:main", "post", "{\"text\": \"Done.\"}"]]));
-    assert_eq!(h.get("Chat:main", "post")["text"], json!("Done."), "gone is settled, not pending: {}", user(&h, "Reactor-1-9"));
+    assert_eq!(h.get("membrane::Chat:main", "post")["text"], json!("Done."), "gone is settled, not pending: {}", user(&h, "Reactor-1-9"));
 }
 
 #[test]
