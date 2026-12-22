@@ -60,6 +60,14 @@ A refusal that comes when no `return` is waiting for it (a write of a setter) is
 
 **Paused, the reactor asks nothing.** While `membrane::Pause:main.paused` is true (the person's pause switch) no request is written; everything else goes on, a reply already on its way is applied, and on resume the reactor asks what it is then shown.
 
+## Small models: the staged mode (in progress, local `main`, not built)
+
+A small model fails the eight-tool loop: it says in words that it will act and never makes the call. The staged mode asks it for one small thing at a time instead. A reactor whose model peer entity (`Peer:<name>`) has the setting `staged` set asks the model in a fixed order, the same for every message: `recall`, `examine`, `think`, `fork`, `edit`, `return`. The setting is the only switch: a peer without it keeps the loop above, and a model of any size can have it.
+
+Each stage is one question. The tool introduces itself and what it does, shows the person's message and what the earlier stages produced, and asks for **a list of argument lists**, each one a call to it (`edit`: `[entity, property, value]`; `return`: `[words]`). The shape is the tool's verb signature, so the model's answer is checked by the same thing that would run it. **An empty list is a good answer** and the question says so: most messages need nothing from most stages. `think` writes a note, and the order is fixed because a plan chosen by the model leaves `edit` out. A wrong answer is a failed answer: it is asked again with the explicit error, as for any failed answer (above).
+
+Not decided: the name of the setting, who sets it (the wizard's Save, the person, the model), and what `hold` and `release` do between stages.
+
 ## Several entities in one step
 
 `edit`, `examine` and `hold` take `targets`, a list of ids. An `edit` or `examine` pushes ONE frame on all of them: its status line names them (`Examining File:/a, File:/b`), and `IN`, `OUT`, `SET`, `CHANGED` and `META` hold the rows of every one, each row by its id (`File:/a.content`). In a `slots` frame on several, the names of the value are the rows as shown (`{"File:/a.content": "..."}`); on one entity they are the slot names. `gate` must be `True` for every target. A target that is unusable (not an address, a peer that is not connected, an entity the frame is already on) refuses the whole call. `hold` holds each of its targets, and each must have something pending.
