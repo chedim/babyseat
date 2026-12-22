@@ -135,6 +135,18 @@ fn a_message_of_the_chat_is_not_written_by_the_edit_stage() {
 }
 
 #[test]
+fn the_chat_takes_only_a_post_from_the_edit_stage_whatever_way_it_is_written() {
+    for (e, p) in [("Chat:main:message:1-1", "text"), ("Chat:main", "waiting"), ("membrane::Chat:main", "report")] {
+        let h = host();
+        staged(&h);
+        say(&h, "Reactor-1-1", json!([]));
+        say(&h, "Reactor-1-2", json!([]));
+        say(&h, "Reactor-1-3", json!([[e, p, "x"]]));
+        assert!(user(&h, "Reactor-1-4").contains("write nothing there"), "{e}.{p}");
+    }
+}
+
+#[test]
 fn the_edit_question_carries_the_staged_help_and_no_other_question_does() {
     let h = host();
     staged(&h);
@@ -160,4 +172,36 @@ fn a_value_that_is_a_json_object_or_list_is_written_as_that_and_any_other_value_
     say(&h, "Reactor-1-2", json!([]));
     say(&h, "Reactor-1-3", json!([["Thing:a", "n", "[not json"]]));
     assert_eq!(h.get("Thing:a", "n"), json!("[not json"));
+}
+
+fn continuous(h: &Host) {
+    h.born("Peer:claude", "Peer", props(json!({"staged": true, "continuous": true})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
+    h.pump();
+}
+
+#[test]
+fn a_continuous_reactor_starts_the_next_turn_at_examine_when_the_last_stage_is_taken_and_return_may_be_empty() {
+    let h = host();
+    continuous(&h);
+    for round in 0..3 {
+        let base = round * 4;
+        for i in 1..=4 {
+            let rid = format!("Reactor-1-{}", base + i);
+            assert_eq!(h.get("Reactor:1", "open"), json!(rid.clone()), "round {round} stage {i}");
+            assert!(user(&h, &rid).contains(["`examine`", "`think`", "`edit`", "`return`"][i - 1]), "{}", user(&h, &rid));
+            say(&h, &rid, json!([]));
+        }
+    }
+    assert_eq!(h.get("Reactor:1", "report"), J::Null, "an empty return says nothing");
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-13"), "and the next turn is already asked");
+}
+
+#[test]
+fn a_reactor_that_is_not_continuous_waits_for_a_change_after_its_turn() {
+    let h = host();
+    staged(&h);
+    for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-4", json!([["Hello."]]));
+    assert_eq!(h.get("Reactor:1", "open"), J::Null);
 }

@@ -68,6 +68,8 @@ Each stage is one question. The tool introduces itself and what it does, shows t
 
 A `fork` in a staged reactor starts the fork at `recall`: the fork has the caller's `server` and `settings`, so it is staged too, and the `why`, `context` and `gate` of the call are in the prompt of each of its stages. A reactor that is not staged forks as before.
 
+**A continuous reactor never waits.** With `continuous` set on the same peer entity, the next turn starts at `examine` the moment the last stage is taken, with or without a message, idle or not, so the tools keep asking the model what to do about the graph as it is. The `return` stage may then be an empty list (nothing to say); its words reach the chat only as they always do, while a person waits. A failed answer is asked again as before, and nothing else limits the loop.
+
 Not decided: the name of the setting, who sets it (the wizard's Save, the person, the model), and what `hold` and `release` do between stages.
 
 ## Several entities in one step
