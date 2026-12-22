@@ -316,3 +316,12 @@ fn a_post_is_stamped_with_the_time_its_turn_began_so_a_later_message_is_not_answ
     say(&h, "Reactor-1-4", json!([["Chat:main", "post", "{\"text\": \"Hi.\"}"]]));
     assert_eq!(h.get("membrane::Chat:main", "post")["at"], began, "the reply is stamped with the start of its turn");
 }
+
+#[test]
+fn an_entity_the_edit_stage_wrote_that_is_already_settled_is_not_held() {
+    let h = host();
+    staged(&h);
+    to_edit(&h);
+    say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
+    assert_eq!(h.get("Reactor:1", "held"), json!([]), "Thing:a is there and settled: nothing to wait on");
+}

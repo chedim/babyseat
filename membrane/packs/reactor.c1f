@@ -367,7 +367,7 @@ Reactor.sact on-setter reactor-stage-got:
     sl_round = sl_name == 'edit' and len(sl_pairs) > 0
     sl_notes = ${this.sact}['queries']
     sl_entry = {'s': sl_name, 'c': sl_list, 'r': (${this.sact}['wrote'] if sl_name == 'edit' else (${this.sact}['read'] if sl_name == 'examine' else '')), 'n': [q[0] for q in sl_notes]}
-    sl_held = [e for e in this.sheld_seen if (e['t'] in this.spending) or not (e['t'] in (this.sedit or []))] if sl_end else concat(this.sheld_seen, [{'t': t, 'c': 'written by the edit stage'} for t in distinct([p[0] for p in sl_pairs]) if not (t in [e['t'] for e in this.sheld_seen])])
+    sl_held = [e for e in this.sheld_seen if (e['t'] in this.spending) or not (e['t'] in (this.sedit or []))] if sl_end else concat(this.sheld_seen, [{'t': t, 'c': 'written by the edit stage'} for t in distinct([p[0] for p in sl_pairs]) if not (t in [e['t'] for e in this.sheld_seen]) and (startswith(str(why(meta(t))), 'absent') or len([q for q in (meta(t)['properties'] if meta(t) is Dict else []) if startswith(str(why(${t}[q])), 'pending')]) > 0)])
     FOR mid IN (${'membrane::LlmRequest:' + str(sl_id)}['messages'] or []):
       (mid).retire = True
     FOR rq IN ['membrane::LlmRequest:' + str(sl_id)]:
