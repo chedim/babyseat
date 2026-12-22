@@ -390,7 +390,7 @@ Reactor.sact on-setter reactor-stage-got:
 Reactor.sgo getter: this.staged and this.server != None and (this.open == None or this.slost) and ${'membrane::Pause:main'}['paused'] != True and (${'Peer:' + str(this.server)}['entry'] == None or ${'Vm:' + str(${${'Peer:' + str(this.server)}['entry']}['ns'] or this.server)}['link'] == 'up') and not this.waiting and not this.srecalling and not this.unread and not (this.idle and len(this.frames) == 1 and not this.continuous)
 -- a question the peer never took: out for 120 seconds with no Reply of the model peer for it (docs/reactor.md)
 Reactor.sns getter: str(${${'Peer:' + str(this.server)}['entry']}['ns'] or this.server)
-Reactor.slost getter: this.staged and this.open != None and this.asked_at != None and clock - this.asked_at > 120 and ${this.sns + '::Reply:' + str(this.open)}['state'] == None
+Reactor.slost getter: this.staged and this.open != None and this.asked_at != None and clock - this.asked_at > 120 and str(${this.sns + '::Reply:' + str(this.open)}['state'] or '') == ''
 -- the value carries the starts of the seat (`boots`): a seat that starts with the turn due has the same state as before it stopped, and only a changed value asks
 Reactor.swant getter: [this.n, this.boots] if (this.sgo and ((this.sti == None and (this.moved or this.continuous)) or this.sti != None)) else None
 Reactor.swant on-setter reactor-stage-ask:
