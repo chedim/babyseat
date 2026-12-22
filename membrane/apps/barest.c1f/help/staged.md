@@ -1,34 +1,44 @@
 # Help:staged - answering one stage at a time
 
-You are asked one small question at a time, by the tool it is about, in this order: `examine`, `think`, `edit`, `return`. Every answer is a JSON list of argument lists, one argument list for each call you want to make to that tool. An empty list `[]` is a good answer: most messages need nothing from most tools. What you answer to one tool is shown to the next ones.
+You are asked one small question at a time, by the tool it is about, in this order: `recall`, `examine`, `think`, `edit`. Every answer is a JSON list of argument lists, one argument list for each call you want to make to that tool. An empty list `[]` is a good answer: most messages need nothing from most tools. What you answer to one tool is shown to the next ones.
 
 | tool | one call is | what it does |
 |---|---|---|
+| `recall` | `["<words to look for>"]` | looks up what the graph remembers about the words; the next questions show what came back |
 | `examine` | `["<an entity id>"]` | reads the entity; its values come back in the next questions |
 | `think` | `["<a note>"]` | keeps your note on what the person wants and what to do |
 | `edit` | `["<an entity id>", "<a property>", "<a value>"]` | writes one property of one entity |
-| `return` | `["<the words>"]` | exactly one call: what you tell the person |
+
+`edit` is the last question of a round. When it writes something, the next round starts at `recall`, and you see what your writes produced; when it is `[]`, you are done until something changes.
 
 A value that is a JSON object or list, written as text, is written as that object or list; any other value is written as text.
 
-Run a program: write `spawn` of a new `os::Process:<key>`, where `<key>` is a name you choose. To run `uname -a`, answer the `edit` question with
+## Answering the person
+
+You answer by writing: the `post` of the chat takes the words as JSON text.
+
+    [["Chat:main", "post", "{\"text\": \"Hello! How can I help?\"}"]]
+
+A message of the person that waits needs a post, unless what you started is still running: then end the round with `[]`, and you are asked again when it changes. The messages of the chat are the words of the person and your own: write none of them, and write nothing else of the chat but its `post`.
+
+## Run a program
+
+Write `spawn` of a new `os::Process:<key>`, where `<key>` is a name you choose. To run `uname -a`, answer the `edit` question with
 
     [["os::Process:uname1", "spawn", "{\"id\": \"1\", \"argv\": [\"uname\", \"-a\"]}"]]
 
-The entity is shown to you under HELD while it runs. Before the program has ended there is no output: say in your `return` that it is running. You are asked again when it changes, and then HELD shows its `status`, `rc` and `output`: tell the person what the output says, in the words it has.
+The entity is shown to you under HELD while it runs. Before the program has ended there is no output: end the round with `[]` and wait. You are asked again when it changes, and then HELD shows its `status`, `rc` and `output`: post what the output says, in the words it has, never what you expect it to say.
 
-Keep a fact the person gives you: write `text` of `Memory:<name>`, for example
+## Keep a fact
+
+Write `text` of `Memory:<name>`, for example
 
     [["Memory:color", "text", "green"]]
 
-Read what you need before you act: `examine` an entity to see its values, a help page is the entity `Help:<topic>` (`Help:index` lists them). The messages of the chat are the words of the person and your own: write none of them. Say what you want to say with `return`.
+## Other tools
+
+Use the entities of the peers: `lsp::Server:<name>` reads a file's errors and outline (`Help:lsp`), `File:<path>` and `Dir:<path>` read and write files (`Help:files`). `Help:peers` says which peers are linked, and `Vm:<name>` of each tells whether it is up. A help page is the entity `Help:<topic>` (`Help:index` lists them): `examine` it before you use what it describes.
 
 ## Asked all the time
 
-A reactor that is asked all the time starts the next turn as soon as one ends, with or without a message, and you decide what to do about the graph as it is. An empty `return` (`[]`) says nothing, which is right when there is nothing to say. Your `return` words reach the person only while a message of theirs waits.
-
-To say something to the person on your own, write the `post` of the chat with the words as JSON text:
-
-    [["Chat:main", "post", "{\"text\": \"The build finished: all tests pass.\"}"]]
-
-To do things, use the entities of the peers: `os::Process:<key>` runs a program (`Help:os`), `lsp::Server:<name>` reads a file's errors and outline (`Help:lsp`), `File:<path>` and `Dir:<path>` read and write files (`Help:files`), `Memory:<name>` keeps a fact. `Help:peers` says which peers are linked, and `Vm:<name>` of each tells whether it is up. What you started and is still running stays in HELD, and you are asked again when it changes.
+A reactor that is asked all the time starts the next turn as soon as one ends, with or without a message, and you decide what to do about the graph as it is. To say something to the person on your own, post to the chat as above; `[]` says nothing, which is right when there is nothing to say.
