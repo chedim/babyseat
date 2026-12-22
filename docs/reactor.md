@@ -66,6 +66,8 @@ A small model fails the eight-tool loop: it says in words that it will act and n
 
 Each stage is one question. The tool introduces itself and what it does, shows the person's message and what the earlier stages produced, and asks for **a list of argument lists**, each one a call to it (`edit`: `[entity, property, value]`; `return`: `[words]`). The shape is the tool's verb signature, so the model's answer is checked by the same thing that would run it. **An empty list is a good answer** and the question says so: most messages need nothing from most stages. `think` writes a note, and the order is fixed because a plan chosen by the model leaves `edit` out. A wrong answer is a failed answer: it is asked again with the explicit error, as for any failed answer (above).
 
+A `fork` in a staged reactor starts the fork at `recall`: the fork has the caller's `server` and `settings`, so it is staged too, and the `why`, `context` and `gate` of the call are in the prompt of each of its stages. A reactor that is not staged forks as before.
+
 Not decided: the name of the setting, who sets it (the wizard's Save, the person, the model), and what `hold` and `release` do between stages.
 
 ## Several entities in one step
