@@ -277,3 +277,18 @@ fn a_staged_reactor_whose_peer_the_seat_runs_asks_only_when_that_peer_is_up() {
     h.pump();
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"), "the peer is up: the turn is asked");
 }
+
+#[test]
+fn a_question_the_peer_never_took_is_asked_again_after_120_seconds_and_one_it_took_is_waited_for() {
+    let h = host();
+    staged(&h);
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"));
+    h.write("Reactor:1", "asked_at", json!(1.0), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "no Reply for it: it was never taken");
+    assert!(user(&h, "Reactor-1-2").contains("`recall`"), "the same stage is asked again: [{}]", user(&h, "Reactor-1-2"));
+    h.feed_val("claude::Reply:Reactor-1-2", LinkVal::Props(props(json!({"state": "running"}))), 1.0);
+    h.write("Reactor:1", "asked_at", json!(1.0), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the peer took it: it is waited for");
+}
