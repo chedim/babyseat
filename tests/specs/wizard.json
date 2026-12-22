@@ -235,6 +235,26 @@
         "eid": "membrane::Chat:main",
         "prop": "settings.model",
         "equals": "tiny"
+      },
+      {
+        "eid": "Peer:os",
+        "prop": "entry.name",
+        "equals": "os"
+      },
+      {
+        "eid": "Peer:os",
+        "prop": "entry.ns",
+        "equals": "os"
+      },
+      {
+        "eid": "Peer:os",
+        "prop": "entry.run.argv.0",
+        "equals": "graphlink-os"
+      },
+      {
+        "eid": "Peer:os",
+        "prop": "entry.run.argv.2",
+        "equals": "--peer"
       }
     ]
   }
