@@ -6,9 +6,21 @@ use serde_json::{json, Map, Value as J};
 
 fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
 fn host() -> Host { host_at(&std::env::temp_dir().join(format!("reactor-ask-{}-{}.sqlite3", std::process::id(), common::unique()))) }
-fn host_at(store: &std::path::Path) -> Host {
+fn host_at(store: &std::path::Path) -> Host { host_clock(store, None) }
+/// the fake clock of a test: seconds, moved by the test (nothing sleeps)
+type Time = std::sync::Arc<std::sync::atomic::AtomicU64>;
+fn at_time(h: &Time, t: f64) { h.store(t.to_bits(), std::sync::atomic::Ordering::SeqCst); }
+/// the clock moves and the host's tick (every second on the seat) wakes what reads it
+fn go(h: &Host, c: &Time, t: f64) { at_time(c, t); h.tick(); h.pump(); }
+fn host_timed() -> (Host, Time) {
+    let t: Time = std::sync::Arc::new(std::sync::atomic::AtomicU64::new(1000f64.to_bits()));
+    let h = host_clock(&std::env::temp_dir().join(format!("reactor-ask-{}-{}.sqlite3", std::process::id(), common::unique())), Some(t.clone()));
+    (h, t)
+}
+fn host_clock(store: &std::path::Path, time: Option<Time>) -> Host {
     let mut o = Options::new(Some(store.to_string_lossy().to_string()));
     o.effects = true;
+    if let Some(t) = time { o.clock = Box::new(move || f64::from_bits(t.load(std::sync::atomic::Ordering::SeqCst))); }
     let h = Host::open(o).unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     h.load_app(&root.join("membrane/packs/boot.c1f"), true).unwrap();   // the first pack is the trusted one, as on the seat
@@ -703,15 +715,66 @@ fn the_report_of_the_bottom_frame_is_the_entitys_report() {
 
 #[test]
 fn an_error_answer_is_an_explicit_error_with_the_failed_answer_and_the_model_is_asked_again() {
-    let h = host();
+    let (h, t) = host_timed();
     reactor(&h);
     feed(&h, "Reactor-1-1", "error", "stop", "<function=return> <parameter=value> a very long help page", None);
     assert_eq!(h.get("Thing:a", "n"), json!(1), "nothing is applied");
     assert!(!h.exists("membrane::LlmRequest:Reactor-1-1"), "the failed request is retired");
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "the ask waits one second");
+    go(&h, &t, 1001.0);
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the model is asked again, not left waiting");
     let p = h.get("Reactor:1", "prompt");
     let p = p.as_str().unwrap();
     assert!(p.contains("ERROR: it broke. Your answer was: <function=return> <parameter=value> a very long help page"), "the peer's error and the failed answer are in it: {p}");
+}
+
+#[test]
+fn failed_answers_in_a_row_are_asked_again_after_1_2_4_seconds_up_to_256_and_then_every_15_minutes() {
+    let (h, t) = host_timed();
+    reactor(&h);
+    let mut now = 1000.0;
+    let mut rid = 1;
+    for wait in [1.0, 2.0, 4.0, 8.0, 16.0, 32.0, 64.0, 128.0, 256.0, 900.0, 900.0, 900.0] {
+        feed(&h, &format!("Reactor-1-{rid}"), "error", "stop", "x", None);
+        go(&h, &t, now + wait - 0.5);
+        assert_eq!(h.get("Reactor:1", "open"), J::Null, "not before {wait} s (try {rid})");
+        now += wait; go(&h, &t, now);
+        rid += 1;
+        assert_eq!(h.get("Reactor:1", "open"), json!(format!("Reactor-1-{rid}")), "asked again after {wait} s");
+    }
+}
+
+#[test]
+fn a_new_message_asks_at_once_and_the_wait_starts_again_from_one_second() {
+    let (h, t) = host_timed();
+    reactor(&h);
+    feed(&h, "Reactor-1-1", "error", "stop", "x", None);
+    go(&h, &t, 1001.0);
+    feed(&h, "Reactor-1-2", "error", "stop", "x", None);
+    go(&h, &t, 1003.0);
+    feed(&h, "Reactor-1-3", "error", "stop", "x", None);
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "the third wait is 4 s");
+    h.write("Thing:a", "n", json!(2), "person"); h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-4"), "what the model is shown changed: asked at once");
+    feed(&h, "Reactor-1-4", "error", "stop", "x", None);
+    go(&h, &t, 1004.0);
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-5"), "and the wait is 1 s again");
+}
+
+#[test]
+fn an_answer_that_is_not_an_error_starts_the_wait_again_from_one_second() {
+    let (h, t) = host_timed();
+    reactor(&h);
+    feed(&h, "Reactor-1-1", "error", "stop", "x", None);
+    go(&h, &t, 1001.0);
+    feed(&h, "Reactor-1-2", "error", "stop", "x", None);
+    go(&h, &t, 1003.0);
+    prose(&h, "Reactor-1-3", "");
+    go(&h, &t, 1003.0);
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-4"), "an empty answer is not an error answer: asked at once");
+    feed(&h, "Reactor-1-4", "error", "stop", "x", None);
+    go(&h, &t, 1004.0);
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-5"), "the count started again: 1 s");
 }
 
 #[test]
