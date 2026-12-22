@@ -264,3 +264,16 @@ fn a_staged_turn_that_was_out_when_the_seat_stopped_begins_again_at_recall_after
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-3"), "the lost request is not waited for");
     assert!(user(&h, "Reactor-1-3").contains("`recall`"), "{}", user(&h, "Reactor-1-3"));
 }
+
+#[test]
+fn a_staged_reactor_whose_peer_the_seat_runs_asks_only_when_that_peer_is_up() {
+    let h = host();
+    h.born("Peer:claude", "Peer", props(json!({"staged": true, "entry": {"name": "claude", "ns": "claude"}})), "person");
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "the peer is not up: nothing is asked");
+    h.born("Vm:claude", "Vm", props(json!({"link": "up"})), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"), "the peer is up: the turn is asked");
+}
