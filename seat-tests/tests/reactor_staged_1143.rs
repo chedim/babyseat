@@ -102,3 +102,21 @@ fn the_return_stage_must_say_something() {
     assert_eq!(h.get("Reactor:1", "report"), J::Null);
     assert!(user(&h, "Reactor-1-5").contains("Your last answer failed"));
 }
+
+#[test]
+fn an_example_copied_word_for_word_is_not_an_entity_and_is_refused() {
+    let h = host();
+    staged(&h);
+    say(&h, "Reactor-1-1", json!([]));
+    say(&h, "Reactor-1-2", json!([]));
+    say(&h, "Reactor-1-3", json!([["<an entity id>", "<a property of it>", "<the new value>"]]));
+    let t = user(&h, "Reactor-1-4");
+    assert!(t.contains("`edit`") && t.contains("is not an address"), "{t}");
+}
+
+#[test]
+fn the_system_text_is_the_general_prompt_so_the_model_knows_where_the_help_is() {
+    let h = host();
+    staged(&h);
+    assert!(h.get("membrane::LlmMsg:Reactor-1-1:s", "content").as_str().unwrap().contains("Help:index"));
+}

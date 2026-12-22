@@ -318,12 +318,12 @@ Reactor.got on-setter reactor-got:
 -- a reactor at the bottom whose model peer entity has `staged` is asked one small question at a time, in the order of `stages`; each answer is a list of argument lists, in the shape the server was given as `schema`
 -- `sti` is the stage being asked (none between turns), `sout` the lists the earlier stages gave, `serr` why the last answer was not taken, `sedit` the entities this turn wrote (held until the turn ends)
 Reactor.staged getter: ${'Peer:' + str(this.server)}['staged'] == True and len(this.frames) == 1
-Reactor.stages getter: [['examine', 'I read entities. Each call names one entity to read.', 1, '["Entity:id"]'], ['think', 'I record a short note on what the person wants and what to do about it. Make one call.', 1, '["the person is asking about the weather; I have no weather tool, so I will say so"]'], ['edit', 'I write one property of one entity. Each call is entity, property, value.', 3, '["Entity:id", "property", "value"]'], ['return', 'I send the reply to the person. Make exactly one call: the words of the reply.', 1, '["the words of the reply"]']]
+Reactor.stages getter: [['examine', 'I read entities. Each call names one entity to read.', 1, '["<an entity id>"]'], ['think', 'I record a short note on what the person wants and what to do about it. Make one call.', 1, '["<your note>"]'], ['edit', 'I write one property of one entity. Each call is entity, property, value.', 3, '["<an entity id>", "<a property of it>", "<the new value>"]'], ['return', 'I send the reply to the person. Make exactly one call: the words of the reply.', 1, '["<the words of the reply>"]']]
 Reactor.sname getter: (this.stages[this.sti or 0])[0]
 Reactor.sarity getter: (this.stages[this.sti or 0])[2]
 Reactor.sschema getter: {'type': 'array', 'items': {'type': 'array', 'items': {'type': 'string'}, 'minItems': this.sarity, 'maxItems': this.sarity}}
 Reactor.ssettings getter: dict(concat([[k, ${this.settings}[k]] for k in keys(this.settings or {})], [['schema', this.sschema]]))
-Reactor.ssystem getter: 'You are ' + (this.who + ', ' if this.who != '' else '') + 'a self-modifying programmable graph with semantic recall that works for its user. You are asked one small question at a time and answer with a JSON value.'
+Reactor.ssystem getter: this.general + '\n\nHere you are not given tools: you are asked one small question at a time, by the tool it is about, and you answer it with a JSON list of argument lists, as asked.'
 -- what the earlier stages gave, and the values of the entities the examine stage named
 Reactor.souti getter: fold([], [concat(acc, [[len(acc), o]]) for o in (this.sout or [])])
 Reactor.sseen getter: join(['- ' + (this.stages[p[0]])[0] + ': ' + str(p[1]) for p in this.souti], '\n')
@@ -331,7 +331,7 @@ Reactor.sread getter: join([e[0] + ': ' + join([q + ' = ' + str(${e[0]}[q]) for 
 Reactor.sprompt getter: this.prompt + '\n\nI am the tool `' + this.sname + '`. ' + (this.stages[this.sti or 0])[1] + ('\nWhat the earlier stages gave:\n' + this.sseen if len(this.sout or []) > 0 else '') + ('\nWhat examine read:\n' + this.sread if this.sread != '' else '') + '\n\nTell me what to do: reply with a JSON list of argument lists, each argument list one call to me, like [' + (this.stages[this.sti or 0])[3] + ']. ' + ('An empty list [] is a perfectly good answer: most messages need nothing from me, so reply [] unless the message really calls for me.' if this.sname != 'return' else 'Make exactly one call: the words of the reply.') + ('\n\nYour last answer failed: ' + this.serr + '\nAnswer again.' if this.serr != None else '')
 -- the answer: its list, and what is wrong with it (the explicit error the next ask carries)
 Reactor.stext getter: str(${this.reply}['text'] or '') if this.reply != None else ''
-Reactor.sj getter: json(this.stext) if this.staged else None
+Reactor.sj getter: json(this.stext) if (this.staged and this.stext != '') else None
 Reactor.slist getter: this.sj if this.sj is List else None
 Reactor.sshape getter: None if (this.slist is List and len([c for c in this.slist if not (c is List and len(c) == this.sarity and len([w for w in c if not (w is Text)]) == 0)]) == 0) else 'the answer must be a JSON list of argument lists, each a list of exactly ' + str(this.sarity) + ' texts'
 Reactor.sedits getter: this.slist if (this.sname == 'edit' and this.slist is List) else []
