@@ -56,7 +56,7 @@ fn a_round_asks_recall_examine_think_and_edit_in_order_with_no_tools_a_schema_an
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
     assert_eq!(h.get("Thing:a", "n"), json!("5"), "the edit stage's call is written");
     let r = user(&h, "Reactor-1-5");
-    assert!(r.contains("`recall`") && r.contains("Thing:a.n = 5"), "a round that wrote starts again at recall and is told what was written: {r}");
+    assert!(r.contains("`recall`") && r.contains("Thing:a: ") && r.contains("n = 5"), "a round that wrote starts again at recall and is told what was written: {r}");
     say(&h, "Reactor-1-5", json!([]));
     say(&h, "Reactor-1-6", json!([]));
     say(&h, "Reactor-1-7", json!([]));
@@ -222,4 +222,18 @@ fn a_post_in_the_answer_that_starts_something_in_a_peer_is_refused_until_its_res
     say(&h, "Reactor-1-4", json!([["os::Process:u1", "spawn", "{\"id\": \"1\", \"argv\": [\"uname\"]}"], ["Chat:main", "post", "{\"text\": \"Darwin\"}"]]));
     assert_eq!(h.get("Chat:main", "post"), J::Null, "nothing was written");
     assert!(user(&h, "Reactor-1-5").contains("do not know its result yet"), "{}", user(&h, "Reactor-1-5"));
+}
+
+#[test]
+fn the_log_shows_what_an_edit_wrote_as_the_entity_is_now_and_not_as_it_was_written() {
+    let h = host();
+    staged(&h);
+    to_edit(&h);
+    say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
+    say(&h, "Reactor-1-5", json!([]));
+    h.write("Thing:a", "n", json!("6"), "person");
+    h.pump();
+    say(&h, "Reactor-1-6", json!([]));
+    let t = user(&h, "Reactor-1-7");
+    assert!(t.contains("n = 6") && !t.contains("n = 5"), "the result is read again: {t}");
 }
