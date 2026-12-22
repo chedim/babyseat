@@ -209,3 +209,16 @@ fn a_continuous_reactor_starts_the_next_turn_at_recall_when_a_turn_ends() {
     }
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-13"), "the next turn is already asked");
 }
+
+#[test]
+fn a_post_in_the_answer_that_starts_something_in_a_peer_is_refused_until_its_result_is_seen() {
+    let h = host();
+    staged(&h);
+    h.born("Chat:main", "Thing", props(json!({"post": null})), "person");
+    h.born("Vm:os", "Vm", props(json!({"link": "up"})), "person");
+    h.pump();
+    to_edit(&h);
+    say(&h, "Reactor-1-4", json!([["os::Process:u1", "spawn", "{\"id\": \"1\", \"argv\": [\"uname\"]}"], ["Chat:main", "post", "{\"text\": \"Darwin\"}"]]));
+    assert_eq!(h.get("Chat:main", "post"), J::Null, "nothing was written");
+    assert!(user(&h, "Reactor-1-5").contains("do not know its result yet"), "{}", user(&h, "Reactor-1-5"));
+}
