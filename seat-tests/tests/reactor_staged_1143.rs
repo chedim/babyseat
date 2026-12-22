@@ -252,3 +252,15 @@ fn an_entity_that_was_shown_there_and_is_gone_no_longer_holds_the_turn_and_a_pos
     say(&h, "Reactor-1-8", json!([["Chat:main", "post", "{\"text\": \"Done.\"}"]]));
     assert_eq!(h.get("Chat:main", "post")["text"], json!("Done."), "gone is settled, not pending: {}", user(&h, "Reactor-1-9"));
 }
+
+#[test]
+fn a_staged_turn_that_was_out_when_the_seat_stopped_begins_again_at_recall_after_the_start() {
+    let h = host();
+    staged(&h);
+    say(&h, "Reactor-1-1", json!([]));
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"));
+    cliffvm::host::boot_started(&h, &Map::new(), true);
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-3"), "the lost request is not waited for");
+    assert!(user(&h, "Reactor-1-3").contains("`recall`"), "{}", user(&h, "Reactor-1-3"));
+}

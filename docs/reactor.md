@@ -72,6 +72,8 @@ The staged mode does its own recall, so it does not wait for the chat's recall o
 
 A `fork` in a staged reactor starts the fork at `recall`: the fork has the caller's `server` and `settings`, so it is staged too, and the `why`, `context` and `gate` of the call are in the prompt of each of its stages. A reactor that is not staged forks as before.
 
+A staged turn that was out when the seat stopped begins again at `recall` after the start: its request is gone like any other, and the stage it was on is not kept.
+
 **A continuous reactor never waits.** With `continuous` set on the same peer entity, the next turn starts at `recall` the moment the last turn ends, with or without a message, idle or not, so the tools keep asking the model what to do about the graph as it is. A failed answer is asked again as before, and nothing else limits the loop.
 
 Not decided: the name of the setting, who sets it (the wizard's Save, the person, the model), and what `hold` and `release` do between stages.

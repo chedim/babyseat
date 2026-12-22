@@ -270,6 +270,7 @@ Boot.started on-setter reactor-lost-requests:
     FOR r IN instances('Reactor'):
       r.fin = r.n
       r.sent = None
+      r.sti = None
 Reactor.rid getter: replace(this.eid, ':', '-') + '-' + str(this.n)
 Reactor.open getter: this.rid if (this.n != None and this.fin != this.n) else None
 -- what the model is shown changed since the last ask; the told-line of an unusable answer going away is not a change
