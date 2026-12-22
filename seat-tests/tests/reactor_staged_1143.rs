@@ -42,6 +42,7 @@ fn a_round_asks_recall_examine_think_and_edit_in_order_with_no_tools_a_schema_an
     let q = "membrane::LlmRequest:Reactor-1-1";
     assert_eq!(h.get(q, "tools"), json!([]), "a staged stage has no tools");
     assert_eq!(h.get(q, "settings")["schema"], json!({"type": "array", "items": {"type": "array", "items": {"type": "string"}, "minItems": 1, "maxItems": 1}}));
+    assert_eq!(h.get(q, "settings")["reasoning_effort"], json!("none"), "a stage answers at once");
     assert!(user(&h, "Reactor-1-1").contains("`recall`"), "{}", user(&h, "Reactor-1-1"));
     say(&h, "Reactor-1-1", json!([]));
     assert!(user(&h, "Reactor-1-2").contains("`examine`"));

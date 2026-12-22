@@ -324,7 +324,7 @@ Reactor.stages getter: [['recall', 'I look up what the graph remembers. Each cal
 Reactor.sname getter: (this.stages[this.sti or 0])[0]
 Reactor.sarity getter: (this.stages[this.sti or 0])[2]
 Reactor.sschema getter: {'type': 'array', 'items': {'type': 'array', 'items': {'type': 'string'}, 'minItems': this.sarity, 'maxItems': this.sarity}}
-Reactor.ssettings getter: dict(concat([[k, ${this.settings}[k]] for k in keys(this.settings or {})], [['schema', this.sschema]]))
+Reactor.ssettings getter: dict(concat([[k, ${this.settings}[k]] for k in keys(this.settings or {})], [['schema', this.sschema], ['reasoning_effort', 'none']]))
 Reactor.ssystem getter: this.general + '\n\nHere you are not given tools: you are asked one small question at a time, by the tool it is about, and you answer it with a JSON list of argument lists, as asked.'
 -- the log of the turn: what each stage was asked and gave, and what came of it (a recall's result arrives later: it is read from its notes)
 Reactor.srecalling getter: len([n for n in (this.snotes or []) if ${n}['in_flight'] == True]) > 0
