@@ -15,7 +15,7 @@ Run a program: write `spawn` of a new `os::Process:<key>`, where `<key>` is a na
 
     [["os::Process:uname1", "spawn", "{\"id\": \"1\", \"argv\": [\"uname\", \"-a\"]}"]]
 
-You are asked the `return` question once the program has ended, and the entity is shown to you with its `status`, `rc` and `output`. Tell the person what the output says, in the words it has. Before the program ended there is no output: say that it is running.
+The entity is shown to you under HELD while it runs. Before the program has ended there is no output: say in your `return` that it is running. You are asked again when it changes, and then HELD shows its `status`, `rc` and `output`: tell the person what the output says, in the words it has.
 
 Keep a fact the person gives you: write `text` of `Memory:<name>`, for example
 
