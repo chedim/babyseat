@@ -20,7 +20,7 @@ IMPORT shell_view 1
 -- ---- the exchange ----
 -- THE FLAT CHAT (docs/messenger.md): the rows come oldest first. The person's row has no `sent_by` and no `response`; the ANSWER is a row of its own, `sent_by: 'reactor'` with an empty `text` and the answer in `response`.
 -- A row the seat or a goal worker sent (`sent_by` 'seat') is neither: it is chatter, folded with the history.
-NowView.msgs getter: fold([], [concat(acc, [{'i': len(acc), 'text': str(${m}['text'] or ''), 'state': str(${m}['state'] or 'queued'), 'resp': str(${m}['response'] or ''), 'by': str(${m}['sent_by'] or ''), 'id': str(${m}['id'] or '')}]) for m in (this.chat or [])])
+NowView.msgs getter: fold([], [concat(acc, [{'i': len(acc), 'text': str(${m}['text'] or ''), 'state': str(${m}['state'] or 'queued'), 'resp': str(${m}['response'] or ''), 'by': str(${m}['sent_by'] or ''), 'id': str(${m}['id'] or ''), 'at': ${m}['at']}]) for m in (this.chat or [])])
 NowView.busy getter: len([m for m in (${this.sv}['minds'] or []) if str(${m}['id']) in ['Vm:react', 'Vm:head'] and str(${m}['doing']) != 'idle']) > 0
 NowView.people getter: [x for x in (this.msgs or []) if ${x}['by'] == '']
 NowView.replies getter: [x for x in (this.msgs or []) if ${x}['by'] == 'reactor']
@@ -50,9 +50,9 @@ NowView.said getter: [x for x in (this.answers or []) if ${x}['resp'] != '' or $
 NowView.shown getter: len(this.waiting or []) if len(this.waiting or []) > 0 else len(this.answered or []) + len(this.answers or [])
 NowView.last_row getter: fold(-1, [${x}['i'] if ${x}['i'] > acc else acc for x in (this.waiting or [])])
 -- the group is one bubble; ONE status, the latest row's
--- ANSWERED AT hh:mm IN mm:ss: the answer's time is the millisecond its id starts with; the time taken counts from the first message of the group that was answered (its id starts the same way)
-NowView.ans_from getter: num(before(str(this.answered[0]['id']), '-')) / 1000 if len(this.answered or []) > 0 else None
-NowView.ans_to getter: num(before(str(this.said[-1]['id']), '-')) / 1000 if len(this.said or []) > 0 else None
+-- ANSWERED AT hh:mm IN mm:ss: the answer's time is its `at`; the time taken counts from the `at` of the first message of the group that was answered
+NowView.ans_from getter: this.answered[0]['at'] if len(this.answered or []) > 0 else None
+NowView.ans_to getter: this.said[-1]['at'] if len(this.said or []) > 0 else None
 NowView.ans_s getter: num(before(str(this.ans_to - this.ans_from), '.')) if (this.ans_from != None and this.ans_to != None and this.ans_to >= this.ans_from) else None
 NowView.ans_m getter: num(before(str(this.ans_s / 60), '.')) if this.ans_s != None else None
 -- the viewer's own clock: the page tells the engine its zone offset (seconds east of UTC) once, on Shell:main.tz; the engine's own localtime is UTC in the browser

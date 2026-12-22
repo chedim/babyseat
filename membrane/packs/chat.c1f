@@ -36,7 +36,7 @@ ChatLine.kind getter: 'line'
 -- WHAT THE PAGE AND THE ROUTES SEE OF A MESSAGE (the chat is flat): a person's message is the person's row, pending (`queued`) until it is delivered; any other message (the reactor's, the seat's, an agent's, a goal's) is a row of the seat whose words are its `text`.
 -- The row keeps the shape the page has always read (`text` for the person's bubble, `response` for the seat's), so the page looks the same.
 Chat.person getter: this.sent_by == None or this.sent_by == ''
-Chat.flat getter: {'id': after(this.eid, ':message:'), 'text': (this.text if this.person else ''), 'state': 'done', 'response': (None if this.person else this.text), 'tools': [], 'turn': None, 'sent_by': this.sent_by, 'via': this.via, 'agent': this.agent, 'interrupted': None, 'kept': None, 'tool_calls': [], 'delivered': True}
+Chat.flat getter: {'id': after(this.eid, ':message:'), 'text': (this.text if this.person else ''), 'state': 'done', 'response': (None if this.person else this.text), 'tools': [], 'turn': None, 'sent_by': this.sent_by, 'via': this.via, 'agent': this.agent, 'interrupted': None, 'kept': None, 'tool_calls': [], 'delivered': True, 'at': this.at}
 Chat.view getter: this.flat
 Chat.stream_view getter: this.flat
 Chat.history_view getter: this.flat
@@ -59,11 +59,11 @@ Chat.post on-setter chat-post:
     id = pid if pid != '' else words(replace(str(clock * 1000), '.', ' '))[0] + '-p'
     txt = str(${this.post}['text'] or '')
     by = str(${this.post}['by']) if ${this.post}['by'] != None else 'seat'
-    at = ${this.post}['at'] if ${this.post}['at'] != None else clock
+    when = ${this.post}['at'] if ${this.post}['at'] != None else clock
     -- the main chat's view exists as soon as it has a message (the page and the history read the window from it)
     FOR v IN ([1] if cn == 'main' else []):
       membrane::ChatView:main = ChatView(n: 20)
-    membrane::Chat[cn]:message[id] = ChatMessage(text: txt, at: at, sent_by: by, via: str(${this.post}['via'] or ''))
+    membrane::Chat[cn]:message[id] = ChatMessage(text: txt, at: when, sent_by: by, via: str(${this.post}['via'] or ''))
     membrane::Chat[cn]:message[id]:body = SemText(text: txt)
     FOR m IN ([1] if ${this.post}['lane'] == None else []):
       membrane::Chat[cn]:message[id]:body.mention = True
@@ -77,10 +77,10 @@ Chat.post on-setter chat-post:
     FOR v IN ([${this.post}['role']] if ${this.post}['role'] != None else []):
       membrane::Chat[cn]:message[id].role = v
     -- the latest time a REACTOR message is stamped with (`Chat.last_reply_at`): `Vm.unprocessed` reads this one value, not a scan of the messages
-    FOR r IN ([1] if by == 'reactor' and (${'membrane::Chat:' + cn}['last_reply_at'] == None or at > ${'membrane::Chat:' + cn}['last_reply_at']) else []):
-      ('membrane::Chat:' + cn).last_reply_at = at
+    FOR r IN ([1] if by == 'reactor' and (${'membrane::Chat:' + cn}['last_reply_at'] == None or when > ${'membrane::Chat:' + cn}['last_reply_at']) else []):
+      ('membrane::Chat:' + cn).last_reply_at = when
       -- what this reply answers leaves the waiting list: the messages written before the turn it stamps began
-      ('membrane::Chat:' + cn).waiting = [m for m in (${'membrane::Chat:' + cn}['waiting'] or []) if ${m}['at'] > at]
+      ('membrane::Chat:' + cn).waiting = [m for m in (${'membrane::Chat:' + cn}['waiting'] or []) if ${m}['at'] > when]
     FOR x IN ([1] if ${this.post}['link'] != False else []):
       FOR q IN [y for y in [${'membrane::Chat:' + cn}['last']] if y != None]:
         membrane::Chat[cn]:message[id].prev = q

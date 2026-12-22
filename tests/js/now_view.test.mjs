@@ -28,3 +28,13 @@ const lsp = scene.peers.find((p) => p.id === 'lsp');
 assert.equal(lsp.title, 'lsp'); assert.equal(lsp.what, 'A connected peer');
 assert.equal(scene.peers.find((p) => p.id === 'os').title, 'Computer');
 console.log('ok now_view');
+
+// "Answered at hh:mm in mm:ss" reads the `at` of the messages, whatever shape their ids have (the reactor's message id is its report id)
+f.write('NowView:main', 'chat', JSON.stringify([
+  { id: '1797921000000-00000001', text: 'hi', sent_by: '', at: 1797921000 },
+  { id: 'membrane--Chat-main-7', text: '', response: 'hello', sent_by: 'reactor', at: 1797921083 },
+]), now);
+f.drain();
+const lines = JSON.parse(f.get('NowView:main')).lines_pair;
+assert.match(lines[lines.length - 1].t, /^Answered at \d\d:\d\d in 01:23$/);
+console.log('ok now_view answered at');
