@@ -237,3 +237,18 @@ fn the_log_shows_what_an_edit_wrote_as_the_entity_is_now_and_not_as_it_was_writt
     let t = user(&h, "Reactor-1-7");
     assert!(t.contains("n = 6") && !t.contains("n = 5"), "the result is read again: {t}");
 }
+
+#[test]
+fn an_entity_that_was_shown_there_and_is_gone_no_longer_holds_the_turn_and_a_post_is_taken() {
+    let h = host();
+    staged(&h);
+    h.born("Chat:main", "Thing", props(json!({"post": null})), "person");
+    h.pump();
+    to_edit(&h);
+    say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
+    for i in 5..=7 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    h.write("Thing:a", "retire", json!(true), "person");
+    h.pump();
+    say(&h, "Reactor-1-8", json!([["Chat:main", "post", "{\"text\": \"Done.\"}"]]));
+    assert_eq!(h.get("Chat:main", "post")["text"], json!("Done."), "gone is settled, not pending: {}", user(&h, "Reactor-1-9"));
+}
