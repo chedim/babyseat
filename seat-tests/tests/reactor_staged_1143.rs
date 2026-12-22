@@ -292,3 +292,14 @@ fn a_question_the_peer_never_took_is_asked_again_after_120_seconds_and_one_it_to
     h.pump();
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the peer took it: it is waited for");
 }
+
+#[test]
+fn an_answer_for_the_open_request_is_taken_even_when_no_stage_is_set() {
+    let h = host();
+    staged(&h);
+    h.write("Reactor:1", "sti", J::Null, "person");
+    h.pump();
+    say(&h, "Reactor-1-1", json!([]));
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the answer was taken and the next stage asked");
+    assert!(user(&h, "Reactor-1-2").contains("`examine`"), "{}", user(&h, "Reactor-1-2"));
+}

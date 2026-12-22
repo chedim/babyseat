@@ -354,7 +354,7 @@ Reactor.sbad getter: this.sshape if this.sshape != None else ((this.sedit_errs[0
 -- the calls of the edit stage as they are written: a JSON object or list written as text is that object or list; a post of the chat is the reactor's, with an id
 Reactor.sparsed getter: [['membrane::Chat:main' if replace(c[0], 'membrane::', '') == 'Chat:main' else c[0], c[1], (json(strip(c[2])) if ((startswith(strip(c[2]), '{') or startswith(strip(c[2]), '[')) and not (json(strip(c[2])) is Error)) else c[2])] for c in this.sedits]
 Reactor.spairs getter: [[p[0], p[1], (dict(concat([[k, ${p[2]}[k]] for k in keys(p[2]) if not (k in ['by', 'via'])], [['by', 'reactor'], ['via', 'reactor'], ['id', str(${p[2]}['id'] or ('staged-' + str(${this.reply}['id'])))]])) if (replace(p[0], 'membrane::', '') == 'Chat:main' and p[1] == 'post' and p[2] is Dict) else p[2])] for p in this.sparsed]
-Reactor.sact getter: {'id': ${this.reply}['id'], 'err': ${this.reply}['error'], 'bad': (this.sbad if ${this.reply}['error'] == None else None), 'name': this.sname, 'list': this.slist, 'pairs': this.spairs, 'wrote': join([p[0] + '.' + p[1] + ' = ' + str(p[2]) for p in this.spairs], '; '), 'read': this.sread, 'queries': [[replace('Memory:rq-' + str(${this.reply}['id']) + '-' + str(ic[0]), ' ', ''), str(ic[1][0])] for ic in fold([], [concat(acc, [[len(acc), c]]) for c in (this.slist if (this.sname == 'recall' and this.slist is List) else [])])]} if (this.staged and this.sti != None and this.reply != None and ${this.reply}['id'] != this.done) else None
+Reactor.sact getter: {'id': ${this.reply}['id'], 'err': ${this.reply}['error'], 'bad': (this.sbad if ${this.reply}['error'] == None else None), 'name': this.sname, 'list': this.slist, 'pairs': this.spairs, 'wrote': join([p[0] + '.' + p[1] + ' = ' + str(p[2]) for p in this.spairs], '; '), 'read': this.sread, 'queries': [[replace('Memory:rq-' + str(${this.reply}['id']) + '-' + str(ic[0]), ' ', ''), str(ic[1][0])] for ic in fold([], [concat(acc, [[len(acc), c]]) for c in (this.slist if (this.sname == 'recall' and this.slist is List) else [])])]} if (this.staged and this.reply != None and ${this.reply}['id'] != this.done) else None
 Reactor.sact on-setter reactor-stage-got:
   WHEN this.sact != None:
     sl_id = ${this.sact}['id']
@@ -382,7 +382,7 @@ Reactor.sact on-setter reactor-stage-got:
     this.sedit = ([] if sl_end else concat(this.sedit or [], [p[0] for p in sl_pairs])) if sl_ok else this.sedit
     this.snotes = ([] if sl_end else concat(this.snotes or [], [q[0] for q in sl_notes])) if sl_ok else this.snotes
     this.slog = ([] if sl_end else concat(this.slog or [], [sl_entry])) if sl_ok else this.slog
-    this.sti = (((0 if this.continuous else None) if sl_end else 0) if sl_name == 'edit' else this.sti + 1) if sl_ok else this.sti
+    this.sti = (((0 if this.continuous else None) if sl_end else 0) if sl_name == 'edit' else (this.sti or 0) + 1) if sl_ok else this.sti
     this.serr = sl_bad
     this.fin = this.n
     this.done = sl_id
