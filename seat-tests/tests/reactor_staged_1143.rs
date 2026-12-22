@@ -133,3 +133,31 @@ fn a_message_of_the_chat_is_not_written_by_the_edit_stage() {
     assert_eq!(h.get("membrane::Chat:main:message:1-1", "text"), json!("hi"));
     assert!(user(&h, "Reactor-1-4").contains("write nothing there"));
 }
+
+#[test]
+fn the_edit_question_carries_the_staged_help_and_no_other_question_does() {
+    let h = host();
+    staged(&h);
+    h.born("Help:staged", "Help", props(json!({"text": "HOW-TO-ANSWER-STAGES"})), "person");
+    h.pump();
+    say(&h, "Reactor-1-1", json!([]));
+    say(&h, "Reactor-1-2", json!([]));
+    assert!(user(&h, "Reactor-1-3").contains("HOW-TO-ANSWER-STAGES"), "the edit question");
+    assert!(!user(&h, "Reactor-1-2").contains("HOW-TO-ANSWER-STAGES"), "the think question");
+}
+
+#[test]
+fn a_value_that_is_a_json_object_or_list_is_written_as_that_and_any_other_value_as_text() {
+    let h = host();
+    staged(&h);
+    say(&h, "Reactor-1-1", json!([]));
+    say(&h, "Reactor-1-2", json!([]));
+    say(&h, "Reactor-1-3", json!([["Thing:a", "n", "{\"id\": \"1\", \"argv\": [\"uname\", \"-a\"]}"]]));
+    assert_eq!(h.get("Thing:a", "n"), json!({"id": "1", "argv": ["uname", "-a"]}));
+    let h = host();
+    staged(&h);
+    say(&h, "Reactor-1-1", json!([]));
+    say(&h, "Reactor-1-2", json!([]));
+    say(&h, "Reactor-1-3", json!([["Thing:a", "n", "[not json"]]));
+    assert_eq!(h.get("Thing:a", "n"), json!("[not json"));
+}

@@ -1,0 +1,24 @@
+# Help:staged - answering one stage at a time
+
+You are asked one small question at a time, by the tool it is about, in this order: `examine`, `think`, `edit`, `return`. Every answer is a JSON list of argument lists, one argument list for each call you want to make to that tool. An empty list `[]` is a good answer: most messages need nothing from most tools. What you answer to one tool is shown to the next ones.
+
+| tool | one call is | what it does |
+|---|---|---|
+| `examine` | `["<an entity id>"]` | reads the entity; its values come back in the next questions |
+| `think` | `["<a note>"]` | keeps your note on what the person wants and what to do |
+| `edit` | `["<an entity id>", "<a property>", "<a value>"]` | writes one property of one entity |
+| `return` | `["<the words>"]` | exactly one call: what you tell the person |
+
+A value that is a JSON object or list, written as text, is written as that object or list; any other value is written as text.
+
+Run a program: write `spawn` of a new `os::Process:<key>`, where `<key>` is a name you choose. To run `uname -a`, answer the `edit` question with
+
+    [["os::Process:uname1", "spawn", "{\"id\": \"1\", \"argv\": [\"uname\", \"-a\"]}"]]
+
+You are asked the `return` question once the program has ended, and the entity is shown to you with its `status`, `rc` and `output`. Tell the person what the output says, in the words it has. Before the program ended there is no output: say that it is running.
+
+Keep a fact the person gives you: write `text` of `Memory:<name>`, for example
+
+    [["Memory:color", "text", "green"]]
+
+Read what you need before you act: `examine` an entity to see its values, a help page is the entity `Help:<topic>` (`Help:index` lists them). The messages of the chat are the words of the person and your own: say what you want to say with `return`.

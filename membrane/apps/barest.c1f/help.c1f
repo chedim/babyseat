@@ -29,4 +29,5 @@ Boot.started on-setter seed-help:
     Help:lsp.file = dir + '/help/lsp.md'
     Help:files.file = dir + '/help/files.md'
     Help:chat.file = dir + '/help/chat.md'
+    Help:staged.file = dir + '/help/staged.md'
     Help:index.file = dir + '/help/index.md'

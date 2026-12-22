@@ -31,3 +31,4 @@ If what you want is not in this table, it is an entity of a pack: read `Help:pac
 - `Help:os` - the os peer and its `Process` entities: programs started by argv
 - `Help:lsp` - the lsp peer: a language server's errors and outline for a file, as entities
 - `Help:chat` - the chat and how it is answered
+- `Help:staged` - how to answer when you are asked one small question at a time, one tool at a time
