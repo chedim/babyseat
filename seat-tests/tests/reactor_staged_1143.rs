@@ -120,3 +120,16 @@ fn the_system_text_is_the_general_prompt_so_the_model_knows_where_the_help_is() 
     staged(&h);
     assert!(h.get("membrane::LlmMsg:Reactor-1-1:s", "content").as_str().unwrap().contains("Help:index"));
 }
+
+#[test]
+fn a_message_of_the_chat_is_not_written_by_the_edit_stage() {
+    let h = host();
+    staged(&h);
+    h.born("membrane::Chat:main:message:1-1", "ChatMessage", props(json!({"text": "hi", "sent_by": ""})), "person");
+    h.pump();
+    say(&h, "Reactor-1-1", json!([]));
+    say(&h, "Reactor-1-2", json!([]));
+    say(&h, "Reactor-1-3", json!([["membrane::Chat:main:message:1-1", "text", "Linux"]]));
+    assert_eq!(h.get("membrane::Chat:main:message:1-1", "text"), json!("hi"));
+    assert!(user(&h, "Reactor-1-4").contains("write nothing there"));
+}
