@@ -385,7 +385,7 @@ Reactor.sact on-setter reactor-stage-got:
     this.fin = this.n
     this.done = sl_id
 -- the ask of a stage: the first of a turn when what the model is shown changed, then each next one when the answer before was taken and what a recall asked for has arrived; what the edit stage wrote stays held while it is pending, and the reactor is woken (a new turn) when it changes
-Reactor.sgo getter: this.staged and this.server != None and this.open == None and ${'membrane::Pause:main'}['paused'] != True and not this.waiting and not this.searching and not this.srecalling and not this.unread and not (this.idle and len(this.frames) == 1 and not this.continuous)
+Reactor.sgo getter: this.staged and this.server != None and this.open == None and ${'membrane::Pause:main'}['paused'] != True and not this.waiting and not this.srecalling and not this.unread and not (this.idle and len(this.frames) == 1 and not this.continuous)
 Reactor.swant getter: True if (this.sgo and ((this.sti == None and (this.moved or this.continuous)) or this.sti != None)) else None
 Reactor.swant on-setter reactor-stage-ask:
   WHEN this.swant != None:
