@@ -10,14 +10,14 @@ The rules for what a class, a peer or a tool may offer (operator, 2026-12-23). T
 6. **The result is on the entity.** What happened is read as props of the entity (or of the act's own entity), never as the reply of a call.
 7. **History is the journal.** Every attach, detach and write is journaled and replayable after the live entity is gone (docs/cliffvm.md). A removed entity is still in the journal; `retire` of a finished thing only forgets it.
 8. **Atomic, and all entities equal.** A write returns when its owner has taken it; from then on the entity exists and reads serve. No rule names a class or a namespace: an entity of another graph behaves like a local one.
-9. **cliffvm is glue between peers.** It holds the graph, runs the packs and carries the link; it has no drivers. Every effect on the world (files, processes, network, SQL, timers, channels) is a peer's, found in that peer's graph.
+9. **Ideally, cliffvm is glue between peers.** It holds the graph, runs the packs and carries the link; it would have no drivers. Every effect on the world (files, processes, network, SQL, timers, channels) is a peer's, found in that peer's graph.
 10. **Copy a model, do not invent one.** Name the precedent: Kubernetes `Job`, `Pod` and the controller's desired state, Linux `siginfo`, WebDAV, Jira's REST resources, HAR.
 
 ## What changes across everything
 
 Found by reading the engine's verb list (`cliffvm:src/drivers.rs` `VERBS`, 20 verbs), the peers' writable props and the door's tools. Each row: what is a call now, and the graph it becomes.
 
-**cliffvm: the 20 driver verbs** (a write of the verb runs an effect) all leave cliffvm (`src/drivers.rs`, `fetch.rs`, `http.rs`, the Command, Channel, Cron, Store and SqlQuery code). Each group goes to the peer that owns that part of the world: `File` to `graphlink-fs` (built), `Command` and `Channel` to `graphlink-os`, `Cron` to a timer peer, `Http`, `Request` and `Fetch` to a network peer, `SqlQuery` and `Store` to a database peer. The graph each exposes:
+**cliffvm: the 20 driver verbs** (a write of the verb runs an effect) leave cliffvm over time, as peers take them (`src/drivers.rs, `fetch.rs`, `http.rs`, the Command, Channel, Cron, Store and SqlQuery code). Each group goes to the peer that owns that part of the world: `File` to `graphlink-fs` (built), `Command` and `Channel` to `graphlink-os`, `Cron` to a timer peer, `Http`, `Request` and `Fetch` to a network peer, `SqlQuery` and `Store` to a database peer. The graph each exposes:
 
 | Verb now | The graph instead |
 |---|---|
