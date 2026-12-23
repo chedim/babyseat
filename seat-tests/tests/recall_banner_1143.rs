@@ -16,14 +16,13 @@ const MAKER: &str = "PACK recallmaker 1\nIMPORT semtext 1\nIMPORT chat 1\nBox.go
 
 fn seat() -> Host { seat_with(&props(json!({"chat_claude_bin": "/usr/bin/true", "seat_default": "claude", "chat_auth": "login"}))) }
 fn seat_with(facts: &Map<String, J>) -> Host { seat_opts(facts, false) }
-fn seat_with_effects(facts: &Map<String, J>) -> Host { seat_opts(facts, true) }
 fn seat_opts(facts: &Map<String, J>, effects: bool) -> Host {
     cliffvm::expr::set_eval_time_ms(Some(10_000));
     let mut o = Options::new(None);
     o.effects = effects;
     let h = Host::open(o).unwrap();
     let r = repo();
-    for (i, n) in common::seat_packs(&r, &["context", "entityrecall", "movelog"], &["mood"]).iter().enumerate() {
+    for (i, n) in common::seat_packs(&r, &["context", "movelog"], &["mood"]).iter().enumerate() {
         let l = h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap_or_else(|e| panic!("{n}: {e}")); if n == "chat_turn" { assert!(l.msgs.is_empty(), "chat_turn: {:?}", l.msgs); }
     }
     // a seat with a model backend is a launched seat: the launcher's defaults (the embedding model among them, launcher.c1f) fill what the facts do not name
@@ -47,11 +46,6 @@ fn said(h: &Host, id: &str, text: &str, at: f64) {
 fn ask(h: &Host, id: &str, text: &str, at: f64) {
     said(h, id, text, at);
     h.write(&format!("{M}{id}"), "queued", json!(true), "person"); h.pump();
-}
-/// a message POSTED as the chat posts it: the message, its body and `queued` in ONE cascade (chat.c1f), so nothing runs between the body's birth and the queueing
-fn post(h: &Host, id: &str, text: &str, at: f64) {
-    h.born(&format!("Box:{id}"), "Box", props(json!({"k": id, "t": text, "at": at, "q": true})), "person"); h.pump();
-    h.write(&format!("Box:{id}"), "go", json!(true), "person"); h.pump();
 }
 fn words(h: &Host) -> String { h.get(R, "words").as_str().unwrap_or("").to_string() }
 /// the stubbed receipt of the ask's one embedding call (what Ollama's /api/embed answers), for the message the ask is (the call names the ask's body: the recall is the body's, packs/mentions.c1f)
@@ -124,17 +118,6 @@ fn born_vec(h: &Host, id: &str, start: u32, v: &[f64]) {
 }
 
 #[test]
-fn a_receipt_belongs_to_the_message_it_names_and_to_no_other() {
-    let h = seat();
-    ask(&h, "m1", "first", 1.0);
-    ask(&h, "m2", "second", 2.0);
-    // a receipt names the message it embeds: the one for m2 is m2's vector and never m1's
-    receipt(&h, "m2", json!([1.0, 0.0]));
-    assert_eq!(ask_vec(&h, "m1"), J::Null, "the receipt names m2, not m1");
-    assert_eq!(ask_vec(&h, "m2"), json!([[1.0, 0.0]]), "it is m2's own");
-}
-
-#[test]
 fn the_cosine_lane_brings_a_sentence_that_shares_no_word_with_the_ask() {
     let h = seat();
     said(&h, "m1", "Quokkas eat grass.", 1_700_000_000.0);
@@ -184,63 +167,6 @@ fn a_text_that_is_not_the_persons_is_shown_with_its_origin_as_not_the_persons_wo
 }
 
 
-/// a loopback stand-in for Ollama's /api/embed: answers every request with a fixed vector per input and hands back every request it read (the ask's own call and the
-/// sentence-vector queue's requests alike: both send a list of sentences, packs/mentions.c1f `ask_input` and packs/embed.c1f)
-fn fake_ollama() -> (String, std::sync::mpsc::Receiver<String>) { fake_ollama_slow(0, 1) }
-/// the same, answering after `delay_ms` (each request on its own thread, so a slow answer never queues another); `_n` is kept for the callers' reading
-fn fake_ollama_slow(delay_ms: u64, _n: usize) -> (String, std::sync::mpsc::Receiver<String>) {
-    use std::io::{Read, Write};
-    let l = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let url = format!("http://{}", l.local_addr().unwrap());
-    let (tx, rx) = std::sync::mpsc::channel::<String>();
-    std::thread::spawn(move || { for c in l.incoming() {
-        let Ok(mut s) = c else { break };
-        let tx = tx.clone();
-        std::thread::spawn(move || {
-        let mut buf = vec![0u8; 8192]; let mut n = 0; let mut text = String::new();
-        loop {
-            let k = s.read(&mut buf[n..]).unwrap(); n += k; text = String::from_utf8_lossy(&buf[..n]).to_string();
-            if let Some(i) = text.find("\r\n\r\n") {
-                let cl = text.to_lowercase().split("content-length:").nth(1).and_then(|r| r.trim_start().split("\r\n").next().and_then(|v| v.trim().parse::<usize>().ok())).unwrap_or(0);
-                if n >= i + 4 + cl { break; }
-            }
-            if k == 0 { break; }
-        }
-        std::thread::sleep(std::time::Duration::from_millis(delay_ms));
-        let n = text.split("\r\n\r\n").nth(1).and_then(|b| serde_json::from_str::<J>(b).ok()).map_or(1, |b| b["input"].as_array().map_or(1, |a| a.len()));
-        let body = json!({"model": "mxbai-embed-large", "embeddings": vec![json!([0.5, 0.25]); n]}).to_string();
-        let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
-        let _ = tx.send(text);
-        });
-    } });
-    (url, rx)
-}
-
-#[test]
-fn with_a_model_backend_the_ask_is_embedded_by_one_call_and_without_one_no_call_is_made() {
-    let none = seat();
-    ask(&none, "m1", "quokka facts", 1.0);
-    assert!(!none.snapshot().contains_key("Fetch:recall:ask"), "no backend: no call");
-    let (url, rx) = fake_ollama();
-    let h = seat_with_effects(&props(json!({"seat_backend": url})));
-    ask(&h, "m1", "quokka facts", 1.0);
-    let req = rx.recv_timeout(std::time::Duration::from_secs(20)).expect("the embedding call reached the backend");
-    assert!(req.starts_with("POST /api/embed "), "{req}");
-    let body: J = serde_json::from_str(req.split("\r\n\r\n").nth(1).unwrap()).unwrap();
-    assert_eq!(body, json!({"model": "mxbai-embed-large", "input": ["quokka facts"]}), "a chat ask embeds its sentences");
-    for _ in 0..200 { h.pump(); if ask_vec(&h, "m1") != J::Null { break; } std::thread::sleep(std::time::Duration::from_millis(50)); }
-    assert_eq!(ask_vec(&h, "m1"), json!([[0.5, 0.25]]), "the receipt is this ask's vector");
-}
-
-#[test]
-fn the_ask_is_embedded_by_the_model_the_embed_model_fact_names() {
-    let (url, rx) = fake_ollama();
-    let h = seat_with_effects(&props(json!({"seat_backend": url, "embed_model": "other-embedder"})));
-    ask(&h, "m1", "quokka facts", 1.0);
-    let req = rx.recv_timeout(std::time::Duration::from_secs(20)).expect("the embedding call reached the backend");
-    let body: J = serde_json::from_str(req.split("\r\n\r\n").nth(1).unwrap()).unwrap();
-    assert_eq!(body["model"], json!("other-embedder"), "the ask uses the same model as the sentence vectors, or cosine compares two spaces");
-}
 
 #[test]
 fn the_dials_are_the_entity_recall_dials_born_with_the_seat_and_the_part_reads_them() {
@@ -248,8 +174,6 @@ fn the_dials_are_the_entity_recall_dials_born_with_the_seat_and_the_part_reads_t
     assert_eq!(h.get("recall:dials", "rrf_k"), json!(60));
     assert_eq!(h.get("recall:dials", "banner_n"), json!(12));
     assert_eq!(h.get(R, "banner_n"), json!(12), "the part reads the dial");
-    ask(&h, "m1", "quokka", 1.0);
-    assert_eq!(h.get(&format!("{M}m1:body"), "r_rn"), json!(20), "the shared recall reads the rerank dial");
     // the guard of the dials still holds: a bad value is put back
     h.write("recall:dials", "banner_n", json!(-3), "person"); h.pump();
     assert_eq!(h.get("recall:dials", "banner_n"), json!(12), "a write that fails its guard is put back");
@@ -270,68 +194,8 @@ fn a_near_that_fails_is_a_missing_lane_not_an_error() {
 }
 
 // ---- the turn waits for its own ask's embedding (operator 2026-11-14) ------------------------------------------------------------------------
-/// a seat that can start a chat turn in process: the claude binary named, the login mode, a door port (the turn's MCP config needs one)
-/// a fake claude that keeps the turn RUNNING for a second: it reads its stdin, waits, and ends without a result line (what /usr/bin/true does at once). The tests read the prompt the model got (the
-/// message's `stdin` getter, none once the turn is over) while the turn is in flight; with an instant CLI that window is one pump wide and a slower machine misses it.
-fn slow_claude() -> String {
-    use std::os::unix::fs::PermissionsExt;
-    static N: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
-    let p = std::env::temp_dir().join(format!("fake-claude-{}-{}.sh", std::process::id(), N.fetch_add(1, std::sync::atomic::Ordering::SeqCst)));
-    std::fs::write(&p, "#!/bin/sh\ncat >/dev/null\nsleep 1\nexit 0\n").unwrap();
-    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
-    p.to_string_lossy().to_string()
-}
-fn turn_seat(backend: Option<&str>) -> Host {
-    let mut f = props(json!({"chat_claude_bin": slow_claude(), "seat_default": "claude", "chat_auth": "login"}));
-    if let Some(b) = backend { f.insert("seat_backend".into(), json!(b)); }
-    let h = seat_opts(&f, true);
-    h.hold("Http:fake");
-    h.born("Http:fake", "Http", props(json!({"listen_result": {"port": 4097}})), "person"); h.pump();
-    h
-}
-fn state(h: &Host, id: &str) -> String { h.get(&format!("{M}{id}"), "tstate").as_str().unwrap_or("").to_string() }
-/// what the turn was started with: the command the turn wrote (its argv), and the message it hands the CLI on stdin (the banner block and the user's block; the run write
-/// is an effect and keeps no copy on the Command, so the message's own `stdin` getter, none only once the turn is over, is read)
-fn argv(h: &Host, id: &str) -> String { format!("{} {}", h.get(&format!("membrane::Command:chat:main:message:{id}"), "cmd"), h.get(&format!("{M}{id}"), "stdin")) }
-fn until(h: &Host, what: &str, f: impl Fn(&Host) -> bool) { for _ in 0..400 { h.pump(); if f(h) { return; } std::thread::sleep(std::time::Duration::from_millis(50)); } panic!("never: {what}"); }
-/// the turn has started (it may already be over: `/usr/bin/true` answers at once, and one pump can both start the turn and take its receipt)
-fn started(h: &Host, id: &str) -> bool { h.get(&format!("{M}{id}:turn"), "started") != J::Null }
-
-/// a chat ask's own call embeds the message's SENTENCES and writes their vectors (operator 2026-11-15): the queue settles the body and never embeds it again
-#[test]
-fn a_chat_asks_own_call_writes_the_sentence_vectors_of_its_message() {
-    let h = seat_with(&props(json!({"chat_claude_bin": "/usr/bin/true", "seat_default": "claude", "chat_auth": "login", "seat_backend": "http://127.0.0.1:9", "embed_model": "m"})));
-    post(&h, "m1", "Quokkas eat grass. They sleep at noon.", 1.0);
-    let b = format!("{M}m1:body");
-    let job = h.get(&b, "ask_job");
-    assert_eq!(job["input"], json!(["Quokkas eat grass.", "They sleep at noon."]), "{job}");
-    assert_ne!(h.get("membrane::Embed:queue", "inflight")["eid"], json!(b.clone()), "the queue does not embed a text whose own call is out");
-    h.write("Fetch:recall:ask", "request_result", json!({"id": job["id"], "status": "ok", "rc": 0, "http_status": 200, "body": json!({"embeddings": [[1.0, 0.0], [0.0, 1.0]]}).to_string()}), "person");
-    h.pump();
-    let k = b.replace("::", "/");
-    assert_eq!(h.get(&format!("Vector:of:{k}:s:0"), "v"), json!("[2 numbers, f16]"));
-    assert_eq!(h.get(&format!("Vector:of:{k}:s:19"), "v"), json!("[2 numbers, f16]"));
-    assert_eq!(h.get(&b, "embedded"), json!(true), "the queue sees the message as embedded");
-    assert_ne!(h.get("membrane::Embed:queue", "inflight")["eid"], json!(b), "and never sent it");
-    assert_eq!(h.get(&b, "in_flight"), json!(false));
-}
-
-/// end to end against the stand-in model server: one message, one embedding request for it
-#[test]
-fn a_chat_message_is_embedded_once() {
-    let (url, rx) = fake_ollama();
-    let h = seat_with_effects(&props(json!({"seat_backend": url})));
-    post(&h, "m1", "Quokkas eat grass. They sleep at noon.", 1.0);
-    let b = format!("{M}m1:body");
-    for _ in 0..200 { h.pump(); if h.get(&b, "embedded") == json!(true) { break; } std::thread::sleep(std::time::Duration::from_millis(50)); }
-    assert_eq!(h.get(&b, "embedded"), json!(true));
-    let mut got = vec![];
-    while let Ok(r) = rx.recv_timeout(std::time::Duration::from_millis(1500)) { h.pump(); got.push(r); }
-    assert_eq!(got.iter().filter(|r| r.contains("Quokkas eat grass.")).count(), 1, "{got:?}");
-}
 
 /// a message posted by a pack of the model's own (a watcher) with NO body entity: the turn must still start, and the messages behind it with it
-const BARE: &str = "PACK barepost 1\nIMPORT chat 1\nBare.go on-setter make:\n  ALWAYS:\n    membrane::Chat:main:message[this.k] = ChatMessage(text: this.t, at: this.at)\n    membrane::Chat:main:message[this.k].queued = True\n";
 // ---- THE RUNNING CONTEXT (operator 2026-11-28): a vector per scope that follows where the conversation is, half-life 30 minutes ----------------------
 fn landed(h: &Host, id: &str) { h.write(&format!("{M}{id}:body"), "embedded", json!(true), "person"); h.pump(); }
 fn vec_of(h: &Host, eid: &str) -> Vec<f64> { h.get(eid, "dir").as_array().unwrap_or_else(|| panic!("{eid} has no direction: {:?}", h.get(eid, "dir"))).iter().map(|x| x.as_f64().unwrap()).collect() }

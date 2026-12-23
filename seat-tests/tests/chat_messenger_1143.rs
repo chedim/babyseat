@@ -30,7 +30,6 @@ fn peer_name() -> String { format!("a{}x{}", std::process::id() % 100000, common
 struct Names(String);
 impl Drop for Names { fn drop(&mut self) { for part in ["ctl", "sc", "pc"] { let _ = graphlink_shm::remove_region(&format!("/gl-{}-{part}", self.0)); } } }
 
-fn command(dir: &std::path::Path, facts: &[String]) -> Command { command_ex(dir, facts, &[]) }
 fn command_ex(dir: &std::path::Path, facts: &[String], without: &[&str]) -> Command {
     let r = repo();
     let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
@@ -42,7 +41,6 @@ fn command_ex(dir: &std::path::Path, facts: &[String], without: &[&str]) -> Comm
     for f in facts { cmd.arg("--fact").arg(f); }
     cmd
 }
-fn start(dir: &std::path::Path, facts: &[String]) -> Run { start_ex(dir, facts, &[]) }
 fn start_ex(dir: &std::path::Path, facts: &[String], without: &[&str]) -> Run {
     let mut child = command_ex(dir, facts, without).stdout(Stdio::piped()).stderr(std::fs::File::create(dir.join("err.log")).unwrap()).spawn().unwrap();
     let out = child.stdout.take().unwrap();
@@ -199,18 +197,6 @@ fn a_program_reply_speaks_into_the_chat_as_a_new_message() {
     assert!(read(&run, &reply, "text").contains("hello person"), "the program's value IS the reply: {}", read(&run, &reply, "text"));
     assert!(read(&run, &reply, "sent_by").contains("reactor"), "the reply is the reactor's: {}", read(&run, &reply, "sent_by"));
     assert!(read(&run, &reply, "prev").contains(&id), "it is linked after the person's message: {}", read(&run, &reply, "prev"));
-}
-
-#[test]
-fn only_the_newest_ask_keeps_its_recall_on_whatever_was_said_between() {
-    let (run, _n, mut peer) = seat_with_grants("ms-armed", Some(json!(["*"])), &brain_facts("kitchen"));
-    link_up(&run);
-    let first = send(&run, "hello");
-    reactor_reply(&mut peer, "one", "hello person");
-    wait_reply(&run, &first, 30);
-    let second = send(&run, "and now?");
-    assert!(wait_for(&run, &eid(&second, ":body"), "recall_on", "rue", 30).contains("rue"), "the newest ask is armed");
-    assert!(read(&run, &eid(&first, ":body"), "recall_on").contains("null"), "the ask before it, with a reply between, is let go: {}", read(&run, &eid(&first, ":body"), "recall_on"));
 }
 
 #[test]

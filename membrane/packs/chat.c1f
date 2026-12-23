@@ -51,7 +51,7 @@ Chat.page_view getter: this.flat
 --   by      the speaker; ABSENT means `seat` (never the person), '' means the person/goal and must be explicit; the reactor still answers through its own sail, unchanged;
 --   link    true (default) joins the two-way list and moves `last`; false for an isolated lane message;
 --   queued  sets the queued mark (the reactor's outstanding work), when given.
--- It does NOT set `last_person` or arm `recall_on` (the person's door does that) and does not speak or schedule anything.
+-- It does NOT set `last_person` (the person's door does that) and does not speak or schedule anything.
 Chat.post on-setter chat-post:
   WHEN this.post != None:
     cn = after(this.eid, 'membrane::Chat:')
@@ -166,13 +166,9 @@ Request.cm_at on-setter chat-message:
         (p).next = 'membrane::Chat:main:message:' + id
       membrane::Chat:main.last = 'membrane::Chat:main:message:' + id
       membrane::Chat:main.waiting = concat(${'membrane::Chat:main'}['waiting'] or [], ['membrane::Chat:main:message:' + id])   -- the person's messages the chat has not answered, oldest first (`unanswered`)
-      membrane::Chat:main.last_person = 'membrane::Chat:main:message:' + id   -- the last PERSON message: the ask the recall is computed for (`Vm:<ns>.recall`)
+      membrane::Chat:main.last_person = 'membrane::Chat:main:message:' + id   -- the last PERSON message
       membrane::Chat:main:message[id]:body = SemText(text: this.cm_text)
       membrane::Chat:main:message[id]:body.mention = True
-      -- the ONE armed ask is the newest: every body armed before it lets go (a reply may have come between, so the one before is not always the chat's last)
-      FOR o IN [x.eid for x in instances('SemText') if x.recall_on == True and endswith(x.eid, ':body')]:
-        (o).recall_on = None
-      membrane::Chat:main:message[id]:body.recall_on = True   -- ARM the ask: `Vm:<ns>.recall` reads this body's `SemText.recall` (the mind's memory)
       membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
       ('Doorbell:chat').at = clock
     -- the longer words of the one sentence replace the partial already on the row; no second row, no second answer
@@ -182,9 +178,6 @@ Request.cm_at on-setter chat-message:
       membrane::Chat:main:message[mid].via = this.cm_via
       membrane::Chat:main:message[mid]:body = SemText(text: this.cm_text)
       membrane::Chat:main:message[mid]:body.mention = True
-      FOR o IN [x.eid for x in instances('SemText') if x.recall_on == True and endswith(x.eid, ':body')]:
-        (o).recall_on = None
-      membrane::Chat:main:message[mid]:body.recall_on = True
       ('Doorbell:chat').at = clock
     -- the chat carries the last voice words so the next request can decide without reading a message entity
     FOR z IN ([1] if this.cm_voice and (not dup or len(this.cm_text) >= len(this.cm_last_voice_text)) else []):
@@ -247,11 +240,6 @@ Request.r_session getter:
   ELSE WHEN this.cm_events: this.cm_stream
   ELSE: this.cm_get
 -- THE PERSON'S MESSAGES THE CHAT HAS NOT ANSWERED (the main chat): a list, oldest first, each `{eid, text, sent_by, at, recalled}`, those written after the latest reactor stamp (`last_reply_at`); a message that comes while the model works is added. `Vm:<ns>.unprocessed` (link.c1f) is the newest; a Reactor that is the chat sees the list in `IN`.
--- the body of the last person message, the ask whose recall the door armed (`recall_on`), and whether that recall is settled: the same test as the banner part's `ready` (recall.c1f): false until the door has armed the body AND its recall has settled (the window between the message and the arming is not ready either)
--- nothing of the person's is unanswered and nothing is held: the reactor is not asked (docs/reactor.md, "Where it runs")
-Chat.idle getter: this.unanswered == None and len(this.hold_list) == 0
-Chat.ask_body getter: str(this.last_person) + ':body'
-Chat.ask_ready getter: this.unanswered == None or (${this.ask_body}['recall_on'] == True and not (${this.ask_body}['in_flight'] == True) and (${this.ask_body}['r_win'] != None or ${this.ask_body}['text'] == None))
 Chat.waiting_now getter: [{'eid': m, 'text': str(${m}['text'] or ''), 'sent_by': 'person', 'at': ${m}['at'], 'recalled': str(${m + ':body'}['reminds'] or '')} for m in (this.waiting or ([this.last_person] if this.last_person != None else [])) if (this.last_reply_at == None or this.last_reply_at < ${m}['at'])] if this.eid == 'membrane::Chat:main' else []
 Chat.unanswered getter: this.waiting_now if len(this.waiting_now) > 0 else None
 -- the newest of them: the message a reply is for and `Vm:<ns>.unprocessed` (link.c1f)

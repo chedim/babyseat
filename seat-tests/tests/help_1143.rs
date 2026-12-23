@@ -34,7 +34,7 @@ fn host_with(o: Options) -> Host {
     let h = Host::open(o).unwrap();
     let r = repo();
     // the examples import packs the seat's list does not carry (`proc`: a `Command`; the recall packs) and read a seat without `mood` (it asks the embed queue for its own phrases)
-    for (i, n) in common::seat_packs(&r, &["context", "entityrecall", "movelog", "proc"], &["mood"]).iter().enumerate() {
+    for (i, n) in common::seat_packs(&r, &["context", "movelog", "proc"], &["mood"]).iter().enumerate() {
         h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap();
     }
     for n in ["door_state"] { h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), false).unwrap(); }

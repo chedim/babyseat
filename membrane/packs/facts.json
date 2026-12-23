@@ -205,6 +205,10 @@
    "wired": false,
    "why": "second SQLite files to open as entities (membrane/packs/sql.c1f, cliffvm:src/sqldrv.rs): a LIST of {name, path, mode} (mode ro, the default, opens the file read-only and immutable; rw may write); each entry SEEDS `SqlSource:<name>` as if it were written by hand, and a source that already has a path is left alone; the seat's own store is refused; told by `--fact sql_sources='[{\"name\": \"lex\", \"path\": \"/data/words.sqlite\"}]'`"
   },
+  "seat_data_dir": {
+   "wired": true,
+   "why": "the seat's data folder (where the store, the door secret and the admin token live), told by `cliffvm run` from its data folder; the voice door's playlist folder, the wizard's peers folder and the admin token's folder read it"
+  },
   "legacy_path": {
    "wired": true,
    "why": "the earlier (Python, 0.7.x) seat's store, for the automatic history cutover (membrane/packs/legacy_cutover.c1f; #1143): a file (its field.sqlite3), or a folder that holds it (its `.membrane` folder, its `field.sqlite` folder, or the folder of field.sqlite3). Told, it is the ONLY place looked at (a path that holds no store is an error shown as text, never a fallback); unset, the seat looks in `<seat_data_dir>`, `<seat_data_dir>/.membrane`, `<seat_cwd>/.membrane`, `<seat_home>/membrane/.membrane` and `/config/membrane/.membrane` (each `field.sqlite/field.sqlite3`), the first that has a store wins, and when none has one nothing happens; told by `--fact legacy_path=<path>` (the launcher's `--legacy <path>`)"

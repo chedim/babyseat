@@ -26,7 +26,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 |---|---|
 | [porting-brief.md](porting-brief.md) | the rules for c1f and Rust work (read first) |
 | [reactor.md](reactor.md) | the Reactor class, the reactive I: one target shown with `old -> new`, the `edit` stack, a reasoned ref to a missing entity creates it (designed, not built) |
-| [messenger.md](messenger.md) | the chat as a flat messenger: the reactor's SIGNAL wake (`Vm:<ns>.unprocessed`/`beat`/`recall`), how it answers by writing the message itself and links it into the chat's two-way list, AIAO, the recall window, the shell channel; what is gone |
+| [messenger.md](messenger.md) | the chat as a flat messenger: the reactor's SIGNAL wake (`Vm:<ns>.unprocessed`/`beat`), how it answers by writing the message itself and links it into the chat's two-way list, AIAO, the recall window, the shell channel; what is gone |
 | [logview.md](logview.md) | the boundary log as a view: what entered the VM (the journal's outside writes), read by a peer from its own cursor as small records, the cursor in the peer's namespace |
 | [c1f-layers.md](c1f-layers.md) | apps and layers, trust by position, privilege, class ownership, storage-mode header lines |
 | [goalgraph.md](goalgraph.md) | the goal graph: goals, tasks, waits and cards, the plan, the planner and worker lanes as chat messages, the reflex, the report to the chat, the planner ceiling (in progress: branch `goalgraph-auto`) |
@@ -34,7 +34,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [c1f-error.md](c1f-error.md) | the `Error` value kind: a failure that is not a null |
 | [cliffhanger-fields.md](cliffhanger-fields.md) | the field language's design: getters, setters, packs, the browser VM's host API (section 9) |
 | [semtext-and-legs.md](semtext-and-legs.md) | SemText: how text becomes graph entities (the tokenizer, spans, mentions, sentence vectors, the field, entity recall by worldline, the Memory class and the banner recall are built; legs are design) |
-| [recall-tool.md](recall-tool.md) | Recall as a cliffvm builtin read where it is needed, no flag on texts: the design and the migration order (DESIGN, not built) |
+| [recall-tool.md](recall-tool.md) | Recall as a cliffvm builtin read where it is needed, no flag on texts: what it computes and how it is checked |
 | [chat-keys.md](chat-keys.md) | the chat id in the message's key and the key-range history query (history: sessions are gone, docs/messenger.md) |
 | [doctrine-barest.md](doctrine-barest.md) | the doctrine (the system prompt), the banner and the message: what the model gets, and what it promises |
 | [ui-rebuild-plan.md](ui-rebuild-plan.md) | the page as c1f view packs: status per slice, the shell and view-pack contract, markdown and Stop |

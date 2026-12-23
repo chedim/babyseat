@@ -1,7 +1,6 @@
 PACK components 1
 IMPORT link 1
 RESIDENT Component
-RESIDENT Peer
 -- THE COMPONENTS (Phase 1a, read-only): one entity per `graphlink-*` program the host declares, `Component:<name>` (name = the binary without `graphlink-`).
 -- A row is: binary, ns (= name, the namespace of its `Vm:<ns>`), autoload (kept on the graph; false until set), and `state` (a GETTER over the one source, the peer's `Vm:<ns>.link`):
 --   available  no Vm with that namespace: the program exists, nothing is attached to it

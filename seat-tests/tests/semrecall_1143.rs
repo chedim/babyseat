@@ -36,7 +36,7 @@ fn seat_opts(facts: &Map<String, J>, store: bool) -> Host {
     o.effects = store;
     let h = Host::open(o).unwrap();
     let r = repo();
-    for (i, n) in common::seat_packs(&r, &["entityrecall", "movelog"], &["mood"]).iter().enumerate() {
+    for (i, n) in common::seat_packs(&r, &["movelog"], &["mood"]).iter().enumerate() {
         h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap_or_else(|e| panic!("{n}: {e}"));
     }
     let l = h.load_app(&r.join("membrane/apps/barest.c1f"), false).unwrap();
@@ -70,62 +70,6 @@ fn texts(rows: &[J]) -> Vec<String> { rows.iter().map(|r| r["text"].as_str().unw
 fn pos(rows: &[J], needle: &str) -> Option<usize> { texts(rows).iter().position(|t| t.contains(needle)) }
 
 #[test]
-fn the_recall_of_a_chat_ask_reads_the_window_of_the_chat_texts_before_it() {
-    let h = seat();
-    leaf(&h, "x", "Wombats dig burrows.");
-    turn(&h, "m1", "Hello there.", Some("Hi."), 1.0);
-    turn(&h, "m2", "Nice day.", Some("Indeed it is."), 2.0);
-    turn(&h, "m3", "Tell me about wombats.", Some("They are marsupials."), 3.0);
-    turn(&h, "m4", "And their homes?", None, 4.0);
-    let r = recall(&h, &body("m4"));
-    assert!(pos(&r, "Wombats dig burrows.").is_some(), "the ask shares no word with the leaf, the message before it does: {r:?}");
-    assert!(pos(&r, "And their homes?").is_none(), "never the ask itself: {r:?}");
-}
-
-#[test]
-fn a_text_further_back_than_the_window_does_not_feed_the_recall() {
-    let h = seat();
-    leaf(&h, "x", "Wombats dig burrows.");
-    // the window of m5 is: m5, m4's answer, m4, m3's answer, m3, m2's answer: m2's own body is the seventh text back
-    turn(&h, "m2", "Tell me about wombats.", Some("Later."), 2.0);
-    turn(&h, "m3", "Nice day.", Some("Indeed."), 3.0);
-    turn(&h, "m4", "Rain soon?", Some("Maybe."), 4.0);
-    turn(&h, "m5", "And now?", None, 5.0);
-    let r = recall(&h, &body("m5"));
-    assert!(pos(&r, "Wombats dig burrows.").is_none() && pos(&r, "Tell me about wombats.").is_none(), "nothing shares a word with the window: {r:?}");
-    // one step nearer: m2's answer is in the window of m4's... (control: the same leaf IS found from a window that holds the word)
-    let r = recall(&h, &body("m3"));
-    assert!(pos(&r, "Wombats dig burrows.").is_some(), "{r:?}");
-}
-
-#[test]
-fn each_step_back_counts_half_as_much_as_the_step_before_it() {
-    let h = seat();
-    leaf(&h, "k", "Koalas sleep a lot.");
-    leaf(&h, "e", "Emus run fast.");
-    // m1's body (two steps back: a quarter) says emus, its answer (one step back: a half) says koalas; both words are said by two texts
-    turn(&h, "m1", "Emus are birds.", Some("Koalas are not."), 1.0);
-    turn(&h, "m2", "Which is lazier?", None, 2.0);
-    let r = recall(&h, &body("m2"));
-    let (k, e) = (pos(&r, "Koalas sleep a lot.").unwrap_or_else(|| panic!("{r:?}")), pos(&r, "Emus run fast.").unwrap_or_else(|| panic!("{r:?}")));
-    assert!(k < e, "the half outranks the quarter: {r:?}");
-    assert_eq!(h.get(&body("m2"), "r_ratio"), json!(0.5), "the ratio is a getter a layer can override");
-    let w = h.get(&body("m2"), "r_win");
-    assert_eq!(w, json!([
-        {"t": body("m2"), "w": 1}, {"t": format!("{M}m1:turn:response:body"), "w": 0.5}, {"t": body("m1"), "w": 0.25}]), "the window, newest first");
-}
-
-#[test]
-fn recent_chat_texts_are_hits_only_the_ask_is_left_out() {
-    let h = seat();
-    turn(&h, "m1", "Quokkas live on islands.", Some("Yes, on Rottnest."), 1.0);
-    turn(&h, "m2", "Are quokkas cute?", None, 2.0);
-    let r = recall(&h, &body("m2"));
-    assert!(pos(&r, "Quokkas live on islands.").is_some(), "the message just before is a hit: the model gets no chat history: {r:?}");
-    assert!(pos(&r, "Are quokkas cute?").is_none(), "{r:?}");
-}
-
-#[test]
 fn near_duplicates_merge_and_every_row_has_its_score_with_no_cut_off() {
     let h = seat();
     leaf(&h, "a", "Quokkas eat grass at dawn.");
@@ -157,20 +101,6 @@ fn a_chain_of_near_duplicates_keeps_its_far_end() {
     assert!(pos(&r, "alpha1 alpha2 alpha3 alpha4 alpha5 alpha6 alpha7 alpha8 alpha9 gamma1").is_none(), "B is A's near duplicate: {r:?}");
     assert!(texts(&r).iter().any(|t| t.starts_with("Quokka gamma1")), "C stays: its twin B was not kept: {r:?}");
     assert_eq!(r.len(), 2, "{r:?}");
-}
-
-/// The share is the dial `dup_share` of `recall:dials` (the old unused `dedupe_jaccard`, renamed: one dial, the same 0.8), read by the overridable getter.
-#[test]
-fn the_near_duplicate_share_is_the_dial() {
-    let h = seat();
-    leaf(&h, "q", "quokka");
-    assert_eq!(h.get("recall:dials", "dup_share"), json!(0.8));
-    assert_eq!(h.get("recall:dials", "dedupe_jaccard"), J::Null, "renamed, not doubled");
-    assert_eq!(h.get("Leaf:x:q:body", "dup_share"), json!(0.8));
-    h.write("recall:dials", "dup_share", json!(0.5), "person"); h.pump();
-    assert_eq!(h.get("Leaf:x:q:body", "dup_share"), json!(0.5));
-    h.write("recall:dials", "dup_share", json!(1.5), "person"); h.pump();
-    assert_eq!(h.get("recall:dials", "dup_share"), json!(0.5), "guarded: a share is between 0 and 1");
 }
 
 /// the note's own embedding call (`Fetch:recall:note:<key>`, one per note): the receipt answers the request the note made (its `id` is echoed, as the Fetch driver does).
@@ -228,39 +158,6 @@ fn a_notes_own_call_writes_its_sentence_vectors_and_the_queue_sees_it_embedded()
     assert_ne!(h.get("membrane::Embed:queue", "inflight")["eid"], json!("Memory:b"), "and was never sent by the queue");
     assert_eq!(h.get("Memory:b", "in_flight"), json!(false));
     assert!(!h.snapshot().contains_key("Fetch:recall:note:Memory:b"), "the note's call entity is let go once its vectors are made");
-}
-
-/// THE COSINE QUERY is the window's texts' vectors, summed with the window's weights (`r_weights`): each text's vector is the unit of the sum of its sentence vectors.
-/// Here the ask (weight 1) has two sentences [0,0,3] and [0,0,1] (unit of the sum: [0,0,1]), the answer before it (1/2) [0,1,0], the message before that (1/4) [1,0,0]:
-/// the query is [0.25, 0.5, 1], so a text at [0,0,1] is nearest, then [0,1,0], then [1,0,0].
-#[test]
-fn the_cosine_query_is_the_weighted_sum_of_the_windows_text_vectors() {
-    let h = seat();
-    turn(&h, "m1", "Emus are birds.", Some("Koalas are not."), 1.0);
-    turn(&h, "m2", "Which is lazier? Tell me now.", None, 2.0);
-    let vec = |of: &str, start: u64, v: J| {
-        let ve = format!("Vector:of:{}:s:{start}", of.replace("::", "/"));
-        h.born(&ve, "Vector", props(json!({"of": of, "start": start})), "person");
-        h.write(&ve, "v", v, "person"); h.pump();
-    };
-    let s2 = h.get(&body("m2"), "sentences")[1]["start"].as_u64().unwrap();
-    vec(&body("m2"), 0, json!([0.0, 0.0, 3.0]));
-    vec(&body("m2"), s2, json!([0.0, 0.0, 1.0]));
-    vec(&format!("{M}m1:turn:response:body"), 0, json!([0.0, 1.0, 0.0]));
-    vec(&body("m1"), 0, json!([1.0, 0.0, 0.0]));
-    leaf(&h, "x", "Xylophones ring.");
-    leaf(&h, "y", "Yaks graze.");
-    leaf(&h, "z", "Zebras run.");
-    vec("Leaf:x:x:body", 0, json!([1.0, 0.0, 0.0]));
-    vec("Leaf:x:y:body", 0, json!([0.0, 1.0, 0.0]));
-    vec("Leaf:x:z:body", 0, json!([0.0, 0.0, 1.0]));
-    let r = recall(&h, &body("m2"));
-    let sim = |needle: &str| r[pos(&r, needle).unwrap_or_else(|| panic!("{needle}: {r:?}"))]["sim"].as_f64().unwrap();
-    let n = (0.25f64 * 0.25 + 0.5 * 0.5 + 1.0).sqrt();
-    assert!((sim("Zebras run.") - 1.0 / n).abs() < 1e-3, "{}: {r:?}", sim("Zebras run."));
-    assert!((sim("Yaks graze.") - 0.5 / n).abs() < 1e-3, "{r:?}");
-    assert!((sim("Xylophones ring.") - 0.25 / n).abs() < 1e-3, "{r:?}");
-    assert!(pos(&r, "Which is lazier?").is_none() && pos(&r, "Tell me now.").is_none(), "never the ask itself: {r:?}");
 }
 
 #[test]

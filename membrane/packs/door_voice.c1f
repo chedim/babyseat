@@ -1,6 +1,7 @@
 PACK door_voice 1
 IMPORT door 1
 IMPORT fs 1
+IMPORT voice_room 1
 -- VOICE AS A DOOR ROUTE FAMILY (#1143, the porting brief's `voice` family):
 --   POST /membrane/voice        the person's two voice entities (state + their rings): the voice log's read
 --   POST /membrane/voice/state  the mic and speaker buttons' report
@@ -28,7 +29,7 @@ IMPORT fs 1
 -- the kind the Python seat's voice entities are mirrored under (parents: ['cls:voice']); none leaves no property on them
 Voice.vs_kind getter: None
 
-Request.o_voice getter: this.route in ['/membrane/voice', '/membrane/voice/state', '/ui/stt', '/ui/log']
+Request.o_voice getter: this.route in ['/membrane/voice', '/membrane/voice/state', '/membrane/voice/room', '/ui/stt', '/ui/log']
 Request.m_voice getter: ['POST']
 
 -- ---- /membrane/voice --------------------------------------------------------------------------------------------------------------
@@ -142,5 +143,6 @@ Request.pl_reply getter:
 Request.r_voice getter:
   WHEN this.route == '/membrane/voice': this.vo_reply
   ELSE WHEN this.route == '/membrane/voice/state': this.vs_reply
+  ELSE WHEN this.route == '/membrane/voice/room': this.vr_reply
   ELSE WHEN this.route == '/ui/stt': this.stt_reply
   ELSE: this.pl_reply

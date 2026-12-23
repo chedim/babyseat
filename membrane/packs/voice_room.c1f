@@ -41,8 +41,6 @@ VoiceClient.kind_prio getter: num(${this.client_map}[this.kind]) if ${this.clien
 -- (no `age`/`rank` getter here: `clock` is not a dependency of a cached getter, so a getter that reads it keeps the
 -- value it first computed. A Request is born for one heartbeat, so its getters below read the CURRENT clock.)
 
-Request.o_voice getter: this.route == '/membrane/voice/room'
-Request.m_voice getter: ['POST']
 Request.vr_go getter: this.route == '/membrane/voice/room' and this.method == 'POST'
 -- a client name is a safe key: lowercase, every run of other characters one '-', nothing left = unknown
 Request.vr_client getter: join(words(plain(replace(replace(replace(replace(replace(replace(lower(str(${this.jbody}['client'] or '')), '_', ' '), '#', ' '), '.', ' '), '/', ' '), ':', ' '), '-', ' '))), '-') or 'unknown'
@@ -85,5 +83,3 @@ Request.vr_reply getter:
     'policy': {'mic': ([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main'] or [None])[0]['mic_map'] if len([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main']) > 0 else {'mac': 0, 'phone': 1, 'headset': 2, '': 9},
                'out': ([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main'] or [None])[0]['out_map'] if len([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main']) > 0 else {'headset': 0, 'mac': 1, 'phone': 2, '': 9},
                'client': ([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main'] or [None])[0]['client_map'] if len([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main']) > 0 else {'web': 0, 'android': 1, '': 9}}}}
-
-Request.r_voice getter: this.vr_reply

@@ -91,6 +91,7 @@
     "writes": [
       "Pack:door_tools.privileged",
       "Pack:head.privileged",
+      "Pack:reactor.privileged",
       "Pack:settings.privileged"
     ],
     "claims": [],
@@ -112,12 +113,13 @@
       "ChatLine",
       "ChatMessage",
       "ChatView",
+      "Form",
       "Request"
     ],
-    "members": 50,
+    "members": 64,
     "writes": [
+      "*.answer",
       "*.next",
-      "*.recall_on",
       "Doorbell:chat.at",
       "membrane:*.lane",
       "membrane:*.last",
@@ -126,18 +128,20 @@
       "membrane:*.pick",
       "membrane:*.prev",
       "membrane:*.queued",
-      "membrane:*.recall_on",
       "membrane:*.role",
       "membrane:*.text",
       "membrane:*.via",
+      "membrane:*.waiting",
       "membrane:*=ChatLine()",
       "membrane:*=ChatMessage()",
       "membrane:*=SemText()",
+      "membrane::Chat:main.input",
       "membrane::Chat:main.last",
       "membrane::Chat:main.last_person",
       "membrane::Chat:main.last_voice_at",
       "membrane::Chat:main.last_voice_id",
       "membrane::Chat:main.last_voice_text",
+      "membrane::Chat:main.waiting",
       "membrane::Chat:main=Chat()",
       "membrane::ChatView:main=ChatView()"
     ],
@@ -227,6 +231,22 @@
     "boot_facts": [
       "ledger"
     ]
+  },
+  "dev": {
+    "imports": [
+      "boot",
+      "proc"
+    ],
+    "classes": [
+      "Boot"
+    ],
+    "members": 1,
+    "writes": [
+      "Command:gh.cmd",
+      "Command:git.cmd"
+    ],
+    "claims": [],
+    "boot_facts": []
   },
   "door": {
     "imports": [
@@ -356,7 +376,7 @@
       "FvFile",
       "Request"
     ],
-    "members": 43,
+    "members": 58,
     "writes": [
       "FieldVm:seat.born",
       "FvDir:*.path",
@@ -367,7 +387,9 @@
       "/ui/fieldvm",
       "/ui/fieldvm/active",
       "/ui/fieldvm/edges",
-      "/ui/fieldvm/entity"
+      "/ui/fieldvm/entity",
+      "/ui/fieldvm/machine",
+      "/ui/fieldvm/writes"
     ],
     "boot_facts": [
       "app_dirs"
@@ -523,7 +545,8 @@
   "door_voice": {
     "imports": [
       "door",
-      "fs"
+      "fs",
+      "voice_room"
     ],
     "classes": [
       "Request",
@@ -542,6 +565,7 @@
     ],
     "claims": [
       "/membrane/voice",
+      "/membrane/voice/room",
       "/membrane/voice/state",
       "/ui/log",
       "/ui/stt"
@@ -618,21 +642,6 @@
     "claims": [],
     "boot_facts": []
   },
-  "entityrecall": {
-    "imports": [
-      "semtext",
-      "mentions",
-      "vector",
-      "field"
-    ],
-    "classes": [
-      "SemText"
-    ],
-    "members": 19,
-    "writes": [],
-    "claims": [],
-    "boot_facts": []
-  },
   "environment": {
     "imports": [],
     "classes": [],
@@ -700,8 +709,17 @@
       "Dir",
       "File"
     ],
-    "members": 4,
-    "writes": [],
+    "members": 12,
+    "writes": [
+      "*.arrives_at",
+      "*.gone_from",
+      "*.move",
+      "*.moved_to",
+      "*.seen",
+      "File:*.delete",
+      "File:*.gone_from",
+      "File:*.seen"
+    ],
     "claims": [],
     "boot_facts": []
   },
@@ -754,6 +772,22 @@
       "Result",
       "Pool"
     ]
+  },
+  "grammar": {
+    "imports": [
+      "mentions",
+      "llm_peer"
+    ],
+    "classes": [
+      "Grammar"
+    ],
+    "members": 3,
+    "writes": [
+      "*.retire",
+      "Word:*.grammar"
+    ],
+    "claims": [],
+    "boot_facts": []
   },
   "head": {
     "imports": [
@@ -855,7 +889,7 @@
       "Peers",
       "Vm"
     ],
-    "members": 39,
+    "members": 38,
     "writes": [
       "*.retire",
       "Peers:seat.born",
@@ -1027,7 +1061,7 @@
       "Span",
       "Word"
     ],
-    "members": 74,
+    "members": 50,
     "writes": [
       "*.request",
       "*.retire",
@@ -1054,26 +1088,83 @@
     "claims": [],
     "boot_facts": []
   },
+  "methods": {
+    "imports": [
+      "boot",
+      "proc"
+    ],
+    "classes": [
+      "Boot",
+      "Methods",
+      "Tool"
+    ],
+    "members": 52,
+    "writes": [
+      "Command:*.cmd",
+      "Command:*.from_method",
+      "Command:*.params",
+      "Command:*.read_only",
+      "Methods:review.untranslated"
+    ],
+    "claims": [],
+    "boot_facts": [],
+    "resident": [
+      "Tool"
+    ]
+  },
+  "migrate_rosie": {
+    "imports": [
+      "chat"
+    ],
+    "classes": [
+      "Migrate"
+    ],
+    "members": 5,
+    "writes": [
+      "*.next",
+      "*.prev",
+      "membrane::Chat:main.last",
+      "membrane::Chat:main.last_person",
+      "membrane::Chat:main.last_reply_at"
+    ],
+    "claims": [],
+    "boot_facts": []
+  },
+  "mood": {
+    "imports": [
+      "boot",
+      "semtext",
+      "vector",
+      "embed",
+      "field"
+    ],
+    "classes": [
+      "Boot",
+      "Mood",
+      "MoodTerm",
+      "SemText"
+    ],
+    "members": 21,
+    "writes": [
+      "Mood:main.recent",
+      "Mood:main=Mood()",
+      "MoodTerm:*.embed"
+    ],
+    "claims": [],
+    "boot_facts": [],
+    "resident": [
+      "Mood"
+    ]
+  },
   "movelog": {
     "imports": [
       "semtext",
       "mentions",
       "field"
     ],
-    "classes": [
-      "Identifier",
-      "MoveLog",
-      "Path",
-      "SemText",
-      "Word"
-    ],
-    "members": 13,
-    "writes": [
-      "*.ml_held_by",
-      "*.ml_next",
-      "MoveLog:all.n",
-      "MoveLog:all=MoveLog()"
-    ],
+    "classes": [],
+    "members": 0,
+    "writes": [],
     "claims": [],
     "boot_facts": []
   },
@@ -1132,22 +1223,47 @@
     "claims": [],
     "boot_facts": []
   },
+  "proc": {
+    "imports": [],
+    "classes": [
+      "Channel",
+      "Command"
+    ],
+    "members": 12,
+    "writes": [],
+    "claims": [],
+    "boot_facts": [
+      "command_timeout_s"
+    ],
+    "resident": [
+      "Command",
+      "Channel"
+    ]
+  },
   "reactor": {
     "imports": [
-      "boot"
+      "boot",
+      "llm_peer",
+      "fs",
+      "mentions"
     ],
     "classes": [
       "Boot",
+      "ForkReport",
       "Reactor"
     ],
-    "members": 4,
+    "members": 181,
     "writes": [
-      "Reactor:main=Reactor()"
+      "*.[]",
+      "*.made_for",
+      "*.retire",
+      "File:reactor-model-log.write"
     ],
     "claims": [],
     "boot_facts": [],
     "resident": [
-      "Reactor"
+      "Reactor",
+      "ForkReport"
     ]
   },
   "router": {
@@ -1350,7 +1466,7 @@
       "VoiceClient",
       "VoicePolicy"
     ],
-    "members": 32,
+    "members": 29,
     "writes": [
       "membrane:*.kind",
       "membrane:*.mic",
@@ -1403,6 +1519,41 @@
     "boot_facts": [],
     "resident": [
       "Window"
+    ]
+  },
+  "wizard": {
+    "imports": [
+      "boot",
+      "chat",
+      "settings",
+      "components"
+    ],
+    "classes": [
+      "Boot",
+      "Form",
+      "Wizard"
+    ],
+    "members": 6,
+    "writes": [
+      "Peer:claude.entry",
+      "Peer:openai.entry",
+      "Peer:os.entry",
+      "Setting:chat.name.set",
+      "Setting:model.chat.set",
+      "membrane::Chat:main.input",
+      "membrane::Chat:main.parents",
+      "membrane::Chat:main.server",
+      "membrane::Chat:main.settings",
+      "membrane::Chat:main=Chat()",
+      "membrane::Form:wizard=Form()",
+      "membrane::Wizard:main=Wizard()"
+    ],
+    "claims": [],
+    "boot_facts": [
+      "chat_claude_bin",
+      "seat_backend",
+      "seat_data_dir",
+      "started"
     ]
   }
 }

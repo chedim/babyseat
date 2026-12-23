@@ -1,8 +1,7 @@
-//! ONE recall on SemText (#1143, operator 2026-11-15): `SemText.recall` is what the banner part (`Banner:recall`) and a `Memory` note both read. The ask is the SemText
-//! itself; the recall finds the rest in the graph: for a chat text, a WINDOW of the chat's last texts counting back from the ask (its message bodies and answer bodies in
-//! chat order), each step back counting half as much as the step before it; for any other text (a Memory note) the window is the text alone. The edge lane weighs the
-//! shared Word/Identifier/Path entities by that scale; the ask itself is never a hit (recent chat texts are: the model gets no chat history); near duplicates merge; no score
-//! cut-off. Every test runs on the SHIPPED packs of the barest seat, in process, with no model server (receipts are written by the test).
+//! THE NATIVE RECALL (#1143; cliffvm:src/recall.rs, docs/recall-tool.md): `SemText.recall` is the cliffvm builtin `recall(ask)`, read where it is asked. Each test builds a small
+//! field on the SHIPPED packs of the barest seat, in process, with no model server, and asserts the rows the pipeline gave (the values were first checked equal, to 1e-9, to what the
+//! c1f pipeline it replaced gave on the same field): the edge lane with its vote, rerank and merge; the meaning lane with it; the chat window read back through `prev`; entity recall
+//! by worldline; the move log.
 mod common;
 
 use cliffvm::host::{self, Host, Options};
@@ -21,8 +20,6 @@ Leaf.go on-setter leaf:\n  WHEN this.go != None:\n    Leaf:x[this.k]:body = SemT
 
 /// a seat with a store (the packs load as the barest seat's) and its drivers on; no model server
 fn seat() -> Host { seat_opts(&props(json!({"chat_claude_bin": "/usr/bin/true", "seat_default": "claude", "chat_auth": "login"})), true) }
-/// a seat with no store and no drivers: the receipts are the test's
-fn seat_with(facts: &Map<String, J>) -> Host { seat_opts(facts, false) }
 fn seat_opts(facts: &Map<String, J>, store: bool) -> Host {
     cliffvm::expr::set_eval_time_ms(Some(10_000));
     let file = store.then(|| {
@@ -36,7 +33,7 @@ fn seat_opts(facts: &Map<String, J>, store: bool) -> Host {
     o.effects = store;
     let h = Host::open(o).unwrap();
     let r = repo();
-    for (i, n) in common::seat_packs(&r, &["entityrecall", "movelog"], &["mood"]).iter().enumerate() {
+    for (i, n) in common::seat_packs(&r, &["movelog"], &["mood"]).iter().enumerate() {
         h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap_or_else(|e| panic!("{n}: {e}"));
     }
     let l = h.load_app(&r.join("membrane/apps/barest.c1f"), false).unwrap();
@@ -48,26 +45,6 @@ fn seat_opts(facts: &Map<String, J>, store: bool) -> Host {
     h
 }
 const M: &str = "membrane::Chat:main:message:";
-fn body(id: &str) -> String { format!("{M}{id}:body") }
-/// a message (with no answer yet) and, when `answer` is some, its answer
-fn turn(h: &Host, id: &str, text: &str, answer: Option<&str>, at: f64) {
-    h.born(&format!("Box:{id}"), "Box", props(json!({"k": id, "t": text, "at": at})), "person"); h.pump();
-    h.write(&format!("Box:{id}"), "go", json!(true), "person"); h.pump();
-    if let Some(a) = answer { h.write(&format!("Box:{id}"), "ans", json!(a), "person"); h.pump(); }
-}
-/// a text that is not the chat's (`Leaf:x:<k>:body`)
-fn leaf(h: &Host, k: &str, text: &str) {
-    h.born(&format!("Leaf:{k}"), "Leaf", props(json!({"k": k})), "person"); h.pump();
-    h.write(&format!("Leaf:{k}"), "go", json!(text), "person"); h.pump();
-}
-/// the recall of a text, asked the way the banner part asks it (`recall_on`), after the store has answered
-fn recall(h: &Host, eid: &str) -> Vec<J> {
-    h.write(eid, "recall_on", json!(true), "person");
-    for _ in 0..50 { h.pump(); if h.get(eid, "recall").is_array() { break; } std::thread::sleep(std::time::Duration::from_millis(20)); }
-    h.get(eid, "recall").as_array().unwrap_or_else(|| panic!("no recall on {eid}: {}", h.get(eid, "recall"))).clone()
-}
-fn texts(rows: &[J]) -> Vec<String> { rows.iter().map(|r| r["text"].as_str().unwrap_or("").to_string()).collect() }
-fn pos(rows: &[J], needle: &str) -> Option<usize> { texts(rows).iter().position(|t| t.contains(needle)) }
 
 
 /// the native `recall(ask)` (cliffvm:src/recall.rs, docs/recall-tool.md) answers what the c1f `SemText.recall` answers: every row, every number
@@ -83,42 +60,36 @@ fn vector(h: &Host, of: &str, start: u64, v: J) {
 fn rows(v: J) -> Vec<(String, i64, String, f64, f64, f64)> {
     v.as_array().unwrap_or_else(|| panic!("not a list of rows: {v}")).iter().map(|r| (r["semtext"].as_str().unwrap().to_string(), r["start"].as_i64().unwrap(), r["text"].as_str().unwrap().to_string(), r["score"].as_f64().unwrap(), r["sim"].as_f64().unwrap(), r["overlap"].as_f64().unwrap())).collect()
 }
-fn same(c1f: J, native: J, what: &str) {
-    let (a, b) = (rows(c1f), rows(native));
-    assert_eq!(a.len(), b.len(), "{what}: the same number of rows\n c1f   {a:?}\n native {b:?}");
-    for (x, y) in a.iter().zip(&b) {
-        assert!(x.0 == y.0 && x.1 == y.1 && x.2 == y.2, "{what}: the same row in the same place\n c1f   {x:?}\n native {y:?}");
-        assert!((x.3 - y.3).abs() < 1e-9 && (x.4 - y.4).abs() < 1e-6 && (x.5 - y.5).abs() < 1e-9, "{what}: the same numbers\n c1f   {x:?}\n native {y:?}");
-    }
-}
-fn both(h: &Host, ask: &str) -> (J, J) {
-    h.write(ask, "recall_on", json!(true), "person");
+/// the places and scores a recall gave: (text, sentence start, score to 6 places)
+fn placed(v: J) -> Vec<(String, i64, f64)> { rows(v).into_iter().map(|r| (r.0, r.1, (r.3 * 1e6).round() / 1e6)).collect() }
+fn got(h: &Host, ask: &str) -> J {
     for _ in 0..60 { h.pump(); if h.get(ask, "recall").is_array() { break; } std::thread::sleep(std::time::Duration::from_millis(20)); }
-    (h.get(ask, "recall"), h.get(ask, "nat"))
+    h.get(ask, "recall")
+}
+fn check(v: J, want: &[(&str, i64, f64)], what: &str) {
+    let have = placed(v);
+    let want: Vec<(String, i64, f64)> = want.iter().map(|w| (w.0.to_string(), w.1, w.2)).collect();
+    assert_eq!(have, want, "{what}");
 }
 
 #[test]
-fn the_shared_words_lane_alone_ranks_like_the_c1f() {
+fn the_shared_words_lane_alone_ranks() {
     let h = seat();
-    h.load_pack("natprobe", "PACK natprobe 1\nIMPORT semtext 1\nSemText.nat lazy getter: recall(this.eid)\n").unwrap(); h.rebuild(); h.pump();
     for (k, t) in [("a", "Wombats dig burrows near the creek."), ("b", "Koalas sleep in eucalyptus trees."), ("c", "Wombats sleep in burrows by day."), ("d", "Tides turn twice a day."), ("e", "Wombats dig burrows near the creek!")] {
         born_text(&h, &format!("Leaf:x:{k}:body"), t);
     }
-    let (c, n) = both(&h, "Leaf:x:c:body");
-    assert!(c.as_array().map_or(false, |a| !a.is_empty()), "the c1f has rows to compare: {c}");
-    same(c, n, "edge lane, vote, rerank, merge");
+    let n = got(&h, "Leaf:x:c:body");
+    check(n, &[("Leaf:x:b:body", 0, 2.5), ("Leaf:x:a:body", 0, 2.375), ("Leaf:x:d:body", 0, 2.125)], "edge lane, vote, rerank, merge");
 }
 
 #[test]
-fn the_meaning_lane_and_the_edge_lane_vote_together_like_the_c1f() {
+fn the_meaning_lane_and_the_edge_lane_vote_together() {
     let h = seat();
-    h.load_pack("natprobe", "PACK natprobe 1\nIMPORT semtext 1\nSemText.nat lazy getter: recall(this.eid)\n").unwrap(); h.rebuild(); h.pump();
     let texts = [("a", "Wombats dig burrows near the creek.", [1.0, 0.0, 0.0]), ("b", "Koalas sleep in eucalyptus trees.", [0.0, 1.0, 0.0]), ("c", "Wombats sleep in burrows by day.", [0.6, 0.8, 0.0]),
         ("d", "Tides turn twice a day.", [0.0, 0.0, 1.0]), ("e", "Marsupials rest below ground.", [0.7, 0.7, 0.1])];
     for (k, t, v) in texts { let e = format!("Leaf:x:{k}:body"); born_text(&h, &e, t); vector(&h, &e, 0, json!(v)); }
-    let (c, n) = both(&h, "Leaf:x:c:body");
-    assert!(rows(c.clone()).iter().any(|r| r.4 > 0.0), "the c1f has a meaning score: {c}");
-    same(c, n, "both lanes");
+    let n = got(&h, "Leaf:x:c:body");
+    check(n, &[("Leaf:x:a:body", 0, 4.75), ("Leaf:x:b:body", 0, 4.75), ("Leaf:x:d:body", 0, 4.375), ("Leaf:x:e:body", 0, 2.5)], "both lanes");
 }
 
 /// a chat message as the chat setter leaves it: the message (`prev` the one before), its body, and the answer's body when there is one
@@ -130,24 +101,21 @@ fn chat_msg(h: &Host, k: &str, prev: Option<&str>, text: &str, at: f64) {
 }
 
 #[test]
-fn a_chat_ask_reads_the_window_back_through_prev_like_the_c1f() {
+fn a_chat_ask_reads_the_window_back_through_prev() {
     let h = seat();
-    h.load_pack("natprobe", "PACK natprobe 1\nIMPORT semtext 1\nSemText.nat lazy getter: recall(this.eid)\n").unwrap(); h.rebuild(); h.pump();
     born_text(&h, "Leaf:x:w:body", "Wombats dig burrows.");
     born_text(&h, "Leaf:x:t:body", "Tides turn twice a day.");
     chat_msg(&h, "m1", None, "Hello there.", 1.0);
     chat_msg(&h, "m2", Some("m1"), "Tell me about wombats.", 2.0);
     chat_msg(&h, "m3", Some("m2"), "Nice day for tides.", 3.0);
     chat_msg(&h, "m4", Some("m3"), "And their homes?", 4.0);
-    let (c, n) = both(&h, &format!("{M}m4:body"));
-    assert!(rows(c.clone()).iter().any(|r| r.2.contains("Wombats dig")), "the c1f reads the message before the ask through the window: {c}");
-    same(c, n, "the window");
+    let n = got(&h, &format!("{M}m4:body"));
+    check(n, &[("membrane::Chat:main:message:m3:body", 0, 2.5), ("membrane::Chat:main:message:m2:body", 0, 2.375), ("Leaf:x:t:body", 0, 2.25), ("membrane::Chat:main:message:m1:body", 0, 2.125), ("Leaf:x:w:body", 0, 2.0)], "the window");
 }
 
 #[test]
-fn entity_recall_votes_like_the_c1f() {
+fn entity_recall_votes() {
     let h = seat();
-    h.load_pack("natprobe", "PACK natprobe 1\nIMPORT semtext 1\nIMPORT entityrecall 1\nSemText.nat lazy getter: recall(this.eid)\n").unwrap(); h.rebuild(); h.pump();
     let texts = [("a", "Wombats dig burrows near the creek.", [1.0, 0.0, 0.0]), ("b", "Koalas sleep in eucalyptus trees.", [0.0, 1.0, 0.0]), ("c", "Wombats sleep in burrows by day.", [0.6, 0.8, 0.0]), ("d", "Tides turn twice a day.", [0.0, 0.0, 1.0])];
     for (k, t, v) in texts { let e = format!("Leaf:x:{k}:body"); born_text(&h, &e, t); vector(&h, &e, 0, json!(v)); }
     // two things have a state; the text `a` moved `wombat` (a recorded move) and `b` moved `koala`
@@ -161,16 +129,13 @@ fn entity_recall_votes_like_the_c1f() {
     h.write("Leaf:x:b:body", "field_n", json!(1), "person");
     h.write("Leaf:x:b:body", "field_moves", json!([{"e": "Word:lemma:koala", "s": 0, "m": 0.4}]), "person");
     h.pump();
-    let (c, n) = both(&h, "Leaf:x:c:body");
-    let ev = h.get("Leaf:x:c:body", "entity_votes");
-    assert!(ev.as_array().map_or(false, |a| !a.is_empty()), "the c1f entity recall has votes to compare: {ev}");
-    same(c, n, "the vote with entity recall");
+    let n = got(&h, "Leaf:x:c:body");
+    check(n, &[("Leaf:x:a:body", 0, 19.875), ("Leaf:x:b:body", 0, 19.125), ("Leaf:x:d:body", 0, 4.5)], "the vote with entity recall");
 }
 
 #[test]
-fn the_move_log_votes_like_the_c1f() {
+fn the_move_log_votes() {
     let h = seat();
-    h.load_pack("natprobe", "PACK natprobe 1\nIMPORT semtext 1\nIMPORT movelog 1\nSemText.nat lazy getter: recall(this.eid)\n").unwrap(); h.rebuild(); h.pump();
     for (k, t) in [("a", "Wombats dig burrows near the creek."), ("b", "Koalas sleep in eucalyptus trees."), ("c", "Wombats sleep in burrows by day."), ("d", "Tides turn twice a day.")] { born_text(&h, &format!("Leaf:x:{k}:body"), t); }
     // N = 4 events; `wombat` is held by a (move 0.8) and d (0.2), `burrow` by a (0.5): the rarer a thing, the more its moves weigh
     h.born("MoveLog:all", "MoveLog", props(json!({"of": "all"})), "person"); h.pump();
@@ -180,8 +145,6 @@ fn the_move_log_votes_like_the_c1f() {
     h.write("Leaf:x:a:body", "field_moves", json!([{"e": "Word:lemma:wombat", "s": 0, "m": 0.8}, {"e": "Word:lemma:burrow", "s": 0, "m": 0.5}]), "person");
     h.write("Leaf:x:d:body", "field_moves", json!([{"e": "Word:lemma:wombat", "s": 0, "m": 0.2}]), "person");
     h.pump();
-    let (c, n) = both(&h, "Leaf:x:c:body");
-    let ml = h.get("Leaf:x:c:body", "movelog_votes");
-    assert!(ml.as_array().map_or(false, |a| !a.is_empty()), "the c1f move log has votes to compare: {ml}");
-    same(c, n, "the vote with the move log");
+    let n = got(&h, "Leaf:x:c:body");
+    check(n, &[("Leaf:x:a:body", 0, 42.5), ("Leaf:x:d:body", 0, 40.25), ("Leaf:x:b:body", 0, 2.375)], "the vote with the move log");
 }

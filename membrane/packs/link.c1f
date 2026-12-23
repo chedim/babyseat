@@ -71,10 +71,6 @@ Vm.reports getter:
 -- THE MIND'S HEARTBEAT (the clock): `Vm:<ns>.beat` is the current MINUTE. Uncovered -> its change is a SIGNAL once a minute, so the mind wakes periodically
 -- (to work or to speak out of turn) with nothing pushed at it.
 Vm.beat getter: words(replace(str(clock / 60), '.', ' '))[0]
--- THE MIND'S RECALL: `Vm:<ns>.recall` is `SemText.recall` of the last PERSON message's body (the chat setter arms `recall_on` on it). Uncovered -> a SIGNAL.
-Vm.recall getter:
-  m = ${'membrane::Chat:main'}['last_person']
-  ${m + ':body'}['recall'] if m != None else None
 -- THE MIND'S LANES (per-goal reactor loops): a GOAL chat (`membrane::Chat:goal-<name>`) posts planner/worker lane messages and keeps their ids in `Chat:<chat>.lanes`
 -- while they wait for an answer (goalgraph). This getter is the reactor's notification for those lanes: the pending lane messages across goal chats, each as
 -- `{chat, id, eid, text, pick}`. Uncovered -> its change is a SIGNAL, so the mind wakes when a lane is posted (or cleared). The main chat uses `Vm.unprocessed`; this is the rest.
