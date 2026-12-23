@@ -955,7 +955,6 @@
       "Request.mc_w_bad": "Text?",
       "Request.mc_w_cls": "Text?",
       "Request.mc_w_effect": "Bool",
-      "Request.mc_w_foreign": "Bool",
       "Request.mc_w_head": "Text",
       "Request.mc_w_id": "Text",
       "Request.mc_w_kill": "Bool",

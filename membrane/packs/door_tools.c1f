@@ -99,10 +99,7 @@ Request.births_to getter: this.mc_message or this.eid
 -- reply is made at once and a receipt that is not there says where to read it.
 Request.mc_w_wait getter: num(${this.mc_args}['wait']) or 0
 Request.mc_w_cls getter: (words(replace(replace(this.mc_w_id, 'membrane::', ''), ':', ' ')) or [''])[0]
--- A write to ANOTHER GRAPH's entity (`os::Process:k.spawn`) is an effect too (operator 2026-12-23, every tool atomic): its receipt is the owner's `<prop>_result`, and the reply is held until the owner gives it or
--- answers that there is none (a read of it that is no longer `pending`), so the model reads the outcome in the same call and never looks for an entity the peer has not made yet.
-Request.mc_w_foreign getter: '::' in this.mc_w_id and not startswith(this.mc_w_id, 'membrane::')
-Request.mc_w_effect getter: this.mc_w_foreign or (this.mc_w_cls + '.' + this.mc_w_prop) in ['File.write', 'File.move', 'File.delete', 'Store.run', 'Fetch.request', 'SqlQuery.run']
+Request.mc_w_effect getter: (this.mc_w_cls + '.' + this.mc_w_prop) in ['File.write', 'File.move', 'File.delete', 'Store.run', 'Fetch.request', 'SqlQuery.run']
 Request.mc_w_rprop getter: this.mc_w_prop + '_result'
 Request.mc_w_rec getter: ${this.mc_w_id}[this.mc_w_rprop] if this.mc_done == True and this.mc_w_effect else None
 -- the receipt of THIS write: what is there now, unless it is what was there before the write
@@ -112,7 +109,6 @@ Request.mc_w_ready getter:
   ELSE WHEN this.mc_w_cls == 'Memory' and ${this.mc_w_id}['in_flight'] == True: False
   ELSE WHEN not this.mc_w_effect: True
   ELSE WHEN this.mc_w_new != None: True
-  ELSE WHEN this.mc_w_foreign: not startswith(str(why(this.mc_w_rec)), 'pending')
   ELSE WHEN this.mc_w_wait <= 0: True
   ELSE: clock - this.mc_w_t0 >= this.mc_w_wait
 Request.mc_w_n getter: replace(this.eid, 'Request:', '')
