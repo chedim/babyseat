@@ -139,3 +139,96 @@ impl PeerSeat {
     /// poll until the peer `ns`'s link is up
     pub fn peers_up(&self, vm: &str) { wait_for(&format!("the peer {vm} to come up"), WAIT, || if self.read(&format!("Vm:{vm}"), "link").contains("up") { Some(()) } else { None }); }
 }
+
+// ---- the http peer, in process (a `Host` has no peer link: the packs' `http::Fetch:..` entities are made on a peer; here a thread of the test is that peer) ----
+/// The graphlink-http peer's part for an in-process `Host`: a request the seat's packs make (`http::Fetch:<handle>:<n>` created with its request props) is carried out on a socket and the response props
+/// (`finished`, `status`, `http_status`, `head`, `headers`, `body`, `started`, `ms`; `error` for a failure) are fed back as the peer's graph. No time limit but the request's own `timeout_s` (30 s when it names none,
+/// so a test never hangs). Dropped before the host it serves.
+#[allow(dead_code)]
+pub struct HttpPeer { stop: std::sync::Arc<std::sync::atomic::AtomicBool>, th: Option<std::thread::JoinHandle<()>> }
+impl Drop for HttpPeer { fn drop(&mut self) { self.stop.store(true, Ordering::SeqCst); if let Some(t) = self.th.take() { let _ = t.join(); } } }
+#[allow(dead_code)]
+pub fn http_peer(h: &cliffvm::host::Host) -> HttpPeer {
+    h.set_linked("http", true);
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let (s2, hp) = (stop.clone(), h as *const cliffvm::host::Host as usize);
+    // the host outlives the guard (the guard is declared after it and dropped first), and a `Host` is shared by reference across threads by its own locks
+    let th = std::thread::spawn(move || {
+        let host: &cliffvm::host::Host = unsafe { &*(hp as *const cliffvm::host::Host) };
+        while !s2.load(Ordering::SeqCst) {
+            for (id, _prop, val, _writer) in host.take_forwarded(&|ns| ns == "http") {
+                let Some(props) = val.get("props").and_then(|p| p.as_object()) else { continue };
+                let (id, props) = (id.clone(), props.clone());
+                std::thread::spawn(move || { let r = carry_out(&props); let host: &cliffvm::host::Host = unsafe { &*(hp as *const cliffvm::host::Host) }; host.feed_val(&id, cliffvm::fields::LinkVal::Props(r), 1.0); });
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    });
+    HttpPeer { stop, th: Some(th) }
+}
+fn carry_out(p: &serde_json::Map<String, serde_json::Value>) -> serde_json::Map<String, serde_json::Value> {
+    use std::io::{Read, Write};
+    let t0 = std::time::Instant::now();
+    let started = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
+    let mut out = serde_json::Map::new();
+    out.insert("started".into(), serde_json::json!(started));
+    let fail = |mut out: serde_json::Map<String, serde_json::Value>, why: String| { out.insert("finished".into(), serde_json::json!(true)); out.insert("status".into(), serde_json::json!("error")); out.insert("head".into(), serde_json::json!(why.clone())); out.insert("error".into(), serde_json::json!(why)); out.insert("ms".into(), serde_json::json!(t0.elapsed().as_millis() as u64)); out };
+    let url = p.get("url").and_then(|u| u.as_str()).unwrap_or("");
+    let Some(rest) = url.strip_prefix("http://") else { return fail(out, format!("not an http url: {url}")) };
+    let (hostport, path) = match rest.find('/') { Some(i) => (&rest[..i], &rest[i..]), None => (rest, "/") };
+    let wait = Duration::from_secs_f64(p.get("timeout_s").and_then(|t| t.as_f64()).unwrap_or(30.0));
+    let addr = { use std::net::ToSocketAddrs; match hostport.to_socket_addrs().ok().and_then(|mut a| a.next()) { Some(a) => a, None => return fail(out, format!("cannot resolve {hostport}")) } };
+    let mut s = match std::net::TcpStream::connect_timeout(&addr, wait) { Ok(s) => s, Err(e) => return fail(out, format!("connect {hostport}: {e}")) };
+    let _ = s.set_read_timeout(Some(wait)); let _ = s.set_write_timeout(Some(wait));
+    let method = p.get("method").and_then(|m| m.as_str()).unwrap_or(if p.get("body").map_or(false, |b| !b.is_null()) { "POST" } else { "GET" });
+    let body = match p.get("body") { Some(serde_json::Value::String(b)) => b.clone(), Some(serde_json::Value::Null) | None => String::new(), Some(o) => o.to_string() };
+    let mut req = format!("{method} {path} HTTP/1.1\r\nHost: {hostport}\r\nConnection: close\r\nContent-Length: {}\r\n", body.len());
+    if let Some(hs) = p.get("headers").and_then(|h| h.as_object()) { for (k, v) in hs { req.push_str(&format!("{k}: {}\r\n", v.as_str().map(|s| s.to_string()).unwrap_or_else(|| v.to_string()))); } }
+    req.push_str("\r\n"); req.push_str(&body);
+    if let Err(e) = s.write_all(req.as_bytes()) { return fail(out, format!("write: {e}")); }
+    let mut raw = vec![]; let _ = s.read_to_end(&mut raw);
+    let text = String::from_utf8_lossy(&raw).to_string();
+    let Some((head, mut rbody)) = text.split_once("\r\n\r\n").map(|(a, b)| (a.to_string(), b.to_string())) else { return fail(out, "no answer".into()) };
+    let mut lines = head.lines();
+    let status_line = lines.next().unwrap_or("").to_string();
+    let code: u64 = status_line.split_whitespace().nth(1).and_then(|c| c.parse().ok()).unwrap_or(0);
+    let mut headers = serde_json::Map::new();
+    for l in lines { if let Some((k, v)) = l.split_once(':') { headers.insert(k.trim().to_lowercase(), serde_json::json!(v.trim())); } }
+    if headers.get("transfer-encoding").and_then(|v| v.as_str()) == Some("chunked") {
+        let (mut dec, mut r) = (String::new(), rbody.as_str());
+        while let Some((n, rest)) = r.split_once("\r\n") { let n = usize::from_str_radix(n.trim(), 16).unwrap_or(0); if n == 0 || rest.len() < n { break; } dec.push_str(&rest[..n]); r = rest[n..].trim_start_matches("\r\n"); }
+        rbody = dec;
+    }
+    out.insert("finished".into(), serde_json::json!(true)); out.insert("status".into(), serde_json::json!("ok")); out.insert("http_status".into(), serde_json::json!(code));
+    out.insert("head".into(), serde_json::json!(status_line)); out.insert("headers".into(), serde_json::Value::Object(headers)); out.insert("body".into(), serde_json::json!(rbody));
+    out.insert("ms".into(), serde_json::json!(t0.elapsed().as_millis() as u64));
+    out
+}
+
+/// The same peer for a test that drives `Core` and `Fields` itself (no `Host`): the requests the packs made since the last call are carried out and their answers applied as the peer's graph. -> whether any was made.
+#[allow(dead_code)]
+pub fn carry_http(c: &mut cliffvm::vm::Core, f: &mut cliffvm::fields::Fields, h: &dyn cliffvm::vm::Host, now: f64) -> bool {
+    c.linked.insert("http".to_string());
+    let sent = std::mem::take(&mut f.fwd);
+    let mut any = false;
+    for (id, _prop, val, _by) in sent {
+        if !id.starts_with("http::") { continue }
+        let Some(props) = val.get("props").and_then(|p| p.as_object()) else { continue };
+        let r = carry_out(props);
+        let mut s = 1000;
+        f.apply_val(c, h, &id, 1.0, cliffvm::fields::LinkVal::Props(r), now, &mut s);
+        any = true;
+    }
+    any
+}
+
+/// A `Host` with the http peer beside it (`http_peer`): derefs to the host; the peer is stopped before the host goes.
+#[allow(dead_code)]
+pub struct PeerHost { _peer: HttpPeer, host: Box<cliffvm::host::Host> }
+impl std::ops::Deref for PeerHost { type Target = cliffvm::host::Host; fn deref(&self) -> &cliffvm::host::Host { &self.host } }
+#[allow(dead_code)]
+pub fn open_with_http(o: cliffvm::host::Options) -> PeerHost {
+    let host = Box::new(cliffvm::host::Host::open(o).unwrap());
+    let _peer = http_peer(&host);
+    PeerHost { _peer, host }
+}

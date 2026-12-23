@@ -12,6 +12,8 @@ RESIDENT SqlQuery
 -- The first start fact `sql_db` (and `sql_mode`) make the seat's own sql peer (membrane/packs/wizard.c1f); a retired SqlQuery removes its peer entity.
 
 SqlQuery.kind getter: 'sql_query'
+-- the peer's own class: the pack must know it to make an entity of it (a constructor of an unknown class fails, and the setter with it)
+Query.kind getter: 'sql_run'
 SqlQuery.ns getter: str(this.source or 'sql')
 SqlQuery.name getter: after(replace(str(this.eid), 'membrane::', ''), 'SqlQuery:')
 SqlQuery.hid getter: this.ns + '::Query:' + this.name + ':' + str(this.seq) if this.seq != None else None

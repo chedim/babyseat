@@ -1,6 +1,7 @@
 //! The seat's default model backend is the local Ollama (#1143, operator 2026-11-16): with no model facts the chat's model is UNSET until the person picks one from what the backend lists;
 //! the `claude` CLI is a developer mode told with `--fact seat_default=claude`. In-process (no seat process, no real model): the launcher's defaults, the settings feed (`GET /ui/settings`:
 //! the model row's choices, `chosen` for the first-run window), the model row's refusals and the turn that has no model to run.
+mod common;
 use cliffvm::fields::Fields;
 use cliffvm::store::Store;
 use cliffvm::vm::{Core, Host, Write};
@@ -43,6 +44,8 @@ fn world(facts: J) -> (Core, Fields) {
         f.set_pack(p, &text).unwrap_or_else(|e| panic!("{p}: {e:?}"));
     }
     let mut c = Core::new();
+    c.set_ns("membrane");
+    c.linked.insert("http".to_string());   // the http peer is up (common::carry_http is it)
     c.store = Some(Store::io_only(std::env::temp_dir().to_str().unwrap()));
     let mut props = json!({"ui_dir": "/x"}).as_object().unwrap().clone();
     for (k, v) in facts.as_object().unwrap() { props.insert(k.clone(), v.clone()); }
@@ -75,6 +78,7 @@ fn until_reply(c: &mut Core, f: &mut Fields, n: u32) -> J {
     let mut s = 30;
     while t.elapsed().as_secs() < 10 {
         f.settle(c, &H, 6.0, &mut s);
+        if common::carry_http(c, f, &H, 6.0) { f.settle(c, &H, 6.0, &mut s); }
         if let Some(r) = c.docs[&format!("Request:{n}")].props.get("reply").filter(|r| !r.is_null()) { return r.clone(); }
         wt.wait(Some(std::time::Duration::from_millis(50)));
     }
@@ -162,6 +166,8 @@ fn full_world(facts: J) -> (Core, Fields) {
         f.set_pack(p, &text).unwrap_or_else(|e| panic!("{p}: {e:?}"));
     }
     let mut c = Core::new();
+    c.set_ns("membrane");
+    c.linked.insert("http".to_string());   // the http peer is up (common::carry_http is it)
     c.store = Some(Store::io_only(std::env::temp_dir().to_str().unwrap()));
     let mut props = json!({"ui_dir": "/x", "chat_claude_bin": "/nonexistent/claude", "seat_port": 1}).as_object().unwrap().clone();
     for (k, v) in facts.as_object().unwrap() { props.insert(k.clone(), v.clone()); }
@@ -180,6 +186,7 @@ fn ask_chat(c: &mut Core, f: &mut Fields) -> J {
     let t = std::time::Instant::now();
     while t.elapsed().as_secs() < 10 {
         f.settle(c, &H, 8.0, &mut s);
+        if common::carry_http(c, f, &H, 8.0) { f.settle(c, &H, 8.0, &mut s); }
         if let Some((_, d)) = c.docs.iter().find(|(k, _)| k.ends_with(":turn:response")) { return J::Object(d.props.clone().into_iter().collect()); }
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
@@ -193,6 +200,8 @@ fn the_launch_fact_seat_default_alone_counts_as_a_chosen_model_on_a_seat_with_no
         f.set_pack(p, &std::fs::read_to_string(root().join("membrane/packs").join(format!("{p}.c1f"))).unwrap()).unwrap();
     }
     let mut c = Core::new();
+    c.set_ns("membrane");
+    c.linked.insert("http".to_string());   // the http peer is up (common::carry_http is it)
     c.store = Some(Store::io_only(std::env::temp_dir().to_str().unwrap()));
     c.load("Boot:seat".into(), "Boot".into(), json!({"ui_dir": "/x", "seat_backend": "http://127.0.0.1:1", "seat_default": "claude", "seat_name": "Rosie"}).as_object().unwrap().clone(), None, 0.0);
     let mut s = 0; f.rebuild(&mut c, 1.0, &mut s);

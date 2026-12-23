@@ -49,6 +49,7 @@ fn feed(h: &Host, rid: &str, state: &str, finish: &str, text: &str, calls: Optio
         reply.insert("tool_calls".into(), c);
     }
     h.feed_val(&format!("claude::Reply:{rid}"), LinkVal::Props(reply), 1.0);
+    h.pump();   // the engine reads the chunk once the reply says there is one: the peer's answer comes after that read (a value nobody asked for is not taken)
     h.feed_val(&format!("claude::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": text}))), 1.0);
     h.pump();
 }

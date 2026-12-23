@@ -134,5 +134,5 @@ fn what_a_call_creates_says_the_message_of_the_turn_and_keeps_saying_it_after_th
     assert!(cause_of(port, "Box:3").starts_with("Request:"));
     // which entities did the message create: a plain query over born_by
     let q = rpc_x(port, None, "run_cliff", json!({"code": "join([x.eid for x in instances('Box') if x.born_by == '" .to_string() + MSG + "'], ' ')"}));
-    assert_eq!(q.trim(), "Box:9", "{q}");
+    assert!(q.contains("Box:9") && q.contains("Box:slow"), "{q}");
 }

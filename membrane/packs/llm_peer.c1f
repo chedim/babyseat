@@ -16,10 +16,10 @@ LlmRequest.rstate getter: ${this.reply_e}['state'] if this.ns != '' else None
 LlmRequest.nchunks getter: (${this.reply_e}['chunks'] or 0) if this.ns != '' else 0
 -- the chunks that exist (a reply of up to four chunks: the cell size less 3 bytes each)
 LlmRequest.chunks_in getter: [${this.ns + '::Chunk:' + this.rid + ':' + str(k)}['text'] for k in [0, 1, 2, 3] if k < this.nchunks]
--- each value of the reply arrives on its own: the answer waits for what a reply in its state always has (a done reply its `finish`, and its `tool_calls` when it finished with calls; an error reply its `error`)
-LlmRequest.rfinish getter: ${this.reply_e}['finish']
-LlmRequest.rcalls getter: ${this.reply_e}['tool_calls']
-LlmRequest.rerr getter: ${this.reply_e}['error']
+-- a prop the peer does not make is never answered (a read of it stays pending: no default time limit), so a prop is read only in the state that has it. Each value of the reply arrives on its own: the answer waits for what a reply in its state always has (a done reply its `finish`, and its `tool_calls` when it finished with calls; an error reply its `error`)
+LlmRequest.rfinish getter: ${this.reply_e}['finish'] if this.rstate == 'done' else None
+LlmRequest.rcalls getter: ${this.reply_e}['tool_calls'] if this.rstate == 'done' and this.rfinish == 'tool_calls' else None
+LlmRequest.rerr getter: ${this.reply_e}['error'] if this.rstate == 'error' else None
 LlmRequest.whole getter: len([x for x in this.chunks_in if x == None]) == 0 and (this.rstate != 'done' or (this.rfinish != None and (this.rfinish != 'tool_calls' or this.rcalls != None))) and (this.rstate not in ['error', 'aborted'] or this.rerr != None or this.rstate == 'aborted')
 LlmRequest.answer getter:
   WHEN this.rstate == None or this.rstate == 'running': None

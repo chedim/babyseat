@@ -5,11 +5,11 @@ use cliffvm::host::{Host, Options};
 use serde_json::{json, Map, Value as J};
 
 fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
-fn host() -> Host { host_at(&std::env::temp_dir().join(format!("grammar-{}-{}.sqlite3", std::process::id(), common::unique()))) }
-fn host_at(store: &std::path::Path) -> Host {
+fn host() -> common::PeerHost { host_at(&std::env::temp_dir().join(format!("grammar-{}-{}.sqlite3", std::process::id(), common::unique()))) }
+fn host_at(store: &std::path::Path) -> common::PeerHost {
     let mut o = Options::new(Some(store.to_string_lossy().to_string()));
     o.effects = true;
-    let h = Host::open(o).unwrap();
+    let h = common::open_with_http(o);
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     h.load_app(&root.join("membrane/packs/boot.c1f"), true).unwrap();   // the first pack is the trusted one, as on the seat
     for n in ["cron", "fs", "llm_peer", "semtext", "fetch", "mentions", "grammar"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }

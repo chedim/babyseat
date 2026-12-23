@@ -2181,6 +2181,7 @@
   },
   "sql": {
     "getters": {
+      "Query.kind": "Text",
       "SqlQuery.changes": "Any",
       "SqlQuery.failed_run": "Bool",
       "SqlQuery.hid": "Text?",

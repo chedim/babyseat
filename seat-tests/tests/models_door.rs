@@ -1,5 +1,6 @@
 //! The models' routes end to end (membrane/packs/router.c1f + door_models.c1f): a request for /v1/models makes the pack ask the
 //! backend for its tags (the Fetch driver, a real socket), the rows become Model entities and the reply is built from them.
+mod common;
 use cliffvm::fields::Fields;
 use cliffvm::store::Store;
 use cliffvm::vm::{Core, Host};
@@ -41,6 +42,8 @@ fn world(backend_url: &str) -> (Core, Fields) {
         f.set_pack(p, &text).unwrap();
     }
     let mut c = Core::new();
+    c.set_ns("membrane");
+    c.linked.insert("http".to_string());   // the http peer is up (common::carry_http is it)
     c.store = Some(Store::io_only(std::env::temp_dir().to_str().unwrap()));
     c.load("Boot:seat".into(), "Boot".into(), json!({"ui_dir": "/x", "seat_backend": backend_url, "router_on": true,
         "cloud_models": [{"name": "claude-sonnet", "backend": "claude-agent"}]}).as_object().unwrap().clone(), None, 0.0);
@@ -60,6 +63,7 @@ fn until_reply(c: &mut Core, f: &mut Fields) -> J {
     let mut s = 30;
     while t.elapsed().as_secs() < 10 {
         f.settle(c, &H, 3.0, &mut s);
+        if common::carry_http(c, f, &H, 3.0) { f.settle(c, &H, 3.0, &mut s); }
         if let Some(r) = c.docs["Request:1"].props.get("reply").filter(|r| !r.is_null()) { return r.clone(); }
         wt.wait(Some(std::time::Duration::from_millis(50)));
     }

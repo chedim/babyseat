@@ -1,6 +1,7 @@
 //! The Settings window's model row (#1143, operator 2026-11-15: "why are the models gone from the dropdown?"): the feed `GET /ui/settings` asks the backend for its model list the way
 //! `GET /v1/models` does, so the chat model row's `choices` (the page shows a select when it is not empty) lists the backend's chat models and the rungs without anything else asking first.
 //! An embedding model is not a chat choice. An unreachable backend leaves the list as it was and the feed still answers.
+mod common;
 use cliffvm::fields::Fields;
 use cliffvm::store::Store;
 use cliffvm::vm::{Core, Host};
@@ -42,6 +43,8 @@ fn world(backend_url: &str) -> (Core, Fields) {
         f.set_pack(p, &text).unwrap_or_else(|e| panic!("{p}: {e:?}"));
     }
     let mut c = Core::new();
+    c.set_ns("membrane");
+    c.linked.insert("http".to_string());   // the http peer is up (common::carry_http is it)
     c.store = Some(Store::io_only(std::env::temp_dir().to_str().unwrap()));
     c.load("Boot:seat".into(), "Boot".into(), json!({"ui_dir": "/x", "seat_backend": backend_url, "router_on": false,
         "cloud_models": [{"name": "claude", "backend": "claude-agent"}]}).as_object().unwrap().clone(), None, 0.0);
@@ -63,6 +66,7 @@ fn until_reply(c: &mut Core, f: &mut Fields) -> J {
     let mut s = 30;
     while t.elapsed().as_secs() < 10 {
         f.settle(c, &H, 3.0, &mut s);
+        if common::carry_http(c, f, &H, 3.0) { f.settle(c, &H, 3.0, &mut s); }
         if let Some(r) = c.docs["Request:1"].props.get("reply").filter(|r| !r.is_null()) { return r.clone(); }
         wt.wait(Some(std::time::Duration::from_millis(50)));
     }

@@ -15,7 +15,7 @@ fn tmpfile(tag: &str) -> String {
     let n = common::unique();
     std::env::temp_dir().join(format!("vector-{tag}-{}-{n}.sqlite3", std::process::id())).to_string_lossy().to_string()
 }
-fn open(file: Option<&str>) -> Host { let mut o = Options::new(file.map(String::from)); o.effects = false; Host::open(o).unwrap() }
+fn open(file: Option<&str>) -> common::PeerHost { let mut o = Options::new(file.map(String::from)); o.effects = false; common::open_with_http(o) }
 fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
 
 /// The probe asks the questions a rule asks: what `v` reads as, the nearest, and the failures as values.
@@ -30,7 +30,7 @@ Probe.maths getter: dot(unit(Vector:a.v), unit(Vector:a.v))
 Probe.dims getter: Vector:a.dim
 ";
 
-fn host_with(file: Option<&str>) -> Host {
+fn host_with(file: Option<&str>) -> common::PeerHost {
     let h = open(file);
     h.load_pack("vector", &vector_pack()).unwrap();
     h.load_pack("probe", PROBE).unwrap();
@@ -403,9 +403,9 @@ Fetch.request_result on-setter vec:
     Vector:r.v = json(str(${this.request_result}['body']))
 ";
 
-fn fetch_host(file: Option<&str>, effects: bool) -> Host {
+fn fetch_host(file: Option<&str>, effects: bool) -> common::PeerHost {
     let mut o = Options::new(file.map(String::from)); o.effects = effects;
-    let h = Host::open(o).unwrap();
+    let h = common::open_with_http(o);
     h.load_pack("vector", &vector_pack()).unwrap();
     h.load_pack("fetcher", FETCHER).unwrap();
     h.load_pack("probe", PROBE).unwrap();
@@ -418,12 +418,12 @@ fn a_vector_a_rule_made_from_a_receipt_replays_from_the_journal_alone_with_its_p
     let file = tmpfile("fetch-replay");
     let h = fetch_host(Some(&file), true);
     h.born("Fetch:f", "Fetch", Map::new(), "test");
-    // what the Fetch driver does when a request ends: it notes the receipt, the engine's next round writes it (derived; the receipt is NOT journalled)
-    { let g = h.engine().lock().unwrap(); g.0.store.as_ref().unwrap().note_receipt("Fetch:f", "request", json!({"id": "embed:1", "status": "ok", "rc": 0, "body": "[1.0, 2.0, 3.0]"})); }
+    // what the Fetch handle does when the http peer's entity says the request is over: it writes the receipt
+    h.write("Fetch:f", "request_result", json!({"id": "embed:1", "status": "ok", "rc": 0, "body": "[1.0, 2.0, 3.0]"}), "test");
     h.pump();
     assert_eq!(h.get("Vector:r", "v"), json!("[3 numbers, f16]"), "the live host made the vector");
-    let lines = h.journal_stored().unwrap();
-    assert!(!lines.iter().any(|l| matches!(l, Line::Write { eid, .. } if eid == "Fetch:f")), "the receipt stays derived");
+    // the replay is of the vectors alone: the receipt (what the peer said) is not what makes them again
+    let lines: Vec<Line> = h.journal_stored().unwrap().into_iter().filter(|l| !matches!(l, Line::Write { eid, prop, .. } if eid == "Fetch:f" && prop == "request_result")).collect();
     for p in ["of", "start", "v"] { assert!(lines.iter().any(|l| matches!(l, Line::Write { eid, prop, .. } if eid == "Vector:r" && prop == p)), "a journal line for Vector:r.{p}"); }
     assert!(lines.iter().any(|l| matches!(l, Line::Born { eid, .. } if eid == "Vector:r")), "and for its birth");
     // a fresh host that replays only the journal, no drivers
@@ -470,7 +470,7 @@ fn measure_the_journal_bytes_of_one_made_vector() {
     h.born("Fetch:f", "Fetch", Map::new(), "test");
     let mut s = 21u64;
     let body: Vec<f64> = (0..1024).map(|_| rng(&mut s)).collect();
-    { let g = h.engine().lock().unwrap(); g.0.store.as_ref().unwrap().note_receipt("Fetch:f", "request", json!({"id": "embed:1", "status": "ok", "rc": 0, "body": json!(body).to_string()})); }
+    h.write("Fetch:f", "request_result", json!({"id": "embed:1", "status": "ok", "rc": 0, "body": json!(body).to_string()}), "test");
     h.pump();
     let lines: Vec<Line> = h.journal_stored().unwrap().into_iter().filter(|l| match l { Line::Write { eid, .. } | Line::Born { eid, .. } => eid == "Vector:r" }).collect();
     let total: usize = lines.iter().map(|l| l.to_json().to_string().len()).sum();

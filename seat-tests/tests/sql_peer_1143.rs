@@ -36,7 +36,7 @@ fn a_statement_is_run_by_the_sql_peer_and_its_rows_and_changes_are_read_back() {
     // max_rows cuts the rows and says so
     seat.write("SqlQuery:syn", "sql", json!("SELECT s FROM syn ORDER BY s"));
     seat.write("SqlQuery:syn", "send", json!({"id": "3", "args": [], "max_rows": 1}));
-    common::wait_for("the cut run", common::WAIT, || if seat.cliff("${'SqlQuery:syn'}['run_result']['truncated']").contains("true") { Some(()) } else { None });
+    common::wait_for("the cut run", common::WAIT, || if seat.cliff("${'SqlQuery:syn'}['run_result']['truncated']").to_lowercase().contains("true") { Some(()) } else { None });
     // a read-only peer refuses a write with SQLite's words; a read-write one makes it, and `changes` says how many rows moved
     seat.write("SqlQuery:ins", "sql", json!("INSERT INTO syn VALUES (?, ?)"));
     seat.write("SqlQuery:ins", "send", json!({"id": "w1", "args": ["a", "b"]}));

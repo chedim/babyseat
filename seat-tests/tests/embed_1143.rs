@@ -35,16 +35,16 @@ fn load_skip(h: &Host, extra: &str, skip: &[&str]) {
     let _ = extra;
     h.rebuild();
 }
-fn open(file: Option<&str>, effects: bool) -> Host {
+fn open(file: Option<&str>, effects: bool) -> common::PeerHost {
     cliffvm::expr::set_eval_time_ms(Some(10_000));
     let mut o = Options::new(file.map(String::from));
     o.effects = effects;
-    Host::open(o).unwrap()
+    common::open_with_http(o)
 }
 const BACKEND: &str = "http://127.0.0.1:9";
 /// a seat whose model server is nowhere (the receipts are the test's)
-fn seat() -> Host { seat_with(&[]) }
-fn seat_with(facts: &[(&str, &str)]) -> Host {
+fn seat() -> common::PeerHost { seat_with(&[]) }
+fn seat_with(facts: &[(&str, &str)]) -> common::PeerHost {
     let h = open(None, false);
     load(&h, "");
     start(&h, facts);

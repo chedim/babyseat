@@ -62,10 +62,10 @@ fn tmpfile() -> String {
     let s = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     std::env::temp_dir().join(format!("movelog-{}-{n}-{s}.sqlite3", std::process::id())).to_string_lossy().to_string()
 }
-fn seat_with(layer: Option<&str>) -> Host {
+fn seat_with(layer: Option<&str>) -> common::PeerHost {
     cliffvm::expr::set_eval_time_ms(Some(10_000));
     let o = Options::new(Some(tmpfile()));
-    let h = Host::open(o).unwrap();
+    let h = common::open_with_http(o);
     let r = repo();
     for (i, n) in common::seat_packs(&r, &["movelog"], &["mood"]).iter().enumerate() {
         let l = h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap_or_else(|e| panic!("{n}: {e}"));
@@ -83,7 +83,7 @@ fn seat_with(layer: Option<&str>) -> Host {
     h.pump();
     h
 }
-fn seat() -> Host { seat_with(None) }
+fn seat() -> common::PeerHost { seat_with(None) }
 const Q: &str = "membrane::Embed:queue";
 const M: &str = "membrane::Chat:main:message:";
 fn body(id: &str) -> String { format!("{M}{id}:body") }

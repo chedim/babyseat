@@ -1313,9 +1313,10 @@
       "boot"
     ],
     "classes": [
+      "Query",
       "SqlQuery"
     ],
-    "members": 16,
+    "members": 17,
     "writes": [],
     "claims": [],
     "boot_facts": [],

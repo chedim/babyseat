@@ -22,7 +22,7 @@ fn tmp(tag: &str) -> std::path::PathBuf {
 }
 
 
-const PACKS: &[&str] = &["boot.c1f", "fs.c1f", "fetch.c1f", "sql.c1f", "store.c1f", "door.c1f", "door_tools.c1f", "semtext.c1f", "mentions.c1f"];
+const PACKS: &[&str] = &["boot.c1f", "fs.c1f", "fetch.c1f", "sql.c1f", "store.c1f", "door.c1f", "door_tools.c1f", "semtext.c1f", "mentions.c1f", "link.c1f"];
 
 fn start(tag: &str) -> (Run, u16) { start_with(tag, &[]) }
 fn start_with(tag: &str, facts: &[&str]) -> (Run, u16) {
@@ -33,14 +33,17 @@ fn start_with(tag: &str, facts: &[&str]) -> (Run, u16) {
     for n in PACKS { std::fs::write(pd.join(n), std::fs::read_to_string(format!("{src}/{n}")).unwrap_or_else(|e| panic!("{n}: {e}"))).unwrap(); }
     let mut child = Command::new(cliffvm_bin()).current_dir(&dir)
         .args(["run", pd.join("boot.c1f").to_str().unwrap(), pd.to_str().unwrap(), "--store", dir.join("field.sqlite3").to_str().unwrap(), "--port", "0", "--ui-dir", dir.to_str().unwrap()])
+        .args(["--fact", &format!("peers=[{}]", common::peer_decl("http", &common::peer_name("m"), "http", &[]))])   // the embedding is asked through the http peer
         .args(facts.iter().flat_map(|f| ["--fact", f]))
-        .stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
+        .stdout(Stdio::piped()).stderr(std::fs::File::create(dir.join("err.log")).unwrap()).spawn().unwrap();
     let out = child.stdout.take().unwrap();
     let (tx, rx) = channel();
     std::thread::spawn(move || for l in BufReader::new(out).lines().map_while(Result::ok) { if tx.send(l).is_err() { break; } });
     let run = Run { child, _lines: rx, dir };
     let line = run._lines.recv_timeout(Duration::from_secs(30)).expect("the door came up (a line on stdout)");
     let port: u16 = line.rsplit(':').next().unwrap().trim().parse().unwrap_or_else(|_| panic!("a port in {line:?}"));
+    let t0 = Instant::now();   // the http peer is up before the first write: a write to a peer that is not connected is refused
+    while !call(port, "run_cliff", json!({"code": "[str(v.link) for v in instances('Vm')]"})).0.contains("up") { assert!(t0.elapsed() < Duration::from_secs(60), "the http peer never came up"); std::thread::sleep(Duration::from_millis(100)); }
     (run, port)
 }
 
@@ -149,7 +152,7 @@ fn the_associations_read_one_source_getter_a_layer_can_replace() {
     use cliffvm::host::{Host, Options};
     let mut o = Options::new(None);
     o.effects = false;
-    let h = Host::open(o).unwrap();
+    let h = common::open_with_http(o);
     let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap();
     for (i, n) in std::fs::read_to_string(repo.join("membrane/apps/barest.packs")).unwrap().lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).enumerate() {
         h.load_app(&repo.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap();
