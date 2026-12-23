@@ -202,6 +202,18 @@ fn a_program_reply_speaks_into_the_chat_as_a_new_message() {
 }
 
 #[test]
+fn only_the_newest_ask_keeps_its_recall_on_whatever_was_said_between() {
+    let (run, _n, mut peer) = seat_with_grants("ms-armed", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    let first = send(&run, "hello");
+    reactor_reply(&mut peer, "one", "hello person");
+    wait_reply(&run, &first, 30);
+    let second = send(&run, "and now?");
+    assert!(wait_for(&run, &eid(&second, ":body"), "recall_on", "rue", 30).contains("rue"), "the newest ask is armed");
+    assert!(read(&run, &eid(&first, ":body"), "recall_on").contains("null"), "the ask before it, with a reply between, is let go: {}", read(&run, &eid(&first, ":body"), "recall_on"));
+}
+
+#[test]
 fn a_program_reply_rings_the_doorbell_so_the_page_reads_it() {
     let (run, _n, mut peer) = seat_with_grants("ms-bell", Some(json!(["*"])), &brain_facts("kitchen"));
     link_up(&run);

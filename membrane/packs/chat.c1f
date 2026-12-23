@@ -164,12 +164,14 @@ Request.cm_at on-setter chat-message:
       FOR p IN [x for x in [${'membrane::Chat:main'}['last']] if x != None]:
         membrane::Chat:main:message[id].prev = p
         (p).next = 'membrane::Chat:main:message:' + id
-        (p + ':body').recall_on = None   -- the ONE armed ask is the newest: let the previous one's recall stop computing
       membrane::Chat:main.last = 'membrane::Chat:main:message:' + id
       membrane::Chat:main.waiting = concat(${'membrane::Chat:main'}['waiting'] or [], ['membrane::Chat:main:message:' + id])   -- the person's messages the chat has not answered, oldest first (`unanswered`)
       membrane::Chat:main.last_person = 'membrane::Chat:main:message:' + id   -- the last PERSON message: the ask the recall is computed for (`Vm:<ns>.recall`)
       membrane::Chat:main:message[id]:body = SemText(text: this.cm_text)
       membrane::Chat:main:message[id]:body.mention = True
+      -- the ONE armed ask is the newest: every body armed before it lets go (a reply may have come between, so the one before is not always the chat's last)
+      FOR o IN [x.eid for x in instances('SemText') if x.recall_on == True and endswith(x.eid, ':body')]:
+        (o).recall_on = None
       membrane::Chat:main:message[id]:body.recall_on = True   -- ARM the ask: `Vm:<ns>.recall` reads this body's `SemText.recall` (the mind's memory)
       membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')
       ('Doorbell:chat').at = clock
@@ -180,6 +182,8 @@ Request.cm_at on-setter chat-message:
       membrane::Chat:main:message[mid].via = this.cm_via
       membrane::Chat:main:message[mid]:body = SemText(text: this.cm_text)
       membrane::Chat:main:message[mid]:body.mention = True
+      FOR o IN [x.eid for x in instances('SemText') if x.recall_on == True and endswith(x.eid, ':body')]:
+        (o).recall_on = None
       membrane::Chat:main:message[mid]:body.recall_on = True
       ('Doorbell:chat').at = clock
     -- the chat carries the last voice words so the next request can decide without reading a message entity
