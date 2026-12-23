@@ -38,6 +38,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [chat-keys.md](chat-keys.md) | the chat id in the message's key and the key-range history query (history: sessions are gone, docs/messenger.md) |
 | [doctrine-barest.md](doctrine-barest.md) | the doctrine (the system prompt), the banner and the message: what the model gets, and what it promises |
 | [ui-rebuild-plan.md](ui-rebuild-plan.md) | the page as c1f view packs: status per slice, the shell and view-pack contract, markdown and Stop |
+| [entity-api.md](entity-api.md) | the rules for designing an entity API (REST, not calls): creation starts a thing, an act is a child entity, history is the journal, every entity equal, copy a model; and what is not built yet |
 | [graph-link.md](graph-link.md) | joining graphs: the page's and the seat's (slices 1 and 2 built: the page reports, the engine hooks), the seat's local peers over shared memory and the bridge to other machines (section 18, built in 0.7.63: `peers`, `peer_writes`, tokens, supervision, TLS, two seats), the rest design |
 | [protocol-compression.md](protocol-compression.md) | the seat as a protocol compressor: the graph as the table both ends hold, which pieces are built, what one live seat measured (input, output, reasoning), and what is proposed (deltas, an effort dial, receipt bounds, a cold tier) |
 | [waves.md](waves.md) | wavelink: getters as a wave, setters as transactions, the algorithm threads of one VM would use (a design, not built), and what it means for the graph link |
