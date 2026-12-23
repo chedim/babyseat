@@ -230,7 +230,7 @@ Reactor.act on-setter reactor-apply:
     this.refused = None if (this.refused != None and (${this.sent}['r'] == this.refused or ${this.act}['told'])) else this.refused
     -- the log is written when the files peer is up; with none it is not kept (a write to a peer that is not there refuses the writer)
     FOR line IN ([this.record] if (not ${this.act}['again'] and ${'Vm:fs'}['link'] == 'up') else []):
-      ('fs::File:reactor-model/' + str(${this.act}['id'])).content = line + '\n'
+      ('fs::File:reactor-model.log:append:' + str(${this.act}['id'])).text = line + '\n'
     FOR p IN (${this.act}['pairs'] if not ${this.act}['again'] else []):
       (p[0]).[p[1]] = p[2]
     FOR mid IN (${'membrane::LlmRequest:' + str(${this.act}['id'])}['messages'] or []):

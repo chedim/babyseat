@@ -155,11 +155,11 @@ fn the_verified_person_wins_over_a_name_in_the_body() {
 }
 
 #[test]
-fn the_page_log_writes_one_fs_file_per_post_and_answers_204() {
+fn the_page_log_appends_one_line_per_post_to_one_fs_file_and_answers_204() {
     let d = dir();
     let r = ask(&d, "/ui/log", "{\"t\": 1,\n \"heard\": \"hey\"}", Some("admin"));
     assert_eq!(r["status"], 204, "{r}");
-    assert_eq!(forwarded(), vec![("fs::File:page-voice/Request-1".to_string(), "content".to_string(), json!("{\"t\": 1,  \"heard\": \"hey\"}\n"))], "the line goes to the fs peer as the content of a file of its own");
+    assert_eq!(forwarded(), vec![("fs::File:page-voice.log:append:Request-1".to_string(), "text".to_string(), json!("{\"t\": 1,  \"heard\": \"hey\"}\n"))], "the line goes to the fs peer as an append act on the one log file");
     assert!(!d.join("page-voice.log").exists(), "cliffvm writes no file");
 }
 

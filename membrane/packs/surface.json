@@ -224,7 +224,7 @@
     "writes": [
       "Notify:seat.summary",
       "Notify:seat.tell",
-      "fs:*.content"
+      "fs:*.text"
     ],
     "claims": [],
     "boot_facts": [
@@ -553,7 +553,7 @@
     ],
     "members": 36,
     "writes": [
-      "fs:*.content",
+      "fs:*.text",
       "membrane:*.device",
       "membrane:*.mode",
       "membrane:*.on",
@@ -1253,7 +1253,7 @@
       "*.[]",
       "*.made_for",
       "*.retire",
-      "fs:*.content"
+      "fs:*.text"
     ],
     "claims": [],
     "boot_facts": [],

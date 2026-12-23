@@ -63,7 +63,7 @@
   },
   "ledger": {
    "wired": false,
-   "why": "the operator's ledger FOLDER, relative to the fs peer's root (the decisions pack writes one `fs::File:<ledger>/<answer id>` per answer; graphlink-fs, docs/graph-link.md 18b)"
+   "why": "the operator's ledger FILE, relative to the fs peer's root (the decisions pack appends one line per answer with `fs::File:<ledger>:append:<answer id>`; graphlink-fs, docs/graph-link.md 18b)"
   },
   "door_port": {
    "wired": true,

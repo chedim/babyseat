@@ -335,7 +335,7 @@
       "Notify.sent": "Bool?"
     },
     "writes": {
-      "*.content": "Text",
+      "*.text": "Text",
       "Decision.answer": "Dict",
       "Decision.answer_chat": "Any",
       "Decision.answer_id": "Any",
@@ -1062,7 +1062,7 @@
       "Config.on": "Any",
       "Config.state_ts": "Num",
       "Request.pl_written": "Bool",
-      "fs.content": "Text"
+      "fs.text": "Text"
     },
     "findings": []
   },
@@ -2184,7 +2184,7 @@
       "Reactor.turn_at": "Num?",
       "Reactor.visits": "Any",
       "Reactor.written": "Any",
-      "fs.content": "Text?"
+      "fs.text": "Text?"
     },
     "findings": [],
     "resident": [

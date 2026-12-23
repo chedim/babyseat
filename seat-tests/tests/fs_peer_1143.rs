@@ -40,7 +40,7 @@ fn call(port: u16, tool: &str, args: J) -> String {
 fn read(port: u16, spec: &str, prop: &str) -> String { call(port, "run_cliff", json!({"code": format!("${{'{}'}}['{}']", spec, prop)})) }
 fn until(secs: u64, what: &str, mut ok: impl FnMut() -> bool) { let end = Instant::now() + Duration::from_secs(secs); while !ok() { assert!(Instant::now() < end, "{what}"); std::thread::sleep(Duration::from_millis(100)); } }
 
-/// a seat with the fs peer declared the way the wizard does (the owner's numbers, the version 1 link), serving `root`
+/// a seat with the fs peer declared the way the wizard does (the owner's numbers), serving `root`
 fn seat(dir: &std::path::Path, root: &std::path::Path, name: &str) -> Run {
     let r = repo();
     let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
@@ -96,4 +96,21 @@ fn an_edit_applied_by_the_seat_lands_through_the_fs_peer() {
     call(run.port, "entity_write", json!({"spec": "Edit:e", "prop": "apply", "value": {"id": "a1"}}));
     until(30, "the edit never landed on the disk", || std::fs::read_to_string(root.join("e.txt")).map_or(false, |t| t == "one\n2\nthree\n"));
     until(30, "the edit never said applied", || read(run.port, "Edit:e", "status").contains("applied"));
+}
+
+#[test]
+fn an_append_and_a_move_go_through_the_fs_peers_graph() {
+    let (dir, root) = (tmp("seat-a"), tmp("root-a"));
+    let name = format!("f{}x{}", std::process::id() % 100000, common::unique().rsplit('-').next().unwrap());
+    let _names = Names(name.clone());
+    let run = seat(&dir, &root, &name);
+    until(60, "the fs peer never came up", || read(run.port, "Vm:fs", "link").contains("up"));
+    // an append is an act: created once, it adds its text to the end of the file
+    call(run.port, "entity_write", json!({"spec": "fs::File:log.txt:append:1", "prop": "text", "value": "one\n"}));
+    call(run.port, "entity_write", json!({"spec": "fs::File:log.txt:append:2", "prop": "text", "value": "two\n"}));
+    until(30, "the appends never landed", || std::fs::read_to_string(root.join("log.txt")).map_or(false, |t| t == "one\ntwo\n"));
+    // a move is a create at the new path and a delete of the old one
+    call(run.port, "entity_write", json!({"spec": "fs::File:moved/log.txt", "prop": "content", "value": "one\ntwo\n"}));
+    call(run.port, "entity_write", json!({"spec": "fs::File:log.txt", "value": null}));
+    until(30, "the move never finished", || root.join("moved/log.txt").exists() && !root.join("log.txt").exists());
 }

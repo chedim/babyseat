@@ -11,7 +11,7 @@ Read a file: examine `File:<path>` (it is made when you look) and read `content`
 - **Write a file** (new or old): create or edit `fs::File:<path>` and return `{content: "the whole new content"}`. A missing folder is made.
 - **Move or rename:** create `fs::File:<new path>` with the content, then remove `fs::File:<old path>` (`= None`).
 - **Delete:** remove the entity (in a pack's setter, `('fs::File:<path>') = None`); the file is deleted.
-- **Append:** there is none: write the whole new `content`, or keep one file per record.
+- **Append:** write the `text` of a new act `fs::File:<path>:append:<n>` (a number of yours): the text is added to the end of the file, and the act shows `delivered` and `result`.
 - A file that is not text shows `error` and no `content`.
 
 `File:<path>` and `Dir:<path>` only read: a write to them changes nothing. To change a part of a file, use `Help:edit`: you send only the hunk. To run a program, use `Help:os`.

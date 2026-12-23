@@ -23,7 +23,7 @@ IMPORT voice_room 1
 --   body leaves out keeps) are read from the store row by eid, stamped or not, so an old unstamped entity is mirrored, not reset.
 -- NOT PORTED (501, with the reason):
 --   /ui/stt: a recording is bytes; the door's body is text (lossy for a WAV), and the forward is a multipart upload.
--- /ui/log is one `fs::File` write per request (page-voice/<request id>), 204 once the write is made.
+-- /ui/log is one append act per request (`fs::File:page-voice.log:append:<request id>`), 204 once the write is made.
 
 -- the kind the Python seat's voice entities are mirrored under (parents: ['cls:voice']); none leaves no property on them
 Voice.vs_kind getter: None
@@ -114,12 +114,12 @@ Request.pl_ok getter:
     pj = json(this.body or '')
     pj is not Error and pj != None
   ELSE: False
--- one `fs::File:page-voice/<request id>` per line, under the fs peer's root (the peer has no append); with the peer not up the line is not kept
+-- one append act `fs::File:page-voice.log:append:<request id>` per line, under the fs peer's root; with the peer not up the line is not kept
 Request.pl_write getter: True if (this.pl_ok and this.pl_written != True and ${'Vm:fs'}['link'] == 'up') else None
 Request.pl_write on-setter log-write:
   WHEN this.pl_write == True:
     this.pl_written = True
-    ('fs::File:page-voice/' + replace(str(this.eid), ':', '-')).content = replace(replace(this.body, '\n', ' '), '\r', ' ') + '\n'
+    ('fs::File:page-voice.log:append:' + replace(str(this.eid), ':', '-')).text = replace(replace(this.body, '\n', ' '), '\r', ' ') + '\n'
 Request.pl_reply getter: {'status': 204}
 
 Request.r_voice getter:
