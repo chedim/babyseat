@@ -276,15 +276,14 @@ Request.mc_r_pending getter: len([n for n in this.mc_r_names if startswith(str(w
 Request.mc_r_meta on-setter mc-r-start:
   WHEN this.mc_r_meta != None and this.mc_r_t0 == None:
     this.mc_r_t0 = clock
--- A read of ANOTHER GRAPH's entity (`kitchen::Lamp:desk`, `os::Process:k`) is atomic like every tool (operator 2026-12-23): the reply is held while the entity's meta or a named value is PENDING (the peer has not answered),
--- with no `wait` to give: the engine's pending time ends it (a value never given becomes `refused`/`absent`, docs/graph-link.md), so the model never reads "pending, ask again" and takes the entity for missing.
-Request.mc_r_foreign getter: '::' in this.mc_r_spec
-Request.mc_r_meta_pending getter: this.mc_r_meta == None and startswith(str(why(this.mc_r_meta)), 'pending')
-Request.mc_r_hold getter: (this.mc_r_foreign and (this.mc_r_meta_pending or this.mc_r_pending)) or (this.mc_r_wait > 0 and this.mc_r_pending and clock - (this.mc_r_t0 or clock) < this.mc_r_wait)
+Request.mc_r_hold getter: this.mc_r_wait > 0 and this.mc_r_pending and clock - (this.mc_r_t0 or clock) < this.mc_r_wait
 Request.mc_r_text getter:
   WHEN this.mc_tool != 'entity_read' or this.mc_r_bad != None: None
   ELSE WHEN this.mc_r_hold: None
-  -- a local entity's meta is never pending; a foreign one is held above (mc_r_hold) until the peer answers
+  -- a foreign entity's meta is PENDING on first read (the link must be asked for its values). Return the reason at
+  -- once so the round ends and the subscription goes out; the next read is served. Holding here deadlocked every
+  -- goals:: read (the request was waiting for the value that only the round's end would ask for).
+  ELSE WHEN this.mc_r_meta == None and startswith(str(why(this.mc_r_meta)), 'pending'): 'pending: ' + this.mc_r_spec + ' (a foreign read is in flight; ask again)'
   ELSE WHEN this.mc_r_meta == None and (why(this.mc_r_meta) is Absent): 'no such entity: ' + this.mc_r_spec
   ELSE WHEN this.mc_r_meta == None: None
   ELSE WHEN len(this.mc_r_names) > 0: this.mc_r_id + '\n' + join(this.mc_r_lines, '\n')

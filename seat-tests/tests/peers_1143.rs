@@ -614,28 +614,3 @@ fn the_seat_lists_the_peers_that_are_connected_and_a_peer_that_goes_away_leaves_
     while read(run.port, "Peers:seat", "up").contains("kitchen") && Instant::now() < end { std::thread::sleep(Duration::from_millis(300)); }
     assert!(!read(run.port, "Peers:seat", "up").contains("kitchen"), "a peer that went away is still in the list: {}", read(run.port, "Peers:seat", "up"));
 }
-
-/// The door's `entity_read` of a peer's entity is ATOMIC like the other tools (operator 2026-12-23): it answers with the value the peer gives, never "pending, ask again".
-#[test]
-fn reading_a_peers_entity_waits_for_the_peer_and_answers_with_its_value() {
-    let name = peer_name();
-    let _names = Names(name.clone());
-    let dir = tmp("atomic-read");
-    let run = start_with(&dir, &[format!("peers={}", decl(&name))], &[]);
-    let mut mine = peer_cells(&name);
-    let mut peer = PeerEnd::open(&name, "kitchen");
-    assert!(wait_for(run.port, "Vm:kitchen", "link", "up", 30).contains("up"), "the link is up before the read");
-    let port = run.port;
-    let reader = std::thread::spawn(move || call(port, "entity_read", json!({"spec": "kitchen::Lamp:desk", "props": ["power"]})));
-    // the door asks the peer for the entity's meta first, then for the named value: the peer answers each after a while, and the read waits for both
-    assert!(peer.until(30_000, |ev| asked(ev, "kitchen::#meta:Lamp:desk").is_some()), "the peer was never asked for the meta: {:?}", peer.events);
-    std::thread::sleep(Duration::from_millis(1500));
-    mine.put("kitchen::#meta:Lamp:desk\u{1}", 1.0, &json!(true)).unwrap();
-    mine.put("kitchen::#meta:Lamp:desk\u{1}meta", 1.0, &json!({"class": "Lamp", "parents": ["Lamp"], "properties": ["power"], "getters": [], "setters": []})).unwrap();
-    assert!(peer.until(30_000, |ev| asked(ev, "kitchen::Lamp:desk").is_some()), "the peer was never asked for the value: {:?}", peer.events);
-    std::thread::sleep(Duration::from_millis(1500));
-    mine.put("kitchen::Lamp:desk\u{1}", 1.0, &json!(true)).unwrap();
-    mine.put("kitchen::Lamp:desk\u{1}power", 1.0, &json!("off")).unwrap();
-    let out = reader.join().unwrap();
-    assert!(out.contains("power = ") && out.contains("off") && !out.contains("pending"), "the read answers with the peer's value: {out}");
-}

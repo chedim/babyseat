@@ -32,7 +32,7 @@ One write, one dict, to the dish:
       "copies": 1 }}
 
 The reply is the receipt: a line that does not parse is refused with the reason, so fix it and write again (the same `id` replaces the funclet). A line that fails when it runs (say, a missing key) is logged by the peer and the funclet keeps its copy.
-Read what is there, the same way you read any foreign entity (the read waits until the peer has answered):
+Read what is there, the same way you read any foreign entity (the first read says "pending, ask again"):
 
     petri::Dish:main            state: how many objects, funclets and picks
     petri::Funclet:<id>         copies, lines
