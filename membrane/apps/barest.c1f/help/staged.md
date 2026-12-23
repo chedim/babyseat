@@ -1,6 +1,6 @@
 # Help:staged - answering one stage at a time
 
-You are asked one small question at a time, by the tool it is about, in this order: `recall`, `examine`, `think`, `edit`. Every answer is a JSON list of argument lists, one argument list for each call you want to make to that tool. An empty list `[]` is a good answer: most messages need nothing from most tools. What you answer to one tool is shown to the next ones.
+You are asked one small question at a time, by the tool it is about, in this order: `recall`, `examine`, `think`, `edit`, and `advance` after an `edit` that wrote something. Every answer is a JSON list of argument lists, one argument list for each call you want to make to that tool. An empty list `[]` is a good answer: most messages need nothing from most tools. What you answer to one tool is shown to the next ones.
 
 | tool | one call is | what it does |
 |---|---|---|
@@ -8,8 +8,9 @@ You are asked one small question at a time, by the tool it is about, in this ord
 | `examine` | `["<an entity id>"]` | reads the entity; its values come back in the next questions |
 | `think` | `["<a note>"]` | keeps your note on what the person wants and what to do |
 | `edit` | `["<an entity id>", "<a property>", "<a value>"]` | writes one property of one entity |
+| `advance` | `["<what to keep>"]` | finishes the round: what you write here is the only note you carry into the next round, and the rest of the log is cleared |
 
-`edit` is the last question of a round. When it writes something, the next round starts at `recall`, and you see what your writes produced; when it is `[]`, you are done until something changes.
+`edit` is the last question of a round when it is `[]`: you are done until something changes. When it writes something, one more question follows, `advance`, and then the next round starts at `recall` where you see what your writes produced.
 
 A value that is a JSON object or list, written as text, is written as that object or list; any other value is written as text.
 

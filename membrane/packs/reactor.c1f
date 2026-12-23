@@ -318,11 +318,11 @@ Reactor.got on-setter reactor-got:
 
 -- ---- THE STAGED MODE (docs/reactor.md, "Small models: the staged mode") ----
 -- a reactor at the bottom whose model peer entity has `staged` is asked one small question at a time, in the order of `stages`; each answer is a list of argument lists, in the shape the server was given as `schema`
--- a round is recall, examine, think, edit; an edit that wrote something starts the next round at recall, an empty edit ends the turn. There is no return: the words for the person are the edit of `Chat:main.post`
+-- a round is recall, examine, think, edit; an edit that wrote something is followed by advance (the note kept for the next round: the log is cleared and it is all the next round starts with), which starts the next round at recall; an empty edit ends the turn. There is no return: the words for the person are the edit of `Chat:main.post`
 -- `sti` is the stage being asked (none between turns), `slog` everything the stages of this turn were asked and answered with their results (the context of the frame: every question shows it), `serr` why the last answer was not taken, `sedit` the entities this turn wrote (held until the turn ends), `snotes` the notes of the recall queries
 Reactor.staged getter: ${'Peer:' + str(this.server)}['staged'] == True and len(this.frames) == 1
 Reactor.continuous getter: ${'Peer:' + str(this.server)}['continuous'] == True and this.staged
-Reactor.stages getter: [['recall', 'I look up what the graph remembers. Each call is the words to look for.', 1, '["<words to look for>"]'], ['examine', 'I read entities. Each call names one entity to read.', 1, '["<an entity id>"]'], ['think', 'I record a short note on what the person wants and what to do about it. Make one call.', 1, '["<your note>"]'], ['edit', 'I write one property of one entity. Each call is entity, property, value. I am the last question of a round: what I write starts the next round, and an empty list ends this turn.', 3, '["<an entity id>", "<a property of it>", "<the new value>"]']]
+Reactor.stages getter: [['recall', 'I look up what the graph remembers. Each call is the words to look for.', 1, '["<words to look for>"]'], ['examine', 'I read entities. Each call names one entity to read.', 1, '["<an entity id>"]'], ['think', 'I record a short note on what the person wants and what to do about it. Make one call.', 1, '["<your note>"]'], ['edit', 'I write one property of one entity. Each call is entity, property, value. What I write is followed by `advance`, and an empty list ends this turn.', 3, '["<an entity id>", "<a property of it>", "<the new value>"]'], ['advance', 'I finish this round. Each call is one note on what to keep for the next round: what I did, what I wait for, what comes next. The log of this round is cleared and the next round starts with only this note.', 1, '["<what to keep for the next round>"]']]
 Reactor.sname getter: (this.stages[this.sti or 0])[0]
 Reactor.sarity getter: (this.stages[this.sti or 0])[2]
 Reactor.sschema getter: {'type': 'array', 'items': {'type': 'array', 'items': {'type': 'string'}, 'minItems': this.sarity, 'maxItems': this.sarity}}
@@ -390,8 +390,8 @@ Reactor.sact on-setter reactor-stage-got:
     this.held = sl_held if sl_ok else this.held
     this.sedit = ([] if sl_end else concat(this.sedit or [], [p[0] for p in sl_pairs])) if sl_ok else this.sedit
     this.snotes = ([] if sl_end else concat(this.snotes or [], [q[0] for q in sl_notes])) if sl_ok else this.snotes
-    this.slog = ([] if sl_end else concat(this.slog or [], [sl_entry])) if sl_ok else this.slog
-    this.sti = (((0 if (this.continuous and sl_sleep == None) else None) if sl_end else 0) if sl_name == 'edit' else (this.sti or 0) + 1) if sl_ok else this.sti
+    this.slog = ([] if sl_end else ([sl_entry] if sl_name == 'advance' else concat(this.slog or [], [sl_entry]))) if sl_ok else this.slog
+    this.sti = (((0 if (this.continuous and sl_sleep == None) else None) if sl_end else len(this.stages) - 1) if sl_name == 'edit' else (0 if sl_name == 'advance' else (this.sti or 0) + 1)) if sl_ok else this.sti
     this.serr = sl_bad
     this.fin = this.n
     this.done = sl_id

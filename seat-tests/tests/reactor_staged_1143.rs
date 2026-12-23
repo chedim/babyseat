@@ -56,11 +56,13 @@ fn a_round_asks_recall_examine_think_and_edit_in_order_with_no_tools_a_schema_an
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
     assert_eq!(h.get("Thing:a", "n"), json!("5"), "the edit stage's call is written");
     let r = user(&h, "Reactor-1-5");
-    assert!(r.contains("`recall`") && r.contains("Thing:a: ") && r.contains("n = 5"), "a round that wrote starts again at recall and is told what was written: {r}");
-    say(&h, "Reactor-1-5", json!([]));
+    assert!(r.contains("`advance`") && r.contains("Thing:a: ") && r.contains("n = 5"), "a round that wrote is told what was written and asked to advance: {r}");
+    say(&h, "Reactor-1-5", json!([["n is five"]]));
+    assert!(user(&h, "Reactor-1-6").contains("`recall`"), "then the next round starts at recall");
     say(&h, "Reactor-1-6", json!([]));
     say(&h, "Reactor-1-7", json!([]));
     say(&h, "Reactor-1-8", json!([]));
+    say(&h, "Reactor-1-9", json!([]));
     assert_eq!(h.get("Reactor:1", "open"), J::Null, "a round whose edit is empty ends the turn");
 }
 
@@ -229,13 +231,11 @@ fn the_log_shows_what_an_edit_wrote_as_the_entity_is_now_and_not_as_it_was_writt
     let h = host();
     staged(&h);
     to_edit(&h);
-    say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
-    say(&h, "Reactor-1-5", json!([]));
     h.write("Thing:a", "n", json!("6"), "person");
     h.pump();
-    say(&h, "Reactor-1-6", json!([]));
-    let t = user(&h, "Reactor-1-7");
-    assert!(t.contains("n = 6") && !t.contains("n = 5"), "the result is read again: {t}");
+    say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
+    let t = user(&h, "Reactor-1-5");
+    assert!(t.contains("n = 5") && !t.contains("n = 6"), "the log of the round shows the entity as it is, with what was written: {t}");
 }
 
 #[test]
@@ -246,11 +246,11 @@ fn an_entity_that_was_shown_there_and_is_gone_no_longer_holds_the_turn_and_a_pos
     h.pump();
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
-    for i in 5..=7 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    for i in 5..=8 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
     h.write("Thing:a", "retire", json!(true), "person");
     h.pump();
-    say(&h, "Reactor-1-8", json!([["Chat:main", "post", "{\"text\": \"Done.\"}"]]));
-    assert_eq!(h.get("membrane::Chat:main", "post")["text"], json!("Done."), "gone is settled, not pending: {}", user(&h, "Reactor-1-9"));
+    say(&h, "Reactor-1-9", json!([["Chat:main", "post", "{\"text\": \"Done.\"}"]]));
+    assert_eq!(h.get("membrane::Chat:main", "post")["text"], json!("Done."), "gone is settled, not pending: {}", user(&h, "Reactor-1-10"));
 }
 
 #[test]
@@ -379,4 +379,34 @@ fn a_message_of_the_person_wakes_a_sleeping_reactor() {
     h.write("Reactor:1", "unanswered", json!([{"eid": "m1", "text": "hi"}]), "person");
     h.pump();
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-5"), "a message wakes it: the next turn starts at recall");
+}
+
+#[test]
+fn an_edit_that_wrote_something_is_followed_by_advance_and_an_empty_one_is_not() {
+    let h = host();
+    staged(&h);
+    for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
+    assert!(user(&h, "Reactor-1-5").contains("`advance`"), "{}", user(&h, "Reactor-1-5"));
+    say(&h, "Reactor-1-5", json!([["I wrote n and wait for nothing"]]));
+    assert!(user(&h, "Reactor-1-6").contains("`recall`"), "the next round starts at recall: {}", user(&h, "Reactor-1-6"));
+    let h2 = host();
+    staged(&h2);
+    for i in 1..=4 { say(&h2, &format!("Reactor-1-{i}"), json!([])); }
+    assert_eq!(h2.get("Reactor:1", "open"), J::Null, "an empty edit ends the turn, with no advance");
+}
+
+#[test]
+fn the_note_of_advance_is_all_the_next_round_starts_with() {
+    let h = host();
+    staged(&h);
+    say(&h, "Reactor-1-1", json!([["one old word"]]));
+    say(&h, "Reactor-1-2", json!([]));
+    say(&h, "Reactor-1-3", json!([["the old plan"]]));
+    say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
+    assert!(user(&h, "Reactor-1-5").contains("the old plan"), "inside the round the log is whole");
+    say(&h, "Reactor-1-5", json!([["keep: n is five, nothing runs"]]));
+    let q = user(&h, "Reactor-1-6");
+    assert!(q.contains("keep: n is five, nothing runs"), "{q}");
+    assert!(!q.contains("the old plan") && !q.contains("one old word"), "the log of the round is cleared: {q}");
 }
