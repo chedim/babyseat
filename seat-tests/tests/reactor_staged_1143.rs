@@ -305,7 +305,7 @@ fn an_answer_for_the_open_request_is_taken_even_when_no_stage_is_set() {
 }
 
 #[test]
-fn a_post_is_stamped_with_the_time_its_turn_began_so_a_later_message_is_not_answered_by_it() {
+fn a_post_is_stamped_with_the_time_its_round_began_so_a_later_message_is_not_answered_by_it() {
     let h = host();
     staged(&h);
     h.born("membrane::Chat:main", "Thing", props(json!({"post": null})), "person");
@@ -314,7 +314,9 @@ fn a_post_is_stamped_with_the_time_its_turn_began_so_a_later_message_is_not_answ
     assert!(began.as_f64().is_some(), "the turn has a start: {began}");
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([["Chat:main", "post", "{\"text\": \"Hi.\"}"]]));
-    assert_eq!(h.get("membrane::Chat:main", "post")["at"], began, "the reply is stamped with the start of its turn");
+    assert_eq!(h.get("membrane::Chat:main", "post")["at"], began, "the reply is stamped with the start of its round");
+    for i in 5..=7 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    assert!(h.get("Reactor:1", "sturn_at").as_f64().unwrap() > began.as_f64().unwrap(), "the next round has a later start: a message that came in between is covered by its post");
 }
 
 #[test]

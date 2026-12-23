@@ -405,7 +405,7 @@ Reactor.swant on-setter reactor-stage-ask:
     this.turn_at = (this.n or 0) + 1
     this.sent = this.shown if sl_new else this.sent
     this.sshown = this.shown
-    this.sturn_at = clock if sl_new else this.sturn_at
+    this.sturn_at = clock if (this.sti or 0) == 0 else this.sturn_at
     this.asked_at = clock
     this.slog = [] if sl_new else this.slog
     this.sedit = [] if sl_new else this.sedit
