@@ -34,6 +34,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [c1f-error.md](c1f-error.md) | the `Error` value kind: a failure that is not a null |
 | [cliffhanger-fields.md](cliffhanger-fields.md) | the field language's design: getters, setters, packs, the browser VM's host API (section 9) |
 | [semtext-and-legs.md](semtext-and-legs.md) | SemText: how text becomes graph entities (the tokenizer, spans, mentions, sentence vectors, the field, entity recall by worldline, the Memory class and the banner recall are built; legs are design) |
+| [recall-tool.md](recall-tool.md) | Recall as a cliffvm builtin read where it is needed, no flag on texts: the design and the migration order (DESIGN, not built) |
 | [chat-keys.md](chat-keys.md) | the chat id in the message's key and the key-range history query (history: sessions are gone, docs/messenger.md) |
 | [doctrine-barest.md](doctrine-barest.md) | the doctrine (the system prompt), the banner and the message: what the model gets, and what it promises |
 | [ui-rebuild-plan.md](ui-rebuild-plan.md) | the page as c1f view packs: status per slice, the shell and view-pack contract, markdown and Stop |
