@@ -8,27 +8,33 @@ IMPORT components 1
 Boot.started on-setter wizard-start:
   WHEN this.started != None:
     membrane::Wizard:main = Wizard(name: 'main')
-Wizard.models getter: ${'Setting:model.list'}['current'] or []
--- missing: the model or the name is not chosen yet; asks once the seat lists a model and the form is not answered
-Wizard.missing getter: (${'Setting:model.chat'}['chosen'] != True or ${'Setting:chat.name'}['chosen'] != True) and len(this.models) > 0 and ${'membrane::Form:wizard'}['answer'] == None
-Wizard.missing on-setter wizard-ask:
-  WHEN this.eid == 'membrane::Wizard:main' and this.missing == True:
-    FOR c IN ([1] if len([x for x in instances('Chat') if x.eid == 'membrane::Chat:main']) == 0 else []):
-      membrane::Chat:main = Chat(name: 'main')
-    membrane::Form:wizard = Form(title: 'Set up the seat', fields: [{'name': 'model', 'label': 'Model', 'kind': 'select', 'options': this.models}, {'name': 'name', 'label': 'Name', 'kind': 'text'}], submit: 'Save')
-    membrane::Chat:main.input = 'membrane::Form:wizard'
+    -- asked at once, once, at the start: a getter that is already true when its entity is made never changes, so no setter on `missing` could ask
+    FOR w IN ([1] if ${'membrane::Wizard:main'}['missing'] == True else []):
+      FOR c IN ([1] if len([x for x in instances('Chat') if x.eid == 'membrane::Chat:main']) == 0 else []):
+        membrane::Chat:main = Chat(name: 'main')
+      membrane::Form:wizard = Form(title: 'Set up the seat', fields: [{'name': 'backend', 'label': 'Backend: openai (an OpenAI-compatible server such as Ollama) or claude (the claude CLI)', 'kind': 'select', 'options': ['openai', 'claude']}, {'name': 'base_url', 'label': 'Server address (openai; empty is this seat\'s own model server)', 'kind': 'text'}, {'name': 'model', 'label': 'Model', 'kind': 'text'}, {'name': 'auth', 'label': 'Claude sign-in (claude): api_key from the seat\'s environment, or login', 'kind': 'select', 'options': ['api_key', 'login']}, {'name': 'name', 'label': 'Name', 'kind': 'text'}], submit: 'Save')
+      membrane::Chat:main.input = 'membrane::Form:wizard'
+-- missing: the model or the name is not chosen yet and the form is not answered; it asks at once, whatever the seat can list
+Wizard.missing getter: (${'Setting:model.chat'}['chosen'] != True or ${'Setting:chat.name'}['chosen'] != True) and ${'membrane::Form:wizard'}['answer'] == None
 Wizard.base getter: str(([b.seat_backend for b in instances('Boot') if b.seat_backend != None] or [''])[0])
+Wizard.claude_bin getter: str(([b.chat_claude_bin for b in instances('Boot') if b.chat_claude_bin != None] or ['claude'])[0])
 Wizard.tokens getter: str(([b.seat_data_dir for b in instances('Boot') if b.seat_data_dir != None] or [''])[0]) + '/peers'
 Form.answer on-setter wizard-save:
   WHEN this.eid == 'membrane::Form:wizard' and this.answer is List:
     FOR m IN [${a}['value'] for a in this.answer if ${a}['name'] == 'model' and strip(str(${a}['value'])) != '']:
       ('Setting:model.chat').set = m
-      -- the model's peer: a `graphlink-openai` on the model server's /v1, the numbers those of the seat's other peers (docs/graph-link.md, section 18); the chat is a reactor that asks it
-      ('Peer:openai').entry = {'name': 'openai', 'ns': 'openai', 'ring_bytes': 262144, 'slots': 2048, 'key_cap': 128, 'val_cap': 65536, 'spins': 1000000, 'depth': 32, 'run': {'argv': ['graphlink-openai', 'serve', '--peer', 'openai', '--ns', 'openai', '--curl-bin', 'curl', '--base-url', ${'membrane::Wizard:main'}['base'] + '/v1', '--model', m, '--slots', '2048', '--key-cap', '128', '--val-cap', '65536', '--epoch', '1', '--spins', '1000000', '--depth', '32', '--nap-ms', '500', '--term-wait-ms', '5000', '--die-with-parent', '--token-file', ${'membrane::Wizard:main'}['tokens'] + '/openai.token', '--queue-bytes', '1048576', '--window', '64', '--stall-s', '600', '--reassembly-bytes', '4194304'], 'restart_wait_s': 5, 'max_restarts': 60, 'reset_after_s': 60}, 'v2': {'queue_bytes': 1048576, 'window': 64, 'reassembly_bytes': 4194304, 'stall_s': 600}}
+      -- the backend's peer, and only it: `openai` is a `graphlink-openai` on the server's /v1, `claude` a `graphlink-claude` on the claude CLI; the numbers are those of the seat's other peers (docs/graph-link.md, section 18); the chat is a reactor that asks it
+      sw_b = ([${a}['value'] for a in this.answer if ${a}['name'] == 'backend' and strip(str(${a}['value'])) != ''] or ['openai'])[0]
+      sw_url = ([strip(str(${a}['value'])) for a in this.answer if ${a}['name'] == 'base_url' and strip(str(${a}['value'])) != ''] or [${'membrane::Wizard:main'}['base']])[0]
+      sw_auth = ([${a}['value'] for a in this.answer if ${a}['name'] == 'auth' and strip(str(${a}['value'])) != ''] or ['api_key'])[0]
+      FOR o IN ([1] if sw_b == 'openai' else []):
+        ('Peer:openai').entry = {'name': 'openai', 'ns': 'openai', 'ring_bytes': 262144, 'slots': 2048, 'key_cap': 128, 'val_cap': 65536, 'spins': 1000000, 'depth': 32, 'run': {'argv': ['graphlink-openai', 'serve', '--peer', 'openai', '--ns', 'openai', '--curl-bin', 'curl', '--base-url', sw_url + '/v1', '--model', m, '--slots', '2048', '--key-cap', '128', '--val-cap', '65536', '--epoch', '1', '--spins', '1000000', '--depth', '32', '--nap-ms', '500', '--term-wait-ms', '5000', '--die-with-parent', '--token-file', ${'membrane::Wizard:main'}['tokens'] + '/openai.token', '--queue-bytes', '1048576', '--window', '64', '--stall-s', '600', '--reassembly-bytes', '4194304'], 'restart_wait_s': 5, 'max_restarts': 60, 'reset_after_s': 60}, 'v2': {'queue_bytes': 1048576, 'window': 64, 'reassembly_bytes': 4194304, 'stall_s': 600}}
+      FOR c IN ([1] if sw_b == 'claude' else []):
+        ('Peer:claude').entry = {'name': 'claude', 'ns': 'claude', 'ring_bytes': 262144, 'slots': 2048, 'key_cap': 128, 'val_cap': 65536, 'spins': 1000000, 'depth': 32, 'run': {'argv': ['graphlink-claude', 'serve', '--peer', 'claude', '--ns', 'claude', '--claude-bin', ${'membrane::Wizard:main'}['claude_bin'], '--model', m, '--auth', sw_auth, '--slots', '2048', '--key-cap', '128', '--val-cap', '65536', '--epoch', '1', '--spins', '1000000', '--depth', '32', '--nap-ms', '500', '--term-wait-ms', '5000', '--die-with-parent', '--token-file', ${'membrane::Wizard:main'}['tokens'] + '/claude.token', '--queue-bytes', '1048576', '--window', '64', '--stall-s', '600', '--reassembly-bytes', '4194304'], 'restart_wait_s': 5, 'max_restarts': 60, 'reset_after_s': 60}, 'v2': {'queue_bytes': 1048576, 'window': 64, 'reassembly_bytes': 4194304, 'stall_s': 600}}
       -- the shell: a `graphlink-os` peer next to the seat, with the numbers of Memo's own `os` peer
       ('Peer:os').entry = {'name': 'os', 'ns': 'os', 'ring_bytes': 262144, 'slots': 8192, 'key_cap': 128, 'val_cap': 4096, 'spins': 1000000, 'depth': 32, 'run': {'argv': ['graphlink-os', 'serve', '--peer', 'os', '--ns', 'os', '--slots', '8192', '--key-cap', '128', '--val-cap', '4096', '--epoch', '1', '--spins', '1000000', '--depth', '32', '--nap-ms', '500', '--max-procs', '512', '--max-jobs', '32', '--out-cap', '1500', '--run-timeout-s', '120', '--die-with-parent', '--token-file', ${'membrane::Wizard:main'}['tokens'] + '/os.token', '--queue-bytes', '1048576', '--window', '64', '--stall-s', '600', '--reassembly-bytes', '4194304'], 'restart_wait_s': 5, 'max_restarts': 60, 'reset_after_s': 60}, 'v2': {'queue_bytes': 1048576, 'window': 64, 'reassembly_bytes': 4194304, 'stall_s': 600}}
       ('membrane::Chat:main').parents = ['cls:Chat', 'cls:reactor']
-      ('membrane::Chat:main').server = 'openai'
+      ('membrane::Chat:main').server = sw_b
       ('membrane::Chat:main').settings = {'model': m}
     FOR n IN [${a}['value'] for a in this.answer if ${a}['name'] == 'name' and strip(str(${a}['value'])) != '']:
       ('Setting:chat.name').set = n

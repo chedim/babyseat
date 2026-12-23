@@ -1,6 +1,6 @@
 [
   {
-    "name": "a seat with no model and no name asks in the input slot",
+    "name": "a seat with nothing chosen asks in the input slot, backend first",
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/link.c1f",
@@ -61,7 +61,7 @@
       {
         "eid": "membrane::Form:wizard",
         "prop": "fields.0.name",
-        "equals": "model"
+        "equals": "backend"
       },
       {
         "eid": "membrane::Form:wizard",
@@ -71,17 +71,37 @@
       {
         "eid": "membrane::Form:wizard",
         "prop": "fields.0.options.0",
-        "equals": "big"
+        "equals": "openai"
+      },
+      {
+        "eid": "membrane::Form:wizard",
+        "prop": "fields.0.options.1",
+        "equals": "claude"
       },
       {
         "eid": "membrane::Form:wizard",
         "prop": "fields.1.name",
+        "equals": "base_url"
+      },
+      {
+        "eid": "membrane::Form:wizard",
+        "prop": "fields.2.name",
+        "equals": "model"
+      },
+      {
+        "eid": "membrane::Form:wizard",
+        "prop": "fields.3.name",
+        "equals": "auth"
+      },
+      {
+        "eid": "membrane::Form:wizard",
+        "prop": "fields.4.name",
         "equals": "name"
       }
     ]
   },
   {
-    "name": "a seat that lists no model does not ask yet",
+    "name": "a seat that lists no model asks too: the backend is the first question",
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/link.c1f",
@@ -114,7 +134,7 @@
       {
         "eid": "membrane::Wizard:main",
         "prop": "missing",
-        "equals": false
+        "equals": true
       }
     ]
   },
@@ -172,6 +192,16 @@
         "eid": "membrane::Form:wizard",
         "prop": "answer",
         "value": [
+          {
+            "name": "backend",
+            "label": "Backend",
+            "value": "openai"
+          },
+          {
+            "name": "base_url",
+            "label": "Server",
+            "value": "http://127.0.0.1:11434"
+          },
           {
             "name": "model",
             "label": "Model",
@@ -255,6 +285,118 @@
         "eid": "Peer:os",
         "prop": "entry.run.argv.2",
         "equals": "--peer"
+      }
+    ]
+  },
+  {
+    "name": "a claude answer makes the claude peer, the chat's server and the shell",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/link.c1f",
+      "membrane/packs/components.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/fetch.c1f",
+      "membrane/packs/router.c1f",
+      "membrane/packs/settings.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f",
+      "membrane/packs/wizard.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "seat_backend": "http://127.0.0.1:11434",
+          "seat_data_dir": "/data"
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "Boot:seat",
+        "prop": "started",
+        "value": true
+      },
+      {
+        "eid": "membrane::Form:wizard",
+        "prop": "answer",
+        "value": [
+          {
+            "name": "backend",
+            "label": "Backend",
+            "value": "claude"
+          },
+          {
+            "name": "model",
+            "label": "Model",
+            "value": "sonnet"
+          },
+          {
+            "name": "auth",
+            "label": "Claude login",
+            "value": "login"
+          },
+          {
+            "name": "name",
+            "label": "Name",
+            "value": "Bobzard"
+          }
+        ]
+      }
+    ],
+    "expect": [
+      {
+        "eid": "Setting:model.chat",
+        "prop": "current",
+        "equals": "sonnet"
+      },
+      {
+        "eid": "Peer:claude",
+        "prop": "entry.name",
+        "equals": "claude"
+      },
+      {
+        "eid": "Peer:claude",
+        "prop": "entry.ns",
+        "equals": "claude"
+      },
+      {
+        "eid": "Peer:claude",
+        "prop": "entry.run.argv.0",
+        "equals": "graphlink-claude"
+      },
+      {
+        "eid": "Peer:claude",
+        "prop": "entry.run.argv.9",
+        "equals": "sonnet"
+      },
+      {
+        "eid": "Peer:claude",
+        "prop": "entry.run.argv.11",
+        "equals": "login"
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "server",
+        "equals": "claude"
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "parents.1",
+        "equals": "cls:reactor"
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "settings.model",
+        "equals": "sonnet"
+      },
+      {
+        "eid": "Peer:os",
+        "prop": "entry.ns",
+        "equals": "os"
       }
     ]
   }
