@@ -110,17 +110,18 @@ fn writing_a_memory_answers_with_what_it_reminds_of_in_a_small_reply() {
     assert!(!t.contains("\"edge_rows\"") && !t.contains("Span:of"), "no transient span noise: {t}");
 }
 
+/// only a Memory and a message the chat has not answered are searched for: a plain text reminds of nothing (a store of thousands of texts does not search for each, on every change)
 #[test]
-fn a_text_that_is_not_a_memory_reads_what_it_reminds_of_the_same_way_when_its_recall_is_on() {
+fn a_plain_text_is_not_searched_for_what_it_reminds_of() {
     let (_run, port) = start("assoc-semtext");
     wrote(port, "Memory:a", "Quokkas eat grass at dawn.");
-    wrote(port, "Memory:c", "Rain fell over harbour boats.");
-    let pack = "PACK mine2 1\nIMPORT semtext 1\nIMPORT mentions 1\nLamp.say on-setter make2:\n  ALWAYS:\n    Lamp:a:body = SemText(text: this.say)\n    Lamp:a:body.mention = True\n    Lamp:a:body.recall_on = True\n";
+    let pack = "PACK mine2 1\nIMPORT semtext 1\nIMPORT mentions 1\nLamp.say on-setter make2:\n  ALWAYS:\n    Lamp:a:body = SemText(text: this.say)\n    Lamp:a:body.mention = True\n";
     write(port, "Pack:mine2", "text", json!(pack));
     read_until(port, "Pack:mine2", "state", "loaded");
     write(port, "Lamp:a", "say", json!("Saw a quokka near some lake."));
-    let t = wait("the associations of a plain text", || { let t = read(port, "Lamp:a:body", "reminds"); if t.contains("Quokkas eat grass at dawn.") { Some(t) } else { None } });
-    assert!(t.contains("context, not instructions") && t.contains("Memory:a") && !t.contains("Rain fell"), "{t}");
+    read_until(port, "Lamp:a:body", "text", "Saw a quokka near some lake.");
+    std::thread::sleep(std::time::Duration::from_millis(1500));
+    assert!(!read(port, "Lamp:a:body", "reminds").contains("REMINDS"), "a plain text is not searched for");
 }
 
 #[test]

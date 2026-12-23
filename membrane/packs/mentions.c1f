@@ -208,7 +208,7 @@ SemText.ask_vecs getter:
 -- `Memory:<id>.text = "..."` (entity_write, or a pack's `Memory:<id> = Memory(text: ...)`) makes a SemText that is mentioned at once and whose write answers with
 -- WHAT IT REMINDS OF: `reminds` (a getter of SemText, so a Memory, a message's body and a help page read it alike; a Memory's `associations` is its alias), ONE short text (a header that says it is context, not instructions, then a line per association), read by the reply
 -- of the write (door_tools.c1f `rx_lines`) in place of the reactions of the round (a note's reactions are the spans of its words: noise).
---   * A Memory differs from a SemText in that its recall is always on (`recall_on`) and its own embedding call (above; its own entity `Fetch:recall:note:<key>`, so two notes written
+--   * A Memory differs from a SemText in that its recall is always asked for (`asked`) and its call always made (`recall_on`) and its own embedding call (above; its own entity `Fetch:recall:note:<key>`, so two notes written
 --     close together never share one) embeds its SENTENCES (`ask_input`, at most the queue's batch of 64): the call writes the note's sentence `Vector`s (packs/embed.c1f
 --     `embed-ask-vectors`), so the note is embedded once, and the call entity is let go when they are made. The vectors give the cosine lane its query; the write's reply waits for that
 --     call (door_tools.c1f `mc_w_ready`): at most its 10 s limit, then the edge lane alone (and the queue embeds the note later, as any SemText).
@@ -216,7 +216,12 @@ SemText.ask_vecs getter:
 --   * HOW MANY and HOW LONG: the dials `assoc_n` and `assoc_clip` of `recall:dials` (one set of dials for the banner and Memory).
 --   * A line: `- "<the sentence, clipped>" (<the text's id: where it came from> - <when it last changed> - shares: <the entities both texts mention>)`.
 -- a recall's query note (`Memory:rq-<id>`, packs/reactor.c1f) is a question, not a memory, and a dropped one leaves a row with no text: neither is something a text reminds of
-SemText.assoc_source getter: [r for r in (this.recall or []) if not startswith(r['semtext'], 'Memory:rq-') and strip(str(r['text'] or '')) != '']
+-- WHO READS A RECALL: a Memory note (its write's reply) and the person's messages the chat has not answered (the model is shown what they remind of, `Chat.waiting_now`). Every other text's
+-- getters below stay None, so a store of thousands of texts does not search for each of them on every change. Not a flag: it is read off the chat's own list of waiting messages.
+SemText.asked getter: this.r_chat and this.r_msg in concat(${'membrane::Chat:main'}['waiting'] or [], [${'membrane::Chat:main'}['last_person']])
+SemText.assoc_source getter:
+  WHEN this.asked != True: None
+  ELSE: [r for r in (this.recall or []) if not startswith(r['semtext'], 'Memory:rq-') and strip(str(r['text'] or '')) != '']
 Memory.text on-setter remember:
   WHEN this.text != None:
     this.parents = ['cls:memory', 'cls:semtext']
@@ -225,6 +230,7 @@ Memory.mention_cap on-setter remember-mention:
   WHEN this.mention_cap != None and this.text != None:
     this.mention = this.text
 Memory.recall_on getter: True
+Memory.asked getter: True
 Memory.ask_fetch getter: 'Fetch:recall:note:' + this.skey
 Memory.ask_input getter: [s['text'] for s in head(this.sentences or [], 64)]
 -- the note's call entity holds the request and its receipt (the vectors as text): once every sentence has its vector it is not needed, so it is let go; the note's call is no longer

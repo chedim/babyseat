@@ -1717,6 +1717,7 @@
       "Identifier.texts": "Int",
       "Memory.ask_fetch": "Text?",
       "Memory.ask_input": "List(Any)",
+      "Memory.asked": "Bool",
       "Memory.associations": "Any",
       "Memory.in_flight": "Bool",
       "Memory.recall_on": "Bool",
@@ -1736,10 +1737,11 @@
       "SemText.ask_job": "Dict?",
       "SemText.ask_rr": "Any",
       "SemText.ask_vecs": "Any",
+      "SemText.asked": "Bool",
       "SemText.assoc_clip": "Any",
       "SemText.assoc_line": "List(Text?)",
       "SemText.assoc_n": "Any",
-      "SemText.assoc_source": "List(Any)",
+      "SemText.assoc_source": "List(Any)?",
       "SemText.in_flight": "Bool",
       "SemText.mention_cap": "Int",
       "SemText.mention_done": "List(Dict)",
@@ -1898,8 +1900,18 @@
     ]
   },
   "movelog": {
-    "getters": {},
-    "writes": {},
+    "getters": {
+      "MoveLog.kind": "Text",
+      "SemText.ml_link": "Dict?",
+      "SemText.ml_prev": "Dict?",
+      "SemText.ml_prev_msg": "Any"
+    },
+    "writes": {
+      "*.ml_held_by": "Any",
+      "*.ml_next": "Any",
+      "MoveLog.n": "Num?",
+      "SemText.ml_linked": "Bool"
+    },
     "findings": []
   },
   "peer": {

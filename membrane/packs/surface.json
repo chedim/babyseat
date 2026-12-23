@@ -1061,7 +1061,7 @@
       "Span",
       "Word"
     ],
-    "members": 50,
+    "members": 52,
     "writes": [
       "*.request",
       "*.retire",
@@ -1162,9 +1162,17 @@
       "mentions",
       "field"
     ],
-    "classes": [],
-    "members": 0,
-    "writes": [],
+    "classes": [
+      "MoveLog",
+      "SemText"
+    ],
+    "members": 5,
+    "writes": [
+      "*.ml_held_by",
+      "*.ml_next",
+      "MoveLog:all.n",
+      "MoveLog:all=MoveLog()"
+    ],
     "claims": [],
     "boot_facts": []
   },
