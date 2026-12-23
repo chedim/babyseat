@@ -106,6 +106,8 @@ Request.mc_w_rec getter: ${this.mc_w_id}[this.mc_w_rprop] if this.mc_done == Tru
 Request.mc_w_new getter: this.mc_w_rec if this.mc_w_rec != None and this.mc_w_rec != this.mc_w_old else None
 Request.mc_w_ready getter:
   WHEN this.mc_done != True or this.reactions == None: False
+  -- a write to an entity another graph owns is not done until its owner has answered (the engine's `outbox`: the writes of this Request still on their way); every entity alike (operator 2026-12-23)
+  ELSE WHEN (this.outbox or 0) > 0: False
   ELSE WHEN this.mc_w_cls == 'Memory' and ${this.mc_w_id}['in_flight'] == True: False
   ELSE WHEN not this.mc_w_effect: True
   ELSE WHEN this.mc_w_new != None: True

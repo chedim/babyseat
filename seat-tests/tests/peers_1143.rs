@@ -614,3 +614,23 @@ fn the_seat_lists_the_peers_that_are_connected_and_a_peer_that_goes_away_leaves_
     while read(run.port, "Peers:seat", "up").contains("kitchen") && Instant::now() < end { std::thread::sleep(Duration::from_millis(300)); }
     assert!(!read(run.port, "Peers:seat", "up").contains("kitchen"), "a peer that went away is still in the list: {}", read(run.port, "Peers:seat", "up"));
 }
+
+/// A write is ONE call for every entity: when it returns, the owner has taken it (operator 2026-12-23).
+#[test]
+fn a_write_to_a_peers_entity_returns_when_the_peer_has_taken_it() {
+    let name = peer_name();
+    let _names = Names(name.clone());
+    let run = start_with(&tmp("atomic-write2"), &[format!("peers={}", decl(&name))], &[]);
+    let mut peer = PeerEnd::open(&name, "kitchen");
+    assert!(wait_for(run.port, "Vm:kitchen", "link", "up", 30).contains("up"), "the link is up before the write");
+    let port = run.port;
+    let writer = std::thread::spawn(move || { let out = call(port, "entity_write", json!({"spec": "kitchen::Lamp:desk", "prop": "power", "value": "on"})); (Instant::now(), out) });
+    assert!(peer.until(30_000, |ev| ev.iter().any(|e| matches!(e, Event::Op(Op::Wr { .. })))), "the write never reached the peer: {:?}", peer.events);
+    std::thread::sleep(Duration::from_millis(2000));
+    let wid = peer.events.iter().find_map(|e| if let Event::Op(Op::Wr { wid, .. }) = e { Some(wid.clone()) } else { None }).unwrap();
+    let answered = Instant::now();
+    peer.say(vec![Op::Res { wid, refused: None }]);
+    let (returned, out) = writer.join().unwrap();
+    assert!(returned >= answered, "the call returned before the peer had taken the write");
+    assert!(out.contains("wrote kitchen::Lamp:desk.power"), "{out}");
+}
