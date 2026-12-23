@@ -17,7 +17,7 @@ The rules for what a class, a peer or a tool may offer (operator, 2026-12-23). T
 
 Found by reading the engine's verb list (`cliffvm:src/drivers.rs` `VERBS`, 20 verbs), the peers' writable props and the door's tools. Each row: what is a call now, and the graph it becomes.
 
-**cliffvm: the 20 driver verbs** (a write of the verb runs an effect) leave cliffvm over time, as peers take them (`src/drivers.rs, `fetch.rs`, `http.rs`, the Command, Channel, Cron, Store and SqlQuery code). Each group goes to the peer that owns that part of the world: `File` to `graphlink-fs` (built), `Command` and `Channel` to `graphlink-os`, `Cron` to a timer peer, `Http`, `Request` and `Fetch` to a network peer, `SqlQuery` and `Store` to a database peer. The graph each exposes:
+**cliffvm: the 20 driver verbs** (a write of the verb runs an effect) leave cliffvm over time, as peers take them (`src/drivers.rs, `fetch.rs`, `http.rs`, the Command, Channel, Cron, Store and SqlQuery code). Each group goes to the peer that owns that part of the world: `File` to `graphlink-fs` (built; the verbs are removed from cliffvm and the packs write `fs::File:<path>`, docs/graph-link.md 18b), `Command` and `Channel` to `graphlink-os`, `Cron` to a timer peer, `Http`, `Request` and `Fetch` to a network peer, `SqlQuery` and `Store` to a database peer. The graph each exposes:
 
 | Verb now | The graph instead |
 |---|---|

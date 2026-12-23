@@ -23,8 +23,7 @@ IMPORT voice_room 1
 --   body leaves out keeps) are read from the store row by eid, stamped or not, so an old unstamped entity is mirrored, not reset.
 -- NOT PORTED (501, with the reason):
 --   /ui/stt: a recording is bytes; the door's body is text (lossy for a WAV), and the forward is a multipart upload.
--- /ui/log is a File write per request: rotate to .log.old past 2 MB (File.move), then append (File.write), 204 when the receipt is in.
--- The launcher tells Boot:seat.seat_data_dir (the seat's data folder).
+-- /ui/log is one `fs::File` write per request (page-voice/<request id>), 204 once the write is made.
 
 -- the kind the Python seat's voice entities are mirrored under (parents: ['cls:voice']); none leaves no property on them
 Voice.vs_kind getter: None
@@ -109,36 +108,19 @@ Request.stt_reply getter:
   ELSE: {'status': 501, 'body': {'error': "not ported yet: a recording is bytes and the door's body is text"}}
 
 -- ---- /ui/log ----------------------------------------------------------------------------------------------------------------------
-Request.pl_dir getter: str(${this.facts}['seat_data_dir'] or '')
-Request.pl_path getter: this.pl_dir + '/page-voice.log'
 -- a line is kept when it is at most 4096 bytes of JSON; the body's newlines go (one record per line)
 Request.pl_ok getter:
-  WHEN this.route == '/ui/log' and len(this.body or '') <= 4096 and this.pl_dir != '':
+  WHEN this.route == '/ui/log' and len(this.body or '') <= 4096:
     pj = json(this.body or '')
     pj is not Error and pj != None
   ELSE: False
-Request.pl_file getter: ([f for f in instances('File') if f.eid == 'File:' + str(this.conn)] or [None])[0]
-Request.pl_info getter: this.pl_file.info if this.pl_file != None else None
-Request.pl_big getter: ${this.pl_info}['exists'] == True and ${this.pl_info}['size'] > 2000000
-Request.pl_open getter: ({'id': this.eid} if this.pl_ok and this.pl_file == None else None)
-Request.pl_open on-setter log-open:
-  WHEN this.pl_open != None:
-    ('File:' + str(this.conn)).path = this.pl_path
-Request.pl_rotate getter: True if (this.pl_ok and this.pl_info != None and this.pl_big and this.pl_rotated != True) else None
-Request.pl_rotate on-setter log-rotate:
-  WHEN this.pl_rotate == True:
-    this.pl_rotated = True
-    ('File:' + str(this.conn)).move = {'id': 'rot', 'to': this.pl_path + '.old'}
-Request.pl_ready getter: this.pl_ok and this.pl_info != None and (not this.pl_big or ${this.pl_file.move_result}['id'] == 'rot')
-Request.pl_write getter: True if (this.pl_ready and this.pl_written != True) else None
+-- one `fs::File:page-voice/<request id>` per line, under the fs peer's root (the peer has no append); with the peer not up the line is not kept
+Request.pl_write getter: True if (this.pl_ok and this.pl_written != True and ${'Vm:fs'}['link'] == 'up') else None
 Request.pl_write on-setter log-write:
   WHEN this.pl_write == True:
     this.pl_written = True
-    ('File:' + str(this.conn)).write = {'id': 'w', 'content': replace(replace(this.body, '\n', ' '), '\r', ' ') + '\n', 'append': True}
-Request.pl_reply getter:
-  WHEN not this.pl_ok: {'status': 204}
-  ELSE WHEN ${this.pl_file.write_result}['id'] != 'w': None
-  ELSE: {'status': 204}
+    ('fs::File:page-voice/' + replace(str(this.eid), ':', '-')).content = replace(replace(this.body, '\n', ' '), '\r', ' ') + '\n'
+Request.pl_reply getter: {'status': 204}
 
 Request.r_voice getter:
   WHEN this.route == '/membrane/voice': this.vo_reply

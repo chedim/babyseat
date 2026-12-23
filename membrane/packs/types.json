@@ -320,6 +320,7 @@
       "Decision.cur_status": "Any",
       "Decision.drop_verdict": "Dict?",
       "Decision.kept": "Bool?",
+      "Decision.ledger_dir": "Text",
       "Decision.ledger_text": "Text?",
       "Decision.notify_body": "Dict",
       "Decision.relay_hit": "Dict?",
@@ -334,6 +335,7 @@
       "Notify.sent": "Bool?"
     },
     "writes": {
+      "*.content": "Text",
       "Decision.answer": "Dict",
       "Decision.answer_chat": "Any",
       "Decision.answer_id": "Any",
@@ -360,8 +362,6 @@
       "Decision.value": "Any",
       "Decision.value_ts": "Num",
       "Decision.work_needed": "Any",
-      "File.path": "Any",
-      "File.write": "Dict",
       "Notify.summary": "Text",
       "Notify.tell": "Dict"
     },
@@ -1021,16 +1021,8 @@
     "getters": {
       "Request.m_voice": "List(Text)",
       "Request.o_voice": "Bool",
-      "Request.pl_big": "Bool",
-      "Request.pl_dir": "Text",
-      "Request.pl_file": "Entity(File)?",
-      "Request.pl_info": "Any",
       "Request.pl_ok": "Bool",
-      "Request.pl_open": "Dict?",
-      "Request.pl_path": "Text",
-      "Request.pl_ready": "Bool",
-      "Request.pl_reply": "Dict?",
-      "Request.pl_rotate": "Bool?",
+      "Request.pl_reply": "Dict",
       "Request.pl_write": "Bool?",
       "Request.r_voice": "Dict?",
       "Request.stt_reply": "Dict",
@@ -1069,11 +1061,8 @@
       "Config.mode": "Any",
       "Config.on": "Any",
       "Config.state_ts": "Num",
-      "File.move": "Dict",
-      "File.path": "Text",
-      "File.write": "Dict",
-      "Request.pl_rotated": "Bool",
-      "Request.pl_written": "Bool"
+      "Request.pl_written": "Bool",
+      "fs.content": "Text"
     },
     "findings": []
   },
@@ -1084,21 +1073,22 @@
       "Edit.hits": "Float?",
       "Edit.info": "Any",
       "Edit.problem": "Text?",
+      "Edit.rel": "Any",
       "Edit.revert_problem": "Text?",
+      "Edit.root": "Text",
       "Edit.snap": "Dict",
       "Edit.status": "Text",
       "Edit.text": "Any"
     },
     "writes": {
-      "*.landed": "Any",
-      "*.seen": "Any",
       "Edit.applied": "Bool",
+      "Edit.landed": "Int",
       "Edit.post": "Any",
       "Edit.pre": "Any",
       "Edit.refused": "Any",
       "Edit.seen": "Text",
       "Edit.want": "Dict?",
-      "File.write": "Dict"
+      "fs.content": "Any"
     },
     "findings": []
   },
@@ -1269,17 +1259,7 @@
       "File.content": "Any",
       "File.info": "Any"
     },
-    "writes": {
-      "*.arrives_at": "Any",
-      "*.gone_from": "Text",
-      "*.move": "Dict",
-      "*.moved_to": "Any",
-      "*.seen": "Any",
-      "File.delete": "Dict",
-      "File.gone_from": "Any",
-      "File.seen": "Any",
-      "File.write": "Dict"
-    },
+    "writes": {},
     "findings": []
   },
   "git": {
@@ -2175,7 +2155,6 @@
       "*.[p[1]]": "Any",
       "*.made_for": "Any",
       "*.retire": "Bool",
-      "File.write": "Dict",
       "Reactor.asked_at": "Num",
       "Reactor.before": "Any",
       "Reactor.boots": "Num?",
@@ -2204,7 +2183,8 @@
       "Reactor.thought": "Any",
       "Reactor.turn_at": "Num?",
       "Reactor.visits": "Any",
-      "Reactor.written": "Any"
+      "Reactor.written": "Any",
+      "fs.content": "Text?"
     },
     "findings": [],
     "resident": [
@@ -2507,6 +2487,7 @@
     "getters": {
       "Wizard.base": "Text",
       "Wizard.claude_bin": "Text",
+      "Wizard.fs_root": "Text",
       "Wizard.missing": "Bool",
       "Wizard.tokens": "Text"
     },

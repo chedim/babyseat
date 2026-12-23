@@ -340,7 +340,7 @@
   ]
  },
  {
-  "name": "POST /ui/log appends the line to page-voice.log and answers 204",
+  "name": "POST /ui/log writes the line to an fs::File of its own and answers 204",
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
@@ -375,6 +375,13 @@
      },
      "conn": 7
     }
+   },
+   {
+    "eid": "Vm:fs",
+    "class": "Vm",
+    "props": {
+     "link": "up"
+    }
    }
   ],
   "writes": [
@@ -391,14 +398,9 @@
     "equals": 204
    },
    {
-    "eid": "File:7",
-    "prop": "path",
-    "equals": "/d/page-voice.log"
-   },
-   {
-    "eid": "File:7",
-    "prop": "write_result.id",
-    "equals": "w"
+    "eid": "fs::File:page-voice/Request-1",
+    "prop": "content",
+    "equals": "{\"t\":1,\"heard\":\"hey\"}\n"
    }
   ]
  },

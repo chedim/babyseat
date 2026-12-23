@@ -160,7 +160,8 @@
         "class": "Boot",
         "props": {
           "seat_backend": "http://127.0.0.1:11434",
-          "seat_data_dir": "/data"
+          "seat_data_dir": "/data",
+          "fs_root": "/files"
         }
       },
       {
@@ -285,6 +286,21 @@
         "eid": "Peer:os",
         "prop": "entry.run.argv.2",
         "equals": "--peer"
+      },
+      {
+        "eid": "Peer:fs",
+        "prop": "entry.ns",
+        "equals": "fs"
+      },
+      {
+        "eid": "Peer:fs",
+        "prop": "entry.run.argv.0",
+        "equals": "graphlink-fs"
+      },
+      {
+        "eid": "Peer:fs",
+        "prop": "entry.run.argv.7",
+        "equals": "/files"
       }
     ]
   },

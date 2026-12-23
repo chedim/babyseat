@@ -63,7 +63,7 @@
   },
   "ledger": {
    "wired": false,
-   "why": "the operator's ledger file path (the decisions pack writes it)"
+   "why": "the operator's ledger FOLDER, relative to the fs peer's root (the decisions pack writes one `fs::File:<ledger>/<answer id>` per answer; graphlink-fs, docs/graph-link.md 18b)"
   },
   "door_port": {
    "wired": true,
@@ -204,6 +204,10 @@
   "sql_sources": {
    "wired": false,
    "why": "second SQLite files to open as entities (membrane/packs/sql.c1f, cliffvm:src/sqldrv.rs): a LIST of {name, path, mode} (mode ro, the default, opens the file read-only and immutable; rw may write); each entry SEEDS `SqlSource:<name>` as if it were written by hand, and a source that already has a path is left alone; the seat's own store is refused; told by `--fact sql_sources='[{\"name\": \"lex\", \"path\": \"/data/words.sqlite\"}]'`"
+  },
+  "fs_root": {
+   "wired": false,
+   "why": "the folder the `graphlink-fs` peer serves (its `--root`; the wizard's `Peer:fs` and the edit pack's path under it read it; docs/graph-link.md 18b); unset, the seat's working folder `seat_cwd`. Told by `--fact fs_root=<folder>`"
   },
   "seat_data_dir": {
    "wired": true,

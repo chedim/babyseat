@@ -385,7 +385,7 @@ Verb.say on-setter say-verb:
 Verb.out getter: ${'Command:' + this.name}['output']
 ```
 
-`File:<name>.write` and `Store:<name>.run` follow the same shape: write, then read the receipt back.
+`Store:<name>.run` follows the same shape: write, then read the receipt back. A file is not written so: it is the entity `fs::File:<path>` (`Help:files`).
 
 ## Fetch: an outbound http call
 
@@ -653,7 +653,7 @@ A plain `None` written to the entity itself removes it the same way (`Box:a = No
 - Keep a fact: `edit Memory:<name>`, then `return {text: "..."}`.
 - Find things: `recall(query)` finds by meaning. There is no list or query tool: to count or filter, put a getter with `instances('Class')` in a pack and examine the entity that holds it.
 - A value that is still pending: `hold` the entity, then answer when it arrives.
-- There is no shell: files are `File:<path>`, folders `Dir:<path>`, programs `os::Process:<key>` (`Help:index` has the table).
+- There is no shell: files are read as `File:<path>` and written as `fs::File:<path>`, folders are `Dir:<path>`, programs `os::Process:<key>` (`Help:index` has the table).
 
 ## Where things live
 

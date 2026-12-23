@@ -172,7 +172,7 @@ So a model that needs to know something about an entity before acting calls `exa
 
 The ask sends, in order: the system prompt (`Reactor.general` and the class's `Reactor.about`, "The prompt" above), the frame's prompt (user; the status line, then what the target is NOW, built again at every ask), then the frame's own `m` (its last exchange); and it offers the five tools (`LlmTool:<rid>:0` is `edit`, `:1` is `return`, `:2` is `hold`, `:3` is `examine`, `:4` is `recall`, all listed in the request's `tools`; a declared verb is `:5` on). `arguments` is an object or its JSON text. The prompt's `TARGET` line says the model is editing that entity now. The messages and the tool nodes of a round are retired with it.
 
-**The model log.** Before a round is retired, the reactor appends one line to `reactor-model.log` in the seat's folder (a `File` write with `append`, `docs/c1f-stdlib.md`): `{at, id, messages, tools, answer}`, the messages and tool specs exactly as the model got them and the raw reply (`text`, `calls`). Nothing else keeps them: the nodes are gone after the apply.
+**The model log.** Before a round is retired, the reactor writes one file `reactor-model/<round id>` under the fs peer's root (an `fs::File:` entity, docs/graph-link.md 18b): `{at, id, messages, tools, answer}`, the messages and tool specs exactly as the model got them and the raw reply (`text`, `calls`). Nothing else keeps them: the nodes are gone after the apply.
 
 A round is asked when what the model is shown has changed since the last ask, except that the told-line of an unusable answer going away (an applied answer clears it) is not a change: a usable answer that leaves everything else as it was ends the asking.
 

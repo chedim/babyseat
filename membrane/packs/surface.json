@@ -220,12 +220,11 @@
       "Decision",
       "Notify"
     ],
-    "members": 27,
+    "members": 28,
     "writes": [
-      "File:operator-ledger.path",
-      "File:operator-ledger.write",
       "Notify:seat.summary",
-      "Notify:seat.tell"
+      "Notify:seat.tell",
+      "fs:*.content"
     ],
     "claims": [],
     "boot_facts": [
@@ -552,11 +551,9 @@
       "Request",
       "Voice"
     ],
-    "members": 44,
+    "members": 36,
     "writes": [
-      "File:*.move",
-      "File:*.path",
-      "File:*.write",
+      "fs:*.content",
       "membrane:*.device",
       "membrane:*.mode",
       "membrane:*.on",
@@ -577,17 +574,17 @@
       "fs"
     ],
     "classes": [
-      "Edit",
-      "File"
+      "Edit"
     ],
-    "members": 12,
+    "members": 13,
     "writes": [
-      "*.landed",
-      "*.seen",
-      "File:*.write"
+      "fs:*.content"
     ],
     "claims": [],
-    "boot_facts": []
+    "boot_facts": [
+      "fs_root",
+      "seat_cwd"
+    ]
   },
   "embed": {
     "imports": [
@@ -709,17 +706,8 @@
       "Dir",
       "File"
     ],
-    "members": 12,
-    "writes": [
-      "*.arrives_at",
-      "*.gone_from",
-      "*.move",
-      "*.moved_to",
-      "*.seen",
-      "File:*.delete",
-      "File:*.gone_from",
-      "File:*.seen"
-    ],
+    "members": 8,
+    "writes": [],
     "claims": [],
     "boot_facts": []
   },
@@ -1265,7 +1253,7 @@
       "*.[]",
       "*.made_for",
       "*.retire",
-      "File:reactor-model-log.write"
+      "fs:*.content"
     ],
     "claims": [],
     "boot_facts": [],
@@ -1541,9 +1529,10 @@
       "Form",
       "Wizard"
     ],
-    "members": 6,
+    "members": 7,
     "writes": [
       "Peer:claude.entry",
+      "Peer:fs.entry",
       "Peer:openai.entry",
       "Peer:os.entry",
       "Setting:chat.name.set",
@@ -1559,7 +1548,9 @@
     "claims": [],
     "boot_facts": [
       "chat_claude_bin",
+      "fs_root",
       "seat_backend",
+      "seat_cwd",
       "seat_data_dir",
       "started"
     ]

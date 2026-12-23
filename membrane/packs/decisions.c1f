@@ -120,9 +120,11 @@ Decision.title_short getter: clip(join(words(str(this.name or this.eid)), ' '), 
 Decision.work_flag getter: ${this.answer}['work'] == True or (${this.answer}['work'] == None and this.work_needed == True)
 Decision.notify_body getter: {'card': this.eid, 'kind': 'decision', 'title': this.title_short, 'value': this.shown_unit, 'blocks': this.blocks or [], 'work_needed': this.work_flag, 'speculative_kept': this.kept}
 
+-- the ledger's folder: the boot fact `ledger`, under the fs peer's root
+Decision.ledger_dir getter: str(([b.ledger for b in instances('Boot') if b.ledger != None] or [''])[0])
 Decision.verdict on-setter answer-ledger:
-  WHEN ${this.verdict}['ok'] == True and ${this.answer_result}['id'] != ${this.verdict}['id']:
-    ('File:operator-ledger').write = {'id': ${this.verdict}['id'], 'append': True, 'content': str({'ts': clock, 'text': ${this.verdict}['ledger'], 'conv': ${this.answer}['conv'] or ''}) + '\n'}
+  WHEN ${this.verdict}['ok'] == True and ${this.answer_result}['id'] != ${this.verdict}['id'] and this.ledger_dir != '' and ${'Vm:fs'}['link'] == 'up':
+    ('fs::File:' + this.ledger_dir + '/' + str(${this.verdict}['id'])).content = str({'ts': clock, 'text': ${this.verdict}['ledger'], 'conv': ${this.answer}['conv'] or ''}) + '\n'
 Decision.verdict on-setter answer-notify:
   WHEN ${this.verdict}['ok'] == True and ${this.answer_result}['id'] != ${this.verdict}['id'] and ${this.answer}['tell'] != False:
     ('Notify:seat').tell = {'body': ${this.verdict}['body'], 'ts': clock}
@@ -167,10 +169,9 @@ Decision.drop_verdict on-setter drop-done:
 
 -- ---- the nodes the decisions use ---------------------------------------------------------------------------------------
 -- Notify:seat is the seat's delivery of a decision event (the watcher pool, or one message into the card's chat); a
--- driver. File:operator-ledger is the operator's ledger file (the seat tells its path at start).
+-- driver. The operator's ledger is a folder (the boot fact `ledger`, under the fs peer's root): one `fs::File:<ledger>/<answer id>` per answer.
 Notify.sent getter: this.tell_rc == 0 if this.tell_rc != None else None
 
 Boot.started on-setter decision-nodes:
   ALWAYS:
     ('Notify:seat').summary = "Delivery of a decision event: the seat's own driver (write tell = {...})."
-    ('File:operator-ledger').path = this.ledger

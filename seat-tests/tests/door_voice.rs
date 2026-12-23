@@ -57,17 +57,24 @@ fn voice_ents() -> Vec<(&'static str, J)> {
 fn world(d: &std::path::Path) -> (Core, Fields) {
     let mut f = Fields::goalgraph();
     for (n, t) in [("boot", include_str!("../../membrane/packs/boot.c1f")), ("fs", include_str!("../../membrane/packs/fs.c1f")),
-                   ("door", include_str!("../../membrane/packs/door.c1f")), ("door_voice", include_str!("../../membrane/packs/door_voice.c1f"))] {
+                   ("door", include_str!("../../membrane/packs/door.c1f")), ("voice_room", include_str!("../../membrane/packs/voice_room.c1f")), ("door_voice", include_str!("../../membrane/packs/door_voice.c1f"))] {
         f.set_pack(n, t).unwrap_or_else(|e| panic!("{n}: {e}"));
     }
     let mut c = Core::new();
+    c.own_ns = Some("membrane".into());
+    c.linked.insert("fs".into());                 // the graphlink-fs peer is up: a write to `fs::File:..` is forwarded to it (kept in FWD)
     let path = db(d).to_str().unwrap().to_string();
     c.store = Some(Store::with_exec(&path, std::sync::Arc::new(cliffvm::sqlexec::NativeSqlExec::new(&path).unwrap())));
     let o = |v: J| v.as_object().unwrap().clone();
     for (k, p) in voice_ents() { c.load(k.into(), "Config".into(), p.as_object().unwrap().clone(), None, 0.0); }
+    c.load("Vm:fs".into(), "Vm".into(), o(json!({"link": "up"})), None, 0.0);
     c.load("Boot:seat".into(), "Boot".into(), o(json!({"ui_dir": "/x", "facts": {"seat_data_dir": d.to_str().unwrap()}})), None, 0.0);
     (c, f)
 }
+
+thread_local! { static FWD: std::cell::RefCell<Vec<(String, String, J)>> = Default::default(); }
+/// what the last request wrote to the fs peer: (entity, prop, value)
+fn forwarded() -> Vec<(String, String, J)> { FWD.with(|w| w.borrow().clone()) }
 
 /// One request through the door: `who` None = a caller with no token on this machine. -> the reply.
 fn ask(d: &std::path::Path, path: &str, body: &str, who: Option<&str>) -> J { ask_in(d, path, body, who).0 }
@@ -107,7 +114,7 @@ fn ask_with(d: &std::path::Path, path: &str, body: &str, who: Option<&str>, late
     loop {
         f.settle(&mut c, &H, 3.0, &mut seq);
         let r = c.docs["Request:1"].props.get("reply").cloned().unwrap_or(J::Null);
-        if !r.is_null() { f.settle(&mut c, &H, 4.0, &mut seq); return (r, c); }
+        if !r.is_null() { f.settle(&mut c, &H, 4.0, &mut seq); FWD.with(|w| *w.borrow_mut() = f.fwd.iter().map(|(e, p, v, _)| (e.clone(), p.clone(), v.clone())).collect()); return (r, c); }
         if t.elapsed().as_secs() >= 10 { panic!("no reply: {:?}", c.docs["Request:1"].props); }
         wt.wait(Some(std::time::Duration::from_millis(20)));
     }
@@ -148,23 +155,12 @@ fn the_verified_person_wins_over_a_name_in_the_body() {
 }
 
 #[test]
-fn the_page_log_appends_one_line_per_post_and_answers_204() {
+fn the_page_log_writes_one_fs_file_per_post_and_answers_204() {
     let d = dir();
     let r = ask(&d, "/ui/log", "{\"t\": 1,\n \"heard\": \"hey\"}", Some("admin"));
     assert_eq!(r["status"], 204, "{r}");
-    let r = ask(&d, "/ui/log", "{\"t\": 2}", Some("admin"));
-    assert_eq!(r["status"], 204);
-    assert_eq!(std::fs::read_to_string(d.join("page-voice.log")).unwrap(), "{\"t\": 1,  \"heard\": \"hey\"}\n{\"t\": 2}\n");
-}
-
-#[test]
-fn a_log_over_two_megabytes_is_moved_aside_before_the_next_line() {
-    let d = dir();
-    std::fs::write(d.join("page-voice.log"), vec![b'x'; 2_000_001]).unwrap();
-    let r = ask(&d, "/ui/log", "{\"t\": 3}", Some("admin"));
-    assert_eq!(r["status"], 204, "{r}");
-    assert_eq!(std::fs::metadata(d.join("page-voice.log.old")).unwrap().len(), 2_000_001);
-    assert_eq!(std::fs::read_to_string(d.join("page-voice.log")).unwrap(), "{\"t\": 3}\n");
+    assert_eq!(forwarded(), vec![("fs::File:page-voice/Request-1".to_string(), "content".to_string(), json!("{\"t\": 1,  \"heard\": \"hey\"}\n"))], "the line goes to the fs peer as the content of a file of its own");
+    assert!(!d.join("page-voice.log").exists(), "cliffvm writes no file");
 }
 
 #[test]
@@ -172,7 +168,7 @@ fn a_line_that_is_not_json_is_not_logged() {
     let d = dir();
     let r = ask(&d, "/ui/log", "not json", Some("admin"));
     assert_eq!(r["status"], 204);
-    assert!(!d.join("page-voice.log").exists());
+    assert!(forwarded().is_empty(), "nothing was written to the peer");
 }
 
 fn props<'a>(c: &'a Core, eid: &str) -> &'a serde_json::Map<String, J> { &c.docs[eid].props }

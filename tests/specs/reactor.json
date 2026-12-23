@@ -523,6 +523,13 @@
             "membrane::LlmMsg:1:0"
           ]
         }
+      },
+      {
+        "eid": "Vm:fs",
+        "class": "Vm",
+        "props": {
+          "link": "up"
+        }
       }
     ],
     "writes": [
@@ -548,14 +555,9 @@
     ],
     "expect": [
       {
-        "eid": "File:reactor-model-log",
-        "prop": "path",
-        "equals": "reactor-model.log"
-      },
-      {
-        "eid": "File:reactor-model-log",
-        "prop": "write_result.id",
-        "equals": "r1"
+        "eid": "fs::File:reactor-model/1",
+        "prop": "content",
+        "contains": "\"messages\""
       }
     ]
   }

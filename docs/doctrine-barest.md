@@ -18,7 +18,8 @@ While the name is the default, Bob, one more sentence follows: Bob is only the d
 | the text says | today |
 |---|---|
 | the model's tools: `entity_query`, `entity_read`, `entity_write`, `run_cliff` | built (`door_tools.c1f`); the whole tool surface is field operations |
-| Command / File / Fetch / Sql entities act by writes | the drivers are in the VM; each is reached through `entity_write` and its receipt is read back (`<prop>_result`) |
+| Command / Fetch / Sql entities act by writes | the drivers are in the VM; each is reached through `entity_write` and its receipt is read back (`<prop>_result`) |
+| files are the `fs` peer's graph | `fs::File:<path>`: write `content`, delete the entity; the disk matches (docs/graph-link.md 18b) |
 | the banner is the model's entity | built for the MCP door's agents (`membrane/apps/barest.c1f/default_banner.c1f`; the reactor does not show a banner, and there is no help page for it): `Banner.text` is a live getter; the model replaces it with a pack that imports `default_banner` and defines `Banner.text` (the class list is not the model's: `entity_write` refuses `parents`, classes are set at birth); the seat never edits it; a call to the model shows every `Banner:*` instance together, the main one first, then the others oldest update first |
 | write a `.c1f` pack | built: `entity_write {spec: 'Pack:<name>', prop: 'text', value: <c1f>}` loads or reloads it; read `Pack:<name>.state` / `.error`. The tools pack is privileged (granted by boot), the model's own packs are not: docs/cliffvm.md, "Pack entities" |
 | Help entities | built: eighteen topics (`Help:start`, `c1f`, `packs`, `upgrade`, `banner`, `cliff`, `semtext`, `sql`, `legacy`, `settings`, `environment`, `page`, `script`, `edit`, `peers`, `os`, `chat`, and `Help:index`, which lists them all; `apps/barest.c1f/help.c1f`) |

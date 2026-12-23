@@ -1,6 +1,7 @@
 //! The edit app (membrane/packs/edit.c1f): a hunk applied to a file by a write, guarded and undoable.
 //! The pack is plain c1f over the fs stdlib: `Edit:<n> {path, old, new, base_mtime}`, `apply` and `revert` are writes, the refusal
-//! is a reason in `problem`, and the file is changed by the ordinary `File.write` effect (real files, in a temp folder).
+//! is a reason in `problem`, and the file is changed by writing `content` of `fs::File:<path>`, the entity of the graphlink-fs peer (real files, in a temp folder).
+//! The peer is played by `peer()` below, which does what graphlink-fs does with a write forwarded to it (graphlink-fs README: the disk is made to match the graph, a path outside the root is refused); the real peer is in `fs_peer_1143.rs`.
 use cliffvm::fields::Fields;
 use cliffvm::store::Store;
 use cliffvm::vm::{Core, Host, Write};
@@ -24,7 +25,20 @@ fn dir() -> std::path::PathBuf {
 }
 fn root() -> std::path::PathBuf { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap() }
 
+thread_local! { static ROOT: std::cell::RefCell<std::path::PathBuf> = Default::default(); }
+/// The peer: every write the engine forwarded to the `fs` namespace is made true on the disk under the root, as graphlink-fs does.
+fn peer(f: &mut Fields) {
+    let root = ROOT.with(|r| r.borrow().clone());
+    for (eid, prop, value, _writer) in std::mem::take(&mut f.fwd) {
+        let rel = eid.strip_prefix("fs::File:").unwrap_or_else(|| panic!("a write to {eid}"));
+        assert!(!rel.starts_with('/') && !rel.contains(".."), "the peer refuses a path outside its root: {rel}");
+        assert_eq!(prop, "content", "only `content` is writable");
+        std::fs::write(root.join(rel), value.as_str().expect("content is text")).unwrap();
+    }
+}
+
 fn world(d: &std::path::Path) -> (Core, Fields) {
+    ROOT.with(|r| *r.borrow_mut() = d.to_path_buf());
     let mut f = Fields::goalgraph();
     for n in ["fs", "edit"] {
         let text = std::fs::read_to_string(root().join(format!("membrane/packs/{n}.c1f"))).unwrap();
@@ -32,6 +46,10 @@ fn world(d: &std::path::Path) -> (Core, Fields) {
     }
     let mut c = Core::new();
     c.store = Some(Store::io_only(d.to_str().unwrap()));
+    c.own_ns = Some("membrane".into());
+    c.linked.insert("fs".into());
+    c.load("Boot:seat".into(), "Boot".into(), json!({"fs_root": d.to_str().unwrap()}).as_object().unwrap().clone(), None, 0.0);
+    c.load("Vm:fs".into(), "Vm".into(), json!({"link": "up"}).as_object().unwrap().clone(), None, 0.0);
     c.load("Edit:e".into(), "Edit".into(), json!({}).as_object().unwrap().clone(), None, 0.0);
     let mut s = 0; f.rebuild(&mut c, 1.0, &mut s);
     (c, f)
@@ -46,8 +64,8 @@ fn land(c: &mut Core, f: &mut Fields) {
     let w = c.store.as_ref().unwrap().waiter();
     for _ in 0..3 {
         let t = std::time::Instant::now();
-        while w.pending() > 0 && t.elapsed().as_secs() < 10 { w.wait(Some(std::time::Duration::from_millis(50))); let mut s = 30; f.settle(c, &H, 3.0, &mut s); }
-        let mut s = 40; f.settle(c, &H, 3.0, &mut s);
+        while w.pending() > 0 && t.elapsed().as_secs() < 10 { w.wait(Some(std::time::Duration::from_millis(50))); let mut s = 30; f.settle(c, &H, 3.0, &mut s); peer(f); }
+        let mut s = 40; f.settle(c, &H, 3.0, &mut s); peer(f);
     }
 }
 fn prop(c: &Core, p: &str) -> J { c.docs["Edit:e"].props.get(p).cloned().unwrap_or(J::Null) }

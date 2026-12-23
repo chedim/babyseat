@@ -99,7 +99,7 @@ Request.births_to getter: this.mc_message or this.eid
 -- reply is made at once and a receipt that is not there says where to read it.
 Request.mc_w_wait getter: num(${this.mc_args}['wait']) or 0
 Request.mc_w_cls getter: (words(replace(replace(this.mc_w_id, 'membrane::', ''), ':', ' ')) or [''])[0]
-Request.mc_w_effect getter: (this.mc_w_cls + '.' + this.mc_w_prop) in ['File.write', 'File.move', 'File.delete', 'Store.run', 'Fetch.request', 'SqlQuery.run']
+Request.mc_w_effect getter: (this.mc_w_cls + '.' + this.mc_w_prop) in ['Store.run', 'Fetch.request', 'SqlQuery.run']
 Request.mc_w_rprop getter: this.mc_w_prop + '_result'
 Request.mc_w_rec getter: ${this.mc_w_id}[this.mc_w_rprop] if this.mc_done == True and this.mc_w_effect else None
 -- the receipt of THIS write: what is there now, unless it is what was there before the write

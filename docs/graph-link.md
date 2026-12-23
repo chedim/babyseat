@@ -383,6 +383,17 @@ A region is identified by a NAME, not a path (`shm_open` on Unix, a named mappin
 
 **Threads:** nothing changes: the engine is one thread, a peer is a process, and the driver only reads and writes mapped memory on the engine thread.
 
+## 18b. The files peer: `graphlink-fs` (built in the graphlink repository, not released; operator 2026-12-23)
+
+The first effect to leave the engine (docs/entity-api.md, rule 9). The peer EXPOSES the files under one directory as a graph and makes the disk match what the seat writes; cliffvm has no file effect (`File.write`, `.move` and `.delete` are gone with their driver code, receipts and `VERB` lines).
+
+- **The graph.** A file is `fs::File:<path>`, `<path>` relative to the peer's `--root` (`..` and absolute paths are refused). Its props are `content` (text), `size`, `mtime`, `exists`, `error`; a change on the disk changes the graph.
+- **Create** the entity (with `content` if the file is new): the file exists. **Write** `content`: the peer writes the disk (a missing parent folder is made). **Delete** the entity: the file is deleted. **Move** is the entity created at the new path with the content, then the old one deleted. There is no append: a log is one entity per record.
+- **The seat's wiring.** `Peer:fs` is made where `Peer:os` is (the wizard, `membrane/packs/wizard.c1f`), with `--root` the boot fact `fs_root` (a folder; the seat's working folder `seat_cwd` when unset) and the numbers of the other peers. A seat whose owner declares the `peers` fact lists `graphlink-fs serve --peer fs --ns fs --root <dir> ...` there.
+- **What uses it.** `Edit` (`membrane/packs/edit.c1f`) writes `fs::File:<path>`; the decisions' ledger, the reactor's model log and the page's voice log are one `fs::File` per record (`<ledger folder>/<id>`, `reactor-model/<round id>`, `page-voice/<request id>`), the folders under the root.
+- **Reads** of `File:<path>` and `Dir:<path>` (`fs.c1f`) stay on the engine's `read`, `stat` and `listdir`, read-only, until the peer lists a folder.
+- **Needs.** A `graphlink-fs` release, a cliffvm release without the File verbs, and the dist that ships both (`scripts/dist/fetch_cliffvm.sh`); the pins move to them.
+
 ## 19. The reactor is the chat, and the clifflet runner for peers (built 2026-11-19, #1143; reworked on `main`, 2026-12-03)
 
 Operator 2026-11-19: "the loop was replacing the default chat routing". It is now the only routing. The chat is a flat messenger (docs/messenger.md); nothing in the seat starts a model for a message. A person's message is one more change in the seat's authored change feed

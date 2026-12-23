@@ -553,33 +553,18 @@ fn every_frame_offers_the_eight_tools_only() {
 }
 
 #[test]
-fn a_return_of_folder_entries_moves_and_deletes_those_files_and_no_other() {
-    let h = host();
-    let d = std::env::temp_dir().join(format!("reactor-entries-{}-{}", std::process::id(), common::unique()));
-    std::fs::create_dir_all(&d).unwrap();
-    let d = d.canonicalize().unwrap();
-    for f in ["gone.txt", "old.txt", "kept.txt"] { std::fs::write(d.join(f), f).unwrap(); }
-    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
-    h.pump();
-    call(&h, "Reactor-1-1", "edit", json!({"targets": [format!("Dir:{}", d.display())], "why": "tidy", "context": "c"}));
-    ret_slots(&h, "Reactor-1-2", json!({"entries": {"gone.txt": null, "new.txt": format!("File:{}/old.txt", d.display())}}));
-    for _ in 0..200 { h.pump(); if !d.join("gone.txt").exists() && d.join("new.txt").exists() { break; } std::thread::sleep(std::time::Duration::from_millis(10)); }
-    let mut left: Vec<String> = std::fs::read_dir(&d).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().into_owned()).collect();
-    left.sort();
-    assert_eq!(left, vec!["kept.txt", "new.txt"], "{}", h.get("Reactor:1", "flaw"));
-}
-
-#[test]
 fn a_declared_verb_and_its_receipt_are_not_slots_of_the_frame() {
     let h = host();
-    // a pack that reacts to a receipt makes the receipt slot a setter, as edit.c1f does for File.write_result
-    h.load_pack("probe", "PACK probe 1\nIMPORT fs 1\nFile.write_result on-setter probe-landed:\n  WHEN this.write_result != None:\n    this.seen = 1\n").unwrap();
+    // a pack that reacts to a receipt makes the receipt slot a setter
+    h.load_pack("probe", "PACK probe 1\nIMPORT fs 1\nVERB Command.run(cmd: list of text)\nCommand.run_result on-setter probe-landed:\n  WHEN this.run_result != None:\n    this.seen = 1\n").unwrap();
     h.rebuild();
-    file_frame(&h, "edit");
+    h.born("Command:c", "Command", props(json!({})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "stack": [{"t": "Reactor:1", "c": ""}, {"t": "Command:c", "c": "w", "k": "edit"}]})), "person");
+    for _ in 0..200 { h.pump(); if h.exists("membrane::LlmRequest:Reactor-1-1") { break; } std::thread::sleep(std::time::Duration::from_millis(10)); }
     let p = h.get("membrane::LlmMsg:Reactor-1-1:0", "content");
     let p = p.as_str().unwrap();
-    assert!(!p.contains(".write_result") && !p.contains(".write_rc") && !p.contains(".move_result"), "no receipt slot is shown: {p}");
-    ret_slots(&h, "Reactor-1-1", json!({"write_result": "verbs work"}));
+    assert!(!p.contains(".run_result") && !p.contains(".run_rc") && !p.contains(".stop_result"), "no receipt slot is shown: {p}");
+    ret_slots(&h, "Reactor-1-1", json!({"run_result": "verbs work"}));
     assert_eq!(tops(&h).len(), 2, "a return that names a receipt slot pops nothing");
     assert!(h.get("Reactor:1", "prompt").as_str().unwrap().contains("ERROR"), "and says so");
 }
@@ -1311,18 +1296,18 @@ fn a_held_entry_stays_while_it_was_pending_and_leaves_at_the_return_after_it_set
 
 
 #[test]
-fn an_edit_frame_on_a_file_returns_its_content_and_the_file_is_written() {
+fn an_edit_frame_on_a_file_of_the_fs_peer_returns_its_content_and_the_peer_is_asked_to_write_it() {
     let h = host();
-    let d = std::env::temp_dir().join(format!("reactor-text-{}-{}", std::process::id(), common::unique()));
-    std::fs::create_dir_all(&d).unwrap();
-    let p = d.join("v.txt").to_string_lossy().to_string();
-    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
+    h.set_linked("fs", true);   // the graphlink-fs peer is up
+    h.born("Vm:fs", "Vm", props(json!({"link": "up", "kind": "peer", "state": "connected"})), "person");
+    reactor(&h);
+    call(&h, "Reactor-1-1", "edit", json!({"targets": ["fs::File:notes/v.txt"], "why": "write it"}));
+    h.feed_val("fs::#meta:File:notes/v.txt", LinkVal::Gone, 1.0);   // the file is not in the peer's graph yet: the frame takes any slot
     h.pump();
-    call(&h, "Reactor-1-1", "edit", json!({"targets": [format!("File:{p}")], "why": "write it", "context": "c"}));
     ret_slots(&h, "Reactor-1-2", json!({"content": "hello\n"}));
-    for _ in 0..100 { h.pump(); if std::fs::read_to_string(&p).is_ok() { break; } std::thread::sleep(std::time::Duration::from_millis(10)); }
-    assert_eq!(std::fs::read_to_string(&p).unwrap_or_default(), "hello\n", "{}", h.get("Reactor:1", "flaw"));
-    assert_eq!(tops(&h), vec!["Reactor:1".to_string()], "the frame was left");
+    h.pump();
+    let out = h.take_forwarded(&|ns| ns == "fs");
+    assert!(out.iter().any(|w| w.0 == "fs::File:notes/v.txt" && w.1 == "content" && w.2 == json!("hello\n")), "the write went to the owner: {:?} {}", out.iter().map(|w| (w.0.clone(), w.1.clone())).collect::<Vec<_>>(), h.get("Reactor:1", "flaw"));
 }
 
 #[test]

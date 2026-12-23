@@ -1,22 +1,14 @@
 PACK fs 1
 -- File/Dir are DERIVED, not stored (no RESIDENT): a File:<name>/Dir:<name> is a COORDINATE whose props are getters over the real filesystem
 -- (`read`/`stat`/`listdir`) -- the graph is a web of values, not a store of rows (`docs/field-as-derivation.md`).
--- THE fs STDLIB PACK (#1044): files and folders as entities, read by getters, changed by writes. Native, no Python.
+-- THE fs STDLIB PACK (#1044): files and folders as entities, read by getters. Native, no Python.
 --   File:<path> content (what is in the file), info {exists, kind, size, mtime}
 --   Dir:<path>  entries [{name, kind, size, mtime}], names
 -- The KEY IS THE PATH (`File:~/notes/a.md`, `Dir:/tmp`): a path is absolute, ~, ~/..., or relative to the seat's folder, and `.`, `..` and doubled slashes are folded out of it before it is used (drivers `resolve`); reads need nothing else.
--- A `path` written on the entity wins over the key (`at` is the one the reads use), and the effect verbs below take their path from the written `path` only. Reads are asked like sql(): the field reads None until
+-- A `path` written on the entity wins over the key (`at` is the one the reads use). Reads are asked like sql(): the field reads None until
 -- the answer lands, and never waits for the disk. They recompute when `path` or `seen` is written (a watcher may write
 -- `seen`).
--- Effects (writes; the receipt lands as <verb>_result {id, status, rc, head} and <verb>_rc). Each is declared with its arguments: a write that does not match is refused, and a model is offered each as a tool (docs/cliffvm.md, "Verb signatures").
--- Reach: everything the seat's OS user can do. Entity scripts never run an effect; a peer's write runs one only where the peer's token granted it (`grants`, packs/link.c1f).
-
--- write the text into the file: it replaces what is there, or follows it with append
-VERB File.write(content: text, append: bool = false)
--- move the file to the path in `to`
-VERB File.move(to: text)
--- delete the file
-VERB File.delete()
+-- READ-ONLY: cliffvm has no file effect. A file is WRITTEN through the `graphlink-fs` peer: the entity `fs::File:<path>` (path relative to the peer's root, boot fact `fs_root`); write its `content`, or set the entity to None to delete the file (docs/graph-link.md 18b).
 
 File.at getter: this.path or after(this.eid, 'File:')
 Dir.at getter: this.path or after(this.eid, 'Dir:')
@@ -27,32 +19,3 @@ Dir.listed getter: listdir(this.at) if this.at and (this.seen or True) else []
 Dir.base getter: this.at if endswith(this.at, '/') else this.at + '/'
 Dir.entries getter: dict([[${e}['name'], ('Dir:' if ${e}['kind'] == 'dir' else 'File:') + this.base + ${e}['name']] for e in this.listed]) if this.listed != None else this.listed
 Dir.names getter: keys(this.entries) if this.entries != None else this.entries
-
--- WRITING THE PROPERTIES IS WRITING THE DISK. The handlers run for writes only, so a file changed by another program is read, never written back.
-File.content on-write write-file:
-  WHEN this.content != None:
-    this.write = {'id': 'content-' + str(clock), 'content': this.content}
-File.content on-append append-file:
-  this.write = {'id': 'append-' + str(clock), 'content': this.content, 'append': True}
--- giving a folder's entry a File moves that file there; taking the entry away (None) deletes the file
-Dir.entries[name] on-write place:
-  WHEN this.entries[name] == None:
-    ('File:' + (this.base + name)).gone_from = this.eid
-    ('File:' + (this.base + name)).delete = {'id': 'delete-' + str(clock)}
-  ELSE WHEN str(this.entries[name]) != 'File:' + (this.base + name):
-    (this.entries[name]).moved_to = (this.base + name)
-    (this.entries[name]).gone_from = 'Dir:' + join(head(split(after(str(this.entries[name]), 'File:'), '/'), len(split(str(this.entries[name]), '/')) - 1), '/')
-    (this.entries[name]).arrives_at = this.eid
-    (this.entries[name]).move = {'id': 'move-' + str(clock), 'to': (this.base + name)}
-
--- the receipts: what changed is read again (the file, the folder it left, the folder and the file it came to)
-File.write_result on-setter file-written:
-  this.seen = ${this.write_result}['finished']
-File.move_result on-setter file-moved:
-  this.seen = ${this.move_result}['finished']
-  (this.gone_from).seen = ${this.move_result}['finished']
-  (this.arrives_at).seen = ${this.move_result}['finished']
-  ('File:' + this.moved_to).seen = ${this.move_result}['finished']
-File.delete_result on-setter file-deleted:
-  this.seen = ${this.delete_result}['finished']
-  (this.gone_from).seen = ${this.delete_result}['finished']

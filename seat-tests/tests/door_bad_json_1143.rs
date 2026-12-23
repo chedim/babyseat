@@ -95,7 +95,7 @@ fn a_page_log_line_that_is_not_json_is_not_logged() {
     for b in BAD {
         let (p, d) = ask("/ui/log", b);
         assert_eq!(p["reply"]["status"], json!(204), "{b}: {:?}", p.get("reply"));
-        assert!(!d.join("page-voice.log").exists(), "{b}");
+        assert!(!d.join("page-voice").exists() && !d.join("page-voice.log").exists(), "{b}");
     }
 }
 

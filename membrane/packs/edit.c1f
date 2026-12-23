@@ -13,13 +13,17 @@ IMPORT fs 1
 --   status         draft | ready | pending | applied | reverted | refused | failed
 --   pre, post      the file before and after the edit (the revert's pre-image, and what the file must still be to revert)
 -- base_mtime is the optional lock: the `mtime` of `info` as the agent read it; a file that has another mtime when the edit is applied is
--- refused, so an edit never lands on a file that changed under the agent. The file is changed by an ordinary File.write (File:edit:<name>),
--- whose receipt wakes this entity (File.write_result below); there is no other path to the disk.
+-- refused, so an edit never lands on a file that changed under the agent. The file is changed by writing `content` of
+-- `fs::File:<path>`, the entity of the graphlink-fs peer (the path is relative to its root, the boot fact `fs_root`; docs/graph-link.md 18b); a write the peer refuses
+-- is a `refused` on this entity; there is no other path to the disk.
 --
 -- apply and revert are two steps, because a read lands later (fs.c1f): the write sets `want` = {op, id, token} and writes `seen` = token, which
 -- makes the entity read the file again; `snap` is the fresh text, its checks and the token it was read for, and when it says `ready` the
 -- setter on `snap` decides and writes. So the checks are made against the file as it is when the edit is applied, never a cached read.
 
+-- the peer's path of the file: the edit's path under the peer's root (the boot fact fs_root, else the seat's folder), or as written when it is relative already
+Edit.root getter: str(([b.fs_root for b in instances('Boot') if b.fs_root != None] or [b.seat_cwd for b in instances('Boot') if b.seat_cwd != None] or [''])[0])
+Edit.rel getter: after(this.path, this.root + '/') if this.root != '' and startswith(str(this.path), this.root + '/') else this.path
 Edit.text getter: read(this.path) if this.path and (this.seen or True) else None
 Edit.info getter: stat(this.path) if this.path and (this.seen or True) else None
 Edit.hits getter:
@@ -29,6 +33,7 @@ Edit.problem getter:
   WHEN not this.path: 'no path: say which file'
   ELSE WHEN not this.old: 'old is empty: say the text to replace'
   ELSE WHEN this.new == None: 'no new: say the replacement (an empty text deletes the hunk)'
+  ELSE WHEN ${'Vm:fs'}['link'] != 'up': 'the files peer (fs) is not connected: nothing can write the file'
   ELSE WHEN this.info == None: 'the file is not read yet'
   ELSE WHEN ${this.info}['exists'] == False: 'no such file: ' + this.path
   ELSE WHEN this.text == None: 'the file is not read yet'
@@ -77,8 +82,9 @@ Edit.snap on-setter run-wanted:
     this.applied = True
     this.refused = ''
     this.want = None
-    ('File:edit:' + this.eid) = File(path: this.path, edit_eid: this.eid)
-    ('File:edit:' + this.eid).write = {'id': 'apply', 'content': ${this.snap}['after']}
+    ('fs::File:' + this.rel).content = ${this.snap}['after']
+    this.landed = 0
+    this.seen = 'landed:' + str(clock)
   ELSE WHEN ${this.snap}['ready'] and ${this.snap}['op'] == 'apply':
     this.refused = ${this.snap}['problem']
     this.want = None
@@ -86,13 +92,9 @@ Edit.snap on-setter run-wanted:
     this.applied = False
     this.refused = ''
     this.want = None
-    ('File:edit:' + this.eid) = File(path: this.path, edit_eid: this.eid)
-    ('File:edit:' + this.eid).write = {'id': 'revert', 'content': this.pre}
+    ('fs::File:' + this.rel).content = this.pre
+    this.landed = 0
+    this.seen = 'landed:' + str(clock)
   ELSE WHEN ${this.snap}['ready'] and ${this.snap}['op'] == 'revert':
     this.refused = ${this.snap}['revert_problem']
     this.want = None
--- the receipt of the edit's write wakes the edit: it reads the file again and says how the write went
-File.write_result on-setter edit-landed:
-  WHEN this.edit_eid != None:
-    (this.edit_eid).landed = this.write_rc
-    (this.edit_eid).seen = ${this.write_result}['finished']
