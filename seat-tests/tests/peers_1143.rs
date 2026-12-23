@@ -639,3 +639,22 @@ fn reading_a_peers_entity_waits_for_the_peer_and_answers_with_its_value() {
     let out = reader.join().unwrap();
     assert!(out.contains("power = ") && out.contains("off") && !out.contains("pending"), "the read answers with the peer's value: {out}");
 }
+
+/// A write to a peer's entity is atomic too: the reply is held for the peer's `<prop>_result` and carries it.
+#[test]
+fn a_write_to_a_peers_entity_waits_for_its_receipt_and_the_reply_carries_it() {
+    let name = peer_name();
+    let _names = Names(name.clone());
+    let run = start_with(&tmp("atomic-write"), &[format!("peers={}", decl(&name))], &[]);
+    let mut mine = peer_cells(&name);
+    let mut peer = PeerEnd::open(&name, "kitchen");
+    assert!(wait_for(run.port, "Vm:kitchen", "link", "up", 30).contains("up"), "the link is up before the write");
+    let port = run.port;
+    let writer = std::thread::spawn(move || call(port, "entity_write", json!({"spec": "kitchen::Lamp:desk", "prop": "power", "value": "on"})));
+    assert!(peer.until(30_000, |ev| ev.iter().any(|e| matches!(e, Event::Op(Op::Wr { .. })))), "the write never reached the peer: {:?}", peer.events);
+    std::thread::sleep(Duration::from_millis(1500));
+    mine.put("kitchen::Lamp:desk\u{1}", 1.0, &json!(true)).unwrap();
+    mine.put("kitchen::Lamp:desk\u{1}power_result", 1.0, &json!("switched on")).unwrap();
+    let out = writer.join().unwrap();
+    assert!(out.contains("switched on"), "the reply carries the peer's receipt: {out}");
+}
