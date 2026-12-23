@@ -166,3 +166,22 @@ fn entity_recall_votes_like_the_c1f() {
     assert!(ev.as_array().map_or(false, |a| !a.is_empty()), "the c1f entity recall has votes to compare: {ev}");
     same(c, n, "the vote with entity recall");
 }
+
+#[test]
+fn the_move_log_votes_like_the_c1f() {
+    let h = seat();
+    h.load_pack("natprobe", "PACK natprobe 1\nIMPORT semtext 1\nIMPORT movelog 1\nSemText.nat lazy getter: recall(this.eid)\n").unwrap(); h.rebuild(); h.pump();
+    for (k, t) in [("a", "Wombats dig burrows near the creek."), ("b", "Koalas sleep in eucalyptus trees."), ("c", "Wombats sleep in burrows by day."), ("d", "Tides turn twice a day.")] { born_text(&h, &format!("Leaf:x:{k}:body"), t); }
+    // N = 4 events; `wombat` is held by a (move 0.8) and d (0.2), `burrow` by a (0.5): the rarer a thing, the more its moves weigh
+    h.born("MoveLog:all", "MoveLog", props(json!({"of": "all"})), "person"); h.pump();
+    h.write("MoveLog:all", "n", json!(4), "person");
+    h.write("Word:lemma:wombat", "ml_held_by", json!([{"t": "Leaf:x:a:body", "h": 0.8}, {"t": "Leaf:x:d:body", "h": 0.2}]), "person");
+    h.write("Word:lemma:burrow", "ml_held_by", json!([{"t": "Leaf:x:a:body", "h": 0.5}]), "person");
+    h.write("Leaf:x:a:body", "field_moves", json!([{"e": "Word:lemma:wombat", "s": 0, "m": 0.8}, {"e": "Word:lemma:burrow", "s": 0, "m": 0.5}]), "person");
+    h.write("Leaf:x:d:body", "field_moves", json!([{"e": "Word:lemma:wombat", "s": 0, "m": 0.2}]), "person");
+    h.pump();
+    let (c, n) = both(&h, "Leaf:x:c:body");
+    let ml = h.get("Leaf:x:c:body", "movelog_votes");
+    assert!(ml.as_array().map_or(false, |a| !a.is_empty()), "the c1f move log has votes to compare: {ml}");
+    same(c, n, "the vote with the move log");
+}
