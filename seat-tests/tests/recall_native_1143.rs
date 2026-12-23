@@ -143,3 +143,26 @@ fn a_chat_ask_reads_the_window_back_through_prev_like_the_c1f() {
     assert!(rows(c.clone()).iter().any(|r| r.2.contains("Wombats dig")), "the c1f reads the message before the ask through the window: {c}");
     same(c, n, "the window");
 }
+
+#[test]
+fn entity_recall_votes_like_the_c1f() {
+    let h = seat();
+    h.load_pack("natprobe", "PACK natprobe 1\nIMPORT semtext 1\nIMPORT entityrecall 1\nSemText.nat lazy getter: recall(this.eid)\n").unwrap(); h.rebuild(); h.pump();
+    let texts = [("a", "Wombats dig burrows near the creek.", [1.0, 0.0, 0.0]), ("b", "Koalas sleep in eucalyptus trees.", [0.0, 1.0, 0.0]), ("c", "Wombats sleep in burrows by day.", [0.6, 0.8, 0.0]), ("d", "Tides turn twice a day.", [0.0, 0.0, 1.0])];
+    for (k, t, v) in texts { let e = format!("Leaf:x:{k}:body"); born_text(&h, &e, t); vector(&h, &e, 0, json!(v)); }
+    // two things have a state; the text `a` moved `wombat` (a recorded move) and `b` moved `koala`
+    for (word, v) in [("wombat", json!([0.9, 0.1, 0.0])), ("koala", json!([0.1, 0.9, 0.0]))] {
+        let st = format!("FieldState:Word:lemma:{word}");
+        h.born(&st, "FieldState", props(json!({"of": format!("Word:lemma:{word}"), "n": 3})), "person"); h.pump();
+        h.write(&st, "v", v, "person"); h.pump();
+    }
+    h.write("Leaf:x:a:body", "field_n", json!(1), "person");
+    h.write("Leaf:x:a:body", "field_moves", json!([{"e": "Word:lemma:wombat", "s": 0, "m": 0.7}]), "person");
+    h.write("Leaf:x:b:body", "field_n", json!(1), "person");
+    h.write("Leaf:x:b:body", "field_moves", json!([{"e": "Word:lemma:koala", "s": 0, "m": 0.4}]), "person");
+    h.pump();
+    let (c, n) = both(&h, "Leaf:x:c:body");
+    let ev = h.get("Leaf:x:c:body", "entity_votes");
+    assert!(ev.as_array().map_or(false, |a| !a.is_empty()), "the c1f entity recall has votes to compare: {ev}");
+    same(c, n, "the vote with entity recall");
+}
