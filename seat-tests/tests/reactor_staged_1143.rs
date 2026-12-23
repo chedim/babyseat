@@ -327,3 +327,56 @@ fn an_entity_the_edit_stage_wrote_that_is_already_settled_is_not_held() {
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
     assert_eq!(h.get("Reactor:1", "held"), json!([]), "Thing:a is there and settled: nothing to wait on");
 }
+
+fn to_edit_c(h: &Host) { for i in 1..=3 { say(h, &format!("Reactor-1-{i}"), json!([])); } }
+
+#[test]
+fn a_sleep_as_the_last_call_ends_the_turn_and_the_next_one_waits_for_its_seconds() {
+    let h = host();
+    continuous(&h);
+    h.born("membrane::Chat:main", "Thing", props(json!({"post": null})), "person");
+    to_edit_c(&h);
+    say(&h, "Reactor-1-4", json!([["Chat:main", "sleep", "600"]]));
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "sleeping: no next turn is asked");
+    assert_eq!(h.get("Reactor:1", "sleep_for"), json!(600));
+    assert!(h.get("membrane::Chat:main", "sleep").is_null(), "nothing is written to the chat");
+}
+
+#[test]
+fn the_sleep_ends_when_its_seconds_have_passed() {
+    let h = host();
+    continuous(&h);
+    h.born("membrane::Chat:main", "Thing", props(json!({"post": null})), "person");
+    to_edit_c(&h);
+    say(&h, "Reactor-1-4", json!([["Chat:main", "sleep", "600"]]));
+    h.write("Reactor:1", "sleep_at", json!(1.0), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-5"), "the next turn starts at recall");
+}
+
+#[test]
+fn a_sleep_that_is_not_the_last_call_or_not_a_number_is_refused() {
+    let h = host();
+    continuous(&h);
+    h.born("membrane::Chat:main", "Thing", props(json!({"post": null})), "person");
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    to_edit_c(&h);
+    say(&h, "Reactor-1-4", json!([["Chat:main", "sleep", "60"], ["Thing:a", "n", "5"]]));
+    assert!(h.get("Reactor:1", "serr").as_str().unwrap().contains("last"), "{}", h.get("Reactor:1", "serr"));
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-5"), "asked again");
+    say(&h, "Reactor-1-5", json!([["Chat:main", "sleep", "soon"]]));
+    assert!(h.get("Reactor:1", "serr").as_str().unwrap().contains("number"), "{}", h.get("Reactor:1", "serr"));
+}
+
+#[test]
+fn a_message_of_the_person_wakes_a_sleeping_reactor() {
+    let h = host();
+    continuous(&h);
+    h.born("membrane::Chat:main", "Thing", props(json!({"post": null})), "person");
+    to_edit_c(&h);
+    say(&h, "Reactor-1-4", json!([["Chat:main", "sleep", "600"]]));
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "asleep");
+    h.write("Reactor:1", "unanswered", json!([{"eid": "m1", "text": "hi"}]), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-5"), "a message wakes it: the next turn starts at recall");
+}

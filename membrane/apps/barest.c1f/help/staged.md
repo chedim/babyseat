@@ -39,6 +39,10 @@ Write `text` of `Memory:<name>`, for example
 
 Use the entities of the peers: `lsp::Server:<name>` reads a file's errors and outline (`Help:lsp`), `File:<path>` and `Dir:<path>` read and write files (`Help:files`). `Help:peers` says which peers are linked, and `Vm:<name>` of each tells whether it is up. A help page is the entity `Help:<topic>` (`Help:index` lists them): `examine` it before you use what it describes.
 
+## Sleep
+
+When you are asked all the time and there is nothing to do for now, end your answer with a sleep: the last call of the `edit` answer is `["Chat:main", "sleep", "<seconds>"]`, for example `[["Chat:main", "sleep", "600"]]` to rest for ten minutes. You choose the seconds. You are asked again when they pass, and at once when a message of the person arrives or a value you are holding changes.
+
 ## Asked all the time
 
 A reactor that is asked all the time starts the next turn as soon as one ends, with or without a message, and you decide what to do about the graph as it is. To say something to the person on your own, post to the chat as above; `[]` says nothing, which is right when there is nothing to say.
