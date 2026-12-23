@@ -4,7 +4,7 @@ PACK fs 1
 -- THE fs STDLIB PACK (#1044): files and folders as entities, read by getters, changed by writes. Native, no Python.
 --   File:<path> content (what is in the file), info {exists, kind, size, mtime}
 --   Dir:<path>  entries [{name, kind, size, mtime}], names
--- The KEY IS THE PATH (`File:~/notes/a.md`, `Dir:/tmp`): a path is absolute, ~/..., or relative to the seat's folder, and reads need nothing else.
+-- The KEY IS THE PATH (`File:~/notes/a.md`, `Dir:/tmp`): a path is absolute, ~, ~/..., or relative to the seat's folder, and `.`, `..` and doubled slashes are folded out of it before it is used (drivers `resolve`); reads need nothing else.
 -- A `path` written on the entity wins over the key (`at` is the one the reads use), and the effect verbs below take their path from the written `path` only. Reads are asked like sql(): the field reads None until
 -- the answer lands, and never waits for the disk. They recompute when `path` or `seen` is written (a watcher may write
 -- `seen`).

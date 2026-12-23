@@ -326,7 +326,7 @@ Tests: `seat-tests/tests/peers_1143.rs`, `peers_auth_1143.rs`, `peers_super_1143
 
 A file's `content` is a `lazy cached getter`: the disk is read when something reads `content`, not when the file changes, and what was read is kept until the file does.
 
-`File:<path>` and `Dir:<path>` (`membrane/packs/fs.c1f`) read the disk, and writing their properties writes it: `File.content = …` writes the file, `+=` appends to it, `Dir.entries[name] = File:<other>` moves that file there and `= None` deletes it. The handlers are `on-write`, so a change made by another program is read and never written back. A `read`, `listdir` or `stat` that overlaps a write of its path is made again (`cliffvm:src/drivers.rs`), so a property never keeps a half-written answer.
+`File:<path>` and `Dir:<path>` (`membrane/packs/fs.c1f`) read the disk (a path is absolute, `~`, `~/…` or relative to the seat's folder; `.`, `..` and doubled slashes are folded out of it by its text, links are not followed, so every spelling of one place reads the one file: `resolve` in `cliffvm:src/drivers.rs`), and writing their properties writes it: `File.content = …` writes the file, `+=` appends to it, `Dir.entries[name] = File:<other>` moves that file there and `= None` deletes it. The handlers are `on-write`, so a change made by another program is read and never written back. A `read`, `listdir` or `stat` that overlaps a write of its path is made again (`cliffvm:src/drivers.rs`), so a property never keeps a half-written answer.
 
 ## Property types: a slot declared in a pack
 
