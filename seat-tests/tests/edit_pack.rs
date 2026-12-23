@@ -95,6 +95,9 @@ fn a_unique_hunk_is_applied_and_the_receipt_is_the_diff() {
     assert_eq!(std::fs::read_to_string(&file).unwrap(), "one\n2\nthree\n");
     assert_eq!(prop(&c, "status"), json!("applied"));
     assert_eq!(prop(&c, "pre"), json!("one\ntwo\nthree\n"), "the pre-image is kept for revert");
+    // the peer wrote the disk after the round: the entity reads the file again when asked to (a new `seen`)
+    put(&mut c, &mut f, "Edit:e", "seen", json!("again"));
+    land(&mut c, &mut f);
     assert_eq!(prop(&c, "text"), json!("one\n2\nthree\n"), "the entity reads the file as it is now");
 }
 

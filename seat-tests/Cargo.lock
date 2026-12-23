@@ -98,9 +98,9 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "cliffvm"
-version = "0.5.19"
+version = "0.6.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "4d34835a399521646280c258d43d02a99f78664752a6fa2ed025e1a900e2b9d0"
+checksum = "f3447490209b8ae8938099b9e6119c9ca8d31eed4709e075f01c3db79183a399"
 dependencies = [
  "graphlink-auth",
  "graphlink-bridge",
