@@ -128,6 +128,11 @@ fn ask(h: &Host, k: &str) -> Vec<J> {
     v.as_array().unwrap_or_else(|| panic!("no recall on {e}: {v}")).iter().map(|r| json!({"of": r["semtext"], "score": r["score"]})).collect()
 }
 fn of(rows: &[J]) -> Vec<String> { rows.iter().map(|r| r["of"].as_str().unwrap().to_string()).collect() }
+fn near(a: f64, b: f64, what: &str) { assert!((a - b).abs() < 2e-3, "{what}: {a} vs {b}"); }
+fn held(h: &Host, thing: &str) -> Vec<(String, f64)> {
+    let v = h.get(thing, "ml_held_by");
+    v.as_array().unwrap_or_else(|| panic!("no posting list on {thing}: {v}")).iter().map(|x| (x["t"].as_str().unwrap().to_string(), x["h"].as_f64().unwrap())).collect()
+}
 fn held_of(h: &Host, thing: &str, t: &str) -> f64 { held(h, thing).into_iter().find(|x| x.0 == t).unwrap_or_else(|| panic!("{t} does not hold {thing}: {:?}", held(h, thing))).1 }
 
 fn unit(v: &[f64]) -> Vec<f64> { let n = v.iter().map(|x| x * x).sum::<f64>().sqrt(); v.iter().map(|x| x / n).collect() }
