@@ -24,9 +24,11 @@ A message of the person that waits needs a post, unless what you started is stil
 
 ## Run a program
 
-Write `spawn` of a new `os::Process:<key>`, where `<key>` is a name you choose. To run `uname -a`, answer the `edit` question with
+Write `argv` of a new `os::Process:<key>`, where `<key>` is a name you choose, then attach it by writing `members` of `os::Processes:running` with its key in the list (keep the keys that are already there). To run `uname -a`, answer the `edit` question with
 
-    [["os::Process:uname1", "spawn", "{\"id\": \"1\", \"argv\": [\"uname\", \"-a\"]}"]]
+    [["os::Process:uname1", "argv", "[\"uname\", \"-a\"]"], ["os::Processes:running", "members", "[\"uname1\"]"]]
+
+To stop a program, write `members` again without its key.
 
 The entity is shown to you under HELD while it runs. Before the program has ended there is no output: end the round with `[]` and wait. You are asked again when it changes, and then HELD shows its `status`, `rc` and `output`: post what the output says, in the words it has, never what you expect it to say.
 
