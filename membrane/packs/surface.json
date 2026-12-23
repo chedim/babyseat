@@ -201,8 +201,10 @@
       "Boot",
       "Cron"
     ],
-    "members": 34,
-    "writes": [],
+    "members": 36,
+    "writes": [
+      "*.at"
+    ],
     "claims": [],
     "boot_facts": [],
     "resident": [
@@ -230,22 +232,6 @@
     "boot_facts": [
       "ledger"
     ]
-  },
-  "dev": {
-    "imports": [
-      "boot",
-      "proc"
-    ],
-    "classes": [
-      "Boot"
-    ],
-    "members": 1,
-    "writes": [
-      "Command:gh.cmd",
-      "Command:git.cmd"
-    ],
-    "claims": [],
-    "boot_facts": []
   },
   "door": {
     "imports": [
@@ -515,11 +501,10 @@
     "classes": [
       "Cliff",
       "Pack",
-      "Query",
       "Request",
       "Return"
     ],
-    "members": 129,
+    "members": 113,
     "writes": [
       "*.[]",
       "*.replied_at",
@@ -609,7 +594,7 @@
       "*.fail",
       "*.landed",
       "*.pass_n",
-      "Fetch:embed.request",
+      "Fetch:embed.send",
       "membrane:*.retire",
       "membrane:*=EmbedAsk()",
       "membrane::Embed:queue.asked",
@@ -655,7 +640,7 @@
     "classes": [
       "Fetch"
     ],
-    "members": 1,
+    "members": 6,
     "writes": [],
     "claims": [],
     "boot_facts": [],
@@ -948,7 +933,7 @@
     ],
     "members": 21,
     "writes": [
-      "Fetch:*.request"
+      "Fetch:*.send"
     ],
     "claims": [],
     "boot_facts": [
@@ -1051,8 +1036,8 @@
     ],
     "members": 52,
     "writes": [
-      "*.request",
       "*.retire",
+      "*.send",
       "Identifier:*.mentioned_in",
       "Identifier:*=Identifier()",
       "Path:*.mentioned_in",
@@ -1075,30 +1060,6 @@
     "writes": [],
     "claims": [],
     "boot_facts": []
-  },
-  "methods": {
-    "imports": [
-      "boot",
-      "proc"
-    ],
-    "classes": [
-      "Boot",
-      "Methods",
-      "Tool"
-    ],
-    "members": 52,
-    "writes": [
-      "Command:*.cmd",
-      "Command:*.from_method",
-      "Command:*.params",
-      "Command:*.read_only",
-      "Methods:review.untranslated"
-    ],
-    "claims": [],
-    "boot_facts": [],
-    "resident": [
-      "Tool"
-    ]
   },
   "migrate_rosie": {
     "imports": [
@@ -1219,23 +1180,6 @@
     "claims": [],
     "boot_facts": []
   },
-  "proc": {
-    "imports": [],
-    "classes": [
-      "Channel",
-      "Command"
-    ],
-    "members": 12,
-    "writes": [],
-    "claims": [],
-    "boot_facts": [
-      "command_timeout_s"
-    ],
-    "resident": [
-      "Command",
-      "Channel"
-    ]
-  },
   "reactor": {
     "imports": [
       "boot",
@@ -1278,7 +1222,7 @@
     "members": 18,
     "writes": [
       "*.models_ready",
-      "Fetch:tags.request",
+      "Fetch:tags.send",
       "Minds:seat.chat",
       "Minds:seat.cortex",
       "Minds:seat.cortex_auth",
@@ -1356,7 +1300,9 @@
       "/ui/settings"
     ],
     "boot_facts": [
-      "seat_default"
+      "seat_default",
+      "sql_db",
+      "sql_mode"
     ],
     "resident": [
       "Setting"
@@ -1367,21 +1313,13 @@
       "boot"
     ],
     "classes": [
-      "Boot",
-      "SqlQuery",
-      "SqlSource"
+      "SqlQuery"
     ],
-    "members": 17,
-    "writes": [
-      "SqlSource:*.mode",
-      "SqlSource:*.path"
-    ],
+    "members": 16,
+    "writes": [],
     "claims": [],
-    "boot_facts": [
-      "sql_sources"
-    ],
+    "boot_facts": [],
     "resident": [
-      "SqlSource",
       "SqlQuery"
     ]
   },
@@ -1529,12 +1467,15 @@
       "Form",
       "Wizard"
     ],
-    "members": 7,
+    "members": 9,
     "writes": [
       "Peer:claude.entry",
+      "Peer:cron.entry",
       "Peer:fs.entry",
+      "Peer:http.entry",
       "Peer:openai.entry",
       "Peer:os.entry",
+      "Peer:sql.entry",
       "Setting:chat.name.set",
       "Setting:model.chat.set",
       "membrane::Chat:main.input",
@@ -1552,6 +1493,8 @@
       "seat_backend",
       "seat_cwd",
       "seat_data_dir",
+      "sql_db",
+      "sql_mode",
       "started"
     ]
   }

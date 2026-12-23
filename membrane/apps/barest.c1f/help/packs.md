@@ -16,7 +16,6 @@ Comments start with `--`.
 
 ```c1f
 PACK lamps 1
-IMPORT proc 1
 -- a class this pack owns, with a getter and a setter
 Lamp.lit getter: this.power == 'on'
 Lamp.power on-setter log:

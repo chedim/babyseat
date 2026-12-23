@@ -18,7 +18,7 @@ Router.on getter: ([b.router_on for b in instances('Boot')] or [False])[0] == Tr
 
 Router.refresh on-setter router-fetch:
   WHEN this.refresh != None:
-    ('Fetch:tags').request = {'id': ${this.refresh}['id'], 'url': this.backend + '/api/tags', 'timeout_s': 10}
+    ('Fetch:tags').send = {'id': ${this.refresh}['id'], 'url': this.backend + '/api/tags', 'timeout_s': 10}
 
 -- the receipt of a tag fetch (its id names the request that asked): stamp the rows (a setter sees getters as they were before the
 -- round, so the rows are carried in a property), then rows -> entities and the asker is told

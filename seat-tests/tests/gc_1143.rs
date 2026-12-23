@@ -1,6 +1,6 @@
 //! GARBAGE COLLECTION OF VIRTUAL ENTITIES (#1143, operator 2026-11-13; docs/cliffvm.md, "Garbage collection"): a virtual entity is collected at the end of the round in which nothing
 //! holds it any more. Holders: ownership (a colon-path child lives with its parent), a reference (a `{"$ref": id}` value in a property of a live entity), in-flight drivers (a
-//! connection, an effect, a running command's chunks). A plain read holds nothing. Roots: stored entities, packs, the drivers' in-flight work.
+//! connection, an effect). A plain read holds nothing. Roots: stored entities, packs, the drivers' in-flight work.
 mod common;
 
 use cliffvm::host::{Host, Options};
@@ -144,64 +144,4 @@ fn a_replay_of_the_journal_ends_in_the_same_stored_state() {
     r.replay(&h.journal());
     assert_eq!(r.rows(), h.rows(), "replay-equal stored state");
     assert!(r.snapshot().keys().all(|k| !k.starts_with("Req:")), "and no virtual entity is left in the replay");
-}
-
-// ---- the drivers' in-flight work holds: a running command's chunks ------------------------------------------------------------------------------
-const CHUNKS: &str = "PACK gcc 1
-IMPORT proc 1
-VIRTUAL Chunk
-Chunk.size getter: len(str(this.data or ''))
-";
-
-#[test]
-fn a_running_commands_chunks_are_held_while_it_runs_and_collected_when_it_is_over() {
-    let file = tmpfile("chunks");
-    let h = Host::open(Options::new(Some(file))).unwrap();
-    let r = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../membrane/packs");
-    h.load_app(&r.join("proc.c1f"), true).unwrap();
-    h.load_pack("gcc", CHUNKS).unwrap();
-    h.rebuild();
-    let dir = std::env::temp_dir().join(format!("gc-chunks-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    h.born("Command:c", "Command", props(json!({})), "person");
-    h.write("Command:c", "run", json!({"id": "r1", "cmd": ["sh", "-c", "echo one; sleep 0.6; echo two; sleep 0.3"], "partial": true}), "person");
-    let (mut most, mut done) = (0, false);
-    let t = std::time::Instant::now();
-    while t.elapsed() < std::time::Duration::from_secs(20) {
-        h.pump();
-        let n = h.snapshot().keys().filter(|k| k.starts_with("Chunk:")).count();
-        most = most.max(n);
-        if h.get("Command:c", "run_result") != J::Null { done = true; h.pump(); h.pump(); break; }
-        std::thread::sleep(std::time::Duration::from_millis(40));
-    }
-    assert!(done, "the command finished: {} / {}", h.get("Command:c", "run_result"), h.get("Command:c", "running"));
-    assert!(most >= 1, "its chunks were held while it ran (most at once: {most})");
-    assert_eq!(h.snapshot().keys().filter(|k| k.starts_with("Chunk:")).count(), 0, "and collected once it is over: nothing holds them");
-}
-
-#[test]
-fn a_killed_commands_chunks_are_collected_after_its_timeout_receipt_and_the_command_stays_pinned_with_its_reasoned_nulls() {
-    let file = tmpfile("timeout");
-    let h = Host::open(Options::new(Some(file))).unwrap();
-    let r = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../membrane/packs");
-    h.load_app(&r.join("proc.c1f"), true).unwrap();
-    h.load_pack("gcc", CHUNKS).unwrap();
-    h.rebuild();
-    h.born("Command:t", "Command", props(json!({})), "person");
-    h.write("Command:t", "run", json!({"id": "t1", "cmd": ["sh", "-c", "echo one; sleep 30"], "partial": true, "timeout_s": 1}), "person");
-    let t = std::time::Instant::now();
-    let mut most = 0;
-    while t.elapsed() < std::time::Duration::from_secs(20) {
-        h.pump();
-        most = most.max(h.snapshot().keys().filter(|k| k.starts_with("Chunk:")).count());
-        if h.get("Command:t", "run_result") != J::Null { h.pump(); h.pump(); break; }
-        std::thread::sleep(std::time::Duration::from_millis(40));
-    }
-    assert_eq!(h.get("Command:t", "run_result")["status"], json!("timeout"));
-    assert!(most >= 1, "its chunk was held while it ran");
-    assert_eq!(h.snapshot().keys().filter(|k| k.starts_with("Chunk:")).count(), 0, "the killed command's chunks are collected after its receipt");
-    // a Command is resident (never evicted by the memory policy) and its reasoned nulls still read
-    assert!(h.snapshot().contains_key("Command:t"));
-    assert_eq!(h.get("Command:t", "output"), J::Null);
-    assert_eq!(h.get("Command:t", "partial_output"), json!("one\n"));
 }

@@ -186,7 +186,7 @@ SemText.ask_job getter:
     {'id': {'ask': this.eid} if sts == None else {'ask': this.eid, 'starts': sts}, 'input': inp, 'url': root + '/api/embed', 'model': md} if root != '' and md != None and strip(str(this.text or '')) != '' and len(inp) > 0 else None
 SemText.ask_job on-setter recall-ask-embed:
   WHEN this.ask_job != None:
-    (this.ask_fetch).request = {'id': this.ask_job['id'], 'url': this.ask_job['url'], 'method': 'POST', 'timeout_s': 10, 'headers': {'Content-Type': 'application/json'}, 'body': {'model': this.ask_job['model'], 'input': this.ask_job['input']}}
+    (this.ask_fetch).send = {'id': this.ask_job['id'], 'url': this.ask_job['url'], 'method': 'POST', 'timeout_s': 10, 'headers': {'Content-Type': 'application/json'}, 'body': {'model': this.ask_job['model'], 'input': this.ask_job['input']}}
 -- (a call not made yet is a plain null: no reason that a write's reply would list)
 SemText.ask_rr getter:
   WHEN this.recall_on != True: None
@@ -237,7 +237,7 @@ Memory.ask_input getter: [s['text'] for s in head(this.sentences or [], 64)]
 -- out then (its receipt went with the entity)
 Memory.in_flight getter: this.ask_job != None and ${${this.ask_rr}['id']}['ask'] != this.eid and (this.emb_n or 0) < len(this.sentences or [])
 Memory.emb_n on-setter note-call-done:
-  WHEN this.emb_n != None and this.emb_n >= len(this.sentences or []) and ${this.ask_fetch}['request'] != None:
+  WHEN this.emb_n != None and this.emb_n >= len(this.sentences or []) and ${this.ask_fetch}['send'] != None:
     (this.ask_fetch).retire = True
 SemText.assoc_n getter: ${'recall:dials'}['assoc_n']
 SemText.assoc_clip getter: ${'recall:dials'}['assoc_clip']

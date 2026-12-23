@@ -115,14 +115,10 @@ fn what_a_call_creates_says_the_message_of_the_turn_and_keeps_saying_it_after_th
     let port = run.port;
     rpc_x(port, None, "entity_write", json!({"spec": MSG, "prop": "text", "value": "hello"}));
     // (a) an entity_write with the turn's header
-    let t = std::thread::spawn(move || rpc_x(port, Some(MSG), "entity_write", json!({"spec": "Command:slow", "prop": "run", "value": {"id": "r1", "cmd": "sleep 1"}, "wait": 30})));
-    assert_eq!(cause_of(port, "Command:slow"), MSG, "the message is the cause");
-    let reqs = rpc_x(port, None, "run_cliff", json!({"code": "join([r.eid for r in instances('Request') if r.mc_turn == '".to_string() + MSG + "' and r.mc_tool == 'entity_write'], ' ')"}));
-    let req = reqs.trim().to_string();
-    assert!(req.starts_with("Request:"), "the call's Request is alive while the call is open: {reqs}");
-    let _ = t.join();
-    wait("the call's Request is collected", || (read(port, "Command:slow", "born_by") == MSG && read(port, &req, "mc_turn").contains("collected")).then_some(()));
-    assert_eq!(read(port, "Command:slow", "born_by"), MSG, "after the Request is gone the chain still ends at the message");
+    rpc_x(port, Some(MSG), "entity_write", json!({"spec": "Box:slow", "prop": "n", "value": 1}));
+    assert_eq!(cause_of(port, "Box:slow"), MSG, "the message is the cause");
+    wait("the call's Request is collected", || (read(port, "Box:slow", "born_by") == MSG).then_some(()));
+    assert_eq!(read(port, "Box:slow", "born_by"), MSG, "after the Request is gone the chain still ends at the message");
     // (b) a run_cliff block creating an entity
     rpc_x(port, Some(MSG), "run_cliff", json!({"code": "Box:9.n = 1"}));
     assert_eq!(cause_of(port, "Box:9"), MSG, "the block's creations are charged to the message, not to the scratch entity that runs it");

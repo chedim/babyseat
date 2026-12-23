@@ -21,7 +21,7 @@ LlmCall.req getter:
   ELSE: {'id': {'call': this.eid, 'about': this.about, 'cid': str(this.id or this.n)}, 'url': this.root + str(${this.entry}['chat_path'] or '/v1/chat/completions'), 'method': 'POST', 'headers': {'Content-Type': 'application/json'}, 'bearer_env': ${this.entry}['api_key_env'], 'timeout_s': 300, 'body': ({'model': this.model_name, 'stream': False, 'messages': this.msgs, 'reasoning': this.reasoning} if this.reasoning != None else {'model': this.model_name, 'stream': False, 'messages': this.msgs})}
 LlmCall.req on-setter llm-send:
   WHEN this.req != None:
-    ('Fetch:llm:' + this.n).request = this.req
+    ('Fetch:llm:' + this.n).send = this.req
     this.retire = True
 -- THE CALL ENTITY ENDS WHEN ITS REQUEST IS SENT (it holds nothing the receipt needs: the request's `id` carries `about`, `cid` and the model). A call entity that stayed alive was sent again at every change of the entity it is about (its `around` is part of the request).
 -- THE RECEIPT IS DELIVERED IN THE ROUND IT ARRIVES (a lost call, Memo 2026-11-29: the call entity and its Fetch are collected as soon as nothing holds them, and the receipt used to be noticed by a later clock beat, after the collection: the model had answered and

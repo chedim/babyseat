@@ -1,6 +1,6 @@
 //! The `Cron` entity (#1143, operator 2026-11-16): `Cron:<name> {schedule, enabled}`. The pack (`membrane/packs/cron.c1f`) parses the schedule, computes the
-//! next time and arms ONE timer with the driver verb `Cron.arm = {id, at}`; the driver (store.rs `arm_timer` / `fire_due`) only waits and answers with the receipt
-//! `arm_result`, which the pack turns into `fired = {id, at}`. Every test runs on a FAKE CLOCK (a settable time handed to the host: nothing sleeps) in a fixed
+//! next time and writes it as `at` of the cron peer's entity `cron::Cron:<name>` (the peer fires it: `cron_peer_1143.rs` runs the real peer; here no peer is joined, the plan is only computed).
+//! Every test runs on a FAKE CLOCK (a settable time handed to the host: nothing sleeps) in a fixed
 //! zone with no daylight saving (`TZ=Etc/GMT-2`, UTC+2), so the expected epochs are plain arithmetic.
 mod common;
 
@@ -131,39 +131,6 @@ fn next_is_the_first_matching_minute_strictly_after_now_in_the_local_zone() {
 }
 
 #[test]
-fn a_fire_writes_fired_once_and_an_ordinary_setter_reacts() {
-    let (_d, c, h) = start("fire");
-    cron(&h, "tick", "@every 10s");
-    assert_eq!(s(&h, "tick", "next").as_f64(), Some(t0() + 10.0));
-    go(&h, &c, t0() + 9.0);
-    assert!(s(&h, "tick", "fired").is_null() && s(&h, "tick", "seen").is_null(), "not yet: nothing fires before its time");
-    go(&h, &c, t0() + 10.0);
-    assert_eq!(s(&h, "tick", "fired")["at"].as_f64(), Some(t0() + 10.0), "{}", s(&h, "tick", "fired"));
-    assert!(s(&h, "tick", "fired")["id"].is_string());
-    assert_eq!(s(&h, "tick", "seen"), json!(1), "the setter on Cron.fired ran once");
-    assert_eq!(s(&h, "tick", "last").as_f64(), Some(t0() + 10.0));
-    assert_eq!(s(&h, "tick", "next").as_f64(), Some(t0() + 20.0), "armed again for the slot after");
-    go(&h, &c, t0() + 10.5);
-    go(&h, &c, t0() + 19.9);
-    assert_eq!(s(&h, "tick", "seen"), json!(1), "the same fire is not delivered twice");
-    go(&h, &c, t0() + 20.0);
-    go(&h, &c, t0() + 30.0);
-    assert_eq!(s(&h, "tick", "seen"), json!(3));
-    assert_eq!(s(&h, "tick", "dropped"), J::Null, "nothing was late");
-}
-
-#[test]
-fn a_cron_field_schedule_fires_on_its_minute() {
-    let (_d, c, h) = start("field");
-    cron(&h, "five", "*/5 * * * *");
-    go(&h, &c, at(MON, 10, 34) + 59.0);
-    assert!(s(&h, "five", "fired").is_null());
-    go(&h, &c, at(MON, 10, 35));
-    assert_eq!(s(&h, "five", "fired")["at"].as_f64(), Some(at(MON, 10, 35)));
-    assert_eq!(s(&h, "five", "next").as_f64(), Some(at(MON, 10, 40)));
-}
-
-#[test]
 fn disabling_disarms_and_writing_the_schedule_arms_again() {
     let (_d, c, h) = start("rearm");
     cron(&h, "r", "@every 10s");
@@ -185,63 +152,3 @@ fn disabling_disarms_and_writing_the_schedule_arms_again() {
     assert!(s(&h, "r", "fired").is_null());
 }
 
-#[test]
-fn after_a_restart_the_missed_runs_are_skipped_and_the_timer_is_armed_for_the_next_one() {
-    let (d, c, h) = start("restart");
-    cron(&h, "t", "@every 10s");
-    go(&h, &c, t0() + 10.0);
-    assert_eq!(s(&h, "t", "seen"), json!(1));
-    drop(h);                                              // the seat stops; ten fires' worth of time passes
-    c.set(t0() + 105.0);
-    let h = host_at(&d, &c, true);                        // the restart: rows restored, the boot re-arms every Cron
-    assert_eq!(s(&h, "t", "seen"), json!(1), "no catch-up: the missed runs did not run");
-    assert_eq!(s(&h, "t", "next").as_f64(), Some(t0() + 115.0), "armed from the restart time, for the next slot");
-    go(&h, &c, t0() + 114.0);
-    assert_eq!(s(&h, "t", "seen"), json!(1));
-    go(&h, &c, t0() + 115.0);
-    assert_eq!(s(&h, "t", "seen"), json!(2), "and it fires once there");
-    assert_eq!(s(&h, "t", "dropped"), J::Null, "skipped missed runs are not counted as dropped: they were never due while the seat ran");
-}
-
-#[test]
-fn a_second_fire_that_comes_while_the_first_is_still_being_handled_is_dropped_and_counted() {
-    let (_d, c, h) = start("drop");
-    cron(&h, "d", "@every 1s");
-    // the engine was busy for three and a half seconds: slots at +1, +2, +3 are all past when it looks again
-    go(&h, &c, t0() + 3.5);
-    assert_eq!(s(&h, "d", "seen"), json!(1), "one fire is delivered, the others are not queued");
-    assert_eq!(s(&h, "d", "fired")["at"].as_f64(), Some(t0() + 1.0));
-    assert_eq!(s(&h, "d", "dropped"), json!(2), "the slots at +2 and +3 are counted");
-    assert_eq!(s(&h, "d", "next").as_f64(), Some(t0() + 4.0), "armed for the first slot still ahead");
-    go(&h, &c, t0() + 4.0);
-    assert_eq!(s(&h, "d", "seen"), json!(2));
-}
-
-#[test]
-fn the_fire_is_journalled_once_and_a_replay_ends_in_the_same_state_without_firing() {
-    let (_d, c, h) = start("replay");
-    cron(&h, "j", "@every 10s");
-    go(&h, &c, t0() + 10.0);
-    go(&h, &c, t0() + 20.0);
-    assert_eq!(s(&h, "j", "seen"), json!(2));
-    let j = h.journal();
-    let receipts: Vec<_> = j.iter().filter(|l| matches!(l, cliffvm::host::Line::Write { eid, prop, .. } if eid == "Cron:j" && prop == "arm_result")).collect();
-    assert_eq!(receipts.len(), 2, "each fire is ONE outside write: {receipts:?}");
-    assert!(receipts.iter().all(|l| l.writer() == "host:record:arm"), "stamped as a recorded receipt");
-    // replay: no drivers (no timer to arm, nothing to wait for), the clock far ahead: nothing may fire
-    zone();
-    let mut o = Options::new(None);
-    o.effects = false;
-    let late = c.0.clone();
-    c.set(t0() + 10_000.0);
-    o.clock = Box::new(move || f64::from_bits(late.load(Ordering::SeqCst)));
-    let r = Host::open(o).unwrap();
-    for n in ["entity", "boot", "cron", "cron_probe"] { r.load_pack(n, &pack_or_probe(n)).unwrap(); }
-    r.rebuild();
-    r.replay(&j);
-    for p in ["fired", "seen", "last", "dropped", "due", "next", "schedule"] {
-        assert_eq!(r.get("Cron:j", p), h.get("Cron:j", p), "{p}: a replay equals the live run");
-    }
-    r.pump();
-    assert_eq!(r.get("Cron:j", "seen"), json!(2), "a replay does not fire again");
-}

@@ -1,5 +1,30 @@
 PACK fetch 1
 RESIDENT Fetch
--- THE OUTBOUND HTTP DRIVER's class (cliffvm:src/fetch.rs): `Fetch:<x>.request = {id, url, ...}` is the effect, `request_result` the receipt
--- ({id, status, rc, head, http_status, headers, body}). A pack that makes a call IMPORTs this pack and adds its own getters/setters.
+-- A `Fetch:<x>` is the seat's handle on a request of the http peer (`graphlink-http`, namespace `http`; docs/graph-link.md 18d; docs/entity-api.md). The class is c1f only: no engine verb runs the request.
+--   Fetch:<x>.send = {id, url, method?, headers?, body?, timeout_s?, bearer_env?, stream?, lines?, keep?, ca_pem?}
+-- MAKES the peer's entity `http::Fetch:<x>:<n>` (n counts the requests of this handle; the peer makes a request once per entity, so each request is a new entity) with those props, `id` kept here: the peer makes the request, and
+-- the response is read from that entity. When it is over the receipt is written here, as before: `request_result` = {id, status, rc, head, http_status, headers, body}
+-- (`status` ok when the server answered, any http status, else error with `rc` 1; `head` is the status line or the reason; `headers` have lower case names). A pack that makes a call IMPORTs this pack and adds its own getters/setters.
+-- The peer speaks http and https (rustls, the webpki roots; `ca_pem` adds trusted roots). No timeout and no body cap unless the request says so.
+-- A retired Fetch removes its peer entity (and the one a new request replaces is removed).
 Fetch.kind getter: 'fetch'
+Fetch.hid getter: 'http::' + str(this.eid) + ':' + str(this.seq or 0) if this.seq != None else None
+Fetch.send on-setter fetch-send:
+  WHEN this.send != None:
+    fq = this.send
+    fn = (this.seq or 0) + 1
+    FOR old IN ([this.hid] if this.seq != None else []):
+      (old) = None
+    this.seq = fn
+    ('http::' + str(this.eid) + ':' + str(fn)) = Fetch(url: fq['url'], method: fq['method'], headers: fq['headers'], body: fq['body'], timeout_s: fq['timeout_s'], bearer_env: fq['bearer_env'], stream: fq['stream'], lines: fq['lines'], keep: fq['keep'], ca_pem: fq['ca_pem'])
+-- over: the peer says `finished` = true once the request is over (false until then), and the props of the end (`status`, `ms`, the `body` of an answer) are in: they arrive one by one
+Fetch.over getter: (${this.hid}['finished'] == True and ${this.hid}['status'] != None and ${this.hid}['ms'] != None and (${this.hid}['status'] != 'ok' or (this.send['stream'] == True and this.send['keep'] != True) or ${this.hid}['body'] != None)) if this.hid != None and this.send != None else None
+Fetch.receipt getter:
+  WHEN this.hid == None or this.send == None or this.over != True: None
+  ELSE: {'id': this.send['id'], 'status': ${this.hid}['status'], 'rc': 0 if ${this.hid}['status'] == 'ok' else 1, 'head': ${this.hid}['head'], 'http_status': ${this.hid}['http_status'] if ${this.hid}['status'] == 'ok' else None, 'headers': ${this.hid}['headers'] if ${this.hid}['status'] == 'ok' else None, 'body': ${this.hid}['body'] if ${this.hid}['status'] == 'ok' and (this.send['stream'] != True or this.send['keep'] == True) else None, 'started': ${this.hid}['started'], 'finished': ${this.hid}['started'] + ${this.hid}['ms'] / 1000, 'ms': ${this.hid}['ms']}
+Fetch.receipt on-setter fetch-landed:
+  WHEN this.receipt != None:
+    this.request_result = this.receipt
+Fetch.retire on-setter fetch-forget:
+  WHEN this.retire == True and this.hid != None:
+    (this.hid) = None

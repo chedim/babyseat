@@ -11,22 +11,26 @@ The rules for what a class, a peer or a tool may offer (operator, 2026-12-23). T
 7. **History is the journal.** Every attach, detach and write is journaled and replayable after the live entity is gone (docs/cliffvm.md). A removed entity is still in the journal; `retire` of a finished thing only forgets it.
 8. **Atomic, and all entities equal.** A write returns when its owner has taken it; from then on the entity exists and reads serve. No rule names a class or a namespace: an entity of another graph behaves like a local one.
 9. **Ideally, cliffvm is glue between peers.** It holds the graph, runs the packs and carries the link; it would have no drivers. Every effect on the world (files, processes, network, SQL, timers, channels) is a peer's, found in that peer's graph.
-10. **Copy a model, do not invent one.** Name the precedent: Kubernetes `Job`, `Pod` and the controller's desired state, Linux `siginfo`, WebDAV, Jira's REST resources, HAR.
+10. **No default limits (operator, 2026-12-23).** The seat is a programming language: it has no limits of its own and lets a developer shoot themselves in the foot. No default cap exists anywhere (the engine, the packs, the helps, the peers): a limit exists only when the owner sets it, and unset means unlimited. A peer's size, count and time numbers are its owner's, never a default; the seat's wiring (`wizard.c1f`) sets none of its own beyond the numbers a peer cannot start without (its link's `--slots`, `--key-cap`, `--val-cap`, and the os peer's `--out-cap`, which the program requires).
+11. **Copy a model, do not invent one.** Name the precedent: Kubernetes `Job`, `Pod` and the controller's desired state, Linux `siginfo`, WebDAV, Jira's REST resources, HAR.
 
 ## What changes across everything
 
 Found by reading the engine's verb list (`cliffvm:src/drivers.rs` `VERBS`, 20 verbs), the peers' writable props and the door's tools. Each row: what is a call now, and the graph it becomes.
 
-**cliffvm: the 20 driver verbs** (a write of the verb runs an effect) leave cliffvm over time, as peers take them (`src/drivers.rs, `fetch.rs`, `http.rs`, the Command, Channel, Cron, Store and SqlQuery code). Each group goes to the peer that owns that part of the world: `File` to `graphlink-fs` (built; the verbs are removed from cliffvm and the packs write `fs::File:<path>`, docs/graph-link.md 18b), `Command` and `Channel` to `graphlink-os`, `Cron` to a timer peer, `Http`, `Request` and `Fetch` to a network peer, `SqlQuery` and `Store` to a database peer. The graph each exposes:
+**cliffvm: the driver verbs left, and where each went.** Built (operator 2026-12-23): `File.write/move/delete` to `graphlink-fs` (`fs::File:<path>`, docs/graph-link.md 18b), `Command.run/stop` and `Channel.*` to `graphlink-os` (`os::Process:<key>` attached to `os::Processes:running`; a Channel is a Process whose input is `os::Process:<key>:stdin:<n>` acts), `Cron.arm` to `graphlink-cron` (`cron::Cron:<name>` with `at`), `Fetch.request` to `graphlink-http` (`http::Fetch:<name>`, request props at creation, the response on the same entity), `SqlQuery.run` to `graphlink-sql` (`sql::Query:<name>` with `sql`, `params`, `max_rows`; one database file per peer). Docs/graph-link.md 18d. Not moved: `Http.listen`, `Request.respond`, `.stream`, `.send`, `.end`, `.verify`, `.mint` (the inbound door is the engine's own listener) and `Store.run` (the seat's own store is not ground a peer represents).
 
-| Verb now | The graph instead |
+| Verb | The graph instead |
 |---|---|
-| `File.write`, `File.move`, `File.delete` | A `File` entity's `content` property is the file; the driver writes the file to match. Delete the entity to delete the file; a move is the entity at the new path (WebDAV) |
-| `Command.run`, `Command.stop` | A `Command` attached to the running commands runs; removed from it, it stops |
-| `Channel.open`, `.send`, `.read`, `.close` | A `Channel` in the open channels is open; messages are entities attached to it; closing is removal |
-| `Cron.arm` | A `Cron` in the armed crons is armed; removal disarms it |
-| `Http.listen`, `Request.respond`, `.stream`, `.send`, `.end`, `.verify`, `.mint` | A `Listener` in the live listeners listens; a `Request`'s `response` property is the answer; stream chunks are entities attached to the response (the `Chunk` entities already are) |
-| `Fetch.request`, `SqlQuery.run`, `Store.run` | A `Fetch`, `SqlQuery` or store statement attached to the in-flight list runs; its `response` or `rows` are read from it (HAR for `Fetch`) |
+| `File.write`, `File.move`, `File.delete` | `fs::File:<path>`: `content` is the file; delete the entity to delete it; a move is the entity at the new path |
+| `Command.run`, `Command.stop` | `os::Process:<key>` attached to `os::Processes:running.members` runs; removed from it, it stops |
+| `Channel.open`, `.send`, `.read`, `.close` | a `Process` created without `stdin`, its acts `os::Process:<key>:stdin:<n>` `{text, raw?, until?, quiet_ms?, timeout_s?}` (writes and collects), `:read:<n>` (collects), `:close:<n>` (ends it); each records `stdout`, `stderr`, `matched`, `status` on itself |
+| `Cron.arm` | `cron::Cron:<name>.at` is armed; `at` null or the entity deleted disarms; `fired` is read |
+| `Fetch.request` | `http::Fetch:<name>` created with the request props; the response props are read from it (HAR); http and https (rustls) |
+| `SqlQuery.run` | `sql::Query:<name>` created with `sql`, `params`, `max_rows`; `rows`, `rows_affected`, `status` are read from it |
+| `Http.listen`, `Request.*` | not moved: a `Listener` in the live listeners, a `Request`'s `response` property, chunk entities (design) |
+
+The seat's c1f handles over them (`Fetch:<x>.send`, `SqlQuery:<x>.send`, `Cron:<x>` in `packs/fetch.c1f`, `sql.c1f`, `cron.c1f`) keep the old receipts (`request_result`, `run_result`, `fired`) as props written when the peer's entity says it is over; they make the entity, they call nothing.
 
 **graphlink-os:** `Process.spawn`/`stop`/`signal`/`stdin` become: a Process attached to the running processes starts, removal stops; a signal is a `Signal` entity attached to the process; stdin is a stream entity attached to it. `<verb>_result` props go.
 
@@ -35,17 +39,20 @@ Found by reading the engine's verb list (`cliffvm:src/drivers.rs` `VERBS`, 20 ve
 **graphlink-react, graphlink-selfdev:** `run`, `call`, `ask` writes (`code`, `doing`, `woke`, `lastchat`) become entities attached to the thing they act on.
 
 **The door and the model's tools** (`door_tools.c1f`, the reactor's frame tools)
-- `entity_write` of a verb prop (`File.write`, `Process.spawn`) is gone with the verbs; `entity_write` keeps writing properties and attaching/removing members. Its list of effects (`mc_w_effect`) goes.
+- `entity_write` writes properties and attaches/removes members; it holds no list of effects and waits for no receipt: it answers when the owner has taken the write (`outbox`, rule 8).
 - `run_cliff` runs code: a call. It stays only as the operator's tool, not as the model's way to act; the model acts by editing the graph.
-- Every tool answers when its owner has taken the write; a peer's entity is an entity (rule 8).
 
-**Packs and helps:** every pack that writes a verb and reads `<verb>_result` (`edit.c1f` `File.write_result`, `embed.c1f` and `llm.c1f` `request_result`) reads the entity's own props; `help/os.md`, `help/index.md`, `help/staged.md`, `docs/cliffvm.md` (the "Verb signatures" section and the effects), `docs/graph-link.md` change with each piece, in the same commit as its code.
+**Packs and helps:** every pack reads the entity's own props (`edit.c1f` reads `fs::File`, `embed.c1f`, `llm.c1f`, `router.c1f` and `mentions.c1f` read the receipt of a `Fetch` handle written from `http::Fetch`, `cron.c1f` reads `cron::Cron`, `sql.c1f` reads `sql::Query`); `help/os.md`, `help/c1f.md`, `help/sql.md`, `docs/cliffvm.md` and `docs/graph-link.md` say so.
 
 **Order:** the mechanism first (a peer's collection of members, and reconcile on attach/remove, in cliffvm and the link); then peer by peer, each docs, then tests, then code: os, jira, then the cliffvm effects, then the door.
 
+## What is built
+
+- The os, fs, cron, http and sql peers (graphlink 0.3.1) serve the graphs above; the wizard makes `Peer:os`, `Peer:fs`, `Peer:cron`, `Peer:http` and, with the fact `sql_db`, `Peer:sql`; `scripts/dist/fetch_cliffvm.sh` puts the five programs beside the engine.
+- The door holds a write until its owner has answered (rule 8, `outbox`), and a read of another graph's entity waits for its owner (a getter that reads a pending value reads null until it arrives; `pending_s` is an opt-in fact): `entity_read` no longer answers `pending ... ask again`.
+- The engine's verbs for these effects are removed in cliffvm; the packs no longer depend on them.
+
 ## Not built yet
 
-The target; the code is not there. Built so far: the os peer starts a Process on creation (to be replaced by membership), and the door holds a write until its owner has answered (rule 8, `outbox`).
-
-- Everything in the table above.
-- **Reads:** the first read of another graph's entity still answers `pending: ... (ask again)`; it must return the owner's answer.
+- A peer that restarts forgets its in-flight state (a cron peer its armed timers, the http peer its requests); the seat does not yet plan or send again on the link coming back.
+- `Http.listen` and the `Request` verbs (the inbound door), `Store.run`.

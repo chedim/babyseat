@@ -199,10 +199,3 @@ fn a_prefix_grant_that_does_not_name_pack_cannot_load_a_pack() {
     assert!(!read(&run, "Pack:peerpack", "state").contains("loaded"));
 }
 
-#[test]
-fn a_star_grant_runs_a_command_the_gate_of_effects_is_the_engines() {
-    let (run, _n, mut peer) = seat_with_grants("g-cmd", Some(json!(["*"])), &[]);
-    assert_eq!(ask(&mut peer, "Command:hi", "run", json!({"id": "r1", "cmd": ["echo", "granted"]})), None, "accepted by the policy");
-    let out = wait_for(&run, "Command:hi", "output", "granted", 30);
-    assert!(out.contains("granted"), "the command ran for the granted peer: {out} / {}", read(&run, "Command:hi", "run_result"));
-}

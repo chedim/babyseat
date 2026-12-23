@@ -35,9 +35,10 @@ def release(base: Path, version: str = "0.1.1", target: str = TARGET, *, bad_sum
     (d / f"{name}.tar.gz.sha256").write_text(f"{'0' * 64 if bad_sum else sha(blob)}  {name}.tar.gz\n")
 
 
-def run(base: Path, out: Path, *args: str) -> subprocess.CompletedProcess:
+def run(base: Path, out: Path, *args: str, env=None) -> subprocess.CompletedProcess:
     args = args or ("0.1.1", TARGET, str(out))
-    return subprocess.run(["sh", str(FETCH), *args], capture_output=True, text=True, env={**os.environ, "CLIFFVM_RELEASE_BASE": f"file://{base}"})
+    env = {**os.environ, "CLIFFVM_RELEASE_BASE": f"file://{base}", "GRAPHLINK_PEERS": "", **(env or {})}
+    return subprocess.run(["sh", str(FETCH), *args], capture_output=True, text=True, env=env)
 
 
 def test_the_release_for_a_platform_is_fetched_checked_and_unpacked_to_the_folder_named():
@@ -89,3 +90,31 @@ def test_the_version_the_target_and_the_folder_are_all_required():
     with tempfile.TemporaryDirectory() as t:
         r = run(Path(t), Path(t) / "x", "0.1.1")
         assert r.returncode == 2 and "usage" in r.stderr
+
+
+def test_the_peer_programs_are_built_by_cargo_install_at_the_pinned_version_into_the_bin_folder():
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        release(t / "rel")
+        c = t / "cargo"
+        c.write_text('#!/bin/sh\necho "$@" >> "' + str(t) + '/cargo.log"\nroot=""\nwhile [ $# -gt 0 ]; do [ "$1" = "--root" ] && root=$2; [ "$1" = install ] && crate=$2; shift; done\nmkdir -p "$root/bin"; echo peer > "$root/bin/$crate"\n')
+        c.chmod(0o755)
+        r = run(t / "rel", t / "engine", env={"GRAPHLINK_PEERS": "fs os cron http sql", "CARGO": str(c)})
+        assert r.returncode == 0, r.stderr
+        for p in ["fs", "os", "cron", "http", "sql"]:
+            assert (t / "engine" / "bin" / f"graphlink-{p}").is_file(), p
+        log = (t / "cargo.log").read_text()
+        want = (ROOT / "GRAPHLINK_VERSION").read_text().strip()
+        assert log.count("--version " + want) == 5 and "install graphlink-sql " in log, log
+
+
+def test_a_peer_that_cannot_be_built_leaves_nothing():
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        release(t / "rel")
+        c = t / "cargo"
+        c.write_text("#!/bin/sh\nexit 1\n")
+        c.chmod(0o755)
+        r = run(t / "rel", t / "engine", env={"GRAPHLINK_PEERS": "fs", "CARGO": str(c)})
+        assert r.returncode != 0 and "graphlink-fs" in r.stderr, r.stderr
+        assert not (t / "engine").exists()

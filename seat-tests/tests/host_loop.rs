@@ -306,56 +306,6 @@ fn a_plain_none_written_to_an_entity_destroys_it_by_an_outside_write_a_setter_an
     assert_ne!(h.get("Box:9", "label"), json!("box"), "the getter of the unloaded pack reads as absent");
 }
 
-// ---- a running command's partial output (#1143, the SSE slice) --------------------------------------------------------------------------
-const PARTIAL: &str = "PACK pc 1
-Chunk.kind getter: 'chunk'
-Command.kind getter: 'command'
-Command.seen getter: join([x['d'] for x in sort_by([{'n': c.n, 'd': c.data} for c in instances('Chunk') if c.cmd == this.eid], 'n')], '')
-";
-
-/// `run = {partial: true}`: each read's complete lines arrive as an outside birth `Chunk:<command>:<n>` ({cmd, id, n, data}) BEFORE the
-/// receipt; a run without `partial` makes none; the journal holds the births in order and a replay (no effects) reaches the same state.
-#[test]
-fn a_command_run_with_partial_delivers_its_lines_as_journalled_chunks_before_the_receipt_and_replays() {
-    use_clock(0);
-    let dir = std::env::temp_dir().join(format!("hostloop-partial-{}-{}", std::process::id(), common::unique()));
-    std::fs::create_dir_all(&dir).unwrap();
-    let h = Host::open({ let mut o = Options::new(Some(dir.join("f.sqlite3").to_string_lossy().to_string())); o.clock = ticking(); o }).unwrap();
-    h.load_pack("pc", PARTIAL).unwrap();
-    h.rebuild();
-    let script = "printf 'a\\n'; sleep 0.4; printf 'b\\nc\\n'; sleep 0.4; printf 'tail-without-newline'";
-    h.born("Command:p", "Command", props(json!({"cmd": ["sh", "-c", script]})), "person");
-    h.born("Command:q", "Command", props(json!({"cmd": ["sh", "-c", "printf 'x\\n'"]})), "person");
-    h.write("Command:q", "run", json!({"id": "q", "args": []}), "person");
-    h.write("Command:p", "run", json!({"id": "p", "args": [], "partial": true}), "person");
-    // the first chunk is in while the run is still going (no receipt yet)
-    pump_until(&h, |h| h.get("Command:p", "seen") == json!("a\n"));
-    assert_eq!(h.get("Command:p", "run_result"), J::Null, "a chunk lands before the receipt");
-    assert_eq!(h.get("Command:p", "seen"), json!("a\n"));
-    pump_until(&h, |h| !h.get("Command:p", "run_result").is_null());
-    assert_eq!(h.get("Command:p", "seen"), json!("a\nb\nc\ntail-without-newline"), "every byte, once, in order, the last line without its newline too");
-    assert_eq!(h.get("Command:p", "run_result")["stdout"], json!("a\nb\nc\ntail-without-newline"), "the receipt still carries the whole output");
-    let chunks: Vec<String> = h.snapshot().keys().filter(|k| k.starts_with("Chunk:Command:p:")).cloned().collect();
-    assert_eq!(chunks.len(), 3, "one chunk per read with complete lines, the unterminated tail at the end: {chunks:?}");
-    assert!(!h.snapshot().keys().any(|k| k.starts_with("Chunk:Command:q:")), "no `partial`, no chunks");
-    // the journal: the births, in order, outside (the door's writer); the receipt is not there
-    let j = h.journal();
-    let born: Vec<(String, String)> = j.iter().filter_map(|l| match l { Line::Born { eid, cls, writer, props, .. } if cls == "Chunk" => { assert_eq!(writer, "host:door"); Some((eid.clone(), props["data"].as_str().unwrap().to_string())) } _ => None }).collect();
-    assert_eq!(born.iter().map(|(e, _)| e.as_str()).collect::<Vec<_>>(), ["Chunk:Command:p:1", "Chunk:Command:p:2", "Chunk:Command:p:3"]);
-    assert_eq!(born.iter().map(|(_, d)| d.as_str()).collect::<Vec<_>>().concat(), "a\nb\nc\ntail-without-newline");
-    let live = state(&h);
-    let r = Host::open({ let mut o = Options::new(None); o.effects = false; o }).unwrap();
-    r.load_pack("pc", PARTIAL).unwrap();
-    r.rebuild();
-    r.replay(&j);
-    assert_eq!(r.get("Command:p", "seen"), json!("a\nb\nc\ntail-without-newline"), "the replay rebuilds the partial text from the journal alone");
-    let replayed = state(&r);
-    assert_eq!(replayed.0, live.0, "the engine's entities");
-    assert_eq!(replayed.1, live.1, "the stored rows");
-    expr::set_clock(None);
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
 const STREAMER: &str = "PACK st 1
 Request.reply getter: {'status': 200, 'stream': True}
 Request.reply on-setter go:

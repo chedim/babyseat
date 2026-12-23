@@ -15,7 +15,7 @@ fn cliffvm_bin() -> &'static str { common::bin("cliffvm") }
 // the door's whole tool list, for the tests that run the other tools through a model (the default offer to a model is `run_cliff` alone)
 const FULL: &str = r#"chat_tools=["entity_query","entity_read","entity_write","run_cliff"]"#;
 const KEY: &str = "sk-oai-PLANTED-0123456789-abcdefghij";
-const PACKS: &[&str] = &["boot.c1f", "fs.c1f", "edit.c1f", "proc.c1f", "fetch.c1f", "sql.c1f", "store.c1f", "door.c1f", "door_tools.c1f", "semtext.c1f", "mentions.c1f", "router.c1f", "chat.c1f", "llm.c1f"];
+const PACKS: &[&str] = &["boot.c1f", "fs.c1f", "edit.c1f", "fetch.c1f", "sql.c1f", "store.c1f", "door.c1f", "door_tools.c1f", "semtext.c1f", "mentions.c1f", "router.c1f", "chat.c1f", "llm.c1f"];
 
 struct Run { child: Child, _lines: Receiver<String>, dir: std::path::PathBuf }
 impl Drop for Run { fn drop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); let _ = std::fs::remove_dir_all(&self.dir); } }
@@ -284,22 +284,6 @@ fn entity_query_takes_a_match_pattern_and_answers_its_rows_as_run_cliff_would() 
     assert!(e && t.contains("optional match"), "optional match is named as a clause that is not built, not as an unsupported kind term: {t}");
     let (t, e) = call(port, "entity_query", json!({"q": "kind:Job"}));
     assert!(!e && t.contains("Job:a"), "the kind query is as it was: {t}");
-}
-
-#[test]
-fn a_channel_is_opened_driven_and_closed_through_entity_write_and_each_reply_carries_its_receipt() {
-    let fake = Fake::start(|_, _| completion("x"));
-    let (_run, port, _d) = seat_on("ent-channel", &fake, &["--fact", "seat_default=gpt-fake"]);
-    let w = |prop: &str, v: J| call(port, "entity_write", json!({"spec": "Channel:door", "prop": prop, "value": v, "wait": 15}));
-    let (t, e) = w("open", json!({"id": "o1", "cmd": "sh"}));
-    assert!(!e && t.contains("receipt:") && t.contains("\"status\":\"ok\""), "open answers with its receipt: {t}");
-    w("send", json!({"id": "s1", "text": "cd /usr && export DOOR_PROBE=kept"}));
-    let (t, e) = w("send", json!({"id": "s2", "text": "pwd; echo $DOOR_PROBE"}));
-    assert!(!e && t.contains("/usr") && t.contains("kept"), "the program kept its directory and its variable between two writes: {t}");
-    let (t, _) = w("close", json!({"id": "c1"}));
-    assert!(t.contains("\"status\":\"ok\""), "{t}");
-    let (t, _) = w("send", json!({"id": "s3", "text": "echo nope"}));
-    assert!(t.contains("open"), "a send after close says to open it: {t}");
 }
 
 #[test]

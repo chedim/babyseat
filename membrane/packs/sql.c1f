@@ -1,30 +1,41 @@
 PACK sql 1
 IMPORT boot 1
-RESIDENT SqlSource
 RESIDENT SqlQuery
--- THE Sql DRIVER's classes (cliffvm:src/sqldrv.rs, #1143): a second SQLite file, as entities. No builtin; a run is a write.
---   SqlSource:<name> {path, mode}   `mode` is `ro` (the default) or `rw`. `ro` opens the file with the immutable URI: SQLite writes nothing and takes no
---                                  lock, so the file must not change while the seat runs. The seat's own store is never a source.
---   SqlQuery:<name>  {source, sql}  `source` is the NAME of a SqlSource; `sql` is ONE statement, prepared on first use and kept in the connection's cache.
--- Run it with a write; the run never blocks the field, its receipt lands when it ends:
---   SqlQuery.run = {id, args: [...], max_rows?}  -> run_result {id, status, rc, rows, changes, ms, started, finished, head, truncated?, prepared, reused}, run_rc
--- `args` are BOUND to the ? of the statement and never spliced into its text. The SAME id as the latest run is the same run (no second one); a new id runs
--- again. Only the latest receipt stays on the entity (the journal keeps the history, and a replay reads the recorded receipt, it never asks the file again).
--- The sources are written by hand (SqlSource:lex.path = '/data/wordnet.sqlite') or pre-declared at launch by the fact `sql_sources`
--- ([{name, path, mode}, ...]); a path or mode rewritten later is opened again by the next run.
--- Entity scripts never run an effect; a peer's write runs one only where the peer's token granted it (`grants`, packs/link.c1f).
-
-SqlSource.kind getter: 'sql_source'
-SqlSource.mode_eff getter: this.mode if this.mode != None else 'ro'
--- how the last open went: the receipt of a run that opened it; it counts only for the path and mode it opened (a rewritten path reads as not opened yet)
-SqlSource.open_current getter: this.open_result != None and ${this.open_result}['path'] == this.path and ${this.open_result}['mode'] == this.mode_eff
-SqlSource.opened getter:
-  WHEN this.path == None: None(str(this.eid) + ' has no path: write ' + str(this.eid) + '.path = ' + "'<file>'")
-  ELSE WHEN not this.open_current: None(str(this.eid) + ' is opened by the first run of a SqlQuery that names it')
-  ELSE WHEN ${this.open_result}['status'] == 'error': Error(${this.open_result}['head'])
-  ELSE: True
+-- A `SqlQuery:<name>` is the seat's handle on a statement of a sql peer (`graphlink-sql`, one SQLite file per peer, namespace `sql` by default; docs/graph-link.md 18d; docs/entity-api.md). The class is c1f only:
+-- no engine verb runs the statement. A second database is a second peer the owner declares (the `peers` fact) with its own namespace.
+--   SqlQuery:<name> {source, sql}    `source` is the NAMESPACE of the peer whose file is asked (`sql` when left out); `sql` is ONE statement with `?` for each value
+--   SqlQuery:<name>.send = {id, args: [...], max_rows?}   MAKES the peer's entity `<source>::Query:<name>:<n>` (n counts the sends of this handle) with {sql, params: args, max_rows}: creating it runs it
+-- `args` are bound to the ? and never spliced into the text. A send is always a run (the peer keeps no memory of an id). When the run is over the receipt is written here:
+--   run_result {id, status, rc, rows, changes, ms, started, finished, head, truncated?, prepared, reused}   (`status` ok (rc 0) or error (rc 1: SQLite's own words in `head`); `changes` is the peer's `rows_affected`; `rows` a list of dicts, a BLOB reads null)
+-- The file's mode is the peer's (`--mode ro`, the default, opens it immutable: nothing is written; `rw` writes). The seat's own store is never a peer's file.
+-- The peer keeps one connection with a statement cache (`prepared`, `reused` count parses and reuses) and runs queries one after the other on its own thread: a long query does not hold the field.
+-- The first start fact `sql_db` (and `sql_mode`) make the seat's own sql peer (membrane/packs/wizard.c1f); a retired SqlQuery removes its peer entity.
 
 SqlQuery.kind getter: 'sql_query'
+SqlQuery.ns getter: str(this.source or 'sql')
+SqlQuery.name getter: after(replace(str(this.eid), 'membrane::', ''), 'SqlQuery:')
+SqlQuery.hid getter: this.ns + '::Query:' + this.name + ':' + str(this.seq) if this.seq != None else None
+SqlQuery.send on-setter sql-send:
+  WHEN this.send != None:
+    sq = this.send
+    sn = (this.seq or 0) + 1
+    FOR old IN ([this.hid] if this.seq != None else []):
+      (old) = None
+    this.seq = sn
+    (this.ns + '::Query:' + this.name + ':' + str(sn)) = Query(sql: this['sql'], params: sq['args'], max_rows: sq['max_rows'])
+-- over: the peer's props of the end are in (they arrive one by one): `status`, `ms` and, for an answer, `rows`
+SqlQuery.over getter: (${this.hid}['status'] != None and ${this.hid}['ms'] != None and (${this.hid}['status'] != 'ok' or ${this.hid}['rows'] != None)) if this.hid != None else None
+SqlQuery.receipt getter:
+  WHEN this.over != True: None
+  ELSE: {'id': this.send['id'], 'status': ${this.hid}['status'], 'rc': 0 if ${this.hid}['status'] == 'ok' else 1, 'rows': ${this.hid}['rows'] if ${this.hid}['status'] == 'ok' else None, 'changes': ${this.hid}['rows_affected'] if ${this.hid}['status'] == 'ok' else None, 'ms': ${this.hid}['ms'], 'started': ${this.hid}['started'], 'finished': ${this.hid}['finished'], 'head': ${this.hid}['error'] if ${this.hid}['status'] != 'ok' else None, 'truncated': ${this.hid}['truncated'] if ${this.hid}['status'] == 'ok' and this.send['max_rows'] != None else None, 'prepared': ${this.hid}['prepared'] if ${this.hid}['status'] == 'ok' else None, 'reused': ${this.hid}['reused'] if ${this.hid}['status'] == 'ok' else None}
+SqlQuery.receipt on-setter sql-landed:
+  WHEN this.receipt != None:
+    this.run_result = this.receipt
+    this.run_rc = ${this.receipt}['rc']
+SqlQuery.retire on-setter sql-forget:
+  WHEN this.retire == True and this.hid != None:
+    (this.hid) = None
+
 SqlQuery.failed_run getter: this.run_result != None and ${this.run_result}['status'] == 'error'
 SqlQuery.run_why getter: str(this.eid) + ': ' + str(${this.run_result}['head'])
 SqlQuery.ok getter:
@@ -40,25 +51,8 @@ SqlQuery.changes getter:
   WHEN this.failed_run: Error(this.run_why)
   ELSE: ${this.run_result}['changes'] if this.run_result else None
 SqlQuery.truncated getter: ${this.run_result}['truncated'] == True if this.run_result and not this.failed_run else None
-SqlQuery.prepared getter: ${this.run_result}['prepared'] if this.run_result else None
-SqlQuery.reused getter: ${this.run_result}['reused'] if this.run_result else None
--- a run in flight is told apart from one never started (the same rule as a Process.status)
+-- a run in flight is told apart from one never sent: `seq` says it was sent, and its receipt is not here yet
 SqlQuery.status getter:
-  WHEN this.running == None and not this.run_result: None(str(this.eid) + ' has not been run: write run = {id, args: []} (a run in flight reads status running)')
-  ELSE WHEN this.running == None: ${this.run_result}['status']
-  ELSE WHEN this.run_result == None or ${this.run_result}['finished'] < ${this.running}['started']: 'running'
+  WHEN this.seq == None: None(str(this.eid) + ' has not been run: write send = {id, args: []} (a run in flight reads status running)')
+  ELSE WHEN this.run_result == None or ${this.run_result}['id'] != ${this.send}['id']: 'running'
   ELSE: ${this.run_result}['status']
-
--- the launch fact `sql_sources` (a LIST of {name, path, mode}: c1f cannot list the keys of a dict, `keys()` is only a proposed builtin) SEEDS the same entities:
--- a source that already has a path (a model wrote it, or an earlier run kept it) is left alone, so a restart never undoes the model's choice; the fact and
--- `started` arrive in no fixed order, so BOTH seed (the second finds the path the first wrote and leaves it)
-Boot.started on-setter sql-sources:
-  ALWAYS:
-    FOR s IN [x for x in (this.sql_sources or []) if ${'SqlSource:' + ${x}['name']}['path'] == None]:
-      ('SqlSource:' + ${s}['name']).path = ${s}['path']
-      ('SqlSource:' + ${s}['name']).mode = ${s}['mode'] or 'ro'
-Boot.sql_sources on-setter sql-sources-told:
-  WHEN this.sql_sources != None:
-    FOR s IN [x for x in this.sql_sources if ${'SqlSource:' + ${x}['name']}['path'] == None]:
-      ('SqlSource:' + ${s}['name']).path = ${s}['path']
-      ('SqlSource:' + ${s}['name']).mode = ${s}['mode'] or 'ro'

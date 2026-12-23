@@ -8,17 +8,17 @@ VIRTUAL Return
 RESIDENT Pack
 -- THE MODEL'S TOOLS AS AN MCP DOOR (#1143, the `tools` route family): `POST /mcp` speaks MCP over plain HTTP, JSON-RPC 2.0, one JSON
 -- answer per request (no SSE stream: a GET is a 405). The model's CLI (`claude --mcp-config`) connects here; the tools are the FIELD
--- operations only (operator, 2026-11-12: field manipulation and querying, nothing else; a shell, a file or a fetch is a Command:, File:
--- or Fetch: entity the model writes; a second SQLite file is a SqlSource: and SqlQuery: entity pair, read the topic with entity_read Help:sql):
+-- operations only (operator, 2026-11-12: field manipulation and querying, nothing else; a program is an `os::Process:`, a file an `fs::File:`,
+-- a fetch a `Fetch:` handle of the http peer, an entity the model writes; a second SQLite file is asked through a SqlQuery: entity, read the topic with entity_read Help:sql):
 --   entity_query {q, k, offset, count}  which entities exist: `kind:<Class>`, `kind!:<Class>` (all but that class) and `name~:<eid prefix>`,
 --                                     joined with `&`; k rows (default 20, at most 100) from row `offset` (default 0); a row is its id and its class: a value is read with run_cliff (`<entity>[name]`)
 --   entity_read  {spec}               the index of an entity, `meta(spec)`: its class, parents, property names, getter names and setter names, no value (a value is read with run_cliff, `<entity>[name]`)
 --   entity_write {spec, prop, value}  set one property; what reacts to the write runs (a setter, a peer's graph: `os::Processes:running.members = ['x']` starts the Process `x`)
 --   run_cliff    {block}              run a small block of c1f in one call: a value, or writes
 -- `spec` is an entity id as the field spells it (`Process:build`, `membrane::Chat:main`). A write is a write like any pack's: the class
--- must be one this pack owns or imports (door, fs, proc, fetch, sql, store), or one no pack owns yet, UNLESS this pack is privileged: boot.c1f
+-- must be one this pack owns or imports (door, fs, fetch, sql, store), or one no pack owns yet, UNLESS this pack is privileged: boot.c1f
 -- grants it at start (docs/c1f-layers.md, "Privilege"), so a write here may also reach, and create, a class a model's pack owns. A refusal is in the reply. An effect's
--- receipt lands as `<verb>_result` on the entity: read it back.
+-- result is read from the entity.
 -- Methods: initialize, notifications/* (a request without an id: 202, no body), ping, tools/list, tools/call.
 
 Request.o_tools getter: this.route == '/mcp'
@@ -77,8 +77,6 @@ Request.mc_write on-setter mcp-write:
     (${this.mc_write}['spec']) = None
     this.mc_done = True
   ELSE WHEN this.mc_write != None:
-    this.mc_w_t0 = clock
-    this.mc_w_old = ${${this.mc_write}['spec']}[${this.mc_write}['prop'] + '_result']
     (${this.mc_write}['spec']).[${this.mc_write}['prop']] = ${this.mc_write}['value']
     this.mc_done = True
 
@@ -93,50 +91,24 @@ Request.mc_message getter:
 Request.births_to getter: this.mc_message or this.eid
 
 -- ---- what a write returns (docs/cliffvm.md, "The return entity") -------------------------------------------------------------------------------
--- A write that starts an effect (a driver's verb) has a RECEIPT: the property `<prop>_result` of the same entity. The reply carries the receipt when it is
--- there, the REACTIONS (what the engine wrote in the round of this write: `reactions`, told back by the host as a derived write on this Request), and the
--- (a transient Return entity carries the reply and is collected once it is delivered). `wait` (seconds, optional) holds the reply until the receipt or that time; with none the
--- reply is made at once and a receipt that is not there says where to read it.
-Request.mc_w_wait getter: num(${this.mc_args}['wait']) or 0
+-- The reply is made when the write's owner has taken it (`outbox`, below): the REACTIONS (what the engine wrote in the round of this write: `reactions`, told back by the host as a derived write on this Request) and a transient Return
+-- entity that carries the reply and is collected once it is delivered. Nothing is called: what a write makes a peer do is read from the peer's entity (docs/entity-api.md).
 Request.mc_w_cls getter: (words(replace(replace(this.mc_w_id, 'membrane::', ''), ':', ' ')) or [''])[0]
-Request.mc_w_effect getter: (this.mc_w_cls + '.' + this.mc_w_prop) in ['Store.run', 'Fetch.request', 'SqlQuery.run']
-Request.mc_w_rprop getter: this.mc_w_prop + '_result'
-Request.mc_w_rec getter: ${this.mc_w_id}[this.mc_w_rprop] if this.mc_done == True and this.mc_w_effect else None
--- the receipt of THIS write: what is there now, unless it is what was there before the write
-Request.mc_w_new getter: this.mc_w_rec if this.mc_w_rec != None and this.mc_w_rec != this.mc_w_old else None
 Request.mc_w_ready getter:
   WHEN this.mc_done != True or this.reactions == None: False
   -- a write to an entity another graph owns is not done until its owner has answered (the engine's `outbox`: the writes of this Request still on their way); every entity alike (operator 2026-12-23)
   ELSE WHEN (this.outbox or 0) > 0: False
   ELSE WHEN this.mc_w_cls == 'Memory' and ${this.mc_w_id}['in_flight'] == True: False
-  ELSE WHEN not this.mc_w_effect: True
-  ELSE WHEN this.mc_w_new != None: True
-  ELSE WHEN this.mc_w_wait <= 0: True
-  ELSE: clock - this.mc_w_t0 >= this.mc_w_wait
+  ELSE: True
 Request.mc_w_n getter: replace(this.eid, 'Request:', '')
 Request.mc_w_ready on-setter mcp-return:
   WHEN this.mc_w_ready == True:
-    Return:call[this.mc_w_n] = Return(tool: 'entity_write', target: this.mc_w_id, written: this.mc_w_prop, result_prop: this.mc_w_rprop if this.mc_w_effect else None, reactions: this.reactions)
+    Return:call[this.mc_w_n] = Return(tool: 'entity_write', target: this.mc_w_id, written: this.mc_w_prop, reactions: this.reactions)
     this.mc_w_returned = Return:call[this.mc_w_n]
 Return.kind getter: 'return'
-Return.receipt getter: ${this.target}[this.result_prop] if this.result_prop != None else None
-Return.state getter: 'pending' if this.result_prop != None and this.receipt == None else 'done'
 -- THE RETURN ENTITY IS TRANSIENT (operator, 2026-11-13): it carries the reply and is never retired by a write: the Request HOLDS it (`mc_w_returned` is a reference to it, a
--- `$ref` value), and a Request is held by its open connection until the reply is delivered, so both are collected together (docs/cliffvm.md, "Garbage collection"). The
--- receipt stays where it always lived, `<prop>_result` on the target.
+-- `$ref` value), and a Request is held by its open connection until the reply is delivered, so both are collected together (docs/cliffvm.md, "Garbage collection").
 Request.mc_w_head getter: ('removed ' + this.mc_w_id) if this.mc_w_kill else ('wrote ' + this.mc_w_id + '.' + this.mc_w_prop)
--- THE REPLY CARRIES EACH STREAM WHOLE (operator, 2026-11-24): the cap on a tool result for the Claude CLI moved to graphlink-claude (`graphlink-claude/src/cap.rs`), which hands the CLI the first and the last 8192
--- characters of a result over twice that; the door answers in full. The receipt line keeps the total size in bytes (`stdout_bytes`, `stderr_bytes`).
-Request.mc_w_so getter: str(${this.mc_w_new}['stdout'] or '')
-Request.mc_w_se getter: str(${this.mc_w_new}['stderr'] or '')
-Request.mc_w_sob getter: ${this.mc_w_new}['stdout_bytes'] or 0
-Request.mc_w_seb getter: ${this.mc_w_new}['stderr_bytes'] or 0
-Request.mc_w_pout getter: {'stdout': this.mc_w_so} if this.mc_w_sob != 0 else None
-Request.mc_w_perr getter: {'stderr': this.mc_w_se} if this.mc_w_seb != 0 else None
-Request.mc_w_rcpt getter:
-  WHEN not this.mc_w_effect: []
-  ELSE WHEN this.mc_w_new != None: concat(concat(concat(concat(['receipt: ' + str({'id': ${this.mc_w_new}['id'], 'status': ${this.mc_w_new}['status'], 'rc': ${this.mc_w_new}['rc'], 'ok': ${this.mc_w_new}['status'] == 'ok', 'started': ${this.mc_w_new}['started'], 'finished': ${this.mc_w_new}['finished'], 'ms': ${this.mc_w_new}['ms'], 'timeout_s': ${this.mc_w_new}['timeout_s'], 'killed': ${this.mc_w_new}['killed'], 'stdout_bytes': ${this.mc_w_new}['stdout_bytes'], 'stderr_bytes': ${this.mc_w_new}['stderr_bytes']})], ['stdout: ' + str(x) for x in [this.mc_w_pout] if x != None]), ['stderr: ' + str(x) for x in [this.mc_w_perr] if x != None]), ['error: ' + str(${this.mc_w_new}['head']) for x in [this.mc_w_new] if ${x}['status'] == 'error' and ${x}['stdout_bytes'] == None]), ['timeout: ' + str(this.mc_w_id) + ' timed out after ' + str(${x}['timeout_s']) + ' s (killed); start it again with a bigger timeout_s, e.g. run = {id, cmd, timeout_s: 600}; the partial output is above and in ' + str(this.mc_w_id) + '.partial_output' for x in [this.mc_w_new] if ${x}['status'] == 'timeout'])
-  ELSE: ['pending: id: ' + str(${${this.mc_args}['value']}['id']) + ', status: running, started: ' + str(${${this.mc_w_id}['running']}['started'] or this.mc_w_t0) + ', timeout_s: ' + str(${${this.mc_w_id}['running']}['timeout_s'] or ${this.mc_w_id}['timeout_default']) + ', left: ' + str((${${this.mc_w_id}['running']}['timeout_s'] or ${this.mc_w_id}['timeout_default']) + ${${this.mc_w_id}['running']}['started'] - this.mc_w_t0) + ' s; read ' + this.mc_w_id + '.' + this.mc_w_rprop + ' later']
 -- THE SIZE OF THE REACTIONS (design B2 of docs/reply-size.md, operator 2026-11-14): the model-facing reply lists IN FULL the reactions on the WRITTEN entity (the write's target)
 -- and its direct children (`<eid>:...`; for run_cliff the ones set by the block's own setter `run`), and every reaction that carries a reason (a null with `why`, an Error: its
 -- `failed` map), whatever the entity; every other reaction is one count per `<Class>.<prop>` (`cls` is the host's exact class field, no values). `reactions` itself is unchanged.
@@ -161,7 +133,7 @@ Request.mc_w_text getter:
   ELSE WHEN this.mc_done != True: None
   ELSE WHEN this.refused != None: 'refused: ' + str(this.refused)
   ELSE WHEN this.mc_w_returned == None: None
-  ELSE: join(concat(concat(concat([this.mc_w_head], this.rx_pack_lines), this.mc_w_rcpt), this.rx_lines), '\n')
+  ELSE: join(concat(concat([this.mc_w_head], this.rx_pack_lines), this.rx_lines), '\n')
 
 -- ---- run_cliff: a clifflet, one call (docs/cliffvm.md, "run_cliff") ------------------------------------------------------------------------------
 -- ONE operation for a read and for writes, nothing loaded: `Request.cl_val = eval(<the block>)`. The block is statements (writes, locals, loops, model calls, commands) and its last line may be a value; the RESULT of the block is the
@@ -188,11 +160,6 @@ Request.cl_out getter:
   ELSE WHEN this.refused != None: {'text': join(concat(['Error: ' + str(this.refused)], this.rx_pack_lines, this.rx_lines), '\n'), 'err': True}
   ELSE WHEN this.cl_wrote: {'text': join(concat([this.cl_vtext] if this.cl_val != None else [], [this.cl_head], this.rx_pack_lines, this.rx_lines), '\n') + '\nan effect it started has its receipt in a later round: read <entity>.<verb>_result', 'err': False}
   ELSE: {'text': this.cl_vtext, 'err': False}
-
--- A GraphLink query: the SQL is read in a GETTER, where the `sql` builtin is legal (a setter may not read it).
--- A peer writes `membrane::Query:<ns>:<id>.sql` and reads `rows`; no HTTP door.
-Query.kind getter: 'query'
-Query.rows getter: sql(this.sql) if this.sql != None and strip(str(this.sql)) != '' else None
 
 -- ---- THE CLIFFLET RUNNER FOR PEERS (#1143, operator 2026-11-19; docs/graph-link.md, "The clifflet runner"): `run_cliff`'s block, started by a peer's write instead of a door call -----------------------------------------------------
 -- A granted peer writes `membrane::Cliff:<ns>:<id>` property `code` (a clifflet text, `run_cliff`'s own semantics: `eval`); the seat runs it and writes back on the SAME node `result` (the result of the block; null is the text `null`) or
@@ -282,10 +249,6 @@ Request.mc_r_hold getter: this.mc_r_wait > 0 and this.mc_r_pending and clock - (
 Request.mc_r_text getter:
   WHEN this.mc_tool != 'entity_read' or this.mc_r_bad != None: None
   ELSE WHEN this.mc_r_hold: None
-  -- a foreign entity's meta is PENDING on first read (the link must be asked for its values). Return the reason at
-  -- once so the round ends and the subscription goes out; the next read is served. Holding here deadlocked every
-  -- goals:: read (the request was waiting for the value that only the round's end would ask for).
-  ELSE WHEN this.mc_r_meta == None and startswith(str(why(this.mc_r_meta)), 'pending'): 'pending: ' + this.mc_r_spec + ' (a foreign read is in flight; ask again)'
   ELSE WHEN this.mc_r_meta == None and (why(this.mc_r_meta) is Absent): 'no such entity: ' + this.mc_r_spec
   ELSE WHEN this.mc_r_meta == None: None
   ELSE WHEN len(this.mc_r_names) > 0: this.mc_r_id + '\n' + join(this.mc_r_lines, '\n')

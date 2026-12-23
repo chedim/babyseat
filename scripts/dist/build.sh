@@ -1,7 +1,7 @@
 #!/bin/sh
 # Assemble the dist folder from a release build (docs/packaging-plan.md, decided 2026-11-14: packs and apps as FILES in a version-stamped folder next to the binary).
 #   scripts/dist/build.sh --bin <cliffvm> [--engine-version <x.y.z>] [--out <dir>] [--archive <file.tar.gz>]
-# --bin      the engine binary to put in bin/ (required: scripts/dist/fetch_cliffvm.sh downloads the pinned release; a graphlink-bridge beside it goes into bin/ too)
+# --bin      the engine binary to put in bin/ (required: scripts/dist/fetch_cliffvm.sh downloads the pinned release; a graphlink-bridge and the peers graphlink-fs, -os, -cron, -http, -sql beside it go into bin/ too)
 # --engine-version  the version of the engine binary (the cliffvm release it came from, scripts/dist/fetch_cliffvm.sh): stamped as the file ENGINE, and the smoke test checks `cliffvm --version` against it
 # --out      the folder to make (default: <repo>/dist/<version>; <version> is the PRODUCT's version, pyproject.toml's, which is VERSION in the folder). An existing folder is replaced only if it is empty or a dist (it has a VERSION file).
 # --archive  also pack the folder as <file.tar.gz> (the one top folder is the out folder's name) and write <file.tar.gz>.sha256 next to it
@@ -46,6 +46,11 @@ chmod 755 "$tmp/bin/cliffvm"
 # the bridge program the seat's peers run (graphlink-bridge, built by the same cargo build) goes beside it when there is one
 bridge=$(dirname "$bin")/graphlink-bridge
 if [ -f "$bridge" ]; then cp "$bridge" "$tmp/bin/graphlink-bridge"; chmod 755 "$tmp/bin/graphlink-bridge"; fi
+# the peer programs the seat starts (the wizard's `Peer:os`, `Peer:fs`, `Peer:cron`, `Peer:http`, `Peer:sql`), the same way
+for peer in fs os cron http sql; do
+  f=$(dirname "$bin")/graphlink-$peer
+  if [ -f "$f" ]; then cp "$f" "$tmp/bin/graphlink-$peer"; chmod 755 "$tmp/bin/graphlink-$peer"; fi
+done
 # ONLY what the barest seat loads: the packs apps/barest.packs lists, the launcher pack (`cliffvm serve` reads its defaults), and boot.json (the one data file read at run time).
 # The Python-era packs of membrane/packs/ and membrane/help/*.md (nothing loads them) stay out.
 grep -v '^[[:space:]]*#' "$mem/apps/barest.packs" | grep -v '^[[:space:]]*$' | while IFS= read -r n; do

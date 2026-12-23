@@ -106,7 +106,7 @@ fn person_token(dir: &Dir, sub: &str) -> String {
 }
 
 /// (id, kind, live): the rows of the design after the operator's answers
-const ROWS: [(&str, &str, &str); 32] = [
+const ROWS: [(&str, &str, &str); 30] = [
     ("model.chat", "model", "live"), ("model.default", "readonly", "restart"), ("model.list", "readonly", "restart"), ("model.cloud", "readonly", "restart"),
     ("model.signin", "readonly", "restart"), ("model.cli", "readonly", "restart"),
     ("chat.name", "text", "live"), ("chat.max_steps", "number", "live"), ("chat.timeout", "number", "live"),
@@ -115,7 +115,7 @@ const ROWS: [(&str, &str, &str); 32] = [
     ("import.sources", "readonly", "restart"), ("import.embeddings", "readonly", "restart"),
     ("access.token_life", "readonly", "restart"), ("access.token_file", "readonly", "restart"), ("access.mode", "readonly", "restart"),
     ("access.port", "readonly", "restart"),
-    ("limits.command_timeout_s", "readonly", "restart"), ("limits.effect_workers", "readonly", "restart"), ("limits.warm_rows", "readonly", "restart"),
+    ("limits.warm_rows", "readonly", "restart"),
     ("limits.memory_budget_mb", "readonly", "restart"), ("limits.unload_soft", "readonly", "restart"), ("limits.unload_hard", "readonly", "restart"), ("limits.unload_batch", "readonly", "restart"),
     ("limits.eval_stats", "readonly", "restart"), ("limits.eval_stats_window_s", "readonly", "restart"),
     ("components.list", "readonly", "restart"), ("components.add", "readonly", "restart"), ("components.remove", "readonly", "restart"),
@@ -197,21 +197,19 @@ fn a_valid_write_is_current_at_once_and_clears_an_earlier_refusal() {
 }
 
 #[test]
-fn read_only_rows_refuse_a_write_with_the_launch_line_and_the_window_cannot_set_a_sql_source_to_rw() {
+fn read_only_rows_refuse_a_write_with_the_launch_line_and_the_window_cannot_set_the_sql_database() {
     let dir = setup("readonly");
-    let run = start(&dir, false, &["sql_sources=[{\"name\":\"old\",\"path\":\"/srv/old.db\",\"mode\":\"ro\"}]"]);
-    for id in ["limits.command_timeout_s", "access.port", "model.cloud", "import.sources", "model.signin"] {
+    let run = start(&dir, false, &["sql_db=/srv/old.db"]);
+    for id in ["limits.warm_rows", "access.port", "model.cloud", "import.sources", "model.signin"] {
         set(run.port, id, json!(5));
         let why = refused(run.port, id);
         assert!(why.contains("read-only") && why.contains("restart"), "{id}: {why}");
     }
-    assert_eq!(get(run.port, "SqlSource:old", "mode"), json!("ro"));
     set(run.port, "import.sources", json!([{"name": "old", "path": "/srv/old.db", "mode": "rw"}]));
-    assert_eq!(get(run.port, "SqlSource:old", "mode"), json!("ro"), "rw lets the model change the file: the window cannot set it");
+    assert_eq!(cur(run.port, "import.sources")[0]["mode"], json!("ro"), "rw lets the model change the file: the window cannot set it");
     let shown = cur(run.port, "import.sources");
-    assert_eq!(shown[0]["name"], json!("old"));
+    assert_eq!(shown[0]["name"], json!("sql"));
     assert_eq!(shown[0]["mode"], json!("ro"), "the mode is shown");
-    assert_eq!(cur(run.port, "limits.command_timeout_s"), json!(120), "the host's own default is shown");
 }
 
 #[test]
@@ -330,7 +328,7 @@ fn the_view_feed_lists_every_row_in_group_and_order_with_its_current_value_and_n
     assert_eq!((by("chat.timeout")["current"].clone(), by("chat.timeout")["min"].clone(), by("chat.timeout")["max"].clone(), by("chat.timeout")["unit"].clone()), (json!(21600), json!(1), json!(604800), json!("seconds")));
     assert_eq!(by("chat.max_steps")["whole"], json!(true));
     assert_eq!(by("chat.max_steps")["default"], json!(2048));
-    assert!(by("limits.command_timeout_s")["how"].as_str().unwrap().contains("--fact command_timeout_s"), "a restart row carries its launch line");
+    assert!(by("limits.warm_rows")["how"].as_str().unwrap().contains("--fact warm_rows"), "a restart row carries its launch line");
     assert_eq!(by("model.cloud")["current"][0]["api_key_env"], json!("OTHER_PROVIDER_KEY"));
     // the answer is the seat's data and holds no secret: the key, the door secret, the admin key, the url's password, the provider's key
     let (_, raw) = http(run.port, "GET", "/ui/settings", Some(&own), "");

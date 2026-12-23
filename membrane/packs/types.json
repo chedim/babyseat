@@ -284,7 +284,9 @@
       "Cron.nx": "Dict?",
       "Cron.off0": "Num?",
       "Cron.pbase": "Any",
+      "Cron.peer": "Text",
       "Cron.problem": "Text?",
+      "Cron.rang": "Any",
       "Cron.rest": "Text",
       "Cron.s0": "Num?",
       "Cron.sets": "List(List(Int))",
@@ -295,12 +297,13 @@
       "Cron.w5": "List(Text)"
     },
     "writes": {
-      "Cron.arm": "Dict",
+      "*.at": "Any",
       "Cron.base": "Any",
       "Cron.dropped": "Num?",
       "Cron.due": "Any",
       "Cron.fired": "Dict",
-      "Cron.late": "Dict"
+      "Cron.late": "Dict",
+      "Cron.wake": "Dict"
     },
     "findings": [],
     "resident": [
@@ -364,13 +367,6 @@
       "Decision.work_needed": "Any",
       "Notify.summary": "Text",
       "Notify.tell": "Dict"
-    },
-    "findings": []
-  },
-  "dev": {
-    "getters": {},
-    "writes": {
-      "Command.cmd": "List(Text)"
     },
     "findings": []
   },
@@ -872,8 +868,6 @@
       "Cliff.start": "Any",
       "Cliff.tail": "Text",
       "Pack.state": "Text",
-      "Query.kind": "Text",
-      "Query.rows": "Any",
       "Request.births_to": "Any",
       "Request.cl_bad": "Text?",
       "Request.cl_code": "Text",
@@ -952,26 +946,14 @@
       "Request.mc_turn": "Any",
       "Request.mc_w_bad": "Text?",
       "Request.mc_w_cls": "Text?",
-      "Request.mc_w_effect": "Bool",
       "Request.mc_w_head": "Text",
       "Request.mc_w_id": "Text",
       "Request.mc_w_kill": "Bool",
       "Request.mc_w_n": "Text",
-      "Request.mc_w_new": "Any",
-      "Request.mc_w_perr": "Dict?",
-      "Request.mc_w_pout": "Dict?",
       "Request.mc_w_prop": "Text",
-      "Request.mc_w_rcpt": "List(Text)",
       "Request.mc_w_ready": "Bool",
-      "Request.mc_w_rec": "Any",
-      "Request.mc_w_rprop": "Text",
-      "Request.mc_w_se": "Text",
-      "Request.mc_w_seb": "Any",
-      "Request.mc_w_so": "Text",
-      "Request.mc_w_sob": "Any",
       "Request.mc_w_spec": "Text",
       "Request.mc_w_text": "Text?",
-      "Request.mc_w_wait": "Num",
       "Request.mc_write": "Dict?",
       "Request.o_tools": "Bool",
       "Request.r_tools": "Dict?",
@@ -984,9 +966,7 @@
       "Request.rx_rest": "List(Dict)",
       "Request.rx_unloaded": "List(Text)",
       "Request.rx_why": "List(Any)",
-      "Return.kind": "Text",
-      "Return.receipt": "Any",
-      "Return.state": "Text"
+      "Return.kind": "Text"
     },
     "writes": {
       "*.[${this.mc_write}['prop']]": "Any",
@@ -1004,9 +984,7 @@
       "Request.en_done": "Bool",
       "Request.mc_done": "Bool",
       "Request.mc_r_t0": "Num",
-      "Request.mc_w_old": "Any",
       "Request.mc_w_returned": "Entity(Return)",
-      "Request.mc_w_t0": "Num",
       "membrane.post": "Dict"
     },
     "findings": [],
@@ -1148,7 +1126,7 @@
       "EmbedQueue.inflight": "Dict",
       "EmbedQueue.made": "Num?",
       "EmbedQueue.seq": "Num?",
-      "Fetch.request": "Dict",
+      "Fetch.send": "Dict",
       "SemText.emb_n": "Any",
       "membrane.retire": "Bool"
     },
@@ -1175,9 +1153,15 @@
   },
   "fetch": {
     "getters": {
-      "Fetch.kind": "Text"
+      "Fetch.hid": "Text?",
+      "Fetch.kind": "Text",
+      "Fetch.over": "Bool?",
+      "Fetch.receipt": "Dict?"
     },
-    "writes": {},
+    "writes": {
+      "Fetch.request_result": "Dict?",
+      "Fetch.seq": "Num?"
+    },
     "findings": [],
     "resident": [
       "Fetch"
@@ -1610,7 +1594,7 @@
       "LlmCall.root": "Text"
     },
     "writes": {
-      "Fetch.request": "Dict?",
+      "Fetch.send": "Dict?",
       "LlmCall.retire": "Bool"
     },
     "findings": []
@@ -1743,8 +1727,8 @@
       "Word.texts": "Int"
     },
     "writes": {
-      "*.request": "Dict",
       "*.retire": "Bool",
+      "*.send": "Dict",
       "Identifier.mentioned_in": "List(Any)",
       "Memory.mention": "Any",
       "Memory.parents": "List(Text)",
@@ -1764,72 +1748,6 @@
     "getters": {},
     "writes": {},
     "findings": []
-  },
-  "methods": {
-    "getters": {
-      "Boot.have": "List(Any)",
-      "Boot.m_review": "List(Dict)",
-      "Boot.m_todo": "List(Entity(Tool))",
-      "Methods.count": "Int",
-      "Tool.is_method": "Bool",
-      "Tool.m_a1": "Text",
-      "Tool.m_a2": "Text",
-      "Tool.m_a3": "Text",
-      "Tool.m_a4": "Text",
-      "Tool.m_badn": "Int",
-      "Tool.m_badn1": "Int",
-      "Tool.m_badn2": "Int",
-      "Tool.m_c1": "Text",
-      "Tool.m_c2": "Text",
-      "Tool.m_c3": "Text",
-      "Tool.m_c4": "Text",
-      "Tool.m_cname": "Text",
-      "Tool.m_d1": "Text",
-      "Tool.m_d2": "Text",
-      "Tool.m_d3": "Text",
-      "Tool.m_g0": "Text",
-      "Tool.m_g1": "Text",
-      "Tool.m_g2": "Text",
-      "Tool.m_g3": "Text",
-      "Tool.m_label": "Text",
-      "Tool.m_n1": "Text",
-      "Tool.m_n2": "Text",
-      "Tool.m_n3": "Text",
-      "Tool.m_n4": "Text",
-      "Tool.m_names": "List(Text)",
-      "Tool.m_p": "List(Text)",
-      "Tool.m_p0": "Text?",
-      "Tool.m_p1": "Text?",
-      "Tool.m_p2": "Text?",
-      "Tool.m_p3": "Text?",
-      "Tool.m_q1": "Int",
-      "Tool.m_q2": "Int",
-      "Tool.m_q3": "Int",
-      "Tool.m_q4": "Int",
-      "Tool.m_s1": "Bool",
-      "Tool.m_s2": "Bool",
-      "Tool.m_s3": "Bool",
-      "Tool.m_s4": "Bool",
-      "Tool.m_sh": "Text",
-      "Tool.m_sq": "Bool",
-      "Tool.m_tpl": "Text",
-      "Tool.m_w1": "Text",
-      "Tool.m_w2": "Text",
-      "Tool.m_w3": "Text",
-      "Tool.m_why": "Text?",
-      "Tool.mech": "Bool"
-    },
-    "writes": {
-      "Command.cmd": "Text",
-      "Command.from_method": "Any",
-      "Command.params": "List(Text)",
-      "Command.read_only": "Bool",
-      "Methods.untranslated": "List(Dict)"
-    },
-    "findings": [],
-    "resident": [
-      "Tool"
-    ]
   },
   "migrate_rosie": {
     "getters": {
@@ -1938,36 +1856,6 @@
     },
     "writes": {},
     "findings": []
-  },
-  "proc": {
-    "getters": {
-      "Command.errors": "Any",
-      "Command.ok": "(Bool|Error)?",
-      "Command.output": "Any",
-      "Command.partial_errors": "Any",
-      "Command.partial_output": "Any",
-      "Command.rc": "Any",
-      "Command.status": "Any",
-      "Command.timed_out": "Bool",
-      "Command.timeout_default": "Any",
-      "Command.timeout_why": "Text"
-    },
-    "writes": {
-      "Channel.close_result": "None",
-      "Channel.delivered": "None",
-      "Channel.open_result": "None",
-      "Channel.read_result": "None",
-      "Channel.send_result": "None",
-      "Command.delivered": "None",
-      "Command.run_rc": "None",
-      "Command.run_result": "None",
-      "Command.running": "None"
-    },
-    "findings": [],
-    "resident": [
-      "Command",
-      "Channel"
-    ]
   },
   "reactor": {
     "getters": {
@@ -2209,7 +2097,7 @@
     },
     "writes": {
       "*.models_ready": "Bool",
-      "Fetch.request": "Dict",
+      "Fetch.send": "Dict",
       "Fetch.tags_in": "Dict",
       "Minds.chat": "Any",
       "Minds.cortex": "Any",
@@ -2295,27 +2183,26 @@
     "getters": {
       "SqlQuery.changes": "Any",
       "SqlQuery.failed_run": "Bool",
+      "SqlQuery.hid": "Text?",
       "SqlQuery.kind": "Text",
+      "SqlQuery.name": "Text",
+      "SqlQuery.ns": "Text",
       "SqlQuery.ok": "(Bool|Error)?",
-      "SqlQuery.prepared": "Any",
+      "SqlQuery.over": "Bool?",
       "SqlQuery.rc": "Any",
-      "SqlQuery.reused": "Any",
+      "SqlQuery.receipt": "Dict?",
       "SqlQuery.rows": "Any",
       "SqlQuery.run_why": "Text",
       "SqlQuery.status": "Any",
-      "SqlQuery.truncated": "Bool?",
-      "SqlSource.kind": "Text",
-      "SqlSource.mode_eff": "Any",
-      "SqlSource.open_current": "Bool",
-      "SqlSource.opened": "(Bool|Error)?"
+      "SqlQuery.truncated": "Bool?"
     },
     "writes": {
-      "SqlSource.mode": "Any",
-      "SqlSource.path": "Any"
+      "SqlQuery.run_rc": "Any",
+      "SqlQuery.run_result": "Dict?",
+      "SqlQuery.seq": "Num?"
     },
     "findings": [],
     "resident": [
-      "SqlSource",
       "SqlQuery"
     ]
   },
@@ -2489,6 +2376,8 @@
       "Wizard.claude_bin": "Text",
       "Wizard.fs_root": "Text",
       "Wizard.missing": "Bool",
+      "Wizard.sql_db": "Any",
+      "Wizard.sql_mode": "Text",
       "Wizard.tokens": "Text"
     },
     "writes": {

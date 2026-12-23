@@ -185,25 +185,9 @@
    "wired": false,
    "why": "how many of the coldest entities one eviction pass takes out of the engine (cliffvm:src/host.rs; default 200): unset = the default; a pass runs at the end of every drain while the process is over a line; told by `--fact unload_batch=<n>`"
   },
-  "command_timeout_s": {
-   "wired": false,
-   "why": "the time limit in seconds of a Command run that states no `timeout_s` (cliffvm:src/drivers.rs; default 120, the operator-delegated sensible default 2026-11-13): past it the process group gets SIGTERM, 2 s later SIGKILL, and the receipt is status timeout; told by `--fact command_timeout_s=<n>`"
-  },
-  "channel_max_open": {
-   "wired": true,
-   "why": "how many Channels may be open at once (cliffvm:src/channel.rs; default 8, flagged for the operator): a further open is refused with a head that says to close one"
-  },
-  "channel_buffer_kb": {
-   "wired": true,
-   "why": "the cap in KB on the unread output of an open Channel (cliffvm:src/channel.rs; default 4096, flagged for the operator): the oldest bytes are dropped and the receipt says dropped_bytes"
-  },
   "chat_turn_timeout_s": {
    "wired": false,
    "why": "the time limit in seconds of one chat turn's `claude` run (chat_turn.c1f; default 21600 = 6 h in the pack, a threshold flagged for the operator): the turn is exempt from `command_timeout_s`; told by `--fact chat_turn_timeout_s=<n>`"
-  },
-  "sql_sources": {
-   "wired": false,
-   "why": "second SQLite files to open as entities (membrane/packs/sql.c1f, cliffvm:src/sqldrv.rs): a LIST of {name, path, mode} (mode ro, the default, opens the file read-only and immutable; rw may write); each entry SEEDS `SqlSource:<name>` as if it were written by hand, and a source that already has a path is left alone; the seat's own store is refused; told by `--fact sql_sources='[{\"name\": \"lex\", \"path\": \"/data/words.sqlite\"}]'`"
   },
   "fs_root": {
    "wired": false,
@@ -224,10 +208,6 @@
   "embed_model": {
    "wired": false,
    "why": "the embedding model that makes the vector of each sentence (membrane/packs/embed.c1f; asked of the model server at `seat_backend`, `POST /api/embed`); default mxbai-embed-large (operator-approved 2026-11-14; set in launcher.c1f); told by `--fact embed_model=<name>`"
-  },
-  "effect_workers": {
-   "wired": false,
-   "why": "the cap on Command / File / Fetch / SqlQuery effects running at once (cliffvm:src/store.rs `effect_limited`; default 4, operator-approved 2026-11-13): an effect past the cap waits for a slot; a held door request, an open stream and `Command.stop` are no workers; told by `--fact effect_workers=<n>`"
   },
   "eval_stats": {
    "wired": false,
@@ -292,6 +272,14 @@
   "workers": {
    "wired": false,
    "why": "the list of worker door urls an owner seat dispatches an agent's blocks to (packs/agent.c1f); none = the agent runs its blocks here"
+  },
+  "sql_db": {
+   "wired": false,
+   "why": "the SQLite file the wizard's `Peer:sql` serves (the `graphlink-sql` peer's `--db`; namespace `sql`; a `SqlQuery:<name>` of membrane/packs/sql.c1f asks it; docs/graph-link.md 18d); unset, the wizard makes no sql peer. A second file is a second peer the owner declares in the `peers` fact. Told by `--fact sql_db=<file>`"
+  },
+  "sql_mode": {
+   "wired": false,
+   "why": "how the wizard's `Peer:sql` opens `sql_db`: `ro` (the default; immutable, nothing is written) or `rw` (an existing file, written). Told by `--fact sql_mode=<ro|rw>`"
   }
  }
 }

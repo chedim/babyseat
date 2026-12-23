@@ -3,6 +3,9 @@
 # checksum, unpack it, check its MANIFEST.sha256 file by file and that its VERSION is the version asked for, and leave the folder (bin/cliffvm, bin/graphlink-bridge, LICENSE, VERSION, MANIFEST.sha256)
 # at <out>. Nothing is left at <out> when a check fails. scripts/dist/build.sh then assembles babyseat's dist folder around that binary (`--bin <out>/bin/cliffvm`).
 #   scripts/dist/fetch_cliffvm.sh <version> <target> <out folder>
+# The peer programs the seat and the seat-tests run beside the engine (graphlink-fs, -os, -cron, -http, -sql) are put in <out>/bin too: the release has none attached, so each is built by
+# `cargo install graphlink-<peer> --version "$(cat GRAPHLINK_VERSION)" --root <out>` (crates.io). GRAPHLINK_PEERS names the peers (default `fs os cron http sql`; empty: none), GRAPHLINK_VERSION another
+# version, CARGO another cargo. A failed install leaves nothing at <out>.
 # CLIFFVM_RELEASE_BASE names another place for the releases (the tests use a folder over file://): `<base>/v<version>/cliffvm-<version>-<target>.tar.gz`.
 set -eu
 [ "$#" -eq 3 ] || { echo "usage: scripts/dist/fetch_cliffvm.sh <version> <target> <out folder>" >&2; exit 2; }
@@ -23,6 +26,12 @@ d=$tmp/x/$name
 [ -d "$d" ] || { echo "fetch_cliffvm: the tarball has no folder $name" >&2; exit 1; }
 (cd "$d" && while read -r h f; do [ "$(sha "$f")" = "$h" ] || { echo "fetch_cliffvm: MANIFEST.sha256 does not match $f: refused" >&2; exit 1; }; done < MANIFEST.sha256)
 [ "$(cat "$d/VERSION")" = "$version" ] || { echo "fetch_cliffvm: the tarball says version $(cat "$d/VERSION"), not $version: refused" >&2; exit 1; }
+peers=${GRAPHLINK_PEERS-fs os cron http sql}
+glv=${GRAPHLINK_VERSION:-$(cat "$(dirname "$0")/../../GRAPHLINK_VERSION")}
+for p in $peers; do
+  ${CARGO:-cargo} install "graphlink-$p" --version "$glv" --locked --root "$d" >&2 || { echo "fetch_cliffvm: cannot build graphlink-$p $glv (cargo install)" >&2; exit 1; }
+  [ -f "$d/bin/graphlink-$p" ] || { echo "fetch_cliffvm: cargo install left no bin/graphlink-$p" >&2; exit 1; }
+done
 rm -rf "$out"
 mkdir -p "$(dirname "$out")"
 mv "$d" "$out"

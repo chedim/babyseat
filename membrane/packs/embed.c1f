@@ -6,7 +6,7 @@ IMPORT chat 1
 IMPORT vector 1
 RESIDENT Embed
 -- SENTENCE VECTORS (#1143, stage 1 of the semantic field, docs/semtext-and-legs.md "Built: sentence vectors"): every sentence of a SemText gets an embedding vector, made by the local
--- Ollama through the Fetch driver, stored as the entity `Vector:of:<key>:s:<start>` ({of: the SemText's eid, start: the sentence's start in chars, v: the vector}), in a
+-- Ollama through the http peer (a `Fetch:` handle, packs/fetch.c1f), stored as the entity `Vector:of:<key>:s:<start>` ({of: the SemText's eid, start: the sentence's start in chars, v: the vector}), in a
 -- GENTLE background queue. (The class `Vector` and its property `v` belong to the vector pack (packs/vector.c1f: a MAPPED class, f16, the first vector fixes the dimension); this pack only writes them.)
 -- THE ASK: EVERY SemText is asked, with no flag (operator 2026-11-15): when a text gets its sentences (its text is written, by the chat on a message body and on an answer's body, by a Memory
 -- note, by a model's pack on a leg of its own; a tool's result is not a SemText) and it is not yet `embedded`, `Embed:ask:<key>` ({of, state: pending, at}) is made; the ask is retired when the
@@ -17,12 +17,12 @@ RESIDENT Embed
 -- THE QUEUE is the entity `Embed:queue` (EmbedQueue): `state` (idle | working | stuck), `reason` (why it is stuck, as text), `line` (the sentence the Settings row `import.embeddings` shows:
 -- done and total texts), `cur` (the text in work), `inflight` (the last request sent; `landed` is the last one whose receipt was taken), `cache`, `pass_n`, `hold`. A model reads it like any entity: a stuck queue is visible, never silent.
 -- ONE REQUEST AT A TIME, one text per request, at most 64 sentences (a request is `POST <seat_backend>/api/embed {model: <embed_model>, input: [<sentences>]}`, 120 s limit): one request in flight is
--- within the existing worker limit (`effect_workers`: the Fetch effect takes a slot of its own, no second limit is made here). Nothing waits for the chat: the reactor answers by writing messages, and a message's text is asked like any other.
+-- on the http peer's own turn (no limit is made here). Nothing waits for the chat: the reactor answers by writing messages, and a message's text is asked like any other.
 -- A PASS is 256 sentences: the same-pass cache (`cache`, at most 64 [text, vector eid] pairs) lets a sentence said twice make no second request; it is emptied when the pass ends, and the next pass follows at once.
 -- WHEN IT FAILS (the model server is not running, the model is not installed, a timeout, a wrong answer): `fail` says why (the reason is in `reason`, `line` and `state`), the pending sentences stay pending, and
 -- the queue is held (`hold`) until the next change that is not its own: a chat event (a message) or a new ask. Then it tries again. No timer, no loop.
 -- THE FACTS: `seat_backend` (the model server's address, launcher.c1f) and `embed_model` (the embedding model, launcher.c1f: mxbai-embed-large unless the launch says another).
--- THE RECEIPT of each request is the Fetch driver's receipt: an outside write, journalled, so a replay writes the same vectors without asking the model server. (`Fetch:embed` keeps the last receipt only:
+-- THE RECEIPT of each request is the Fetch handle's receipt (`request_result`, written when the http peer's entity is over), journalled like any write, so a replay writes the same vectors without asking the model server. (`Fetch:embed` keeps the last receipt only:
 -- its body is the vectors as text, a few hundred KB, replaced by the next request's.)
 
 EmbedQueue.kind getter: 'queue'
@@ -126,7 +126,7 @@ EmbedQueue.go on-setter embed-send:
     FOR c IN ([1] if len(this.go['unc']) == 0 else []):
       (this.go['eid']).emb_n = this.go['upto']
     FOR c IN ([1] if len(this.go['unc']) > 0 else []):
-      ('Fetch:embed').request = {'id': 'embed:' + str((this.seq or 0) + 1), 'url': this.go['url'], 'method': 'POST', 'headers': {'Content-Type': 'application/json'}, 'body': {'model': this.go['model'], 'input': [x['text'] for x in this.go['unc']]}, 'timeout_s': 120}
+      ('Fetch:embed').send = {'id': 'embed:' + str((this.seq or 0) + 1), 'url': this.go['url'], 'method': 'POST', 'headers': {'Content-Type': 'application/json'}, 'body': {'model': this.go['model'], 'input': [x['text'] for x in this.go['unc']]}, 'timeout_s': 120}
       this.inflight = {'id': 'embed:' + str((this.seq or 0) + 1), 'run': this.run, 'eid': this.go['eid'], 'upto': this.go['upto'], 'url': this.go['url'], 'model': this.go['model'], 'n': this.go['n'], 'hit': this.go['hit'], 'unc': this.go['unc']}
       this.seq = (this.seq or 0) + 1
 

@@ -288,77 +288,16 @@ Shelf.add on-setter add-book:
 
 `target.[expr] = value` writes the property whose NAME the expression gives. `this.retire = True` removes an entity; so does writing a plain None to it, the mirror of a birth: `Stop:3 = None` (a computed identity: `('Stop:' + this.n) = None`). Only a plain `None` destroys: a null that has a reason, an Error or any other value is refused with its reason and nothing is destroyed.
 
-## Effects are writes
+## Effects are edits of a peer's graph
 
-A driver is an entity class whose verb property is the effect; its receipt lands as `<verb>_result` on the same entity. A `Command` is a PORT to a program, not a record of one call: name it for its purpose (`Command:git`, `Command:backup`) and define it once, its `cmd` (an argument list, or a text that `sh -c` runs)
-being the fixed part. Each call is a `run` write on the same port, with a new `id` and its `args`, and its receipt comes back on that port. Give a Command to each purpose, not to each call:
-
-```c1f
-IMPORT proc 1
-Job.go on-setter start:
-  ALWAYS:
-    Command:build.cmd = ['ls', '-l']
-    Command:build.run = {'id': 'b1', 'args': []}
-Job.report getter: Command:build.output
-```
-
-`Command:<name>.run = {id, args}` runs the program (the `args` are added after `cmd`) and lands the receipt `run_result` (`id`, `status`, `rc`, `started`, `finished`, `ms`,
-`stdout`, `stderr`, `stdout_bytes`, `stderr_bytes`), `run_rc` and the getters `output` (the whole stdout), `errors` (the whole stderr) and `status` (`running` while the run is in flight,
-then `ok` or `error`). A `run` without a `cmd` is answered with `a command needs cmd`. The same `run` value written again runs it again, and its receipt is new by its `started`/`finished`
-seconds. This runs for real here:
-
-```c1f-run
--- write Command:hello.cmd = ["echo", "hi"]
--- write Command:hello.run = {"id": "h1", "args": ["there"]}
--- receipt Command:hello.run_result.stdout = "hi there\n"
--- write Command:hello.run = {"id": "h2", "args": ["again"]}
--- receipt Command:hello.run_result.stdout = "hi again\n"
-```
-
-A command has a TIME LIMIT, and you set it: `timeout_s` is your estimate, in seconds, of the longest the command may run (in the run value, or `Command:x.timeout_s = N` before the run). Without it the limit is
-120 s (the boot fact `command_timeout_s`); a long job states a bigger number (`timeout_s: 3600`); 0 or less is refused. Past the limit the seat stops the command and everything it started (SIGTERM, then SIGKILL 2 s later),
-frees its slot and answers `status: timeout`, `rc: 124`, `killed: true`, with the partial output. The result props of that run (`output`, `errors`, `ok`, `rc`) are then an Error WITH ITS REASON: `why(Command:x.output)` says
-how to start it again with a bigger `timeout_s`, and the getters built on them carry the same Error; what was collected stays in `Command:x.partial_output`. This runs for real here (a 30 s `sleep` with a limit of 1 s):
-
-```c1f-run
--- write Command:slow.run = {"id": "w1", "cmd": ["sleep", "30"], "timeout_s": 1}
--- receipt Command:slow.run_result.status = "timeout"
--- receipt Command:slow.run_result.killed = true
-```
-
-ONE write starts a command: the `cmd` rides in the run value (it is kept on the entity, so later runs may leave it out):
-
-```c1f-run
--- write Command:solo.run = {"id": "s1", "cmd": ["echo", "one", "write"]}
--- receipt Command:solo.run_result.stdout = "one write\n"
-```
-
-### Channels: a port that stays open
-
-A `Command` runs one program per `run`. A `Channel:<name>` starts a program ONCE and keeps it open, so what the program remembers (a shell's working directory and variables, an interpreter's state) lasts between calls. Use a Command for one call; use a Channel when later calls depend on earlier ones.
-Four writes, each receipt landing on the same entity as `<verb>_result`:
-
-- `open = {id, cmd?, cwd?}` starts the program (`cmd` is an argument list, or a text that `sh -c` runs; or set `Channel:<name>.cmd` first). Receipt `{id, status, rc, pid}`; it is refused when already open, with no `cmd`, or when the program does not start.
-- `send = {id, text, until?, quiet_ms?, timeout_s?}` writes `text` and a newline (`raw: true` for no newline). The receipt holds what the program said since the last receipt (`stdout`, `stderr`, `matched`, `ms`). It returns when the output contains `until`, or when the program is quiet for `quiet_ms` (400), or after `timeout_s` (30; the channel stays open). A slow answer needs `until` or a bigger `quiet_ms`. If the program exits, `status` is `exited`.
-- `read = {id, until?, quiet_ms?, timeout_s?}` collects what the program said on its own, without writing.
-- `close = {id}` ends the program; the channel can be opened again.
-
-```c1f-run
--- write Channel:shell.open = {"id": "o1", "cmd": "sh"}
--- write Channel:shell.send = {"id": "s1", "text": "cd /"}
--- write Channel:shell.send = {"id": "s2", "text": "pwd"}
--- receipt Channel:shell.send_result.stdout = "/\n"
--- write Channel:shell.close = {"id": "c1"}
-```
-
-Channels end when the seat restarts: open them again. At most 8 are open at once. There is no shell: a program is started through `os::Process:<key>` (`Help:os`); a `Channel` is a port a pack defines, and it runs the `cmd` it is given.
+Nothing in the seat runs a program, a file, a request, a query or a timer by itself: each is a peer's, and a peer exposes a graph that you edit. A program is `os::Process:<key>` attached to `os::Processes:running` (`Help:os`), a file is `fs::File:<path>` (`Help:files`), an outbound call is a `Fetch:<name>` handle of the http peer (below), a statement of a SQLite file is a `SqlQuery:<name>` handle of a sql peer (`Help:sql`), a timer is a `Cron:<name>` (below). Creating an entity creates it; attaching it to the collection the peer provides is what starts it; what happened is read as props of the same entity. A peer that is not connected refuses the write, and says so.
 
 ### Verbs: a shortcut you name
 
 When a look or an action will happen twice, make it a verb: an entity of a class you define, named for what it does, that carries its own description. Then use it in one read or one write, in place of the several calls it stands for.
 
 - A READ verb is a getter: the look happens when the entity is read (`read`, `stat`, `listdir`, a `match`), with no Command row and no agent.
-- A DO verb is a setter in front of a port: one write sets a `Command` (or a `Channel`) going, and the receipt is read back from the same verb.
+- A DO verb is a setter in front of an entity of a peer: one write sets a `Fetch` handle going, and what came back is read from the same verb.
 - A verb describes itself. Its `doc` is data on the entity, so you read the vocabulary by examining `Verb:<name>` and its `help`, in place of being briefed.
 
 Keep a getter that reads a file or a program's output uncached: a `lazy cached` getter keeps its value until a cell it read changes, and a file or an output is not a cell.
@@ -374,35 +313,32 @@ Verb.out getter: join([i.text for i in instances('Idea') if i.status == 'open'],
 -- reads Verb:open.out = "links make a question answerable"
 ```
 
-A do verb names a port and hands it its call:
+A do verb names a handle and hands it its call:
 
 ```c1f
-IMPORT proc 1
+IMPORT fetch 1
 Verb.say on-setter say-verb:
   WHEN this.say != None:
-    ('Command:' + this.name).cmd = this.cmd
-    ('Command:' + this.name).run = {'id': this.say, 'args': this.args or []}
-Verb.out getter: ${'Command:' + this.name}['output']
+    ('Fetch:' + this.name).send = {'id': this.say, 'url': this.url}
+Verb.out getter: ${'Fetch:' + this.name}['request_result']
 ```
 
-`Store:<name>.run` follows the same shape: write, then read the receipt back. A file is not written so: it is the entity `fs::File:<path>` (`Help:files`).
+A file is not written so: it is the entity `fs::File:<path>` (`Help:files`).
 
 ## Fetch: an outbound http call
 
-`Fetch:<name>.request` is ONE write whose value is a dict; `url` and `method` are keys of that dict, not properties of the entity. The keys: `id` (names the call; the receipt carries it back), `url` (`http://` or `https://`, required),
-`method` (default `GET`), `headers` (a dict of text), `body` (text, or any value, sent as its JSON), `timeout_s` (default 60: connect and each read), `stream` (true: the body arrives as entities, below), `ca_pem` (PEM text of an extra trusted root, for a private CA), `bearer_env` (the NAME of an environment variable: its value is sent as `Authorization: Bearer <value>`, read by the driver, never stored, masked `***` if the server prints it back; an unset or empty variable is a refusal, rc 2), and with `stream`: `lines` (true: each chunk holds whole lines only) and `keep` (true: the receipt also carries the whole `body`).
-The receipt is `Fetch:<name>.request_result`: `{id, status, rc, head, http_status, headers, body}`. `status` is `ok` when the server answered (any http status: read `http_status`), else `error` with `rc` 1 (the connection) or 2
-(the request: not an http url, a bad `ca_pem`) and `head` saying what failed. `headers` come back with lowercase names. With `stream: true` the receipt has no `body`; the body arrives as entities `Chunk:<fetch eid>:<n>`, each `{fetch, id, n, data, done}`, the last one with `done: true` (and an `error` when the read failed).
+The http peer (namespace `http`) makes the request and shows the response on an entity: `http::Fetch:<name>`. It is made once, with its request props, so you do not write them one by one: a `Fetch:<name>` handle of this seat does it for you. `Fetch:<name>.send` is ONE write whose value is a dict; the keys are `id` (names the call; the receipt carries it back), `url` (`http://` or `https://`, required), `method` (default `GET`), `headers` (a dict of text), `body` (text, or any value, sent as its JSON), `timeout_s` (none when left out: the request waits as long as the server does), `ca_pem` (https: PEM text of extra trusted roots), `stream` (true: the pieces arrive as `chunks` on the peer's entity), `lines` (with `stream`: each chunk holds whole lines only), `keep` (with `stream`: `body` also holds the whole text) and `bearer_env` (the NAME of an environment variable: its value is sent as `Authorization: Bearer <value>`, read by the peer, never stored, masked `***` if the server prints it back).
+Each send makes the peer's entity `http::Fetch:<name>:<n>` (n counts the sends of the handle; the one it replaces is removed) and, when that is over, the receipt `Fetch:<name>.request_result`: `{id, status, rc, head, http_status, headers, body}`. `status` is `ok` when the server answered (any http status: read `http_status`), else `error` with `rc` 1 and `head` saying what failed. `headers` come back with lowercase names. The peer's own props (`started`, `finished`, `chunks`, `ms`, `error`) are read on `http::Fetch:<name>:<n>`.
 
-```c1f-run
--- write Fetch:probe.request = {"id": "f1", "url": "not a url"}
--- receipt Fetch:probe.request_result.status = "error"
--- receipt Fetch:probe.request_result.rc = 2
+```c1f
+PACK probe 1
+IMPORT fetch 1
+Fetch.probe_status getter: ${this.request_result}['status'] if this.request_result != None else None
 ```
 
 ## Cron: do something on a schedule
 
-`Cron:<name>` is a schedule. Write `schedule` as five cron fields (`minute hour day-of-month month day-of-week`; lists `1,2`, ranges `1-5`, steps `*/5`, `*`; numbers only) or as `@every <n><unit>` with the unit `s`, `m`, `h` or `d` (`@every 30s`). The time is the seat's local time zone; cron fields are minute-granular, `@every 1s` is the smallest tick. When the time comes the entity's `fired` becomes `{id, at}` (`at` is the epoch second the schedule named): react with an ordinary setter on `Cron.fired`. `enabled = false` stops it, writing `schedule` or `enabled = true` starts it again from now. A schedule that does not parse is refused: `Cron:<name>.problem` says why and nothing fires. Read `next` (when it fires next, null while stopped), `last` and `dropped`. A fire the seat was too busy to handle on time is skipped and counted in `dropped`, never queued; after a restart the runs that were missed are skipped and the next one is armed.
+`Cron:<name>` is a schedule, kept by the cron peer (`cron::Cron:<name>`: the pack plans the next second and writes it as the peer's `at`; the peer fires it). Write `schedule` as five cron fields (`minute hour day-of-month month day-of-week`; lists `1,2`, ranges `1-5`, steps `*/5`, `*`; numbers only) or as `@every <n><unit>` with the unit `s`, `m`, `h` or `d` (`@every 30s`). The time is the seat's local time zone; cron fields are minute-granular, `@every 1s` is the smallest tick. When the time comes the entity's `fired` becomes `{id, at}` (`at` is the epoch second the schedule named): react with an ordinary setter on `Cron.fired`. `enabled = false` stops it, writing `schedule` or `enabled = true` starts it again from now. A schedule that does not parse is refused: `Cron:<name>.problem` says why and nothing fires. Read `next` (when it fires next, null while stopped), `last` and `dropped`. A fire the seat was too busy to handle on time is skipped and counted in `dropped`, never queued; after a restart the runs that were missed are skipped and the next one is armed.
 
 ```c1f
 PACK nightly 1
@@ -412,7 +348,7 @@ Cron.fired on-setter nightly-note:
     this.runs = (this.runs or 0) + 1
 ```
 
-`SqlSource:<name>` and `SqlQuery:<name>.run` follow the same shape for a second SQLite file (`Help:sql`): write the source's `path`, the query's `source` and `sql`, then `run = {id, args}` and read `rows`.
+A second SQLite file is a sql peer's (`Help:sql`): a `SqlQuery:<name>` handle with its `sql`, then `send = {id, args}` and read `rows`.
 
 ## A pattern: `match`
 
@@ -642,7 +578,7 @@ A plain `None` written to the entity itself removes it the same way (`Box:a = No
 | JS template literal | `'a ' + str(x)` |
 | JS `const x = ...` | a local line `x = ...` |
 | JS `try / catch` | a null with a reason; test it with `== None`, default it with `or` |
-| JS `fetch(url)`, SQL `SELECT` over the network | write `Fetch:<name>.request = {...}`, read `request_result` |
+| JS `fetch(url)` over http | write `Fetch:<name>.send = {...}`, read `request_result` |
 | JS `x % y`, `x ** y`, `x // y` | not in c1f: refused when the pack loads |
 
 ## Your tools on the field

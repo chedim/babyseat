@@ -6,12 +6,13 @@ RESIDENT Cron
 --             Sunday; when BOTH day fields are restricted a day matches if EITHER does, as cron always did), or `@every <n><unit>` with the unit s, m, h or d.
 --             The wall time is the seat's local time zone. Cron fields are minute-granular; `@every 1s` is the smallest tick.
 --   enabled   false disarms; true or absent arms. Writing `schedule` (or `enabled`) arms again from now.
--- When the time comes the DRIVER answers (the receipt `arm_result`, journalled like any outside write) and this pack turns it into the event:
+-- The timer is the cron peer's (`graphlink-cron`, namespace `cron`; docs/graph-link.md 18d): this pack plans the next second and writes it as `at` of the peer's entity `cron::Cron:<name>`; when the time comes the peer
+-- says `fired` on that entity, and this pack turns it into the event:
 --   fired = {id, at}      `at` is the epoch second the schedule named; react with an ordinary setter: `Cron.fired on-setter ...`
 -- Getters: `next` (the epoch second of the next fire, null while disarmed), `last` (the `at` of the last fire), `problem` (why a schedule is refused: a text, else null; a
 -- refused schedule never fires and is never guessed), `dropped` (how many fires were skipped because the engine was still busy past their time: they are not queued).
 -- After a restart the missed runs are SKIPPED (no catch-up): the timer is armed again for the next matching time.
--- The only Rust is the timer (`Cron.arm = {id, at}`: wake once at the epoch second `at`; a null `at` disarms; drivers.rs, store.rs `fire_due`). Everything else is here.
+-- The peer's one timer fires once at the epoch second `at` (a null `at`, or no entity, is disarmed). Everything else is here. A restart of the peer forgets its timers; the seat's start plans them again.
 
 -- ---- the schedule, read ----------------------------------------------------------------------------------------------------------------
 Cron.text getter: strip(str(this.schedule or ''))
@@ -110,16 +111,22 @@ Boot.started on-setter cron-boot:
 Cron.nx on-setter cron-arm:
   WHEN ${this.nx}['at'] == None:
     this.due = None
-    this.arm = {'id': str(this.eid) + ':off:' + str(${this.nx}['base']), 'at': None}
+    this.wake = {'id': str(this.eid) + ':off:' + str(${this.nx}['base']), 'at': None}
   ELSE WHEN ${this.nx}['at'] <= clock:
     skipped = (num(before(str((clock - ${this.nx}['at'] + this.every_s) / this.every_s), '.')) if this.every_s != None else 1)
     this.dropped = (this.dropped or 0) + skipped
     this.late = {'for': this.base, 'at': (${this.nx}['at'] + (skipped - 1) * this.every_s if this.every_s != None else clock)}
   ELSE:
     this.due = ${this.nx}['at']
-    this.arm = {'id': str(this.eid) + '@' + str(${this.nx}['at']), 'at': ${this.nx}['at']}
--- the timer answered: the event, then plan from the slot that fired
-Cron.arm_result on-setter cron-fire:
-  WHEN this.enabled != False and this.problem == None and ${this.arm_result}['at'] != None:
-    this.fired = {'id': ${this.arm_result}['id'], 'at': ${this.arm_result}['at']}
-    this.base = ${this.arm_result}['at']
+    this.wake = {'id': str(this.eid) + '@' + str(${this.nx}['at']), 'at': ${this.nx}['at']}
+-- the plan is written on the peer's entity: `at`, and null when disarmed
+Cron.peer getter: 'cron::' + replace(str(this.eid), 'membrane::', '')
+Cron.wake on-setter cron-wake:
+  WHEN this.wake != None:
+    (this.peer).at = this.wake['at']
+-- the timer answered: the peer's `fired` (the second it fired in) on the entity armed for the plan being waited for, then the event, then plan from the slot that fired
+Cron.rang getter: ${this.peer}['fired'] if this.wake != None and this.wake['at'] != None and ${this.peer}['at'] == this.wake['at'] else None
+Cron.rang on-setter cron-fire:
+  WHEN this.rang is Num and this.enabled != False and this.problem == None:
+    this.fired = {'id': this.wake['id'], 'at': this.wake['at']}
+    this.base = this.wake['at']

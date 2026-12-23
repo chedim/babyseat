@@ -33,8 +33,8 @@ fn host_live(dir: &std::path::Path) -> Host { std::fs::create_dir_all(dir.join("
 fn host_with(o: Options) -> Host {
     let h = Host::open(o).unwrap();
     let r = repo();
-    // the examples import packs the seat's list does not carry (`proc`: a `Command`; the recall packs) and read a seat without `mood` (it asks the embed queue for its own phrases)
-    for (i, n) in common::seat_packs(&r, &["context", "movelog", "proc"], &["mood"]).iter().enumerate() {
+    // the examples import packs the seat's list does not carry (the recall packs) and read a seat without `mood` (it asks the embed queue for its own phrases)
+    for (i, n) in common::seat_packs(&r, &["context", "movelog"], &["mood"]).iter().enumerate() {
         h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap();
     }
     for n in ["door_state"] { h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), false).unwrap(); }
@@ -48,7 +48,6 @@ fn target(s: &str) -> (String, String) { let (e, p) = s.rsplit_once('.').unwrap_
 
 fn run(b: &Block, n: usize) {
     let at = format!("{}.md line {} ({})", b.topic, b.line, b.kind);
-    if b.kind == "c1f-run" { return run_live(b, &at); }
     if b.kind.starts_with("cliff") { return run_cliff(b, &at); }
     let h = host();
     let name = b.body.lines().find_map(|l| l.strip_prefix("PACK ")).and_then(|r| r.split_whitespace().next()).map(String::from).unwrap_or(format!("ex{n}"));
@@ -137,70 +136,6 @@ fn run_cliff(b: &Block, at: &str) {
     }
     let want: J = serde_json::from_str(b.body.lines().find_map(|l| l.strip_prefix("-- value ")).unwrap_or_else(|| panic!("{at}: a cliff block says `-- value <json>` or `-- error: <text>`"))).unwrap();
     assert!(same(&shown["v"], &want), "{at}: the clifflet returns {}, the help says {want} (why: {})", shown["v"], shown["why"]);
-}
-
-/// A ```c1f-run block is RUN through the real drivers: `-- write <eid>.<prop> = <json>` writes (a write of `run` waits for that run's receipt, matched by its id),
-/// `-- receipt <eid>.<prop> = <json>` reads a property of the receipt (`run_result.stdout`) and compares it.
-fn run_live(b: &Block, at: &str) {
-    let dir = std::env::temp_dir().join(format!("help-live-{}-{}", std::process::id(), b.line));
-    let _ = std::fs::remove_dir_all(&dir);
-    std::fs::create_dir_all(&dir).unwrap();
-    let h = host_live(&dir);
-    for l in b.body.lines() {
-        if let Some(r) = l.strip_prefix("-- sqlite ") {      // `-- sqlite <file> = <SQL script>`: a SQLite file in the seat's folder, made before the example runs
-            let (f, sql) = r.split_once(" = ").unwrap();
-            rusqlite::Connection::open(dir.join(f.trim())).unwrap().execute_batch(sql).unwrap();
-        } else if let Some(r) = l.strip_prefix("-- reads ") {
-            let (t, v) = r.split_once(" = ").unwrap();
-            let (e, p) = target(t);
-            let want: J = serde_json::from_str(v).unwrap();
-            let got = h.get(&e, &p);
-            assert!(same(&got, &want), "{at}: {e}.{p} reads {got}, the help says {want}");
-        } else if let Some(r) = l.strip_prefix("-- write ") {
-            let (t, v) = r.split_once(" = ").unwrap();
-            let (e, p) = target(t);
-            let val: J = serde_json::from_str(v).unwrap();
-            if !h.snapshot().contains_key(&e) { h.born(&e, e.split(':').next().unwrap(), Default::default(), "person"); }   // a write makes the entity, as the door does
-            h.write(&e, &p, val.clone(), "person");
-            if ["run", "request", "open", "send", "read", "close"].contains(&p.as_str()) {   // a write that starts an effect (a command, a query, an http call): the receipt lands on `<prop>_result` later, so wait for it by its id
-                let res = format!("{p}_result");
-                let id = val.get("id").cloned().unwrap_or(J::Null);
-                let t0 = std::time::Instant::now();
-                loop {
-                    h.pump();
-                    let got = h.get(&e, &res);
-                    if got.get("id") == Some(&id) { break; }
-                    assert!(t0.elapsed() < common::WAIT, "{at}: no receipt for run id {id} on {e} (the example does not run); {res} is {got}");
-                    std::thread::sleep(std::time::Duration::from_millis(50));
-                }
-            } else { h.pump(); }
-        } else if let Some(r) = l.strip_prefix("-- receipt ") {
-            let (t, v) = r.split_once(" = ").unwrap();
-            let (path, field) = t.rsplit_once('.').unwrap();
-            let (e, p) = path.rsplit_once('.').unwrap();
-            let got = h.get(e.trim(), p.trim()).get(field.trim()).cloned().unwrap_or(J::Null);
-            let want: J = serde_json::from_str(v).unwrap();
-            assert!(same(&got, &want), "{at}: {e}.{p}.{field} reads {got}, the help says {want}");
-        }
-    }
-    drop(h);
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-#[test]
-fn a_command_in_the_help_names_its_cmd_before_it_runs_and_runs_for_real() {
-    let mut runs = 0;
-    for t in TOPICS {
-        for b in blocks(t) {
-            if b.kind == "c1f-run" { runs += 1; continue; }
-            // a pack that writes `Command:<name>.run` also writes `Command:<name>.cmd` (the driver answers 'a command needs `cmd`' otherwise)
-            for l in b.body.lines().filter(|l| l.contains(".run = ") && l.contains("Command:")) {
-                let name = l.trim().split(".run").next().unwrap().to_string();
-                assert!(b.body.contains(&format!("{name}.cmd = ")), "{}.md line {}: `{l}` runs a command that was never given a cmd", t, b.line);
-            }
-        }
-    }
-    assert!(runs >= 1, "the help shows a Command example that is run through the real driver (a ```c1f-run block)");
 }
 
 #[test]

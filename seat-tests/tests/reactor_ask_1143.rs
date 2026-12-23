@@ -556,10 +556,10 @@ fn every_frame_offers_the_eight_tools_only() {
 fn a_declared_verb_and_its_receipt_are_not_slots_of_the_frame() {
     let h = host();
     // a pack that reacts to a receipt makes the receipt slot a setter
-    h.load_pack("probe", "PACK probe 1\nIMPORT fs 1\nVERB Command.run(cmd: list of text)\nCommand.run_result on-setter probe-landed:\n  WHEN this.run_result != None:\n    this.seen = 1\n").unwrap();
+    h.load_pack("probe", "PACK probe 1\nIMPORT fs 1\nVERB Store.run(sql: text)\nStore.run_result on-setter probe-landed:\n  WHEN this.run_result != None:\n    this.seen = 1\n").unwrap();
     h.rebuild();
-    h.born("Command:c", "Command", props(json!({})), "person");
-    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "stack": [{"t": "Reactor:1", "c": ""}, {"t": "Command:c", "c": "w", "k": "edit"}]})), "person");
+    h.born("Store:c", "Store", props(json!({})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "stack": [{"t": "Reactor:1", "c": ""}, {"t": "Store:c", "c": "w", "k": "edit"}]})), "person");
     for _ in 0..200 { h.pump(); if h.exists("membrane::LlmRequest:Reactor-1-1") { break; } std::thread::sleep(std::time::Duration::from_millis(10)); }
     let p = h.get("membrane::LlmMsg:Reactor-1-1:0", "content");
     let p = p.as_str().unwrap();
