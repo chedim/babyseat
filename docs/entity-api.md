@@ -12,11 +12,39 @@ The rules for what a class, a peer or a tool may offer (operator, 2026-12-23). T
 8. **Atomic, and all entities equal.** A write returns when its owner has taken it; from then on the entity exists and reads serve. No rule names a class or a namespace: an entity of another graph behaves like a local one.
 9. **Copy a model, do not invent one.** Name the precedent: Kubernetes `Job`, `Pod` and the controller's desired state, Linux `siginfo`, WebDAV, Jira's REST resources, HAR.
 
+## What changes across everything
+
+Found by reading the engine's verb list (`cliffvm:src/drivers.rs` `VERBS`, 20 verbs), the peers' writable props and the door's tools. Each row: what is a call now, and the graph it becomes.
+
+**cliffvm: the 20 driver verbs** (a write of the verb runs an effect)
+
+| Verb now | The graph instead |
+|---|---|
+| `File.write`, `File.move`, `File.delete` | A `File` entity's `content` property is the file; the driver writes the file to match. Delete the entity to delete the file; a move is the entity at the new path (WebDAV) |
+| `Command.run`, `Command.stop` | A `Command` attached to the running commands runs; removed from it, it stops |
+| `Channel.open`, `.send`, `.read`, `.close` | A `Channel` in the open channels is open; messages are entities attached to it; closing is removal |
+| `Cron.arm` | A `Cron` in the armed crons is armed; removal disarms it |
+| `Http.listen`, `Request.respond`, `.stream`, `.send`, `.end`, `.verify`, `.mint` | A `Listener` in the live listeners listens; a `Request`'s `response` property is the answer; stream chunks are entities attached to the response (the `Chunk` entities already are) |
+| `Fetch.request`, `SqlQuery.run`, `Store.run` | A `Fetch`, `SqlQuery` or store statement attached to the in-flight list runs; its `response` or `rows` are read from it (HAR for `Fetch`) |
+
+**graphlink-os:** `Process.spawn`/`stop`/`signal`/`stdin` become: a Process attached to the running processes starts, removal stops; a signal is a `Signal` entity attached to the process; stdin is a stream entity attached to it. `<verb>_result` props go.
+
+**graphlink-jira:** an Issue's `comment` and transition become `Comment` and `Transition` entities attached to the issue (Jira's REST resources). `Site` `retire` becomes removal.
+
+**graphlink-react, graphlink-selfdev:** `run`, `call`, `ask` writes (`code`, `doing`, `woke`, `lastchat`) become entities attached to the thing they act on.
+
+**The door and the model's tools** (`door_tools.c1f`, the reactor's frame tools)
+- `entity_write` of a verb prop (`File.write`, `Process.spawn`) is gone with the verbs; `entity_write` keeps writing properties and attaching/removing members. Its list of effects (`mc_w_effect`) goes.
+- `run_cliff` runs code: a call. It stays only as the operator's tool, not as the model's way to act; the model acts by editing the graph.
+- Every tool answers when its owner has taken the write; a peer's entity is an entity (rule 8).
+
+**Packs and helps:** every pack that writes a verb and reads `<verb>_result` (`edit.c1f` `File.write_result`, `embed.c1f` and `llm.c1f` `request_result`) reads the entity's own props; `help/os.md`, `help/index.md`, `help/staged.md`, `docs/cliffvm.md` (the "Verb signatures" section and the effects), `docs/graph-link.md` change with each piece, in the same commit as its code.
+
+**Order:** the mechanism first (a peer's collection of members, and reconcile on attach/remove, in cliffvm and the link); then peer by peer, each docs, then tests, then code: os, jira, then the cliffvm effects, then the door.
+
 ## Not built yet
 
-The target; the code is not there:
+The target; the code is not there. Built so far: the os peer starts a Process on creation (to be replaced by membership), and the door holds a write until its owner has answered (rule 8, `outbox`).
 
-- **os peer:** a Process is still started by creating it (built 2026-12-23) and stopped by the verb writes `stop`, `signal`, `stdin` (graphlink-os, `proc.rs`). The collection of running processes and the start/stop by membership are not built.
-- **jira peer:** an Issue's `comment` and transition are verb writes.
-- **cliffvm effects:** `File.write`, `File.move`, `File.delete`, `Store.run`, `Fetch.request`, `SqlQuery.run`, `Command.run`, and the door's list of them (`mc_w_effect`).
+- Everything in the table above.
 - **Reads:** the first read of another graph's entity still answers `pending: ... (ask again)`; it must return the owner's answer.
