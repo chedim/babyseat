@@ -226,7 +226,7 @@ fn sayraw(h: &Host, rid: &str, text: &str) {
 }
 
 #[test]
-fn the_schema_asks_for_at_least_one_call_where_an_empty_answer_is_not_taken() {
+fn the_schema_asks_for_at_least_one_call_only_where_an_empty_answer_is_not_taken() {
     let h = host();
     h.born("Peer:claude", "Peer", props(json!({"staged": true, "continuous": true})), "person");
     h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
@@ -237,7 +237,7 @@ fn the_schema_asks_for_at_least_one_call_where_an_empty_answer_is_not_taken() {
     say(&h, "Reactor-1-1", json!([]));
     say(&h, "Reactor-1-2", json!([]));
     say(&h, "Reactor-1-3", json!([]));
-    assert_eq!(top("Reactor-1-4"), json!(1), "the edit of a reactor asked all the time is one call at least");
+    assert_eq!(top("Reactor-1-4"), J::Null, "the edit of a reactor asked all the time may answer with nothing");
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
     say(&h, "Reactor-1-5", json!([]));
     say(&h, "Reactor-1-6", json!([]));

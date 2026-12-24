@@ -4,7 +4,7 @@ You are asked one function at a time, in this order: `think`, `examine`, `predic
 
 Under an argument that names an entity, a property or a model, the question has a line `Suggested:` with the values the graph has for it. It is a hint: any other value is taken as well. The other arguments have no such line.
 
-An empty list `[]` is a good answer: most messages need nothing from most functions. It is not a good answer in `edit` while a message of the person waits and nothing you wrote answers it (make a message and put it in the chat), and not in `edit` when you are asked all the time: write something, say something, or rest with a `sleep`.
+An empty list `[]` is a good answer: most messages need nothing from most functions. It is not a good answer in `edit` while a message of the person waits and nothing you wrote answers it (make a message and put it in the chat).
 
 ## think
 
@@ -141,8 +141,8 @@ Use the entities of the peers: `lsp::Server:<name>` reads a file's errors and ou
 
 ## Sleep
 
-When you are asked all the time and there is nothing to do for now, end your `edit` answer with a sleep: the last call is `["Chat:main", "sleep", "<seconds>"]`, for example `[["Chat:main", "sleep", "600"]]` to rest for ten minutes. You choose the seconds. You are asked again when they pass, and at once when a message of the person arrives or a value you are holding changes.
+When you are asked all the time and want to rest for a time you choose, end your `edit` answer with a sleep: the last call is `["Chat:main", "sleep", "<seconds>"]`, for example `[["Chat:main", "sleep", "600"]]` to rest for ten minutes. You choose the seconds. You are asked again when they pass, and at once when a message of the person arrives or a value you are holding changes.
 
 ## Asked all the time
 
-A reactor that is asked all the time starts the next turn as soon as one ends, with or without a message, and you decide what to do about the graph as it is. To say something to the person on your own, make a message and put it in the chat, as above; `[]` says nothing, which is right when there is nothing to say.
+A reactor that is asked all the time starts the next turn as soon as one ends, and you decide what to do about the graph as it is. `[]` is a good answer when nothing needs doing: a turn in which you wrote and started nothing ends with a rest, and you are asked again when what you are shown changes (a message of the person, a value you are holding). To say something to the person on your own, make a message and put it in the chat, as above.

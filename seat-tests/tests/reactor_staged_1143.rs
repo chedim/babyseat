@@ -392,18 +392,52 @@ fn a_message_of_the_person_wakes_a_sleeping_reactor() {
 }
 
 #[test]
-fn a_reactor_asked_all_the_time_cannot_end_a_turn_with_an_empty_edit_but_can_sleep_or_write() {
+fn an_empty_edit_of_a_reactor_asked_all_the_time_is_taken() {
     let h = host();
     continuous(&h);
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([]));
-    let t = mist(&h);
-    assert!(t.contains("edit: "), "{t}");
-    say(&h, "Reactor-1-5", json!([]));
-    say(&h, "Reactor-1-6", json!([]));
-    say(&h, "Reactor-1-7", json!([["the edit was refused", "false"]]));
-    to_edit_from(&h, 8);
-    say(&h, "Reactor-1-11", json!([["Chat:main", "sleep", "600"]]));
-    assert_eq!(h.get("Reactor:1", "serr"), J::Null, "a sleep is a call and is taken");
+    assert_eq!(mist(&h), "", "nothing is refused");
+    assert_eq!(h.get("Reactor:1", "sname"), json!("fork"), "the round goes on");
+}
+
+#[test]
+fn a_turn_that_wrote_nothing_rests_until_what_the_reactor_is_shown_changes() {
+    let h = host();
+    continuous(&h);
+    h.born("membrane::Chat:main", "Thing", props(json!({"members": []})), "person");
+    to_edit_c(&h);
+    for i in 4..=6 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-7", json!([["nothing to do", "true"]]));
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "the turn wrote nothing: no next turn is asked");
+    assert_eq!(h.get("Reactor:1", "sleep_for"), J::Null, "the rest has no seconds of its own");
+    h.write("Reactor:1", "unanswered", json!([{"eid": "m1", "text": "hi"}]), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-8"), "a message of the person asks it again at think");
+}
+
+#[test]
+fn a_turn_that_wrote_something_starts_the_next_at_once() {
+    let h = host();
+    continuous(&h);
+    h.born("membrane::Chat:main", "Thing", props(json!({"members": []})), "person");
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    to_edit_c(&h);
+    say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
+    for i in 5..=6 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-7", json!([["wrote n", "true"]]));
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-8"), "it did something: the next turn starts at think");
+}
+
+#[test]
+fn an_empty_edit_is_still_refused_while_a_message_of_the_person_waits() {
+    let h = host();
+    continuous(&h);
+    h.born("membrane::Chat:main", "Thing", props(json!({"members": []})), "person");
+    h.write("Reactor:1", "unanswered", json!([{"eid": "m1", "text": "hi"}]), "person");
+    h.pump();
+    to_edit_c(&h);
+    say(&h, "Reactor-1-4", json!([]));
+    assert!(mist(&h).contains("edit: "), "{}", mist(&h));
 }
 
