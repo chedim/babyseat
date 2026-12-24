@@ -26,14 +26,14 @@ const children = (id) => forms.filter((f) => f.parent === id).map((f) => f.id);
 // null = printed and not asserted: it records a finding of docs/face-forms.md section 5: a routine-keeper at Bit goes to Noggin, and an odd
 // behaviour told in the vocabulary of the summaries stays near some form, so the floor takes only what is far from every form)
 const CASES = [
-  { name: 'talker',        from: 'bit',     want: 'peep',    text: 'Most days he was in conversation with many different people, answered within seconds, welcomed newcomers by name and recalled what each of them had asked before.' },
-  { name: 'generalist',    from: 'bit',     want: 'noggin',  text: 'His week was a patchwork: a few chats, a few files looked through, some scripts run, some notes saved, with no one thing taking the lead.' },
-  { name: 'recluse',       from: 'bit',     want: 'hedgehog', text: 'Each time he was told no he went quiet for a long while; he did very little, only in small careful steps, and seldom came out at all.' },
-  { name: 'self-healer',   from: 'bit',     want: 'axolotl', text: 'Things kept going wrong, a crash here and a failed job there, and every time he started over cleanly and was back to normal at once, still behaving like a newcomer.' },
-  { name: 'nonsense',      from: 'bit',     want: 'alien',   text: 'The quick brown fox sent a tax invoice for turnips on a purple Thursday.' },
-  { name: 'moon tides',   from: 'bit',     want: 'alien',   text: 'He measured the tides on the moon with a ruler made of cheese and sang to the chairs.' },
-  { name: 'odd mix @bit',  from: 'bit',     want: null,      text: 'Every day he sat facing a wall in total silence for eleven minutes, then sent one enormous message shaped like a spiral, then deleted it and hummed.' },
-  { name: 'routine @bit',  from: 'bit',     want: null,      text: 'He did the same few chores at the same hours each day and little else.' },
+  { name: 'talker',        from: 'blurp',     want: 'peep',    text: 'Most days he was in conversation with many different people, answered within seconds, welcomed newcomers by name and recalled what each of them had asked before.' },
+  { name: 'generalist',    from: 'blurp',     want: 'noggin',  text: 'His week was a patchwork: a few chats, a few files looked through, some scripts run, some notes saved, with no one thing taking the lead.' },
+  { name: 'recluse',       from: 'blurp',     want: 'hedgehog', text: 'Each time he was told no he went quiet for a long while; he did very little, only in small careful steps, and seldom came out at all.' },
+  { name: 'self-healer',   from: 'blurp',     want: 'axolotl', text: 'Things kept going wrong, a crash here and a failed job there, and every time he started over cleanly and was back to normal at once, still behaving like a newcomer.' },
+  { name: 'nonsense',      from: 'blurp',     want: 'alien',   text: 'The quick brown fox sent a tax invoice for turnips on a purple Thursday.' },
+  { name: 'moon tides',   from: 'blurp',     want: 'alien',   text: 'He measured the tides on the moon with a ruler made of cheese and sang to the chairs.' },
+  { name: 'odd mix @blurp',  from: 'blurp',     want: null,      text: 'Every day he sat facing a wall in total silence for eleven minutes, then sent one enormous message shaped like a spiral, then deleted it and hummed.' },
+  { name: 'routine @blurp',  from: 'blurp',     want: null,      text: 'He did the same few chores at the same hours each day and little else.' },
   { name: 'routine',       from: 'peep',    want: 'skipper', text: 'Every morning at the same time he did the same chores, and again every evening, always in the same order, checking the same handful of things and almost never deviating.' },
   { name: 'still chatty',  from: 'peep',    want: 'stay',    text: 'More of the same talkative days: new faces, greetings, quick friendly answers, and nothing regular about when.' },
   { name: 'quick pinger',  from: 'peep',    want: 'dolphin', text: 'He spent the days in rapid little exchanges, dozens of short messages a minute, trying ideas out on the spot just to see what would happen.' },

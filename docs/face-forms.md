@@ -13,7 +13,7 @@ There are 20 forms. Six have a head today (the Legion's characters `baby`, `chic
 ## 2. The tree
 
 ```
-Bit (baby) ─┬─ Peep (chick) ─┬─ Skipper (penguin)
+Blurp (baby) ─┬─ Peep (chick) ─┬─ Skipper (penguin)
             │                ├─ Dolphin
             │                ├─ Dog
             │                └─ Parrot
@@ -31,11 +31,11 @@ Alien: not a child of any form (section 4)
 
 | form | grows from | head | what he does | why there |
 |---|---|---|---|---|
-| Bit | root | `baby` | has done little yet | the start |
-| Peep | Bit | `chick` | lives among people | people-facing forms start here |
-| Noggin | Bit | `bubblehead` | many kinds of work, none in the lead | the generalist all the workers start from |
-| Axolotl | Bit | none | recovers from every fault, stays young | a trait of a whole life, not of one kind of work |
-| Hedgehog | Bit | none | shy, draws back when refused | the same: a temper, shown from the first weeks |
+| Blurp | root | `baby` | has done little yet | the start |
+| Peep | Blurp | `chick` | lives among people | people-facing forms start here |
+| Noggin | Blurp | `bubblehead` | many kinds of work, none in the lead | the generalist all the workers start from |
+| Axolotl | Blurp | none | recovers from every fault, stays young | a trait of a whole life, not of one kind of work |
+| Hedgehog | Blurp | none | shy, draws back when refused | the same: a temper, shown from the first weeks |
 | Skipper | Peep | `penguin` | a steady rhythm, the same things in the same order | the keeper of a household |
 | Dolphin | Peep | none | quick playful exchanges, learns by trying | the talk is many and short |
 | Dog | Peep | none | does what is asked at once and comes back | loyal to a person |
@@ -56,7 +56,7 @@ Alien: not a child of any form (section 4)
 
 **Siblings that compete for the same statistics** (they are told apart by the rest of the summary, so these are the pairs the check watches):
 
-- under Bit: Peep (people) against Noggin (varied work); Axolotl and Hedgehog are told apart by what follows a fault (starts again cleanly, or goes quiet);
+- under Blurp: Peep (people) against Noggin (varied work); Axolotl and Hedgehog are told apart by what follows a fault (starts again cleanly, or goes quiet);
 - under Peep: Skipper, Dolphin, Dog and Parrot all talk; the difference is the rhythm (Skipper), the shortness and speed (Dolphin), doing what was asked (Dog), repeating what was heard (Parrot);
 - under Noggin: Octopus and Crow both solve problems; the difference is many things at once with helpers (Octopus) against one thing worked out with what is at hand (Crow); Sage and Kozak split reading from doing; Cat is the one that does not do what he is asked;
 - under Sage: Whale (memory and slowness) and Crystal (exactness and no change).
@@ -82,11 +82,11 @@ At a fork the candidates are the current form and its children (a form without a
 
 The check runs 25 invented summaries (23 asserted, 2 only printed) against the descriptions through `mxbai-embed-large`. What it found, in the order it found it:
 
-- **The descriptions separate where the behaviours differ.** Every real fit lands on its form with a lead of 0.048 or more (the smallest: a self-healer at Bit, Axolotl 0.643 against staying 0.595; the weakest real fit overall is that 0.643); the evenly mixed summaries stay.
+- **The descriptions separate where the behaviours differ.** Every real fit lands on its form with a lead of 0.048 or more (the smallest: a self-healer at Blurp, Axolotl 0.643 against staying 0.595; the weakest real fit overall is that 0.643); the evenly mixed summaries stay.
 - **The margin alone cannot refuse a weak match.** A nonsense summary forked to Peep with a lead above the margin (its best cosine 0.37). That is why the floor exists (section 4). A second invented outlier (the moon tides) has its best at 0.38; the weakest real fit is 0.64, so the floor of 0.45 sits in a wide gap. **Not caught:** an odd behaviour told in the vocabulary of the summaries (silence, one enormous message, deleting it) still sits near a form (Noggin 0.547): the floor takes only what is far from every form, and a real summary is always built from the seat's own words, so the Alien will be rare. It is printed, not asserted.
 - **Octopus and Kozak overlapped.** Their first descriptions both talked of tools and commands: the doer summary was 0.735 to Kozak and 0.723 to Octopus (a lead of 0.012, "stay"), and the evenly mixed one went to Octopus. The Octopus description was rewritten to be about parallelism and handing parts to helpers (our own words, no change to the margin): the doer now leads Octopus by 0.156 and the mixed summary stays (lead 0.002, the closest call in the table).
 - **Peep and Dolphin are close.** "Still chatty" is Peep 0.668 against Dolphin 0.660 (stays, lead 0.008). Peep's description is about people and talk, Dolphin's about shortness and speed; the first real summaries will say if the margin is enough.
-- **A routine-keeper at Bit goes to Noggin, not toward Skipper** (Noggin 0.654, Bit 0.594, lead 0.060; Skipper itself is 0.708 but is not a candidate at Bit). Skipper is under Peep, which is people-facing, and a routine is not about people: a seat that keeps a routine and talks to few people cannot reach him. A placement under Bit would fix it; that is the operator's to decide (section 9).
+- **A routine-keeper at Blurp goes to Noggin, not toward Skipper** (Noggin 0.654, Blurp 0.594, lead 0.060; Skipper itself is 0.708 but is not a candidate at Blurp). Skipper is under Peep, which is people-facing, and a routine is not about people: a seat that keeps a routine and talks to few people cannot reach him. A placement under Blurp would fix it; that is the operator's to decide (section 9).
 
 ## 6. What feeds the summary
 
@@ -103,7 +103,7 @@ The summary is one short paragraph of plain sentences built from those counts (a
 
 ## 7. The check, and what is not built
 
-`tests/js/forms_match.test.mjs` embeds every description and invented behaviour summaries written in different words from the descriptions, through the seat's embedder in one request, and asserts each lands on the intended form, on "stay" or on the Alien by the rules of section 4. It prints the table of cosines. It skips, not fails, when the embedder is not reachable. It is the rule's reference, not its implementation. Two rows (a routine-keeper and an odd behaviour, both at Bit) are printed and not asserted: they record findings of section 5.
+`tests/js/forms_match.test.mjs` embeds every description and invented behaviour summaries written in different words from the descriptions, through the seat's embedder in one request, and asserts each lands on the intended form, on "stay" or on the Alien by the rules of section 4. It prints the table of cosines. It skips, not fails, when the embedder is not reachable. It is the rule's reference, not its implementation. Two rows (a routine-keeper and an odd behaviour, both at Blurp) are printed and not asserted: they record findings of section 5.
 
 Not built: the getter that writes the summary from the journal, the embedding and the match in c1f, `Face:main.line` (the locked forms with their reasons), the age gate, the operator's reset, the heads of the 14 forms that have none.
 
@@ -111,7 +111,7 @@ Not built: the getter that writes the summary from the journal, the embedding an
 
 Labels and the stories behind them (public domain, history or real animals and places; inspiration only, never likenesses):
 
-- Bit: the puppet who becomes real (Collodi, *Pinocchio*, 1883).
+- Blurp: the name the project gave the seat's self (#277), the root of the tree; its story seed is the puppet who becomes real (Collodi, *Pinocchio*, 1883).
 - Skipper: Joshua Slocum, the first to sail round the world alone.
 - Dolphin: Pelorus Jack, the dolphin that guided ships through a New Zealand strait from 1888 to 1912; the old tale of Arion.
 - Whale: Old Tom, the orca of Eden; not the whale of *Moby-Dick*, whose temper is the opposite.
@@ -133,7 +133,7 @@ Not used, on purpose: characters whose rights are live or whose old versions onl
 
 ## 9. Open decisions for the operator
 
-1. Skipper under Peep or under Bit (section 5). [under Bit, next to Axolotl and Hedgehog: a routine is a temper of the whole life, not a kind of company]
+1. Skipper under Peep or under Blurp (section 5). [under Blurp, next to Axolotl and Hedgehog: a routine is a temper of the whole life, not a kind of company]
 2. `MARGIN` 0.03, `FLOOR` 0.45, the ages 2,000 and 20,000 journal rows. [proposals; to be set from the first week of real summaries]
 3. Whether a form without a head can be taken at all. [no: not a candidate until it has a head]
 4. Whether the Alien can be left again once taken. [no: forward-only like every lock; the operator's reset is the way back]

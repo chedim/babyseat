@@ -3,10 +3,10 @@
  "version": 1,
  "entities": [
   {
-   "eid": "FaceForm:bit",
+   "eid": "FaceForm:blurp",
    "cls": "FaceForm",
    "properties": {
-    "id": "bit",
+    "id": "blurp",
     "parent": null,
     "label": "the puppet who becomes real",
     "character": "baby",
@@ -20,7 +20,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "peep",
-    "parent": "bit",
+    "parent": "blurp",
     "label": "the companion",
     "character": "chick",
     "head": true,
@@ -33,7 +33,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "noggin",
-    "parent": "bit",
+    "parent": "blurp",
     "label": "the tinkerer",
     "character": "bubblehead",
     "head": true,
@@ -46,7 +46,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "axolotl",
-    "parent": "bit",
+    "parent": "blurp",
     "label": "the animal that grows back",
     "character": null,
     "head": false,
@@ -59,7 +59,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "hedgehog",
-    "parent": "bit",
+    "parent": "blurp",
     "label": "the shy one",
     "character": null,
     "head": false,
