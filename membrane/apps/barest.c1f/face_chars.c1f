@@ -1,4 +1,5 @@
 PACK face_chars 1
+IMPORT dom 1
 -- THE CHARACTERS OF THE PAGE'S FACE: DATA (#1143, operator 2026-12-24 'reuse the same ascii style faces'; docs/console-face.md 5g). `FaceData:main.chars` has the shape of the console's characters.json (name -> the constants of that character that differ from the
 -- vulcan, every one an UPPERCASE constant of faceparam.py); `FaceData:main.base` is the vulcan, the values every character overrides (faceparam.py's own defaults). A new character is a new entry here, not new page code. The test `face_cells` holds this
 -- data to the console's files (tests/fixtures/face/characters.json and base.json, copies of the Legion's own).

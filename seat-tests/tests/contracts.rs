@@ -349,3 +349,22 @@ fn the_packs_of_the_older_single_list_are_the_packs_of_the_graph_and_the_seat() 
     let both: std::collections::BTreeSet<String> = names("graph").union(&names("seat")).cloned().collect();
     assert_eq!(names("barest"), both, "barest.packs must list the packs of graph.packs and seat.packs, no more and no fewer");
 }
+
+// The seat hands the page only the packs of the apps' folders that hold the line `IMPORT dom` (membrane/packs/door_fieldvm.c1f): a page pack that imports a
+// pack without that line fails to load in the page ("imports X, which isn't loaded") and its view does not exist (the voice head, 2026-12-24).
+#[test]
+fn every_pack_a_page_pack_imports_is_a_page_pack_too() {
+    let mut page: Vec<(String, String)> = Vec::new();
+    for dir in std::fs::read_dir(root().join("membrane/apps")).unwrap().filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.is_dir()) {
+        for f in std::fs::read_dir(&dir).unwrap().filter_map(|e| e.ok()).map(|e| e.path()).filter(|p| p.extension().map(|x| x == "c1f").unwrap_or(false)) {
+            page.push((f.file_stem().unwrap().to_string_lossy().to_string(), std::fs::read_to_string(&f).unwrap()));
+        }
+    }
+    let sent: BTreeSet<String> = page.iter().filter(|(_, t)| imports(t).iter().any(|i| i == "dom")).map(|(n, _)| n.clone()).collect();
+    let files: BTreeSet<String> = page.iter().map(|(n, _)| n.clone()).collect();
+    let mut gaps = Vec::new();
+    for (n, t) in page.iter().filter(|(n, _)| sent.contains(n)) {
+        for i in imports(t) { if files.contains(&i) && !sent.contains(&i) { gaps.push(format!("{n} imports {i}, which the seat does not send (no `IMPORT dom` line)")); } }
+    }
+    assert!(gaps.is_empty(), "{gaps:#?}");
+}
