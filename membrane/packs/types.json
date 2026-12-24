@@ -1165,6 +1165,11 @@
   },
   "face": {
     "getters": {
+      "Face.age": "Any",
+      "Face.age_file": "Text",
+      "Face.age_from": "Int",
+      "Face.age_now": "Num?",
+      "Face.age_to": "Int",
       "Face.beat": "Num?",
       "Face.beat_s": "Int",
       "Face.dir": "Text",
@@ -1173,15 +1178,18 @@
       "Face.ns": "Text",
       "Face.opened": "Bool",
       "Face.out": "List(Text)?",
+      "Face.rows": "Any",
       "Face.stage": "Text",
       "Face.state": "Text",
       "Face.status_file": "Text",
+      "Face.touch": "Text",
       "Face.up": "Bool",
       "Face.waiting": "Int",
       "Face.weights": "Any"
     },
     "writes": {
-      "*.content": "Text?"
+      "*.content": "Text?",
+      "Face.age_top": "Num?"
     },
     "findings": [],
     "resident": [

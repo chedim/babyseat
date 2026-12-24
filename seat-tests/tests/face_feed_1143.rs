@@ -113,3 +113,53 @@ fn face_main_is_there_after_the_seat_is_started_again_on_the_same_store() {
         std::fs::remove_dir_all(root.join("face")).unwrap();
     }
 }
+
+#[test]
+fn the_age_follows_the_journal_on_a_log_scale_and_never_falls() {
+    let (dir, root) = (tmp("seat-g"), tmp("root-g"));
+    let name = format!("f{}x{}", std::process::id() % 100000, common::unique().rsplit('-').next().unwrap());
+    let _names = Names(name.clone());
+    let run = seat(&dir, &root, &name);
+    until(60, "the fs peer never came up", || read(run.port, "Vm:fs", "link").contains("up"));
+    until(60, "face/age.json was never written", || parsed(&root, "face/age.json").is_some());
+    let num = |prop: &str| -> f64 { read(run.port, "Face:main", prop).trim().parse().unwrap_or_else(|_| panic!("{prop} is not a number")) };
+    // the place on the log scale between the two anchors, of the rows the journal has
+    let (rows, from, to) = (num("rows"), num("age_from"), num("age_to"));
+    assert!(rows > 0.0 && from < to, "the journal has rows ({rows}) and the anchors are ordered");
+    let want = ((rows.ln() - from.ln()) / (to.ln() - from.ln())).clamp(0.0, 1.0);
+    let a = parsed(&root, "face/age.json").unwrap();
+    assert!((a["age"].as_f64().unwrap() - want).abs() < 0.02, "age.json says {a}, the scale says {want} for {rows} rows");
+    assert!(a["at"].as_f64().unwrap() > 1.0e9, "the beat is a time: {a}");
+    assert!(a.get("reset").is_none(), "the seat never says reset: {a}");
+    // the age was once higher (the store keeps the highest): the file and the entity keep it while the journal says less
+    call(run.port, "entity_write", json!({"spec": "Face:main", "prop": "age_top", "value": 0.9}));
+    until(30, "the age never rose to the highest kept", || parsed(&root, "face/age.json").map_or(false, |a| (a["age"].as_f64().unwrap_or(0.0) - 0.9).abs() < 1e-9));
+    assert!(num("age_now") < 0.9, "the journal alone says less than the highest kept");
+    std::thread::sleep(Duration::from_secs(12));   // more than two beats
+    assert!((parsed(&root, "face/age.json").unwrap()["age"].as_f64().unwrap() - 0.9).abs() < 1e-9, "the age does not fall");
+}
+
+#[test]
+fn the_touch_the_host_writes_is_read_back_into_the_face() {
+    let (dir, root) = (tmp("seat-t"), tmp("root-t"));
+    let name = format!("f{}x{}", std::process::id() % 100000, common::unique().rsplit('-').next().unwrap());
+    let _names = Names(name.clone());
+    // the host's program writes the file on its own: the peer was never told about it
+    std::fs::create_dir_all(root.join("face")).unwrap();
+    std::fs::write(root.join("face/touch.json"), "{\"down\": false, \"x\": 0, \"y\": 0, \"fingers\": 0, \"at\": 1.0}").unwrap();
+    let run = seat(&dir, &root, &name);
+    until(60, "the fs peer never came up", || read(run.port, "Vm:fs", "link").contains("up"));
+    until(60, "the touch at rest never reached Face:main", || read(run.port, "Face:main", "touch").contains("\"fingers\": 0"));
+    assert_eq!(std::fs::read_to_string(root.join("face/touch.json")).unwrap(), "{\"down\": false, \"x\": 0, \"y\": 0, \"fingers\": 0, \"at\": 1.0}", "the seat leaves the host's file alone");
+    std::fs::write(root.join("face/touch.json"), "{\"down\": true, \"x\": 90, \"y\": 12, \"fingers\": 1, \"at\": 2.0}").unwrap();
+    until(30, "the touch never reached Face:main", || read(run.port, "Face:main", "touch").contains("\"fingers\": 1"));
+    // a host that has not made the file yet: the face reads nothing, and the touch comes when the file does
+    let (dir2, root2) = (tmp("seat-t2"), tmp("root-t2"));
+    let run2 = seat(&dir2, &root2, &format!("{name}b"));
+    let _names2 = Names(format!("{name}b"));
+    until(60, "the fs peer never came up", || read(run2.port, "Vm:fs", "link").contains("up"));
+    until(30, "the face has no touch before the host makes the file", || !read(run2.port, "Face:main", "touch").contains("fingers"));
+    std::fs::create_dir_all(root2.join("face")).unwrap();
+    std::fs::write(root2.join("face/touch.json"), "{\"down\": true, \"x\": 5, \"y\": 6, \"fingers\": 2, \"at\": 3.0}").unwrap();
+    until(30, "a touch file made later never reached Face:main", || read(run2.port, "Face:main", "touch").contains("\"fingers\": 2"));
+}

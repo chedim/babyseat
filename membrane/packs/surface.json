@@ -649,13 +649,14 @@
   "face": {
     "imports": [
       "boot",
-      "mood"
+      "mood",
+      "fs"
     ],
     "classes": [
       "Boot",
       "Face"
     ],
-    "members": 15,
+    "members": 22,
     "writes": [
       "*.content",
       "Face:main=Face()"
