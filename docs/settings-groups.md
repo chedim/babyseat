@@ -10,7 +10,7 @@ by the operator on 2026-11-14 and are recorded as the rules below.
 - A write the seat refuses for its VALUE (a number out of its range, a bad name) is shown as text, with its reason, in place; nothing is hidden or clamped. A write with no verified token is a `401` and changes nothing.
 - No secret is ever shown. A key or token appears only by the NAME of its environment variable or as a path or a yes/no (`anthropic_key_set`).
 - A setting that nothing reads is not shown: `cortex`, `workers`, the sign-in picks of the minds, `think`, `self_cpu_share`, `code_runs_keep` (stored by `POST /membrane/options` and read by nothing), pause/loops controls, per-person voice,
-  quota (out of the release), and the page's own constants (`chat_page_size` ... `chat_tool_chars`). Everything the launcher tells (`--fact`) is launch-only: `Boot` is VIRTUAL (docs/cliffvm.md "Storage modes"), so it comes back from the launch line on every start.
+  quota (out of the release), and the page's own constants (`shell_status_ms`, `shell_panel_chars`, `field_window`, `field_poll_ms`). Everything the launcher tells (`--fact`) is launch-only: `Boot` is VIRTUAL (docs/cliffvm.md "Storage modes"), so it comes back from the launch line on every start.
 
 ## The rows (what `settings.c1f` declares)
 

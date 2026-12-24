@@ -4,7 +4,7 @@ IMPORT fetch 1
 -- THE BAREST PAGE'S SHELL, A VIEW PACK (#1143, operator 2026-11-14: "rewrite the new ui completely into c1f running under wasm vm"). It owns the whole page: the layout, the navigation,
 -- the status line, the errors as text and the theme. It runs in the PAGE's field engine (it imports `dom`; the seat sends it with `GET /ui/fieldvm`, door_fieldvm.c1f,
 -- and does not run it). The page (ui/index.html + ui/boot.js) is a bootstrap: it starts the engine, feeds the entities below and gives the shell one DOM mount.
---   Shell:main     {view, theme, open}: the nav's current view, the theme, `open` draws the page. The bootstrap writes `view` ('now': the Now tab is the home; a seat without it falls back to 'chat') first, `open` last. There is ONE chat (no sessions).
+--   Shell:main     {view, theme, open}: the nav's current view, the theme, `open` draws the page. The bootstrap writes `view` ('now': the Now page is the home and the only interface to the seat) first, `open` last. There is ONE conversation (no sessions).
 --   Nav:<name>     one view of the page: {title, order} from the view pack that registers it, `active` from the shell, `filled` from the view pack once it has drawn into its slot.
 --   Fetch:status   the status line's poll (the page's Fetch, GET /membrane/chat/messages?limit=1).
 -- THE VIEW-PACK CONTRACT (docs/ui-rebuild-plan.md "The shell and the view-pack contract"): a pack that is a view of the page
@@ -13,7 +13,7 @@ IMPORT fetch 1
 --      `('Nav:<name>').filled = True` so the shell's placeholder text goes away;
 --   3. stops its own periodic work while `${'Nav:<name>'}['active'] == False` (a view the person is not looking at does not tick).
 --   (a view pack names its root DomNode after the pack, `DomNode:<name>`, so everything under it goes with it when the pack is unloaded: the page's follower retires `Nav:<name>` and `DomNode:<name>` when a placed pack leaves,
---   the shell then retires the button and the slot of a view that left and goes back to chat if that view was the one shown.)
+--   the shell then retires the button and the slot of a view that left and goes back to the Now page if that view was the one shown.)
 --   4. (optional) opens the shared SLIDE-OVER DETAIL PANEL: `Panel:detail` {owner, title, sub, note, rows, open}. The opener writes `owner` (its name), `title`, `sub`, `rows` (a list of
 --      {key, label, text, target?, head?}, shown in the order of the keys: a `head` row is a section heading, a row with `target` is a link, a long `text` is cut and expandable) and `open = True` in ONE setter; the shell draws it,
 --      sliding in from the right over the views, with a scrim over the rest of the page. A click on the scrim, on Close or Esc writes `open = False`; a click on a link row writes `picked = <target>`.
@@ -130,7 +130,7 @@ Shell.nav_rows on-setter shell-nav-draw:
       ('DomNode:shell:slot:' + ${r}['name'] + ':empty').text = ${r}['title']
       ('DomNode:shell:slot:' + ${r}['name'] + ':empty').hidden = ${'Nav:' + ${r}['name']}['filled'] == True
 
--- a view that LEAVES (its `Nav:<name>` was retired: the pack was unloaded) loses its button and its slot, and the page goes back to chat if that view was the one shown
+-- a view that LEAVES (its `Nav:<name>` was retired: the pack was unloaded) loses its button and its slot, and the page goes back to the Now page if that view was the one shown
 Shell.nav_names getter: [${r}['name'] for r in this.nav_rows]
 Shell.nav_names on-setter shell-nav-clean:
   WHEN this.open and this.nav_names != None:
@@ -182,8 +182,8 @@ Fetch.sv on-setter shell-status-done:
     ('Shell:main').polling = False
     ('Shell:main').last_poll = clock
     ('Shell:main').conn = 'connected' if ${this.sv}['ok'] else 'the seat is not answering: ' + str(${this.sv}['why'])
--- a message the chat view still waits for counts (a pending person row): the chat view's rows say it
-Shell.working getter: len([r for r in instances('ChatRow') if r.done == False]) > 0
+-- the status line says what the Now page says: a message nobody has answered, or a peer at work
+Shell.working getter: ${'NowView:main'}['working'] == True
 Shell.line getter: str(this.conn or 'connecting') + (' · waiting for an answer' if this.working else ' · idle')
 Shell.line on-setter shell-line:
   WHEN this.open:

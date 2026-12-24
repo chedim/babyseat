@@ -82,9 +82,8 @@ Chat.members on-setter chat-link:
       membrane::Chat[cn]:time[id]:main.retire = True
     this.delivered = this.members
 
--- THE CHAT PAGE OVER THE LINK (the page follows the chat with NO doorbell and no HTTP poll): the newest `n` flat rows OF THIS SEAT RUN as ONE
--- value, ordered oldest-first. The chat page subscribes `membrane::ChatView:main.rows`; when it changes the page re-renders from it. The
--- HTTP history route is kept only for "load older" (the page is longer than any one value: docs/graph-link.md, D10).
+-- THE CHAT OVER THE LINK (a client that follows the chat with NO doorbell and no HTTP poll): the newest `n` flat rows OF THIS SEAT RUN as ONE
+-- value, ordered oldest-first (`membrane::ChatView:main.rows`; the head pack reads it too). The HTTP history route stays for older rows (docs/graph-link.md, D10).
 ChatView.n getter: 20
 -- THE THREAD STARTS AT THIS SEAT START: a restart scrolls a fresh thread; the OLDER rows stay in the field (entity_read / entity_query) but the page and the history never auto-load them.
 ChatView.since getter: ([b.started for b in instances('Boot') if b.started != None] or [0])[0]
@@ -95,9 +94,6 @@ ChatView.other_at getter: ([e.at for e in this.msgs if e.person != this.last_sid
 ChatView.cut getter: ([e.at for e in this.msgs if e.person == this.last_side and e.at < this.other_at] or [0])[0]
 ChatView.window getter: [e for e in this.msgs if e.at > this.cut]
 ChatView.rows getter: fold([], [concat([${x}['page_view']], acc) for x in head(this.window, this.n or 20)])
--- THE REACTOR LOOP (the chat page's accordion): the mind's turns, OLDEST first (`at` ASC), each `{at, woke, in, reply}`, from the peers' `Vm:<ns>.turns`. Served ON the
--- chat view the page already follows (`membrane::ChatView:main`), so the page reads it with the value it subscribes -- it never subscribes a peer root (`Peers:`, `Vm:`) itself.
-ChatView.turns getter: sort_by(fold([], [concat(acc, v.turns) for v in instances('Vm') if v.kind == 'peer' and v.turns != None]), 'at', False)
 
 -- THE INPUT SLOT (docs/messenger.md, "The input slot"): `Chat:main.input` is the eid of a `Form` the page draws in the place of the text box, for one turn. `Form.spec` is what the page gets; a form already answered is not shown.
 Form.spec getter: {'eid': this.eid, 'title': this.title or '', 'fields': this.fields or [], 'submit': this.submit or 'Send'}

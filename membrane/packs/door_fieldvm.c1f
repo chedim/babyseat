@@ -51,14 +51,12 @@ FieldVm.pairs getter: concat([[f.stem, f.text] for f in this.files if f.view and
 FieldVm.rows getter: sql("SELECT json_group_object(json_extract(value, '$[0]'), json_extract(value, '$[1]')) AS packs FROM json_each(?)", this.pairs) if this.done else None
 -- THE FIELD VIEW'S SETTINGS ride the same entity: `field_window` (how many of the most recently active entities the field view keeps, launch fact, none by default: the pack's tried value stands) and
 -- `field_poll_ms` (the period of its calls); the field view is the page's Field view (apps/field.c1f/field_view.c1f, drawn by the shell: shell_view.c1f).
--- THE VIEWS' SETTINGS (the bare chat, apps/barest.c1f/chat_view.c1f; the shell, shell_view.c1f; docs/ui-rebuild-plan.md): the chat and the field are the page's views. The shell's and the chat's facts (shell_status_ms, shell_panel_chars, chat_poll_timeout_s) ride with the chat's.
--- The legacy chat's constants ride as ONE entity, `Boot:seat`, holding the facts the view reads (chat_page_size ... chat_tool_chars; a fact not given is null: the pack's own
--- default, the value the old chat.js had, stands).
+-- THE VIEWS' SETTINGS (the shell, shell_view.c1f; docs/ui-rebuild-plan.md): the shell's facts (shell_status_ms, shell_panel_chars) ride in `Boot:seat` with the field view's, the one entity of the snapshot (a fact not given is null: the pack's own tried value stands).
 FieldVm.snapshot getter:
   WHEN this.rows != None and len(this.rows) > 0:
     pk = json(${this.rows[0]}['packs'])
     bt = ([b for b in instances('Boot')] or [None])[0]
-    {'packs': ({} if pk is Error else (pk or {})), 'entities': [{'eid': 'Boot:seat', 'cls': 'Boot', 'props': {'chat_page_size': ${bt}['chat_page_size'], 'chat_poll_size': ${bt}['chat_poll_size'], 'chat_list_poll_ms': ${bt}['chat_list_poll_ms'], 'chat_active_poll_ms': ${bt}['chat_active_poll_ms'], 'chat_stick_px': ${bt}['chat_stick_px'], 'chat_tool_chars': ${bt}['chat_tool_chars'], 'field_window': ${'Setting:map.window'}['current'] or ${bt}['field_window'], 'field_poll_ms': ${'Setting:map.poll_ms'}['current'] or ${bt}['field_poll_ms'], 'chat_poll_timeout_s': ${bt}['chat_poll_timeout_s'], 'shell_status_ms': ${bt}['shell_status_ms'], 'shell_panel_chars': ${bt}['shell_panel_chars']}}]}
+    {'packs': ({} if pk is Error else (pk or {})), 'entities': [{'eid': 'Boot:seat', 'cls': 'Boot', 'props': {'field_window': ${'Setting:map.window'}['current'] or ${bt}['field_window'], 'field_poll_ms': ${'Setting:map.poll_ms'}['current'] or ${bt}['field_poll_ms'], 'shell_status_ms': ${bt}['shell_status_ms'], 'shell_panel_chars': ${bt}['shell_panel_chars']}}]}
   ELSE: None
 
 Request.o_fieldvm getter: this.route in ['/ui/fieldvm', '/ui/fieldvm/active', '/ui/fieldvm/edges', '/ui/fieldvm/entity', '/ui/fieldvm/writes', '/ui/fieldvm/machine']

@@ -1,7 +1,7 @@
 :root {
   --bg: #f6f5f1; --panel: #ffffff; --ink: #1d1f23; --mute: #61666e; --line: #dcdad2; --edge: #9a9a92;
   --accent: #0b6bcb; --accent-ink: #ffffff; --me: #e6eefa; --seat: #eeece6; --note: #fff3d6; --note-ink: #5a4300;
-  --ok: #2a8a4a; --bad: #b4691a; --link: #095fb5; --stop: #8f5410; --stop-ink: #ffffff;
+  --ok: #2a8a4a; --bad: #b4691a; --link: #095fb5;
   --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
@@ -9,13 +9,13 @@
   :root:not([data-theme="light"]) {
     --bg: #141517; --panel: #1c1e21; --ink: #e8e8e4; --mute: #9a9ea6; --line: #2f3236; --edge: #6d7178;
     --accent: #5aa2ff; --accent-ink: #0a1420; --me: #1f2c3f; --seat: #25272b; --note: #3a2f12; --note-ink: #f1d88f;
-    --ok: #5ac27a; --bad: #e0a050; --link: #5aa2ff; --stop: #e0a050; --stop-ink: #1a1204;
+    --ok: #5ac27a; --bad: #e0a050; --link: #5aa2ff;
   }
 }
 :root[data-theme="dark"] {
   --bg: #141517; --panel: #1c1e21; --ink: #e8e8e4; --mute: #9a9ea6; --line: #2f3236; --edge: #6d7178;
   --accent: #5aa2ff; --accent-ink: #0a1420; --me: #1f2c3f; --seat: #25272b; --note: #3a2f12; --note-ink: #f1d88f;
-  --ok: #5ac27a; --bad: #e0a050; --link: #5aa2ff; --stop: #e0a050; --stop-ink: #1a1204;
+  --ok: #5ac27a; --bad: #e0a050; --link: #5aa2ff;
 }
 * { box-sizing: border-box; }
 html, body { height: 100%; margin: 0; }
@@ -69,61 +69,11 @@ html, body { height: 100%; }
 .panelrows .v { margin: 2px 0 0; font: 12px/1.4 var(--mono); white-space: pre-wrap; word-break: break-word; }
 .panelrows .more { margin-top: 4px; padding: 0 8px; font-size: 12px; }
 
-/* the chat view */
-.log { flex: 1; min-height: 0; margin: 0; padding: 12px; list-style: none; overflow: auto; display: flex; flex-direction: column; gap: 14px; }
-.msg { display: flex; flex-direction: column; gap: 4px; }
-/* an agent's message: one folded line (title and state), its call tree and report inside, closed until the person opens it */
-.agentfold { border-left: 2px solid var(--edge); padding-left: 8px; }
-.dock { display: flex; flex-direction: column; gap: 2px; padding: 4px 12px; border-top: 1px solid var(--edge); font: 12px var(--mono); color: var(--mute); }
-.dock:not(:has(.dockrow:not([hidden]))) { display: none; }
-.dockrow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.agentfold > summary { cursor: pointer; font: 12px var(--mono); color: var(--mute); }
-.agentfold > :not(summary) { margin-top: 4px; }
-.bubble { padding: 8px 10px; border-radius: 10px; white-space: pre-wrap; word-break: break-word; max-width: 92%; }
-.bubble.me { background: var(--me); align-self: flex-end; }
-.bubble.seat { background: var(--seat); align-self: flex-start; }
-.bubble.stopped { background: var(--seat); align-self: flex-start; border-left: 3px solid var(--edge); }   /* a turn the person stopped: neutral, not an error */
-.bubble.note { background: var(--note); color: var(--note-ink); align-self: flex-start; }
-.bubble.pending { color: var(--mute); font-style: italic; }
-.who { font-size: 11px; color: var(--mute); }
-.msg[data-state="running"] .who::before, .msg[data-state="queued"] .who::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: var(--accent); animation: pulse 1s ease-in-out infinite; }
-@keyframes pulse { 50% { opacity: .25; } }
-@media (prefers-reduced-motion: reduce) { .msg .who::before { animation: none !important; } }
-.tools-run { margin: 0; padding: 0; list-style: none; font: 12px var(--mono); color: var(--mute); }
-.tools-run li { padding: 1px 0; word-break: break-all; }
-.tools-run ul { margin: 2px 0 0; padding: 0; list-style: none; }
-.tools-run summary { cursor: pointer; }
-.tname { color: var(--ink); }
-/* a finished tool of a running turn folds to one line as it finishes: its result and state lines are hidden, its input is one clipped line (the turn's own fold shows everything when it ends) */
-.tools-run li.tdone { display: flex; gap: 6px; white-space: nowrap; overflow: hidden; }
-.tools-run li.tdone .tin { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
-.tools-run li.tdone .tline, .tools-run li.tdone .tres { display: none; }
-.tin { white-space: pre-wrap; word-break: break-all; }
-.tres { margin: 0 0 2px 12px; white-space: pre-wrap; word-break: break-all; color: var(--mute); }
-.think { white-space: pre-wrap; }
-
-/* the reactor loop: a collapsed accordion just above the composer, the mind's last turns (why it woke + its reply) */
-.reactloop { border-top: 1px solid var(--edge); font: 12px var(--mono); color: var(--mute); }
-.reactloop > summary { cursor: pointer; padding: 4px 12px; user-select: none; }
-.reactloop > summary:hover { color: var(--ink); }
-.reactturns { max-height: 240px; overflow: auto; padding: 0 12px 8px; }
-.reactloop .turn { padding: 2px 0; border-top: 1px solid var(--line); }
-.reactloop .turn:first-child { border-top: 0; }
-.reactloop .turn > summary { cursor: pointer; color: var(--accent); padding: 2px 0; }
-.reactloop .turn > summary:hover { color: var(--ink); }
-.reactloop .tio { margin: 6px 0 0; color: var(--mute); font-weight: 650; }
-.reactloop pre.tin, .reactloop pre.tout { margin: 2px 0 0; padding: 4px 6px; white-space: pre-wrap; word-break: break-word; max-height: 20em; overflow: auto; background: rgb(127 127 127 / .10); border-radius: 4px; color: var(--ink); }
-
+/* the composer of the Now page (now_view.c1f): the message box and its button */
 .composer { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); }
 .composer textarea { flex: 1; resize: vertical; min-height: 44px; max-height: 200px; }
 .composer button { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); align-self: flex-end; padding: 8px 16px; }
 .composer button:disabled { opacity: .5; cursor: default; }
-
-.chatview { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-.chatview .rows { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 14px; }
-.chatview .older { text-align: center; }
-.chatview > .msg { padding: 0 12px 8px; }
-.pollnote, .importnote { padding: 6px 12px; background: var(--note); color: var(--note-ink); font-size: 12px; }
 
 /* the field as a view pack (apps/field.c1f/field_view.c1f): an SVG scene drawn by DomNode entities inside .fieldview */
 .fieldmount, .fieldview { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -193,8 +143,6 @@ html, body { height: 100%; }
   .conn { margin-left: 0; }
 }
 
-/* the stop button: amber, next to Send, only while a turn runs */
-.composer button.stop { background: var(--stop); border-color: var(--stop); color: var(--stop-ink); }
 
 /* markdown in the bubbles (markdown.c1f): text nodes only; the bubble's pre-wrap is for the pending line, not for blocks */
 .bubble .md { white-space: normal; }
@@ -266,29 +214,6 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .frerror { margin: 0; padding: 6px 10px; border-radius: 6px; background: var(--note); color: var(--note-ink); font-size: 12px; }
 .frgo { align-self: flex-start; background: var(--accent); color: var(--accent-ink); border: 1px solid var(--accent); padding: 6px 16px; border-radius: 6px; }
 
-/* the goals view (goals_view.c1f): the goals as a tidy list, then the selected goal: its state, the conversation of its own chat, its steps */
-.goalsview { display: flex; flex-direction: column; gap: 10px; font-family: var(--sans); }
-.goalshead { font: 600 12px var(--sans); color: var(--mute); }
-.goalslist { display: flex; flex-direction: column; gap: 6px; }
-.goalrow { display: block; width: 100%; text-align: left; padding: 9px 12px; font: 500 13px var(--sans); border: 1px solid var(--line); border-left-width: 4px; border-radius: 8px; background: var(--panel); color: inherit; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.goalrow.working { border-left-color: var(--accent); }
-.goalrow.finished { color: var(--mute); }
-.goalrow.on { border-color: var(--accent); background: var(--me); }
-.goalsdetail { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--line); }
-.gv-title { font: 650 18px/1.3 var(--sans); word-break: break-word; }
-.gv-state { font: 600 12px var(--sans); color: var(--mute); }
-.gv-state.working { color: var(--accent); }
-.gv-sum { color: var(--mute); font-size: 13px; word-break: break-word; }
-.gv-h { margin-top: 12px; font-weight: 650; color: var(--mute); text-transform: uppercase; font-size: 11px; letter-spacing: .06em; }
-.gv-msg { max-width: 88%; padding: 8px 12px; border-radius: 12px; font: 13px/1.45 var(--sans); white-space: pre-wrap; word-break: break-word; }
-.gv-msg.me { align-self: flex-end; background: var(--me); }
-.gv-msg.seat { align-self: flex-start; background: var(--seat); }
-.gv-task, .gv-wait, .gv-card { font: 13px/1.4 var(--sans); word-break: break-word; }
-.gv-task.running { color: var(--accent); }
-.gv-task.done, .gv-task.split { color: var(--mute); }
-.gv-task.stuck, .gv-task.failed { color: var(--bad); }
-.gv-card { font-weight: 650; padding: 8px 12px; border-radius: 8px; background: var(--note); color: var(--note-ink); }
-.gv-receipt { margin: 0 0 2px 16px; font: 11px/1.4 var(--mono); color: var(--mute); white-space: pre-wrap; word-break: break-word; }
 /* the now view (now_view.c1f): the field graph IS the page (the person is its centre), the conversation floats over it, flags hang on the nodes, what the graph cannot place waits in a corner stack */
 
 .fhead button.on { background: var(--accent); color: #fff; border-color: var(--accent); }

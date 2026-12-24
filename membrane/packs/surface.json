@@ -116,7 +116,7 @@
       "Form",
       "Request"
     ],
-    "members": 64,
+    "members": 63,
     "writes": [
       "*.answer",
       "*.next",
@@ -863,7 +863,7 @@
       "Peers",
       "Vm"
     ],
-    "members": 38,
+    "members": 37,
     "writes": [
       "*.retire",
       "Peers:seat.born",
@@ -908,7 +908,6 @@
     ],
     "members": 4,
     "writes": [
-      "LinkAllow:chatview.prefixes",
       "LinkAllow:doorbell.prefixes",
       "LinkAllow:log.prefixes",
       "LinkAllow:logview.prefixes",

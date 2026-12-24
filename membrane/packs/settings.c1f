@@ -14,7 +14,7 @@ RESIDENT Setting
 -- `refused = <reason>` and NOTHING else. A number outside its range is refused with the reason, never clamped. A row that is read-only says so and how to change it. The page writes `set` with one `entity_write` of
 -- `POST /mcp` (door_tools.c1f): a verified token's route (every verified token is the admin), journalled.
 -- NO SECRET is a setting: a key or a token appears only as the NAME of an environment variable or as a path, never its value (`model.cloud` shows `api_key_env`, never a base url or a key).
--- The window shows no setting that nothing reads (cortex, workers, the sign-in picks of the minds, think, self_cpu_share, code_runs_keep) and not the page's own constants (chat_page_size ... chat_tool_chars).
+-- The window shows no setting that nothing reads (cortex, workers, the sign-in picks of the minds, think, self_cpu_share, code_runs_keep) and not the page's own constants (shell_status_ms, shell_panel_chars, field_window, field_poll_ms).
 
 -- ---- reading ------------------------------------------------------------------------------------------------------------------------------
 -- (the providers' fact holds base urls: it is never copied into a getter; its row reads three names of each provider and nothing else)

@@ -14,7 +14,7 @@ const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'ut
 const DOM = "PACK dom 1\nDomNode.tag getter: this.tag or 'div'\n";
 const FETCH = read('../../membrane/packs/fetch.c1f');
 const app = (n) => read('../../membrane/apps/barest.c1f/' + n + '.c1f');
-const PACKS = { markdown: app('markdown'), shell_view: app('shell_view'), chat_view: app('chat_view'), settings_view: app('settings_view'), firstrun_view: app('firstrun_view') };
+const PACKS = { shell_view: app('shell_view'), settings_view: app('settings_view'), firstrun_view: app('firstrun_view') };
 
 const T0 = 1_000_000;
 function world(extra = {}) {
@@ -40,7 +40,7 @@ function world(extra = {}) {
   w.reply = (x, status, body) => w.write('Fetch:' + x, 'request_result', { id: w.asked(x).id, status: 'ok', rc: 0, head: String(status), http_status: status, headers: {}, body: typeof body === 'string' ? body : JSON.stringify(body), started: w.t, finished: w.t, ms: 1 });
   w.fail = (x, why) => w.write('Fetch:' + x, 'request_result', { id: w.asked(x).id, status: 'error', rc: 1, head: why, started: w.t, finished: w.t, ms: 1 });
   w.click = (eid) => w.write(eid, 'clicked', w.t);
-  w.boot = () => { w.feed('Shell:main', 'Shell', { view: 'chat', sid: 'main' }); w.feed('Shell:main', 'Shell', { open: true }); };
+  w.boot = () => { w.feed('Shell:main', 'Shell', { view: 'now', sid: 'main' }); w.feed('Shell:main', 'Shell', { open: true }); };
   w.n = (rid, part) => w.get('DomNode:set:' + rid + ':' + part) || {};
   w.type = (rid, part, v) => w.write('DomNode:set:' + rid + ':' + part, 'value', v);
   w.submit = (rid) => w.write('DomNode:set:' + rid + ':form', 'submitted', w.t);

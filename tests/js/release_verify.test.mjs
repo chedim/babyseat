@@ -100,7 +100,7 @@ async function browser() {
   b.open = async (u) => { b.statuses.length = 0; await send('Page.navigate', { url: u }); };
   b.cookies = async (url) => (await send('Network.getCookies', { urls: [url] })).result.cookies;
   b.fill = async (sel, text) => { await b.ev(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); e.focus(); e.select(); })()`); await send('Input.insertText', { text }); };
-  b.type = async (text) => { await b.ev(`document.querySelector('[data-key="DomNode:chat:input"]').focus()`); await send('Input.insertText', { text }); };
+  b.type = async (text) => { await b.ev(`document.querySelector('[data-key="DomNode:now:input"]').focus()`); await send('Input.insertText', { text }); };
   b.key = (key, code, vk, text) => send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode: vk, ...(text ? { text } : {}) });
   b.enter = () => b.key('Enter', 'Enter', 13, '\r');
   b.press = async (sel) => {
@@ -114,8 +114,8 @@ async function browser() {
 const Q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
 const K = (rid, part) => `[data-key="DomNode:set:${rid}:${part}"]`;
 const textOf = (sel) => `((${Q(sel)} || {}).textContent || '')`;
-// a flat chat: a person's message has an empty hidden answer bubble; the reply is its own row
-const answers = `[...document.querySelectorAll('[data-key$=":ans"]:not([hidden])')].map((e) => e.textContent)`;
+// the Now page draws the exchange (the person's last words and the answer) inside `.nv-exchange`
+const answers = `[...document.querySelectorAll('.nv-exchange *')].map((e) => e.textContent)`;
 const b64u = (buf) => Buffer.from(buf).toString('base64url');
 const claimsOf = (jwt) => JSON.parse(Buffer.from(jwt.split('.')[1], 'base64url').toString());
 const signedBy = (jwt, key) => b64u(createHmac('sha256', key).update(jwt.split('.').slice(0, 2).join('.')).digest()) === jwt.split('.')[2];
@@ -147,7 +147,7 @@ try {
   // 1. the loopback page: the admin cookie, then a working page
   assert.equal((await b.cookies(urlA)).length, 0, 'a fresh browser holds no cookie');
   await b.open(`${urlA}/`);
-  await b.until(Q('[data-key="DomNode:chat:input"]'), 'the chat composer');
+  await b.until(Q('[data-key="DomNode:now:input"]'), 'the Now composer');
   const cks = (await b.cookies(urlA)).filter((c) => c.name.startsWith('membrane_jwt_'));
   assert.equal(cks.length, 1, 'the page was given ONE cookie');
   const ck = cks[0];
@@ -185,7 +185,7 @@ try {
     // 2. the LAN page: no cookie, /ui/fieldvm is 401 in plain text, and the page shows the SIGN-IN CARD (login_view.c1f, a c1f pack served without a token); the token typed there is the way in
     const urlB = `http://${lan}:${B.port}`;
     const IN = '[data-key="DomNode:login:input"]', SEND = '[data-key="DomNode:login:send"]', ERR = '[data-key="DomNode:login:err"]';
-    assert.equal(await b.ev(`document.querySelector('[data-key="DomNode:login:input"]')`), null, 'loopback: no card (the page went straight to the chat)');
+    assert.equal(await b.ev(`document.querySelector('[data-key="DomNode:login:input"]')`), null, 'loopback: no card (the page went straight to the Now page)');
     await b.open(`${urlB}/`);
     await b.until(Q(IN), 'the sign-in card');
     assert.equal(await b.ev(`document.getElementById('boot')`), null, 'no plain error text: the card is the answer to a 401');
@@ -194,10 +194,10 @@ try {
     assert.equal(await b.ev(`document.activeElement === ${Q(IN)}`), true, 'focus is on the box at load');
     assert.equal(await b.ev(`${Q(ERR)}.getAttribute('aria-live')`), 'assertive');
     assert.match(await b.ev(textOf('[data-key="DomNode:login:label"]')), /^Access token/, 'a visible label');
-    assert.equal(await b.ev(`document.querySelector('[data-key="DomNode:chat:input"]')`), null, 'no chat behind the card');
+    assert.equal(await b.ev(`document.querySelector('[data-key="DomNode:now:input"]')`), null, 'no Now page behind the card');
     assert.equal((await b.cookies(urlB)).filter((c) => c.name.startsWith('membrane_jwt')).length, 0, 'the page over the LAN address got NO cookie');
-    for (const p of ['/ui/fieldvm', '/membrane/chat/messages', '/ui/settings', '/mcp', '/ui/www/chat_view.c1f']) {
-      assert.equal(await b.ev(`fetch(${JSON.stringify(p)}).then((r) => r.status)`), p === '/ui/www/chat_view.c1f' ? 404 : 401, `${p} from the page`);
+    for (const p of ['/ui/fieldvm', '/membrane/chat/messages', '/ui/settings', '/mcp', '/ui/www/now_view.c1f']) {
+      assert.equal(await b.ev(`fetch(${JSON.stringify(p)}).then((r) => r.status)`), p === '/ui/www/now_view.c1f' ? 404 : 401, `${p} from the page`);
     }
     assert.equal(await b.ev(`fetch('/ui/www/login_view.c1f').then((r) => r.status)`), 200, 'the sign-in pack is public');
     assert.equal(await b.ev(`fetch('/membrane/chat/messages').then((r) => r.text())`), '{"error":{"message":"missing or invalid token","type":"unauthorized"}}', 'the reason, in text');
@@ -212,7 +212,7 @@ try {
     // the right token (read from the seat's own admin.token by this test): the Sign in BUTTON, then the page reloads and runs
     const tok = admin(B);
     await b.fill(IN, tok); await b.press(SEND);
-    await b.until(Q('[data-key="DomNode:chat:input"]'), 'the chat after sign in');
+    await b.until(Q('[data-key="DomNode:now:input"]'), 'the chat after sign in');
     assert.equal(await b.ev(`location.href`), `${urlB}/`, 'the token is in no URL');
     const lc = (await b.cookies(urlB)).filter((c) => c.name.startsWith('membrane_jwt'));
     assert.equal(lc.length, 1); assert.equal(lc[0].httpOnly, true); assert.equal(lc[0].sameSite, 'Strict'); assert.equal(await b.ev(`document.cookie`), '');
@@ -236,7 +236,7 @@ try {
     assert.equal(await b.ev(`fetch('/ui/logout', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }).then((r) => r.status)`), 200);
     assert.equal(await b.ev(`fetch('/ui/login', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ token: ${JSON.stringify(bob)} }) }).then((r) => r.status)`), 200);
     await b.open(`${urlB}/`);
-    await b.until(Q('[data-key="DomNode:chat:input"]'), 'the chat for bob');
+    await b.until(Q('[data-key="DomNode:now:input"]'), 'the chat for bob');
     assert.equal(await b.ev(`fetch('/ui/conf').then((r) => r.json()).then((j) => j.who.sub)`), 'admin', 'the page is the admin\'s, whatever the token\'s sub says');
     await b.type('hello from bob'); await b.enter();
     await b.until(`${answers}.includes('Final answer to: hello from bob')`, 'bob\'s answer');

@@ -50,7 +50,7 @@ try {
   g.set_pack('dom', "PACK dom 1\nDomNode.tag getter: this.tag or 'div'\n"); g.set_pack('fetch', "PACK fetch 1\nFetch.request getter: None\n");
   { let todo = [...order].reverse(); for (let more = true; more && todo.length;) { const left = []; for (const n of todo) { try { g.set_pack(n, snap.packs[n]); } catch { left.push(n); } } more = left.length < todo.length; todo = left; } }
   assert.deepEqual(JSON.parse(g.pack_errors()), {}, 'the reverse order loads too');
-  assert.ok('shell_view' in snap.packs && 'chat_view' in snap.packs, 'the view packs of the app folder');
+  assert.ok('shell_view' in snap.packs && 'now_view' in snap.packs && !('chat_view' in snap.packs), 'the view packs of the app folder');
   assert.equal(snap.views, undefined, 'no per-view switch any more');
   for (const e of snap.entities) f.load(e.eid, e.cls, JSON.stringify(e.props));
   console.log(`fieldvm snapshot: ok (${Object.keys(snap.packs).length} pack(s): ${Object.keys(snap.packs).join(' ')}; ${snap.entities.length} entities)`);

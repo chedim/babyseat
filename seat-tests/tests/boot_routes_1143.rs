@@ -280,7 +280,7 @@ fn the_browser_vm_snapshot_carries_the_view_packs_and_needs_the_admin() {
     let shell = packs["shell_view"].as_str().unwrap();
     assert_eq!(shell, std::fs::read_to_string(format!("{folder}/shell_view.c1f")).unwrap(), "the file's text, whole");
     // no entity of a view class is mirrored yet; the one entity is `Boot:seat`, the chat view's settings (null: the pack's own default stands)
-    assert_eq!(s["entities"][0], json!({"eid": "Boot:seat", "cls": "Boot", "props": {"chat_page_size": null, "chat_poll_size": null, "chat_list_poll_ms": null, "chat_active_poll_ms": null, "chat_stick_px": null, "chat_tool_chars": null, "field_window": 150, "field_poll_ms": 2000, "chat_poll_timeout_s": null, "shell_status_ms": null, "shell_panel_chars": null}}), "{s}");
+    assert_eq!(s["entities"][0], json!({"eid": "Boot:seat", "cls": "Boot", "props": {"field_window": 150, "field_poll_ms": 2000, "shell_status_ms": null, "shell_panel_chars": null}}), "{s}");
     // the graph link (slice 1): the seat names this load of the page, and says so in `Link:page` (the name is random: its shape, not its value)
     let ns = s["page"].as_str().unwrap_or("");
     assert!(ns.len() == 9 && ns.starts_with('p') && ns[1..].bytes().all(|c| c.is_ascii_hexdigit()), "{s}");
@@ -294,12 +294,12 @@ fn the_browser_vm_snapshot_carries_the_view_packs_and_needs_the_admin() {
 }
 
 #[test]
-fn the_browser_vm_snapshot_reports_the_chat_settings_from_the_facts() {
-    let run = start_with(tmp("fieldvm-facts"), &["chat_page_size=5", "chat_active_poll_ms=100", "field_window=40", "field_poll_ms=800"]);
+fn the_browser_vm_snapshot_reports_the_page_settings_from_the_facts() {
+    let run = start_with(tmp("fieldvm-facts"), &["shell_status_ms=500", "field_window=40", "field_poll_ms=800"]);
     let (st, s) = api(&run, "GET", "/ui/fieldvm", J::Null);
     assert_eq!(st, 200, "{s}");
     let p = &s["entities"][0]["props"];
-    assert_eq!((p["chat_page_size"].clone(), p["chat_active_poll_ms"].clone(), p["chat_poll_size"].clone()), (json!(5), json!(100), J::Null), "a fact given rides as it is; one not given is null");
+    assert_eq!((p["shell_status_ms"].clone(), p["shell_panel_chars"].clone()), (json!(500), J::Null), "a fact given rides as it is; one not given is null");
     assert_eq!((p["field_window"].clone(), p["field_poll_ms"].clone()), (json!(40), json!(800)), "the field view's settings ride the same way");
 }
 

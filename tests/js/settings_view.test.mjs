@@ -1,5 +1,5 @@
 // The SETTINGS VIEW as a c1f view pack (membrane/apps/barest.c1f/settings_view.c1f, #1143), plugged into the shell, on the wasm engine in Node: the page's VM with the packs `dom`, `fetch`,
-// `shell_view`, `chat_view`, `settings_view`. The test plays the HOST (a DomNode event is a write; a `Fetch:<x>.request` is answered by a write of `request_result`; `retire` removes the
+// `shell_view`, `settings_view`. The test plays the HOST (a DomNode event is a write; a `Fetch:<x>.request` is answered by a write of `request_result`; `retire` removes the
 // entity) and the SEAT (the rows of GET /ui/settings come from a REAL seat's answer, tests/js/fixtures/settings_feed.json; a write of `Setting:<id>.set` is answered here as the seat's own
 // setter would: seat-tests/tests/settings_1143.rs proves the seat side). Asserted: the rows per group in order, hidden rows absent, a live write applies and the row updates, an out-of-range
 // number shows the seat's reason and the value in force is unchanged, a refusal of the call itself (403) is text, a restart row has no control, the list and the allow-list editors round
@@ -14,7 +14,16 @@ initSync({ module: readFileSync(fileURLToPath(new URL('fieldvm_core_bg.wasm', ui
 const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
 const DOM = "PACK dom 1\nDomNode.tag getter: this.tag or 'div'\n";
 const FETCH = read('../../membrane/packs/fetch.c1f');
-const PACKS = { markdown: read('../../membrane/apps/barest.c1f/markdown.c1f'), shell_view: read('../../membrane/apps/barest.c1f/shell_view.c1f'), chat_view: read('../../membrane/apps/barest.c1f/chat_view.c1f'), settings_view: read('../../membrane/apps/barest.c1f/settings_view.c1f') };
+// a stand-in for the home view (the real one is now_view.c1f): a nav entry to leave the Settings tab for and come back from
+const NOW_STUB = `PACK now_stub 1
+IMPORT dom 1
+IMPORT shell_view 1
+Shell.open on-setter now-stub-register:
+  WHEN this.open:
+    ('Nav:now').title = 'Now'
+    ('Nav:now').order = 5
+`;
+const PACKS = { markdown: read('../../membrane/apps/barest.c1f/markdown.c1f'), shell_view: read('../../membrane/apps/barest.c1f/shell_view.c1f'), now_stub: NOW_STUB, settings_view: read('../../membrane/apps/barest.c1f/settings_view.c1f') };
 const FEED = JSON.parse(read('./fixtures/settings_feed.json'));
 const clone = (x) => JSON.parse(JSON.stringify(x));
 
@@ -42,7 +51,7 @@ function world(extra = {}) {
   w.reply = (x, status, body) => w.write('Fetch:' + x, 'request_result', { id: w.asked(x).id, status: 'ok', rc: 0, head: String(status), http_status: status, headers: {}, body: typeof body === 'string' ? body : JSON.stringify(body), started: w.t, finished: w.t, ms: 1 });
   w.fail = (x, why) => w.write('Fetch:' + x, 'request_result', { id: w.asked(x).id, status: 'error', rc: 1, head: why, started: w.t, finished: w.t, ms: 1 });
   w.click = (eid) => w.write(eid, 'clicked', w.t);
-  w.boot = () => { w.feed('Shell:main', 'Shell', { view: 'chat', sid: 'main' }); w.feed('Shell:main', 'Shell', { open: true }); };
+  w.boot = () => { w.feed('Shell:main', 'Shell', { view: 'now', sid: 'main' }); w.feed('Shell:main', 'Shell', { open: true }); };
   w.n = (rid, part) => w.get('DomNode:set:' + rid + ':' + part) || {};
   w.type = (rid, part, v) => w.write('DomNode:set:' + rid + ':' + part, 'value', v);
   w.submit = (rid) => w.write('DomNode:set:' + rid + ':form', 'submitted', w.t);
@@ -226,7 +235,7 @@ scenario('the chat model is a DROPDOWN (a select) of the seat\'s models; one in 
   assert.equal(w.get('DomNode:set:model.chat:c:qwen3:8b'), null, 'no row of buttons any more');
   // choosing is a draft; a re-read does not take it away; Save sends it
   w.type('model.chat', 'in', 'qwen3:8b');
-  w.click('DomNode:shell:nav:chat'); w.click('DomNode:shell:nav:settings'); w.reply('settings', 200, w.rows(rows));
+  w.click('DomNode:shell:nav:now'); w.click('DomNode:shell:nav:settings'); w.reply('settings', 200, w.rows(rows));
   assert.equal(w.get('SetRow:model.chat').draft, 'qwen3:8b', 'a re-read does not take the choice away');
   w.submit('model.chat');
   assert.equal(JSON.parse(w.asked('setw:model.chat').body).params.arguments.value, 'qwen3:8b');
@@ -243,16 +252,16 @@ scenario('the chat model is a DROPDOWN (a select) of the seat\'s models; one in 
 scenario('re-showing the tab reads the rows again; a draft that was typed stays unless the value in force changed; a failed read is text with Try again', () => {
   const w = world().open();
   w.type('chat.timeout', 'in', '77');
-  w.click('DomNode:shell:nav:chat'); w.click('DomNode:shell:nav:settings');
+  w.click('DomNode:shell:nav:now'); w.click('DomNode:shell:nav:settings');
   const id = w.asked('settings').id;
   w.reply('settings', 200, w.rows());
   assert.equal(w.get('SetRow:chat.timeout').draft, '77', 'an unsaved edit survives a re-read');
   // the value in force changed elsewhere: the box follows it
-  w.click('DomNode:shell:nav:chat'); w.click('DomNode:shell:nav:settings');
+  w.click('DomNode:shell:nav:now'); w.click('DomNode:shell:nav:settings');
   w.reply('settings', 200, w.rows((r) => applied(r, 'chat.timeout', 120)));
   assert.equal(w.get('SetRow:chat.timeout').draft, '120'); assert.equal(w.n('chat.timeout', 'now').text, 'In force: 120 seconds');
   // a read that fails: text with the reason, the rows stay, Try again asks again
-  w.click('DomNode:shell:nav:chat'); w.click('DomNode:shell:nav:settings');
+  w.click('DomNode:shell:nav:now'); w.click('DomNode:shell:nav:settings');
   w.reply('settings', 500, { error: { message: 'the store is busy' } });
   assert.equal(w.get('DomNode:setv:notetext').text, 'The settings could not be read: the store is busy.'); assert.equal(w.get('DomNode:setv:note').role, 'alert');
   assert.equal(w.get('DomNode:setv:retry').hidden, false); assert.ok(w.n('chat.timeout', 'label').text);
@@ -268,9 +277,9 @@ scenario('re-showing the tab reads the rows again; a draft that was typed stays 
 
 scenario('an answer of an older read (a newer one was asked for) is dropped', () => {
   const w = world().open();
-  w.click('DomNode:shell:nav:chat'); w.click('DomNode:shell:nav:settings');
+  w.click('DomNode:shell:nav:now'); w.click('DomNode:shell:nav:settings');
   const old = w.asked('settings');
-  w.click('DomNode:shell:nav:chat'); w.click('DomNode:shell:nav:settings');
+  w.click('DomNode:shell:nav:now'); w.click('DomNode:shell:nav:settings');
   assert.notEqual(w.asked('settings').id, old.id);
   w.write('Fetch:settings', 'request_result', { id: old.id, status: 'ok', rc: 0, head: '200', http_status: 200, headers: {}, body: JSON.stringify(w.rows((r) => applied(r, 'chat.timeout', 555))), started: w.t, finished: w.t, ms: 1 });
   assert.equal(w.n('chat.timeout', 'now').text, 'In force: 21600 seconds', 'the stale answer is not drawn');
@@ -326,8 +335,7 @@ scenario('the engine subscribes what the rows read, once each, and a value fed b
   const reads0 = w.log.filter((x) => x.eid === 'Fetch:settings' && x.prop === 'request').length;
   w.feed('Link:page', 'Link', { up: true });
   const all = w.subs.map((s) => s.eid + ':' + s.props.join(',')).sort();
-  assert.ok(all.includes('membrane::ChatView:main:rows'), 'the chat view\'s value is the one other');
-  const named = all.filter((x) => x !== 'membrane::ChatView:main:rows');
+  const named = all;
   const rows = w.rows().settings.filter((r) => !r.hidden);
   assert.equal(named.length, rows.length, 'one subscription per visible row, each `current` and nothing else');
   assert.ok(named.includes('membrane::Setting:chat.max_steps:current') && named.every((x) => x.endsWith(':current')));

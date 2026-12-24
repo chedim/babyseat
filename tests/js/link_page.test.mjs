@@ -86,13 +86,13 @@ try {
   assert.deepEqual(a.writes().map((x) => `${x.spec} ${x.prop}`).sort(), [`Page:${ns} report`, `Vm:${ns} caps`].sort(), 'the load: one caps write and one report write');
   assert.equal(a.posts.length, 2, 'no other POST of any kind');
   const caps = await call(seat, 'run_cliff', { code: "${'" + `Vm:${ns}` + "'}['caps']" });
-  for (const must of ['shell_view', 'chat_view', 'settings_view', 'link_view', 'dom', 'fetch', 'closure', 'reflect', 'listen', 'hash', 'protocol', 'json', 'desktop', 'write-request', 'subscriptions']) assert.ok(caps.includes(must), `caps tell ${must}: ${caps.slice(0, 300)}`);
+  for (const must of ['shell_view', 'now_view', 'settings_view', 'link_view', 'dom', 'fetch', 'closure', 'reflect', 'listen', 'hash', 'protocol', 'json', 'desktop', 'write-request', 'subscriptions']) assert.ok(caps.includes(must), `caps tell ${must}: ${caps.slice(0, 300)}`);
   const rep = await call(seat, 'run_cliff', { code: "${'" + `Page:${ns}` + "'}['report']" });
-  assert.ok(/chat/.test(rep) && /cliffvm-/.test(rep) && /shell_view/.test(rep) && /wide/.test(rep), `the report: ${rep.slice(0, 300)}`);
+  assert.ok(/now/.test(rep) && /cliffvm-/.test(rep) && /shell_view/.test(rep) && /wide/.test(rep), `the report: ${rep.slice(0, 300)}`);
   assert.equal(await call(seat, 'run_cliff', { code: "${'" + `Vm:${ns}` + "'}['state']" }), 'connected');
   const reportOf = (n) => a.writes().filter((x) => x.prop === 'report')[n].value;
   assert.deepEqual(reportOf(0).load_errors, {}, 'nothing failed to load');
-  assert.equal(reportOf(0).view, 'chat'); assert.equal(reportOf(0).hidden, false);
+  assert.equal(reportOf(0).view, 'now'); assert.equal(reportOf(0).hidden, false);
 
   // 2. an idle page sends ZERO more (the shell's GET poll runs meanwhile: a read, not a write)
   const gets = await a.ev(`performance.getEntriesByType('resource').filter((r) => r.name.includes('/membrane/chat/messages?limit=1')).length`);
@@ -145,7 +145,7 @@ try {
   // 6. THE SEAT WRITES INTO THE PAGE (docs/graph-link.md slice 3): the model's door writes the page's own `Shell:main.view`; the page's engine takes it as its own write (the view really changes) and the page's verdict
   //    comes back. The page is the real one: the real fieldvm.js and the real wasm engine.
   const view0 = await a.ev(`window.MEMBRANE_PAGE.get('Shell:main').view`);
-  const view1 = view0 === 'chat' ? 'settings' : 'chat';
+  const view1 = view0 === 'now' ? 'settings' : 'now';
   await call(seat, 'run_cliff', { code: `('${ns}::Shell:main').view = '${view1}'` });   // a block of run_cliff, the way Memo writes
   await a.until(`window.MEMBRANE_PAGE.get('Shell:main').view === ${JSON.stringify(view1)}`, 'the page changed its view because the seat wrote it');
   assert.equal(await call(seat, 'run_cliff', { code: "${'" + `${ns}::Shell:main` + "'}['view']" }).then((x) => /absent|null/.test(x)), true, 'the seat keeps no copy of the page\'s own entity');
@@ -161,11 +161,11 @@ try {
   assert.ok((await probe()).includes(view1), `the seat reads the page's view: ${await probe()}`);
   const answered = () => a.link.filter((x) => JSON.parse(x.body).res).length;                // the page's answers to the seat's writes
   const answers0 = answered();
-  await call(seat, 'run_cliff', { code: `('${ns}::Shell:main').view = 'chat'` });
+  await call(seat, 'run_cliff', { code: `('${ns}::Shell:main').view = 'now'` });
   for (let i = 0; i < 100 && answered() === answers0; i++) await sleep(100);                    // the page has taken the write (it answers each): only then does the person click
   assert.ok(answered() > answers0, 'the page answered the write');
-  for (let i = 0; i < 100 && !(await probe()).includes('chat'); i++) await sleep(150);
-  assert.ok((await probe()).includes('chat'), `the seat reads what it wrote: ${await probe()}`);
+  for (let i = 0; i < 100 && !(await probe()).includes('now'); i++) await sleep(150);
+  assert.ok((await probe()).includes('now'), `the seat reads what it wrote: ${await probe()}`);
   await a.ev(`document.querySelector('[data-key="DomNode:shell:nav:settings"]').dispatchEvent(new MouseEvent('click', {bubbles: true}))`);   // the person clicks: the page's own write
   for (let i = 0; i < 100 && !(await probe()).includes('settings'); i++) await sleep(150);
   assert.ok((await probe()).includes('settings'), `the seat reads what the person did: ${await probe()}`);
@@ -176,7 +176,7 @@ try {
   const asked = async (prop) => call(seat, 'run_cliff', { code: `\${'Lister:a'}['${prop}']` });
   for (let i = 0; i < 100 && !(await asked('navs')).includes(`${ns}::Nav:`); i++) await sleep(150);
   const navs = await asked('navs');
-  assert.ok(navs.includes(`${ns}::Nav:chat`) && navs.includes(`${ns}::Nav:settings`), `the page's views, listed from the seat: ${navs}`);
+  assert.ok(navs.includes(`${ns}::Nav:now`) && navs.includes(`${ns}::Nav:settings`), `the page's views, listed from the seat: ${navs}`);
   for (let i = 0; i < 100 && !(await asked('active')).includes(`${ns}::Nav:`); i++) await sleep(150);
   assert.ok((await asked('active')).includes(`${ns}::Nav:settings`), `a query: the view in front: ${await asked('active')}`);
 
@@ -219,7 +219,7 @@ try {
   const subsOf = () => frames().flatMap((f) => f.subs);
   await d.until(`window.MEMBRANE_PAGE.get('membrane::Setting:chat.max_steps') && window.MEMBRANE_PAGE.get('membrane::Setting:chat.max_steps').current !== undefined`, 'a replica of the seat\'s value arrived');
   assert.ok(subsOf().some((x) => x[0] === 'membrane::Setting:chat.max_steps' && x[1] === 'current'), 'the engine named the value the row reads, and the page told the seat');
-  assert.ok(subsOf().some((x) => x[0] === 'membrane::ChatView:main' && x[1] === 'rows'), 'and the chat\'s page value');
+  assert.ok(!subsOf().some((x) => /ChatView/.test(x[0])), 'the Now page reads the chat by its own route, not by a subscription');
   assert.ok(!subsOf().some((x) => /Chat:(main|message|session)/.test(x[0])), 'never the chat');
   assert.equal(frames().filter((f) => f.subs.length > 0).length <= 3, true, 'the window\'s 27 rows are announced in a handful of frames (one per flush), not one per row');
   // the other client writes: the row follows with NO request of the page
