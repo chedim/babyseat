@@ -193,3 +193,22 @@ fn a_think_call_with_an_empty_model_is_the_note_itself_and_starts_nothing() {
     say(&h, "Reactor-1-1", json!([["just a note", ""]]));
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"));
 }
+
+fn sayraw(h: &Host, rid: &str, text: &str) {
+    let mut reply = Map::new();
+    reply.insert("state".into(), json!("done")); reply.insert("chunks".into(), json!(1)); reply.insert("finish".into(), json!("stop"));
+    h.feed_val(&format!("claude::Reply:{rid}"), LinkVal::Props(reply), 1.0);
+    h.feed_val(&format!("claude::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": text}))), 1.0);
+    h.pump();
+}
+
+#[test]
+fn an_answer_that_is_not_json_is_asked_again_saying_so_with_the_way_to_write_a_nested_value() {
+    let h = host();
+    staged(&h);
+    for i in 1..=2 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    sayraw(&h, "Reactor-1-3", r#"[["Chat:main", "post", "{\"text\": \"Hi\"}, ["Thing:a", "n", "5"]]"#);
+    let e = h.get("Reactor:1", "serr");
+    let e = e.as_str().unwrap_or("");
+    assert!(e.contains("not valid JSON") && e.contains("backslash") && e.contains("Hi"), "{e}");
+}

@@ -336,7 +336,7 @@ Reactor.sprompt getter: this.prompt + '\n\nI am the tool `' + this.sname + '`. '
 Reactor.stext getter: str(${this.reply}['text'] or '') if this.reply != None else ''
 Reactor.sj getter: json(this.stext) if (this.staged and this.stext != '') else None
 Reactor.slist getter: this.sj if this.sj is List else None
-Reactor.sshape getter: None if (this.slist is List and len([c for c in this.slist if not (c is List and len(c) == this.sarity and len([w for w in c if not (w is Text)]) == 0)]) == 0) else 'the answer must be a JSON list of argument lists, each a list of exactly ' + str(this.sarity) + ' texts'
+Reactor.sshape getter: None if (this.slist is List and len([c for c in this.slist if not (c is List and len(c) == this.sarity and len([w for w in c if not (w is Text)]) == 0)]) == 0) else ('your answer is not valid JSON. A value that is itself an object or a list is written as a text: put it in quotes and write a backslash before each quote inside it, like [["Chat:main", "post", "{\\"text\\": \\"Hi\\"}"]]. Your answer was: ' + this.stext if (this.stext != '' and this.sj is Error) else 'the answer must be a JSON list of argument lists, each a list of exactly ' + str(this.sarity) + ' texts')
 Reactor.sedits getter: this.slist if (this.sname == 'edit' and this.slist is List) else []
 -- a post of the chat is a JSON object with words in it
 Reactor.spost_bad getter: [c[0] for c in this.sedits if (replace(c[0], 'membrane::', '') == 'Chat:main' and c[1] == 'post') and not (json(strip(c[2])) is Dict and strip(str(${json(strip(c[2]))}['text'] or '')) != '')]
