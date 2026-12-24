@@ -113,11 +113,9 @@ fn the_route_answers_the_last_second_of_real_runs_with_the_cut_folded_into_other
     assert!(three["total_calls"].as_u64().unwrap() >= 1 && three["other"]["n"].is_u64(), "{three}");
 }
 
-/// IGNORED, a KNOWN FINDING (2026-12-24, engine 8862dde): in the seat the table never pauses. Idle for 12 s, with no route at all (only `entity_read`), the entity's `at` is still under a second
-/// old, on the first 15 packs of `barest.packs` as on all of them. The engine's own tests (no store, no door) pause, so a read the host makes of its own entity is the suspect: the host's
-/// `Host::get`/`entity_props` of `Activity:main` marks it consumed, and the store's pass over a written entity may be such a read. Run it with `--ignored` to see the engine fixed.
+/// The pause in a seat: with nobody reading it the table stops after the hold time and the entity keeps its last window. Needs cliffvm `a3ecf39` or later (before it a standing getter that read the
+/// entity's identity, `cls` or `parents`, counted as a reader and the table never paused in a seat).
 #[test]
-#[ignore = "the engine never pauses in the seat: the entity keeps being published with nobody polling (docs/cliffvm.md, Activity)"]
 fn polling_keeps_it_counting_and_a_seat_nobody_polls_pauses_it() {
     needs_activity!();
     let run = start();
