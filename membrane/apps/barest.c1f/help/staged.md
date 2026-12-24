@@ -23,7 +23,7 @@ A fork is a worker of its own: it has a job, a model and, if you name one, an en
 
 ## A refused answer
 
-A question is not asked twice. If your answer is not taken, nothing of it is applied, the next question is asked. The refusal comes back in the questions of this tool, in the next five rounds, as `What I got wrong here: …`, and then fades away; it is shown nowhere else. Write what it asks for in a later answer.
+A question is not asked twice. If your answer is not taken, nothing of it is applied, the next question is asked. The refusal comes back in the questions of this tool, in the next five rounds, as `Earlier answers to this tool that were refused: …`, and then fades away; it is shown nowhere else. Write what it asks for in a later answer.
 
 ## Several calls in one answer
 
