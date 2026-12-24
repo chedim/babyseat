@@ -246,3 +246,22 @@ fn the_entity_route_lists_one_entitys_class_and_properties_from_its_row_and_load
     assert!(props["link"].contains("Gr:b") && props["link"].contains("$ref"), "an object value is its JSON text: {e}");
     assert_eq!(call(run.port, "run_cliff", json!({"code": "len(instances('Gr'))"})), "0", "only the one row's body was read");
 }
+
+/// The feed is asked for on its own route only (the getters of a Request are eager, so an ungated feed ran its SQL and its `reads` walk of `m` entities for EVERY request: a door write on a
+/// seat with a few hundred loaded entities answered `budget exceeded` from `fa_getters`). The VM's own accounting (`Stats:eval`, window 1 s) is the witness: after door writes and no
+/// `/ui/fieldvm/active` request, the lifetime top holds no row of `fa_rows`, `fa_total` or `fa_getters`; the route itself still answers.
+#[test]
+fn a_request_off_the_route_computes_nothing_of_the_feed() {
+    let dir = tmp("offroute");
+    let run = start(&dir, &["eval_stats_window_s=1"]);
+    for i in 0..25 { call(run.port, "entity_write", json!({"spec": format!("Reactor:t{i}"), "prop": "job", "value": "x"})); }
+    std::thread::sleep(Duration::from_secs(4));
+    for i in 0..6 { call(run.port, "entity_write", json!({"spec": "Zed:b", "prop": "n", "value": i})); }
+    std::thread::sleep(Duration::from_secs(3));
+    let top: J = serde_json::from_str(&call(run.port, "run_cliff", json!({"code": "str(${'Stats:eval'}['top_total'])"}))).unwrap();
+    let feed: Vec<String> = top.as_array().unwrap().iter().filter(|r| r["class"] == "Request" && ["fa_rows", "fa_total", "fa_getters"].contains(&r["prop"].as_str().unwrap())).map(|r| r.to_string()).collect();
+    assert!(feed.is_empty(), "a door write ran the feed of /ui/fieldvm/active: {feed:?}");
+    let (st, a) = active(run.port, "?m=5");
+    assert_eq!(st, 200, "the route itself still answers: {a}");
+    assert!(a["nodes"].as_array().unwrap().len() <= 5 && a["getters"].is_array(), "{a}");
+}
