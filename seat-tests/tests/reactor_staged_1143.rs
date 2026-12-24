@@ -182,7 +182,7 @@ fn an_empty_edit_while_a_person_waits_and_nothing_is_pending_is_asked_again_in_w
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([]));
     let t = user(&h, "Reactor-1-5");
-    assert!(t.contains("`edit`") && t.contains("waits and nothing you wrote answers it"), "{t}");
+    assert!(t.contains("`edit`") && t.contains("waits and nothing you wrote answers it") && t.contains(r#"[["Chat:main", "post", "#), "{t}");
     assert!(!t.contains("perfectly good answer"), "the question must not call an empty list good while it refuses one: {t}");
     assert!(first.contains("perfectly good answer"), "an empty list stays a good answer to the other stages: {first}");
 }
