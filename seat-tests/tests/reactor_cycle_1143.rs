@@ -51,11 +51,13 @@ fn a_round_is_think_examine_edit_advance_and_a_false_advance_starts_the_next_rou
     say(&h, "Reactor-1-3", json!([]));
     assert!(user(&h, "Reactor-1-4").contains("`edit`") && user(&h, "Reactor-1-4").contains("n = 1"));
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
-    let a = user(&h, "Reactor-1-5");
+    assert!(user(&h, "Reactor-1-5").contains("`fork`"), "{}", user(&h, "Reactor-1-5"));
+    say(&h, "Reactor-1-5", json!([]));
+    let a = user(&h, "Reactor-1-6");
     assert!(a.contains("`advance`") && a.contains("n = 5"), "nothing is pending or held: advance follows the edit: {a}");
-    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-5", "settings")["schema"]["items"]["minItems"], json!(2));
-    say(&h, "Reactor-1-5", json!([["n is five", "false"]]));
-    let t = user(&h, "Reactor-1-6");
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-6", "settings")["schema"]["items"]["minItems"], json!(2));
+    say(&h, "Reactor-1-6", json!([["n is five", "false"]]));
+    let t = user(&h, "Reactor-1-7");
     assert!(t.contains("`think`") && t.contains("n is five") && !t.contains("the person wants n to be 5"), "the next round starts at think with the note only: {t}");
 }
 
@@ -65,7 +67,7 @@ fn a_topic_is_a_note_that_is_retired_when_the_turn_ends() {
     staged(&h);
     say(&h, "Reactor-1-1", json!([["green", ""]]));
     assert_eq!(h.get("Memory:rq-Reactor-1-1-0", "text"), json!("green"));
-    for (i, l) in [(2, json!([])), (3, json!([])), (4, json!([])), (5, json!([["done", "true"]]))] { say(&h, &format!("Reactor-1-{i}"), l); }
+    for (i, l) in [(2, json!([])), (3, json!([])), (4, json!([])), (5, json!([])), (6, json!([["done", "true"]]))] { say(&h, &format!("Reactor-1-{i}"), l); }
     assert_eq!(h.get("Reactor:1", "open"), J::Null, "advance true ends the turn of a reactor that is not asked all the time");
     assert_eq!(h.get("Memory:rq-Reactor-1-1-0", "text"), J::Null, "the note is gone");
 }
@@ -77,9 +79,10 @@ fn an_edit_that_left_something_pending_is_asked_to_hold_and_nothing_is_held_for_
     pending(&h);
     for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
     say(&h, "Reactor-1-4", json!([["os::Process:u1", "argv", U]]));
+    say(&h, "Reactor-1-5", json!([]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("hold"), "what the edit left pending is asked to be held");
     assert_eq!(h.get("Reactor:1", "held"), json!([]), "the seat holds nothing on its own");
-    say(&h, "Reactor-1-5", json!([["os::Process:u1", "waiting for uname"]]));
+    say(&h, "Reactor-1-6", json!([["os::Process:u1", "waiting for uname"]]));
     assert_eq!(h.get("Reactor:1", "held"), json!([{"t": "os::Process:u1", "c": "waiting for uname"}]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("release"), "something is held: release is asked");
 }
@@ -91,8 +94,9 @@ fn a_release_lets_go_of_what_is_held_and_one_that_is_not_held_is_refused() {
     pending(&h);
     for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
     say(&h, "Reactor-1-4", json!([["os::Process:u1", "argv", U]]));
-    say(&h, "Reactor-1-5", json!([["os::Process:u1", "waiting"]]));
-    say(&h, "Reactor-1-6", json!([["Thing:a", "no"]]));
+    say(&h, "Reactor-1-5", json!([]));
+    say(&h, "Reactor-1-6", json!([["os::Process:u1", "waiting"]]));
+    say(&h, "Reactor-1-7", json!([["Thing:a", "no"]]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("advance"), "a refused release is not asked again");
     assert!(h.get("Reactor:1", "serr").as_str().unwrap_or("").contains("is not held"), "{}", h.get("Reactor:1", "serr"));
     assert_eq!(h.get("Reactor:1", "held").as_array().map(|a| a.len()), Some(1), "the refused release let go of nothing");
@@ -105,8 +109,9 @@ fn a_release_of_what_is_held_lets_it_go() {
     pending(&h);
     for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
     say(&h, "Reactor-1-4", json!([["os::Process:u1", "argv", U]]));
-    say(&h, "Reactor-1-5", json!([["os::Process:u1", "waiting"]]));
-    say(&h, "Reactor-1-6", json!([["os::Process:u1", "not needed"]]));
+    say(&h, "Reactor-1-5", json!([]));
+    say(&h, "Reactor-1-6", json!([["os::Process:u1", "waiting"]]));
+    say(&h, "Reactor-1-7", json!([["os::Process:u1", "not needed"]]));
     assert_eq!(h.get("Reactor:1", "held"), json!([]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("advance"), "nothing is held now: advance follows");
 }
@@ -118,7 +123,8 @@ fn a_hold_of_something_with_nothing_pending_is_refused() {
     pending(&h);
     for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
     say(&h, "Reactor-1-4", json!([["os::Process:u1", "argv", U]]));
-    say(&h, "Reactor-1-5", json!([["Thing:a", "wait"]]));
+    say(&h, "Reactor-1-5", json!([]));
+    say(&h, "Reactor-1-6", json!([["Thing:a", "wait"]]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("advance"), "a refused hold is not asked again");
     assert!(h.get("Reactor:1", "serr").as_str().unwrap_or("").contains("nothing pending"), "{}", h.get("Reactor:1", "serr"));
 }
@@ -127,15 +133,15 @@ fn a_hold_of_something_with_nothing_pending_is_refused() {
 fn an_advance_is_one_call_with_a_note_and_true_or_false() {
     let h = host();
     staged(&h);
-    for i in 1..=4 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
-    assert!(user(&h, "Reactor-1-5").contains("`advance`"), "{}", user(&h, "Reactor-1-5"));
-    say(&h, "Reactor-1-5", json!([]));
+    for i in 1..=5 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    assert!(user(&h, "Reactor-1-6").contains("`advance`"), "{}", user(&h, "Reactor-1-6"));
+    say(&h, "Reactor-1-6", json!([]));
     assert!(h.get("Reactor:1", "serr").as_str().unwrap_or("").contains("one call"), "{}", h.get("Reactor:1", "serr"));
-    for i in 6..=9 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
-    say(&h, "Reactor-1-10", json!([["a note", "maybe"]]));
+    for i in 7..=11 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-12", json!([["a note", "maybe"]]));
     assert!(h.get("Reactor:1", "serr").as_str().unwrap_or("").contains("true or false"), "{}", h.get("Reactor:1", "serr"));
     assert_eq!(h.get("Reactor:1", "sname"), json!("think"), "a refused advance is not asked again: the next round starts");
-    let t = user(&h, "Reactor-1-11");
+    let t = user(&h, "Reactor-1-13");
     assert!(t.contains("your answer was refused") && t.contains("true or false"), "{t}");
 }
 
@@ -179,7 +185,7 @@ fn the_think_question_lists_the_models_it_can_think_on() {
 fn a_think_call_with_a_model_is_a_subroutine_on_that_model_and_its_text_is_the_note() {
     let h = host();
     two(&h);
-    say(&h, "Reactor-1-1", json!([["what is 2 and 2", "local"]]));
+    say(&h, "Reactor-1-1", json!([["what is 2 and 2", "Peer:local"]]));
     let kid = "Reactor:think-Reactor-1-1-0";
     assert_eq!(h.get(kid, "server"), json!("local"), "the child thinks on the model that was named");
     assert_eq!(h.get("Reactor:1", "open"), J::Null, "the caller waits for the child");
@@ -187,8 +193,8 @@ fn a_think_call_with_a_model_is_a_subroutine_on_that_model_and_its_text_is_the_n
     assert_eq!(h.get(kid, "open"), json!(krid));
     assert_eq!(h.get(&format!("membrane::LlmRequest:{krid}"), "settings")["max_new"], json!(321), "a child asks with the settings of its parent");
     assert!(user(&h, krid).contains("what is 2 and 2") && user(&h, krid).contains("`think`"), "{}", user(&h, krid));
-    for (i, l) in [(1, json!([])), (2, json!([])), (3, json!([])), (4, json!([]))] { sayns(&h, "local", &format!("Reactor-think-Reactor-1-1-0-{i}"), l); }
-    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-5", json!([["four", "true"]]));
+    for (i, l) in [(1, json!([])), (2, json!([])), (3, json!([])), (4, json!([])), (5, json!([]))] { sayns(&h, "local", &format!("Reactor-think-Reactor-1-1-0-{i}"), l); }
+    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-6", json!([["four", "true"]]));
     assert_eq!(h.get("ForkReport:think-Reactor-1-1-0", "text"), json!("four"), "the child's last note is what it hands back");
     assert_eq!(h.get(kid, "server"), J::Null, "the child is retired");
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the caller goes on");
@@ -245,7 +251,8 @@ fn the_schema_asks_for_at_least_one_call_where_an_empty_answer_is_not_taken() {
     say(&h, "Reactor-1-3", json!([]));
     assert_eq!(top("Reactor-1-4"), json!(1), "the edit of a reactor asked all the time is one call at least");
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
-    assert_eq!(top("Reactor-1-5"), json!(1), "advance is one call");
+    say(&h, "Reactor-1-5", json!([]));
+    assert_eq!(top("Reactor-1-6"), json!(1), "advance is one call");
 }
 
 #[test]
@@ -262,7 +269,9 @@ fn every_question_but_advance_says_that_several_calls_can_be_made_in_one_answer(
     say(&h, "Reactor-1-3", json!([]));
     assert!(user(&h, "Reactor-1-4").contains("several calls"), "the edit question");
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
-    assert!(!user(&h, "Reactor-1-5").contains("several calls"), "advance is one call: {}", user(&h, "Reactor-1-5"));
+    assert!(user(&h, "Reactor-1-5").contains("several calls") && user(&h, "Reactor-1-5").contains("`fork`"), "the fork question");
+    say(&h, "Reactor-1-5", json!([]));
+    assert!(!user(&h, "Reactor-1-6").contains("several calls"), "advance is one call: {}", user(&h, "Reactor-1-6"));
 }
 
 #[test]
@@ -271,16 +280,17 @@ fn a_refused_answer_is_not_asked_again_the_next_question_shows_why_and_a_refused
     staged(&h);
     for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
     sayraw(&h, "Reactor-1-4", "this is not json");
-    assert_eq!(h.get("Reactor:1", "sname"), json!("advance"), "the refused edit is not asked again");
+    assert_eq!(h.get("Reactor:1", "sname"), json!("fork"), "the refused edit is not asked again");
     assert!(h.get("Reactor:1", "serr").as_str().unwrap_or("").contains("not valid JSON"), "{}", h.get("Reactor:1", "serr"));
     let q = user(&h, "Reactor-1-5");
     assert!(q.contains("- edit") && q.contains("your answer was refused") && q.contains("not valid JSON"), "the log of the turn says it: {q}");
     assert!(!q.contains("Answer again"), "{q}");
-    say(&h, "Reactor-1-5", json!([["only one", "maybe", "extra"]]));
+    say(&h, "Reactor-1-5", json!([]));
+    say(&h, "Reactor-1-6", json!([["only one", "maybe", "extra"]]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("think"), "a refused advance starts the next round");
-    let n = user(&h, "Reactor-1-6");
+    let n = user(&h, "Reactor-1-7");
     assert!(n.contains("your answer was refused"), "the refusal is the note of the next round: {n}");
-    assert_eq!(h.get("Reactor:1", "fin"), json!(5), "five answers, no question asked twice");
+    assert_eq!(h.get("Reactor:1", "fin"), json!(6), "six answers, no question asked twice");
 }
 
 fn to_predict(h: &Host) { for i in 1..=2 { say(h, &format!("Reactor-1-{i}"), json!([])); } }
@@ -342,3 +352,75 @@ fn the_seconds_of_a_prediction_are_a_number_above_zero() {
     assert_eq!(h.get("Prediction:Reactor-1-3-0", "state"), J::Null, "a refused answer made no prediction");
 }
 
+
+fn to_fork(h: &Host) { for i in 1..=4 { say(h, &format!("Reactor-1-{i}"), json!([])); } }
+
+#[test]
+fn fork_is_asked_after_edit_before_advance_and_forking_nothing_is_a_good_answer() {
+    let h = host();
+    two(&h);
+    to_fork(&h);
+    let q = user(&h, "Reactor-1-5");
+    assert!(q.contains("`fork`") && q.contains("perfectly good answer") && q.contains("several calls") && q.contains("Peer:local"), "{q}");
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-5", "settings")["schema"]["items"]["minItems"], json!(3), "a fork is a job, a model and a target");
+    say(&h, "Reactor-1-5", json!([]));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("advance"));
+}
+
+#[test]
+fn a_fork_is_a_reactor_beside_the_caller_on_the_model_and_the_target_and_its_note_comes_back_once() {
+    let h = host();
+    two(&h);
+    to_fork(&h);
+    say(&h, "Reactor-1-5", json!([["watch n and say when it is 5", "Peer:local", "Thing:a"]]));
+    let kid = "Reactor:fork-Reactor-1-5-0";
+    assert_eq!(h.get(kid, "server"), json!("local"), "the model is the peer named by its entity id");
+    assert_eq!(h.get(kid, "settings")["max_new"], json!(321), "the settings of the caller");
+    assert_eq!(h.get(kid, "fork_target"), json!("Thing:a"));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("advance"), "the caller goes on and does not wait");
+    let a = user(&h, "Reactor-1-6");
+    assert!(a.contains("Reactor:fork-Reactor-1-5-0") && a.contains("watch n and say when it is 5") && a.contains("running"), "the question lists the fork: {a}");
+    let krid = |n: usize| format!("Reactor-fork-Reactor-1-5-0-{n}");
+    for n in 1..=5 { sayns(&h, "local", &krid(n), json!([])); }
+    sayns(&h, "local", &krid(6), json!([["n is 5", "true"]]));
+    assert_eq!(h.get("ForkReport:fork-Reactor-1-5-0", "text"), json!("n is 5"));
+    assert_eq!(h.get(kid, "server"), J::Null, "the fork is retired");
+    say(&h, "Reactor-1-6", json!([["went on", "false"]]));
+    let t = user(&h, "Reactor-1-7");
+    assert!(t.contains("n is 5"), "the note that came back is shown: {t}");
+    for i in 7..=11 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    assert!(!user(&h, "Reactor-1-12").contains("n is 5"), "and only once: {}", user(&h, "Reactor-1-12"));
+}
+
+#[test]
+fn a_target_has_one_live_fork_and_a_second_call_on_it_is_refused_naming_the_first() {
+    let h = host();
+    two(&h);
+    to_fork(&h);
+    say(&h, "Reactor-1-5", json!([["one", "Peer:local", "Thing:a"], ["two", "Peer:local", "Thing:a"]]));
+    assert!(h.get("Reactor:1", "serr").as_str().unwrap_or("").contains("one fork"), "{}", h.get("Reactor:1", "serr"));
+    assert_eq!(h.get("Reactor:fork-Reactor-1-5-0", "server"), J::Null, "a refused answer starts nothing");
+    say(&h, "Reactor-1-6", json!([["refused", "false"]]));
+    for i in 7..=10 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-11", json!([["one", "Peer:local", "Thing:a"]]));
+    assert_eq!(h.get("Reactor:fork-Reactor-1-11-0", "server"), json!("local"));
+    say(&h, "Reactor-1-12", json!([["refused", "false"]]));
+    for i in 13..=16 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-17", json!([["again", "Peer:local", "Thing:a"]]));
+    let e = h.get("Reactor:1", "serr");
+    assert!(e.as_str().unwrap_or("").contains("Reactor:fork-Reactor-1-11-0"), "the live fork is named: {e}");
+}
+
+#[test]
+fn a_fork_on_a_model_that_is_not_a_staged_peer_is_refused_and_a_bare_name_is_the_same_peer() {
+    let h = host();
+    two(&h);
+    to_fork(&h);
+    say(&h, "Reactor-1-5", json!([["x", "Peer:nosuch", ""]]));
+    assert!(h.get("Reactor:1", "serr").as_str().unwrap_or("").contains("is not a model"), "{}", h.get("Reactor:1", "serr"));
+    say(&h, "Reactor-1-6", json!([["refused", "false"]]));
+    for i in 7..=10 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-11", json!([["job", "local", ""]]));
+    assert_eq!(h.get("Reactor:fork-Reactor-1-11-0", "server"), json!("local"), "a bare name is taken");
+    assert_eq!(h.get("Reactor:fork-Reactor-1-11-0", "fork_target").as_str().unwrap_or(""), "", "no target: the frame is the fork's own");
+}

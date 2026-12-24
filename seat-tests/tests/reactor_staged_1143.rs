@@ -57,7 +57,7 @@ fn an_edit_of_a_property_the_entity_does_not_have_is_refused_in_words_and_nothin
     say(&h, "Reactor-1-4", json!([["Thing:a", "colour", "green"]]));
     assert_eq!(h.get("Thing:a", "colour"), J::Null);
     let t = user(&h, "Reactor-1-5");
-    assert!(t.contains("`advance`") && t.contains("your answer was refused") && t.contains("Thing:a has no property \"colour\""), "{t}");
+    assert!(t.contains("`fork`") && t.contains("your answer was refused") && t.contains("Thing:a has no property \"colour\""), "{t}");
 }
 
 #[test]
@@ -67,7 +67,7 @@ fn an_example_copied_word_for_word_is_not_an_entity_and_is_refused() {
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([["<an entity id>", "<a property of it>", "<the new value>"]]));
     let t = user(&h, "Reactor-1-5");
-    assert!(t.contains("`advance`") && t.contains("is not an address"), "{t}");
+    assert!(t.contains("`fork`") && t.contains("is not an address"), "{t}");
 }
 
 #[test]
@@ -123,14 +123,15 @@ fn a_post_is_the_words_of_the_reactor_with_an_id_and_needs_words() {
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([["Chat:main", "post", "hello"]]));
     assert!(user(&h, "Reactor-1-5").contains("{\"text\""), "a post is an object: {}", user(&h, "Reactor-1-5"));
-    say(&h, "Reactor-1-5", json!([["the post was refused", "false"]]));
-    to_edit_from(&h, 6);
-    say(&h, "Reactor-1-9", json!([["Chat:main", "post", "{\"text\": \"Hello there.\"}"]]));
+    say(&h, "Reactor-1-5", json!([]));
+    say(&h, "Reactor-1-6", json!([["the post was refused", "false"]]));
+    to_edit_from(&h, 7);
+    say(&h, "Reactor-1-10", json!([["Chat:main", "post", "{\"text\": \"Hello there.\"}"]]));
     let post = h.get("membrane::Chat:main", "post");
     assert_eq!(post["text"], json!("Hello there."));
     assert_eq!(post["by"], json!("reactor"));
     assert_eq!(post["via"], json!("reactor"));
-    assert!(post["id"].as_str().unwrap().contains("Reactor-1-9"), "{post}");
+    assert!(post["id"].as_str().unwrap().contains("Reactor-1-10"), "{post}");
 }
 
 #[test]
@@ -144,7 +145,7 @@ fn an_empty_edit_while_a_person_waits_and_nothing_is_pending_is_refused_in_words
     let edit_q = user(&h, "Reactor-1-4");
     say(&h, "Reactor-1-4", json!([]));
     let t = user(&h, "Reactor-1-5");
-    assert!(t.contains("`advance`") && t.contains("waits and nothing you wrote answers it") && t.contains(r#"[["Chat:main", "post", "#), "{t}");
+    assert!(t.contains("`fork`") && t.contains("waits and nothing you wrote answers it") && t.contains(r#"[["Chat:main", "post", "#), "{t}");
     assert!(!edit_q.contains("perfectly good answer"), "the question must not call an empty list good while it refuses one: {edit_q}");
     assert!(first.contains("perfectly good answer"), "an empty list stays a good answer to the other stages: {first}");
 }
@@ -155,7 +156,8 @@ fn a_reactor_that_is_not_continuous_waits_for_a_change_after_its_turn() {
     staged(&h);
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([]));
-    say(&h, "Reactor-1-5", json!([["nothing to do", "true"]]));
+    say(&h, "Reactor-1-5", json!([]));
+    say(&h, "Reactor-1-6", json!([["nothing to do", "true"]]));
     assert_eq!(h.get("Reactor:1", "open"), J::Null);
 }
 
@@ -198,12 +200,13 @@ fn an_entity_that_was_shown_there_and_is_gone_no_longer_holds_the_turn_and_a_pos
     h.pump();
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
-    say(&h, "Reactor-1-5", json!([["wrote n", "false"]]));
-    for i in 6..=8 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-5", json!([]));
+    say(&h, "Reactor-1-6", json!([["wrote n", "false"]]));
+    for i in 7..=9 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
     h.write("Thing:a", "retire", json!(true), "person");
     h.pump();
-    say(&h, "Reactor-1-9", json!([["Chat:main", "post", "{\"text\": \"Done.\"}"]]));
-    assert_eq!(h.get("membrane::Chat:main", "post")["text"], json!("Done."), "gone is settled, not pending: {}", user(&h, "Reactor-1-10"));
+    say(&h, "Reactor-1-10", json!([["Chat:main", "post", "{\"text\": \"Done.\"}"]]));
+    assert_eq!(h.get("membrane::Chat:main", "post")["text"], json!("Done."), "gone is settled, not pending: {}", user(&h, "Reactor-1-12"));
 }
 
 #[test]
@@ -266,7 +269,8 @@ fn a_post_is_stamped_with_the_time_its_round_began_so_a_later_message_is_not_ans
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([["Chat:main", "post", "{\"text\": \"Hi.\"}"]]));
     assert_eq!(h.get("membrane::Chat:main", "post")["at"], began, "the reply is stamped with the start of its round");
-    say(&h, "Reactor-1-5", json!([["posted", "false"]]));
+    say(&h, "Reactor-1-5", json!([]));
+    say(&h, "Reactor-1-6", json!([["posted", "false"]]));
     assert!(h.get("Reactor:1", "sturn_at").as_f64().unwrap() > began.as_f64().unwrap(), "the next round has a later start: a message that came in between is covered by its post");
 }
 
@@ -314,10 +318,11 @@ fn a_sleep_that_is_not_the_last_call_or_not_a_number_is_refused() {
     to_edit_c(&h);
     say(&h, "Reactor-1-4", json!([["Chat:main", "sleep", "60"], ["Thing:a", "n", "5"]]));
     assert!(h.get("Reactor:1", "serr").as_str().unwrap().contains("last"), "{}", h.get("Reactor:1", "serr"));
-    assert_eq!(h.get("Reactor:1", "sname"), json!("advance"), "not asked again");
-    say(&h, "Reactor-1-5", json!([["refused", "false"]]));
-    to_edit_from(&h, 6);
-    say(&h, "Reactor-1-9", json!([["Chat:main", "sleep", "soon"]]));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("fork"), "not asked again");
+    say(&h, "Reactor-1-5", json!([]));
+    say(&h, "Reactor-1-6", json!([["refused", "false"]]));
+    to_edit_from(&h, 7);
+    say(&h, "Reactor-1-10", json!([["Chat:main", "sleep", "soon"]]));
     assert!(h.get("Reactor:1", "serr").as_str().unwrap().contains("number"), "{}", h.get("Reactor:1", "serr"));
 }
 
@@ -344,11 +349,12 @@ fn a_reactor_asked_all_the_time_cannot_end_a_turn_with_an_empty_edit_but_can_sle
     let edit_q = user(&h, "Reactor-1-4");
     say(&h, "Reactor-1-4", json!([]));
     let t = user(&h, "Reactor-1-5");
-    assert!(t.contains("`advance`") && t.contains("your answer was refused") && t.contains("asked all the time") && t.contains(r#"[["Chat:main", "sleep", "#), "{t}");
+    assert!(t.contains("`fork`") && t.contains("your answer was refused") && t.contains("asked all the time") && t.contains(r#"[["Chat:main", "sleep", "#), "{t}");
     assert!(!edit_q.contains("perfectly good answer"), "{edit_q}");
-    say(&h, "Reactor-1-5", json!([["the edit was refused", "false"]]));
-    to_edit_from(&h, 6);
-    say(&h, "Reactor-1-9", json!([["Chat:main", "sleep", "600"]]));
+    say(&h, "Reactor-1-5", json!([]));
+    say(&h, "Reactor-1-6", json!([["the edit was refused", "false"]]));
+    to_edit_from(&h, 7);
+    say(&h, "Reactor-1-10", json!([["Chat:main", "sleep", "600"]]));
     assert_eq!(h.get("Reactor:1", "serr"), J::Null, "a sleep is a call and is taken");
 }
 

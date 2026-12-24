@@ -1,13 +1,14 @@
 # Help:staged - answering one stage at a time
 
-You are asked one small question at a time, by the tool it is about, in this order: `think`, `examine`, `predict`, `edit`, `hold` (only when something you wrote is still pending), `release` (only when you hold something) and `advance`. Every answer is a JSON list of argument lists, one argument list for each call you want to make to that tool. An empty list `[]` is a good answer: most messages need nothing from most tools; but not in `edit` while a message of the person waits and nothing you wrote answers it (post to `Chat:main`), and not in `edit` when you are asked all the time: write something, post, or rest with a `sleep`. What you answer to one tool is shown to the next ones.
+You are asked one small question at a time, by the tool it is about, in this order: `think`, `examine`, `predict`, `edit`, `fork`, `hold` (only when something you wrote is still pending), `release` (only when you hold something) and `advance`. Every answer is a JSON list of argument lists, one argument list for each call you want to make to that tool. An empty list `[]` is a good answer: most messages need nothing from most tools; but not in `edit` while a message of the person waits and nothing you wrote answers it (post to `Chat:main`), and not in `edit` when you are asked all the time: write something, post, or rest with a `sleep`. What you answer to one tool is shown to the next ones.
 
 | tool | one call is | what it does |
 |---|---|---|
-| `think` | `["<a topic>", "<a model>"]` | looks up what the graph remembers about the topic. With a model named in the question, that model thinks about the topic in a job of its own and its note comes back to you; with `""` the topic is your note. What came back is shown to the next questions |
+| `think` | `["<a topic>", "<a model>"]` | looks up what the graph remembers about the topic. With a model (`Peer:<name>`) named in the question, that model thinks about the topic in a job of its own and its note comes back to you; with `""` the topic is your note. What came back is shown to the next questions |
 | `examine` | `["<an entity id>"]` | reads the entity; its values come back in the next questions |
 | `predict` | `["<a condition>", "<seconds>", "<what to run if it comes true>", "<what to run if it does not>"]` | says what you expect the graph to show and by when, before you act; the condition and the two branches are cliff. When it comes true, or the time is up first, the branch that applies runs once and you are asked again with what it returned. `[]` says you expect nothing this round |
 | `edit` | `["<an entity id>", "<a property>", "<a value>"]` | writes one property of one entity |
+| `fork` | `["<the job>", "<a model>", "<an entity or empty>"]` | starts a worker beside you on a model (`Peer:<name>`; empty is yours) for the job, watching the entity if one is named. You do not wait: its note comes back in a later question. One live fork per entity. `[]` forks nothing |
 | `hold` | `["<an entity id>", "<why>"]` | keeps an eye on what is still pending: you are asked again when it changes |
 | `release` | `["<an entity id>", "<why>"]` | stops holding it |
 | `advance` | `["<what to keep>", "<true or false>"]` | ends the round: what you write is the only note you carry into the next round and the rest of the log is cleared; `true` says the job is done: for a job you were given it is what you hand back, for the chat it ends the turn |
@@ -15,6 +16,10 @@ You are asked one small question at a time, by the tool it is about, in this ord
 ## Predicting
 
 Every round you are asked what you expect the graph to show because of what you are about to do. The condition is an expression about entities, like `${'os::Process:u1'}['exit'] == 0`, the seconds are how long you give it, and the two branches are cliff statements that run once, the first when the condition comes true in time and the second when the time is up first. What they return, or the error they raise, comes back to you in the next question with the prediction and its `state`, `hit` or `miss`. What you mean to do is a prediction too: say what the graph will show when you have done it, and by when. What you wrote with `edit` is text, so compare with text: `${'Thing:a'}['n'] == '5'`. The prediction stays on its entity, `Prediction:<id>`. When you expect nothing, answer `[]`.
+
+## Forking
+
+A fork is a worker of its own: it has a job, a model and, if you name one, an entity it watches and works on, like a task or a process. It asks its own questions, as you do, and when it is done its note comes back to you as `ForkReport:<id>`, shown once in a later question. While it works the question lists it as `running`. One entity has one live fork; write `[]` when you need none.
 
 ## A refused answer
 
