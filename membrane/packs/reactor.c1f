@@ -390,7 +390,7 @@ Reactor.sact on-setter reactor-stage-got:
     FOR q IN (sl_notes if sl_ok else []):
       (q[0]) = Memory(text: q[1])
     FOR k IN (sl_kids if sl_ok else []):
-      (k[1]) = Reactor(server: k[0], report_to: k[2], stack: [{'t': k[1], 'c': k[3], 'x': '', 'u': '', 'k': 'fork'}])
+      (k[1]) = Reactor(server: k[0], settings: this.settings, report_to: k[2], stack: [{'t': k[1], 'c': k[3], 'x': '', 'u': '', 'k': 'fork'}])
     FOR to IN ([this.report_to] if (sl_ok and sl_name == 'advance' and sl_end and this.report_to != None) else []):
       (to) = ForkReport(text: sl_list[0][0])
       (this.eid).retire = True

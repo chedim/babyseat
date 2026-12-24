@@ -146,7 +146,7 @@ fn two(h: &Host) {
     h.born("Peer:local", "Peer", props(json!({"staged": true})), "person");
     h.born("Peer:claude", "Peer", props(json!({"staged": true})), "person");
     h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
-    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text", "settings": {"max_new": 321}})), "person");
     h.pump();
 }
 
@@ -168,6 +168,7 @@ fn a_think_call_with_a_model_is_a_subroutine_on_that_model_and_its_text_is_the_n
     assert_eq!(h.get("Reactor:1", "open"), J::Null, "the caller waits for the child");
     let krid = "Reactor-think-Reactor-1-1-0-1";
     assert_eq!(h.get(kid, "open"), json!(krid));
+    assert_eq!(h.get(&format!("membrane::LlmRequest:{krid}"), "settings")["max_new"], json!(321), "a child asks with the settings of its parent");
     assert!(user(&h, krid).contains("what is 2 and 2") && user(&h, krid).contains("`think`"), "{}", user(&h, krid));
     for (i, l) in [(1, json!([])), (2, json!([])), (3, json!([]))] { sayns(&h, "local", &format!("Reactor-think-Reactor-1-1-0-{i}"), l); }
     sayns(&h, "local", "Reactor-think-Reactor-1-1-0-4", json!([["four", "true"]]));
