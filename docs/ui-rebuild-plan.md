@@ -16,7 +16,8 @@ The old JavaScript page and its folder `membrane/ui/` are gone.
 | W4 events and lists: keyed children (`before`), `scroll` write, clock driver, `composing`, hidden-tab flag | built (virtualization of long lists: not in the release) | `fieldvm.js` |
 | W5 graph drawing: SVG nodes in the allow-list | built for the field view | `fieldvm.js`, `field_view.c1f` |
 | W6 browser storage effect | not built (no per-device setting exists) | |
-| W7 JS island for WebGL / audio / microphone | not built (no voice in this release) | |
+| W7 JS island for audio / microphone | built for voice: `ui/voice.js` (microphone, speech recognition and synthesis, reported to `VoicePage:main`), the bar `voice_view.c1f` and the mic button of the Now page; WebGL: not built | `ui/voice.js`, docs/console-face.md 5g |
+| Head in voice mode (`head_view.c1f`): Memo's face (the baby character, the mood, the mouth while it speaks) replaces the Now page's conversation while `VoicePage:main.running`; the mic stays in place | first slice built (the 2D front face); the 3D turn, the other characters, aging and the rest are not built | docs/console-face.md 5g; `tests/js/head_view.test.mjs`, `tests/js/head_page.test.mjs` |
 | Now page (`now_view.c1f`, `Nav:now`, the home): THE interface to the seat: the conversation with its composer, the peers, the goals' steps and the open cards, what was done and what is next. It replaces the Chat, Goals and Log tabs (their packs are gone; the history is in git: `57f40467` on the branch `limb-state` removed them first, this change on `main`) | built (tests/js/now_view.test.mjs, now_form.test.mjs) | `now_view.c1f` |
 | Shell (`shell_view.c1f`): layout, nav, status line, theme, the slide-over panel | built, in the release | below |
 | Link view (`link_view.c1f`): the page reports to the seat | built, in the release (slices 1 and 2 of the graph link: the page reports to the seat and subscribes through `POST /ui/link`, `membrane/packs/link_route.c1f`) | docs/graph-link.md |
@@ -42,5 +43,5 @@ Constants tried, not decided: `shell_status_ms` 3000, `shell_panel_chars` 200, t
 
 ## Tests
 
-`tests/js/*.test.mjs` run packs against the wasm engine in Node (`fieldvm_core`, `now_view`, `markdown`, `firstrun_view`, `shell_view`, `field_view`, `link_caps`) and the page itself in headless Chrome against a private seat
+`tests/js/*.test.mjs` run packs against the wasm engine in Node (`fieldvm_core`, `now_view`, `markdown`, `firstrun_view`, `shell_view`, `field_view`, `link_caps`, `head_view`), `head_page` in headless Chrome with the real stylesheet (the mic's place in voice mode) and the page itself in headless Chrome against a private seat
 with a fake `claude` (`shell_page`, `link_page`, `release_verify`; `CHROME=` names the browser). `cliffvm:tests/wasm_check_1143.rs` keeps the wasm in step with the native VM. Red test first, every change.
