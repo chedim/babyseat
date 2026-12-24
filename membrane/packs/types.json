@@ -1987,6 +1987,7 @@
       "Reactor.said": "Any",
       "Reactor.same_view": "Bool",
       "Reactor.sarity": "(Int|Text)?",
+      "Reactor.sask": "Dict?",
       "Reactor.sbad": "Text?",
       "Reactor.sbad0": "Text?",
       "Reactor.sbody": "Any",
