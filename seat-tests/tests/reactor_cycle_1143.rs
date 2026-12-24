@@ -212,3 +212,19 @@ fn an_answer_that_is_not_json_is_asked_again_saying_so_with_the_way_to_write_a_n
     let e = e.as_str().unwrap_or("");
     assert!(e.contains("not valid JSON") && e.contains("backslash") && e.contains("Hi"), "{e}");
 }
+
+#[test]
+fn the_schema_asks_for_at_least_one_call_where_an_empty_answer_is_not_taken() {
+    let h = host();
+    h.born("Peer:claude", "Peer", props(json!({"staged": true, "continuous": true})), "person");
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude"})), "person");
+    h.pump();
+    let top = |rid: &str| h.get(&format!("membrane::LlmRequest:{rid}"), "settings")["schema"]["minItems"].clone();
+    assert_eq!(top("Reactor-1-1"), J::Null, "think may answer with nothing");
+    say(&h, "Reactor-1-1", json!([]));
+    say(&h, "Reactor-1-2", json!([]));
+    assert_eq!(top("Reactor-1-3"), json!(1), "the edit of a reactor asked all the time is one call at least");
+    say(&h, "Reactor-1-3", json!([["Thing:a", "n", "5"]]));
+    assert_eq!(top("Reactor-1-4"), json!(1), "advance is one call");
+}
