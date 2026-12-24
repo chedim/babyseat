@@ -464,3 +464,26 @@ fn a_refusal_fades_after_the_rounds_the_owner_sets() {
     assert!(!user(&h, "Reactor-1-16").contains("Earlier answers to this tool that were refused"), "two rounds later it is gone");
     assert_eq!(mist(&h), "", "and it is not kept");
 }
+
+#[test]
+fn a_staged_question_has_no_return_line_of_a_frame_and_is_not_in_the_first_person() {
+    let h = host();
+    staged(&h);
+    for i in 1..=6 {
+        let q = user(&h, &format!("Reactor-1-{i}"));
+        assert!(!q.contains("RETURN") && !q.contains("from me") && !q.contains(" me "), "request {i}: {q}");
+        say(&h, &format!("Reactor-1-{i}"), if i == 6 { json!([["a note", "false"]]) } else { json!([]) });
+    }
+}
+
+fn system(h: &Host, rid: &str) -> String { h.get(&format!("membrane::LlmMsg:{rid}:s"), "content").as_str().unwrap_or("").to_string() }
+
+#[test]
+fn the_staged_system_text_says_only_what_is_true_of_a_staged_question() {
+    let h = host();
+    staged(&h);
+    let sys = system(&h, "Reactor-1-1");
+    assert!(sys.starts_with("You are a self-modifying programmable dynamic graph") && sys.contains("Help:index, the main index") && sys.contains("There is no shell, but you CAN run any command"), "{sys}");
+    assert!(sys.contains("write the `text` of `Memory:<short-name>`") && sys.contains("one small question at a time"), "{sys}");
+    for stale in ["Every tool takes a why", "return tool", "RETURN", "BEFORE", "plain words", "frame", "status", "mode"] { assert!(!sys.contains(stale), "{stale}: {sys}"); }
+}
