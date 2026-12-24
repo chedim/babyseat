@@ -441,3 +441,66 @@ fn an_empty_edit_is_still_refused_while_a_message_of_the_person_waits() {
     assert!(mist(&h).contains("edit: "), "{}", mist(&h));
 }
 
+
+/// the chat as the reactor at the bottom: its model peer is staged and a person's message waits
+fn chat_reactor() -> Host {
+    let h = host();
+    chat(&h);
+    h.born("Peer:claude", "Peer", props(json!({"staged": true})), "person");
+    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main", "server": "claude", "continuous": true, "parents": ["cls:error", "cls:Chat", "cls:reactor"]})), "person");
+    h.pump();
+    h
+}
+const CHAT: &str = "membrane--Chat-main";
+fn chat_to_edit(h: &Host) { for i in 1..=3 { say(h, &format!("{CHAT}-{i}"), json!([])); } }
+fn chat_mist(h: &Host) -> usize { h.get("membrane::Chat:main", "smist").as_array().map_or(0, |a| a.len()) }
+
+#[test]
+fn a_chat_reactor_is_offered_the_id_of_a_new_message_first_and_no_row_of_the_chat_but_the_chat() {
+    let h = chat_reactor();
+    chat_to_edit(&h);
+    assert_eq!(h.get("membrane::Chat:main", "sname"), json!("edit"));
+    let sug = h.get("membrane::Chat:main", "ssug");
+    let ids: Vec<String> = sug[0].as_str().unwrap().split(", ").map(|s| s.to_string()).collect();
+    assert!(ids[0].starts_with("membrane::Chat:main:message:"), "the new message comes first: {ids:?}");
+    for e in &ids[1..] { assert!(!e.replace("membrane::", "").starts_with("Chat:") || e.replace("membrane::", "") == "Chat:main", "a row of the chat that no write takes is offered: {e}"); }
+    let props = sug[1].as_str().unwrap();
+    assert!(props.contains("members") && props.contains("sleep"), "the chat is offered with what is written there: {props}");
+    assert!(!props.contains("boots") && !props.contains("last_person"), "what no write takes is not offered: {props}");
+    assert!(props.contains("text"), "the new message is offered with its text: {props}");
+}
+
+#[test]
+fn every_value_a_chat_reactors_edit_offers_is_taken_by_the_seat() {
+    for (e, p, v) in [("MSG", "text", "hello"), ("membrane::Chat:main", "members", "[]"), ("Chat:main", "sleep", "60")] {
+        let h = chat_reactor();
+        chat_to_edit(&h);
+        let sug = h.get("membrane::Chat:main", "ssug");
+        let ids = sug[0].as_str().unwrap().to_string();
+        let e = if e == "MSG" { ids.split(", ").next().unwrap().to_string() } else { e.to_string() };
+        assert!(ids.split(", ").any(|x| x.replace("membrane::", "") == e.replace("membrane::", "")), "{e} is offered: {ids}");
+        say(&h, &format!("{CHAT}-4"), json!([[e, p, v]]));
+        assert_eq!(chat_mist(&h), 0, "{e}.{p} is offered and was refused: {}", h.get("membrane::Chat:main", "smist"));
+    }
+}
+
+#[test]
+fn a_fork_is_offered_only_entities_that_have_no_fork() {
+    let h = host();
+    staged(&h);
+    h.born("Peer:local", "Peer", props(json!({"staged": true})), "person");
+    h.pump();
+    for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("fork"));
+    assert!(h.get("Reactor:1", "ssug")[2].as_str().unwrap().contains("Thing:a"), "an entity with no fork is offered");
+    say(&h, "Reactor-1-5", json!([["watch it", "local", "Thing:a"]]));
+    let mut asked_fork_again = false;
+    for i in 6..40 {
+        let answer = match h.get("Reactor:1", "sname").as_str().unwrap_or("") { "edit" => json!([["Thing:a", "n", "6"]]), "advance" => json!([["a note", "false"]]), _ => json!([]) };
+        if i > 6 && h.get("Reactor:1", "sname") == json!("fork") { asked_fork_again = true; break; }
+        say(&h, &format!("Reactor-1-{i}"), answer);
+    }
+    assert!(asked_fork_again, "the round came to fork again");
+    assert!(!h.get("Reactor:1", "ssug")[2].as_str().unwrap().split(", ").any(|x| x == "Thing:a"), "an entity that has a fork is not offered again: {}", h.get("Reactor:1", "ssug"));
+}
