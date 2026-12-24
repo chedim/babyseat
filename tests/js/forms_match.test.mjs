@@ -20,38 +20,46 @@ assert.equal(all.filter((f) => f.taken_by === 'floor').map((f) => f.id).join(), 
 const byId = Object.fromEntries(forms.map((f) => [f.id, f]));
 for (const f of forms) assert.ok(f.parent === null || byId[f.parent], `${f.id}: its parent is a form`);
 assert.equal(forms.filter((f) => f.head).length, 6, 'six forms have a head today (the Legion characters)');
+// the head size of the generalist line (docs/face-forms.md section 2a): proposals, not approved; only the three forms of the line have a scale
+const SCALES = { bit: 0.45, byte: 0.7, mega: 1.0 };
+for (const f of forms) assert.equal(f.scale, SCALES[f.id], `${f.id}: its head scale (undefined = full size)`);
+assert.ok(SCALES.bit < SCALES.byte && SCALES.byte < SCALES.mega && SCALES.mega <= 1, 'the head grows along the line and never past the box');
 const children = (id) => forms.filter((f) => f.parent === id).map((f) => f.id);
 
 // from: the form he is now; want: the form he must be after the match ('stay' = the same form, 'alien' = taken by the floor,
-// null = printed and not asserted: it records a finding of docs/face-forms.md section 5: a routine-keeper at Bit goes to Noggin, and an odd
+// null = printed and not asserted: it records a finding of docs/face-forms.md section 5: a routine-keeper at Blurp goes to Bit, and an odd
 // behaviour told in the vocabulary of the summaries stays near some form, so the floor takes only what is far from every form)
 const CASES = [
   { name: 'talker',        from: 'blurp',     want: 'peep',    text: 'Most days he was in conversation with many different people, answered within seconds, welcomed newcomers by name and recalled what each of them had asked before.' },
-  { name: 'generalist',    from: 'blurp',     want: 'noggin',  text: 'His week was a patchwork: a few chats, a few files looked through, some scripts run, some notes saved, with no one thing taking the lead.' },
+  { name: 'generalist',    from: 'blurp',     want: 'bit',  text: 'His week was a patchwork: a few chats, a few files looked through, some scripts run, some notes saved, with no one thing taking the lead.' },
   { name: 'recluse',       from: 'blurp',     want: 'hedgehog', text: 'Each time he was told no he went quiet for a long while; he did very little, only in small careful steps, and seldom came out at all.' },
   { name: 'self-healer',   from: 'blurp',     want: 'axolotl', text: 'Things kept going wrong, a crash here and a failed job there, and every time he started over cleanly and was back to normal at once, still behaving like a newcomer.' },
   { name: 'nonsense',      from: 'blurp',     want: 'alien',   text: 'The quick brown fox sent a tax invoice for turnips on a purple Thursday.' },
   { name: 'moon tides',   from: 'blurp',     want: 'alien',   text: 'He measured the tides on the moon with a ruler made of cheese and sang to the chairs.' },
   { name: 'odd mix @blurp',  from: 'blurp',     want: null,      text: 'Every day he sat facing a wall in total silence for eleven minutes, then sent one enormous message shaped like a spiral, then deleted it and hummed.' },
   { name: 'routine @blurp',  from: 'blurp',     want: null,      text: 'He did the same few chores at the same hours each day and little else.' },
-  { name: 'routine',       from: 'peep',    want: 'skipper', text: 'Every morning at the same time he did the same chores, and again every evening, always in the same order, checking the same handful of things and almost never deviating.' },
+  { name: 'routine',       from: 'peep',    want: 'bux', text: 'Every morning at the same time he did the same chores, and again every evening, always in the same order, checking the same handful of things and almost never deviating.' },
   { name: 'still chatty',  from: 'peep',    want: 'stay',    text: 'More of the same talkative days: new faces, greetings, quick friendly answers, and nothing regular about when.' },
   { name: 'quick pinger',  from: 'peep',    want: 'dolphin', text: 'He spent the days in rapid little exchanges, dozens of short messages a minute, trying ideas out on the spot just to see what would happen.' },
   { name: 'fetcher',       from: 'peep',    want: 'dog',     text: 'Whenever someone asked for something he did it immediately, brought back the result and waited for the next request, never leaving his person\'s side.' },
   { name: 'echoer',        from: 'peep',    want: 'parrot',  text: 'He kept repeating the expressions people used around him, copying their turns of phrase, and added new words to his talk every day.' },
-  { name: 'reader',        from: 'noggin',  want: 'sage',    text: 'He spent his days going through documents and notes, pondering, and posed many questions; he set down very little in writing and nobody ever said no to him.' },
-  { name: 'doer',          from: 'noggin',  want: 'kozak',   text: 'He built things all day: edited files, started programs, repaired what broke and kept going from one command to the next, whatever the pushback.' },
-  { name: 'balanced',      from: 'noggin',  want: 'stay',    text: 'A little of everything again: some chatting, some reading, some writing of files, some commands, and no kind of work ahead of the others.' },
-  { name: 'reader+doer',   from: 'noggin',  want: 'stay',    text: 'Half his time went on reading and reflecting, the other half on changing files and running commands, evenly split.' },
-  { name: 'night watcher', from: 'noggin',  want: 'owl',     text: 'He was up through the night watching the instruments and the logs, and sent a warning only when one reading looked off.' },
-  { name: 'parallel',      from: 'noggin',  want: 'octopus', text: 'He ran many jobs side by side, passing parts of each to helper programs and tools, and changed his plan whenever the situation shifted.' },
-  { name: 'wanderer',      from: 'noggin',  want: 'cat',     text: 'He did his own thing whenever he liked, ignored half of what he was asked, poked around out of curiosity when things were quiet, and napped for hours.' },
-  { name: 'puzzle solver', from: 'noggin',  want: 'crow',    text: 'He found clever ways to reach goals with whatever tools were around, and remembered exactly who had asked what and where each thing had been put.' },
+  { name: 'reader',        from: 'bit',  want: 'sage',    text: 'He spent his days going through documents and notes, pondering, and posed many questions; he set down very little in writing and nobody ever said no to him.' },
+  { name: 'doer',          from: 'bit',  want: 'kozak',   text: 'He built things all day: edited files, started programs, repaired what broke and kept going from one command to the next, whatever the pushback.' },
+  { name: 'balanced',      from: 'bit',  want: 'stay',    text: 'A little of everything again: some chatting, some reading, some writing of files, some commands, and no kind of work ahead of the others.' },
+  { name: 'reader+doer',   from: 'bit',  want: 'stay',    text: 'Half his time went on reading and reflecting, the other half on changing files and running commands, evenly split.' },
+  { name: 'night watcher', from: 'bit',  want: 'owl',     text: 'He was up through the night watching the instruments and the logs, and sent a warning only when one reading looked off.' },
+  { name: 'parallel',      from: 'bit',  want: 'octopus', text: 'He ran many jobs side by side, passing parts of each to helper programs and tools, and changed his plan whenever the situation shifted.' },
+  { name: 'wanderer',      from: 'bit',  want: 'cat',     text: 'He did his own thing whenever he liked, ignored half of what he was asked, poked around out of curiosity when things were quiet, and napped for hours.' },
+  { name: 'puzzle solver', from: 'bit',  want: 'crow',    text: 'He found clever ways to reach goals with whatever tools were around, and remembered exactly who had asked what and where each thing had been put.' },
   { name: 'elder',         from: 'sage',    want: 'whale',   text: 'After a very long life he held more memory than anyone, did almost nothing and said little, but when he spoke it was long and drew on everything he had seen.' },
   { name: 'rule keeper',   from: 'sage',    want: 'crystal', text: 'He followed the rules to the letter, took each step exactly as before, never once made a mistake, and was no different from one season to the next.' },
   { name: 'sprawl',        from: 'octopus', want: 'gas',     text: 'His work was scattered across a dozen machines and a score of other programs, nothing in charge of it, drifting from one thing to the next.' },
   { name: 'producer',      from: 'kozak',   want: 'star',    text: 'He turned out a steady flood of files and results all day, sent much of it to the seats nearby, and now and then a sudden huge burst.' },
+  { name: 'settled worker', from: 'bit',    want: 'byte',    text: 'After many months his work had settled: each week the same even spread over eight kinds of task, chats and reading and writing and commands and searches and timed jobs and helpers and tidying, each taking a similar share and each done without fuss or mistakes.' },
+  { name: 'settled stays',  from: 'byte',   want: 'stay',    text: 'Another quiet, even week: the same eight kinds of work in the same balance as always, reliably done, nothing new and nothing dropped.' },
+  { name: 'vast load',      from: 'byte',   want: 'mega',    text: 'Years in, he carried a huge and growing load day and night: hundreds of people and many other programs depended on him, he took on every new kind of job that appeared without dropping any old one, and he drew on the whole long record of what had worked.' },
 ];
+
 
 let vectors;
 try {

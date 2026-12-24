@@ -378,6 +378,19 @@ Built, for a preview of the face that reads files (a program on the host machine
 
 **Constants tried, not decided (each awaiting the operator's yes):** 14 px per row and the limits 16 and 80 rows, the blink every 10 s for one tick, the mouth's four openings (0.2, 0.7, 0.4, 0.9 of its range, by the tenth of a second), the column's voice height (68vh, its existing max-height).
 
+## 5h. The robot heads of the generalist line (design, not built)
+
+The forms Bit, Byte and Mega of the development tree (docs/face-forms.md section 2a) are drawn as friendly ROBOTS, not as people; the animals and people forms stay natural. They are our own drawings from scratch, not copied from any real robot character, in the console's shaded-ramp look with its ragged edge. **Nothing on this page's list is built; until it is, the three forms wear the `bubblehead`.**
+
+- **Bit:** a tiny, nearly cubic head; two square pixel eyes; a single blinking dot for a mouth; one short antenna.
+- **Byte:** a larger, boxy head; eight small LED-like cells in a row are the eyes (the eight bits) and the mouth is a grille.
+- **Mega:** the biggest; a panel seam down the face, more cells, a mouth that is a bar of cells, a small status light.
+- **The mood** is shown by the cells' shapes: happy = curved cells, sad = drooping, surprised = big, a blink = a line.
+
+**How, in the same renderer.** New characters (proposed names `bit`, `byte`, `mega`, in `characters.json`, replacing the `bubblehead` for these forms once built); a `squareness` parameter (a box-like shape on the same 3D turn); new parts, drawn as the cossack's lock and the octopus's arms are (the pixel eyes, the antenna, the seam, the LED cells, the status light); and a `scale` parameter in (0, 1] that shrinks the head inside the same box with its centre kept (proposals, not approved: Bit 0.45, Byte 0.7, Mega 1.0). The renderer's files, here and on the Legion, are being edited by other work, which is why this is a design.
+
+**The checks the build needs,** for every character of the line, on the console and on the page: at `scale` 1.0 and `squareness` 0 the cells are identical to today's golden frames; at the smallest scale the whole head and its parts are inside the box; both "eyes" (the square pixels, the LED row's ends) are visible at every roll and yaw; the page and the console agree cell for cell at the three scales.
+
 ## 6. Open decisions for the operator
 
 Nothing here is chosen silently; each line has my recommendation in brackets.

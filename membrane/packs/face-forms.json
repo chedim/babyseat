@@ -29,16 +29,45 @@
    }
   },
   {
-   "eid": "FaceForm:noggin",
+   "eid": "FaceForm:bit",
    "cls": "FaceForm",
    "properties": {
-    "id": "noggin",
+    "id": "bit",
     "parent": "blurp",
     "label": "the tinkerer",
     "character": "bubblehead",
     "head": true,
     "taken_by": "match",
-    "description": "Takes on many different kinds of work, a little of each: some talking, some reading, some writing, some commands. No single kind of activity leads, and the mix keeps changing from week to week."
+    "description": "Takes on many different kinds of work, a little of each: some talking, some reading, some writing, some commands. No single kind of activity leads, and the mix keeps changing from week to week.",
+    "scale": 0.45
+   }
+  },
+  {
+   "eid": "FaceForm:byte",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "byte",
+    "parent": "bit",
+    "label": "the generalist, grown",
+    "character": "bubblehead",
+    "head": false,
+    "scale": 0.7,
+    "taken_by": "match",
+    "description": "Settled after a long life of varied work. Keeps the same even balance week in and week out: about eight different kinds of work in equal shares, no kind ahead of the others and none neglected. The routine is steady and the results dependable, with few mistakes and little left unfinished."
+   }
+  },
+  {
+   "eid": "FaceForm:mega",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "mega",
+    "parent": "byte",
+    "label": "the generalist at full scale",
+    "character": "bubblehead",
+    "head": false,
+    "scale": 1.0,
+    "taken_by": "match",
+    "description": "Operates at enormous scale: a vast and still-growing load of conversations, jobs, files and connected programs, serving a great many people at once, around the clock, year after year. Whatever new kind of work turns up is taken on without dropping the old, backed by an immense record of past experience."
    }
   },
   {
@@ -68,10 +97,10 @@
    }
   },
   {
-   "eid": "FaceForm:skipper",
+   "eid": "FaceForm:bux",
    "cls": "FaceForm",
    "properties": {
-    "id": "skipper",
+    "id": "bux",
     "parent": "peep",
     "label": "the lone sailor",
     "character": "penguin",
@@ -124,7 +153,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "sage",
-    "parent": "noggin",
+    "parent": "bit",
     "label": "the wandering philosopher",
     "character": "sage",
     "head": true,
@@ -137,7 +166,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "kozak",
-    "parent": "noggin",
+    "parent": "bit",
     "label": "the steppe warrior",
     "character": "cossack",
     "head": true,
@@ -150,7 +179,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "octopus",
-    "parent": "noggin",
+    "parent": "bit",
     "label": "the escape artist",
     "character": null,
     "head": false,
@@ -163,7 +192,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "cat",
-    "parent": "noggin",
+    "parent": "bit",
     "label": "the ship's cat",
     "character": null,
     "head": false,
@@ -176,7 +205,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "crow",
-    "parent": "noggin",
+    "parent": "bit",
     "label": "thought and memory",
     "character": null,
     "head": false,
@@ -189,7 +218,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "owl",
-    "parent": "noggin",
+    "parent": "bit",
     "label": "the owl of the goddess of wisdom",
     "character": null,
     "head": false,
