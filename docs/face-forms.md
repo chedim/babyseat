@@ -80,7 +80,7 @@ At a fork the candidates are the current form and its children (a form without a
 
 ## 5. What the check found
 
-The check runs 24 invented summaries (22 asserted, 2 only printed) against the descriptions through `mxbai-embed-large`. What it found, in the order it found it:
+The check runs 25 invented summaries (23 asserted, 2 only printed) against the descriptions through `mxbai-embed-large`. What it found, in the order it found it:
 
 - **The descriptions separate where the behaviours differ.** Every real fit lands on its form with a lead of 0.048 or more (the smallest: a self-healer at Bit, Axolotl 0.643 against staying 0.595; the weakest real fit overall is that 0.643); the evenly mixed summaries stay.
 - **The margin alone cannot refuse a weak match.** A nonsense summary forked to Peep with a lead above the margin (its best cosine 0.37). That is why the floor exists (section 4). A second invented outlier (the moon tides) has its best at 0.38; the weakest real fit is 0.64, so the floor of 0.45 sits in a wide gap. **Not caught:** an odd behaviour told in the vocabulary of the summaries (silence, one enormous message, deleting it) still sits near a form (Noggin 0.547): the floor takes only what is far from every form, and a real summary is always built from the seat's own words, so the Alien will be rare. It is printed, not asserted.
