@@ -202,21 +202,6 @@ fn continuous(h: &Host) {
 }
 
 #[test]
-fn a_continuous_reactor_starts_the_next_turn_at_recall_when_a_turn_ends() {
-    let h = host();
-    continuous(&h);
-    for round in 0..3 {
-        for i in 1..=4 {
-            let rid = format!("Reactor-1-{}", round * 4 + i);
-            assert_eq!(h.get("Reactor:1", "open"), json!(rid.clone()), "round {round} stage {i}");
-            assert!(user(&h, &rid).contains(["`recall`", "`examine`", "`think`", "`edit`"][i - 1]), "{}", user(&h, &rid));
-            say(&h, &rid, json!([]));
-        }
-    }
-    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-13"), "the next turn is already asked");
-}
-
-#[test]
 fn a_post_in_the_answer_that_starts_something_in_a_peer_is_refused_until_its_result_is_seen() {
     let h = host();
     staged(&h);
@@ -412,4 +397,28 @@ fn the_note_of_advance_is_all_the_next_round_starts_with() {
     let q = user(&h, "Reactor-1-6");
     assert!(q.contains("keep: n is five, nothing runs"), "{q}");
     assert!(!q.contains("the old plan") && !q.contains("one old word"), "the log of the round is cleared: {q}");
+}
+
+#[test]
+fn a_reactor_asked_all_the_time_cannot_end_a_turn_with_an_empty_edit_but_can_sleep_or_write() {
+    let h = host();
+    continuous(&h);
+    let first = user(&h, "Reactor-1-1");
+    assert!(first.contains("perfectly good answer"), "the other stages keep it: {first}");
+    to_edit(&h);
+    say(&h, "Reactor-1-4", json!([]));
+    let t = user(&h, "Reactor-1-5");
+    assert!(t.contains("`edit`") && t.contains("Your last answer failed") && t.contains("asked all the time") && t.contains(r#"[["Chat:main", "sleep", "#), "{t}");
+    assert!(!t.contains("perfectly good answer"), "{t}");
+    say(&h, "Reactor-1-5", json!([["Chat:main", "sleep", "600"]]));
+    assert_eq!(h.get("Reactor:1", "serr"), J::Null, "a sleep is a call and is taken");
+}
+
+#[test]
+fn a_reactor_that_is_not_asked_all_the_time_still_ends_its_turn_with_an_empty_edit() {
+    let h = host();
+    staged(&h);
+    to_edit(&h);
+    say(&h, "Reactor-1-4", json!([]));
+    assert_eq!(h.get("Reactor:1", "serr"), J::Null);
 }
