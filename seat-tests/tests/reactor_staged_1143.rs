@@ -80,14 +80,14 @@ fn the_system_text_is_the_general_prompt_so_the_model_knows_where_the_help_is() 
 }
 
 #[test]
-fn the_edit_question_carries_the_staged_help_and_no_other_question_does() {
+fn the_edit_question_names_the_staged_help_and_does_not_carry_it() {
     let h = host();
     staged(&h);
     h.born("Help:staged", "Help", props(json!({"text": "HOW-TO-ANSWER-STAGES"})), "person");
     h.pump();
     let think = user(&h, "Reactor-1-1");
     to_edit(&h);
-    assert!(user(&h, "Reactor-1-4").contains("HOW-TO-ANSWER-STAGES"), "the edit question");
+    assert!(user(&h, "Reactor-1-4").contains("`Help:staged`") && !user(&h, "Reactor-1-4").contains("HOW-TO-ANSWER-STAGES"), "the edit question names the page and is short");
     assert!(!think.contains("HOW-TO-ANSWER-STAGES"), "the think question: {think}");
 }
 

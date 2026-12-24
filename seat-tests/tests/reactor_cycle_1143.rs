@@ -264,7 +264,7 @@ fn every_question_but_advance_says_that_several_calls_can_be_made_in_one_answer(
     assert!(think.contains("several calls") && think.contains("side by side"), "{think}");
     say(&h, "Reactor-1-1", json!([]));
     let examine = user(&h, "Reactor-1-2");
-    assert!(examine.contains("several calls") && examine.contains("everything needed"), "{examine}");
+    assert!(examine.contains("several calls") && examine.contains("verything needed"), "{examine}");
     say(&h, "Reactor-1-2", json!([]));
     assert!(user(&h, "Reactor-1-3").contains("several calls") && user(&h, "Reactor-1-3").contains("`predict`"), "the predict question");
     say(&h, "Reactor-1-3", json!([]));
@@ -486,4 +486,26 @@ fn the_staged_system_text_says_only_what_is_true_of_a_staged_question() {
     assert!(sys.starts_with("You are a self-modifying programmable dynamic graph") && sys.contains("Help:index, the main index") && sys.contains("There is no shell, but you CAN run any command"), "{sys}");
     assert!(sys.contains("write the `text` of `Memory:<short-name>`") && sys.contains("one small question at a time"), "{sys}");
     for stale in ["Every tool takes a why", "return tool", "RETURN", "BEFORE", "plain words", "frame", "status", "mode"] { assert!(!sys.contains(stale), "{stale}: {sys}"); }
+}
+
+#[test]
+fn every_tool_question_has_its_own_short_text_that_matches_what_the_tool_does() {
+    let h = host();
+    staged(&h);
+    let q = |i: usize| user(&h, &format!("Reactor-1-{i}"));
+    let think = q(1);
+    assert!(think.contains("memory of the graph") && think.contains("nothing found") && think.contains("an empty model means the topic is your note"), "{think}");
+    say(&h, "Reactor-1-1", json!([]));
+    let examine = q(2);
+    assert!(examine.contains("`Help:index`") && examine.contains(r#"[["Help:index"]]"#), "{examine}");
+    say(&h, "Reactor-1-2", json!([]));
+    let predict = q(3);
+    assert!(predict.contains("what the graph will show once you have acted") && predict.contains("os::Process:u1") && predict.contains("is text"), "{predict}");
+    say(&h, "Reactor-1-3", json!([]));
+    let edit = q(4);
+    assert!(edit.contains("`Thing:a.n = 5` is written `[\"Thing:a\", \"n\", \"5\"]`"), "the display line against the call: {edit}");
+    assert!(edit.contains("\"post\"") && edit.contains("os::Processes:running") && edit.contains("`Memory:<name>`") && edit.contains("`Help:staged`"), "{edit}");
+    say(&h, "Reactor-1-4", json!([]));
+    let fork = q(5);
+    assert!(fork.contains("`fork`") && fork.contains("beside the caller"), "{fork}");
 }
