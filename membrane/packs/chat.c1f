@@ -232,6 +232,9 @@ Request.r_session getter:
   ELSE: this.cm_get
 -- THE PERSON'S MESSAGES THE CHAT HAS NOT ANSWERED (the main chat): a list, oldest first, each `{eid, text, sent_by, at, recalled}`, those written after the latest reactor stamp (`last_reply_at`); a message that comes while the model works is added. `Vm:<ns>.unprocessed` (link.c1f) is the newest; a Reactor that is the chat sees the list in `IN`.
 Chat.waiting_now getter: [{'eid': m, 'text': str(${m}['text'] or ''), 'sent_by': 'person', 'at': ${m}['at'], 'recalled': str(${m + ':body'}['reminds'] or '')} for m in (this.waiting or ([this.last_person] if this.last_person != None else [])) if (this.last_reply_at == None or this.last_reply_at < ${m}['at'])] if this.eid == 'membrane::Chat:main' else []
+-- THE LAST TURNS (docs/reactor.md, "The chat stage"): who said what, the text only, oldest first; the staged question shows them so the model need not read the message entities to know what was just said. The count is a proposal, not approved
+Chat.recent_n getter: 6
+Chat.recent getter: [str(${m}['sent_by'] or 'person') + ': ' + str(${m}['text'] or '') for m in tail(this.members or [], this.recent_n)]
 Chat.unanswered getter: this.waiting_now if len(this.waiting_now) > 0 else None
 -- the newest of them: the message a reply is for and `Vm:<ns>.unprocessed` (link.c1f)
 Chat.newest_unanswered getter: (this.waiting_now[len(this.waiting_now) - 1]) if len(this.waiting_now) > 0 else None

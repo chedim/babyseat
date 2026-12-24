@@ -558,3 +558,103 @@ fn an_empty_list_is_taken_by_the_optional_functions() {
         assert_eq!(mist(&h), "");
     }
 }
+
+// ---- the chat stage (docs/reactor.md, "The chat stage"): the one reactor that talks to the person ----
+
+#[test]
+fn a_prediction_whose_condition_cannot_be_evaluated_is_late_when_its_time_is_up_and_runs_its_late_branch() {
+    let h = host();
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Prediction:p1", "Prediction", props(json!({"owner": "Reactor:1", "when": "Examine the current state of the system", "by": 1.0, "if_true": "", "if_late": "Thing:a.n = 7"})), "person");
+    h.pump();
+    assert_eq!(h.get("Prediction:p1", "state"), json!("miss"), "a condition that raises an error is never true: the prediction ends as a miss");
+    assert_eq!(h.get("Thing:a", "n"), json!(7), "its late branch ran once");
+}
+
+#[test]
+fn a_prediction_that_is_not_late_and_whose_condition_cannot_be_evaluated_stays_open() {
+    let h = host();
+    h.born("Prediction:p1", "Prediction", props(json!({"owner": "Reactor:1", "when": "Examine the current state of the system", "by": 4102444800.0, "if_true": "", "if_late": ""})), "person");
+    h.pump();
+    assert_eq!(h.get("Prediction:p1", "state"), json!("open"));
+}
+
+/// a worker of the chat: a reactor that reports to its caller, as a fork and a think child do
+fn worker(h: &Host) {
+    h.born("Reactor:2", "Reactor", props(json!({"server": "claude", "returns": "text", "report_to": "ForkReport:w", "stack": [{"t": "Thing:a", "c": "do it", "x": "", "u": "", "k": "fork"}]})), "person");
+    h.pump();
+}
+
+#[test]
+fn a_worker_never_writes_to_the_chat_its_note_is_what_it_has_to_say() {
+    for (e, p, v) in [("Chat:main", "members", "[]"), ("Chat:main:message:1-w1", "text", "Hello person."), ("Chat:main", "sleep", "60")] {
+        let h = host();
+        chat(&h);
+        staged(&h);
+        h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
+        worker(&h);
+        for i in 1..=3 { say(&h, &format!("Reactor-2-{i}"), json!([])); }
+        assert_eq!(h.get("Reactor:2", "sname"), json!("edit"));
+        say(&h, "Reactor-2-4", json!([[e, p, v]]));
+        let m = h.get("Reactor:2", "smist").to_string();
+        assert!(m.contains("only the chat"), "{e}.{p} by a worker is refused in words: {m}");
+        assert!(h.get("membrane::Chat:main", "members").as_array().map_or(true, |a| a.is_empty()), "nothing reached the chat");
+    }
+}
+
+#[test]
+fn a_worker_is_not_offered_the_chat_to_write_and_a_chat_reactor_still_is() {
+    let h = host();
+    chat(&h);
+    staged(&h);
+    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
+    worker(&h);
+    for i in 1..=3 { say(&h, &format!("Reactor-2-{i}"), json!([])); }
+    let sug = h.get("Reactor:2", "ssug");
+    assert!(!sug[0].as_str().unwrap().contains("Chat:"), "the worker is offered no chat entity: {sug}");
+    let c = chat_reactor();
+    chat_to_edit(&c);
+    assert!(c.get("membrane::Chat:main", "ssug")[0].as_str().unwrap().contains("membrane::Chat:main:message:"), "the chat reactor is offered its new message");
+}
+
+/// the messages of a chat as the chat holds them: oldest first, a person's and the reactor's
+fn talk(h: &Host, n: usize) -> Vec<String> {
+    let ids: Vec<String> = (1..=n).map(|i| format!("membrane::Chat:main:message:{:03}", i)).collect();
+    for (i, id) in ids.iter().enumerate() {
+        let mine = i % 2 == 1;
+        let mut p = json!({"text": format!("turn {}", i + 1), "at": (i + 1) as f64, "refused": "loop: a long old refusal that must not ride in the question"});
+        if mine { p["sent_by"] = json!("reactor"); }
+        h.born(id, "Chat", props(p), "person");
+    }
+    h.write("membrane::Chat:main", "members", json!(ids.clone()), "person");
+    h.pump();
+    ids
+}
+
+#[test]
+fn the_chat_is_shown_its_last_turns_as_who_said_what_so_it_need_not_read_the_message_entities() {
+    let h = chat_reactor();
+    talk(&h, 9);
+    chat_to_edit(&h);
+    let q = user(&h, &format!("{CHAT}-4"));
+    assert!(q.contains("Last turns: "), "{q}");
+    assert!(q.contains("person: turn 9"), "the newest turn is there: {q}");
+    assert!(q.contains("reactor: turn 8"), "who said it: {q}");
+    assert!(q.contains("turn 4"), "six turns: {q}");
+    assert!(!q.contains("turn 3 ") && !q.contains("turn 3|") && !q.contains("person: turn 1 "), "older turns are not: {q}");
+    assert!(!q.contains("a long old refusal"), "only the text of a turn rides in the question, not its record: {q}");
+}
+
+#[test]
+fn a_worker_started_with_no_model_takes_the_work_model_of_the_chat_and_else_the_model_of_its_caller() {
+    for (work, want) in [(Some("local"), "local"), (None, "claude")] {
+        let h = chat_reactor();
+        h.born("Peer:local", "Peer", props(json!({"staged": true})), "person");
+        if let Some(w) = work { h.write("membrane::Chat:main", "work_server", json!(w), "person"); }
+        h.pump();
+        for i in 1..=4 { say(&h, &format!("{CHAT}-{i}"), json!([])); }
+        assert_eq!(h.get("membrane::Chat:main", "sname"), json!("fork"));
+        say(&h, &format!("{CHAT}-5"), json!([["look into it", "", ""]]));
+        assert_eq!(h.get(&format!("Reactor:fork-{CHAT}-5-0"), "server"), json!(want), "{}", h.get("membrane::Chat:main", "smist"));
+    }
+}

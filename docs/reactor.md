@@ -107,6 +107,20 @@ A `think` with a model starts a one-shot child (above) and shows it as the stage
 
 Not decided: the name of the setting, who sets it (the wizard's Save, the person, the model), and what `hold` and `release` do between stages.
 
+## The chat stage: the one reactor that talks to the person
+
+The chat reactor (`Chat:main`, the reactor at the bottom of a chat) is the only one that speaks to the person. Work runs beside it, and work never starts a chat turn.
+
+- **Only the chat writes words.** A fork, a think child or any reactor that is not a chat has every `Chat:` entity (the chat, its messages, its members) refused as an edit target, and the question does not suggest one. What a worker has to say is its note (`advance`): it is the value of its `ForkReport`, and the chat reads it and decides what to tell the person and when. An urgent thing a worker finds goes the same way: its note, and the chat words it.
+- **Top level only.** A chat turn starts from the person's message (or a held entity changing), never from a child. A child's note is a change of the chat's `Forks:` line, like any other, and the chat is asked again on it as its own turn.
+- **What the chat sees of a child** is one line in `Forks:`: its id, its model, its entity and its note once it is in (`running` until then). The child's frame, log, refusals and held entities are not in the chat's question. A worker's note is one plain sentence for its caller: the `advance` question says so.
+- **What the chat sees of the conversation** is its last turns, in the question as `Last turns: <who>: <text> | ...`, oldest first, from `Chat.recent` (the person's messages and its own, `text` only: no record, no refusal, no recall). It is there so the model does not read the message entities with `examine` to know what was said. **The number is a proposal, not approved: the last 6 messages** (`Chat.recent_n`).
+- **The model slot of each part.** The chat's own model is `Chat:main.server` (the staged peer entity's name, as now). A worker started with an empty model takes `Chat:main.work_server` when the chat has one, else the model of its caller (the previous rule). So the chat can be answered by a fast model, a local small model or a model reached through a connector peer (graphlink-anthropic, -claude, -openai: a `Peer:<name>` with `staged` set and its `entry`), while the workers run on the seat's local model. The key of a connector peer is read from the seat's environment and is never stored (docs/auth.md). Which model answers the chat is the operator's choice; nothing here picks one.
+- **Acknowledge and follow up.** The `edit` question for a chat tells the model that a message that says work has started is followed by its result, or by a question, in a later message: it never leaves a started job unsaid or an answer unreported. **Not built:** a "still on it" message after a set time.
+- **Not built:** a daily budget per model tier, and escalation to a larger model by the chat's own decision (the chat can already start a worker on any staged peer with `fork`).
+
+Numbers that are proposals, not approved: the last 6 messages (`Chat.recent_n`).
+
 ## Several entities in one step
 
 `edit`, `examine` and `hold` take `targets`, a list of ids. An `edit` or `examine` pushes ONE frame on all of them: its status line names them (`Examining File:/a, File:/b`), and `IN`, `OUT`, `SET`, `CHANGED` and `META` hold the rows of every one, each row by its id (`File:/a.content`). In a `slots` frame on several, the names of the value are the rows as shown (`{"File:/a.content": "..."}`); on one entity they are the slot names. `gate` must be `True` for every target. A target that is unusable (not an address, a peer that is not connected, an entity the frame is already on) refuses the whole call. `hold` holds each of its targets, and each must have something pending.

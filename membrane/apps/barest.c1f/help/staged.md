@@ -39,7 +39,7 @@ Argument 2, the seconds: how long you give it, as a number.
 Argument 3, if true: cliff that runs once when the condition comes true in time; an empty text runs nothing.
 Argument 4, if late: cliff that runs once when the time is up first; an empty text runs nothing.
 
-What the branch returns, or the error it raises, comes back to you in the next question with the prediction and its `state`, `hit` or `miss`. What you mean to do is a prediction too: say what the graph will show when you have done it, and by when. The prediction stays on its entity, `Prediction:<id>`. When you expect nothing, answer `[]`.
+What the branch returns, or the error it raises, comes back to you in the next question with the prediction and its `state`, `hit` or `miss`. A condition that is not an expression, or that raises an error, is never true: its prediction ends as `miss` when the time is up. What you mean to do is a prediction too: say what the graph will show when you have done it, and by when. The prediction stays on its entity, `Prediction:<id>`. When you expect nothing, answer `[]`.
 
 ## edit
 
@@ -54,7 +54,7 @@ What changed is listed above the question, one line for each value: `entity.prop
 
     [["Thing:a", "n", "5"], ["Thing:a", "m", "[1, 2]"]]
 
-To answer the person, make a message: write the `text` of a new `Chat:main:message:<id>`, with the id the question suggests, then write `members` of `Chat:main`: the ids it has, and the new one, as a list written as JSON text. A message of the person that waits needs an answer, unless what you started is still running: then hold it, and you are asked again when it changes.
+To answer the person (only the chat does: a worker you started does not, its note is what it has to say), make a message: write the `text` of a new `Chat:main:message:<id>`, with the id the question suggests, then write `members` of `Chat:main`: the ids it has, and the new one, as a list written as JSON text. A message of the person that waits needs an answer, unless what you started is still running: then hold it, and you are asked again when it changes.
 
     [["Chat:main:message:<id>", "text", "Hello! How can I help?"], ["Chat:main", "members", "[\"Chat:main:message:<id>\"]"]]
 
@@ -76,10 +76,10 @@ To keep a fact, write `text` of `Memory:<name>`:
 
 Each call is a list of 3 arguments.
 Argument 1, the job: what the worker is to do, in your own words.
-Argument 2, the model: `Peer:<name>` of the model that does it, or an empty text for the model of the caller.
+Argument 2, the model: `Peer:<name>` of the model that does it, or an empty text for the model the seat gives workers (yours when it gives none).
 Argument 3, the entity: an entity the worker watches and works on, like a task or a process, or an empty text for none. An entity has one live fork.
 
-The worker asks its own questions, as you do, and when it is done its note comes back to you as `ForkReport:<id>`, shown once in a later question. While it works the question lists it as `running`. You do not wait for it. An empty list forks nothing.
+The worker asks its own questions, as you do, and when it is done its note comes back to you as `ForkReport:<id>`, shown once in a later question. While it works the question lists it as `running`. You do not wait for it. A worker never speaks to the person: you read its note and tell the person what you want to, when you want to. An empty list forks nothing.
 
 ## hold
 
@@ -121,7 +121,7 @@ It is one call, a list of 2 arguments.
 Argument 1, the note: what to keep for the next round: what was done, what is awaited, what comes next. The log of this round is cleared and the next round starts with only this note.
 Argument 2, done: `true` if the job is done, `false` to go on.
 
-For a job you were given, `true` is what you hand back; for the chat it ends the turn. When `edit` is `[]` there is nothing to write this round; you still answer `advance`.
+For a job you were given, `true` is what you hand back: make the note of that last round one plain sentence of what came of it, for the one who gave you the job. For the chat it ends the turn. When `edit` is `[]` there is nothing to write this round; you still answer `advance`.
 
     [["asked for uname; waiting for its output", "false"]]
 

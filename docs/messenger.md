@@ -2,6 +2,8 @@
 
 Status: built; merged to `main` (PR #1253). The reactor side is `graphlink-react` (graphlink 0.1.29, released; branch `signal-channel` merged); the OS peer is `graphlink-os`; both run against a live seat.
 
+Who answers the chat is one reactor, `Chat:main`; workers it starts never write to it (docs/reactor.md, "The chat stage").
+
 The chat of the seat is an ICQ-style messenger: ONE flat list of messages, `membrane::Chat:main:message:<id>`. A message is `text`, `sent_by`, `at`, a place in a two-way list (`prev`, `next`, and `Chat:main.last`) and a time row (`ChatLine`).
 It controls nothing. There is no turn, no response, no tool row, and nothing in the seat starts a model or a program for a message. The page looks as before; only how it works changed.
 
