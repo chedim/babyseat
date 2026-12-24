@@ -181,57 +181,44 @@ fn two(h: &Host) {
 }
 
 #[test]
-fn a_think_call_with_a_model_starts_a_child_that_runs_beside_and_its_note_comes_back_later() {
+fn a_think_call_with_a_model_starts_a_one_shot_child_and_its_answer_comes_back_later() {
     let h = host();
     two(&h);
     say(&h, "Reactor-1-1", json!([["what is 2 and 2", "Peer:local"]]));
     let kid = "Reactor:think-Reactor-1-1-0";
-    assert_eq!(h.get(kid, "server"), json!("local"), "the child thinks on the model that was named");
+    assert_eq!(h.get(kid, "server"), json!("local"), "the child asks the model that was named");
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the caller is asked the next question at once");
     assert_eq!(h.get("Reactor:1", "sname"), json!("examine"), "the round goes on");
     let krid = "Reactor-think-Reactor-1-1-0-1";
     assert_eq!(h.get(kid, "open"), json!(krid));
+    assert_eq!(h.get(kid, "sname"), json!("advance"), "the child's only function is the answer");
     assert_eq!(h.get(&format!("membrane::LlmRequest:{krid}"), "settings")["max_new"], json!(321), "a child asks with the settings of its parent");
     assert!(user(&h, krid).contains("what is 2 and 2"), "{}", user(&h, krid));
-    for (i, l) in [(1, json!([])), (2, json!([])), (3, json!([])), (4, json!([])), (5, json!([])), (6, json!([]))] { sayns(&h, "local", &format!("Reactor-think-Reactor-1-1-0-{i}"), l); }
-    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-7", json!([["four", "true"]]));
-    assert_eq!(h.get("ForkReport:think-Reactor-1-1-0", "text"), json!("four"), "the child's last note is what it hands back");
+    sayns(&h, "local", krid, json!([["four", "true"]]));
+    assert_eq!(h.get("ForkReport:think-Reactor-1-1-0", "text"), json!("four"), "the child's first answer is what it hands back");
     assert_eq!(h.get(kid, "server"), J::Null, "the child is retired");
     say(&h, "Reactor-1-2", json!([]));
-    assert!(user(&h, "Reactor-1-3").contains("four"), "the note the child handed back is shown in a later question: {}", user(&h, "Reactor-1-3"));
+    assert!(user(&h, "Reactor-1-3").contains("four"), "the answer the child handed back is shown in a later question: {}", user(&h, "Reactor-1-3"));
     say(&h, "Reactor-1-3", json!([]));
     say(&h, "Reactor-1-4", json!([]));
     assert!(!user(&h, "Reactor-1-5").contains("four"), "and only once: {}", user(&h, "Reactor-1-5"));
 }
 
 #[test]
-fn a_child_that_asks_for_its_own_topic_is_refused_and_a_new_topic_starts_a_grandchild() {
+fn a_one_shot_child_cannot_start_another_job_and_a_false_answer_is_asked_again() {
     let h = host();
     two(&h);
     say(&h, "Reactor-1-1", json!([["what is 2 and 2", "Peer:local"]]));
     let kid = "Reactor:think-Reactor-1-1-0";
-    assert_eq!(h.get(kid, "server"), json!("local"));
-    // the child's first question is think: it answers with the job it was given, the loop a small model falls into
-    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-1", json!([["what is 2 and 2", "Peer:local"]]));
-    let copy = "Reactor:think-Reactor-think-Reactor-1-1-0-1-0";
-    assert_eq!(h.get(copy, "server"), J::Null, "a copy of the child's own job is not started");
-    let why = h.get(kid, "serr");
-    assert!(why.as_str().unwrap_or("").contains("Reactor:think-Reactor-1-1-0"), "the refusal names the reactor that has the topic: {why}");
-    // a refused answer is kept in the refusals and the round goes on (as for any refused call); the next turn of the child asks think again
-    assert_eq!(h.get(kid, "sname"), json!("examine"), "the round of the child goes on");
-    // a topic that differs is a new child: no limit on depth, only on the same job twice
-    let mut open = h.get(kid, "open").as_str().unwrap().to_string();
-    for _ in 0..12 {
-        if h.get(kid, "sname") == json!("think") { break; }
-        let answer = if h.get(kid, "sname") == json!("advance") { json!([["a note", "false"]]) } else { json!([]) };
-        sayns(&h, "local", &open, answer);
-        open = h.get(kid, "open").as_str().unwrap().to_string();
-    }
-    assert_eq!(h.get(kid, "sname"), json!("think"), "the child's next turn begins at think");
-    sayns(&h, "local", &open, json!([["what is 3 and 3", "Peer:local"]]));
-    let again = open;
-    let grand = format!("Reactor:think-{again}-0");
-    assert_eq!(h.get(&grand, "server"), json!("local"), "a different topic is a grandchild");
+    // a small model that answers with the job it was given, or with a note that says it goes on: it is asked the same question again, and nothing else starts
+    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-1", json!([["what is 2 and 2", "false"]]));
+    assert_eq!(h.get(kid, "sname"), json!("advance"), "the child has no other function to be asked");
+    assert_eq!(h.get(kid, "open"), json!("Reactor-think-Reactor-1-1-0-2"), "it is asked again");
+    let started: Vec<_> = (0..4).filter(|i| h.get(&format!("Reactor:think-Reactor-think-Reactor-1-1-0-1-{i}"), "server") != J::Null).collect();
+    assert!(started.is_empty(), "a child of a one-shot question is never started: {started:?}");
+    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-2", json!([["four", "true"]]));
+    assert_eq!(h.get("ForkReport:think-Reactor-1-1-0", "text"), json!("four"));
+    assert_eq!(h.get(kid, "server"), J::Null, "the child ends on its answer");
 }
 
 #[test]
