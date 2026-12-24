@@ -1,6 +1,6 @@
 // The WHOLE barest page as c1f, END TO END (#1143): a REAL private cliffvm barest seat (the shipped packs + the barest app + the page's ui folder, own store, own port)
 // and the page in headless Chrome over the DevTools protocol. What is asserted:
-//   1. the page is the bootstrap + the shell: the nav (Now, Field, Settings), the status line, the Now page by default; Settings is the settings view; screenshots of each view;
+//   1. the page is the bootstrap + the shell: the nav (Now, Field), the status line, the Now page by default; screenshots of each view;
 //   7. the field view opens lazily, a click on a node slides the detail panel over the field (id, class, properties, edges), a click outside / Esc / Close closes it;
 //   8. no script error. SHOTS=<dir> saves a screenshot of each view.
 // (the conversation itself is tests/js/now_view.test.mjs and now_form.test.mjs; the chat tab and its poll timers are gone with it)
@@ -91,7 +91,7 @@ try {
   await b.open(`${seat.url}/`);
   await b.until(Q(K('DomNode:now:input')), 'the Now composer (the Now page is the default)');
   assert.equal(await b.ev(`!!document.getElementById('boot')`), false, 'the boot text is gone');
-  await b.until(`JSON.stringify([...document.querySelectorAll('.nav button')].map((e) => e.textContent)) === '["Now","Field","Settings"]'`, 'the nav: Now, Field, Settings');
+  await b.until(`JSON.stringify([...document.querySelectorAll('.nav button')].map((e) => e.textContent)) === '["Now","Field"]'`, 'the nav: Now, Field');
   assert.equal(await b.ev(`document.querySelector('.nav [aria-current="page"]').textContent`), 'Now');
   await b.until(`/^connected · idle$/.test(${status})`, 'the status line says connected and idle');
   assert.equal(await b.ev(`window.MEMBRANE_PAGE.clockId !== null`), true, 'the page runs the clock');
@@ -159,23 +159,20 @@ try {
   await b.until(`${Q(K('DomNode:shell:slot:now'))}.hidden === false`, 'back on the Now page');
   assert.equal(await b.ev(`!!${Q(K('DomNode:now:input'))}`), true, 'the Now page is still mounted');
 
-  // Settings: the settings view fills the slot (tests/js/settings_page.test.mjs drives it)
-  await b.ev(click(K('DomNode:shell:nav:settings')));
-  await b.until(`!!${Q('.setview .setrow')} && !${Q(K('DomNode:shell:slot:settings'))}.hidden && ${Q(K('DomNode:shell:slot:settings:empty'))}.hidden`, 'the Settings view (the placeholder is gone)');
-  await b.shot('settings');
+  // the theme button and the phone width, on the Now page
   await b.ev(click(K('DomNode:shell:theme')));
   await b.until(`document.documentElement.getAttribute('data-theme') === 'light'`, 'the theme button sets data-theme on <html>');
-  await b.shot('settings-light');
+  await b.shot('now-light');
   await b.size(390, 760, true);
   await b.ev(click(K('DomNode:shell:nav:now')));
   await b.shot('now-mobile');
   assert.equal(await b.ev(`document.documentElement.scrollWidth <= window.innerWidth`), true, 'no horizontal scroll at phone width');
 
-  // the default launch has NO field view (operator 2026-11-14): the nav is Now and Settings, no Field button, no slot of it, no request of its feed
+  // the default launch has NO field view (operator 2026-11-14): the nav is Now alone, no Field button, no slot of it, no request of its feed
   await b.size(1100, 680);
   await b.open(`${bare.url}/`);
   await b.until(Q(K('DomNode:now:input')), 'the default seat Now page');
-  assert.deepEqual(await b.ev(`[...document.querySelectorAll('.nav button')].map((e) => e.textContent)`), ['Now', 'Settings'], 'no Field tab');
+  assert.deepEqual(await b.ev(`[...document.querySelectorAll('.nav button')].map((e) => e.textContent)`), ['Now'], 'no Field tab');
   assert.equal(await b.ev(`!!${Q(K('DomNode:shell:nav:field'))} || !!${Q(K('DomNode:shell:slot:field'))} || !!${Q(K('DomNode:f:root'))}`), false, 'no Field node, no empty slot');
   assert.equal(await b.ev(`performance.getEntriesByType('resource').filter((r) => /fieldvm\\/(active|events|edges|entity)/.test(r.name)).length`), 0, 'no request of the field feed');
   assert.deepEqual(b.errors, [], 'no script error in the page');

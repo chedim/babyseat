@@ -7,8 +7,7 @@
 //   5. a deliberately broken pack's load error reaches the seat as text, and that pack is not in `provides`;
 //   6. no script error on the page.
 // (the graph link's frames, `POST /ui/link`, are counted apart: `b.link`; `b.posts` is every OTHER POST, so the slice-1 counts below still mean what they said.)
-// SLICE 2, the phase at the end (section 7): subscriptions of the seat's values into the open settings window, counted in requests: a write by another client shows with no GET of the page; an idle page sends only the link's
-// keepalives; a hidden tab says so and keeps its held poll; a seat that restarts is found again within the jitter and the page subscribes again.
+// (SLICE 2 of the graph link has no consumer in the page now: the Settings window was its first one and is gone with its tab; the seat side is `seat-tests/tests/link_slice2_1143.rs`, the glue `tests/js/link_client.test.mjs`.)
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync, rmSync, existsSync, writeFileSync, readFileSync, mkdirSync } from 'node:fs';
@@ -66,7 +65,11 @@ async function tab(url) {
   return b;
 }
 
-const seat = startSeat();
+// the page has ONE view of its own (Now): a second view for the tests that move the screen in front is a stand-in with the shell's contract and nothing else
+const otherDir = mkdtempSync(path.join(tmpdir(), 'link-other-')) + '.c1f';
+mkdirSync(otherDir);
+writeFileSync(path.join(otherDir, 'other_view.c1f'), "PACK other_view 1\nIMPORT dom 1\nIMPORT shell_view 1\nShell.open on-setter other-register:\n  WHEN this.open:\n    ('Nav:other').title = 'Other'\n    ('Nav:other').order = 90\n");
+const seat = startSeat({ apps: [otherDir] });
 const brokenDir = mkdtempSync(path.join(tmpdir(), 'link-broken-')) + '.c1f';
 mkdirSync(brokenDir);
 writeFileSync(path.join(brokenDir, 'broken_view.c1f'), 'PACK broken_view 1\nIMPORT dom 1\nBox.x getter: this.y +* (\n');
@@ -86,7 +89,7 @@ try {
   assert.deepEqual(a.writes().map((x) => `${x.spec} ${x.prop}`).sort(), [`Page:${ns} report`, `Vm:${ns} caps`].sort(), 'the load: one caps write and one report write');
   assert.equal(a.posts.length, 2, 'no other POST of any kind');
   const caps = await call(seat, 'run_cliff', { code: "${'" + `Vm:${ns}` + "'}['caps']" });
-  for (const must of ['shell_view', 'now_view', 'settings_view', 'link_view', 'dom', 'fetch', 'closure', 'reflect', 'listen', 'hash', 'protocol', 'json', 'desktop', 'write-request', 'subscriptions']) assert.ok(caps.includes(must), `caps tell ${must}: ${caps.slice(0, 300)}`);
+  for (const must of ['shell_view', 'now_view', 'other_view', 'link_view', 'dom', 'fetch', 'closure', 'reflect', 'listen', 'hash', 'protocol', 'json', 'desktop', 'write-request', 'subscriptions']) assert.ok(caps.includes(must), `caps tell ${must}: ${caps.slice(0, 300)}`);
   const rep = await call(seat, 'run_cliff', { code: "${'" + `Page:${ns}` + "'}['report']" });
   assert.ok(/now/.test(rep) && /cliffvm-/.test(rep) && /shell_view/.test(rep) && /wide/.test(rep), `the report: ${rep.slice(0, 300)}`);
   assert.equal(await call(seat, 'run_cliff', { code: "${'" + `Vm:${ns}` + "'}['state']" }), 'connected');
@@ -101,9 +104,9 @@ try {
   assert.equal(a.posts.length, 2, 'an idle page sends zero POSTs');
 
   // 3. one report for each change: the view, hidden, visible, the width class; the seat reads each
-  await a.ev(`document.querySelector('[data-key="DomNode:shell:nav:settings"]').dispatchEvent(new MouseEvent('click', {bubbles: true}))`);
+  await a.ev(`document.querySelector('[data-key="DomNode:shell:nav:other"]').dispatchEvent(new MouseEvent('click', {bubbles: true}))`);
   await seen(3); await sleep(500);
-  assert.equal(a.writes().length, 3); assert.equal(reportOf(1).view, 'settings');
+  assert.equal(a.writes().length, 3); assert.equal(reportOf(1).view, 'other');
   await a.ev(`Object.defineProperty(document, 'hidden', {value: true, configurable: true}); document.dispatchEvent(new Event('visibilitychange'))`);
   await seen(4); await sleep(500);
   assert.equal(a.writes().length, 4); assert.equal(reportOf(2).hidden, true, 'a hidden tab reports hidden');
@@ -145,7 +148,7 @@ try {
   // 6. THE SEAT WRITES INTO THE PAGE (docs/graph-link.md slice 3): the model's door writes the page's own `Shell:main.view`; the page's engine takes it as its own write (the view really changes) and the page's verdict
   //    comes back. The page is the real one: the real fieldvm.js and the real wasm engine.
   const view0 = await a.ev(`window.MEMBRANE_PAGE.get('Shell:main').view`);
-  const view1 = view0 === 'now' ? 'settings' : 'now';
+  const view1 = view0 === 'now' ? 'other' : 'now';
   await call(seat, 'run_cliff', { code: `('${ns}::Shell:main').view = '${view1}'` });   // a block of run_cliff, the way Memo writes
   await a.until(`window.MEMBRANE_PAGE.get('Shell:main').view === ${JSON.stringify(view1)}`, 'the page changed its view because the seat wrote it');
   assert.equal(await call(seat, 'run_cliff', { code: "${'" + `${ns}::Shell:main` + "'}['view']" }).then((x) => /absent|null/.test(x)), true, 'the seat keeps no copy of the page\'s own entity');
@@ -166,9 +169,9 @@ try {
   assert.ok(answered() > answers0, 'the page answered the write');
   for (let i = 0; i < 100 && !(await probe()).includes('now'); i++) await sleep(150);
   assert.ok((await probe()).includes('now'), `the seat reads what it wrote: ${await probe()}`);
-  await a.ev(`document.querySelector('[data-key="DomNode:shell:nav:settings"]').dispatchEvent(new MouseEvent('click', {bubbles: true}))`);   // the person clicks: the page's own write
-  for (let i = 0; i < 100 && !(await probe()).includes('settings'); i++) await sleep(150);
-  assert.ok((await probe()).includes('settings'), `the seat reads what the person did: ${await probe()}`);
+  await a.ev(`document.querySelector('[data-key="DomNode:shell:nav:other"]').dispatchEvent(new MouseEvent('click', {bubbles: true}))`);   // the person clicks: the page's own write
+  for (let i = 0; i < 100 && !(await probe()).includes('other'); i++) await sleep(150);
+  assert.ok((await probe()).includes('other'), `the seat reads what the person did: ${await probe()}`);
 
   // 6c. THE SEAT LISTS AND QUERIES THE PAGE: `instances('<ns>::Class')` is the page's own entities of that class (the real wasm engine lists them), and a query is a list and reads of its members
   await call(seat, 'entity_write', { spec: 'Pack:listp', prop: 'text', value: `PACK listp 1\nLister.navs getter: instances('${ns}::Nav')\nLister.active getter: [x for x in instances('${ns}::Nav') if \${x}['active'] == True]\n` });
@@ -176,9 +179,9 @@ try {
   const asked = async (prop) => call(seat, 'run_cliff', { code: `\${'Lister:a'}['${prop}']` });
   for (let i = 0; i < 100 && !(await asked('navs')).includes(`${ns}::Nav:`); i++) await sleep(150);
   const navs = await asked('navs');
-  assert.ok(navs.includes(`${ns}::Nav:now`) && navs.includes(`${ns}::Nav:settings`), `the page's views, listed from the seat: ${navs}`);
+  assert.ok(navs.includes(`${ns}::Nav:now`) && navs.includes(`${ns}::Nav:other`), `the page's views, listed from the seat: ${navs}`);
   for (let i = 0; i < 100 && !(await asked('active')).includes(`${ns}::Nav:`); i++) await sleep(150);
-  assert.ok((await asked('active')).includes(`${ns}::Nav:settings`), `a query: the view in front: ${await asked('active')}`);
+  assert.ok((await asked('active')).includes(`${ns}::Nav:other`), `a query: the view in front: ${await asked('active')}`);
 
   // 6d. THE SEAT MAKES, READS AND DESTROYS AN ENTITY OF THE PAGE, AND ASKS FOR ITS NAMES: a constructor and `= None` aimed at the page's namespace go to the page (the real wasm engine makes and drops it),
   //     `meta` is what the page's engine says of an entity
@@ -205,81 +208,11 @@ try {
   await call(seat, 'run_cliff', { code: `('${ns}::Note:bg') = None` });
   await a.ev(`Object.defineProperty(document, 'hidden', {value: false, configurable: true}); document.dispatchEvent(new Event('visibilitychange'))`);
 
-  // 7. SLICE 2: the settings window follows the seat's own values through the link (a seat with a short hold: the held poll is released after 2 s)
-  const seat3 = startSeat({ facts: ['link_hold_s=2'] });
-  await up(seat3);
-  const d = await tab(`${seat3.url}/`);
-  const nsd = await d.until(`(window.MEMBRANE_PAGE && window.MEMBRANE_PAGE.get('Link:page') || {}).ns`, 'the link page knows its name');
-  await d.until(`window.MEMBRANE_PAGE.get('Shell:main').open === true`, 'the shell is open');
-  await d.ev(`document.querySelector('[data-key="DomNode:shell:nav:settings"]').dispatchEvent(new MouseEvent('click', {bubbles: true}))`);
-  const row = (id) => `(window.MEMBRANE_PAGE.get('DomNode:set:${id}:now') || {}).text`;
-  await d.until(`${row('chat.max_steps')} === 'In force: 2048 steps'`, 'the settings rows are drawn');
-  await d.until(`(window.MEMBRANE_PAGE.get('Link:page') || {}).up === true`, 'the link is up (the engine has the hooks and the seat answered)');
-  const frames = () => d.link.map((x) => JSON.parse(x.body));
-  const subsOf = () => frames().flatMap((f) => f.subs);
-  await d.until(`window.MEMBRANE_PAGE.get('membrane::Setting:chat.max_steps') && window.MEMBRANE_PAGE.get('membrane::Setting:chat.max_steps').current !== undefined`, 'a replica of the seat\'s value arrived');
-  assert.ok(subsOf().some((x) => x[0] === 'membrane::Setting:chat.max_steps' && x[1] === 'current'), 'the engine named the value the row reads, and the page told the seat');
-  assert.ok(!subsOf().some((x) => /ChatView/.test(x[0])), 'the Now page reads the chat by its own route, not by a subscription');
-  assert.ok(!subsOf().some((x) => /Chat:(main|message|session)/.test(x[0])), 'never the chat');
-  assert.equal(frames().filter((f) => f.subs.length > 0).length <= 3, true, 'the window\'s 27 rows are announced in a handful of frames (one per flush), not one per row');
-  // the other client writes: the row follows with NO request of the page
-  await sleep(1500);
-  const before = { settings: d.gets.filter((g) => g === '/ui/settings').length, chat: d.gets.filter((g) => g === '/membrane/chat/messages').length, posts: d.posts.length };
-  await call(seat3, 'entity_write', { spec: 'Setting:chat.max_steps', prop: 'set', value: 777 });
-  await d.until(`${row('chat.max_steps')} === 'In force: 777 steps'`, 'the open window shows the new value');
-  assert.equal(d.gets.filter((g) => g === '/ui/settings').length, before.settings, 'with no read of /ui/settings');
-  assert.equal(d.posts.length, before.posts, 'and no write');
-  assert.ok(before.chat <= 2, `the chat history was read at most twice (the load and the first ring), not on a timer: ${before.chat}`);
-
-  // idle: the link's keepalives only. Three held polls come back empty; during them the page sends nothing else and reads nothing
-  const idle0 = { link: d.link.length, gets: d.gets.filter((g) => g !== '/membrane/chat/messages').length, posts: d.posts.length };
-  for (let i = 0; i < 100 && d.link.length < idle0.link + 3; i++) await sleep(200);
-  assert.ok(d.link.length >= idle0.link + 3, 'the keepalives came');
-  const idleFrames = d.link.slice(idle0.link).map((x) => JSON.parse(x.body));
-  assert.ok(idleFrames.every((f) => f.subs.length === 0 && f.unsubs.length === 0 && !f.resync), 'an idle frame is a bare keepalive');
-  assert.ok(d.link.slice(idle0.link).every((x) => x.body.length < 200), 'under 200 bytes each');
-  assert.equal(d.gets.filter((g) => g !== '/membrane/chat/messages').length, idle0.gets, 'an idle page reads nothing (the shell\'s status line is the one other poll, not the link\'s)');
-  assert.equal(d.posts.length, idle0.posts, 'and writes nothing');
-
-  // a hidden tab: ONE frame says hidden, then it only keeps its held poll (the seat can still reach it; the seat sends it no value); visible: ONE frame with resync and the new value
-  await d.ev(`Object.defineProperty(document, 'hidden', {value: true, configurable: true}); document.dispatchEvent(new Event('visibilitychange'))`);
-  for (let i = 0; i < 50 && !d.link.some((x) => JSON.parse(x.body).hidden === true); i++) await sleep(100);
-  await d.until(`window.MEMBRANE_PAGE.graph.inflight === 1`, 'the hidden frame is answered and the page holds its one poll again');
-  const hid = d.link.length;
-  assert.ok(d.link.filter((x) => JSON.parse(x.body).hidden === true).length >= 1, 'a frame says hidden');
-  await call(seat3, 'entity_write', { spec: 'Setting:chat.max_steps', prop: 'set', value: 888 });
-  await sleep(5000);                                                              // two holds and more: a hidden page only keeps its poll
-  const quiet = d.link.slice(hid).map((x) => JSON.parse(x.body));
-  assert.ok(quiet.length >= 1 && quiet.every((f) => f.hidden === true && !(f.subs || []).length && !(f.unsubs || []).length), `a hidden tab sends keepalives and nothing else: ${JSON.stringify(quiet).slice(0, 300)}`);
-  assert.equal(await d.ev(row('chat.max_steps')), 'In force: 777 steps', 'and shows what it had');
-  await d.ev(`Object.defineProperty(document, 'hidden', {value: false, configurable: true}); document.dispatchEvent(new Event('visibilitychange'))`);
-  await d.until(`${row('chat.max_steps')} === 'In force: 888 steps'`, 'visible again: the value that changed meanwhile arrives');
-  const back = d.link.slice(hid).map((x) => JSON.parse(x.body)).filter((f) => f.hidden === false);
-  assert.equal(back[0].hidden, false); assert.equal(back[0].resync, true, 'one frame, asking for a resync');
-
-  // the seat restarts (same port, same store): the page finds it again within the jitter and subscribes again
-  const port3 = seat3.port;
-  seat3.down();
-  await d.until(`(window.MEMBRANE_PAGE.get('Link:page') || {}).up === false`, 'the page notices the seat is gone', 30000);
-  const failedAt = d.link.length;
-  await sleep(1500);
-  const seat3b = startSeat({ facts: ['link_hold_s=2'], port: port3, dir: seat3.dir });
-  await up(seat3b);
-  await d.until(`(window.MEMBRANE_PAGE.get('Link:page') || {}).up === true`, 'the page is connected to the new seat', 30000);
-  const after = d.link.slice(failedAt).map((x) => JSON.parse(x.body));
-  const resub = after.find((f) => f.subs.some((x) => x[0] === 'membrane::Setting:chat.max_steps'));
-  assert.ok(resub, 'after the restart the page announced its subscriptions again');
-  assert.ok(resub.subs.length >= 25, `all of them, in ONE frame (${resub.subs.length})`);
-  await call(seat3b, 'entity_write', { spec: 'Setting:chat.max_steps', prop: 'set', value: 999 });
-  await d.until(`${row('chat.max_steps')} === 'In force: 999 steps'`, 'and the row follows the NEW seat');
-  assert.deepEqual(d.errors, [], 'no script error on the link page');
-  seat3b.stop();
-
   // 6. no script error
   for (const t of [a, b, c]) assert.deepEqual(t.errors, [], 'no script error');
   console.log('link page: ok');
 } catch (e) { console.error(e); code = 1; }
 for (const w of open) try { w.close(); } catch {}
-br.kill(); seat.stop(); seat2.stop();
+br.kill(); seat.stop(); seat2.stop(); rmSync(otherDir, { recursive: true, force: true });
 await sleep(200); rmSync(prof, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 });
 process.exit(code);

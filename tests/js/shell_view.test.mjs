@@ -13,7 +13,7 @@ initSync({ module: readFileSync(fileURLToPath(new URL('fieldvm_core_bg.wasm', ui
 const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
 const DOM = "PACK dom 1\nDomNode.tag getter: this.tag or 'div'\n";
 const FETCH = read('../../membrane/packs/fetch.c1f');
-// a stand-in for the home view (the real one is now_view.c1f, tests/js/now_view.test.mjs) and a Settings entry with no page (the real one is settings_view.c1f): they take the shell's contract and nothing else
+// a stand-in for the home view (the real one is now_view.c1f, tests/js/now_view.test.mjs) and a second entry with no page of its own (the page has only the Now view): they take the shell's contract and nothing else
 const NOW_STUB = `PACK now_stub 1
 IMPORT dom 1
 IMPORT shell_view 1

@@ -1,4 +1,4 @@
-//! The Settings window's model row (#1143, operator 2026-11-15: "why are the models gone from the dropdown?"): the feed `GET /ui/settings` asks the backend for its model list the way
+//! The settings feed's model row (#1143, operator 2026-11-15: "why are the models gone from the dropdown?"): the feed `GET /ui/settings` asks the backend for its model list the way
 //! `GET /v1/models` does, so the chat model row's `choices` (the page shows a select when it is not empty) lists the backend's chat models and the rungs without anything else asking first.
 //! An embedding model is not a chat choice. An unreachable backend leaves the list as it was and the feed still answers.
 mod common;

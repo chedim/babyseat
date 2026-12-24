@@ -1,7 +1,7 @@
 // RELEASE VERIFICATION, the browser side (#1143, docs/release-verification.md items 2 and 3): the page of a STRICT seat (the release launcher scripts/seat: the door secret, the admin cookie), in
 // headless Chrome over the DevTools protocol, with a REACTOR STAND-IN answering the chat (it writes the reply message and the `delivered` mark through the admin token; no model, no network), a free port, its own data folder. Asserted:
 //   1. the page fetched from loopback is given its admin cookie (HttpOnly, SameSite=Strict, Path=/, this seat's name, a token of the admin signed with the seat's secret, no script can read it) and THEN works:
-//      the chat (a message, its answer, the history after a reload) and the settings (read, write one, the seat holds it); no secret and no token is on the page;
+//      the chat (a message, its answer, the history after a reload) and the settings (read the feed, write one through the door, the seat holds it); no secret and no token is on the page;
 //   2. the same page through the machine's LAN address (a seat started with --bind 0.0.0.0: scripts/seat has no --bind) gets NO cookie; the protected routes are 401 with the plain text reason;
 //      the page shows the SIGN-IN CARD (login_view.c1f, in c1f): a wrong token shows the seat's reason, the right one (read from admin.token) signs in and the chat works, Sign out brings the card back;
 //   3. NO USERS (operator 2026-11-14): a token with the sub `bob` logs in the same way and IS THE ADMIN: the page is told the admin, the chat works and is THE chat (his message shows in the
@@ -112,7 +112,9 @@ async function browser() {
   return b;
 }
 const Q = (sel) => `document.querySelector(${JSON.stringify(sel)})`;
-const K = (rid, part) => `[data-key="DomNode:set:${rid}:${part}"]`;
+// the page has no Settings window: a setting is read and written through the seat's feed and the write door, with the page's own credential (its cookie)
+const feedOf = `fetch('/ui/settings').then((r) => r.json()).then((j) => (j.settings.find((x) => x.id === 'chat.max_steps') || {}).current)`;
+const writeOf = (v) => `fetch('/mcp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'entity_write', arguments: { spec: 'Setting:chat.max_steps', prop: 'set', value: ${v} } } }) }).then((r) => r.status)`;
 const textOf = (sel) => `((${Q(sel)} || {}).textContent || '')`;
 // the Now page draws the exchange (the person's last words and the answer) inside `.nv-exchange`
 const answers = `[...document.querySelectorAll('.nv-exchange *')].map((e) => e.textContent)`;
@@ -169,12 +171,10 @@ try {
   await b.open(`${urlA}/`);
   await b.until(`${answers}.includes('Final answer to: hello release')`, 'the history after a reload (the cookie, not a new one, opens it)');
   assert.ok(b.statuses.every((s) => !s.startsWith('401 ')), `no 401 on the page's own calls: ${b.statuses.filter((s) => s.startsWith('401'))}`);
-  // settings: read, write one, the seat holds it
-  await b.press('[data-key="DomNode:shell:nav:settings"]');
-  await b.until(`document.querySelectorAll('.setrow').length >= 20`, 'the settings rows');
-  assert.equal(await b.ev(textOf(K('chat.max_steps', 'now'))), 'In force: 2048 steps', 'read');
-  await b.fill(K('chat.max_steps', 'in'), '41'); await b.enter();
-  await b.until(`${textOf(K('chat.max_steps', 'state'))} === 'Applied.' && ${textOf(K('chat.max_steps', 'now'))} === 'In force: 41 steps'`, 'the write applied');
+  // settings: read, write one, the seat holds it (through the feed and the write door, as the page's own calls)
+  assert.equal(await b.ev(feedOf), 2048, 'read');
+  assert.equal(await b.ev(writeOf(41)), 200, 'the write went');
+  assert.equal(await b.ev(feedOf), 41, 'the write applied');
   assert.equal(await rpc(A, admin(A), 'run_cliff', { code: "${'" + 'Setting:chat.max_steps' + "'}['current']" }), '41', 'the seat holds it');
   const html = await b.ev(`document.documentElement.outerHTML + ' ' + document.body.innerText`);
   for (const s of [admin(A), secret(A), ck.value]) assert.ok(!html.includes(s), 'the page shows no token and no secret');
@@ -243,11 +243,9 @@ try {
     assert.doesNotMatch(await rpc(B, admin(B), 'entity_query', { q: 'kind:Person' }), /Person:/, 'no users: no Person is made');
     const hist = await (await fetch(`http://127.0.0.1:${B.port}/membrane/chat/messages`, { headers: { authorization: `Bearer ${admin(B)}` } })).text();
     assert.ok(hist.includes('hello from bob'), 'his message is in THE chat the admin reads');
-    await b.press('[data-key="DomNode:shell:nav:settings"]');
-    await b.until(`document.querySelectorAll('.setrow').length >= 20`, 'settings read for bob');
-    assert.equal(await b.ev(textOf(K('chat.max_steps', 'now'))), 'In force: 2048 steps');
-    await b.fill(K('chat.max_steps', 'in'), '9'); await b.enter();
-    await b.until(`${textOf(K('chat.max_steps', 'state'))} === 'Applied.'`, 'the write is applied, nothing refuses bob');
+    assert.equal(await b.ev(feedOf), 2048, 'settings read for bob');
+    assert.equal(await b.ev(writeOf(9)), 200, 'the write is applied, nothing refuses bob');
+    assert.equal(await b.ev(feedOf), 9);
     assert.equal(await rpc(B, admin(B), 'run_cliff', { code: "${'" + 'Setting:chat.max_steps' + "'}['current']" }), '9', 'the seat holds it: bob is the admin');
   }
   for (const g of gaps) console.log(`release verify: GAP: ${g}`);

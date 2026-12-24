@@ -19,7 +19,7 @@ IMPORT fetch 1
 --      sliding in from the right over the views, with a scrim over the rest of the page. A click on the scrim, on Close or Esc writes `open = False`; a click on a link row writes `picked = <target>`.
 --      A view reacts with its own setters on `Panel.open` / `Panel.picked` where `this.owner` is its name (the field view clears its selection on close and re-selects on a pick). A view that
 --      wants other content draws it itself into `DomNode:shell:panel:extra` (a DomNode parent) and writes `rows = []`.
--- The shell knows no view by name except Settings, whose placeholder (the slot's text 'Settings') it draws itself until a view pack fills the slot.
+-- The shell knows no view by name: each view pack registers its own `Nav:<name>`, and the shell draws the slot's placeholder (the Nav's title) until the view pack fills the slot.
 
 Shell.tick getter: clock
 

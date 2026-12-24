@@ -1,4 +1,4 @@
-//! The settings window's server side (#1143, docs/settings-groups.md): the `Setting:<group>.<key>` entities of `membrane/packs/settings.c1f`. One row per setting: its descriptor
+//! The settings rows' server side (#1143, docs/settings-groups.md): the `Setting:<group>.<key>` entities of `membrane/packs/settings.c1f`. One row per setting: its descriptor
 //! (label, help, kind, limits, default, live) is data, `current` is a getter over the one source of the value, `set` is the one write door (it validates, then writes the source, or
 //! writes `refused = <reason>` and nothing else). The seat is the shipped one (barest.packs + the app) with a fake `claude`; the writes go through `POST /mcp entity_write`, the
 //! door the window uses (one door for every valid token). Every wait has a timeout and the child is always reaped.
@@ -304,7 +304,7 @@ fn no_row_holds_or_shows_a_secret_only_the_names_of_environment_variables() {
     assert!(f.contains("admin.token") && f != own, "the token file's PATH only: {f}");
 }
 
-/// The page's read feed (`GET /ui/settings`, #1143 the settings view): the browser VM cannot read entities by itself, so the seat answers every row with its descriptor and its
+/// The page's read feed (`GET /ui/settings`, #1143, read by the first-run window): the browser VM cannot read entities by itself, so the seat answers every row with its descriptor and its
 /// `current` / `refused` / `applied` in the window's order. Hidden rows are flagged (the view leaves them out), a secret is never in it.
 #[test]
 fn the_view_feed_lists_every_row_in_group_and_order_with_its_current_value_and_no_secret() {

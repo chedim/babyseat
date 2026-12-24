@@ -1,6 +1,6 @@
 [
  {
-  "name": "the settings window has a Components section: one read-only row listing the Component:* entries",
+  "name": "the settings feed has a Components section: one read-only row listing the Component:* entries",
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/link.c1f",

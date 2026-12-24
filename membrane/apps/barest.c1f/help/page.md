@@ -22,7 +22,7 @@ READ one as any entity: examine `<name>::Shell:main` and `view` is the page's li
 LIST the page's entities as any class: in a getter of a pack, `instances('<name>::Nav')` is the page's own entities of that class (`<name>::Nav:now`, ...), as the page lists them: pending until it answers, and again when an entity of the class is born or goes.
 A getter can filter them: `[x for x in instances('<name>::Nav') if ${x}['active'] == True]` is the view in front; examine the entity that has the getter to read it. Each entity a query reads is one thing the page is asked for.
 
-WRITE one as any entity: edit `<name>::Shell:main` and return `{view: 'settings'}` to change the screen in front. The write is not made on the seat, it goes to the page, which applies it as its own
+WRITE one as any entity: edit `<name>::Shell:main` and return `{view: 'field'}` to change the screen in front. The write is not made on the seat, it goes to the page, which applies it as its own
 (its own setters run). If the page refuses it, the reason is the text `Vm:<name>.refused`.
 
 The NAMES of a page's entity are in the META line when you examine it: its class, properties, getters and setters as the page's engine says them.
@@ -37,7 +37,7 @@ Find the page, then examine it. A page is fine when `state` is `connected` and `
 -- given Vm:p3fa91c0e {"seen": 100}
 -- write Vm:p3fa91c0e.caps = {"protocol": 1}
 -- reads Vm:p3fa91c0e.kind = "page"
--- write Page:p3fa91c0e.report = {"view": "settings", "hidden": false, "load_errors": {}}
+-- write Page:p3fa91c0e.report = {"view": "field", "hidden": false, "load_errors": {}}
 -- reads Vm:p3fa91c0e.state = "connected"
 ```
 

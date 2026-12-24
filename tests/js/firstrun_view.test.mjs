@@ -1,4 +1,4 @@
-// The FIRST-RUN WINDOW as a c1f view pack (membrane/apps/barest.c1f/firstrun_view.c1f, #1143), on the wasm engine in Node, like settings_view.test.mjs: the page's VM with the packs `dom`, `fetch`, `shell_view`, `settings_view`,
+// The FIRST-RUN WINDOW as a c1f view pack (membrane/apps/barest.c1f/firstrun_view.c1f, #1143), on the wasm engine in Node, like now_view.test.mjs: the page's VM with the packs `dom`, `fetch`, `shell_view`,
 // `firstrun_view`. The test plays the HOST and the SEAT (the rows of GET /ui/settings: seat-tests/tests/ollama_default_1143.rs proves the seat side: `chosen`, `choices`, `refused`).
 // Asserted: the window is a function of the two values only (the model chosen, the name chosen), opens at every page load while one is not, a real select of the listed models, the name field (prefilled when it is
 // chosen already: a launch fact or an imported name), one submit writes both through the Settings rows' door and the window closes when the seat says both are chosen, an empty name keeps it open, the empty-list
@@ -14,7 +14,7 @@ const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'ut
 const DOM = "PACK dom 1\nDomNode.tag getter: this.tag or 'div'\n";
 const FETCH = read('../../membrane/packs/fetch.c1f');
 const app = (n) => read('../../membrane/apps/barest.c1f/' + n + '.c1f');
-const PACKS = { shell_view: app('shell_view'), settings_view: app('settings_view'), firstrun_view: app('firstrun_view') };
+const PACKS = { shell_view: app('shell_view'), firstrun_view: app('firstrun_view') };
 
 const T0 = 1_000_000;
 function world(extra = {}) {
@@ -41,11 +41,7 @@ function world(extra = {}) {
   w.fail = (x, why) => w.write('Fetch:' + x, 'request_result', { id: w.asked(x).id, status: 'error', rc: 1, head: why, started: w.t, finished: w.t, ms: 1 });
   w.click = (eid) => w.write(eid, 'clicked', w.t);
   w.boot = () => { w.feed('Shell:main', 'Shell', { view: 'now', sid: 'main' }); w.feed('Shell:main', 'Shell', { open: true }); };
-  w.n = (rid, part) => w.get('DomNode:set:' + rid + ':' + part) || {};
-  w.type = (rid, part, v) => w.write('DomNode:set:' + rid + ':' + part, 'value', v);
-  w.submit = (rid) => w.write('DomNode:set:' + rid + ':form', 'submitted', w.t);
   w.eids = (prefix) => [...new Set(w.log.map((x) => x.eid).filter((e) => e.startsWith(prefix) && w.get(e)))];
-  w.shown = () => { w.click('DomNode:shell:nav:settings'); return w; };
   // the seat's feed (a real answer), with `edit` applied to a copy; the page asks, the test answers
   w.rows = (edit) => { const j = clone(FEED); if (edit) edit(j.settings); return j; };
   w.feedAnswer = (edit) => w.reply('settings', 200, w.rows(edit));
