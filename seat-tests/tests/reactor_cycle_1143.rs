@@ -408,3 +408,25 @@ fn a_refusal_fades_after_the_rounds_the_owner_sets() {
     assert_eq!(mist(&h), "", "and it is not kept");
 }
 
+
+#[test]
+fn the_arguments_that_name_an_entity_a_property_or_a_model_get_the_values_the_graph_has_and_the_others_get_none() {
+    let h = host();
+    staged(&h);
+    let sug = |h: &Host| h.get("Reactor:1", "ssug");
+    assert_eq!(h.get("Reactor:1", "sname"), json!("think"));
+    assert_eq!(sug(&h), json!(["", "Peer:claude"]), "think: no suggestion for the topic, the staged peers for the model");
+    say(&h, "Reactor-1-1", json!([]));
+    assert_eq!(sug(&h), json!(["Reactor:1, Help:index"]), "examine: the entities the question shows, and the help index");
+    say(&h, "Reactor-1-2", json!([]));
+    assert_eq!(sug(&h), json!(["", "", "", ""]), "predict: nothing is suggested, seconds included");
+    say(&h, "Reactor-1-3", json!([]));
+    let e = sug(&h);
+    assert_eq!(e.as_array().unwrap().len(), 3, "edit has three arguments");
+    assert!(e[0].as_str().unwrap().contains("Reactor:1") && e[2] == json!(""), "edit: the entities shown, and no value: {e}");
+    assert!(!e[1].as_str().unwrap().contains("has ;") && !e[1].as_str().unwrap().ends_with("has "), "an entity with no property to list is left out: {e}");
+    say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
+    assert_eq!(sug(&h), json!(["", "Peer:claude", "Reactor:1, Thing:a"]), "fork: the job has none, the model the staged peers, the entity the shown ones and the one written");
+    say(&h, "Reactor-1-5", json!([]));
+    assert_eq!(sug(&h), json!(["", ""]), "advance: nothing is suggested, done included");
+}
