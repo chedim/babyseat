@@ -2,7 +2,7 @@
 // (the same place on the screen), the conversation and the text box are gone in voice mode, the head is above the mic, and chat mode is back when voice mode stops.
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
@@ -24,38 +24,83 @@ try {
   ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); if (waiting.has(d.id)) { waiting.get(d.id)(d); waiting.delete(d.id); } });
   const send = (method, params = {}) => new Promise(r => { waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/tests/js/head_page.html` });
+  const ev = async (expression) => { const v = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (v.result?.exceptionDetails) throw new Error(JSON.stringify(v.result.exceptionDetails).slice(0, 600)); return v.result?.result?.value; };
   let r;
   for (let i = 0; i < 150; i++) {
     await sleep(200);
-    const v = await send('Runtime.evaluate', { expression: "document.getElementById('result')?.textContent || ''", returnByValue: true });
-    const t = v.result?.result?.value || '';
+    const t = (await ev("document.getElementById('result')?.textContent || ''")) || '';
     if (t.startsWith('{') && JSON.parse(t).done) { r = JSON.parse(t); break; }
   }
-  ws.close();
-  if (process.env.SHOW) console.log(JSON.stringify(r, null, 1));
   assert.ok(r, 'the page never finished');
   assert.equal(r.error, undefined, r.error);
   assert.deepEqual(r.errors, {});
   const near = (a, b, why) => assert.ok(Math.abs(a - b) <= 1, `${why}: ${a} vs ${b}`);
-
-  // chat mode: the conversation fills the column, the text box shows, no head
-  assert.equal(r.chat.ex, 'flex', 'chat mode shows the exchange');
-  assert.equal(r.chat.head, 'none', 'chat mode has no head');
-  assert.equal(r.chat.ta, 'visible'); assert.equal(r.chat.send, 'visible');
-  assert.notEqual(r.chat.micShown, 'none', 'the mic shows');
-  // voice mode: the conversation and the text box are gone, the head takes the place
-  assert.equal(r.voice.ex, 'none', 'voice mode has no exchange'); assert.equal(r.voice.asks, 'none', 'voice mode has no open cards');
-  assert.equal(r.voice.ta, 'hidden', 'voice mode has no text box'); assert.equal(r.voice.send, 'hidden', 'voice mode has no Send');
-  assert.notEqual(r.voice.head, 'none', 'voice mode shows the head');
-  assert.ok(r.voice.head_rect.h > 150, 'the head has room');
-  // THE LAYOUT: the mic is at the same place on the screen in both modes, the head is above it
-  near(r.voice.mic.x, r.chat.mic.x, 'the mic x'); near(r.voice.mic.y, r.chat.mic.y, 'the mic y');
-  near(r.voice.mic.w, r.chat.mic.w, 'the mic width'); near(r.voice.mic.h, r.chat.mic.h, 'the mic height');
-  assert.ok(r.voice.head_rect.y + r.voice.head_rect.h <= r.voice.mic.y + 1, 'the head is above the mic');
+  const golden = JSON.parse(readFileSync(path.join(repo, 'tests/fixtures/face/golden.json'), 'utf8')).frames.baby;
+  const shots = process.env.SHOTS || '';           // a folder: a PNG of voice mode (neutral, happy) is saved there
+  const size = async (w, h) => { await send('Emulation.setDeviceMetricsOverride', { width: w, height: h, deviceScaleFactor: 1, mobile: false }); await sleep(250); };
+  const call = (code) => ev(`(async () => JSON.stringify((await (${code})) ?? null))()`).then((x) => JSON.parse(x));
+  const colour = (c) => c === 'rgba(0, 0, 0, 0)' || c === 'transparent';
+  // a frame is whatever frame the page draws: the golden of the console's renderer at this grid (the blink tick is the same face with the eyes shut)
+  const sameAsConsole = (face, pose) => {
+    const want = golden[face.H + ':' + pose]; assert.ok(want, `no golden frame for ${face.H} rows (${pose}): regenerate tests/fixtures/face/golden.json with GRID_H=${face.H} (gen_golden.py)`);
+    assert.deepEqual({ g: face.g, a: face.a }, { g: want.g, a: want.a }, `the page's ${face.W} x ${face.H} cells are the console's, pose ${pose}`);
+  };
+  const sizes = [[1200, 800], [800, 900], [420, 800]]; const seen = [];
+  for (const [w, h] of sizes) {
+    await size(w, h);
+    await call('api.voice(false)'); await call("api.mood('neutral', null)");
+    const chat = await call('api.snap()');
+    await call('api.voice(true)'); await sleep(300);
+    const voice = await call('api.snap()'); const face = await call('api.face()');
+    const tag = `${w}x${h}`;
+    // chat mode: the conversation fills the column, the text box shows, no head
+    assert.equal(chat.ex, 'flex', tag + ': chat mode shows the exchange');
+    assert.equal(chat.head, 'none', tag + ': chat mode has no head');
+    assert.equal(chat.ta, 'visible'); assert.equal(chat.send, 'visible');
+    // voice mode: the conversation and the text box are gone, the head takes the place
+    assert.equal(voice.ex, 'none', tag + ': voice mode has no exchange'); assert.equal(voice.asks, 'none');
+    assert.equal(voice.ta, 'hidden'); assert.equal(voice.send, 'hidden');
+    assert.notEqual(voice.head, 'none', tag + ': voice mode shows the head');
+    // THE LAYOUT: the mic is at the same place on the screen in both modes, the head is above it and fills the space the conversation had
+    near(voice.mic.x, chat.mic.x, tag + ' the mic x'); near(voice.mic.y, chat.mic.y, tag + ' the mic y'); near(voice.mic.w, chat.mic.w, 'the mic width'); near(voice.mic.h, chat.mic.h, 'the mic height');
+    assert.ok(voice.head_rect.y + voice.head_rect.h <= voice.mic.y + 1, tag + ': the head is above the mic');
+    assert.equal(face.cellsRect.w, voice.head_rect.w, tag + ': the cells take the width of the voice space'); assert.equal(face.cellsRect.h, voice.head_rect.h, tag + ': and its height');
+    assert.equal(face.W * 6, face.H * 12, tag + ': the box of cells is square (a cell is 6 x 12 units)');
+    // THE GRID FOLLOWS THE SPACE: about 14 px per row, W = 2 H
+    const side = Math.min(voice.head_rect.w, voice.head_rect.h);
+    assert.equal(face.H, Math.max(16, Math.min(80, Math.floor(side / 14))), tag + ': the rows follow the space');
+    assert.equal(face.W, 2 * face.H, tag + ': a cell is twice as tall as wide');
+    assert.ok(face.g.every((row) => row.length === face.W), tag + ': every row has W cells');
+    assert.equal(face.viewBox, `0 0 ${face.W * 6} ${face.H * 12}`);
+    // NO FRAME: nothing around the head draws a line, a fill, a shadow or a blur
+    for (const k of ['head', 'cells', 'main']) {
+      assert.ok(colour(face[k].backgroundColor), `${tag}: ${k} has no background (${face[k].backgroundColor})`); assert.equal(face[k].backgroundImage, 'none', `${tag}: ${k} image`);
+      assert.equal(face[k].boxShadow, 'none', `${tag}: ${k} has no shadow`); assert.ok(face[k].backdropFilter === 'none' || face[k].backdropFilter === '', `${tag}: ${k} no blur`);
+      assert.ok(face[k].borderTopStyle === 'none' || colour(face[k].borderTopColor), `${tag}: ${k} has no visible border (${face[k].borderTopStyle} ${face[k].borderTopColor})`);
+      assert.equal(face[k].outlineStyle, 'none', `${tag}: ${k} has no outline`);
+    }
+    assert.equal(face.ns, 'http://www.w3.org/2000/svg'); assert.equal(face.aFill, 'rgb(242, 180, 90)', 'the accent cells are the page\'s amber');
+    assert.equal(chat.main && (await call('api.face()')).main.backgroundColor !== 'rgba(0, 0, 0, 0)', false);
+    // the cells are the console's, cell for cell, at the grid the page picked (the blink tick is the neutral face with the eyes shut)
+    const poses = [];
+    for (let k = 0; k < 40 && !poses.length; k++) { const f = await call('api.face()'); const n = golden[f.H + ':neutral'], b = golden[f.H + ':blink']; if (n && JSON.stringify(f.g) === JSON.stringify(n.g)) poses.push('neutral'); else if (b && JSON.stringify(f.g) === JSON.stringify(b.g)) poses.push('blink'); else await sleep(100); }
+    assert.ok(poses.length, `${tag}: the page's ${face.H}-row neutral face equals a golden frame of the console's renderer`);
+    sameAsConsole(await call('api.face()') && face, poses[0]);
+    seen.push(face.H);
+    await call("api.mood('happy', null)"); await sleep(200);
+    const happy = await call('api.face()');
+    let hp = 'happy'; for (let k = 0; k < 40; k++) { const f = await call('api.face()'); if (JSON.stringify(f.g) === JSON.stringify(golden[f.H + ':happy'].g)) break; await sleep(100); }
+    sameAsConsole(await call('api.face()'), hp);
+    if (shots && w === 1200) {
+      await sleep(150); const png = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(shots, 'voice-happy.png'), Buffer.from(png.result.data, 'base64'));
+      await call("api.mood('neutral', null)"); await sleep(300); const p2 = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(shots, 'voice-neutral.png'), Buffer.from(p2.result.data, 'base64'));
+    }
+    // voice mode off: the page is as it was
+    await call('api.voice(false)'); const back = await call('api.snap()');
+    assert.equal(back.ex, 'flex'); assert.equal(back.head, 'none'); assert.equal(back.ta, 'visible');
+    near(back.mic.x, chat.mic.x, tag + ' the mic x after'); near(back.mic.y, chat.mic.y, tag + ' the mic y after');
+  }
   assert.equal(r.buttons, 1, 'one mic control');
-  assert.equal(r.svg, 'http://www.w3.org/2000/svg', 'the head is an svg');
-  // voice mode off: the page is as it was
-  assert.equal(r.back.ex, 'flex'); assert.equal(r.back.head, 'none'); assert.equal(r.back.ta, 'visible');
-  near(r.back.mic.x, r.chat.mic.x, 'the mic x after'); near(r.back.mic.y, r.chat.mic.y, 'the mic y after');
-  console.log('head_page ok');
+  assert.ok(new Set(seen).size >= 2, 'the three windows give at least two different grids: ' + seen);
+  console.log('head_page ok, grids (rows):', seen.join(', '));
 } finally { br.kill(); srv.kill(); await sleep(300); rmSync(prof, { recursive: true, force: true, maxRetries: 50, retryDelay: 200 }); }

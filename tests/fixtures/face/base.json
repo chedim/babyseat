@@ -1,0 +1,149 @@
+{
+"HEAD_A": 0.46,
+"HEAD_B": 0.92,
+"HEAD_CY": -0.02,
+"JAW_TAPER": 0.4,
+"JAW_FROM": -0.03,
+"JAW_TO": 0.95,
+"HAIR_V": -0.62,
+"HAIR_SIDE_V": -0.46,
+"HAIR_SIDE_FRAC": 0.85,
+"HAIR_ARCH": 0.06,
+"EAR_V0": -0.32,
+"EAR_V1": 0.07,
+"EAR_W": 0.08,
+"EAR_LEAN": 0.035,
+"EAR_Z": -0.05,
+"BROW_SLANT": 0.16,
+"BROW_ARCH": 0.037,
+"BROW_THICK": 0.031,
+"BROW_REACH": 0.16,
+"MOUTH_W": 0.18,
+"LIP0": 0.013,
+"MOUTH_SMILE": 0.1,
+"EDGE_FADE": [
+0.4,
+0.65,
+0.85
+],
+"EDGE_DROP": [
+0.45,
+0.15,
+0.0
+],
+"EDGE_BUCKET_DEG": 15.0,
+"FRINGE_JAG": 0.035,
+"FRINGE_FADE": 0.045,
+"EYE_U": 0.2,
+"EYE_V": -0.14,
+"EYE_RX": 0.11,
+"EYE_RYK": 0.055,
+"EYE_PRX": 0.035,
+"EYE_PRY": 0.045,
+"EYE_WHITE": 0.95,
+"EYE_SOCK": 0.075,
+"EYE_RING": 0.0,
+"GLINT": [
+0.0,
+0.0,
+0.0
+],
+"BROW_V": -0.27,
+"MOUTH_V": 0.46,
+"MOUTH_AMP": 0.07,
+"BODY_B": 0.55,
+"BODY_SHADE": 1.0,
+"CHEEKBONE": 0.12,
+"NOSE_BUMP": [
+-0.08,
+0.22,
+0.18,
+0.014
+],
+"NOSTRIL": [
+0.24,
+0.055,
+0.016
+],
+"NOSE_BOX": [
+0.1,
+-0.08,
+0.27
+],
+"CROWN_V": -9.0,
+"CROWN_DARK": 0.5,
+"CROWN_JAG": 0.05,
+"PATCH": [],
+"PATCH_B": 0.88,
+"ACCENT": [],
+"BEAK": [],
+"TUFTS": [],
+"TUFT_B": 0.9,
+"CURL": [
+0.0,
+0.0,
+0.0,
+0.0
+],
+"EAR_ROUND": 0,
+"UP_BOX": [
+0.04,
+0.38,
+-0.5,
+-0.02
+],
+"LO_BOX": [
+0.0,
+0.22,
+0.34,
+0.66
+],
+"HEAD_C": 0.46,
+"LOCK_PTS": [],
+"LOCK_W": [
+0.022,
+0.017
+],
+"LOCK_TUFT": [
+0.12,
+0.034
+],
+"LOCK_B": 0.8,
+"LOCK_HANG_Z": 0.06,
+"LOCK_LIFT": 0.025,
+"LOCK_SWING": 0.12,
+"MUS_PTS": [],
+"MUS_W": [
+0.04,
+0.016
+],
+"MUS_B": 0.82,
+"MUS_LIFT": 0.04,
+"HAIR_HIDE_Z": -0.02,
+"SLIT_HALF": [
+0.0,
+0.0
+],
+"ARMS": [],
+"ARM_W": [
+0.026,
+0.015
+],
+"ARM_B": 0.74,
+"ARM_TIP": 0.2,
+"ARM_TIP_B": 0.95,
+"ARM_HANG_Z": 0.06,
+"ARM_LIFT": 0.02,
+"ARM_SWING": 0.14,
+"ARM_WAVE": 0.045,
+"ARM_PERIOD": 4.2,
+"MANTLE_SPOTS": [],
+"MANTLE_BOX": [
+0.0,
+0.45,
+-0.92,
+-0.52
+],
+"MANTLE_DRIFT": 0.025,
+"MANTLE_PERIOD": 11.0
+}

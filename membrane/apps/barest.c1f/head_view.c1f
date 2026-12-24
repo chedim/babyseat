@@ -2,17 +2,17 @@ PACK head_view 1
 IMPORT dom 1
 IMPORT shell_view 1
 IMPORT now_view 1
+IMPORT face_chars 1
+IMPORT face_cells 1
 -- THE HEAD IN VOICE MODE (#1143, operator 2026-12-24; docs/console-face.md 5g): while the browser's voice is on (`VoicePage:main.running`, reported by ui/voice.js), the Now page's conversation goes away and
--- Memo's head takes its place in the same column. The mic button is the page's own (`DomNode:now:mic` in `DomNode:now:box`, now_view.c1f; this pack makes no second control): the text box and Send
--- keep their room and are not shown (CSS `nv-voice`), so the mic stays where it is on the screen, and the head is drawn above it.
---   HeadView:main   {on, character}: `on` is set when the Now page is drawn; `character` names the `Character:<name>` that is drawn (a second character is a second entity)
---   Character:baby  the numbers of the face, in the SVG box of 200 x 200 (the page's copy of the baby character of the console, docs/console-face.md 5g: the two are not one file yet)
--- The mood is the nearest word of `Mood:main` as the Now page's state read gives it (`NowView.sv.mood_word`) with the colour of its dials (`mood`); the blink is the shell's clock; the mouth opens while
--- `VoicePage:main.speaking` in a fixed pattern of the clock (a boolean is all the client reports: it is not in step with the audio). Nothing is drawn while voice mode is off.
+-- Memo's head takes its place in the same column, as the console's own ASCII cells (face_cells.c1f, face_chars.c1f), with no frame around it (ui/app.css). The mic button is the page's own (`DomNode:now:mic`
+-- in `DomNode:now:box`, now_view.c1f; this pack makes no second control): the text box and Send keep their room and are not shown (CSS `nv-voice`), so the mic stays where it is on the screen.
+--   HeadView:main   {on}: set when the Now page is drawn; its getters are the grid (`H` rows of `W` = 2 `H` cells from the measured `size` of `DomNode:now:head`), the character's constants (`K`) and the pose (`P`)
+-- The mood is the nearest word of `Mood:main` as the Now page's state read gives it (`NowView.sv.mood_word`) with the colour of its dials (`mood`); the character is `NowView.sv.character` (`Face:main.character`);
+-- the blink is the shell's clock; the mouth opens while `VoicePage:main.speaking` in a fixed pattern of the clock (a boolean is all the client reports: it is not in step with the audio). Nothing is computed while voice mode is off.
 -- NOT BUILT (docs/console-face.md 5g): the 3D turn, the other characters, aging, easing between poses, gaze, irregular blinks, the mouth following a speech level.
--- CONSTANTS TRIED, NOT DECIDED: every number below (the character, the pose table copied from the console's POSES, the blink every 10 s for one tick, the four mouth openings).
+-- CONSTANTS TRIED, NOT DECIDED: 14 px a row and the limits 16 and 80 rows, the pose table copied from the console's POSES, the blink every 10 s for one tick, the four mouth openings.
 
-Character.kind getter: 'character'
 HeadView.kind getter: 'headview'
 
 -- ---- what the person asked for: voice mode, the mood, the speech ----
@@ -39,126 +39,67 @@ HeadView.talk getter:
   ELSE WHEN this.digit in [2, 6]: 0.4
   ELSE: 0.9
 
--- ---- the parts ----
+-- ---- the grid: as many cells as the voice column holds (the page measures `DomNode:now:head`: `size` {w, h}); a cell is twice as tall as wide, the box is square, W = 2 H ----
+HeadView.size getter: ${'DomNode:now:head'}['size']
+HeadView.side getter: min(this.size['w'], this.size['h']) if this.size != None else 0
+HeadView.H getter: max(16, min(80, len([t for t in ${'FaceConst:main'}['ks'] if t >= 1 and t * 14 <= this.side]))) if (this.voice and this.side > 0) else None
+HeadView.W getter: 2 * this.H if this.H != None else None
+HeadView.cols getter: [i for i in ${'FaceConst:main'}['ks'] if i < this.W] if this.W != None else []
+HeadView.cname getter: str(${this.sv}['character'] or 'baby') if str(${this.sv}['character'] or 'baby') in ${'FaceData:main'}['chars'] else 'baby'
+-- the constants of the character: its own where it has them, the vulcan's otherwise (`set_character`)
+HeadView.K getter:
+  WHEN this.H == None: None
+  ELSE:
+    lo = ${'FaceData:main'}['chars'][this.cname]
+    lb = ${'FaceData:main'}['base']
+    {'HEAD_A': (lo['HEAD_A'] if 'HEAD_A' in lo else lb['HEAD_A']), 'HEAD_B': (lo['HEAD_B'] if 'HEAD_B' in lo else lb['HEAD_B']), 'HEAD_CY': (lo['HEAD_CY'] if 'HEAD_CY' in lo else lb['HEAD_CY']), 'JAW_TAPER': (lo['JAW_TAPER'] if 'JAW_TAPER' in lo else lb['JAW_TAPER']), 'JAW_FROM': (lo['JAW_FROM'] if 'JAW_FROM' in lo else lb['JAW_FROM']), 'JAW_TO': (lo['JAW_TO'] if 'JAW_TO' in lo else lb['JAW_TO']), 'EAR_V0': (lo['EAR_V0'] if 'EAR_V0' in lo else lb['EAR_V0']), 'EAR_V1': (lo['EAR_V1'] if 'EAR_V1' in lo else lb['EAR_V1']), 'EAR_W': (lo['EAR_W'] if 'EAR_W' in lo else lb['EAR_W']), 'EAR_LEAN': (lo['EAR_LEAN'] if 'EAR_LEAN' in lo else lb['EAR_LEAN']), 'EAR_ROUND': (lo['EAR_ROUND'] if 'EAR_ROUND' in lo else lb['EAR_ROUND']), 'BROW_SLANT': (lo['BROW_SLANT'] if 'BROW_SLANT' in lo else lb['BROW_SLANT']), 'BROW_ARCH': (lo['BROW_ARCH'] if 'BROW_ARCH' in lo else lb['BROW_ARCH']), 'BROW_THICK': (lo['BROW_THICK'] if 'BROW_THICK' in lo else lb['BROW_THICK']), 'BROW_REACH': (lo['BROW_REACH'] if 'BROW_REACH' in lo else lb['BROW_REACH']), 'BROW_V': (lo['BROW_V'] if 'BROW_V' in lo else lb['BROW_V']), 'MOUTH_W': (lo['MOUTH_W'] if 'MOUTH_W' in lo else lb['MOUTH_W']), 'LIP0': (lo['LIP0'] if 'LIP0' in lo else lb['LIP0']), 'MOUTH_SMILE': (lo['MOUTH_SMILE'] if 'MOUTH_SMILE' in lo else lb['MOUTH_SMILE']), 'MOUTH_V': (lo['MOUTH_V'] if 'MOUTH_V' in lo else lb['MOUTH_V']), 'MOUTH_AMP': (lo['MOUTH_AMP'] if 'MOUTH_AMP' in lo else lb['MOUTH_AMP']), 'EYE_U': (lo['EYE_U'] if 'EYE_U' in lo else lb['EYE_U']), 'EYE_V': (lo['EYE_V'] if 'EYE_V' in lo else lb['EYE_V']), 'EYE_RX': (lo['EYE_RX'] if 'EYE_RX' in lo else lb['EYE_RX']), 'EYE_RYK': (lo['EYE_RYK'] if 'EYE_RYK' in lo else lb['EYE_RYK']), 'EYE_PRX': (lo['EYE_PRX'] if 'EYE_PRX' in lo else lb['EYE_PRX']), 'EYE_PRY': (lo['EYE_PRY'] if 'EYE_PRY' in lo else lb['EYE_PRY']), 'EYE_WHITE': (lo['EYE_WHITE'] if 'EYE_WHITE' in lo else lb['EYE_WHITE']), 'EYE_SOCK': (lo['EYE_SOCK'] if 'EYE_SOCK' in lo else lb['EYE_SOCK']), 'EYE_RING': (lo['EYE_RING'] if 'EYE_RING' in lo else lb['EYE_RING']), 'GLINT': (lo['GLINT'] if 'GLINT' in lo else lb['GLINT']), 'BODY_B': (lo['BODY_B'] if 'BODY_B' in lo else lb['BODY_B']), 'BODY_SHADE': (lo['BODY_SHADE'] if 'BODY_SHADE' in lo else lb['BODY_SHADE']), 'CHEEKBONE': (lo['CHEEKBONE'] if 'CHEEKBONE' in lo else lb['CHEEKBONE']), 'NOSE_BUMP': (lo['NOSE_BUMP'] if 'NOSE_BUMP' in lo else lb['NOSE_BUMP']), 'NOSTRIL': (lo['NOSTRIL'] if 'NOSTRIL' in lo else lb['NOSTRIL']), 'ACCENT': (lo['ACCENT'] if 'ACCENT' in lo else lb['ACCENT']), 'CURL': (lo['CURL'] if 'CURL' in lo else lb['CURL']), 'UP_BOX': (lo['UP_BOX'] if 'UP_BOX' in lo else lb['UP_BOX']), 'LO_BOX': (lo['LO_BOX'] if 'LO_BOX' in lo else lb['LO_BOX']), 'SLIT_HALF': (lo['SLIT_HALF'] if 'SLIT_HALF' in lo else lb['SLIT_HALF'])}
+-- the pose the renderer takes: eyes (shut while blinking), look, look down, brow raise, brow tilt, mouth curve, mouth open (the pose of the mood word; the mouth babbles while speaking)
+HeadView.P getter: [0.0 if this.blink else this.pose[0], 0, 0, this.pose[1], this.pose[2], this.pose[3], this.mouth_open]
+HeadView.mouth_open getter: this.talk if this.speaking else this.pose[4]
+-- the digits (nibbles, lowest first) of `i * 73856093`, the first term of the dither's hash; they depend on the width only
+HeadView.qA getter:
+  lp = ${'FaceConst:main'}['p16']
+  lk = ${'FaceConst:main'}['kn10']
+  [[(((i * 73856093 / lp[kk] + 6755399441055744.0) - 6755399441055744.0) - (1 if ((i * 73856093 / lp[kk] + 6755399441055744.0) - 6755399441055744.0) > (i * 73856093 / lp[kk]) else 0)) for kk in lk] for i in this.cols]
+HeadView.dA getter: [[this.qA[i][kk] - 16 * this.qA[i][kk + 1] for kk in ${'FaceConst:main'}['kn9']] for i in this.cols]
+
+-- the colour of the head: the mood's dials (the console's tint); the accent cells are CSS (`nv-ha`)
 HeadView.fill getter:
   WHEN this.dials == None: 'rgb(94,234,212)'
   ELSE: 'rgb(' + str(${this.dials}['r'] * (0.45 + 0.55 * ${this.dials}['bright'])) + ',' + str(${this.dials}['g'] * (0.45 + 0.55 * ${this.dials}['bright'])) + ',' + str(${this.dials}['b'] * (0.45 + 0.55 * ${this.dials}['bright'])) + ')'
-HeadView.eye_ry getter: ${this.ch}['eye_ry'] * (0.12 if this.blink else 0.35 + 0.65 * this.pose[0])
-HeadView.pup_r getter: min(${this.ch}['pup_r'], this.eye_ry * 0.7)
-HeadView.brow_y getter: ${this.ch}['eye_v'] - ${this.ch}['eye_ry'] - 8 - 9 * this.pose[1]
-HeadView.curve getter: max(-1, min(1, this.pose[3] + ${this.ch}['smile']))
-HeadView.mouth_open getter: this.talk if this.speaking else this.pose[4]
-HeadView.mouth_d getter: 'M ' + str(100 - ${this.ch}['mouth_w']) + ' ' + str(${this.ch}['mouth_v']) + ' Q 100 ' + str(${this.ch}['mouth_v'] + 14 * this.curve) + ' ' + str(100 + ${this.ch}['mouth_w']) + ' ' + str(${this.ch}['mouth_v']) + ' Q 100 ' + str(${this.ch}['mouth_v'] + 14 * this.curve + 36 * this.mouth_open) + ' ' + str(100 - ${this.ch}['mouth_w']) + ' ' + str(${this.ch}['mouth_v']) + ' Z'
-HeadView.brow_l getter: 'M ' + str(100 - ${this.ch}['eye_u'] - 12) + ' ' + str(this.brow_y + 7 * this.pose[2]) + ' L ' + str(100 - ${this.ch}['eye_u'] + 12) + ' ' + str(this.brow_y - 7 * this.pose[2])
-HeadView.brow_r getter: 'M ' + str(100 + ${this.ch}['eye_u'] + 12) + ' ' + str(this.brow_y + 7 * this.pose[2]) + ' L ' + str(100 + ${this.ch}['eye_u'] - 12) + ' ' + str(this.brow_y - 7 * this.pose[2])
+HeadView.vb getter: '0 0 ' + str(this.W * 6) + ' ' + str(this.H * 12) if this.W != None else '0 0 12 12'
 
--- nothing is computed for the screen while voice mode is off
-HeadView.paint getter:
-  WHEN not this.voice or this.on != True: None
-  ELSE: {'fill': this.fill, 'eye_ry': this.eye_ry, 'pup_r': this.pup_r, 'brow_l': this.brow_l, 'brow_r': this.brow_r, 'mouth': this.mouth_d}
-
--- ---- the character: data ----
--- the baby of the console (head 0.58 x 0.55 of the box, big eyes set a little low, small round cheeks, a resting smile), in the box 200 x 200
 -- ---- drawn once, when the Now page is drawn (it sets `NowView.on`) ----
 NowView.on on-setter head-draw:
   WHEN this.on == True and ${'HeadView:main'}['on'] != True:
-    ('Character:baby').head_rx = 58
-    ('Character:baby').head_ry = 55
-    ('Character:baby').head_cy = 103
-    ('Character:baby').eye_u = 24
-    ('Character:baby').eye_v = 105
-    ('Character:baby').eye_rx = 10
-    ('Character:baby').eye_ry = 13
-    ('Character:baby').pup_r = 6
-    ('Character:baby').mouth_v = 140
-    ('Character:baby').mouth_w = 15
-    ('Character:baby').smile = 0.3
+    ('FaceConst:main').on = True
+    ('FaceData:main').on = True
     ('DomNode:now:head').parent = 'DomNode:now:main'
     ('DomNode:now:head').before = 'DomNode:now:form'
     ('DomNode:now:head').tag = 'div'
     ('DomNode:now:head').class = 'nv-head'
     ('DomNode:now:head').hidden = True
+    ('DomNode:now:head').measure = True
     ('DomNode:now:head').aria-label = 'Memo'
     ('DomNode:now:head').role = 'img'
-    ('DomNode:now:head:svg').parent = 'DomNode:now:head'
-    ('DomNode:now:head:svg').tag = 'svg'
-    ('DomNode:now:head:svg').viewBox = '0 0 200 200'
-    ('DomNode:now:head:svg').class = 'nv-headsvg'
-    ('DomNode:now:head:face').parent = 'DomNode:now:head:svg'
-    ('DomNode:now:head:face').tag = 'ellipse'
-    ('DomNode:now:head:face').cx = 100
-    ('DomNode:now:head:face').cy = 103
-    ('DomNode:now:head:face').rx = 58
-    ('DomNode:now:head:face').ry = 55
-    ('DomNode:now:head:face').fill = 'rgb(94,234,212)'
-    ('DomNode:now:head:cheekL').parent = 'DomNode:now:head:svg'
-    ('DomNode:now:head:cheekL').tag = 'ellipse'
-    ('DomNode:now:head:cheekL').cx = 62
-    ('DomNode:now:head:cheekL').cy = 124
-    ('DomNode:now:head:cheekL').rx = 9
-    ('DomNode:now:head:cheekL').ry = 6
-    ('DomNode:now:head:cheekL').fill = '#f2b45a'
-    ('DomNode:now:head:cheekL').opacity = 0.55
-    ('DomNode:now:head:cheekR').parent = 'DomNode:now:head:svg'
-    ('DomNode:now:head:cheekR').tag = 'ellipse'
-    ('DomNode:now:head:cheekR').cx = 138
-    ('DomNode:now:head:cheekR').cy = 124
-    ('DomNode:now:head:cheekR').rx = 9
-    ('DomNode:now:head:cheekR').ry = 6
-    ('DomNode:now:head:cheekR').fill = '#f2b45a'
-    ('DomNode:now:head:cheekR').opacity = 0.55
-    ('DomNode:now:head:curl').parent = 'DomNode:now:head:svg'
-    ('DomNode:now:head:curl').tag = 'path'
-    ('DomNode:now:head:curl').d = 'M 100 49 Q 104 36 114 41 Q 119 47 111 50'
-    ('DomNode:now:head:curl').fill = 'none'
-    ('DomNode:now:head:curl').stroke = '#0b1a17'
-    ('DomNode:now:head:curl').stroke-width = 3
-    ('DomNode:now:head:curl').stroke-linecap = 'round'
-    ('DomNode:now:head:eyeL').parent = 'DomNode:now:head:svg'
-    ('DomNode:now:head:eyeL').tag = 'ellipse'
-    ('DomNode:now:head:eyeL').cx = 76
-    ('DomNode:now:head:eyeL').cy = 105
-    ('DomNode:now:head:eyeL').rx = 10
-    ('DomNode:now:head:eyeL').ry = 13
-    ('DomNode:now:head:eyeL').fill = '#f4f8f7'
-    ('DomNode:now:head:eyeR').parent = 'DomNode:now:head:svg'
-    ('DomNode:now:head:eyeR').tag = 'ellipse'
-    ('DomNode:now:head:eyeR').cx = 124
-    ('DomNode:now:head:eyeR').cy = 105
-    ('DomNode:now:head:eyeR').rx = 10
-    ('DomNode:now:head:eyeR').ry = 13
-    ('DomNode:now:head:eyeR').fill = '#f4f8f7'
-    ('DomNode:now:head:pupL').parent = 'DomNode:now:head:svg'
-    ('DomNode:now:head:pupL').tag = 'circle'
-    ('DomNode:now:head:pupL').cx = 77
-    ('DomNode:now:head:pupL').cy = 106
-    ('DomNode:now:head:pupL').r = 6
-    ('DomNode:now:head:pupL').fill = '#0b1a17'
-    ('DomNode:now:head:pupR').parent = 'DomNode:now:head:svg'
-    ('DomNode:now:head:pupR').tag = 'circle'
-    ('DomNode:now:head:pupR').cx = 123
-    ('DomNode:now:head:pupR').cy = 106
-    ('DomNode:now:head:pupR').r = 6
-    ('DomNode:now:head:pupR').fill = '#0b1a17'
-    ('DomNode:now:head:browL').parent = 'DomNode:now:head:svg'
-    ('DomNode:now:head:browL').tag = 'path'
-    ('DomNode:now:head:browL').fill = 'none'
-    ('DomNode:now:head:browL').stroke = '#0b1a17'
-    ('DomNode:now:head:browL').stroke-width = 3.5
-    ('DomNode:now:head:browL').stroke-linecap = 'round'
-    ('DomNode:now:head:browR').parent = 'DomNode:now:head:svg'
-    ('DomNode:now:head:browR').tag = 'path'
-    ('DomNode:now:head:browR').fill = 'none'
-    ('DomNode:now:head:browR').stroke = '#0b1a17'
-    ('DomNode:now:head:browR').stroke-width = 3.5
-    ('DomNode:now:head:browR').stroke-linecap = 'round'
-    ('DomNode:now:head:mouth').parent = 'DomNode:now:head:svg'
-    ('DomNode:now:head:mouth').tag = 'path'
-    ('DomNode:now:head:mouth').fill = '#2a0f12'
-    ('DomNode:now:head:mouth').stroke = '#0b1a17'
-    ('DomNode:now:head:mouth').stroke-width = 3.5
-    ('DomNode:now:head:mouth').stroke-linejoin = 'round'
-    ('HeadView:main').character = 'baby'
+    ('DomNode:now:head:cells').parent = 'DomNode:now:head'
+    ('DomNode:now:head:cells').tag = 'svg'
+    ('DomNode:now:head:cells').viewBox = '0 0 12 12'
+    ('DomNode:now:head:cells').class = 'nv-headcells'
+    FOR j IN [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79]:
+      ('FaceRow:' + str(j)).j = j
+      ('DomNode:now:head:g:' + str(j)).parent = 'DomNode:now:head:cells'
+      ('DomNode:now:head:g:' + str(j)).tag = 'text'
+      ('DomNode:now:head:g:' + str(j)).class = 'nv-hg'
+      ('DomNode:now:head:g:' + str(j)).x = 0
+      ('DomNode:now:head:g:' + str(j)).y = 12 * j + 9
+      ('DomNode:now:head:g:' + str(j)).lengthAdjust = 'spacing'
+      ('DomNode:now:head:a:' + str(j)).parent = 'DomNode:now:head:cells'
+      ('DomNode:now:head:a:' + str(j)).tag = 'text'
+      ('DomNode:now:head:a:' + str(j)).class = 'nv-ha'
+      ('DomNode:now:head:a:' + str(j)).x = 0
+      ('DomNode:now:head:a:' + str(j)).y = 12 * j + 9
+      ('DomNode:now:head:a:' + str(j)).lengthAdjust = 'spacing'
     ('HeadView:main').on = True
 
 -- ---- voice mode on and off: what is shown, and the layout classes (CSS `nv-voice`, ui/app.css) ----
@@ -171,14 +112,9 @@ HeadView.layout on-setter head-layout:
     ('DomNode:now:main').class = 'nv-main nv-voice' if this.layout[1] else 'nv-main'
     ('DomNode:now:form').class = 'composer nv-composer nv-voice' if this.layout[1] else 'composer nv-composer'
 
--- ---- the face, redrawn when what it shows changes ----
-HeadView.paint on-setter head-paint:
-  WHEN this.paint != None:
-    ('DomNode:now:head:face').fill = this.paint['fill']
-    ('DomNode:now:head:eyeL').ry = this.paint['eye_ry']
-    ('DomNode:now:head:eyeR').ry = this.paint['eye_ry']
-    ('DomNode:now:head:pupL').r = this.paint['pup_r']
-    ('DomNode:now:head:pupR').r = this.paint['pup_r']
-    ('DomNode:now:head:browL').d = this.paint['brow_l']
-    ('DomNode:now:head:browR').d = this.paint['brow_r']
-    ('DomNode:now:head:mouth').d = this.paint['mouth']
+-- the colour and the box of the cells follow the mood and the grid
+HeadView.tint getter: [this.on == True, this.fill, this.vb]
+HeadView.tint on-setter head-tint:
+  WHEN this.tint[0]:
+    ('DomNode:now:head:cells').fill = this.tint[1]
+    ('DomNode:now:head:cells').viewBox = this.tint[2]

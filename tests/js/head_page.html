@@ -16,9 +16,9 @@ try {
   step('start');
   const packs = {};
   for (const [n, p] of [['fetch', '/membrane/packs/fetch.c1f'], ['shell_view', '/membrane/apps/barest.c1f/shell_view.c1f'], ['now_view', '/membrane/apps/barest.c1f/now_view.c1f'],
-    ['voice_view', '/membrane/apps/barest.c1f/voice_view.c1f'], ['head_view', '/membrane/apps/barest.c1f/head_view.c1f']]) packs[n] = await txt(p);
+    ['voice_view', '/membrane/apps/barest.c1f/voice_view.c1f'], ['face_chars', '/membrane/apps/barest.c1f/face_chars.c1f'], ['face_cells', '/membrane/apps/barest.c1f/face_cells.c1f'], ['head_view', '/membrane/apps/barest.c1f/head_view.c1f']]) packs[n] = await txt(p);
   const host = await start(document.getElementById('mount'), { packs });
-  res.errors = host.errors; host.schedule = (fn) => setTimeout(fn, 0);
+  window.__host = host; res.errors = host.errors; host.schedule = (fn) => setTimeout(fn, 0);
   const pack = (eid, prop, v) => { host.f.write(eid, prop, JSON.stringify(v), 1); host.pending.push({ eid, prop, new: v }); host.flush(); };
   const load = (eid, cls) => { if (host.f.get(eid) === 'null') host.f.load(eid, cls, '{}'); };
   const el = (k) => host.nodes.get(k);
@@ -31,19 +31,34 @@ try {
   // one person message and ONE long answer: the exchange fills the column up to its max-height, the geometry a full conversation gives
   const long = Array.from({ length: 80 }, (_, i) => 'Line ' + i + ' of a long answer that makes the conversation fill the column.').join('\n');
   pack('NowView:main', 'chat', [{ id: '1797921000000-00000001', text: 'hello', sent_by: '', at: 1797921000 }, { id: 'membrane--Chat-main-7', text: '', response: long, sent_by: 'reactor', at: 1797921083 }]);
+  for (let i = 0; i < 100 && !(el('DomNode:now:head') && el('DomNode:now:head:cells') && document.querySelectorAll('.nv-hg').length === 80); i++) await new Promise(r => setTimeout(r, 50));
   await frame(); await frame();
   const snap = () => ({
     mic: rect('DomNode:now:mic'), main: rect('DomNode:now:main'), box: rect('DomNode:now:box'),
     ex: cs('DomNode:now:ex', 'display'), asks: cs('DomNode:now:asks', 'display'), head: cs('DomNode:now:head', 'display'), ta: cs('DomNode:now:input', 'visibility'),
     send: cs('DomNode:now:send', 'visibility'), micShown: cs('DomNode:now:mic', 'display'), head_rect: el('DomNode:now:head') ? rect('DomNode:now:head') : null,
+    inner: [innerWidth, innerHeight],
   });
+  // what the face is made of, as the browser has it: the rows of the two text layers, the box of the cells, and every style that could be a frame
+  const frameStyle = (k) => { const c = getComputedStyle(el(k)); return { borderTopColor: c.borderTopColor, borderTopStyle: c.borderTopStyle, backgroundColor: c.backgroundColor, backgroundImage: c.backgroundImage, boxShadow: c.boxShadow, backdropFilter: c.backdropFilter, outlineStyle: c.outlineStyle }; };
+  const face = () => {
+    const rows = (k) => [...document.querySelectorAll('.' + k)].filter((n) => n.textContent.length > 0).map((n) => n.textContent);
+    const svg = el('DomNode:now:head:cells');
+    const g = [...document.querySelectorAll('.nv-hg')].map((n) => n.textContent), a = [...document.querySelectorAll('.nv-ha')].map((n) => n.textContent);
+    const H = g.findIndex((t) => t === ''), n = H < 0 ? g.length : H;
+    return { H: n, W: n ? g[0].length : 0, g: g.slice(0, n), a: a.slice(0, n), viewBox: svg.getAttribute('viewBox'), svg: svg.getBoundingClientRect().toJSON(), cellsRect: (() => { const r = el('DomNode:now:head:cells').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })(),
+      gFill: getComputedStyle(document.querySelector('.nv-hg')).fill, aFill: getComputedStyle(document.querySelector('.nv-ha')).fill,
+      head: frameStyle('DomNode:now:head'), main: frameStyle('DomNode:now:main'), cells: frameStyle('DomNode:now:head:cells'), box: frameStyle('DomNode:now:box'), form: frameStyle('DomNode:now:form'),
+      ns: svg.namespaceURI, text_ns: document.querySelector('.nv-hg').namespaceURI };
+  };
+  window.api = {
+    snap, face, frame,
+    voice: async (on) => { pack('VoicePage:main', 'running', on); await frame(); await frame(); },
+    mood: async (word, dials) => { pack('NowView:main', 'st', { mood_word: word, mood: dials || null }); await frame(); await frame(); },
+    speaking: async (on) => { pack('VoicePage:main', 'speaking', on); await frame(); },
+  };
   res.chat = snap();
-  pack('VoicePage:main', 'running', true); await frame(); await frame();
-  res.voice = snap();
   res.buttons = document.querySelectorAll('button.nv-mic').length;
-  res.svg = !!el('DomNode:now:head:svg') && el('DomNode:now:head:svg').namespaceURI;
-  pack('VoicePage:main', 'running', false); await frame(); await frame();
-  res.back = snap();
-  res.done = true; step('done');
-} catch (e) { res.error = String(e && e.stack || e); res.done = true; step('error'); }
+  res.ready = true; res.done = true; step('ready');
+} catch (e) { res.error = String(e && e.stack || e) + ' nodes: ' + [...(window.__host ? window.__host.nodes.keys() : [])].filter(k => k.startsWith('DomNode:now')).slice(0, 60).join(' '); res.done = true; step('error'); }
 </script>

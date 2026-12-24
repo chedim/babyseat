@@ -1172,6 +1172,7 @@
       "Face.age_to": "Int",
       "Face.beat": "Num?",
       "Face.beat_s": "Int",
+      "Face.character": "Text",
       "Face.dir": "Text",
       "Face.kind": "Text",
       "Face.mood_file": "Text",
