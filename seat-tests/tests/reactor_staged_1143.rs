@@ -530,3 +530,31 @@ fn a_value_that_several_properties_hold_is_listed_once_by_the_first_that_holds_i
     assert!(!lines.iter().any(|l| l.starts_with("Reactor:1.last_person")), "a member of a listed list is not listed again: {lines:?}");
     assert!(lines.iter().any(|l| l.starts_with("Reactor:1.boots")), "a value no other line holds stays: {lines:?}");
 }
+
+#[test]
+fn the_worked_reply_the_edit_question_shows_is_an_answer_the_seat_takes_and_delivers() {
+    let h = host();
+    chat(&h);
+    staged(&h);
+    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
+    h.pump();
+    to_edit(&h);
+    let ex = h.get("Reactor:1", "stages")[3][3].as_str().unwrap().replace("<id>", "1-r1");
+    let calls: J = serde_json::from_str(&format!("[{ex}]")).expect("the example is a list of calls");
+    say(&h, "Reactor-1-4", calls);
+    let m = "membrane::Chat:main:message:1-r1";
+    assert_eq!(mist(&h), "", "the example the question shows is taken");
+    assert_eq!(h.get("membrane::Chat:main", "members"), json!([m]), "the example writes the message and joins it to the chat");
+    assert!(!h.get(m, "text").as_str().unwrap_or("").is_empty());
+}
+
+#[test]
+fn an_empty_list_is_taken_by_the_optional_functions() {
+    let h = host();
+    staged(&h);
+    for (i, want) in [(1, "examine"), (2, "predict"), (3, "edit"), (4, "fork"), (5, "learn")] {
+        say(&h, &format!("Reactor-1-{i}"), json!([]));
+        assert_eq!(h.get("Reactor:1", "sname"), json!(want), "after {i}: {}", mist(&h));
+        assert_eq!(mist(&h), "");
+    }
+}
