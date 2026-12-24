@@ -1,6 +1,6 @@
 # Voice presence: the seat hears the room and speaks only when it should (#1143; design)
 
-Status: **design, nothing of section 3 or later is built.** What exists today is section 1. Every number written here is a proposal, not approved; they are listed together in section 13.
+Status: **design; of section 12 only step 2's peer is built** (`graphlink-voice` in the graphlink repository, docs/voice-peer.md there: capture, voice activity and speech to text on the Legion, installed disabled and not wired into the seat). Nothing else of section 3 or later is built. What exists today is section 1. Every number written here is a proposal, not approved; they are listed together in section 13.
 
 The operator's requirement, as given (2026-12-24): *when the seat uses voice it must keep situational awareness: it should not respond when it is not talked to, and it uses voice analysis to know who is talking. It should feel present, not requiring a wake word, but not intrusive, unless it needs to raise something or ask something.*
 
@@ -200,6 +200,7 @@ Everything below must be checked (the licence of the exact file, its size, that 
 
 1. **Today:** the page's push-to-talk voice (the mic button, the room). Add the face's states for it (`listening`, `speaking`) and the page head's mouth; no new peer.
 2. **The voice peer, capture only:** VAD and STT on the Legion, text rows into the seat, still answered like a typed message (no decision yet), with the hard mute and the face's states. The first slice that uses the Legion's microphone. Needs: the sound-card access (a system setting the operator approves), the VAD and STT files.
+   **Built, not wired (2026-12-24):** the peer `graphlink-voice` (entities `Mic:main` with `muted`, which it starts as true, and `Utterance:<n>`), a service on the Legion with `SupplementaryGroups=audio`, installed disabled. Measured there: the built-in microphone works (noise floor about 100 of 32768); word error rate 0.11 on synthetic speech; **about 12.8 s to read a 4 s utterance with 4 threads** (24.7 s with 2, 7.4 s with 8), far from conversational: a smaller model, a shorter encoder window or more cores are the next step. To wire it into the seat: a peer entry for `legion-voice` at `192.168.1.193:7021` in `start_head.py` like the other Legion peers, a bridge token for the namespace, and a restart; nothing in the seat reads `Utterance` yet.
 3. **Speaker identity:** the embedding in the peer, voiceprints and enrolment in the seat, the person's name on the message. Needs the embedding file.
 4. **The addressee decision:** the cold-start question, the conversation window, the four outcomes, the log and the learned head, the scene tests of section 8. From here "silent" is real.
 5. **Speech out from the peer:** TTS in the peer with `speaking` and `level`; the mouth follows the level; the room's output choice includes the peer.
@@ -221,6 +222,7 @@ Everything below must be checked (the licence of the exact file, its size, that 
 - tier 1 repeat interval: until acknowledged, on a long interval (not fixed here); tier 2 re-ask gap: 20 min and a third time in the chat only; tier 3 quiet room: 2 min;
 - the first-word latency target: 2 s for a short answer;
 - the resident memory budget of the audio side: about 2 GB;
+- the voice peer's cutting and reading numbers (slice one): speech probability 0.5, pre-roll 300 ms, end of utterance after 600 ms of quiet, at least 250 ms of speech, at most 20 s per utterance, 4 reading threads, the last 20 utterances kept, the word error rate the test accepts 0.25, the retry of a device that fails every 5 s;
 - **the learned head (4b):** the features listed there; a logistic head first and a one-hidden-layer head only if the first flattens; the labels' window for repeats (a few seconds, to be set from the first logs); the size of the rolling held-out window; **the handover rule: the head decides first when, on the held-out window, it agrees with the small model at least a fraction of the time (proposal 0.9) and its false `address` rate is no worse; low confidence goes to the small model; both unsure is `silent`**; the log's expiry (proposal 30 days);
 - the number of enrolment samples a voiceprint keeps, and the match cosine for "known" (the first run of the scene tests sets them; nothing is chosen before it);
 - the decision's own thresholds in the scene tests (the false `address` rate that is acceptable);
