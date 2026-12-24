@@ -181,13 +181,14 @@ fn two(h: &Host) {
 }
 
 #[test]
-fn a_think_call_with_a_model_is_a_subroutine_on_that_model_and_its_text_is_the_note() {
+fn a_think_call_with_a_model_starts_a_child_that_runs_beside_and_its_note_comes_back_later() {
     let h = host();
     two(&h);
     say(&h, "Reactor-1-1", json!([["what is 2 and 2", "Peer:local"]]));
     let kid = "Reactor:think-Reactor-1-1-0";
     assert_eq!(h.get(kid, "server"), json!("local"), "the child thinks on the model that was named");
-    assert_eq!(h.get("Reactor:1", "open"), J::Null, "the caller waits for the child");
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the caller is asked the next question at once");
+    assert_eq!(h.get("Reactor:1", "sname"), json!("examine"), "the round goes on");
     let krid = "Reactor-think-Reactor-1-1-0-1";
     assert_eq!(h.get(kid, "open"), json!(krid));
     assert_eq!(h.get(&format!("membrane::LlmRequest:{krid}"), "settings")["max_new"], json!(321), "a child asks with the settings of its parent");
@@ -196,8 +197,11 @@ fn a_think_call_with_a_model_is_a_subroutine_on_that_model_and_its_text_is_the_n
     sayns(&h, "local", "Reactor-think-Reactor-1-1-0-7", json!([["four", "true"]]));
     assert_eq!(h.get("ForkReport:think-Reactor-1-1-0", "text"), json!("four"), "the child's last note is what it hands back");
     assert_eq!(h.get(kid, "server"), J::Null, "the child is retired");
-    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the caller goes on");
-    assert!(user(&h, "Reactor-1-2").contains("four"), "the note the child handed back is in the log: {}", user(&h, "Reactor-1-2"));
+    say(&h, "Reactor-1-2", json!([]));
+    assert!(user(&h, "Reactor-1-3").contains("four"), "the note the child handed back is shown in a later question: {}", user(&h, "Reactor-1-3"));
+    say(&h, "Reactor-1-3", json!([]));
+    say(&h, "Reactor-1-4", json!([]));
+    assert!(!user(&h, "Reactor-1-5").contains("four"), "and only once: {}", user(&h, "Reactor-1-5"));
 }
 
 #[test]

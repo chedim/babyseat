@@ -2006,8 +2006,6 @@
       "Reactor.shown": "Dict",
       "Reactor.sids": "List(Any)",
       "Reactor.sj": "Any",
-      "Reactor.skid_wait": "Bool",
-      "Reactor.skids": "Any",
       "Reactor.slearn_bad": "Text?",
       "Reactor.slearn_due": "List(Any)",
       "Reactor.slearn_err": "List(List(Any))",

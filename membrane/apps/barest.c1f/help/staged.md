@@ -14,7 +14,7 @@ Each call is a list of 2 arguments.
 Argument 1, the topic: what to think about, in your own words. It is looked up in the memory of the graph (`(nothing found)` when there is nothing).
 Argument 2, the model: `Peer:<name>` to think the topic through there, in a job of its own, or an empty text to keep the topic as your note.
 
-Several calls are several topics: they are thought side by side and the round goes on when all have come back.
+Several calls are several topics: they are thought side by side. You do not wait for a thought on a model: the round goes on, and its answer comes back in a later question, shown once, in the `Forks:` line.
 
     [["what the person asks for", ""], ["how to answer it", "Peer:<name>"]]
 
