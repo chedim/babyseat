@@ -395,7 +395,7 @@ The first effect to leave the engine (docs/entity-api.md, rule 9). The peer EXPO
 - **Reads** of `File:<path>` and `Dir:<path>` (`fs.c1f`) stay on the engine's `read`, `stat` and `listdir`, read-only, until the peer lists a folder.
 - **Needs.** A `graphlink-fs` release, a cliffvm release without the File verbs, and the dist that ships both (`scripts/dist/fetch_cliffvm.sh`); the pins move to them.
 
-## 18d. The timers, http and sql peers: `graphlink-cron`, `graphlink-http`, `graphlink-sql` (graphlink 0.3.2; operator 2026-12-23)
+## 18d. The timers, http and sql peers: `graphlink-cron`, `graphlink-http`, `graphlink-sql` (graphlink 0.3.3; operator 2026-12-23)
 
 The other effects that left the engine (docs/entity-api.md). Each peer EXPOSES a graph, the seat EDITS it, the peer makes the world match; cliffvm has no driver for `Cron.arm`, `Fetch.request` or `SqlQuery.run`. The three are joined like `Peer:fs` and `Peer:os`: the wizard (`membrane/packs/wizard.c1f`) makes `Peer:cron`, `Peer:http` and, with the boot fact `sql_db`, `Peer:sql` (mode: the fact `sql_mode`, `ro` unless told), on the version 2 link with the same `queue_bytes`, `window`, `stall_s`, `reassembly_bytes`; a seat whose owner declares the `peers` fact lists them there (a second database is a second `graphlink-sql` peer with its own `--ns`). `scripts/dist/fetch_cliffvm.sh` puts the programs in the dist's `bin/` (`cargo install graphlink-<peer> --version "$(cat GRAPHLINK_VERSION)"`).
 
