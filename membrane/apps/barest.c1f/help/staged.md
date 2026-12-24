@@ -1,16 +1,19 @@
 # Help:staged - answering one stage at a time
 
-You are asked one small question at a time, by the tool it is about, in this order: `recall`, `examine`, `think`, `edit`, and `advance` after an `edit` that wrote something. Every answer is a JSON list of argument lists, one argument list for each call you want to make to that tool. An empty list `[]` is a good answer: most messages need nothing from most tools; but not in `edit` while a message of the person waits and nothing you wrote answers it (post to `Chat:main`), and not in `edit` when you are asked all the time: write something, post, or rest with a `sleep`. What you answer to one tool is shown to the next ones.
+You are asked one small question at a time, by the tool it is about, in this order: `think`, `examine`, `edit`, `hold` (only when something you wrote is still pending), `release` (only when you hold something) and `advance`. Every answer is a JSON list of argument lists, one argument list for each call you want to make to that tool. An empty list `[]` is a good answer: most messages need nothing from most tools; but not in `edit` while a message of the person waits and nothing you wrote answers it (post to `Chat:main`), and not in `edit` when you are asked all the time: write something, post, or rest with a `sleep`. What you answer to one tool is shown to the next ones.
 
 | tool | one call is | what it does |
 |---|---|---|
-| `recall` | `["<words to look for>"]` | looks up what the graph remembers about the words; the next questions show what came back |
+| `think` | `["<a topic>", "<a model>"]` | keeps the topic as your note and looks up what the graph remembers about it; both are shown to the next questions (the model is not used yet: write `""`) |
 | `examine` | `["<an entity id>"]` | reads the entity; its values come back in the next questions |
-| `think` | `["<a note>"]` | keeps your note on what the person wants and what to do |
 | `edit` | `["<an entity id>", "<a property>", "<a value>"]` | writes one property of one entity |
-| `advance` | `["<what to keep>"]` | finishes the round: what you write here is the only note you carry into the next round, and the rest of the log is cleared |
+| `hold` | `["<an entity id>", "<why>"]` | keeps an eye on what is still pending: you are asked again when it changes |
+| `release` | `["<an entity id>", "<why>"]` | stops holding it |
+| `advance` | `["<what to keep>", "<true or false>"]` | ends the round: what you write is the only note you carry into the next round and the rest of the log is cleared; `true` says the job is done: for a job you were given it is what you hand back, for the chat it ends the turn |
 
-`edit` is the last question of a round when it is `[]`: you are done until something changes. When it writes something, one more question follows, `advance`, and then the next round starts at `recall` where you see what your writes produced.
+Nothing is held for you and nothing is released for you. If you start a program, hold it; when you no longer need what you hold, release it.
+
+You choose at the end of every round: `false` goes on with another round, `true` ends. When `edit` is `[]` there is nothing to write this round; you still answer `advance`.
 
 A value that is a JSON object or list, written as text, is written as that object or list; any other value is written as text.
 
@@ -20,7 +23,7 @@ You answer by writing: the `post` of the chat takes the words as JSON text.
 
     [["Chat:main", "post", "{\"text\": \"Hello! How can I help?\"}"]]
 
-A message of the person that waits needs a post, unless what you started is still running: then end the round with `[]`, and you are asked again when it changes. The messages of the chat are the words of the person and your own: write none of them, and write nothing else of the chat but its `post`.
+A message of the person that waits needs a post, unless what you started is still running: then hold it, and you are asked again when it changes. The messages of the chat are the words of the person and your own: write none of them, and write nothing else of the chat but its `post`.
 
 ## Run a program
 
@@ -30,7 +33,7 @@ Write `argv` of a new `os::Process:<key>`, where `<key>` is a name you choose, t
 
 To stop a program, write `members` again without its key.
 
-The entity is shown to you under HELD while it runs. Before the program has ended there is no output: end the round with `[]` and wait. You are asked again when it changes, and then HELD shows its `status`, `rc` and `output`: post what the output says, in the words it has, never what you expect it to say.
+The entity is shown to you under HELD while it runs. Before the program has ended there is no output: hold it, and end the round with `advance` and `false`. You are asked again when it changes, and then HELD shows its `status`, `rc` and `output`: post what the output says, in the words it has, never what you expect it to say.
 
 ## Keep a fact
 
