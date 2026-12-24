@@ -97,7 +97,7 @@ Only what the seat already records. The journal keeps every write (`ts`, `writer
 - when he was active: the hours of the day, how regular they are from day to day, how much was at night;
 - how often he was refused and how often a round failed (the `refused` and the failure rows of the reactor), and what followed (silence, or a clean start again).
 
-What the journal cannot say: what he READ, because reads are not journaled; how many things he did in parallel and how many peers and hosts he used (Octopus, Gas cloud); what he gave to other seats (Star). The read share (Sage against Kozak) waits for the Activity window (`Activity:main`, docs/cliffvm.md), the engine release after 0.7.3. Until then a Sage is recognised by what he does not write, and the forms that need the missing statistics cannot be told apart in the seat even though their descriptions separate in the check.
+What the journal cannot say: what he READ, because reads are not journaled; how many things he did in parallel and how many peers and hosts he used (Octopus, Gas cloud); what he gave to other seats (Star). The read share (Sage against Kozak) waits for the Activity window (`Activity:main`, docs/cliffvm.md), cliffvm 0.7.4, pinned; the summary that reads it is not built. Until then a Sage is recognised by what he does not write, and the forms that need the missing statistics cannot be told apart in the seat even though their descriptions separate in the check.
 
 The summary is one short paragraph of plain sentences built from those counts (a getter, later); its wording is the vocabulary the descriptions are written in, which is what the check of section 7 tests.
 

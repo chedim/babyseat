@@ -388,7 +388,7 @@ The host publishes it on the entity `Stats:eval` (class `Stats`, RESIDENT, decla
 
 ## Activity: `Activity:main` and `GET /ui/fieldvm/activity` (#1143)
 
-NEEDS THE CLIFFVM RELEASE AFTER 0.7.3 (commits `5e28453` and `8862dde` of the engine's repository): NOT PINNED YET. The pack, the route and the test below are in this tree; on the pinned 0.7.3 the engine publishes nothing on `Activity:main` (the paragraph "On the pinned release" says what the route does then).
+Published by cliffvm 0.7.4, the pinned release (commits `5e28453`, `8862dde` and `a3ecf39` of the engine's repository). The pack, the route and the test below are in this tree; on a cliffvm before 0.7.4 the engine publishes nothing on `Activity:main` (the paragraph "Before 0.7.4" says what the route does then).
 
 Which entity's getter was recomputed and which entity's setter fired, in the last second, is a read of the entity `Activity:main` (class `Activity`, RESIDENT, declared by the shipped pack `activity`, in `barest.packs`; the engine publishes it: `cliffvm:src/stats.rs`, the header, "ACTIVITY"). Read-only, plain data in getters: `rows` (`[{kind: 'getter'|'setter', eid, prop, n, ms}]`, the busiest keys first, at most 200 (a proposal, not approved), `n` runs and `ms` self time as in `Stats:eval`), `other` (`{n, ms}`: the true runs and time of every key not in `rows`), `total_calls`, `total_ms` (`sum(rows.n) + other.n == total_calls`: nothing is hidden, only collapsed), `window_s` (its own window, 1 s: the operator's choice, `Stats:eval` keeps 10 s) and `at`. Only a RUN counts: a getter read that hits its cache runs nothing and is not seen. The table holds at most 1024 keys (a proposal, not approved); when it is full the least active half folds into `other` with its true counts.
 
@@ -396,9 +396,9 @@ It is meant to PAUSE WHEN NOTHING READS IT. The read is the consumer signal: cou
 
 **The route** `GET /ui/fieldvm/activity?n=<cap>` (`door_fieldvm.c1f`, the page's token like the other `/ui/fieldvm` routes; GET only) answers `{at, window_s, rows, other, total_calls}`: the entity's values, `rows` cut to the first `n` (`n` is required, at least 1, no default; a missing or smaller `n` is a 400, as for `/writes`). The route is the consumer: its getters read `Activity:main` only for a request on this route (`this.route == '/ui/fieldvm/activity'`), so a page or a console that polls it keeps the counting on, and one that stops lets it pause. The answer is the last window the engine published: the first call after a pause answers the old window (`at` says how old), the second call a second later the new one. The polling is itself activity: the request's own getters show up in `rows` (`Request:<n>`), which a view may hide.
 
-**On the pinned release** (0.7.3) the engine has no `Activity` class publisher: the entity exists (the pack declares it) with no values, and the route answers `{at: null, window_s: null, rows: [], other: {n: 0, ms: 0}, total_calls: 0}`.
+**Before 0.7.4** the engine has no `Activity` class publisher: the entity exists (the pack declares it) with no values, and the route answers `{at: null, window_s: null, rows: [], other: {n: 0, ms: 0}, total_calls: 0}`.
 
-Test: `seat-tests/tests/activity_route_1143.rs` (the cap and the 400, the shape of a real second's rows and that rows plus `other` are `total_calls`; it skips itself on a cliffvm that has no activity window, the pinned 0.7.3 among them: `CLIFFVM_DIST` of a build of `a3ecf39` or later runs it, the pause test included).
+Test: `seat-tests/tests/activity_route_1143.rs` (the cap and the 400, the shape of a real second's rows and that rows plus `other` are `total_calls`; it skips itself on a cliffvm that has no activity window (0.7.3 and before); the pinned 0.7.4 runs it, the pause test included).
 
 ## The barest agent seat: the MCP door and the flat chat (#1143, `main`)
 
