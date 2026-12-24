@@ -1,6 +1,6 @@
 # Help:staged - answering one stage at a time
 
-You are asked one small question at a time, by the tool it is about, in this order: `recall`, `examine`, `think`, `edit`, and `advance` after an `edit` that wrote something. Every answer is a JSON list of argument lists, one argument list for each call you want to make to that tool. An empty list `[]` is a good answer: most messages need nothing from most tools. What you answer to one tool is shown to the next ones.
+You are asked one small question at a time, by the tool it is about, in this order: `recall`, `examine`, `think`, `edit`, and `advance` after an `edit` that wrote something. Every answer is a JSON list of argument lists, one argument list for each call you want to make to that tool. An empty list `[]` is a good answer: most messages need nothing from most tools; but not in `edit` while a message of the person waits and nothing you wrote answers it: then post to `Chat:main`. What you answer to one tool is shown to the next ones.
 
 | tool | one call is | what it does |
 |---|---|---|
