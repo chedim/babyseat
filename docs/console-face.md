@@ -1,0 +1,384 @@
+# The console face: Memo on the screen of its own machine
+
+Mostly design. Built on branch `main`, in no release: `Face:main`'s state getters of section 2 and the files of section 5f that a preview of the face on the host machine reads (`membrane/packs/face.c1f`, test `seat-tests/tests/face_feed_1143.rs`). Not built: the console peer, the frames, the graph, `Face:main.nodes` and everything after section 5f; no unit file exists for them. Related: docs/graph-link.md (section 18, the seat's local peers and the bridges), docs/reactor.md (the staged mode: the stages and the states the face shows), docs/messenger.md (the chat's properties), docs/ui-rebuild-plan.md (the page is c1f view packs; this is the same idea for a text console), docs/porting-brief.md (the rules for c1f and Rust work).
+
+## 1. What it is
+
+A machine that hosts Memo (the Lenovo box, Ubuntu Server) boots into text mode and shows a login prompt on its console. This replaces what is on `tty1` with a screen that is Memo: a face drawn like a low-resolution video portrait on a phosphor monitor, in front, and a slow graph of the entities Memo is working on, behind. The face says what Memo is doing in one look (idle, thinking, a person waits, writing, in a refusal loop, resting); the graph says what it is touching. A console on another tty keeps the login prompt, so the machine is never locked out of.
+
+The style is a human-ish face made of dense shaded characters (a brightness ramp), scanlines, one phosphor colour: uncanny, not a cartoon, not a cabinet with reels, not an emoticon. The face shows states only; it has no voice. The graph is the same data the page can show, so the console, the page and a phone later read one thing.
+
+## 2. `Face:main`: the state, as getters
+
+One entity of the seat, `Face:main`, with getters only (no verbs, no setters a program calls; docs/entity-api.md). Each getter reads properties that exist today on the chat's reactor (`Chat:main` is the reactor, `membrane/packs/reactor.c1f`, `membrane/packs/chat.c1f`):
+
+| `Face:main.state` | when | read from |
+|---|---|---|
+| `waiting` | a message of a person waits for an answer | `Chat.unanswered` is not null (the list `Chat.waiting_now`) |
+| `refusing` | the seat refused the model's answer and asks the same function again | `Reactor.smistview` is not empty (`Reactor.smist` holds the refusals, `Reactor.sround` the round); see the open decisions on how long a loop is |
+| `writing` | the model is answering in `edit` or teaching in `learn` | `Reactor.sname` is `edit` or `learn` while `Reactor.open` is not null |
+| `thinking` (the stage name in `Face:main.stage`) | a question is out to the model | `Reactor.open` is not null; the stage is `Reactor.sname` (`think`, `examine`, `predict`, `edit`, `fork`, `hold`, `release`, `learn`, `advance`) |
+| `asleep` | the reactor rests: a `sleep`, or a turn that wrote nothing and waits for a change | `Reactor.sleeping` |
+| `idle` | none of the above | |
+
+When several hold, the first row from the top wins: what a person needs to see first wins (a flagged choice; see the decisions). `Face:main.stage` is a plain text, `Face:main.waiting` the number of unanswered messages (`len(Chat.waiting_now)`), `Face:main.nodes` the list of ids the graph draws (section 5). The getters read; nothing writes them from outside. They are lazy getters, so the face is never one round behind (docs/reactor.md, the staged question's getters).
+
+## 3. The console
+
+**The surface is the Linux virtual console in text mode** (`fbcon` on `tty1`), not a browser and not a graphics mode. That sets the limits the frames respect:
+
+- **16 colours.** No 256-colour and no truecolour on the console. One phosphor is drawn as a ramp of the 16 slots: the palette is reprogrammed at start (the OSC `P` escape, `\e]P<n><rrggbb>`, or `setvtrgb`) so slots 0 to 7 are steps of one green and slots 8 to 15 steps of one amber, and the paint step picks the slot by brightness. The ramp values are the operator's to choose (decision 3).
+- **Glyphs are the console font's.** ASCII plus the shade and block characters `░ ▒ ▓ █` in a font that has them (Terminus is the candidate; `setfont`, the font is a decision, decision 4). The frames below use the ASCII ramp ` .:-=+*#%@` so they render anywhere; the paint step maps the ramp to the shade glyphs where the font has them.
+- **Scanlines are alternating dim rows.** A scanline is not a character: the paint step draws every second row one palette step darker, and the "rolling" scanline of the thinking state is one bright row that moves down.
+- **The grid is the font's and the mode's.** The frames here are drafts at 40 columns by 20 rows; the real size is a parameter, whatever the console gives (`stty size`), and the paint step scales a frame by repeating or dropping rows and columns. No constant is fixed in the design.
+- **Portrait.** The Legion Go's panel is natively portrait, so the console is rotated: `fbcon=rotate:1` on the kernel command line. This is **to check on the box**; nothing here claims it works. The frames are drawn for the grid after the rotation.
+
+**The console peer** is a separate small program, its own repository and binary, never inside the seat (docs/graph-link.md section 18: peers are programs of the graphlink family; the seat holds no socket). It:
+
+- connects to the seat like any peer (shared memory on the same machine, the TCP bridge from another one) and subscribes to `Face:main` and the nodes it names (`sub`, docs/graph-link.md section 4);
+- draws frames to the tty with ANSI escapes on a timer of its own for the blink, the scan and the mouth, and on every change it is told about for the state;
+- runs as a systemd service bound to `tty1` (`TTYPath=/dev/tty1`, `StandardInput=tty`, with `getty@tty1` masked), and leaves `getty@tty2` for the login prompt;
+- holds a token for the seat (its own file, mode 600, the same peer token as the other peers; docs/auth.md).
+
+It is not: a second seat, a place for logic, or a Python program. The seat decides the state (section 2); the drawing rules, which frame a state uses and how a node brightens, are c1f in a pack the peer is given (docs/porting-brief.md: behaviour is c1f, Rust is only the host); the Rust program only paints what that pack says and reads the keyboard for nothing but "switch to tty2". No new Python logic, no drawing code in the seat.
+
+Components load from boot: the unit starts after the network and the seat's unit, and shows the face asleep with the text "waiting for the seat" until `Face:main` answers, so a machine that boots shows Memo before anything is ready.
+
+## 4. The frames
+
+Plain text, one frame per state at 40 by 20 (the size is a parameter, section 3). The head is a shaded portrait on the ASCII ramp, glasses and all; the eyes, the mouth and the scanline are what change between frames. The colour named under each is the palette slot the paint step uses, not a character. These are drafts to look at, not a fixed set: the portrait work is what the operator will want to change.
+
+Idle: half-lidded eyes, the mouth shut. The phosphor is green.
+
+```
+              .::-====-::.
+           .:-=+**####**+=-:.
+         :-=+*##%%%%%%%%##*+=-:
+        -=+*#%%@@@@@@@@@@%%#*+=-
+      :=+*#%@@%%##****##%%@@%#*+=:
+      +*#%@%#*+==-::::-==+*#%@%#*+
+      *#%@%*+=-:..    ..:-=+*%@%#*
+     #%@%*+-:.            .:-+*%@%#
+@%#+-  :-=+*##*+=-:      :-=+*##*+=-:  -
+ %@*=:   .:====:.      .:====:.   :=*@%
+ %@*=. (  ------  )--(  ------  ) .=*@%
+%@#+-:   '-....-'      '-....-'   :-+#@%
+     %%#*+-:.   .:-=-:.   .:-+*#%%
+     #%#*+=-:.   ..@..   .:-=+*#%#
+     %#*+=-:..  .:=@@=:.  ..:-=+*#%
+     #*+=-:..   .:-@@-:.   ..:-=+*#
+   *+=-:.   -=+*######+*+=-   .:-=+*
+    +=-:.     .:-=++++=-:.     .:-=+
+   =-:.        '-=====-'        .:-=
+    -:.    .:-=+*#%%%%#*+=-:.    .:-
+```
+
+Idle, the slow blink (every few seconds): the eyes close for a moment.
+
+```
+              .::-====-::.
+           .:-=+**####**+=-:.
+         :-=+*##%%%%%%%%##*+=-:
+        -=+*#%%@@@@@@@@@@%%#*+=-
+      :=+*#%@@%%##****##%%@@%#*+=:
+      +*#%@%#*+==-::::-==+*#%@%#*+
+      *#%@%*+=-:..    ..:-=+*%@%#*
+     #%@%*+-:.            .:-+*%@%#
+@%#+-  :-=+*##*+=-:      :-=+*##*+=-:  -
+ %@*=:   ..:--:..      ..:--:..   :=*@%
+ %@*=. (__________)--(__________) .=*@%
+%@#+-:   ..:--:..      ..:--:..   :-+#@%
+     %%#*+-:.   .:-=-:.   .:-+*#%%
+     #%#*+=-:.   ..@..   .:-=+*#%#
+     %#*+=-:..  .:=@@=:.  ..:-=+*#%
+     #*+=-:..   .:-@@-:.   ..:-=+*#
+   *+=-:.   -=+*######+*+=-   .:-=+*
+    +=-:.     .:-=++++=-:.     .:-=+
+   =-:.        '-=====-'        .:-=
+    -:.    .:-=+*#%%%%#*+=-:.    .:-
+```
+
+Thinking: the eyes look left, then right, and one bright scanline rolls down the picture (the scan row moves a row or two per tick). Green. The stage name (`think`, `edit`, ...) is written under the picture in a status line, not in the face.
+
+```
+              .::-====-::.
+           .:-=+**####**+=-:.
+         :-=+*##%%%%%%%%##*+=-:
+        -=+*#%%@@@@@@@@@@%%#*+=-
+      :=+*#%@@%%##****##%%@@%#*+=:
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+      *#%@%*+=-:..    ..:-=+*%@%#*
+     #%@%*+-:.            .:-+*%@%#
+@%#+-  :-=+*##*+=-:      :-=+*##*+=-:  -
+ %@*=:   .-====-.      .-====-.   :=*@%
+ %@*=. ( @@       )--( @@       ) .=*@%
+%@#+-:   '-====-'      '-====-'   :-+#@%
+     %%#*+-:.   .:-=-:.   .:-+*#%%
+     #%#*+=-:.   ..@..   .:-=+*#%#
+     %#*+=-:..  .:=@@=:.  ..:-=+*#%
+     #*+=-:..   .:-@@-:.   ..:-=+*#
+   *+=-:.   -=+*######+*+=-   .:-=+*
+    +=-:.     .:-=++++=-:.     .:-=+
+   =-:.        '-=====-'        .:-=
+    -:.    .:-=+*#%%%%#*+=-:.    .:-
+```
+
+Thinking, a later tick: the pupils on the other side, the scanline lower.
+
+```
+              .::-====-::.
+           .:-=+**####**+=-:.
+         :-=+*##%%%%%%%%##*+=-:
+        -=+*#%%@@@@@@@@@@%%#*+=-
+      :=+*#%@@%%##****##%%@@%#*+=:
+      +*#%@%#*+==-::::-==+*#%@%#*+
+      *#%@%*+=-:..    ..:-=+*%@%#*
+     #%@%*+-:.            .:-+*%@%#
+@%#+-  :-=+*##*+=-:      :-=+*##*+=-:  -
+ %@*=:   .-====-.      .-====-.   :=*@%
+ %@*=. (     @@   )--(     @@   ) .=*@%
+~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
+     %%#*+-:.   .:-=-:.   .:-+*#%%
+     #%#*+=-:.   ..@..   .:-=+*#%#
+     %#*+=-:..  .:=@@=:.  ..:-=+*#%
+     #*+=-:..   .:-@@-:.   ..:-=+*#
+   *+=-:.   -=+*######+*+=-   .:-=+*
+    +=-:.     .:-=++++=-:.     .:-=+
+   =-:.        '-=====-'        .:-=
+    -:.    .:-=+*#%%%%#*+=-:.    .:-
+```
+
+A person waits: the eyes open and fixed on the screen, the mouth shut, no scanline. Amber.
+
+```
+              .::-====-::.
+           .:-=+**####**+=-:.
+         :-=+*##%%%%%%%%##*+=-:
+        -=+*#%%@@@@@@@@@@%%#*+=-
+      :=+*#%@@%%##****##%%@@%#*+=:
+      +*#%@%#*+==-::::-==+*#%@%#*+
+      *#%@%*+=-:..    ..:-=+*%@%#*
+     #%@%*+-:.            .:-+*%@%#
+@%#+-  :-=+*##*+=-:      :-=+*##*+=-:  -
+ %@*=:   .-====-.      .-====-.   :=*@%
+ %@*=. (   @@     )--(   @@     ) .=*@%
+%@#+-:   '-====-'      '-====-'   :-+#@%
+     %%#*+-:.   .:-=-:.   .:-+*#%%
+     #%#*+=-:.   ..@..   .:-=+*#%#
+     %#*+=-:..  .:=@@=:.  ..:-=+*#%
+     #*+=-:..   .:-@@-:.   ..:-=+*#
+   *+=-:.   -=+*######+*+=-   .:-=+*
+    +=-:.     .:-=++++=-:.     .:-=+
+   =-:.        '-=====-'        .:-=
+    -:.    .:-=+*#%%%%#*+=-:.    .:-
+```
+
+Writing: the mouth moves; this frame and the next alternate. Green.
+
+```
+              .::-====-::.
+           .:-=+**####**+=-:.
+         :-=+*##%%%%%%%%##*+=-:
+        -=+*#%%@@@@@@@@@@%%#*+=-
+      :=+*#%@@%%##****##%%@@%#*+=:
+      +*#%@%#*+==-::::-==+*#%@%#*+
+      *#%@%*+=-:..    ..:-=+*%@%#*
+     #%@%*+-:.            .:-+*%@%#
+@%#+-  :-=+*##*+=-:      :-=+*##*+=-:  -
+ %@*=:   .-====-.      .-====-.   :=*@%
+ %@*=. (   @@     )--(   @@     ) .=*@%
+%@#+-:   '-====-'      '-====-'   :-+#@%
+     %%#*+-:.   .:-=-:.   .:-+*#%%
+     #%#*+=-:.   ..@..   .:-=+*#%#
+     %#*+=-:..  .:=@@=:.  ..:-=+*#%
+     #*+=-:..   .:-@@-:.   ..:-=+*#
+    *+=-:.   .:=*#@@@@#*=:.   .:-=+*
+    +=-:.    -+#@:::::@#+-    .:-=+
+   =-:.       '-=+###+=-'       .:-=
+    -:.    .:-=+*#%%%%#*+=-:.    .:-
+```
+
+Writing, the other frame.
+
+```
+              .::-====-::.
+           .:-=+**####**+=-:.
+         :-=+*##%%%%%%%%##*+=-:
+        -=+*#%%@@@@@@@@@@%%#*+=-
+      :=+*#%@@%%##****##%%@@%#*+=:
+      +*#%@%#*+==-::::-==+*#%@%#*+
+      *#%@%*+=-:..    ..:-=+*%@%#*
+     #%@%*+-:.            .:-+*%@%#
+@%#+-  :-=+*##*+=-:      :-=+*##*+=-:  -
+ %@*=:   .-====-.      .-====-.   :=*@%
+ %@*=. (   @@     )--(   @@     ) .=*@%
+%@#+-:   '-====-'      '-====-'   :-+#@%
+     %%#*+-:.   .:-=-:.   .:-+*#%%
+     #%#*+=-:.   ..@..   .:-=+*#%#
+     %#*+=-:..  .:=@@=:.  ..:-=+*#%
+     #*+=-:..   .:-@@-:.   ..:-=+*#
+    *+=-:.   .:=*#@@@#*=:.   .:-=+*
+    +=-:.     -+*#===#*+-     .:-=+
+   =-:.       '-=+++++=-'       .:-=
+    -:.    .:-=+*#%%%%#*+=-:.    .:-
+```
+
+Refusing: the picture tears, rows slide sideways and one row is noise. Green; the tear holds while a refusal is shown to the model.
+
+```
+              .::-====-::.
+           .:-=+**####**+=-:.
+         :-=+*##%%%%%%%%##*+=-:
+           -=+*#%%@@@@@@@@@@%%#*+=-
+    :=+*#%@@%%##****##%%@@%#*+=:
+      +*#%@%#*+==-::::-==+*#%@%#*+
+      *#%@%*+=-:..    ..:-=+*%@%#*
+     #%@%*+-:.            .:-+*%@%#
+@%#+-  :-=+*##*+=-:      :-=+*##*+=-:  -
+=*@%  %@*=:   .-====-.      .-====-.   :
+#%#%#%#%#%#%#%#%#%#%#%#%#%#%#%#%#%#%#%#%
+%@#+-:   '-====-'      '-====-'   :-+#@%
+     %%#*+-:.   .:-=-:.   .:-+*#%%
+     #%#*+=-:.   ..@..   .:-=+*#%#
+     %#*+=-:..  .:=@@=:.  ..:-=+*#%
+     #*+=-:..   .:-@@-:.   ..:-=+*#
++*       *+=-:.   -=+*######+*+=-   .:-=
+ +=-:.     .:-=++++=-:.     .:-=+
+   =-:.        '-=====-'        .:-=
+    -:.    .:-=+*#%%%%#*+=-:.    .:-
+```
+
+Asleep: the picture is almost dark, the eyes shut; a single slow blink now and then. Dim green.
+
+```
+              .::......::.
+           .:..............:.
+         :....................:
+        ........................
+      :..........................:
+      ............::::............
+      .........:..    ..:.........
+     .......:.            .:.......
+.....  :..........:      :..........:  .
+ ....:   ..:..:..      ..:..:..   :....
+ ..... .......................... .....
+.....:   ..:..:..      ..:..:..   :.....
+     ......:.   .:...:.   .:......
+     .......:.   .....   .:.......
+     ......:..  .:....:.  ..:......
+     .....:..   .:....:.   ..:.....
+   ....:.   ...............   .:....
+    ...:.     .:........:.     .:...
+   ..:.        .........        .:..
+    .:.    .:..............:.    .:.
+```
+
+## 5. The graph behind the face
+
+A slow drawing of the entities Memo works on, behind and around the face, in the dim slots of the palette so the face stays readable.
+
+- **Which nodes.** The ids the reactor reads and writes this turn: `Reactor.sids` (the entity of the turn, and the entities of its `edit` and `examine` calls), as `Face:main.nodes`. Edges are the references the entities hold to one another (a message in `Chat:main.members`, a held entity of the frame); only edges between drawn nodes are drawn.
+- **Read and write.** A node brightens for a moment when the reactor reads it (it appears in an `examine`) and flashes when the reactor writes it (it appears in an `edit`); both are in `Reactor.slog`, which `Reactor.sids` is built from. A node the model made this turn appears with a ring that closes.
+- **Layout.** A fixed layout computed from the ids (the same ids always sit in the same place), not a force simulation; as many nodes as the grid holds, the rest folded into a count.
+- **What it is not.** It is not a view of the whole graph, and it shows no text of a message or an entity (ids only), so a console in a room does not read the chat aloud.
+
+## 5b. Sensors: the face knows how it sits, how bright the room is and what happens to it
+
+Design only; the one thing that exists is a scratch preview on the Legion (below). The Legion exposes sensors through the kernel's IIO interface (`/sys/bus/iio/devices/iio:deviceN`, the `hid-sensor` drivers are loaded): `accel_3d` (device0), `als` (device1, the ambient light sensor), `gyro_3d` (device2). Each input is a getter of `Face:main` (no verbs: the console peer subscribes and paints; docs/entity-api.md). The sensors are read by a small peer on the machine (an IIO reader, like the fs and os peers read their own part of the world); `Face:main` holds the values and the getters below read them.
+
+| `Face:main.<getter>` | read from | what the face does |
+|---|---|---|
+| `orientation` (`landscape` or `portrait`, and `flipped`) | the accelerometer's gravity vector (`in_accel_x_raw`, `in_accel_y_raw`, `in_accel_z_raw`): the axis gravity is mostly along, and its sign | the console rotation (`/sys/class/graphics/fbcon/rotate_all`: 0, 1, 2 or 3) and the layout: portrait is the face with the status below, landscape is the face on the left with the graph on the right (section 5) |
+| `light` (a level) | the light sensor (`in_illuminance_raw`, scale `in_illuminance_scale`) | the palette: the dim slots of the ramp when the room is dark (the console's half-bright attribute, SGR 2), the normal ramp when it is light |
+| `motion` (`still`, `picked_up`, `shaken`) | the gyro (`in_anglvel_*_raw`) and the change of the accelerometer's magnitude | a startle frame (eyes wide for a moment), and a wake from `asleep` |
+| `power` (`ac`, or a battery level) | `/sys/class/power_supply/ACAD/online` and `BATT/capacity` | a tired, dim face on a low battery; nothing on AC |
+| `load` | the CPU temperature and load (`/sys/class/hwmon`, `/proc/loadavg`) | none yet: a hot or loaded machine could show a flushed face; left for later |
+| `link` (up or down) | the network interface carrier (`/sys/class/net/<if>/carrier`) | the picture glitches while the link is down |
+| `sound` (a level) | the microphone, once a voice peer exists | the face turns toward a loud sound: later |
+
+**What the Legion gave, read on 2026-12-24** (the preview's first reading, at rest, the machine lying in its stand): the accelerometer `in_accel_x_raw` 8, `y` 0, `z` -5 (the file's `in_accel_scale` is 0.098, but a gravity of about 9.4 is only reached by reading the raw numbers as m/s², so the scale is not to be trusted and the unit is a thing to check); the gyro near zero (`in_anglvel_z_raw` 94 once, then 0); the light sensor `in_illuminance_raw` 0 to 5 in a dim room (scale 0.1); the battery 65 percent, `ACAD` online 0 (on battery). The accelerometer's `in_accel_sampling_frequency` reads 0 until it is set, and its raw values did not move when it was set to 5 while the machine lay still. Which axis is the panel's long edge is not known: the preview assumes that `x` is the long edge (landscape) and `y` the short one, and that has to be checked by tilting the machine.
+
+**The preview** (scratch, not part of the product; files in `~/face` on the Legion, run as the transient unit `face-preview`): reads the accelerometer once a second, writes `rotate_all` (3 or 1 for landscape by the sign of `x`, 0 or 2 for portrait by the sign of `y`), plays the frames laid out for that orientation (landscape 320 columns by 100 rows, portrait 200 by 160), and dims with the light sensor. It logs each change to the journal (`journalctl -u face-preview`) so the mapping can be checked. Stop it with `sudo systemctl stop face-preview`; the console rotation then stays where it was (set it back with `echo 3 | sudo tee /sys/class/graphics/fbcon/rotate_all`).
+
+**Every number here is open.** None is chosen; each is a proposal until the operator approves it (section 6, decisions 10 to 16).
+
+## 5c. Touch: the face feels a finger
+
+Design only. The Legion has a touchscreen: the evdev device named `NVTK0603:00 0603:F001` (read on the box, `/proc/bus/input/devices`). Its coordinates are the panel's, which is natively portrait (1600 by 2560), so they are not the console's cells. The console peer (section 3) reads the device and turns a touch into a place on the drawn grid in two steps, both its own:
+
+- **Through the rotation.** The panel's x and y are mapped through the current `fbcon` rotation (`/sys/class/graphics/fbcon/rotate_all`: 0, 1, 2 or 3, the value section 5b sets from the accelerometer), so a touch at the top left of what the person sees is the top left of the grid whichever way the machine sits. Which axis flips for which rotation is to be checked by touching the corners on the box; this page does not claim a mapping.
+- **Through the font cell.** The rotated pixel is divided by the console font's cell (8 by 16 today, the font is decision 4) to give a column and a row. The cell size is read from the console, not written here as a constant.
+
+The peer writes what it saw as data, not as a call: `Touch:last` with the column, the row and the time, the way the sensors of section 5b are data. A touch also reaches the face: `Face:main.touched` is a getter that is true while a touch is recent, and the face wakes from `asleep` and blinks. How long "recent" is, is decision 17. What a touch does to the interface of section 5d is in that section.
+
+## 5d. The interface: the console is a second backend of the page's DomNode tree
+
+Design only. Memo shows the person things to look at and pick from (a decision card, a form, the chat) with what babyseat already has: **view packs that draw `DomNode` entities** (docs/ui-rebuild-plan.md: "Everything the person sees is a view pack drawn with `DomNode` entities"), in `membrane/apps/barest.c1f/` (`shell_view`, `chat_view`, `settings_view`, `goals_view`, `log_view`, ...). This page adds no entity for it: **no `Choice`, no new collection.** The console peer is a second BACKEND of that same tree. The browser's backend is `fieldvm.js` (the seat's own VM compiled to wasm, one host that turns `DomNode` writes into elements); the console's is a text-mode painter that turns the same writes into characters on the Linux console, as a browser engine would for a terminal. The view packs run unchanged on the seat's VM; nothing in a pack knows which backend paints it.
+
+**What the packs write, and what comes back.** A pack makes `DomNode:<key>` with `tag`, `parent`, `text`, `class`, `before` (the order among siblings) and the element's own properties (`type`, `placeholder`, `rows`, `value`, `disabled`, `open`, `href`); it moves the screen with `scroll` and moves the focus with `focused`. The person's side comes back as writes on the node the touch or the key landed on, never as a call (docs/entity-api.md): `clicked`, `submitted` (a form), `key` (`{key, shift, ctrl, composing, time}`), `focused` (bool), `scroll` (`{top, height, client}`), `value` (an input's text). A touch on a cell finds the DomNode drawn under it and writes `clicked` there; a key writes `key` on the focused node. That is how a decision card or a form is answered on the console: the same writes the page makes, handled by the same setters (the card's `Decision.answer`, `membrane/packs/decisions.c1f`, which is the person's own answer and which a door writes and refuses from a model; the input slot's `Form.spec`, `membrane/packs/chat.c1f`).
+
+**The DomNode subset the console supports.** The browser host reflects the DOM and has no table of tags or attributes (`fieldvm.js`, operator 2026-11-30: a DomNode is any element and nothing is refused; `docs/ui-rebuild-plan.md` still speaks of an allow-list, which is older than that). A text console cannot do everything an element can, so the console supports the part the view packs use. Counted in the packs of `membrane/apps/barest.c1f` today (`.tag = '...'`): `div`, `span`, `p`, `section`, `main`, `header`, `nav`, `aside` (blocks and inline text), `h1` to `h4`, `ul`, `ol`, `li`, `pre`, `code`, `details` and `summary`, `form`, `label`, `button`, `input`, `textarea`, `select` and `option`. Those are the subset; a tag outside it is drawn as a plain block with its text and children, and reported as a note on the node (`error`), not dropped silently.
+
+- **Layout** is block layout in character cells: a block takes the full width and stacks; inline nodes flow and wrap at the console's columns (the grid of section 3 and the rotation of section 5b: 320 by 100 in landscape, 200 by 160 in portrait on the Legion today); `ul`, `ol` and `li` indent and carry a marker; `pre` and `code` keep their line breaks; `details` shows its `summary` and, when `open` is true, its body. No CSS: `app.css` is the browser's, and the console has a table of its own for what a tag looks like (a heading bright, a button as `[ label ]`, an input as an underlined run of cells with the cursor, a checkbox as `[x]`), mapped to the 16 palette slots (decision 21). A `class` can pick a style from that table; it never reads the stylesheet.
+- **Events.** A touch (section 5c) or a key goes to the deepest node whose cells hold it: a button or a `summary` gets `clicked` (a `summary` also flips `open` through the pack's own setter, as in the page); an input or a textarea gets `focused` and then the keys as `key` writes, and the peer writes `value` as the person types, as the browser does; a `form`'s submit button gets `submitted`. A key map for the Legion's controller buttons (up, down, select) and the keyboard is later and writes the same `key` and `clicked`. A scroll by a drag on the touchscreen writes `scroll`.
+- **Measures.** The peer writes the size of what it drew where a pack asks (`measure`, `size`) in cells, not pixels.
+- **What it cannot draw.** Images and `src`, SVG (the graph drawing of the 3D field view uses it), `style`, fonts, the 3D field view itself (`field_view.c1f`, built and disabled; its `scene`, `picked`, `flagged`, `avoid` writes have no backend here), audio, and `copy` (no clipboard). **The graph behind the face (section 5) is the console peer's own drawing, not DomNode**: it is not a view pack and no pack writes it.
+- **Where it sits on the screen.** The interface is drawn over the lower part of the face layout of section 5b (below the face in portrait, below the face on the left in landscape, over the graph), in the bright slots of the palette, and goes away when the pack retires its root node. Which view the person sees is the shell's own (`Shell:main.view`, `Nav:<name>`); the console shows what the shell says, and the choice of the default screen on the console is decision 20.
+
+**What exists and what does not (read in the packs, 2026-12-24).** The view packs above draw the chat (a composer, a message list), settings, the goals, the log and the shell. I found no view pack that draws a decision card or the input slot's `Form` as DomNodes yet: `goals_view.c1f` says the answer to a decision card is not there (the tab only reads), and `chat_view.c1f` draws a textarea composer, not a `Form`. So the "choices" Memo shows are a card and a form view that has to be written once, for both backends, in a view pack; this page does not write it. Help for the model on how to show a choice (a decision card, a form) is help to write when it is built, as a section under `membrane/apps/barest.c1f/help/` with its fenced blocks tested; nothing of it is in the help today.
+
+**What the console peer needs:** the subscription to the `DomNode` tree and to `Shell:main` (graph link, section 4 of docs/graph-link.md), a layout from tags to cells, the hit map of what it drew (a list of cell rectangles with the node), the rotation and cell mapping of section 5c, and the writes back. It is a separate binary (section 3); the drawing rules, which tag looks how, are c1f in a pack it is given, and the Rust only paints and reads the device (docs/porting-brief.md).
+
+## 5e. Heat, the backlight, the jack, the mic and the plug
+
+Design only. More of what the kernel offers on the Legion (read on the box, `/sys/class/hwmon`, `/sys/class/backlight`, `/proc/bus/input/devices`, `/sys/class/power_supply`), each a getter of `Face:main` or an output of the peer, as in section 5b:
+
+| `Face:main.<getter>` or output | read from or written to | what the face does |
+|---|---|---|
+| `heat` (a level, and the name of the hottest part) | `k10temp` (the CPU), `amdgpu` (the GPU), `nvme` (the disk), `mt7921_phy0` (the Wi-Fi chip) and the `acpitz` thermal zone, each under `/sys/class/hwmon/hwmon*/temp*_input` and `/sys/class/thermal/thermal_zone*/temp` (millidegrees) | an uneasy look: the brows draw together, the eyes flick, the breath slows; it also shows that the model host is working hard. Every level is decision 22. |
+| the backlight (an output) | `/sys/class/backlight/amdgpu_bl1/brightness` | the peer sets the panel's own brightness from `light` (section 5b), so the screen is dim at night and not only drawn dim. How far, and whether the peer may touch it at all, is decision 23. |
+| `jack` (plugged or not) | the input device `HD-Audio Generic Headphone` (a switch event) | later: the face notices a headset; nothing is built on it. |
+| `sound` (a level) | the microphone `HD-Audio Generic Mic` | later, with a voice peer (section 5b already lists it). |
+| `plug` (an event) | the two USB-C power sources `ucsi-source-psy-USBC000:001` and `:002` under `/sys/class/power_supply` (`online` changes) | a moment of attention: the eyes turn toward the side the cable arrived. Whether this is worth a state is decision 24. |
+
+**What the Legion has not:** a camera (there is no `/dev/video*`), so the face cannot see.
+
+**Every level here is open.** None is chosen; each is a proposal until the operator approves it (section 6, decisions 22 to 24).
+
+## 5f. The feed: what Memo feels and does, as files on the host machine
+
+Built, for a preview of the face that reads files (a program on the host machine that draws the face and reads `mood.json` and `status.txt` from one folder); the console peer of section 3 replaces the files with `sub` of `Face:main` and keeps the getters.
+
+- **The folder is the fs peer's.** The boot fact `face_ns` is the namespace of the `graphlink-fs` peer that serves the host machine's folder (`legion-fs` for a Memo that reaches the Lenovo through a bridge, `fs` for a peer on the same machine; docs/graph-link.md 18b). Unset, nothing is written. The folder under that peer's root is `face` (`Face.dir`).
+- **What is written.** `Face:main.mood_file` is the text of `face/mood.json`: `{"word", "weights", "dials", "at"}`, the nearest word, the blend (words with nothing in them left out) and the dials of `Mood:main` (`membrane/packs/mood.c1f`), and `at`, the beat of the clock below. `Face:main.status_file` is the text of `face/status.txt`: `memo: <state>`, plus the stage while a question is out (`memo: thinking edit`), plus the number of messages that wait (`memo: waiting 2`). One setter writes both files (`Face:main.out` is the two texts while the peer's link is up, `Face.up`: `Vm:<face_ns>.link` is `up`, and none while it is down): at once when the state moves, when the link comes up, after a drop too, and anew at every beat below, so a write the link was not ready for, the instant it came up, is made at the next beat (an unchanged text is no change for the peer): `('<face_ns>::File:face/mood.json').content = this.out[0]`; the fs peer writes the disk and makes the folder.
+- **The beat.** `Face.beat` is the clock in steps of `Face.beat_s` (5 s, a proposal): `mood_file` carries it, so the file is rewritten every 5 s while the seat runs, and a reader that finds the file older than a few beats knows the seat or the link is down (the preview treats a `mood.json` older than 20 s as no mood and draws its baked states). A seat that stops leaves the last `status.txt`; the beat is only in `mood.json`.
+- **Not wired.** The touch back (`face/touch.json` the host's program writes into `Face:main`): a read of a file entity of a peer that the seat does not hold yet is refused (`refused: <ns> is not connected`), so reading it needs the entity held first, which the engine and the peer do not offer for a file the seat did not make; nothing reads it. The `fault` flag of the mood (the preview shows a red marker when it is true; no getter says when a fault holds, so the file has none, and `Mood`'s rule that the mood never hides a fault is the page's), the activity of the graph (`Activity:main` needs the engine after 0.7.3, `membrane/packs/activity.c1f`; the preview keeps its own demo until the pin moves), the subtitle (what Memo says is not designed yet) and the toast and the pokes (the preview's own).
+
+## 6. Open decisions for the operator
+
+Nothing here is chosen silently; each line has my recommendation in brackets.
+
+1. How long a refusal loop is before the face shows `refusing`: this page sets no number; the state shows while a refusal is shown to the model, and a count of rounds is yours to decide. [show `refusing` whenever `Reactor.smistview` is not empty; add a threshold only if it flickers in practice]
+2. The order of the states when several hold. [waiting, refusing, writing, thinking, asleep, idle, as in section 2]
+3. The phosphor: green for everything and amber for a person waiting, and which RGB steps fill the 16 slots. [green ramp in slots 0 to 7, amber in 8 to 15; the values chosen by looking at the panel]
+4. The console font. [Terminus, which has the shade and block glyphs; the size set by the portrait grid]
+5. Whether the face shows the model's name (`Chat:main.server`) in a status line. [yes, one word, so a switch between the small models is visible]
+6. Whether a message text is ever drawn on the console. [no: ids and states only]
+7. Where the peer lives. [its own repository next to graphlink; the drawing pack in this repository under `membrane/apps/`]
+8. Which tty and whether `tty1` is taken for good. [`tty1` the face, `tty2` the login prompt]
+9. Whether `fbcon=rotate:1` is the right rotation for the Legion Go's panel. [to check on the box before any frame is sized]
+10. The hysteresis of the orientation: how much one axis must exceed the other before the console turns. [proposal, not approved: a factor of 1.5, and a pause of one second between polls]
+11. The mapping of the axes to the panel and the rotation values (which of `x` and `y` is the long edge, and the sign for flipped). [proposal, not approved: `x` long edge = landscape (rotate 3, flipped 1), `y` = portrait (rotate 0, flipped 2); to be checked by tilting the machine]
+12. The light levels for dark and light. [proposal, not approved: dark below a raw value of 3, light above 6, so a lamp flicker does not toggle it; the sensor's own scale (0.1) is a thing to check]
+13. What counts as picked up and as shaken, and how long the startle lasts. [proposal, not approved: none yet; to be set from readings of the gyro while the machine is moved]
+14. The battery level of the tired face. [proposal, not approved: none; to be decided with the operator]
+15. How often the sensors are read. [proposal, not approved: once a second]
+16. Whether a rotation of the console is allowed while a frame is playing, or only between states. [proposal, not approved: at once, with a clear of the screen]
+17. How long a touch counts as recent (the face stays awake and the blink plays). [proposal, not approved: a few seconds, to be set by watching it on the box]
+18. Whose authority a touch on the box has: a `Decision.answer` is the person's own answer and the seat's doors refuse a model's write of it; the peer would write it as the person at the machine. [yes, for a machine in the owner's own room, through the same door the page uses with the person's token; a machine in a shared room needs a decision on who may touch]
+19. Where a state for "something is asked of the person" (a decision card or a form on the screen) sits in the order of section 2. [above `refusing` and below `waiting`, so a person who has been asked something sees that first; the face looks toward the interface]
+20. Which view the console shows by default. [the chat, with the face and the graph behind it; the shell's `Nav` switches]
+21. The default look of each tag in the 16 slots (a heading, a button, an input, a marker) and whether a `class` may pick one. [one small table in a pack, kept plain; the stylesheet never read]
+22. The levels of an uneasy face for each sensor of `heat`. [proposal, not approved: none chosen here; read the temperatures at rest and under a model run on the box first, then set one level per sensor]
+23. Whether the peer may set the panel's backlight, and the range. [yes, only with the light sensor, never to zero so the face stays findable; the range is the operator's]
+24. Whether a USB-C plug event is a state or only a glance. [a glance: a one-off turn of the eyes, no state in the order of section 2]

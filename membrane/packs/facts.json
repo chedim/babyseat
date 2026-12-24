@@ -189,6 +189,10 @@
    "wired": false,
    "why": "the time limit in seconds of one chat turn's `claude` run (chat_turn.c1f; default 21600 = 6 h in the pack, a threshold flagged for the operator): the turn is exempt from `command_timeout_s`; told by `--fact chat_turn_timeout_s=<n>`"
   },
+  "face_ns": {
+   "wired": false,
+   "why": "the namespace of the `graphlink-fs` peer whose folder the face's preview reads (`legion-fs` for a seat that reaches the Lenovo through a bridge, `fs` for a peer on the same machine; the `face` pack writes `face/mood.json` and `face/status.txt` there and reads `face/touch.json`; docs/console-face.md 5f). Unset, nothing is written. Told by `--fact face_ns=<namespace>`"
+  },
   "fs_root": {
    "wired": false,
    "why": "the folder the `graphlink-fs` peer serves (its `--root`; the wizard's `Peer:fs` and the edit pack's path under it read it; docs/graph-link.md 18b); unset, the seat's working folder `seat_cwd`. Told by `--fact fs_root=<folder>`"

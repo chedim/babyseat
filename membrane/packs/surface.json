@@ -646,6 +646,28 @@
       "Environment"
     ]
   },
+  "face": {
+    "imports": [
+      "boot",
+      "mood"
+    ],
+    "classes": [
+      "Boot",
+      "Face"
+    ],
+    "members": 15,
+    "writes": [
+      "*.content",
+      "Face:main=Face()"
+    ],
+    "claims": [],
+    "boot_facts": [
+      "face_ns"
+    ],
+    "resident": [
+      "Face"
+    ]
+  },
   "fetch": {
     "imports": [],
     "classes": [

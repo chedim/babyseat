@@ -1,0 +1,47 @@
+PACK face 1
+RESIDENT Face
+IMPORT boot 1
+IMPORT mood 1
+-- THE FACE'S STATE AND ITS FEED (#1143; docs/console-face.md sections 2 and 5f). `Face:main` says what Memo does and feels, as getters only; nothing writes them from outside.
+--   Face:main.state / .stage / .waiting   section 2: what the reactor of `Chat:main` is doing (a person waits, a refusal is asked again, writing, thinking, asleep, idle), the stage of the open question, the number of unanswered messages
+--   Face:main.mood_file / .status_file    the text of `face/mood.json` and of `face/status.txt`: the nearest mood word, its blend and dials (`Mood:main`), the beat; `memo: <state>`
+-- The files are the graphlink-fs peer's (the boot fact `face_ns` names its namespace: `legion-fs` for the Lenovo, `fs` for a peer on the same machine; docs/graph-link.md 18b): one setter writes both while the
+-- peer's link is up (below). No `face_ns`: nothing is written and nothing is read. The beat is the clock in steps of `beat_s`; `mood_file` carries it, so it is rewritten every beat while the seat runs.
+-- CONSTANTS TRIED, NOT DECIDED (operator's yes awaited): the folder `face`, `beat_s` 5 s.
+
+Face.kind getter: 'face'
+Face.dir getter: 'face'
+Face.beat_s getter: 5
+Face.ns getter: str(([b.face_ns for b in instances('Boot') if b.face_ns != None] or [''])[0])
+Face.beat getter: num(words(replace(str(clock / this.beat_s), '.', ' '))[0]) * this.beat_s
+
+Boot.started on-setter face-start:
+  ALWAYS:
+    Face:main = Face(of: 'main')
+
+-- ---- the state (docs/console-face.md section 2: the first row that holds wins) -----------------------------------------------------------------------------------
+Face.waiting getter: len(${'Chat:main'}['unanswered'] or [])
+Face.opened getter: ${'Chat:main'}['open'] != None
+Face.stage getter: str(${'Chat:main'}['sname'] or '') if this.opened else ''
+Face.state getter:
+  WHEN this.waiting > 0: 'waiting'
+  ELSE WHEN len(${'Chat:main'}['smistview'] or []) > 0: 'refusing'
+  ELSE WHEN this.opened and this.stage in ['edit', 'learn']: 'writing'
+  ELSE WHEN this.opened: 'thinking'
+  ELSE WHEN ${'Chat:main'}['sleeping'] == True: 'asleep'
+  ELSE: 'idle'
+
+-- ---- the files ----------------------------------------------------------------------------------------------------------------------------------------------
+Face.weights getter:
+  WHEN ${'Mood:main'}['rows'] == None or (${'Mood:main'}['total'] or 0) <= 0: {}
+  ELSE: dict([[r['w'], r['s'] / ${'Mood:main'}['total']] for r in ${'Mood:main'}['rows'] if r['s'] > 0])
+Face.mood_file getter: str({'word': ${'Mood:main'}['word'], 'weights': this.weights, 'dials': ${'Mood:main'}['dials'], 'at': this.beat})
+Face.status_file getter: 'memo: ' + this.state + (' ' + this.stage if this.state in ['thinking', 'writing'] and this.stage != '' else '') + (' ' + str(this.waiting) if this.state == 'waiting' else '')
+-- THE WRITE: one setter, both files. `out` is the two texts while the peer's link is up (None while it is down), and it changes every beat (the mood file carries the beat) and at once when the state moves: so the files
+-- are made when the link comes up, again after a drop, and are written anew every beat (a write the link was not ready for, the instant it came up, is made at the next beat; an unchanged text is no change for the peer).
+Face.up getter: this.ns != '' and ${'Vm:' + this.ns}['link'] == 'up'
+Face.out getter: [this.mood_file, this.status_file] if this.up else None
+Face.out on-setter face-write:
+  WHEN this.out != None:
+    (this.ns + '::File:' + this.dir + '/mood.json').content = this.out[0]
+    (this.ns + '::File:' + this.dir + '/status.txt').content = this.out[1]

@@ -1,0 +1,100 @@
+//! The face feed (docs/console-face.md 5f): the seat started with the boot fact `face_ns` writes what Memo feels and does as files under the fs peer's root (`face/mood.json`, `face/status.txt`). The peer is the REAL graphlink-fs program of `CLIFFVM_DIST/bin/graphlink-fs`; the seat's start, the peer's supervision and its link are the seat's own.
+#![cfg(all(feature = "bin", unix))]
+mod common;
+
+use serde_json::{json, Value as J};
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::TcpStream;
+use std::process::{Child, Command, Stdio};
+use std::sync::mpsc::{channel, Receiver};
+use std::time::{Duration, Instant};
+
+struct Run { child: Child, _lines: Receiver<String>, port: u16 }
+impl Drop for Run { fn drop(&mut self) { let _ = self.child.kill(); let _ = self.child.wait(); } }
+/// the seat is killed, not stopped: its region names are removed here
+struct Names(String);
+impl Drop for Names { fn drop(&mut self) { for part in ["ctl", "sc", "pc"] { let _ = graphlink_shm::remove_region(&format!("/gl-{}-{part}", self.0)); } } }
+
+fn repo() -> std::path::PathBuf { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap() }
+fn tmp(tag: &str) -> std::path::PathBuf {
+    let d = std::env::temp_dir().join(format!("fs-peer-{tag}-{}-{}", std::process::id(), common::unique()));
+    std::fs::create_dir_all(&d).unwrap();
+    d.canonicalize().unwrap()
+}
+fn http(port: u16, path: &str, body: &str) -> (u16, String) {
+    let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
+    s.write_all(format!("POST {path} HTTP/1.1\r\nHost: t\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).unwrap();
+    let mut out = vec![]; let _ = s.read_to_end(&mut out);
+    let text = String::from_utf8_lossy(&out).to_string();
+    let (head, body) = text.split_once("\r\n\r\n").unwrap_or((&text, ""));
+    (head.split_whitespace().nth(1).and_then(|c| c.parse().ok()).unwrap_or(0), body.to_string())
+}
+fn call(port: u16, tool: &str, args: J) -> String {
+    let (st, body) = http(port, "/mcp", &json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}}).to_string());
+    assert_eq!(st, 200, "{body}");
+    let r: J = serde_json::from_str(&body).unwrap();
+    r["result"]["content"][0]["text"].as_str().unwrap_or_else(|| panic!("{r}")).to_string()
+}
+fn read(port: u16, spec: &str, prop: &str) -> String { call(port, "run_cliff", json!({"code": format!("${{'{}'}}['{}']", spec, prop)})) }
+fn until(secs: u64, what: &str, mut ok: impl FnMut() -> bool) { let end = Instant::now() + Duration::from_secs(secs); while !ok() { assert!(Instant::now() < end, "{what}"); std::thread::sleep(Duration::from_millis(100)); } }
+
+/// a seat with the fs peer declared the way the wizard does (the owner's numbers), serving `root`
+fn seat(dir: &std::path::Path, root: &std::path::Path, name: &str) -> Run { seat_with(dir, root, name, true) }
+fn seat_with(dir: &std::path::Path, root: &std::path::Path, name: &str, face: bool) -> Run {
+    let r = repo();
+    let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
+    let packs: Vec<String> = list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(|n| r.join(format!("membrane/packs/{n}.c1f")).to_string_lossy().to_string()).collect();
+    let argv = json!([common::bin("graphlink-fs"), "serve", "--peer", name, "--ns", "fs", "--root", root.to_str().unwrap(), "--slots", "64", "--key-cap", "128", "--val-cap", "4096", "--epoch", "1", "--spins", "1000000", "--depth", "32", "--nap-ms", "20", "--die-with-parent"]);
+    let peers = json!([{"name": name, "ns": "fs", "ring_bytes": 65536, "slots": 64, "key_cap": 128, "val_cap": 4096, "spins": 1_000_000, "depth": 32, "run": {"argv": argv, "restart_wait_s": 1, "max_restarts": 3, "reset_after_s": 60}}]);
+    let mut cmd = Command::new(common::bin("cliffvm"));
+    cmd.current_dir(dir).arg("run").args(packs).arg(r.join("membrane/apps/barest.c1f")).args(["--store", dir.join("seat.sqlite").to_str().unwrap(), "--port", "0"]);
+    cmd.arg("--fact").arg(format!("peers={peers}")).arg("--fact").arg(format!("fs_root={}", root.display()));
+    if face { cmd.arg("--fact").arg("face_ns=fs"); }
+    let mut child = cmd.stdout(Stdio::piped()).stderr(std::fs::File::create(dir.join("err.log")).unwrap()).spawn().unwrap();
+    let out = child.stdout.take().unwrap();
+    let (tx, rx) = channel();
+    std::thread::spawn(move || for l in BufReader::new(out).lines().map_while(Result::ok) { if tx.send(l).is_err() { break; } });
+    let line = rx.recv_timeout(Duration::from_secs(120)).unwrap_or_else(|_| panic!("the door came up: {}", std::fs::read_to_string(dir.join("err.log")).unwrap_or_default()));
+    Run { child, _lines: rx, port: line.rsplit(':').next().unwrap().trim().parse().unwrap() }
+}
+
+fn parsed(root: &std::path::Path, rel: &str) -> Option<J> { serde_json::from_str(&std::fs::read_to_string(root.join(rel)).ok()?).ok() }
+
+#[test]
+fn the_mood_and_the_state_of_memo_are_files_under_the_fs_peers_root() {
+    let (dir, root) = (tmp("seat"), tmp("root"));
+    let name = format!("f{}x{}", std::process::id() % 100000, common::unique().rsplit('-').next().unwrap());
+    let _names = Names(name.clone());
+    let run = seat(&dir, &root, &name);
+    until(60, "the fs peer never came up", || read(run.port, "Vm:fs", "link").contains("up"));
+    // the mood is written with the dials of Mood:main (no sentence yet: neutral) and a beat
+    until(60, "face/mood.json was never written", || parsed(&root, "face/mood.json").is_some());
+    let m = parsed(&root, "face/mood.json").unwrap();
+    assert_eq!(m["word"], "neutral", "{m}");
+    let neutral: J = serde_json::from_str(&read(run.port, "Mood:main", "dials")).unwrap();
+    assert_eq!(m["dials"], neutral, "the file carries the dials of the mood");
+    assert!(m["weights"].as_object().map_or(false, |w| w.is_empty()), "no word is near: {m}");
+    assert!(m["at"].as_f64().unwrap() > 1.0e9, "the beat is a time: {m}");
+    // the beat moves: the file is rewritten while the seat runs
+    let at0 = m["at"].as_f64().unwrap();
+    until(60, "face/mood.json never moved with the beat", || parsed(&root, "face/mood.json").map_or(false, |m| m["at"].as_f64().unwrap_or(0.0) > at0));
+    // the state, as a line
+    until(30, "face/status.txt was never written", || std::fs::read_to_string(root.join("face/status.txt")).map_or(false, |t| t == "memo: idle"));
+    // a message waits for an answer: the line says so, and says idle again when it is answered
+    call(run.port, "entity_write", json!({"spec": "Chat:main", "prop": "waiting", "value": ["membrane::Chat:main:message:9"]}));
+    until(30, "the line never said waiting", || std::fs::read_to_string(root.join("face/status.txt")).map_or(false, |t| t == "memo: waiting 1"));
+    call(run.port, "entity_write", json!({"spec": "Chat:main", "prop": "waiting", "value": []}));
+    until(30, "the line never said idle again", || std::fs::read_to_string(root.join("face/status.txt")).map_or(false, |t| t == "memo: idle"));
+}
+
+#[test]
+fn a_seat_with_no_face_ns_writes_no_face_files() {
+    let (dir, root) = (tmp("seat-n"), tmp("root-n"));
+    let name = format!("f{}x{}", std::process::id() % 100000, common::unique().rsplit('-').next().unwrap());
+    let _names = Names(name.clone());
+    let run = seat_with(&dir, &root, &name, false);
+    until(60, "the fs peer never came up", || read(run.port, "Vm:fs", "link").contains("up"));
+    std::thread::sleep(Duration::from_secs(12));   // more than two beats
+    assert!(!root.join("face").exists(), "no face_ns: nothing is written");
+}

@@ -1163,6 +1163,31 @@
       "Environment"
     ]
   },
+  "face": {
+    "getters": {
+      "Face.beat": "Num?",
+      "Face.beat_s": "Int",
+      "Face.dir": "Text",
+      "Face.kind": "Text",
+      "Face.mood_file": "Text",
+      "Face.ns": "Text",
+      "Face.opened": "Bool",
+      "Face.out": "List(Text)?",
+      "Face.stage": "Text",
+      "Face.state": "Text",
+      "Face.status_file": "Text",
+      "Face.up": "Bool",
+      "Face.waiting": "Int",
+      "Face.weights": "Any"
+    },
+    "writes": {
+      "*.content": "Text?"
+    },
+    "findings": [],
+    "resident": [
+      "Face"
+    ]
+  },
   "fetch": {
     "getters": {
       "Fetch.hid": "Text?",
