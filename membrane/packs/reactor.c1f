@@ -329,9 +329,9 @@ Reactor.ssettings getter: dict(concat([[k, ${this.settings}[k]] for k in keys(th
 Reactor.ssystem getter: this.general + '\n\nHere you are not given tools: you are asked one small question at a time, by the tool it is about, and you answer it with a JSON list of argument lists, as asked.'
 -- the log of the turn: what each stage was asked and gave, and what came of it (a recall's result arrives later: it is read from its notes)
 Reactor.srecalling getter: len([n for n in (this.snotes or []) if ${n}['in_flight'] == True]) > 0
-Reactor.slogtext getter: join(['- ' + e['s'] + ' ' + str(e['c']) + (' -> ' + (join([str(${n}['associations'] or '(nothing found)') for n in e['n']], '\n') if len(e['n']) > 0 else (join(['\n  ' + t + ': ' + join([q + ' = ' + str(${t}[q]) for q in [p for p in (meta(t)['properties'] if meta(t) is Dict else []) if not (t in [this.eid, replace(this.eid, 'membrane::', '')] and p in this.mine)]], '; ') for t in distinct([c[0] for c in e['c']])], '') if e['s'] == 'edit' else str(e['r']))) if (len(e['n']) > 0 or e['r'] != '') else '') + (' -> ' + join([str(${k}['text']) for k in (e['k'] or [])], '\n') if len(e['k'] or []) > 0 else '') for e in (this.slog or [])], '\n')
+Reactor.slogtext getter: join(['- ' + e['s'] + ' ' + str(e['c']) + (' -> your answer was refused: ' + str(e['x']) if e['x'] != None else '') + (' -> ' + (join([str(${n}['associations'] or '(nothing found)') for n in e['n']], '\n') if len(e['n']) > 0 else (join(['\n  ' + t + ': ' + join([q + ' = ' + str(${t}[q]) for q in [p for p in (meta(t)['properties'] if meta(t) is Dict else []) if not (t in [this.eid, replace(this.eid, 'membrane::', '')] and p in this.mine)]], '; ') for t in distinct([c[0] for c in e['c']])], '') if e['s'] == 'edit' else str(e['r']))) if (len(e['n']) > 0 or e['r'] != '') else '') + (' -> ' + join([str(${k}['text']) for k in (e['k'] or [])], '\n') if len(e['k'] or []) > 0 else '') for e in (this.slog or [])], '\n')
 Reactor.sread getter: join([e[0] + ': ' + join([q + ' = ' + str(${e[0]}[q]) for q in (meta(e[0])['properties'] if meta(e[0]) is Dict else [])], '; ') for e in (this.slist if (this.sname == 'examine' and this.slist is List) else [])], '\n')
-Reactor.sprompt getter: this.prompt + '\n\nI am the tool `' + this.sname + '`. ' + (this.stages[this.sti or 0])[1] + ('\nThe models I can think on: ' + join(this.smodels, ', ') + '.' if this.sname == 'think' else '') + ('\nWhat this turn has asked and found so far:\n' + this.slogtext if len(this.slog or []) > 0 else '') + (('\n\n' + str(${'Help:staged'}['text'])) if (this.sname == 'edit' and ${'Help:staged'}['text'] != None) else '') + '\n\nTell me what to do: reply with a JSON list of argument lists, each argument list one call to me, like [' + (this.stages[this.sti or 0])[3] + '].' + (' You can make several calls in one answer, and every one is made, like [' + (this.stages[this.sti or 0])[4] + '].' if this.sname != 'advance' else '') + ('' if ((this.sname == 'edit' and (this.swaiting or this.continuous)) or this.sname == 'advance') else ' An empty list [] is a perfectly good answer: most messages need nothing from me, so reply [] unless the message really calls for me.') + ('\n\nYour last answer failed: ' + this.serr + '\nAnswer again.' if this.serr != None else '')
+Reactor.sprompt getter: this.prompt + '\n\nI am the tool `' + this.sname + '`. ' + (this.stages[this.sti or 0])[1] + ('\nThe models I can think on: ' + join(this.smodels, ', ') + '.' if this.sname == 'think' else '') + ('\nWhat this turn has asked and found so far:\n' + this.slogtext if len(this.slog or []) > 0 else '') + (('\n\n' + str(${'Help:staged'}['text'])) if (this.sname == 'edit' and ${'Help:staged'}['text'] != None) else '') + '\n\nTell me what to do: reply with a JSON list of argument lists, each argument list one call to me, like [' + (this.stages[this.sti or 0])[3] + '].' + (' You can make several calls in one answer, and every one is made, like [' + (this.stages[this.sti or 0])[4] + '].' if this.sname != 'advance' else '') + ('' if ((this.sname == 'edit' and (this.swaiting or this.continuous)) or this.sname == 'advance') else ' An empty list [] is a perfectly good answer: most messages need nothing from me, so reply [] unless the message really calls for me.')
 -- the answer: its list, and what is wrong with it (the explicit error the next ask carries)
 Reactor.stext getter: str(${this.reply}['text'] or '') if this.reply != None else ''
 Reactor.sj getter: json(this.stext) if (this.staged and this.stext != '') else None
@@ -370,16 +370,17 @@ Reactor.sact on-setter reactor-stage-got:
   WHEN this.sact != None:
     sl_id = ${this.sact}['id']
     sl_name = ${this.sact}['name']
-    sl_list = ${this.sact}['list']
-    sl_pairs = ${this.sact}['pairs']
+    sl_list = ${this.sact}['list'] if ${this.sact}['bad'] == None else []
+    sl_pairs = ${this.sact}['pairs'] if ${this.sact}['bad'] == None else []
     sl_bad = ${this.sact}['bad']
     sl_ok = ${this.sact}['err'] == None and ${this.sact}['bad'] == None
-    sl_sleep = ${this.sact}['sleep']
+    sl_taken = ${this.sact}['err'] == None
+    sl_sleep = ${this.sact}['sleep'] if ${this.sact}['bad'] == None else None
     sl_real = [p for p in sl_pairs if not (p[1] == 'sleep' and replace(p[0], 'membrane::', '') == 'Chat:main')]
     sl_end = (sl_name == 'edit' and sl_sleep != None) or (sl_name == 'advance' and len(sl_list or []) > 0 and sl_list[0][1] == 'true')
     sl_notes = ${this.sact}['queries']
     sl_kids = [[ic[1][1], 'Reactor:think-' + str(sl_id) + '-' + str(ic[0]), 'ForkReport:think-' + str(sl_id) + '-' + str(ic[0]), ic[1][0]] for ic in fold([], [concat(acc, [[len(acc), c]]) for c in (sl_list if (sl_name == 'think' and sl_list is List) else [])]) if ic[1][1] != '']
-    sl_entry = {'k': [k[2] for k in sl_kids], 's': sl_name, 'c': sl_list, 'r': (${this.sact}['wrote'] if sl_name == 'edit' else (${this.sact}['read'] if sl_name == 'examine' else '')), 'n': [q[0] for q in sl_notes]}
+    sl_entry = {'x': sl_bad, 'k': [k[2] for k in sl_kids], 's': sl_name, 'c': sl_list, 'r': (${this.sact}['wrote'] if sl_name == 'edit' else (${this.sact}['read'] if sl_name == 'examine' else '')), 'n': [q[0] for q in sl_notes]}
     sl_pend = [t for t in distinct([p[0] for p in sl_real]) if not (t in [e['t'] for e in this.hold_list]) and (startswith(str(why(meta(t))), 'absent') or len([q for q in (meta(t)['properties'] if meta(t) is Dict else []) if startswith(str(why(${t}[q])), 'pending')]) > 0)]
     sl_held = concat(this.hold_list, [{'t': c[0], 'c': c[1]} for c in (sl_list or []) if not (c[0] in [e['t'] for e in this.hold_list])]) if sl_name == 'hold' else ([e for e in this.hold_list if not (e['t'] in [c[0] for c in (sl_list or [])])] if sl_name == 'release' else this.hold_list)
     sl_next = None if (sl_end and (sl_name == 'edit' or not this.continuous or this.report_to != None)) else (0 if sl_end else (1 if sl_name == 'think' else (2 if sl_name == 'examine' else (((3 if len(sl_pend) > 0 else (4 if len(sl_held) > 0 else 5)) if sl_name == 'edit' else ((4 if len(sl_held) > 0 else 5) if sl_name == 'hold' else 5)) if sl_name != 'advance' else 0))))
@@ -403,8 +404,8 @@ Reactor.sact on-setter reactor-stage-got:
     this.held = sl_held if sl_ok else this.held
     this.sedit = ([] if sl_end else concat(this.sedit or [], [p[0] for p in sl_pairs])) if sl_ok else this.sedit
     this.snotes = ([] if sl_end else concat(this.snotes or [], [q[0] for q in sl_notes])) if sl_ok else this.snotes
-    this.slog = ([] if sl_end else ([sl_entry] if sl_name == 'advance' else concat(this.slog or [], [sl_entry]))) if sl_ok else this.slog
-    this.sti = sl_next if sl_ok else this.sti
+    this.slog = ([] if sl_end else ([sl_entry] if sl_name == 'advance' else concat(this.slog or [], [sl_entry]))) if sl_taken else this.slog
+    this.sti = sl_next if sl_taken else this.sti
     this.serr = sl_bad
     this.fin = this.n
     this.done = sl_id

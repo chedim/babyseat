@@ -11,6 +11,10 @@ You are asked one small question at a time, by the tool it is about, in this ord
 | `release` | `["<an entity id>", "<why>"]` | stops holding it |
 | `advance` | `["<what to keep>", "<true or false>"]` | ends the round: what you write is the only note you carry into the next round and the rest of the log is cleared; `true` says the job is done: for a job you were given it is what you hand back, for the chat it ends the turn |
 
+## A refused answer
+
+A question is not asked twice. If your answer cannot be taken, nothing of it is applied, the log of the turn shows why (`your answer was refused: …`) and the next question is asked: read the refusal there, write what it asks for in a later answer, and say in your `advance` note what went wrong.
+
 ## Several calls in one answer
 
 An answer is a list of calls, and every call in it is made. Read everything you need in one `examine` answer, write every property you know in one `edit` answer, and think about several topics in one `think` answer: each topic is its own job, they run side by side, and you go on when all of them have come back.
