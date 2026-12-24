@@ -17,6 +17,14 @@ fn host() -> Host {
     h.rebuild();
     h
 }
+/// the chat pack, for the tests whose answers are messages of the chat
+fn chat(h: &Host) {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    for n in ["door", "chat"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
+    h.rebuild();
+    cliffvm::host::boot_started(h, &Map::new(), true);
+    h.pump();
+}
 /// a reactor at the bottom whose model peer is `staged`, and a thing it may write
 fn staged(h: &Host) {
     h.born("Peer:claude", "Peer", props(json!({"staged": true})), "person");
@@ -87,9 +95,10 @@ fn a_value_that_is_a_json_object_or_list_is_written_as_that_and_any_other_value_
 }
 
 #[test]
-fn the_chat_takes_only_a_post_from_the_edit_stage_whatever_way_it_is_written() {
-    for (e, p) in [("Chat:main:message:1-1", "text"), ("Chat:main", "waiting"), ("membrane::Chat:main", "report"), ("membrane::Chat:main:message:1-1", "text")] {
+fn the_chat_takes_only_the_text_of_a_new_message_from_the_edit_stage_whatever_way_it_is_written() {
+    for (e, p) in [("Chat:main", "waiting"), ("membrane::Chat:main", "report"), ("Chat:main:message:1-1", "at")] {
         let h = host();
+        chat(&h);
         staged(&h);
         to_edit(&h);
         say(&h, "Reactor-1-4", json!([[e, p, "x"]]));
@@ -98,23 +107,56 @@ fn the_chat_takes_only_a_post_from_the_edit_stage_whatever_way_it_is_written() {
 }
 
 #[test]
-fn a_post_is_the_words_of_the_reactor_with_an_id_and_needs_words() {
+fn a_message_is_made_by_an_edit_and_its_link_stamps_it_as_the_reactors_and_attaches_it() {
     let h = host();
+    chat(&h);
     staged(&h);
-    h.born("membrane::Chat:main", "Thing", props(json!({"post": null})), "person");
+    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
     h.pump();
     to_edit(&h);
-    say(&h, "Reactor-1-4", json!([["Chat:main", "post", "hello"]]));
-    assert!(!mist(&h).is_empty(), "a post is an object: {}", mist(&h));
+    say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Hello there."]]));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("link"), "the edit made a message");
+    assert!(h.get("membrane::Chat:main", "members").as_array().map_or(true, |a| a.is_empty()), "a message that is only made is not delivered");
+    say(&h, "Reactor-1-5", json!([["Chat:main:message:1-r1", "Chat:main"]]));
+    let m = "membrane::Chat:main:message:1-r1";
+    assert_eq!(h.get("membrane::Chat:main", "members"), json!([m]));
+    assert_eq!(h.get(m, "text"), json!("Hello there."));
+    assert_eq!(h.get(m, "sent_by"), json!("reactor"));
+    assert_eq!(h.get(m, "via"), json!("reactor"));
+    assert_eq!(h.get(m, "at"), h.get("Reactor:1", "sturn_at"), "the reply is stamped with the start of its round");
+}
+
+#[test]
+fn a_message_the_edit_made_is_there_at_once_so_nothing_is_held_for_it() {
+    let h = host();
+    chat(&h);
+    staged(&h);
+    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
+    h.pump();
+    to_edit(&h);
+    say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Hello there."]]));
+    say(&h, "Reactor-1-5", json!([["Chat:main:message:1-r1", "Chat:main"]]));
+    say(&h, "Reactor-1-6", json!([]));
+    assert_ne!(h.get("Reactor:1", "sname"), json!("hold"), "a message is not on its way: it is made");
+}
+
+#[test]
+fn a_message_that_exists_is_not_written_and_a_chat_takes_only_a_new_message_with_its_text() {
+    let h = host();
+    chat(&h);
+    staged(&h);
+    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
+    h.born("membrane::Chat:main:message:0-p", "Thing", props(json!({"text": "from the person"})), "person");
+    h.pump();
+    to_edit(&h);
+    say(&h, "Reactor-1-4", json!([["Chat:main:message:0-p", "text", "changed"]]));
+    assert_eq!(h.get("membrane::Chat:main:message:0-p", "text"), json!("from the person"), "an existing message is not written");
+    assert!(!mist(&h).is_empty(), "the answer is refused");
     say(&h, "Reactor-1-5", json!([]));
-    say(&h, "Reactor-1-6", json!([["the post was refused", "false"]]));
+    say(&h, "Reactor-1-6", json!([["refused", "false"]]));
     to_edit_from(&h, 7);
-    say(&h, "Reactor-1-10", json!([["Chat:main", "post", "{\"text\": \"Hello there.\"}"]]));
-    let post = h.get("membrane::Chat:main", "post");
-    assert_eq!(post["text"], json!("Hello there."));
-    assert_eq!(post["by"], json!("reactor"));
-    assert_eq!(post["via"], json!("reactor"));
-    assert!(post["id"].as_str().unwrap().contains("Reactor-1-10"), "{post}");
+    say(&h, "Reactor-1-10", json!([["Chat:main", "name", "x"]]));
+    assert_eq!(h.get("membrane::Chat:main", "name"), json!("main"), "the chat itself is not written");
 }
 
 #[test]
@@ -147,15 +189,21 @@ fn continuous(h: &Host) {
 }
 
 #[test]
-fn a_post_in_the_answer_that_starts_something_in_a_peer_is_refused_until_its_result_is_seen() {
+fn a_message_linked_in_the_answer_that_starts_something_in_a_peer_is_refused_until_its_result_is_seen() {
     let h = host();
+    chat(&h);
     staged(&h);
-    h.born("membrane::Chat:main", "Thing", props(json!({"post": null})), "person");
+    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
     h.born("Vm:os", "Vm", props(json!({"link": "up"})), "person");
+    h.set_linked("os", true);
+    h.feed_val("os::Processes:running", LinkVal::Props(props(json!({"members": []}))), 1.0);
     h.pump();
     to_edit(&h);
-    say(&h, "Reactor-1-4", json!([["os::Process:u1", "spawn", "{\"id\": \"1\", \"argv\": [\"uname\"]}"], ["Chat:main", "post", "{\"text\": \"Darwin\"}"]]));
-    assert_eq!(h.get("membrane::Chat:main", "post"), J::Null, "nothing was written");
+    say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Darwin"], ["os::Process:u1", "argv", "[\"uname\"]"]]));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("link"));
+    say(&h, "Reactor-1-5", json!([["os::Process:u1", "os::Processes:running"], ["Chat:main:message:1-r1", "Chat:main"]]));
+    assert!(h.get("membrane::Chat:main", "members").as_array().map_or(true, |a| a.is_empty()), "nothing was written");
+    assert_eq!(h.get("os::Processes:running", "members"), json!([]), "nothing was written");
     assert!(!mist(&h).is_empty(), "{}", mist(&h));
 }
 
@@ -172,10 +220,11 @@ fn the_log_shows_what_an_edit_wrote_as_the_entity_is_now_and_not_as_it_was_writt
 }
 
 #[test]
-fn an_entity_that_was_shown_there_and_is_gone_no_longer_holds_the_turn_and_a_post_is_taken() {
+fn an_entity_that_was_shown_there_and_is_gone_no_longer_holds_the_turn_and_a_message_is_taken() {
     let h = host();
+    chat(&h);
     staged(&h);
-    h.born("membrane::Chat:main", "Thing", props(json!({"post": null})), "person");
+    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
     h.pump();
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
@@ -184,8 +233,9 @@ fn an_entity_that_was_shown_there_and_is_gone_no_longer_holds_the_turn_and_a_pos
     for i in 7..=9 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
     h.write("Thing:a", "retire", json!(true), "person");
     h.pump();
-    say(&h, "Reactor-1-10", json!([["Chat:main", "post", "{\"text\": \"Done.\"}"]]));
-    assert_eq!(h.get("membrane::Chat:main", "post")["text"], json!("Done."), "gone is settled, not pending: {}", user(&h, "Reactor-1-12"));
+    say(&h, "Reactor-1-10", json!([["Chat:main:message:1-r1", "text", "Done."]]));
+    say(&h, "Reactor-1-11", json!([["Chat:main:message:1-r1", "Chat:main"]]));
+    assert_eq!(h.get("membrane::Chat:main", "members"), json!(["membrane::Chat:main:message:1-r1"]), "gone is settled, not pending: {}", user(&h, "Reactor-1-12"));
 }
 
 #[test]
@@ -238,19 +288,21 @@ fn an_answer_for_the_open_request_is_taken_even_when_no_stage_is_set() {
 }
 
 #[test]
-fn a_post_is_stamped_with_the_time_its_round_began_so_a_later_message_is_not_answered_by_it() {
+fn a_message_is_stamped_with_the_time_its_round_began_so_a_later_message_is_not_answered_by_it() {
     let h = host();
+    chat(&h);
     staged(&h);
-    h.born("membrane::Chat:main", "Thing", props(json!({"post": null})), "person");
+    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
     h.pump();
     let began = h.get("Reactor:1", "sturn_at");
     assert!(began.as_f64().is_some(), "the turn has a start: {began}");
     to_edit(&h);
-    say(&h, "Reactor-1-4", json!([["Chat:main", "post", "{\"text\": \"Hi.\"}"]]));
-    assert_eq!(h.get("membrane::Chat:main", "post")["at"], began, "the reply is stamped with the start of its round");
-    say(&h, "Reactor-1-5", json!([]));
-    say(&h, "Reactor-1-6", json!([["posted", "false"]]));
-    assert!(h.get("Reactor:1", "sturn_at").as_f64().unwrap() > began.as_f64().unwrap(), "the next round has a later start: a message that came in between is covered by its post");
+    say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Hi."]]));
+    say(&h, "Reactor-1-5", json!([["Chat:main:message:1-r1", "Chat:main"]]));
+    assert_eq!(h.get("membrane::Chat:main:message:1-r1", "at"), began, "the reply is stamped with the start of its round");
+    for i in 6..=8 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-9", json!([["said", "false"]]));
+    assert!(h.get("Reactor:1", "sturn_at").as_f64().unwrap() > began.as_f64().unwrap(), "the next round has a later start: a message that came in between is covered by its message");
 }
 
 #[test]
@@ -268,7 +320,7 @@ fn to_edit_c(h: &Host) { for i in 1..=3 { say(h, &format!("Reactor-1-{i}"), json
 fn a_sleep_as_the_last_call_ends_the_turn_and_the_next_one_waits_for_its_seconds() {
     let h = host();
     continuous(&h);
-    h.born("membrane::Chat:main", "Thing", props(json!({"post": null})), "person");
+    h.born("membrane::Chat:main", "Thing", props(json!({"members": []})), "person");
     to_edit_c(&h);
     say(&h, "Reactor-1-4", json!([["Chat:main", "sleep", "600"]]));
     assert_eq!(h.get("Reactor:1", "open"), J::Null, "sleeping: no next turn is asked");
@@ -280,7 +332,7 @@ fn a_sleep_as_the_last_call_ends_the_turn_and_the_next_one_waits_for_its_seconds
 fn the_sleep_ends_when_its_seconds_have_passed() {
     let h = host();
     continuous(&h);
-    h.born("membrane::Chat:main", "Thing", props(json!({"post": null})), "person");
+    h.born("membrane::Chat:main", "Thing", props(json!({"members": []})), "person");
     to_edit_c(&h);
     say(&h, "Reactor-1-4", json!([["Chat:main", "sleep", "600"]]));
     h.write("Reactor:1", "sleep_at", json!(1.0), "person");
@@ -292,7 +344,7 @@ fn the_sleep_ends_when_its_seconds_have_passed() {
 fn a_sleep_that_is_not_the_last_call_or_not_a_number_is_refused() {
     let h = host();
     continuous(&h);
-    h.born("membrane::Chat:main", "Thing", props(json!({"post": null})), "person");
+    h.born("membrane::Chat:main", "Thing", props(json!({"members": []})), "person");
     h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
     to_edit_c(&h);
     say(&h, "Reactor-1-4", json!([["Chat:main", "sleep", "60"], ["Thing:a", "n", "5"]]));
@@ -309,7 +361,7 @@ fn a_sleep_that_is_not_the_last_call_or_not_a_number_is_refused() {
 fn a_message_of_the_person_wakes_a_sleeping_reactor() {
     let h = host();
     continuous(&h);
-    h.born("membrane::Chat:main", "Thing", props(json!({"post": null})), "person");
+    h.born("membrane::Chat:main", "Thing", props(json!({"members": []})), "person");
     to_edit_c(&h);
     say(&h, "Reactor-1-4", json!([["Chat:main", "sleep", "600"]]));
     assert_eq!(h.get("Reactor:1", "open"), J::Null, "asleep");

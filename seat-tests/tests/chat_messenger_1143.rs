@@ -249,10 +249,10 @@ fn an_empty_reply_does_not_speak() {
     assert_eq!(history(&run).len(), 1, "no reply row for an empty answer");
 }
 
-// ---- the thread is this seat's run: older rows stay in the field, never auto-loaded; Chat.post makes an id when none is given ----
+// ---- the thread is this seat's run: older rows stay in the field, never auto-loaded; attaching a message to the chat delivers it ----
 
 #[test]
-fn the_history_starts_at_this_seat_and_post_makes_an_id_when_none_is_given() {
+fn the_history_starts_at_this_seat_and_an_attached_message_joins_the_chat() {
     let (run, _n, _peer) = seat_with_grants("ms-cut", Some(json!(["*"])), &brain_facts("kitchen"));
     link_up(&run);
     let id = send(&run, "this run");
@@ -263,14 +263,14 @@ fn the_history_starts_at_this_seat_and_post_makes_an_id_when_none_is_given() {
     assert!(m.iter().any(|r| r["id"] == json!(id)), "this run's message is shown: {m:?}");
     assert!(!m.iter().any(|r| r["id"] == json!("old-probe")), "an older row never auto-loads: {m:?}");
     let _ = authed(&run, "POST", "/mcp", &json!({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"entity_delete","arguments":{"spec":"membrane::Chat:main:message:old-probe"}}}).to_string());
-    // Chat.post with no id makes one from the clock (the empty-id refusal that made Memo write the pointers by hand)
+    // a message made on its own is in no list; attaching it to the chat (its `members`) delivers it
     let (st, body) = authed(&run, "POST", "/mcp", &json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"entity_create","arguments":{"spec":"membrane::Chat:probe","props":{"name":"probe"}}}}).to_string());
     assert_eq!(st, 200, "{body}");
-    let (st, body) = authed(&run, "POST", "/mcp", &json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"entity_write","arguments":{"spec":"membrane::Chat:probe","prop":"post","value":{"text":"post-probe"},"wait":5}}}).to_string());
+    let eid = "membrane::Chat:probe:message:1-p";
+    let (st, body) = authed(&run, "POST", "/mcp", &json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"entity_create","arguments":{"spec":eid,"props":{"text":"link-probe","at":5.0,"sent_by":"seat"}}}}).to_string());
     assert_eq!(st, 200, "{body}");
-    let last = read(&run, "membrane::Chat:probe", "last");
-    assert!(last.contains("-p"), "the id was made from the clock: {last}");
-    let eid = last.split_whitespace().last().unwrap_or("").to_string();
-    assert!(read(&run, &eid, "text").contains("post-probe"), "the message carries the text: {eid}");
-    assert!(read(&run, &eid, "sent_by").contains("seat"), "an absent by is the seat, never the person: {}", read(&run, &eid, "sent_by"));
+    assert!(read(&run, "membrane::Chat:probe", "last").contains("null"), "a message that is only made is in no list: {}", read(&run, "membrane::Chat:probe", "last"));
+    let (st, body) = authed(&run, "POST", "/mcp", &json!({"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"entity_write","arguments":{"spec":"membrane::Chat:probe","prop":"members","value":[eid],"wait":5}}}).to_string());
+    assert_eq!(st, 200, "{body}");
+    assert!(read(&run, "membrane::Chat:probe", "last").contains(eid), "the attached message is the chat's last: {}", read(&run, "membrane::Chat:probe", "last"));
 }

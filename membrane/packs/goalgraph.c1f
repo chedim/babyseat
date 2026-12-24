@@ -357,7 +357,8 @@ Goal.plan_calls on-setter lane-planner:
     cn = this.chat_name
     this.plan_chat = cn
     membrane::Chat[cn] = Chat(name: cn, goal: this.eid)
-    ('membrane::Chat:' + cn).post = {'id': id, 'text': this.plan_prompt, 'by': '', 'link': False, 'queued': True, 'lane': True, 'role': 'planner', 'pick': (${'Pool:workers'}['model'] or '')}
+    membrane::Chat[cn]:message[id] = ChatMessage(text: this.plan_prompt, at: clock, sent_by: '', via: '', link: False, queued: True, lane: True, role: 'planner', pick: (${'Pool:workers'}['model'] or ''))
+    ('membrane::Chat:' + cn).members = concat(${'membrane::Chat:' + cn}['members'] or [], ['membrane::Chat:' + cn + ':message:' + id])
 
 Task.started_ts on-setter lane-worker:
   WHEN this.worker_prompt != None and this.status == 'running':
@@ -366,7 +367,8 @@ Task.started_ts on-setter lane-worker:
     cn = this.chat_name
     this.worker_chat = cn
     membrane::Chat[cn] = Chat(name: cn, goal: str(this.goal))
-    ('membrane::Chat:' + cn).post = {'id': id, 'text': this.worker_prompt, 'by': '', 'link': False, 'queued': True, 'lane': True, 'role': 'worker', 'pick': (${'Pool:workers'}['model'] or '')}
+    membrane::Chat[cn]:message[id] = ChatMessage(text: this.worker_prompt, at: clock, sent_by: '', via: '', link: False, queued: True, lane: True, role: 'worker', pick: (${'Pool:workers'}['model'] or ''))
+    ('membrane::Chat:' + cn).members = concat(${'membrane::Chat:' + cn}['members'] or [], ['membrane::Chat:' + cn + ':message:' + id])
 
 -- the pump of the pool is the beat: every beat, a lane's answer that has landed is handed on (a reply already handed on is the same value: nothing runs)
 Pool.pump on-setter lane-collect:
@@ -419,5 +421,6 @@ Goal.tell on-setter tell-chat:
     id = words(replace(str(clock * 1000), '.', ' '))[0] + '-' + tail('00000000' + str(n), 8)
     this.tell_n = n
     membrane::Chat:main = Chat(name: 'main')
-    ('membrane::Chat:main').post = {'id': id, 'text': this.tell, 'by': 'goal', 'queued': True}
+    membrane::Chat:main:message[id] = ChatMessage(text: this.tell, at: clock, sent_by: 'goal', via: '', queued: True)
+    ('membrane::Chat:main').members = concat(${'membrane::Chat:main'}['members'] or [], ['membrane::Chat:main:message:' + id])
 

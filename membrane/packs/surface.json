@@ -120,15 +120,13 @@
     "writes": [
       "*.answer",
       "*.next",
+      "*.prev",
       "Doorbell:chat.at",
-      "membrane:*.lane",
       "membrane:*.last",
       "membrane:*.last_reply_at",
       "membrane:*.mention",
-      "membrane:*.pick",
       "membrane:*.prev",
-      "membrane:*.queued",
-      "membrane:*.role",
+      "membrane:*.retire",
       "membrane:*.text",
       "membrane:*.via",
       "membrane:*.waiting",
@@ -511,7 +509,8 @@
       "*.reply",
       "Doorbell:chat.at",
       "Return:*=Return()",
-      "membrane:*.post"
+      "membrane:*.members",
+      "membrane:*=ChatMessage()"
     ],
     "claims": [
       "/mcp"
@@ -725,9 +724,10 @@
       "Pool:workers.pump",
       "Task:*.status",
       "membrane:*.lanes",
-      "membrane:*.post",
+      "membrane:*.members",
       "membrane:*=Chat()",
-      "membrane::Chat:main.post",
+      "membrane:*=ChatMessage()",
+      "membrane::Chat:main.members",
       "membrane::Chat:main=Chat()",
       "ref(goal).replan",
       "ref(goal).tell",
@@ -791,6 +791,7 @@
       "*.turn_at",
       "Doorbell:chat.at",
       "Vm:head.reactor_ids",
+      "membrane:*=ChatMessage()",
       "membrane::Chat:main.parents",
       "membrane::Chat:main.stack",
       "membrane::Chat:main.turn_at"
@@ -1190,14 +1191,17 @@
     "classes": [
       "Boot",
       "ForkReport",
+      "Prediction",
       "Reactor"
     ],
-    "members": 181,
+    "members": 216,
     "writes": [
       "*.[]",
+      "*.acked",
       "*.made_for",
       "*.retire",
-      "fs:*.text"
+      "fs:*.text",
+      "membrane:*=ChatMessage()"
     ],
     "claims": [],
     "boot_facts": [],

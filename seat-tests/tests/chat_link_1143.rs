@@ -1,0 +1,54 @@
+//! A message is delivered by attaching it to the chat (its `members`), and taken out by detaching it (docs/entity-api.md rule 12): there is no `post`.
+mod common;
+use cliffvm::host::{Host, Options};
+use serde_json::{json, Map, Value as J};
+
+fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
+fn host() -> Host {
+    let store = std::env::temp_dir().join(format!("chat-link-{}-{}.sqlite3", std::process::id(), common::unique()));
+    let h = Host::open(Options::new(Some(store.to_string_lossy().to_string()))).unwrap();
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    h.load_app(&root.join("membrane/packs/boot.c1f"), true).unwrap();
+    for n in ["door", "semtext", "chat"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
+    h.rebuild();
+    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
+    h.pump();
+    h
+}
+const A: &str = "membrane::Chat:main:message:100-r1";
+const B: &str = "membrane::Chat:main:message:200-r2";
+fn make(h: &Host, id: &str, text: &str, at: f64) { h.born(id, "ChatMessage", props(json!({"text": text, "at": at, "sent_by": "reactor", "via": "reactor"})), "person"); h.pump(); }
+fn members(h: &Host, ids: &[&str]) { h.write("membrane::Chat:main", "members", json!(ids), "person"); h.pump(); }
+
+#[test]
+fn attaching_a_message_delivers_it_and_detaching_takes_it_out_of_the_list() {
+    let h = host();
+    make(&h, A, "first", 10.0);
+    assert!(!h.exists("membrane::Chat:main:time:100-r1:main"), "a message that is only made is in no list: creating does nothing else");
+    assert_eq!(h.get("membrane::Chat:main", "last"), J::Null);
+    members(&h, &[A]);
+    assert!(h.exists(&format!("{A}:body")), "its words are a body the mentions read");
+    assert!(h.exists("membrane::Chat:main:time:100-r1:main"), "it has its time row");
+    assert_eq!(h.get("membrane::Chat:main", "last"), json!(A));
+    assert_eq!(h.get("membrane::Chat:main", "last_reply_at"), json!(10.0), "a reply of the reactor stamps the chat");
+    make(&h, B, "second", 20.0);
+    members(&h, &[A, B]);
+    assert_eq!(h.get("membrane::Chat:main", "last"), json!(B));
+    assert_eq!(h.get(B, "prev"), json!(A));
+    assert_eq!(h.get(A, "next"), json!(B));
+    members(&h, &[A]);
+    assert_eq!(h.get("membrane::Chat:main", "last"), json!(A), "the last moves back");
+    assert_eq!(h.get(A, "next"), J::Null, "the neighbour lets go");
+    assert!(!h.exists("membrane::Chat:main:time:200-r2:main"), "its time row goes");
+    assert!(h.exists(B), "the entity itself stays");
+}
+
+#[test]
+fn a_message_attached_twice_is_delivered_once() {
+    let h = host();
+    make(&h, A, "first", 10.0);
+    members(&h, &[A]);
+    members(&h, &[A, A]);
+    assert_eq!(h.get("membrane::Chat:main", "last"), json!(A));
+    assert_eq!(h.get(A, "prev"), J::Null, "it is not its own predecessor");
+}

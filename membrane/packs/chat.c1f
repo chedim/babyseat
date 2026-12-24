@@ -42,50 +42,45 @@ Chat.stream_view getter: this.flat
 Chat.history_view getter: this.flat
 Chat.page_view getter: this.flat
 
--- THE CHAT COMPONENT'S SEAT PRIMITIVE (Phase 3, graphlink-chat): one way to add a message to ANY chat `Chat:<cn>` from another pack
--- (goalgraph's Goal.tell and its worker lanes), so a worker/goal chat links and bodies a message the same way `main` does instead of each
--- caller repeating the birth. Write `('membrane::Chat:' + cn).post = {id, text, by?, link?, queued?}`:
---   id      the caller's id (its scheme is stable, e.g. the lane id the reply is collected by); made from the clock when absent;
---   via     who sent it (voice, chat, api, reactor, ...); optional
---   at      the time stamped on the message; `clock` when absent (the reactor passes the time its turn BEGAN, so a reply from a turn that was already running sorts above a message written during it)
---   by      the speaker; ABSENT means `seat` (never the person), '' means the person/goal and must be explicit; the reactor still answers through its own sail, unchanged;
---   link    true (default) joins the two-way list and moves `last`; false for an isolated lane message;
---   queued  sets the queued mark (the reactor's outstanding work), when given.
--- It does NOT set `last_person` (the person's door does that) and does not speak or schedule anything.
-Chat.post on-setter chat-post:
-  WHEN this.post != None:
+-- THE CHAT IS THE COLLECTION OF ITS MESSAGES (docs/entity-api.md, rule 12): `Chat.members` holds the ids of the chat's delivered messages. A message
+-- (`membrane::Chat:<cn>:message:<id>`, class ChatMessage) is made with its `text`, `at`, `sent_by`, `via` (and `link`, `queued`, `pick`, `lane`, `role` when it has them) and does nothing else; ATTACHING it
+-- (adding its id to `members`) is the delivery, DETACHING it takes it out. The caller never repeats the birth: the person's door, the reactor's reply, a goal's tell and the model's `link` all attach.
+--   attach: the message's words are ALSO a SemText `<message>:body` (`mention` asks the mention rules unless the message is a lane's), it has its TIME ROW `Chat:<cn>:time:<id>:main`, it joins the two-way
+--           list after the chat's `last` (unless its `link` is False, a lane's isolated message) and becomes `last`; a message of the reactor moves `last_reply_at` and leaves the waiting list what it answers;
+--   detach: its time row goes, its neighbours join, `last` moves back when it was last; the message stays an entity.
+-- `delivered` is what the last write of `members` was; the difference between it and the new `members` is what is attached or detached.
+Chat.members on-setter chat-link:
+  WHEN this.members != None:
     cn = after(this.eid, 'membrane::Chat:')
-    pid = strip(str(${this.post}['id'] or ''))
-    id = pid if pid != '' else words(replace(str(clock * 1000), '.', ' '))[0] + '-p'
-    txt = str(${this.post}['text'] or '')
-    by = str(${this.post}['by']) if ${this.post}['by'] != None else 'seat'
-    when = ${this.post}['at'] if ${this.post}['at'] != None else clock
-    -- the main chat's view exists as soon as it has a message (the page and the history read the window from it)
-    FOR v IN ([1] if cn == 'main' else []):
-      membrane::ChatView:main = ChatView(n: 20)
-    membrane::Chat[cn]:message[id] = ChatMessage(text: txt, at: when, sent_by: by, via: str(${this.post}['via'] or ''))
-    membrane::Chat[cn]:message[id]:body = SemText(text: txt)
-    FOR m IN ([1] if ${this.post}['lane'] == None else []):
-      membrane::Chat[cn]:message[id]:body.mention = True
-    membrane::Chat[cn]:time[id]:main = ChatLine(chat: cn)
-    FOR v IN ([${this.post}['queued']] if ${this.post}['queued'] != None else []):
-      membrane::Chat[cn]:message[id].queued = v
-    FOR v IN ([${this.post}['pick']] if ${this.post}['pick'] != None else []):
-      membrane::Chat[cn]:message[id].pick = v
-    FOR v IN ([${this.post}['lane']] if ${this.post}['lane'] != None else []):
-      membrane::Chat[cn]:message[id].lane = v
-    FOR v IN ([${this.post}['role']] if ${this.post}['role'] != None else []):
-      membrane::Chat[cn]:message[id].role = v
-    -- the latest time a REACTOR message is stamped with (`Chat.last_reply_at`): `Vm.unprocessed` reads this one value, not a scan of the messages
-    FOR r IN ([1] if by == 'reactor' and (${'membrane::Chat:' + cn}['last_reply_at'] == None or when > ${'membrane::Chat:' + cn}['last_reply_at']) else []):
-      ('membrane::Chat:' + cn).last_reply_at = when
-      -- what this reply answers leaves the waiting list: the messages written before the turn it stamps began
-      ('membrane::Chat:' + cn).waiting = [m for m in (${'membrane::Chat:' + cn}['waiting'] or []) if ${m}['at'] > when]
-    FOR x IN ([1] if ${this.post}['link'] != False else []):
-      FOR q IN [y for y in [${'membrane::Chat:' + cn}['last']] if y != None]:
-        membrane::Chat[cn]:message[id].prev = q
-        (q).next = 'membrane::Chat:' + cn + ':message:' + id
-      ('membrane::Chat:' + cn).last = 'membrane::Chat:' + cn + ':message:' + id
+    old = this.delivered or []
+    FOR m IN distinct([x for x in this.members if not (x in old)]):
+      id = after(m, ':message:')
+      txt = str(${m}['text'] or '')
+      when = ${m}['at'] if ${m}['at'] != None else clock
+      FOR v IN ([1] if cn == 'main' else []):
+        membrane::ChatView:main = ChatView(n: 20)
+      membrane::Chat[cn]:message[id]:body = SemText(text: txt)
+      FOR r IN ([1] if ${m}['lane'] == None else []):
+        membrane::Chat[cn]:message[id]:body.mention = True
+      membrane::Chat[cn]:time[id]:main = ChatLine(chat: cn)
+      FOR r IN ([1] if ${m}['sent_by'] == 'reactor' and (${'membrane::Chat:' + cn}['last_reply_at'] == None or when > ${'membrane::Chat:' + cn}['last_reply_at']) else []):
+        ('membrane::Chat:' + cn).last_reply_at = when
+        ('membrane::Chat:' + cn).waiting = [w for w in (${'membrane::Chat:' + cn}['waiting'] or []) if ${w}['at'] > when]
+      FOR x IN ([1] if ${m}['link'] != False else []):
+        FOR q IN [y for y in [${'membrane::Chat:' + cn}['last']] if y != None]:
+          membrane::Chat[cn]:message[id].prev = q
+          (q).next = m
+        ('membrane::Chat:' + cn).last = m
+    FOR m IN distinct([x for x in old if not (x in this.members)]):
+      id = after(m, ':message:')
+      FOR q IN [y for y in [${m}['prev']] if y != None]:
+        (q).next = ${m}['next']
+      FOR q IN [y for y in [${m}['next']] if y != None]:
+        (q).prev = ${m}['prev']
+      FOR x IN ([1] if ${'membrane::Chat:' + cn}['last'] == m else []):
+        ('membrane::Chat:' + cn).last = ${m}['prev']
+      membrane::Chat[cn]:time[id]:main.retire = True
+    this.delivered = this.members
 
 -- THE CHAT PAGE OVER THE LINK (the page follows the chat with NO doorbell and no HTTP poll): the newest `n` flat rows OF THIS SEAT RUN as ONE
 -- value, ordered oldest-first. The chat page subscribes `membrane::ChatView:main.rows`; when it changes the page re-renders from it. The
@@ -244,10 +239,12 @@ Chat.waiting_now getter: [{'eid': m, 'text': str(${m}['text'] or ''), 'sent_by':
 Chat.unanswered getter: this.waiting_now if len(this.waiting_now) > 0 else None
 -- the newest of them: the message a reply is for and `Vm:<ns>.unprocessed` (link.c1f)
 Chat.newest_unanswered getter: (this.waiting_now[len(this.waiting_now) - 1]) if len(this.waiting_now) > 0 else None
--- THE REACTOR'S REPORT IS THE CHAT'S WORDS (docs/reactor.md, "What the model answers"): the final `return` of the main chat's reactor writes `report` {id, text, since}; its text is posted as the reactor's message while a person is waiting (`unanswered`) and their message was there when the model was asked (`since`: the time of that ask) or the model was shown something it holds (`sent`'s `h`), never otherwise. The id makes two equal texts two reports, and it is the id of the message posted.
+-- THE REACTOR'S REPORT IS THE CHAT'S WORDS (docs/reactor.md, "What the model answers"): the final `return` of the main chat's reactor writes `report` {id, text, since}; its text is made into the reactor's message and attached to the chat while a person is waiting (`unanswered`) and their message was there when the model was asked (`since`: the time of that ask) or the model was shown something it holds (`sent`'s `h`), never otherwise. The id makes two equal texts two reports, and it is the id of the message posted.
 Chat.report on-setter chat-report:
   WHEN this.report != None and this.eid == 'membrane::Chat:main' and ((this.unanswered != None and ${this.report}['since'] != None and ${this.newest_unanswered}['at'] <= ${this.report}['since']) or len((${this.sent}['h'] if this.sent != None else []) or []) > 0):
-    this.post = {'id': str(${this.report}['id']), 'text': ${this.report}['text'], 'by': 'reactor', 'via': 'reactor'}
+    rid = str(${this.report}['id'])
+    membrane::Chat:main:message[rid] = ChatMessage(text: ${this.report}['text'], at: clock, sent_by: 'reactor', via: 'reactor')
+    this.members = concat(this.members or [], ['membrane::Chat:main:message:' + rid])
 
 -- THE CHAT'S PART OF THE REACTOR'S SYSTEM PROMPT (docs/reactor.md, "The prompt"): how this class works; the general text comes first
 -- a chat finishes with a text: what the person reads (docs/reactor.md, "What the model answers")

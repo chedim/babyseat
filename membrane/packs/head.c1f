@@ -155,7 +155,9 @@ Chat.own getter:
 -- What you say to the person: posted to the main chat as its own message, stamped with the time its turn began; the goals that are finished count as told.
 Chat.write on-setter chat-say:
   WHEN this.eid == 'membrane::Chat:main' and this.write != None and strip(str(this.write)) != '':
-    this.post = {'id': words(replace(str(this.turn_at * 1000), '.', ' '))[0] + '-chat', 'text': str(this.write), 'by': 'reactor', 'via': 'reactor', 'at': this.turn_at}
+    mid = words(replace(str(this.turn_at * 1000), '.', ' '))[0] + '-chat'
+    membrane::Chat:main:message[mid] = ChatMessage(text: str(this.write), at: this.turn_at, sent_by: 'reactor', via: 'reactor')
+    this.members = concat(this.members or [], ['membrane::Chat:main:message:' + mid])
     ('Doorbell:chat').at = clock
     FOR g IN [x for x in instances('Goal') if x['status'] == 'fulfilled' and x['told'] != True]:
       (g.eid).told = True

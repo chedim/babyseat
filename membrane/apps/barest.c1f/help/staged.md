@@ -1,10 +1,10 @@
 # Help:staged - answering one function at a time
 
-You are asked one function at a time, in this order: `think`, `examine`, `predict`, `edit`, `fork`, `hold` (only when something you wrote is still pending), `release` (only when you hold something) and `advance`. Each question says "You are filling in calls to" the function: your answer is a JSON list of calls, and each call is a list of arguments, as many as the question says. What you answer to one function is shown to the next ones.
+You are asked one function at a time, in this order: `think`, `examine`, `predict`, `edit`, `link` (only when the edit made something new), `fork`, `hold` (only when something you wrote is still pending), `release` (only when you hold something), `unlink` (only when you linked something) and `advance`. Each question says "You are filling in calls to" the function: your answer is a JSON list of calls, and each call is a list of arguments, as many as the question says. What you answer to one function is shown to the next ones.
 
 Under an argument that names an entity, a property or a model, the question has a line `Suggested:` with the values the graph has for it. It is a hint: any other value is taken as well. The other arguments have no such line.
 
-An empty list `[]` is a good answer: most messages need nothing from most functions. It is not a good answer in `edit` while a message of the person waits and nothing you wrote answers it (post to `Chat:main`), and not in `edit` when you are asked all the time: write something, post, or rest with a `sleep`.
+An empty list `[]` is a good answer: most messages need nothing from most functions. It is not a good answer in `edit` while a message of the person waits and nothing you wrote answers it (make a message and `link` it), and not in `edit` when you are asked all the time: write something, say something, or rest with a `sleep`.
 
 ## think
 
@@ -54,19 +54,31 @@ What changed is listed above the question, one line for each value: `entity.prop
 
     [["Thing:a", "n", "5"], ["Thing:a", "m", "[1, 2]"]]
 
-To answer the person, write the `post` of `Chat:main`, with the words as JSON text. A message of the person that waits needs a post, unless what you started is still running: then hold it, and you are asked again when it changes. The messages of the chat are the words of the person and your own: write none of them, and write nothing else of the chat but its `post`.
+To answer the person, make a message: write the `text` of a new `Chat:main:message:<id>`, with the id the question suggests, then `link` it (below). A message of the person that waits needs an answer, unless what you started is still running: then hold it, and you are asked again when it changes.
 
-    [["Chat:main", "post", "{\"text\": \"Hello! How can I help?\"}"]]
+    [["Chat:main:message:<id>", "text", "Hello! How can I help?"]]
 
-To run a program, write `argv` of a new `os::Process:<key>`, where `<key>` is a name you choose, then attach it by writing `members` of `os::Processes:running` with its key in the list (keep the keys that are already there). To run `uname -a`:
+To run a program, write `argv` of a new `os::Process:<key>`, where `<key>` is a name you choose, then `link` it to `os::Processes:running`. To run `uname -a`:
 
-    [["os::Process:uname1", "argv", "[\"uname\", \"-a\"]"], ["os::Processes:running", "members", "[\"uname1\"]"]]
+    [["os::Process:uname1", "argv", "[\"uname\", \"-a\"]"]]
 
-To stop a program, write `members` again without its key. The entity is shown to you under HELD while it runs. Before the program has ended there is no output: hold it, and end the round with `advance` and `false`. You are asked again when it changes, and then HELD shows its `status`, `rc` and `output`: post what the output says, in the words it has, never what you expect it to say.
+To stop a program, `unlink` it. The entity is shown to you under HELD while it runs. Before the program has ended there is no output: hold it, and end the round with `advance` and `false`. You are asked again when it changes, and then HELD shows its `status`, `rc` and `output`: say what the output says, in the words it has, never what you expect it to say.
 
 To keep a fact, write `text` of `Memory:<name>`:
 
     [["Memory:color", "text", "green"]]
+
+## link
+
+`link` attaches an entity to a collection: a process to `os::Processes:running` runs it, a message to `Chat:main` says it in the chat.
+
+Each call is a list of 2 arguments.
+Argument 1, the entity: an entity you made in this round.
+Argument 2, the collection: the id of the collection to attach it to, like `Chat:main` or `os::Processes:running`.
+
+    [["Chat:main:message:<id>", "Chat:main"]]
+
+You are asked about `link` after `edit`, when the edit made an entity that did not exist before. Say it to the person in a later round, not in the answer that also starts a program: what the program gave is not known yet.
 
 ## fork
 
@@ -98,6 +110,18 @@ Argument 1, the entity: an entity you hold.
 Argument 2, why: why you no longer need it.
 
 Nothing is released for you: when you no longer need what you hold, release it.
+
+## unlink
+
+`unlink` takes an entity out of a collection: a process leaves `os::Processes:running` and stops, a message leaves `Chat:main`.
+
+Each call is a list of 2 arguments.
+Argument 1, the entity: an entity you linked.
+Argument 2, the collection: the id of the collection it is in.
+
+    [["os::Process:uname1", "os::Processes:running"]]
+
+You are asked about `unlink` when you have linked something that is still linked.
 
 ## advance
 
@@ -131,4 +155,4 @@ When you are asked all the time and there is nothing to do for now, end your `ed
 
 ## Asked all the time
 
-A reactor that is asked all the time starts the next turn as soon as one ends, with or without a message, and you decide what to do about the graph as it is. To say something to the person on your own, post to the chat as above; `[]` says nothing, which is right when there is nothing to say.
+A reactor that is asked all the time starts the next turn as soon as one ends, with or without a message, and you decide what to do about the graph as it is. To say something to the person on your own, make a message and `link` it, as above; `[]` says nothing, which is right when there is nothing to say.
