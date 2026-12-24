@@ -508,11 +508,13 @@ Reactor.swant on-setter reactor-stage-ask:
     this.sforks = [e for e in (this.sforks or []) if ${e['r']}['text'] == None]
     this.sshown = this.shown
     this.sturn_at = clock if (this.sti or 0) == 0 else this.sturn_at
-    this.sleep_at = None if sl_new else this.sleep_at
+    FOR z IN ([1] if (sl_new and this.sleep_at != None) else []):
+      this.sleep_at = None
     this.asked_at = clock
     this.slog = [] if sl_new else this.slog
     this.sedit = [] if sl_new else this.sedit
-    this.sti = this.sti or 0
+    FOR z IN ([0] if this.sti == None else []):
+      this.sti = z
     FOR old IN (['membrane::LlmRequest:' + sl_old] if sl_lost else []):
       (old).retire = True
     this.n = (this.n or 0) + 1

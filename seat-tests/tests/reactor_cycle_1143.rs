@@ -580,3 +580,17 @@ fn the_open_question_its_schema_and_its_settings_are_those_of_the_stage_the_reac
         say(&h, &rid, a);
     }
 }
+
+#[test]
+fn no_write_of_the_stage_setters_is_refused_in_a_whole_round() {
+    let h = host();
+    h.born("Peer:claude", "Peer", props(json!({"staged": true})), "person");
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text", "continuous": true})), "person");
+    h.pump();
+    for i in 1..=12 {
+        let a = match h.get("Reactor:1", "sname").as_str().unwrap_or("") { "advance" => json!([["a note", "false"]]), _ => json!([]) };
+        say(&h, &format!("Reactor-1-{i}"), a);
+        assert_eq!(h.get("Reactor:1", "refused"), J::Null, "answer {i}: a write of the setters was refused (two writes of one property in a round)");
+    }
+}
