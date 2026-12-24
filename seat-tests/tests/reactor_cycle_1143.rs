@@ -228,3 +228,18 @@ fn the_schema_asks_for_at_least_one_call_where_an_empty_answer_is_not_taken() {
     say(&h, "Reactor-1-3", json!([["Thing:a", "n", "5"]]));
     assert_eq!(top("Reactor-1-4"), json!(1), "advance is one call");
 }
+
+#[test]
+fn every_question_but_advance_says_that_several_calls_can_be_made_in_one_answer() {
+    let h = host();
+    staged(&h);
+    let think = user(&h, "Reactor-1-1");
+    assert!(think.contains("several calls") && think.contains("side by side"), "{think}");
+    say(&h, "Reactor-1-1", json!([]));
+    let examine = user(&h, "Reactor-1-2");
+    assert!(examine.contains("several calls") && examine.contains("everything I need"), "{examine}");
+    say(&h, "Reactor-1-2", json!([]));
+    assert!(user(&h, "Reactor-1-3").contains("several calls"), "the edit question");
+    say(&h, "Reactor-1-3", json!([["Thing:a", "n", "5"]]));
+    assert!(!user(&h, "Reactor-1-4").contains("several calls"), "advance is one call: {}", user(&h, "Reactor-1-4"));
+}
