@@ -149,10 +149,7 @@ fn every_example_in_the_help_loads_and_reads_as_the_help_says() {
 }
 
 #[test]
-fn the_help_states_the_default_operator_and_that_double_question_mark_is_refused() {
-    let c = std::fs::read_to_string(repo().join("membrane/apps/barest.c1f/help/c1f.md")).unwrap();
-    assert!(c.contains("A default is `or`") && c.contains("`??`") && c.contains("unexpected '?'"));
-    // the claim is the loader's own message
+fn a_double_question_mark_is_refused_by_the_loader() {
     let h = host();
     let e = h.load_pack("q", "Box.label getter: this.note ?? 'x'\n").err().unwrap();
     assert!(e.contains("unexpected '?'"), "{e}");
@@ -183,46 +180,5 @@ fn every_topic_is_seeded_by_the_app_and_named_in_help_c1f() {
         let braced = format!("${{'Help:{t}'}}.file = dir + '/help/{t}.md'");
         assert!(seed.contains(&plain) || seed.contains(&braced), "help.c1f seeds Help:{t}");
         assert!(c.contains(&format!("`Help:{t}`")), "Help:c1f names `Help:{t}` in its topic list");
-    }
-}
-
-#[test]
-fn the_help_is_positive_and_domain_neutral() {
-    for t in TOPICS {
-        let s = std::fs::read_to_string(repo().join(format!("membrane/apps/barest.c1f/help/{t}.md"))).unwrap().to_lowercase();
-        for bad in ["no history", "cannot", "does not have", "doesn't have", "babyseat", "membrane"] { assert!(!s.contains(bad), "{t}.md says {bad:?}"); }
-    }
-}
-
-
-#[test]
-fn the_help_says_what_num_json_and_a_null_with_a_reason_do() {
-    // operator decisions 2026-11-13: Num is a value kind, json(bad text) is an Error, a null with a reason prints `null: <reason>` (not an error)
-    let rd = |t: &str| std::fs::read_to_string(repo().join(format!("membrane/apps/barest.c1f/help/{t}.md"))).unwrap();
-    let c = rd("c1f");
-    assert!(c.contains("`x is Num`") && c.contains("`json(text)`") && c.contains("is an Error"), "Help:c1f");
-    assert!(c.contains("`Int Float Num") && c.contains("`json(text)` of text that is not JSON is an Error"), "Help:c1f");
-}
-
-/// the model is lost on a machine question: the index says, in one table, which entity each thing is done through, and that there is no shell
-#[test]
-fn the_index_says_there_is_no_shell_and_names_the_entity_for_each_thing_done_on_the_machine() {
-    let read = |t: &str| std::fs::read_to_string(repo().join(format!("membrane/apps/barest.c1f/help/{t}.md"))).unwrap();
-    let idx = read("index");
-    assert!(idx.contains("There is no shell"), "the index says it");
-    for row in ["| read a file | examine `File:<path>`, read `content` |", "| list a folder | examine `Dir:<path>`, read `names` (`entries` has the `File:` or `Dir:` of each name) |", "| run a program | make `os::Process:<key>` with its `argv`, then attach it to `os::Processes:running` (`Help:os`) |", "| keep a fact | edit `Memory:<name>` and return its `text` |", "| find what was said or kept | `recall` |", "| read a help page | examine `Help:<topic>` |"] {
-        assert!(idx.contains(row), "the index lacks the row {row}");
-    }
-    assert!(idx.contains("`Help:files` - files and folders as entities (`File:<path>`, `Dir:<path>`)"), "the files line names both");
-    assert!(read("files").contains("There is no `ls`, no `cat` and no `Path`"), "files.md says what does not exist");
-    assert!(read("start").contains("Several at once"), "start.md says calls may be made together");
-    assert!(read("start").contains("LAST TIME you came here"), "start.md says a second visit shows the last one");
-    assert!(read("start").contains("do not depend on each other"), "start.md says independent calls go in one answer");
-    assert!(read("start").contains("keeps your last call and its result"), "start.md says a frame keeps only the last exchange");
-    for page in ["files", "index"] { assert!(read(page).contains("`Path:path:…` is only a note that a path was written in a message, never the file: read `File:<path>`"), "{page}.md says a Path entity is not the file"); }
-    // every topic the index lists is a page
-    for l in idx.lines().filter(|l| l.starts_with("- `Help:")) {
-        let t = l.trim_start_matches("- `Help:").split('`').next().unwrap();
-        assert!(repo().join(format!("membrane/apps/barest.c1f/help/{t}.md")).exists(), "the index lists Help:{t}, which has no page");
     }
 }

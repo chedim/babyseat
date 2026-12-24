@@ -1,73 +1,131 @@
-# Help:staged - answering one stage at a time
+# Help:staged - answering one function at a time
 
-You are asked one small question at a time, by the tool it is about, in this order: `think`, `examine`, `predict`, `edit`, `fork`, `hold` (only when something you wrote is still pending), `release` (only when you hold something) and `advance`. Every answer is a JSON list of argument lists, one argument list for each call you want to make to that tool. An empty list `[]` is a good answer: most messages need nothing from most tools; but not in `edit` while a message of the person waits and nothing you wrote answers it (post to `Chat:main`), and not in `edit` when you are asked all the time: write something, post, or rest with a `sleep`. What you answer to one tool is shown to the next ones.
+You are asked one function at a time, in this order: `think`, `examine`, `predict`, `edit`, `fork`, `hold` (only when something you wrote is still pending), `release` (only when you hold something) and `advance`. Each question says "You are filling in calls to" the function: your answer is a JSON list of calls, and each call is a list of arguments, as many as the question says. What you answer to one function is shown to the next ones.
 
-| tool | one call is | what it does |
-|---|---|---|
-| `think` | `["<a topic>", "<a model>"]` | looks up what the graph remembers about the topic. With a model (`Peer:<name>`) named in the question, that model thinks about the topic in a job of its own and its note comes back to you; with `""` the topic is your note. What came back is shown to the next questions |
-| `examine` | `["<an entity id>"]` | reads the entity; its values come back in the next questions |
-| `predict` | `["<a condition>", "<seconds>", "<what to run if it comes true>", "<what to run if it does not>"]` | says what you expect the graph to show and by when, before you act; the condition and the two branches are cliff. When it comes true, or the time is up first, the branch that applies runs once and you are asked again with what it returned. `[]` says you expect nothing this round |
-| `edit` | `["<an entity id>", "<a property>", "<a value>"]` | writes one property of one entity |
-| `fork` | `["<the job>", "<a model>", "<an entity or empty>"]` | starts a worker beside you on a model (`Peer:<name>`; empty is yours) for the job, watching the entity if one is named. You do not wait: its note comes back in a later question. One live fork per entity. `[]` forks nothing |
-| `hold` | `["<an entity id>", "<why>"]` | keeps an eye on what is still pending: you are asked again when it changes |
-| `release` | `["<an entity id>", "<why>"]` | stops holding it |
-| `advance` | `["<what to keep>", "<true or false>"]` | ends the round: what you write is the only note you carry into the next round and the rest of the log is cleared; `true` says the job is done: for a job you were given it is what you hand back, for the chat it ends the turn |
+An empty list `[]` is a good answer: most messages need nothing from most functions. It is not a good answer in `edit` while a message of the person waits and nothing you wrote answers it (post to `Chat:main`), and not in `edit` when you are asked all the time: write something, post, or rest with a `sleep`.
 
-## Predicting
+## think
 
-Every round you are asked what you expect the graph to show because of what you are about to do. The condition is an expression about entities, like `${'os::Process:u1'}['exit'] == 0`, the seconds are how long you give it, and the two branches are cliff statements that run once, the first when the condition comes true in time and the second when the time is up first. What they return, or the error they raise, comes back to you in the next question with the prediction and its `state`, `hit` or `miss`. What you mean to do is a prediction too: say what the graph will show when you have done it, and by when. What you wrote with `edit` is text, so compare with text: `${'Thing:a'}['n'] == '5'`. The prediction stays on its entity, `Prediction:<id>`. When you expect nothing, answer `[]`.
+`think` looks a topic up in the memory of the graph and, with a model, thinks it through there.
 
-## Forking
+Each call is a list of 2 arguments.
+Argument 1, the topic: what to think about, in your own words. It is looked up in the memory of the graph (`(nothing found)` when there is nothing).
+Argument 2, the model: `Peer:<name>` to think the topic through there, in a job of its own, or an empty text to keep the topic as your note.
 
-A fork is a worker of its own: it has a job, a model and, if you name one, an entity it watches and works on, like a task or a process. It asks its own questions, as you do, and when it is done its note comes back to you as `ForkReport:<id>`, shown once in a later question. While it works the question lists it as `running`. One entity has one live fork; write `[]` when you need none.
+Several calls are several topics: they are thought side by side and the round goes on when all have come back.
 
-## A refused answer
+    [["what the person asks for", ""], ["how to answer it", "Peer:<name>"]]
 
-A question is not asked twice. If your answer is not taken, nothing of it is applied, the next question is asked. The refusal comes back in the questions of this tool, in the next five rounds, as `Earlier answers to this tool that were refused: …`, and then fades away; it is shown nowhere else. Write what it asks for in a later answer.
+## examine
 
-## Several calls in one answer
+`examine` reads an entity: its values come back in the next questions.
 
-An answer is a list of calls, and every call in it is made. Read everything you need in one `examine` answer, write every property you know in one `edit` answer, and think about several topics in one `think` answer: each topic is its own job, they run side by side, and you go on when all of them have come back.
+Each call is a list of 1 argument.
+Argument 1, the entity: an entity id, like `Chat:main`, `Help:index` or `File:/etc/hosts`.
 
-    [["Thing:a"], ["Thing:b"]]
+Read everything you need in one answer.
 
-Nothing is held for you and nothing is released for you. If you start a program, hold it; when you no longer need what you hold, release it.
+    [["Chat:main"], ["Help:index"]]
 
-You choose at the end of every round: `false` goes on with another round, `true` ends. When `edit` is `[]` there is nothing to write this round; you still answer `advance`.
+## predict
 
-A value that is a JSON object or list, written as text, is written as that object or list; any other value is written as text.
+`predict` says what the graph will show once you have acted, and by when.
 
-## Answering the person
+Each call is a list of 4 arguments.
+Argument 1, the condition: an expression about entities that is true when what you expect has happened, like `${'os::Process:u1'}['exit'] == 0`. What `edit` wrote is text, so compare with text: `${'Thing:a'}['n'] == '5'`.
+Argument 2, the seconds: how long you give it, as a number.
+Argument 3, if true: cliff that runs once when the condition comes true in time; an empty text runs nothing.
+Argument 4, if late: cliff that runs once when the time is up first; an empty text runs nothing.
 
-You answer by writing: the `post` of the chat takes the words as JSON text.
+What the branch returns, or the error it raises, comes back to you in the next question with the prediction and its `state`, `hit` or `miss`. What you mean to do is a prediction too: say what the graph will show when you have done it, and by when. The prediction stays on its entity, `Prediction:<id>`. When you expect nothing, answer `[]`.
+
+## edit
+
+`edit` writes one property of one entity.
+
+Each call is a list of 3 arguments.
+Argument 1, the entity: an entity id.
+Argument 2, the property: a property of that entity.
+Argument 3, the value: the new value. An object or a list is written as JSON text, and any other value as text.
+
+What changed is listed above the question, one line for each value: `entity.property: old -> new`. To write a value of `Thing:a.n`, the call is `["Thing:a", "n", "5"]`. Write every property you know in one answer.
+
+    [["Thing:a", "n", "5"], ["Thing:a", "m", "[1, 2]"]]
+
+To answer the person, write the `post` of `Chat:main`, with the words as JSON text. A message of the person that waits needs a post, unless what you started is still running: then hold it, and you are asked again when it changes. The messages of the chat are the words of the person and your own: write none of them, and write nothing else of the chat but its `post`.
 
     [["Chat:main", "post", "{\"text\": \"Hello! How can I help?\"}"]]
 
-A message of the person that waits needs a post, unless what you started is still running: then hold it, and you are asked again when it changes. The messages of the chat are the words of the person and your own: write none of them, and write nothing else of the chat but its `post`.
-
-## Run a program
-
-Write `argv` of a new `os::Process:<key>`, where `<key>` is a name you choose, then attach it by writing `members` of `os::Processes:running` with its key in the list (keep the keys that are already there). To run `uname -a`, answer the `edit` question with
+To run a program, write `argv` of a new `os::Process:<key>`, where `<key>` is a name you choose, then attach it by writing `members` of `os::Processes:running` with its key in the list (keep the keys that are already there). To run `uname -a`:
 
     [["os::Process:uname1", "argv", "[\"uname\", \"-a\"]"], ["os::Processes:running", "members", "[\"uname1\"]"]]
 
-To stop a program, write `members` again without its key.
+To stop a program, write `members` again without its key. The entity is shown to you under HELD while it runs. Before the program has ended there is no output: hold it, and end the round with `advance` and `false`. You are asked again when it changes, and then HELD shows its `status`, `rc` and `output`: post what the output says, in the words it has, never what you expect it to say.
 
-The entity is shown to you under HELD while it runs. Before the program has ended there is no output: hold it, and end the round with `advance` and `false`. You are asked again when it changes, and then HELD shows its `status`, `rc` and `output`: post what the output says, in the words it has, never what you expect it to say.
-
-## Keep a fact
-
-Write `text` of `Memory:<name>`, for example
+To keep a fact, write `text` of `Memory:<name>`:
 
     [["Memory:color", "text", "green"]]
 
-## Other tools
+## fork
+
+`fork` hands a job to a worker that runs beside you on a model.
+
+Each call is a list of 3 arguments.
+Argument 1, the job: what the worker is to do, in your own words.
+Argument 2, the model: `Peer:<name>` of the model that does it, or an empty text for the model of the caller.
+Argument 3, the entity: an entity the worker watches and works on, like a task or a process, or an empty text for none. An entity has one live fork.
+
+The worker asks its own questions, as you do, and when it is done its note comes back to you as `ForkReport:<id>`, shown once in a later question. While it works the question lists it as `running`. You do not wait for it. An empty list forks nothing.
+
+## hold
+
+`hold` keeps watch on an entity that is still pending.
+
+Each call is a list of 2 arguments.
+Argument 1, the entity: an entity id that is still pending.
+Argument 2, why: what you want from it and what you do when it settles.
+
+You are asked again when it changes. Nothing is held for you: if you start a program, hold it.
+
+## release
+
+`release` lets go of an entity you hold.
+
+Each call is a list of 2 arguments.
+Argument 1, the entity: an entity you hold.
+Argument 2, why: why you no longer need it.
+
+Nothing is released for you: when you no longer need what you hold, release it.
+
+## advance
+
+`advance` ends the round with a note for the next one.
+
+It is one call, a list of 2 arguments.
+Argument 1, the note: what to keep for the next round: what was done, what is awaited, what comes next. The log of this round is cleared and the next round starts with only this note.
+Argument 2, done: `true` if the job is done, `false` to go on.
+
+For a job you were given, `true` is what you hand back; for the chat it ends the turn. When `edit` is `[]` there is nothing to write this round; you still answer `advance`.
+
+    [["asked for uname; waiting for its output", "false"]]
+
+## A refused answer
+
+A question is not asked twice. If your answer is not taken, nothing of it is applied and the next question is asked. The refusal comes back in the questions of this function, in the next five rounds, as `Earlier answers to this function that were refused: …`, and then fades away; it is shown nowhere else. Write what it asks for in a later answer.
+
+## Several calls in one answer
+
+An answer is a list of calls, and every call in it is made.
+
+    [["Thing:a"], ["Thing:b"]]
+
+## Other functions
 
 Use the entities of the peers: `lsp::Server:<name>` reads a file's errors and outline (`Help:lsp`), `File:<path>` and `Dir:<path>` read files and `fs::File:<path>` writes them (`Help:files`). `Help:peers` says which peers are linked, and `Vm:<name>` of each tells whether it is up. A help page is the entity `Help:<topic>` (`Help:index` lists them): `examine` it before you use what it describes.
 
 ## Sleep
 
-When you are asked all the time and there is nothing to do for now, end your answer with a sleep: the last call of the `edit` answer is `["Chat:main", "sleep", "<seconds>"]`, for example `[["Chat:main", "sleep", "600"]]` to rest for ten minutes. You choose the seconds. You are asked again when they pass, and at once when a message of the person arrives or a value you are holding changes.
+When you are asked all the time and there is nothing to do for now, end your `edit` answer with a sleep: the last call is `["Chat:main", "sleep", "<seconds>"]`, for example `[["Chat:main", "sleep", "600"]]` to rest for ten minutes. You choose the seconds. You are asked again when they pass, and at once when a message of the person arrives or a value you are holding changes.
 
 ## Asked all the time
 
