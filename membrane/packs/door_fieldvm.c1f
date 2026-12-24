@@ -59,7 +59,7 @@ FieldVm.snapshot getter:
     {'packs': ({} if pk is Error else (pk or {})), 'entities': [{'eid': 'Boot:seat', 'cls': 'Boot', 'props': {'field_window': ${'Setting:map.window'}['current'] or ${bt}['field_window'], 'field_poll_ms': ${'Setting:map.poll_ms'}['current'] or ${bt}['field_poll_ms'], 'shell_status_ms': ${bt}['shell_status_ms'], 'shell_panel_chars': ${bt}['shell_panel_chars']}}]}
   ELSE: None
 
-Request.o_fieldvm getter: this.route in ['/ui/fieldvm', '/ui/fieldvm/active', '/ui/fieldvm/edges', '/ui/fieldvm/entity', '/ui/fieldvm/writes', '/ui/fieldvm/machine']
+Request.o_fieldvm getter: this.route in ['/ui/fieldvm', '/ui/fieldvm/active', '/ui/fieldvm/edges', '/ui/fieldvm/entity', '/ui/fieldvm/writes', '/ui/fieldvm/activity', '/ui/fieldvm/machine']
 Request.m_fieldvm getter: ['GET']
 Request.fv_seat getter: ([s for s in instances('FieldVm') if s.eid == 'FieldVm:seat'] or [None])[0]
 -- THE PAGE'S NAME (#1143, the graph link slice 1, docs/graph-link.md): each load of the page gets `page` = `p` + 8 hex digits (32 random bits, so two loads of one seat share a name about once in 4 billion pairs;
@@ -132,6 +132,20 @@ Request.fw_answer getter:
   ELSE WHEN this.fw_head == None or this.fw_rows == None: None
   ELSE: {'status': 200, 'body': {'head': (${this.fw_head[0]}['head'] if len(this.fw_head) > 0 else ''), 'rows': this.fw_rows}}
 
+-- THE ACTIVITY (operator 2026-12-24: "it should be real activity"): `GET /ui/fieldvm/activity?n=<cap>` answers `{at, window_s, rows: [{kind, eid, prop, n, ms}], other: {n, ms}, total_calls}`: the engine's entity
+-- `Activity:main` (the last second's runs per (kind, entity, property), 'getter' = recomputed, 'setter' = fired; busiest first; `other` = the true runs and time of what was left out, so rows + other = total_calls),
+-- with `rows` cut to the first `n`. `n` is required, at least 1 (no default here), as for the edges and the writes. THE ROUTE IS THE CONSUMER: the engine counts only while `Activity:main` is read (a pause 5 s after the
+-- last read), so these getters read it ONLY for a request on this route that has a good `n`, and nothing else in the seat reads it (packs/activity.c1f). The answer is the last window the engine PUBLISHED: after a
+-- pause the first call answers the old window (`at` says how old) and the next one the new; a seat whose engine has no activity window (before the release that has it) answers `at` and `window_s` null and no rows.
+Request.fy_n getter: num(concat([r[1] for r in this.qpairs if r[0] == 'n'], [''])[0])
+Request.fy_ok getter: this.fy_n != None and this.fy_n >= 1
+Request.fy_rows getter: head(${'Activity:main'}['rows'] or [], this.fy_n) if this.route == '/ui/fieldvm/activity' and this.fy_ok else None
+Request.fy_sum getter: {'at': ${'Activity:main'}['at'], 'window_s': ${'Activity:main'}['window_s'], 'other': (${'Activity:main'}['other'] or {'n': 0, 'ms': 0.0}), 'total_calls': (${'Activity:main'}['total_calls'] or 0)} if this.route == '/ui/fieldvm/activity' and this.fy_ok else None
+Request.fy_answer getter:
+  WHEN not this.fy_ok: {'status': 400, 'body': {'error': {'message': 'n (the cap, at least 1) is required', 'type': 'membrane_error'}}}
+  ELSE WHEN this.fy_rows == None or this.fy_sum == None: None
+  ELSE: {'status': 200, 'body': {'at': ${this.fy_sum}['at'], 'window_s': ${this.fy_sum}['window_s'], 'rows': this.fy_rows, 'other': ${this.fy_sum}['other'], 'total_calls': ${this.fy_sum}['total_calls']}}
+
 -- THE MACHINERY (operator 2026-12-15: "I want the whole structure of the graph and peers and everything that is happening on the vm"): `GET /ui/fieldvm/machine` answers `{nodes, total}`, the structure of the WHOLE graph in a few
 -- dozen rows: a node per NAMESPACE (the text of an id before `::`; the seat's own bare ids are `seat`): `{id: 'Ns:<ns>', cls: 'Peer', n, parent: null}`, and under it a node per CLASS in it: `{id: 'Ns:<ns>/<cls>', cls, n, parent: 'Ns:<ns>'}`,
 -- `n` the number of entities, `updated` the newest write. A peer reached THROUGH another peer carries `via` (the other's namespace) on its `Vm:<ns>`; its node's `parent` is that peer's node (null for one the seat reaches itself). A CONNECTED PEER (a `Vm:<ns>` entity, or a `link:<ns>` that wrote in the journal's last 400 rows) is a namespace node even when it holds nothing (`n` 0): its writes need a node to come from. Nothing is hidden (the active window hides classes; this is the whole machine). It reads the columns `k`, `cls`, `updated` and never a body.
@@ -152,5 +166,6 @@ Request.r_fieldvm getter:
   ELSE WHEN this.route == '/ui/fieldvm/edges': this.fe_answer
   ELSE WHEN this.route == '/ui/fieldvm/active': this.fa_answer
   ELSE WHEN this.route == '/ui/fieldvm/writes': this.fw_answer
+  ELSE WHEN this.route == '/ui/fieldvm/activity': this.fy_answer
   ELSE WHEN this.route == '/ui/fieldvm/machine': this.fm_answer
   ELSE: {'status': 200, 'body': this.fv_body} if this.fv_body != None else None

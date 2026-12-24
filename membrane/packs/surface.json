@@ -47,6 +47,17 @@
     "claims": [],
     "boot_facts": []
   },
+  "activity": {
+    "imports": [],
+    "classes": [],
+    "members": 0,
+    "writes": [],
+    "claims": [],
+    "boot_facts": [],
+    "resident": [
+      "Activity"
+    ]
+  },
   "attention": {
     "imports": [
       "boot"
@@ -359,7 +370,7 @@
       "FvFile",
       "Request"
     ],
-    "members": 58,
+    "members": 63,
     "writes": [
       "FieldVm:seat.born",
       "FvDir:*.path",
@@ -369,6 +380,7 @@
     "claims": [
       "/ui/fieldvm",
       "/ui/fieldvm/active",
+      "/ui/fieldvm/activity",
       "/ui/fieldvm/edges",
       "/ui/fieldvm/entity",
       "/ui/fieldvm/machine",

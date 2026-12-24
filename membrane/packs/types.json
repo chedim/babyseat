@@ -18,6 +18,14 @@
     },
     "findings": []
   },
+  "activity": {
+    "getters": {},
+    "writes": {},
+    "findings": [],
+    "resident": [
+      "Activity"
+    ]
+  },
   "attention": {
     "getters": {},
     "writes": {
@@ -659,6 +667,11 @@
       "Request.fw_n": "Num?",
       "Request.fw_ok": "Bool",
       "Request.fw_rows": "Any",
+      "Request.fy_answer": "Dict?",
+      "Request.fy_n": "Num?",
+      "Request.fy_ok": "Bool",
+      "Request.fy_rows": "Any",
+      "Request.fy_sum": "Dict?",
       "Request.m_fieldvm": "List(Text)",
       "Request.o_fieldvm": "Bool",
       "Request.r_fieldvm": "Dict?"

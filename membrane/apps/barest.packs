@@ -1,6 +1,7 @@
 boot
 entity
 stats
+activity
 environment
 door
 door_auth

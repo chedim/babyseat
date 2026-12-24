@@ -1,0 +1,5 @@
+PACK activity 1
+RESIDENT Activity
+-- `Activity:main` is PROVIDED BY THE VM (cliffvm:src/stats.rs, "ACTIVITY"), read-only, told by the host once a second WHILE SOMETHING READS IT: this pack only declares its class so the host mirrors it
+-- (docs/cliffvm.md, "Activity"). Its one reader here is the route `GET /ui/fieldvm/activity` (door_fieldvm.c1f), which reads it only for a request on that route, so the counting runs only
+-- while a page or a console polls it. No other pack reads it: a getter that reads it counts as a permanent reader and the engine would never pause.
