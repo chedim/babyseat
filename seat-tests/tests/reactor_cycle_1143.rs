@@ -133,3 +133,63 @@ fn advance_true_ends_the_turn_and_a_reactor_asked_all_the_time_starts_the_next_a
     for i in 4..=4 { say(&h, &format!("Reactor-1-{i}"), json!([["slept", "true"]])); }
     assert_eq!(h.get("Reactor:1", "open"), J::Null, "sleeping: no next turn is asked yet");
 }
+
+fn sayns(h: &Host, ns: &str, rid: &str, list: J) {
+    let mut reply = Map::new();
+    reply.insert("state".into(), json!("done")); reply.insert("chunks".into(), json!(1)); reply.insert("finish".into(), json!("stop"));
+    h.feed_val(&format!("{ns}::Reply:{rid}"), LinkVal::Props(reply), 1.0);
+    h.feed_val(&format!("{ns}::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": list.to_string()}))), 1.0);
+    h.pump();
+}
+/// a reactor on `claude` and a second staged model peer `local`
+fn two(h: &Host) {
+    h.born("Peer:local", "Peer", props(json!({"staged": true})), "person");
+    h.born("Peer:claude", "Peer", props(json!({"staged": true})), "person");
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
+    h.pump();
+}
+
+#[test]
+fn the_think_question_lists_the_models_it_can_think_on() {
+    let h = host();
+    two(&h);
+    let t = user(&h, "Reactor-1-1");
+    assert!(t.contains("local") && t.contains("claude"), "the staged model peers are listed: {t}");
+}
+
+#[test]
+fn a_think_call_with_a_model_is_a_subroutine_on_that_model_and_its_text_is_the_note() {
+    let h = host();
+    two(&h);
+    say(&h, "Reactor-1-1", json!([["what is 2 and 2", "local"]]));
+    let kid = "Reactor:think-Reactor-1-1-0";
+    assert_eq!(h.get(kid, "server"), json!("local"), "the child thinks on the model that was named");
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "the caller waits for the child");
+    let krid = "Reactor-think-Reactor-1-1-0-1";
+    assert_eq!(h.get(kid, "open"), json!(krid));
+    assert!(user(&h, krid).contains("what is 2 and 2") && user(&h, krid).contains("`think`"), "{}", user(&h, krid));
+    for (i, l) in [(1, json!([])), (2, json!([])), (3, json!([]))] { sayns(&h, "local", &format!("Reactor-think-Reactor-1-1-0-{i}"), l); }
+    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-4", json!([["four", "true"]]));
+    assert_eq!(h.get("ForkReport:think-Reactor-1-1-0", "text"), json!("four"), "the child's last note is what it hands back");
+    assert_eq!(h.get(kid, "server"), J::Null, "the child is retired");
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the caller goes on");
+    assert!(user(&h, "Reactor-1-2").contains("four"), "the note the child handed back is in the log: {}", user(&h, "Reactor-1-2"));
+}
+
+#[test]
+fn a_model_that_is_not_a_staged_peer_is_refused_in_words() {
+    let h = host();
+    two(&h);
+    say(&h, "Reactor-1-1", json!([["x", "nosuch"]]));
+    let e = h.get("Reactor:1", "serr");
+    assert!(e.as_str().unwrap_or("").contains("nosuch") && e.as_str().unwrap_or("").contains("local"), "{e}");
+}
+
+#[test]
+fn a_think_call_with_an_empty_model_is_the_note_itself_and_starts_nothing() {
+    let h = host();
+    two(&h);
+    say(&h, "Reactor-1-1", json!([["just a note", ""]]));
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"));
+}

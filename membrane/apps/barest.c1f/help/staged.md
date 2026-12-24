@@ -4,7 +4,7 @@ You are asked one small question at a time, by the tool it is about, in this ord
 
 | tool | one call is | what it does |
 |---|---|---|
-| `think` | `["<a topic>", "<a model>"]` | keeps the topic as your note and looks up what the graph remembers about it; both are shown to the next questions (the model is not used yet: write `""`) |
+| `think` | `["<a topic>", "<a model>"]` | looks up what the graph remembers about the topic. With a model named in the question, that model thinks about the topic in a job of its own and its note comes back to you; with `""` the topic is your note. What came back is shown to the next questions |
 | `examine` | `["<an entity id>"]` | reads the entity; its values come back in the next questions |
 | `edit` | `["<an entity id>", "<a property>", "<a value>"]` | writes one property of one entity |
 | `hold` | `["<an entity id>", "<why>"]` | keeps an eye on what is still pending: you are asked again when it changes |
