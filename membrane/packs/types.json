@@ -2021,6 +2021,7 @@
       "Reactor.slots": "Any",
       "Reactor.smistview": "List(Any)",
       "Reactor.smodels": "List(Text)",
+      "Reactor.smoved": "List(List(Any))",
       "Reactor.smsgid": "Text?",
       "Reactor.sname": "(Int|Text)?",
       "Reactor.sns": "Text",

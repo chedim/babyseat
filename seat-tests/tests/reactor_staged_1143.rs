@@ -504,3 +504,29 @@ fn a_fork_is_offered_only_entities_that_have_no_fork() {
     assert!(asked_fork_again, "the round came to fork again");
     assert!(!h.get("Reactor:1", "ssug")[2].as_str().unwrap().split(", ").any(|x| x == "Thing:a"), "an entity that has a fork is not offered again: {}", h.get("Reactor:1", "ssug"));
 }
+
+#[test]
+fn a_waiting_message_is_stated_once_as_who_said_what_without_its_record_or_its_recall() {
+    let h = host();
+    h.born("Peer:claude", "Peer", props(json!({"staged": true})), "person");
+    let m = json!({"eid": "membrane::Chat:main:message:1-p", "text": "what is two plus two?", "sent_by": "person", "at": 1.0, "recalled": "REMINDS OF (best first): \"a long old line\""});
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text", "unanswered": [m.clone()], "waiting_now": [m.clone()], "newest_unanswered": m.clone(), "delivered": ["a", "b"], "members": ["a", "b"], "last_person": "b"})), "person");
+    h.pump();
+    let q = user(&h, "Reactor-1-1");
+    assert_eq!(q.matches("what is two plus two?").count(), 1, "the message is in the question once: {q}");
+    assert!(q.contains("person: what is two plus two?"), "who said what: {q}");
+    assert!(!q.contains("REMINDS OF") && !q.contains("recalled") && !q.contains("\"eid\""), "its record and its recall do not ride in the question: {q}");
+}
+
+#[test]
+fn a_value_that_several_properties_hold_is_listed_once_by_the_first_that_holds_it() {
+    let h = host();
+    h.born("Peer:claude", "Peer", props(json!({"staged": true})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text", "delivered": ["a", "b"], "members": ["a", "b"], "last_person": "b", "boots": 3})), "person");
+    h.pump();
+    let q = user(&h, "Reactor-1-1");
+    let lines: Vec<&str> = q.lines().filter(|l| l.starts_with("Reactor:1.") && l.contains(" -> ")).collect();
+    assert_eq!(lines.iter().filter(|l| l.contains("[\"a\",\"b\"]")).count(), 1, "the same list is one line: {lines:?}");
+    assert!(!lines.iter().any(|l| l.starts_with("Reactor:1.last_person")), "a member of a listed list is not listed again: {lines:?}");
+    assert!(lines.iter().any(|l| l.starts_with("Reactor:1.boots")), "a value no other line holds stays: {lines:?}");
+}
