@@ -1,0 +1,230 @@
+# Voice presence: the seat hears the room and speaks only when it should (#1143; design)
+
+Status: **design, nothing of section 3 or later is built.** What exists today is section 1. Every number written here is a proposal, not approved; they are listed together in section 13.
+
+The operator's requirement, as given (2026-12-24): *when the seat uses voice it must keep situational awareness: it should not respond when it is not talked to, and it uses voice analysis to know who is talking. It should feel present, not requiring a wake word, but not intrusive, unless it needs to raise something or ask something.*
+
+Read next to: docs/console-face.md (the face that shows the state; 5g, the page's head), docs/messenger.md (the chat the voice feeds), docs/graph-link.md (peers; section 18), `membrane/packs/voice_room.c1f` (which client holds the microphone).
+
+## 1. What exists today (verified in the tree)
+
+- **The page's voice client** (`membrane/apps/barest.c1f/ui/voice.js`): the browser's own speech recognition, continuous, with interim results. Each **final transcript is POSTed to `/membrane/chat/message`** (`via: "web-voice"`) as a message of the person. The reply is spoken by the browser's own speech synthesis. The state is `VoicePage:main` (running, listening, speaking, heard, transcript, error); the Now page's mic button and, in voice mode, the head (docs/console-face.md 5g) read it.
+- **The voice room** (`voice_room.c1f`, `POST /membrane/voice/room`): clients (a page on a Mac, a phone) send a heartbeat; the seat ranks them (`VoicePolicy:main`, data) and answers which one listens and which one speaks, so two open pages do not both listen and both answer. A client is live 20 s after its last heartbeat.
+- **The voice door** (`door_voice.c1f`): the person's voice entities (`Config:voice:in|out:<slug>`), the state route, and a log route. `/ui/stt` (a recording sent to a speech server) answers 501: it was not ported.
+- **What is missing, and it is the point of this page:** every final transcript is a message and every message is answered. Nothing decides whether a phrase was meant for the seat, nothing knows who spoke, and the page listens only while a page is open.
+- **Privacy, as it stands:** in common browsers the speech recognition is done by the browser vendor's service, so the audio can leave the machine; the seat does not control this and nothing here checks it (to verify per browser before it is said to a user).
+
+## 2. Goals and non-goals
+
+Goals:
+
+1. **Presence without a wake word.** The seat listens all the time on the machines it lives on and decides itself whether a phrase was meant for it.
+2. **Silence is the default.** Two people talking to each other, a television, a radio, the seat's own voice coming back: no answer.
+3. **It knows who is talking** by the voice, for people who enrolled (with their consent). An unknown voice is "someone", never a guess.
+4. **Not intrusive.** It speaks unprompted only for the reasons in section 6, and never over a person.
+5. **Private by construction.** Audio stays on the machine that captured it (the Legion), is turned into text there, and is thrown away; no recording is kept unless the operator turns that on. Audio leaves the machine only if the operator sets a cloud model for one of the stages. The face is the microphone indicator: it shows when the seat is listening, and a hard mute stops capture, not only the answers.
+
+Non-goals (not built, not designed here): a camera, gaze or face recognition (the face of a person turned toward the device would be a strong signal; it is out of scope), music recognition, far-field beam-forming, translation, a second wake mechanism of any kind.
+
+## 3. The pipeline: peers and entities
+
+The rule of the repository holds: a driver is a bare effect that publishes raw rows; parsing, policy and wording are c1f (docs/porting-brief.md). So the audio stages that need a program are **one peer on the machine that has the microphone**, and everything that decides is c1f in the seat.
+
+| stage | what it does | where it runs | kind |
+|---|---|---|---|
+| capture | reads the microphone (ALSA) and writes the speaker | the machine with the audio hardware (the Legion) | the voice peer (Rust, graphlink) |
+| voice activity (VAD) | cuts the stream into utterances: start, end, level | the same peer | the voice peer |
+| speech to text (STT) | the words of an utterance, with times | the same peer | the voice peer |
+| speaker embedding | one vector per utterance: the voice's fingerprint (raw numbers, no decision) | the same peer | the voice peer |
+| speaker identity | cosine of that vector against the enrolled voiceprints of the people the seat knows, or "someone" | the seat | c1f |
+| turn model | who spoke when, who spoke to whom lately, whether the seat is speaking, whether the room is quiet | the seat | c1f getters |
+| addressee decision | `silent`, `address`, `note` or `raise` (section 4) | the seat; a small local model answers the cold-start question, a learned head takes over (4b) | c1f + a model question + a learned head |
+| the answer | the reactor of the chat, as today (docs/messenger.md) | the seat | unchanged |
+| text to speech (TTS) | speaks the seat's words, publishes `speaking` and `level` | the voice peer | the voice peer |
+| the face | shows listening, hearing, thinking, speaking, muted (section 7) | the console and the page | `Face:main` |
+
+**The rows the peer publishes** (names are proposals; the peer is a graphlink peer like `graphlink-os`, `graphlink-fs`, declared in the seat's `peers` fact and reached over the bridge when it runs on another machine, docs/graph-link.md section 18):
+
+- one row per utterance: `{text, start, end, level, vec, lang}` (`vec` is the speaker embedding as a list of numbers; `lang` is what STT reports); the seat keeps the last few as entities and retires them on a clock;
+- one row for the stream's state: `{capturing, muted, level}`;
+- the speech entity the seat writes to speak: `Speech:main.text`; the peer publishes `speaking` (true while audio plays) and `level` (the loudness of what is being played, for the mouth).
+
+The seat makes no decision in the peer. The peer does not know who anyone is, and it does not know the seat's name.
+
+**Voiceprints** are entities of the seat: a person's `Voiceprint:<person>` holds a few embeddings and the time of enrolment. **Enrolment needs the person's yes**, given in the chat or on the page (a short phrase read aloud, or a few minutes of their normal speech they agree to); the person can see that it exists and delete it; a person who never enrolled is always "someone". Voiceprints are biometric data: they live in the seat's store like the rest of the person's data, and the comparison is done in the seat.
+
+**The existing voice room is kept.** The page's browser voice stays a client (a push-to-talk or hands-on voice for a person at a computer); the voice peer is another client of the same room, with `kind: "peer"`, the microphone and speaker path it reports, and the same ranking. When both exist the room's policy decides which one listens, as it does for two pages.
+
+## 4. The addressee decision (the heart)
+
+For every utterance that the peer publishes the seat must answer one question: **was that said to me?** The answer is one of four:
+
+| decision | meaning | what happens |
+|---|---|---|
+| `silent` | not for the seat (the default) | nothing is written, nothing is said; the face shows a small "attending" look (section 7) |
+| `address` | said to the seat | the text becomes a message of that person, exactly like a typed one, and the reactor answers it |
+| `note` | not said to the seat, but worth remembering | the **text** (never the audio) is kept as a note; only for a person who enrolled and allowed it; never for "someone" |
+| `raise` | the seat has something to say unprompted | section 6 |
+
+**What the decision looks at** (the inputs are plain getters of the seat; none of them is a rule on the shape of a sentence):
+
+1. **Who spoke.** A known person or "someone".
+2. **The conversation window.** Whether the seat spoke lately, and to this person. After the seat's own utterance a window is open for the person it spoke to (a follow-up needs no name). The window's length is a proposal (30 s); it closes at once if another person speaks, and it is renewed by each exchange.
+3. **The name.** The seat's name (or "Memo", the form the person uses) said anywhere in the utterance, in any language, is a strong signal and is **never required**. The text goes to the model or the learned head as it is; there is no word list and no pattern match.
+4. **The room.** Two or more voices within a few seconds of each other that are not the seat's own are a conversation between people: a strong "silent" unless a name is said.
+5. **Its own voice.** While the seat speaks (and for a short tail after) what the microphone hears is treated as its own echo and dropped. Echo cancellation in the peer helps; the seat does not depend on it.
+6. **A television or a radio.** An unknown voice, with no turn-taking pattern with the people present, for a long stretch: "someone", `silent`. It is the case the speaker identity and the turn model are for; it is also the case most likely to be wrong at first (section 11).
+7. **A touch.** A touch on the screen near an utterance (docs/console-face.md 5c) is a signal that the person is addressing the device. (Out of scope until the touch reaches the seat; see docs/console-face.md 5f.)
+8. **The content.** Whether it is a question or a request, or people talking to each other, is decided from the transcript, who spoke and the last turns, never by a rule on the shape of a sentence. How it is decided is 4b.
+
+**Costs are not equal, and the decision says so.** A wrong `address` is an interruption of a conversation, and it is worse than a missed one, which the person fixes by saying the seat's name. The cold-start question tells the model to answer `address` only when it is clear the seat was spoken to, and the seat's own name or an open window are what make it clear. Wrong decisions are the tests' main number (section 8).
+
+### 4b. The filter learns (operator, 2026-12-24: "could be a dynamically learning model, or we could reuse a model")
+
+The recommended design is **one decision with two layers: an existing model that answers from the first day, and a small learner that takes over as the seat collects labels.** It follows the project's direction that counts and structure with a back-off replace labelled maps (docs/cliffvm.md and the learner notes: the same shape as the recall work, a learned head over reused vectors, with the large model as the fallback).
+
+1. **Cold start: reuse the small local model as a zero-shot classifier.** The first day the seat has no examples. One cheap question goes to the small local model (`legion-4b` or `legion-1b`), not the big one: given the transcript, who spoke, the last turns and the time since the seat's last utterance, answer one of `silent`, `address`, `note`, `raise` and a one-line reason. It is not a list of sentence shapes; it is the same judgement a person makes.
+2. **Every decision is logged as data**: an entity per utterance, `Heard:<n>`, with the features (below), the decision, which layer decided and with what confidence, and later its **outcome**. The log is the seat's own training set; it never holds audio.
+3. **The labels come from what the people do next**, without anyone filling in a form:
+   - *the seat should have answered*: the person repeats the phrase louder or with the seat's name within a few seconds, or says "hello?" or similar; the seat answered `silent` and the repeat is addressed to it;
+   - *the seat should not have answered*: the person says "I wasn't talking to you", "shh", or talks over its reply, or the reply gets no response where one was expected, or the seat is told to be quiet;
+   - *right*: the person answers the seat's reply, or the room carries on as before and nobody objects.
+   How a phrase is recognised as one of these labels is the same decision stage reading the transcript (a repeat of the last utterance, an objection), not a pattern list; the outcome is attached to the earlier `Heard:<n>` it concerns.
+4. **A light learned head on top**, the cheapest thing that can learn online: a **logistic regression (one weight vector per decision, a softmax over the four), updated one example at a time**, over these features: the transcript's embedding from the seat's own embedder (the model that already embeds the chat; no new model), the speaker's identity (known person or someone, as a one-hot), the timing (seconds since the seat spoke, since this speaker last spoke to it, whether it was speaking), the count of voices in the last few seconds, whether the name vector's similarity to the transcript is high (the embedder's similarity of the utterance to the seat's name, not a word match), and the zero-shot answer of the small model as one more feature. A small neural head (one hidden layer) is the step after, if the logistic head's held-out accuracy flattens. Nothing here needs a GPU.
+5. **The handover rule.** The learned head decides only when it has earned it: on the labelled examples it has not yet been trained on (a rolling held-out window of the latest labelled decisions), it agrees with the small model's answer at least a proposed fraction of the time and its false `address` rate is not worse. Then it answers first; when its confidence is low it hands the utterance to the small model, and when both are unsure the answer is `silent`. If its held-out rate gets worse, the small model decides again. The handover is a **getter over the log** (which layer has the better recent record), so it needs no switch and no schedule.
+6. **Reusing the existing models is preferred over adding new ones**: the speaker embedding model gives "who", the seat's embedder gives the text vector, the small local model gives the cold start. Nothing is added for the learned head but its weights, a list of numbers kept in the store.
+7. **What can go wrong, said here:** a learned head trained on its own decisions drifts toward its own mistakes; only labels from the people's reactions count, never the model's agreement with itself. A person who is silent after a wrong `address` gives no label (silence is not a "no"). The log can hold personal speech as text, so it is kept for the person who enrolled or for the seat's own utterances, expires on a clock (a proposal), and the person can erase it.
+
+## 5. What the seat does in a conversation
+
+- **Never over a person.** The seat waits for the end-of-turn pause (the VAD's end of the utterance plus a short quiet, proposal 0.6 s) before it starts speaking; if a person starts while it speaks, it stops at the next word boundary and drops what it had left.
+- **Short answers by voice.** What is spoken is the answer's spoken form (a sentence or two), and the full answer stays in the chat. How the reactor knows it is answering a voice message is `via: "voice"` on the message; the shape of the spoken answer is the reactor's prompt (doctrine), not a rule here.
+- **One speaker at a time in the seat's head.** The reactor sees the speaker's name (or "someone") with the text, so it answers the right person.
+
+## 6. When it may speak without being asked
+
+It speaks unprompted only at the tiers below, from the most to the least urgent, and only when the room allows it. Every number is a proposal.
+
+| tier | what | rule |
+|---|---|---|
+| 1. safety | an alarm the person asked to be told about (a boat's bilge or smoke alarm, a person's own "tell me when X"), or the seat's own fault that stops it | speaks at once, may cut in at the next pause, repeats on a long interval until it is acknowledged (by voice or a touch) |
+| 2. a question it needs answered to go on | one question, asked once, as short as it can be | waits quietly for an answer; asks again only after a long gap (proposal 20 min), and the third time it writes to the chat and gives up gracefully ("I'll leave it in the chat"); it never asks twice in a row aloud |
+| 3. a courtesy | finished work, a result the person was waiting for | only when the room has been quiet (proposal 2 min) and no person is mid-conversation; one sentence; never a list |
+
+A `don't speak` mode (the person says so, or sets it on the page) turns tiers 2 and 3 into chat messages and leaves tier 1 on; a **hard mute** stops capture too.
+
+`raise` always passes through the same decision as `address`: the seat decides it has something to say, then the room decides whether it may say it now. A thing that cannot be said now is written to the chat and waits for the room.
+
+## 7. The face's role
+
+Docs/console-face.md section 2 gives `Face:main.state` (`waiting`, `refusing`, `writing`, `thinking`, `asleep`, `idle`). Voice adds states of the room, in the same way (getters, no verbs):
+
+| state | shown by |
+|---|---|
+| `muted` | the face's eyes closed, a small mark at the status bar; nothing is captured |
+| `listening` | open eyes, a soft idle gaze; the seat is capturing and nobody is speaking |
+| `hearing` | the gaze turns toward the speaker if the direction is known (otherwise toward the sound), the eyebrows lift a little; a known person's name may show on the status line |
+| `attending` | the decision was `silent`: a quiet, almost-nothing look (a half blink, a small nod), so the people in the room know it heard and chose to stay out of it |
+| `thinking` | as today |
+| `speaking` | the mouth follows `speaking` and `level` (the mouth's openness is the level, smoothed; docs/console-face.md 5g now moves it on a clock because the page only knows a yes or no) |
+
+The characters keep their boops (a poke is not an utterance); a spoken boop is not designed.
+
+## 8. How it is tested (functional; no test of wording)
+
+The decision is the part that can be wrong, so it is the part that is tested, with scenes and a number. The audio stages are tested for what they publish, not for how it sounds.
+
+- **Audio fixtures:** generated, not recorded of real people: text-to-speech of scripted lines in different voices and languages (the TTS candidates of section 10 give several voices), mixed into scenes with a controllable gap, overlap and noise. Free corpora (for example the Common Voice or LibriSpeech speech corpora; licences to be checked before use) are a second source for speaker identity. No fixture has a real person's voice without their consent.
+- **Scenes and what the decision must be:**
+  1. two people talking to each other, no name → `silent` (and the speakers are told apart);
+  2. a person talking to the seat with its name → `address`;
+  3. the same without the name, inside the window after the seat spoke → `address`;
+  4. the same, window closed, a plain statement → `silent`;
+  5. a television: one unknown voice for minutes, no turn-taking → `silent`;
+  6. an unknown guest says the seat's name and asks something → `address`, as "someone";
+  7. the seat's own echo of its last sentence → dropped, never decided;
+  8. a person asking another person in the room a question, then the seat's name for a different request → one `silent`, one `address`;
+  9. a person mid-sentence while the seat has a courtesy to report → it waits (tier 3 does not cut in);
+  10. **learns from corrections:** a scripted run of the same kind of exchange, say 40 scenes in which the seat's cold-start answer is wrong in a repeatable way (it answers `silent` to a short follow-up a person means for it), each followed by the person's correction (a repeat with the name); the learned head's held-out accuracy on later scenes of that kind must rise above the cold-start model's, the handover getter must pick the head only after it has, and a run in which the corrections stop must not change it (silence gives no label).
+- **Measured:** for the decision stage, precision and recall of each class over the scenes, for the cold start alone and for the learned head after the training scenes, and the **false `address` rate on the `silent` scenes** as the main number. The thresholds are proposals to be set from the first run, not before it. The same fixtures give speaker identity's accuracy by length of utterance (short utterances are the weak case).
+- **The peer** is tested as the other peers are: it publishes rows for a fixture file played into a loopback capture (no microphone needed), and the rows carry the right text, times and a vector of the right size. The existing browser path keeps its tests.
+- The check that descriptions match (`tests/js/forms_match.test.mjs`) is the model of a test of a model-backed stage: it skips cleanly when the model is unreachable and prints the table.
+
+## 9. The Legion today (read-only probe, 2026-12-24)
+
+What was looked at, not changed: the machine the seat's face runs on is a handheld PC (AMD Ryzen Z1 Extreme, 8 cores, 16 threads, an integrated GPU through the open Vulkan driver, Ubuntu Server on the console, no desktop session).
+
+- **Sound cards:** two ALSA cards. Card 0 is the GPU's HDMI audio (playback only). Card 1 is a Realtek ALC257 codec with **one analog playback and one capture** PCM (`pcm0p`, `pcm0c`). No other capture device is present (no digital-microphone card, no USB audio; the only USB devices are the controller and the wireless card). So the capture that exists is the codec's input: the headset jack's microphone. **Whether the handheld's built-in microphones are reachable at all is unknown**: no card for them showed up, which usually means a driver or firmware that is not loaded (to be tried with a headset, and with a USB microphone as the fallback). Not verified.
+- **Permission:** `arecord -l` and `aplay -l` report "no soundcards found" for the seat's user, because the sound devices are `root:audio` mode 660 and that user is not in the `audio` group. Giving the voice peer access is a system change (a group for the user, or the peer's service run with that group) and the operator's to approve.
+- **Sound servers:** none. No PipeWire, no PulseAudio, no `pactl`; only the ALSA tools and libraries. The peer would talk to ALSA directly (one process owns the card; no mixing with other programs).
+- **Audio and ML packages:** none installed (no ONNX runtime, whisper, piper, espeak, sox, ffmpeg, portaudio).
+- **Memory right now,** with the two small models and the face loaded: 12 GB in total, about 8 GB used, **about 4 GB available** (the GPU is integrated and shares system memory, so the models' weights count against the same 12 GB). The face player uses about 0.26 GB.
+- **The two small models** (the 4B at Q4 and the 1.7B at Q8) run on the GPU through Vulkan; the 8 CPU cores are mostly free, which is where the audio stages would run.
+- **Disk:** 79 GB free.
+
+The budget is therefore about **2 GB** of resident memory for the whole audio side and a few cores, without moving the models. That is a flagged proposal: it leaves room for the rest of the seat.
+
+## 10. Candidates per stage (from knowledge, none verified before the downloads of section 12)
+
+Everything below must be checked (the licence of the exact file, its size, that it runs) before use. Sizes are approximate.
+
+| stage | candidate | licence (as known) | size | fits next to the two models? |
+|---|---|---|---|---|
+| VAD | Silero VAD (ONNX) | MIT | about 2 MB | yes, a few percent of a core |
+| VAD | the WebRTC VAD | BSD | tiny, code only | yes; coarser |
+| STT | whisper.cpp with a Whisper model: tiny, base or small, in the quantised form | MIT (code and weights) | tiny about 40 to 75 MB, base about 60 to 140 MB, small about 180 to 470 MB | tiny and base yes; small likely yes on the CPU cores at a delay of about a second or two (to measure) |
+| STT | sherpa-onnx (a runtime that carries STT, VAD, speaker embedding and TTS in one library) | Apache-2.0 | the library plus each model | yes; one dependency for four stages is attractive for the peer |
+| STT | Vosk (Kaldi) small models | Apache-2.0 | about 40 MB | yes; less accurate than Whisper |
+| STT | Moonshine, Parakeet | licences to be checked | about 30 to 600 MB | to measure |
+| speaker embedding | WeSpeaker (an ONNX export of a ResNet) | Apache-2.0 code; the model trained on VoxCeleb, whose terms need a look | about 25 MB | yes |
+| speaker embedding | ECAPA-TDNN (SpeechBrain) | Apache-2.0 code; same data caveat; the published checkpoint is a PyTorch pickle, which must not be loaded blindly | about 80 MB | yes |
+| speaker embedding | pyannote embedding and segmentation | MIT code; the models are gated on a hub and need an account and accepting terms | about 20 to 100 MB | the gating makes it the last choice |
+| TTS | Piper with a voice | the project's licence depends on which repository and version (an MIT and a GPL line both exist); each voice has its own licence (many permissive, some not) | about 60 MB per voice | yes; very fast on the CPU |
+| TTS | Kokoro (82M parameters) | Apache-2.0 | about 80 MB (8-bit) to 330 MB | likely yes; better quality; to measure |
+| TTS | espeak-ng | GPL-3.0 (a separate process; also the usual phonemizer for the others) | about 2 MB | yes; robotic, a fallback |
+
+**Recommendation to check first, not decided:** one peer in Rust that links a single runtime (sherpa-onnx or ONNX Runtime) for VAD, speaker embedding and TTS, and whisper.cpp for STT if the runtime's own STT is not accurate enough.
+
+## 11. What is hard, honestly
+
+- **The far field.** A handheld's microphones, or a headset's, hear a person near it; a person across a room, or a boat's cabin with an engine, is a much harder signal. Speech recognition and speaker identity both degrade, and the addressee decision has to be right even when the text is wrong.
+- **Overlapping speech.** Two people at once give one garbled transcript and a mixed voice. The first version treats it as `silent` and says so on the face; separating them is a research problem, not a slice.
+- **Speaker identity on short utterances.** A single word ("yes", "stop") carries little voice; accuracy rises with length. The decision must not depend on identity alone, and an unknown speaker must never be refused help that a known one gets for a safety reason (a tier 1 stop is accepted from anyone).
+- **Languages.** The people of this seat speak more than one; the STT must report the language per utterance, and the decision has to work in all of them. The small models are weaker outside English (to measure).
+- **Latency budget.** A reply has to start in a time that feels like a conversation (the proposal: the first spoken word within 2 seconds of the end of the person's turn when the answer is short). The stages cost: end-of-turn pause 0.6 s, STT a second or less, the one small-model question a second or two, then the reactor, which on the big model is much slower than that today. The honest first target is a quick **acknowledgement** (a nod of the face, a short sound) inside the budget, and the answer later.
+- **Echo and feedback.** A speaker next to a microphone is the classic failure; the first version mutes capture while the seat speaks (it cannot be interrupted by voice), and echo cancellation is a later slice.
+- **The decision itself** is a model's judgement; it will be wrong sometimes. Costs are asymmetric (section 4), the mistakes are recorded and become the learner's labels, and a name always works.
+- **Privacy law and consent.** An always-on microphone in a space with guests and children is a legal and an ethical matter in many places. The visible state, the hard mute, no audio kept, enrolment by consent and a guest rule (an unknown voice is never noted or enrolled) are the minimum; the operator decides the rest for their own home.
+
+## 12. The staged build order (smallest useful slice first), and what is downloaded
+
+1. **Today:** the page's push-to-talk voice (the mic button, the room). Add the face's states for it (`listening`, `speaking`) and the page head's mouth; no new peer.
+2. **The voice peer, capture only:** VAD and STT on the Legion, text rows into the seat, still answered like a typed message (no decision yet), with the hard mute and the face's states. The first slice that uses the Legion's microphone. Needs: the sound-card access (a system setting the operator approves), the VAD and STT files.
+3. **Speaker identity:** the embedding in the peer, voiceprints and enrolment in the seat, the person's name on the message. Needs the embedding file.
+4. **The addressee decision:** the cold-start question, the conversation window, the four outcomes, the log and the learned head, the scene tests of section 8. From here "silent" is real.
+5. **Speech out from the peer:** TTS in the peer with `speaking` and `level`; the mouth follows the level; the room's output choice includes the peer.
+6. **Proactive tiers (section 6):** tier 2 and 3 first (they are only chat messages when the room is busy), tier 1 with the alarms when the boat's peers exist.
+7. Later: echo cancellation so it can be interrupted by voice, direction (a microphone array), the face's gaze toward the speaker, touch as an addressee signal.
+
+**The first-slice files (operator approved the download, 2026-12-24):** weights and data only, one directory per model under `/home/chedim/voice-models/<name>/` on the Legion, never inside the face's directory, nothing executed, nothing installed. File, source, size, checksum and licence note are recorded in `/home/chedim/voice-models/MANIFEST.md` on the Legion. This page names the set; the manifest is the record.
+
+## 13. Constants tried, not decided (each awaits the operator's yes)
+
+- the conversation window after the seat's own utterance: 30 s;
+- the end-of-turn quiet before the seat speaks: 0.6 s;
+- tier 1 repeat interval: until acknowledged, on a long interval (not fixed here); tier 2 re-ask gap: 20 min and a third time in the chat only; tier 3 quiet room: 2 min;
+- the first-word latency target: 2 s for a short answer;
+- the resident memory budget of the audio side: about 2 GB;
+- **the learned head (4b):** the features listed there; a logistic head first and a one-hidden-layer head only if the first flattens; the labels' window for repeats (a few seconds, to be set from the first logs); the size of the rolling held-out window; **the handover rule: the head decides first when, on the held-out window, it agrees with the small model at least a fraction of the time (proposal 0.9) and its false `address` rate is no worse; low confidence goes to the small model; both unsure is `silent`**; the log's expiry (proposal 30 days);
+- the number of enrolment samples a voiceprint keeps, and the match cosine for "known" (the first run of the scene tests sets them; nothing is chosen before it);
+- the decision's own thresholds in the scene tests (the false `address` rate that is acceptable);
+- the names of the new rows and entities of sections 3 and 4b (`Voiceprint:<person>`, `Speech:main`, `Heard:<n>`, the utterance rows);
+- the face states of section 7 and their looks.
+
+## 14. Open decisions for the operator
+
+1. **The sound-card access** on the Legion (the `audio` group), and a headset or USB microphone to try, since the handheld's own microphones did not show up.
+2. **Which STT size to start with** after the first files are in (the manifest has the smallest set), and whether one runtime for several stages is the way.
+3. **Whether `note` exists in the first version** (it keeps text about people who did not talk to the seat; my pick: not in the first version, enrolled people only later).
+4. **Whether voiceprints are enrolled by a read-aloud phrase or by listening to normal speech** (my pick: a short phrase the person chooses to say, with the face showing "learning your voice").
+5. **How loud the seat may be at night,** and whether tier 1 may speak at any hour (my pick: yes for safety, quiet hours for the rest).
