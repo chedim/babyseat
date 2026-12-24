@@ -50,7 +50,7 @@ scripts/seat [--open] [--data-dir <dir>] [--port <n>] [--fact name=value ...]   
 ```
 
 `cliffvm serve` only FINDS things. The dist folder is the one above `bin/` (`<root>/bin/cliffvm`; `--root` names another; the repo's `membrane/` has the same shape, `packs/ apps/`); it reads `<root>/apps/barest.packs`
-(one pack per line, load order, the first is the root of trust), loads those packs from `<root>/packs/`, then `launcher.c1f`, then the app `<root>/apps/barest.c1f` (the page is that app's `ui/` folder).
+(one pack per line, load order, the first is the root of trust), loads those packs from `<root>/packs/` (`seat-launcher`, the program a seat runs as, loads `<root>/apps/graph.packs` and then `<root>/apps/seat.packs` in their place, and `barest.packs` only in an older dist that has no `graph.packs`: a pack the seat needs is listed in `seat.packs` (or `graph.packs`) AND in `barest.packs`, which lists the same packs as the two together; `contracts` checks it), then `launcher.c1f`, then the app `<root>/apps/barest.c1f` (the page is that app's `ui/` folder).
 The data folder is `--data-dir`, else `$XDG_DATA_HOME/membrane`, else `~/Library/Application Support/membrane` (macOS) or `~/.local/share/membrane`; it holds `seat.sqlite` (the store), `door.secret` (made at the first run, mode 0600)
 and `admin.token` (new at every start, mode 0600). The claude CLI is `CLAUDE_BIN`, else `claude` on PATH. It tells the facts `door_secret_file` and `seat_data_dir` (below), then yours (`--fact`, which win),
 and prints the URL, where the admin token is and a ready curl line once the door is up. `serve` has no `--open`; the dev wrapper has its own. Options not in the list above are refused; `serve` takes no positional arguments.

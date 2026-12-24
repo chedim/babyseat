@@ -43,7 +43,8 @@ fn until(secs: u64, what: &str, mut ok: impl FnMut() -> bool) { let end = Instan
 fn seat(dir: &std::path::Path, root: &std::path::Path, name: &str) -> Run { seat_with(dir, root, name, true) }
 fn seat_with(dir: &std::path::Path, root: &std::path::Path, name: &str, face: bool) -> Run {
     let r = repo();
-    let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
+    // the packs the way the launcher loads them: the common graph's (apps/graph.packs), then the seat's (apps/seat.packs); Memo runs so, not on barest.packs
+    let list = ["graph", "seat"].iter().map(|f| std::fs::read_to_string(r.join(format!("membrane/apps/{f}.packs"))).unwrap()).collect::<Vec<_>>().join("\n");
     let packs: Vec<String> = list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(|n| r.join(format!("membrane/packs/{n}.c1f")).to_string_lossy().to_string()).collect();
     let argv = json!([common::bin("graphlink-fs"), "serve", "--peer", name, "--ns", "fs", "--root", root.to_str().unwrap(), "--slots", "64", "--key-cap", "128", "--val-cap", "4096", "--epoch", "1", "--spins", "1000000", "--depth", "32", "--nap-ms", "20", "--die-with-parent"]);
     let peers = json!([{"name": name, "ns": "fs", "ring_bytes": 65536, "slots": 64, "key_cap": 128, "val_cap": 4096, "spins": 1_000_000, "depth": 32, "run": {"argv": argv, "restart_wait_s": 1, "max_restarts": 3, "reset_after_s": 60}}]);
@@ -97,4 +98,18 @@ fn a_seat_with_no_face_ns_writes_no_face_files() {
     until(60, "the fs peer never came up", || read(run.port, "Vm:fs", "link").contains("up"));
     std::thread::sleep(Duration::from_secs(12));   // more than two beats
     assert!(!root.join("face").exists(), "no face_ns: nothing is written");
+}
+
+#[test]
+fn face_main_is_there_after_the_seat_is_started_again_on_the_same_store() {
+    let (dir, root) = (tmp("seat-r"), tmp("root-r"));
+    let name = format!("f{}x{}", std::process::id() % 100000, common::unique().rsplit('-').next().unwrap());
+    let _names = Names(name.clone());
+    for round in 0..2 {
+        let run = seat(&dir, &root, &name);
+        until(60, "the fs peer never came up", || read(run.port, "Vm:fs", "link").contains("up"));
+        until(30, &format!("Face:main is not there after start {round}"), || read(run.port, "Face:main", "kind").contains("face"));
+        until(60, &format!("face/mood.json was not written after start {round}"), || parsed(&root, "face/mood.json").is_some());
+        std::fs::remove_dir_all(root.join("face")).unwrap();
+    }
 }

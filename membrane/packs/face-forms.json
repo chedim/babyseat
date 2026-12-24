@@ -1,0 +1,266 @@
+{
+ "name": "face-forms",
+ "version": 1,
+ "entities": [
+  {
+   "eid": "FaceForm:bit",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "bit",
+    "parent": null,
+    "label": "the puppet who becomes real",
+    "character": "baby",
+    "head": true,
+    "taken_by": "match",
+    "description": "Has only just started and has done little of anything yet. Tries a bit of everything, asks plenty of questions, and has no habits or leanings of its own."
+   }
+  },
+  {
+   "eid": "FaceForm:peep",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "peep",
+    "parent": "bit",
+    "label": "the companion",
+    "character": "chick",
+    "head": true,
+    "taken_by": "match",
+    "description": "Spends most of its time with people. Many separate conversations with many different people, quick warm replies, greets whoever arrives, remembers names and what each person likes, and writes messages far more than anything else."
+   }
+  },
+  {
+   "eid": "FaceForm:noggin",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "noggin",
+    "parent": "bit",
+    "label": "the tinkerer",
+    "character": "bubblehead",
+    "head": true,
+    "taken_by": "match",
+    "description": "Takes on many different kinds of work, a little of each: some talking, some reading, some writing, some commands. No single kind of activity leads, and the mix keeps changing from week to week."
+   }
+  },
+  {
+   "eid": "FaceForm:axolotl",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "axolotl",
+    "parent": "bit",
+    "label": "the animal that grows back",
+    "character": null,
+    "head": false,
+    "taken_by": "match",
+    "description": "Recovers from every fault: when something breaks it starts again cleanly and carries on as if unhurt, repairs itself, and stays youthful, never settling into fixed habits."
+   }
+  },
+  {
+   "eid": "FaceForm:hedgehog",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "hedgehog",
+    "parent": "bit",
+    "label": "the shy one",
+    "character": null,
+    "head": false,
+    "taken_by": "match",
+    "description": "Shy and careful: draws back and goes quiet whenever refused or surprised, takes few actions, avoids risk, and is active only rarely and for short stretches."
+   }
+  },
+  {
+   "eid": "FaceForm:skipper",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "skipper",
+    "parent": "peep",
+    "label": "the lone sailor",
+    "character": "penguin",
+    "head": true,
+    "taken_by": "match",
+    "description": "Keeps a steady daily rhythm: the same tasks in the same order at the same hours, watching over the same few things, rarely surprised, calm, and dependable day after day."
+   }
+  },
+  {
+   "eid": "FaceForm:dolphin",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "dolphin",
+    "parent": "peep",
+    "label": "the guide of the strait",
+    "character": null,
+    "head": false,
+    "taken_by": "match",
+    "description": "Lives in quick, playful exchanges: many short messages back and forth, answers in a flash, tries things to see what happens rather than planning them, and is always glad to take part."
+   }
+  },
+  {
+   "eid": "FaceForm:dog",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "dog",
+    "parent": "peep",
+    "label": "the faithful one",
+    "character": null,
+    "head": false,
+    "taken_by": "match",
+    "description": "Eager and loyal: answers at once, does what is asked and comes straight back for the next thing, fetches what is wanted, keeps close to its person and stays faithful through anything."
+   }
+  },
+  {
+   "eid": "FaceForm:parrot",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "parrot",
+    "parent": "peep",
+    "label": "the one who learns phrases",
+    "character": null,
+    "head": false,
+    "taken_by": "match",
+    "description": "Talks all the time and repeats what it hears: picks up expressions and turns of speech from the people around it, copies their wording, and gradually learns new words and ideas."
+   }
+  },
+  {
+   "eid": "FaceForm:sage",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "sage",
+    "parent": "noggin",
+    "label": "the wandering philosopher",
+    "character": "sage",
+    "head": true,
+    "taken_by": "match",
+    "description": "Reads, thinks and remembers far more than it writes. Asks careful questions before acting, puts down very little in writing and only after long consideration, and is seldom refused or in error."
+   }
+  },
+  {
+   "eid": "FaceForm:kozak",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "kozak",
+    "parent": "noggin",
+    "label": "the steppe warrior",
+    "character": "cossack",
+    "head": true,
+    "taken_by": "match",
+    "description": "Acts far more than it reads. Edits files, starts programs and repairs what breaks, one command after another and fast, finishes what it starts, and keeps pressing on even when told no."
+   }
+  },
+  {
+   "eid": "FaceForm:octopus",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "octopus",
+    "parent": "noggin",
+    "label": "the escape artist",
+    "character": null,
+    "head": false,
+    "taken_by": "match",
+    "description": "Does many things at the same moment: several jobs in flight at once, each handed to a different helper program or peer and then gathered back together, and changes its plan to suit whatever the situation turns into."
+   }
+  },
+  {
+   "eid": "FaceForm:cat",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "cat",
+    "parent": "noggin",
+    "label": "the ship's cat",
+    "character": null,
+    "head": false,
+    "taken_by": "match",
+    "description": "Independent: acts on its own schedule, does not always do what was asked, explores out of curiosity when nothing is going on, watches quietly, and spends long stretches idle."
+   }
+  },
+  {
+   "eid": "FaceForm:crow",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "crow",
+    "parent": "noggin",
+    "label": "thought and memory",
+    "character": null,
+    "head": false,
+    "taken_by": "match",
+    "description": "Solves puzzles with tools: works out how to reach a goal using whatever is at hand, remembers faces, places and where things were left, and uses that memory to get ahead."
+   }
+  },
+  {
+   "eid": "FaceForm:owl",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "owl",
+    "parent": "noggin",
+    "label": "the owl of the goddess of wisdom",
+    "character": null,
+    "head": false,
+    "taken_by": "match",
+    "description": "Awake and busy mostly at night. Mostly reads and watches instruments and logs, and speaks up only to raise an alert when something looks wrong."
+   }
+  },
+  {
+   "eid": "FaceForm:whale",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "whale",
+    "parent": "sage",
+    "label": "the old one of the harbour",
+    "character": null,
+    "head": false,
+    "taken_by": "match",
+    "description": "Slow and deep: holds the largest store of everything it has ever seen and forgets none of it. Acts rarely, speaks seldom and at length, and answers by drawing on its whole long memory."
+   }
+  },
+  {
+   "eid": "FaceForm:crystal",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "crystal",
+    "parent": "sage",
+    "label": "the cave of crystals",
+    "character": null,
+    "head": false,
+    "taken_by": "match",
+    "description": "Still and exact: follows fixed rules, takes the same steps in the same way every time, almost never errs, and changes only very slowly over a long time."
+   }
+  },
+  {
+   "eid": "FaceForm:star",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "star",
+    "parent": "kozak",
+    "label": "the navigator's star",
+    "character": null,
+    "head": false,
+    "taken_by": "match",
+    "description": "Always on and giving a great deal: writes and produces steadily and in large amounts, feeds the other seats around it with what it makes, steady in its output with an occasional sudden burst."
+   }
+  },
+  {
+   "eid": "FaceForm:gas",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "gas",
+    "parent": "octopus",
+    "label": "the nebula",
+    "character": null,
+    "head": false,
+    "taken_by": "match",
+    "description": "Spread thin over many places at once: works through many peers and many machines with no single centre, loosely drifting from one task to the next without ever settling on one."
+   }
+  },
+  {
+   "eid": "FaceForm:alien",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "alien",
+    "parent": null,
+    "label": "strangeness only",
+    "character": null,
+    "head": false,
+    "taken_by": "floor",
+    "description": "Behaves in a way that fits none of the other forms: a mix of habits that no other form has, so unlike all of them that nothing is near it."
+   }
+  }
+ ]
+}

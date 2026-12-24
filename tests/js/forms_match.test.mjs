@@ -1,0 +1,98 @@
+// The forms of Memo's development tree (docs/face-forms.md, #1143): the behaviour descriptions in membrane/packs/face-forms.json
+// must separate. Invented summaries of behaviour, in other words than the descriptions, are embedded by the seat's embedder and
+// matched by the rules of section 4: the candidates are the current form and its children; the nearest wins if it leads the second
+// by MARGIN and is not the current form, otherwise he stays; below FLOOR he becomes the Alien. The cosine table is printed. Skips
+// (exit 0) when the embedder is not reachable. One request, about 45 short strings, to an Ollama that is already running; nothing
+// is pulled or loaded by this test.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+
+const MARGIN = 0.03;                                   // proposal, not approved: set before the first run, not fitted to this check
+const FLOOR = 0.45;                                    // proposal, not approved: chosen after the first run (nonsense best 0.37, weakest real fit 0.49)
+const HOST = process.env.EMBED_HOST || 'http://127.0.0.1:11434';
+const MODEL = process.env.EMBED_MODEL || 'mxbai-embed-large';   // the boot fact `embed_model` of the head seat
+
+const all = JSON.parse(readFileSync(fileURLToPath(new URL('../../membrane/packs/face-forms.json', import.meta.url)), 'utf8'))
+  .entities.map((e) => e.properties);
+const forms = all.filter((f) => f.taken_by === 'match');           // the Alien is taken by the floor: no description is matched
+assert.equal(all.filter((f) => f.taken_by === 'floor').map((f) => f.id).join(), 'alien', 'the Alien is the one form the floor takes');
+const byId = Object.fromEntries(forms.map((f) => [f.id, f]));
+for (const f of forms) assert.ok(f.parent === null || byId[f.parent], `${f.id}: its parent is a form`);
+assert.equal(forms.filter((f) => f.head).length, 6, 'six forms have a head today (the Legion characters)');
+const children = (id) => forms.filter((f) => f.parent === id).map((f) => f.id);
+
+// from: the form he is now; want: the form he must be after the match ('stay' = the same form, 'alien' = taken by the floor,
+// null = printed and not asserted: it records a finding of docs/face-forms.md section 5: a routine-keeper at Bit goes to Noggin, and an odd
+// behaviour told in the vocabulary of the summaries stays near some form, so the floor takes only what is far from every form)
+const CASES = [
+  { name: 'talker',        from: 'bit',     want: 'peep',    text: 'Most days he was in conversation with many different people, answered within seconds, welcomed newcomers by name and recalled what each of them had asked before.' },
+  { name: 'generalist',    from: 'bit',     want: 'noggin',  text: 'His week was a patchwork: a few chats, a few files looked through, some scripts run, some notes saved, with no one thing taking the lead.' },
+  { name: 'recluse',       from: 'bit',     want: 'hedgehog', text: 'Each time he was told no he went quiet for a long while; he did very little, only in small careful steps, and seldom came out at all.' },
+  { name: 'self-healer',   from: 'bit',     want: 'axolotl', text: 'Things kept going wrong, a crash here and a failed job there, and every time he started over cleanly and was back to normal at once, still behaving like a newcomer.' },
+  { name: 'nonsense',      from: 'bit',     want: 'alien',   text: 'The quick brown fox sent a tax invoice for turnips on a purple Thursday.' },
+  { name: 'moon tides',   from: 'bit',     want: 'alien',   text: 'He measured the tides on the moon with a ruler made of cheese and sang to the chairs.' },
+  { name: 'odd mix @bit',  from: 'bit',     want: null,      text: 'Every day he sat facing a wall in total silence for eleven minutes, then sent one enormous message shaped like a spiral, then deleted it and hummed.' },
+  { name: 'routine @bit',  from: 'bit',     want: null,      text: 'He did the same few chores at the same hours each day and little else.' },
+  { name: 'routine',       from: 'peep',    want: 'skipper', text: 'Every morning at the same time he did the same chores, and again every evening, always in the same order, checking the same handful of things and almost never deviating.' },
+  { name: 'still chatty',  from: 'peep',    want: 'stay',    text: 'More of the same talkative days: new faces, greetings, quick friendly answers, and nothing regular about when.' },
+  { name: 'quick pinger',  from: 'peep',    want: 'dolphin', text: 'He spent the days in rapid little exchanges, dozens of short messages a minute, trying ideas out on the spot just to see what would happen.' },
+  { name: 'fetcher',       from: 'peep',    want: 'dog',     text: 'Whenever someone asked for something he did it immediately, brought back the result and waited for the next request, never leaving his person\'s side.' },
+  { name: 'echoer',        from: 'peep',    want: 'parrot',  text: 'He kept repeating the expressions people used around him, copying their turns of phrase, and added new words to his talk every day.' },
+  { name: 'reader',        from: 'noggin',  want: 'sage',    text: 'He spent his days going through documents and notes, pondering, and posed many questions; he set down very little in writing and nobody ever said no to him.' },
+  { name: 'doer',          from: 'noggin',  want: 'kozak',   text: 'He built things all day: edited files, started programs, repaired what broke and kept going from one command to the next, whatever the pushback.' },
+  { name: 'balanced',      from: 'noggin',  want: 'stay',    text: 'A little of everything again: some chatting, some reading, some writing of files, some commands, and no kind of work ahead of the others.' },
+  { name: 'reader+doer',   from: 'noggin',  want: 'stay',    text: 'Half his time went on reading and reflecting, the other half on changing files and running commands, evenly split.' },
+  { name: 'night watcher', from: 'noggin',  want: 'owl',     text: 'He was up through the night watching the instruments and the logs, and sent a warning only when one reading looked off.' },
+  { name: 'parallel',      from: 'noggin',  want: 'octopus', text: 'He ran many jobs side by side, passing parts of each to helper programs and tools, and changed his plan whenever the situation shifted.' },
+  { name: 'wanderer',      from: 'noggin',  want: 'cat',     text: 'He did his own thing whenever he liked, ignored half of what he was asked, poked around out of curiosity when things were quiet, and napped for hours.' },
+  { name: 'puzzle solver', from: 'noggin',  want: 'crow',    text: 'He found clever ways to reach goals with whatever tools were around, and remembered exactly who had asked what and where each thing had been put.' },
+  { name: 'elder',         from: 'sage',    want: 'whale',   text: 'After a very long life he held more memory than anyone, did almost nothing and said little, but when he spoke it was long and drew on everything he had seen.' },
+  { name: 'rule keeper',   from: 'sage',    want: 'crystal', text: 'He followed the rules to the letter, took each step exactly as before, never once made a mistake, and was no different from one season to the next.' },
+  { name: 'sprawl',        from: 'octopus', want: 'gas',     text: 'His work was scattered across a dozen machines and a score of other programs, nothing in charge of it, drifting from one thing to the next.' },
+  { name: 'producer',      from: 'kozak',   want: 'star',    text: 'He turned out a steady flood of files and results all day, sent much of it to the seats nearby, and now and then a sudden huge burst.' },
+];
+
+let vectors;
+try {
+  const r = await fetch(`${HOST}/api/embed`, { method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ model: MODEL, input: [...forms.map((f) => f.description), ...CASES.map((c) => c.text)] }), signal: AbortSignal.timeout(60000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  vectors = (await r.json()).embeddings;
+  assert.equal(vectors.length, forms.length + CASES.length);
+} catch (e) {
+  console.log(`SKIP forms_match: the embedder at ${HOST} (${MODEL}) is not reachable: ${e.message}`);
+  process.exit(0);
+}
+
+const norm = (v) => { const n = Math.hypot(...v); return v.map((x) => x / n); };
+const cos = (a, b) => a.reduce((s, x, i) => s + x * b[i], 0);
+const fv = Object.fromEntries(forms.map((f, i) => [f.id, norm(vectors[i])]));
+const cv = CASES.map((_, i) => norm(vectors[forms.length + i]));
+
+// the rule of docs/face-forms.md section 4
+const decide = (from, v) => {
+  const ranked = [from, ...children(from)].map((id) => ({ id, c: cos(v, fv[id]) })).sort((a, b) => b.c - a.c);
+  const lead = ranked[0].c - (ranked[1] ? ranked[1].c : 0);
+  if (ranked[0].c < FLOOR) return { becomes: 'alien', ranked, lead };            // near nothing: the Alien, not "stay and wait"
+  const becomes = ranked[0].id !== from && lead >= MARGIN ? ranked[0].id : 'stay';
+  return { becomes, ranked, lead };
+};
+
+// the table: each summary against the candidates of its fork (what the operator reads), with the decision and the lead
+console.log(`cosine of each summary to its fork's candidates; MARGIN ${MARGIN}, FLOOR ${FLOOR} (proposals)`);
+let minWinLead = Infinity, minStayGap = Infinity, failures = [];
+CASES.forEach((c, i) => {
+  const d = decide(c.from, cv[i]);
+  const cand = d.ranked.map((r) => `${r.id} ${r.c.toFixed(3)}`).join(', ');
+  const ok = c.want === null || d.becomes === c.want;
+  console.log(`${`${c.name} (${c.from})`.padEnd(24)} ${d.becomes.padEnd(9)} lead ${d.lead.toFixed(3)}  [${cand}]${c.want === null ? '   (not asserted)' : ok ? '' : '   <- WANTED ' + c.want}`);
+  if (c.want !== null && c.want !== 'stay' && c.want !== 'alien' && d.becomes === c.want) minWinLead = Math.min(minWinLead, d.lead);
+  if (c.want === 'stay') minStayGap = Math.min(minStayGap, Math.abs(d.lead - MARGIN));
+  if (!ok) failures.push(`${c.name}: from ${c.from} became ${d.becomes}, wanted ${c.want}`);
+});
+const aliens = CASES.map((c, i) => ({ c, d: decide(c.from, cv[i]) })).filter((x) => x.c.want === 'alien');
+console.log(`smallest lead among the form wins: ${minWinLead.toFixed(3)}; the Aliens' best cosines: ${aliens.map((x) => x.d.ranked[0].c.toFixed(3)).join(', ')}; the weakest real fit: ${Math.min(...CASES.map((c, i) => c.want && c.want !== 'alien' ? decide(c.from, cv[i]).ranked[0].c : 9)).toFixed(3)}`);
+
+assert.deepEqual(failures, [], 'every summary lands where the descriptions were meant to send it');
+console.log('forms_match: ok');

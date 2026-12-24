@@ -1,0 +1,139 @@
+# The forms: Memo's development tree
+
+Design, a data file and a check (#1143). Built: the forms' data (`membrane/packs/face-forms.json`) and the test that the descriptions separate (`tests/js/forms_match.test.mjs`). Not built: the c1f that summarises Memo's behaviour, embeds it, picks a form and locks it (section 7). Every number on this page is a proposal, not approved.
+
+## 1. What it is
+
+The heads of the console face (docs/console-face.md) are the nodes of a development tree. Memo is born as the root and grows into one of its children when his behaviour is clearly closer to that child than to the others; the choice locks, and from then on the face is the form he grew into. Two seats that live differently end up with different faces from the same code.
+
+A form is a character of the face renderer (a set of numbers, `characters.json` of the face; the faces are drawn by the renderer itself, never converted from pictures) and a description of a way of behaving, in plain words. The description is what is compared; the head is only what it looks like.
+
+There are 20 forms. Six have a head today (the Legion's characters `baby`, `chick`, `bubblehead`, `penguin`, `sage` and `cossack`); 14 have none yet and are marked so in the data (`head: false`).
+
+## 2. The tree
+
+```
+Bit (baby) ─┬─ Peep (chick) ─┬─ Skipper (penguin)
+            │                ├─ Dolphin
+            │                ├─ Dog
+            │                └─ Parrot
+            ├─ Noggin (bubblehead) ─┬─ Sage ─┬─ Whale          (third generation)
+            │                       │        └─ Crystal        (far end)
+            │                       ├─ Kozak ── Star           (far end)
+            │                       ├─ Octopus ── Gas cloud    (far end)
+            │                       ├─ Cat
+            │                       ├─ Crow
+            │                       └─ Owl
+            ├─ Axolotl
+            └─ Hedgehog
+Alien: not a child of any form (section 4)
+```
+
+| form | grows from | head | what he does | why there |
+|---|---|---|---|---|
+| Bit | root | `baby` | has done little yet | the start |
+| Peep | Bit | `chick` | lives among people | people-facing forms start here |
+| Noggin | Bit | `bubblehead` | many kinds of work, none in the lead | the generalist all the workers start from |
+| Axolotl | Bit | none | recovers from every fault, stays young | a trait of a whole life, not of one kind of work |
+| Hedgehog | Bit | none | shy, draws back when refused | the same: a temper, shown from the first weeks |
+| Skipper | Peep | `penguin` | a steady rhythm, the same things in the same order | the keeper of a household |
+| Dolphin | Peep | none | quick playful exchanges, learns by trying | the talk is many and short |
+| Dog | Peep | none | does what is asked at once and comes back | loyal to a person |
+| Parrot | Peep | none | repeats and learns phrases | talks all the time, mimics |
+| Sage | Noggin | `sage` | reads and thinks far more than he writes | |
+| Kozak | Noggin | `cossack` | acts: files, commands, repairs | |
+| Octopus | Noggin | none | many things in parallel, hands parts to tools and peers | |
+| Cat | Noggin | none | acts on his own schedule, explores when idle | an independent explorer |
+| Crow | Noggin | none | solves puzzles with tools, remembers faces and places | |
+| Owl | Noggin | none | awake at night, watches, speaks to raise an alert | |
+| Whale | Sage | none | slow and deep, the biggest store, speaks rarely and long | third generation, only after a long life |
+| Crystal | Sage | none | still, exact, rule-bound, almost no errors | far end: the Sage's reading and care, taken to the limit |
+| Star | Kozak | none | always on, produces a great deal, feeds the seats around it | far end, see below |
+| Gas cloud | Octopus | none | spread over many places, no single centre | far end: the Octopus's many arms with no body left |
+| Alien | (none) | none | fits no form | section 4 |
+
+**Star's parent is Kozak, not Whale.** The Star writes and produces steadily and gives it to others; that is the Kozak's behaviour taken to its end. The Whale is the opposite: it speaks rarely and keeps what it has.
+
+**Siblings that compete for the same statistics** (they are told apart by the rest of the summary, so these are the pairs the check watches):
+
+- under Bit: Peep (people) against Noggin (varied work); Axolotl and Hedgehog are told apart by what follows a fault (starts again cleanly, or goes quiet);
+- under Peep: Skipper, Dolphin, Dog and Parrot all talk; the difference is the rhythm (Skipper), the shortness and speed (Dolphin), doing what was asked (Dog), repeating what was heard (Parrot);
+- under Noggin: Octopus and Crow both solve problems; the difference is many things at once with helpers (Octopus) against one thing worked out with what is at hand (Crow); Sage and Kozak split reading from doing; Cat is the one that does not do what he is asked;
+- under Sage: Whale (memory and slowness) and Crystal (exactness and no change).
+
+The far-end forms are drawn later as bodies or fields by the cell renderer, not as an egg head; they have no head today and are not a promise of one.
+
+## 3. The descriptions
+
+The text that is embedded is the `description` of each row of `membrane/packs/face-forms.json`, written in our own words and in terms of behaviour (what he does, how often, with whom), not plot. A form's historic, literary or real name is only its `label`; its source is in section 8. Real people and animals are honoured respectfully and drawn as our own heads, never as portraits.
+
+## 4. The match, and the Alien
+
+At a fork the candidates are the current form and its children (a form without a head is not a candidate in the seat until it has one; the check of section 7 includes all of them, so every description can be judged now). The summary of Memo's recent behaviour (section 6) and every candidate's description are embedded by the seat's embedder (the boot fact `embed_model`) and compared by cosine.
+
+- The nearest candidate wins if it leads the second nearest by `MARGIN`; otherwise he stays and waits for more behaviour. (Proposal: `MARGIN` = 0.03 cosine, set before the first run, not fitted to the check.)
+- If the nearest is the current form he stays. A single-child fork is the same rule: the current form is the other candidate.
+- **The Alien.** If even the nearest candidate is below `FLOOR`, his behaviour is near nothing, and instead of staying and waiting he becomes the Alien: a form of its own with no parent, an original shape of our own (nothing from films), taken by being unlike. Its row has no description to match; the floor is what takes it. (Proposal: `FLOOR` = 0.45 cosine. Honest note: this number was chosen after the first run of the check, which showed an invented nonsense summary at 0.37 and the weakest fit then at 0.49; it is a proposal and the check prints every cosine it saw.)
+- A win locks: forward-only, never back. The reason is kept in plain words (for instance: he became a Sage because most of what he did was reading and thinking and little of it was writing; or: he became an Alien because nothing he did was near any form), so the operator can read why.
+- The operator can reset or override the line (a write by a person, never by a model).
+- Age decides when a fork opens: the length of the journal. (Proposal: the first fork opens at 2,000 rows and the second at 20,000; the journal of the head seat is about 5,000 rows today.)
+
+## 5. What the check found
+
+The check runs 24 invented summaries (22 asserted, 2 only printed) against the descriptions through `mxbai-embed-large`. What it found, in the order it found it:
+
+- **The descriptions separate where the behaviours differ.** Every real fit lands on its form with a lead of 0.048 or more (the smallest: a self-healer at Bit, Axolotl 0.643 against staying 0.595; the weakest real fit overall is that 0.643); the evenly mixed summaries stay.
+- **The margin alone cannot refuse a weak match.** A nonsense summary forked to Peep with a lead above the margin (its best cosine 0.37). That is why the floor exists (section 4). A second invented outlier (the moon tides) has its best at 0.38; the weakest real fit is 0.64, so the floor of 0.45 sits in a wide gap. **Not caught:** an odd behaviour told in the vocabulary of the summaries (silence, one enormous message, deleting it) still sits near a form (Noggin 0.547): the floor takes only what is far from every form, and a real summary is always built from the seat's own words, so the Alien will be rare. It is printed, not asserted.
+- **Octopus and Kozak overlapped.** Their first descriptions both talked of tools and commands: the doer summary was 0.735 to Kozak and 0.723 to Octopus (a lead of 0.012, "stay"), and the evenly mixed one went to Octopus. The Octopus description was rewritten to be about parallelism and handing parts to helpers (our own words, no change to the margin): the doer now leads Octopus by 0.156 and the mixed summary stays (lead 0.002, the closest call in the table).
+- **Peep and Dolphin are close.** "Still chatty" is Peep 0.668 against Dolphin 0.660 (stays, lead 0.008). Peep's description is about people and talk, Dolphin's about shortness and speed; the first real summaries will say if the margin is enough.
+- **A routine-keeper at Bit goes to Noggin, not toward Skipper** (Noggin 0.654, Bit 0.594, lead 0.060; Skipper itself is 0.708 but is not a candidate at Bit). Skipper is under Peep, which is people-facing, and a routine is not about people: a seat that keeps a routine and talks to few people cannot reach him. A placement under Bit would fix it; that is the operator's to decide (section 9).
+
+## 6. What feeds the summary
+
+Only what the seat already records. The journal keeps every write (`ts`, `writer`, `eid`, `prop`, the new value), so a summary can say, in words:
+
+- how much of what he wrote was messages to people (chat and voice), files and commands (`fs::`, `os::`), and what he learned (packs, memory);
+- how many different people and conversations, how fast he answered (the message times);
+- when he was active: the hours of the day, how regular they are from day to day, how much was at night;
+- how often he was refused and how often a round failed (the `refused` and the failure rows of the reactor), and what followed (silence, or a clean start again).
+
+What the journal cannot say: what he READ, because reads are not journaled; how many things he did in parallel and how many peers and hosts he used (Octopus, Gas cloud); what he gave to other seats (Star). The read share (Sage against Kozak) waits for the Activity window (`Activity:main`, docs/cliffvm.md), the engine release after 0.7.3. Until then a Sage is recognised by what he does not write, and the forms that need the missing statistics cannot be told apart in the seat even though their descriptions separate in the check.
+
+The summary is one short paragraph of plain sentences built from those counts (a getter, later); its wording is the vocabulary the descriptions are written in, which is what the check of section 7 tests.
+
+## 7. The check, and what is not built
+
+`tests/js/forms_match.test.mjs` embeds every description and invented behaviour summaries written in different words from the descriptions, through the seat's embedder in one request, and asserts each lands on the intended form, on "stay" or on the Alien by the rules of section 4. It prints the table of cosines. It skips, not fails, when the embedder is not reachable. It is the rule's reference, not its implementation. Two rows (a routine-keeper and an odd behaviour, both at Bit) are printed and not asserted: they record findings of section 5.
+
+Not built: the getter that writes the summary from the journal, the embedding and the match in c1f, `Face:main.line` (the locked forms with their reasons), the age gate, the operator's reset, the heads of the 14 forms that have none.
+
+## 8. Credits and cautions
+
+Labels and the stories behind them (public domain, history or real animals and places; inspiration only, never likenesses):
+
+- Bit: the puppet who becomes real (Collodi, *Pinocchio*, 1883).
+- Skipper: Joshua Slocum, the first to sail round the world alone.
+- Dolphin: Pelorus Jack, the dolphin that guided ships through a New Zealand strait from 1888 to 1912; the old tale of Arion.
+- Whale: Old Tom, the orca of Eden; not the whale of *Moby-Dick*, whose temper is the opposite.
+- Octopus: Inky, the octopus that escaped from a New Zealand aquarium in 2016; the Kraken of folklore is its grand cousin.
+- Dog: Hachiko and Greyfriars Bobby, real dogs known for their faithfulness.
+- Cat: Mrs Chippy, the ship's cat of the *Endurance*; Unsinkable Sam.
+- Parrot: Alex, the grey parrot who learned concepts.
+- Crow: Huginn and Muninn, thought and memory (Norse myth); Poe's *The Raven* is public domain, an idea only.
+- Axolotl, Hedgehog: the animals themselves; no individual.
+- Sage: Hryhorii Skovoroda, the wandering philosopher.
+- Kozak: Ivan Sirko, a Zaporozhian cossack leader.
+- Owl: the owl of Athena.
+- Crystal: the crystals of the Naica caves.
+- Gas cloud: the Orion Nebula.
+- Star: Polaris, the navigator's star; Sirius, the dog star.
+- Alien: strangeness only; the Martians of H. G. Wells are public domain and an idea only.
+
+Not used, on purpose: characters whose rights are live or whose old versions only are free (Peter Pan, Winnie-the-Pooh, Steamboat Willie, anything Disney made). The Star Trek name is not used in public: the character `vulcan` ships as `sage`. This page is not legal advice; check a name before it is published.
+
+## 9. Open decisions for the operator
+
+1. Skipper under Peep or under Bit (section 5). [under Bit, next to Axolotl and Hedgehog: a routine is a temper of the whole life, not a kind of company]
+2. `MARGIN` 0.03, `FLOOR` 0.45, the ages 2,000 and 20,000 journal rows. [proposals; to be set from the first week of real summaries]
+3. Whether a form without a head can be taken at all. [no: not a candidate until it has a head]
+4. Whether the Alien can be left again once taken. [no: forward-only like every lock; the operator's reset is the way back]

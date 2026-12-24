@@ -340,3 +340,12 @@ fn the_inferred_types_of_every_pack_match_the_reviewed_snapshot() {
     for k in want.keys() { if !now.contains_key(k) { diffs.push(format!("- pack {k} is gone")); } }
     assert!(diffs.is_empty(), "\nthe inferred types changed; review them and run TYPES_UPDATE=1 cargo test --test contracts types\n{}\n", diffs.join("\n"));
 }
+
+#[test]
+fn the_packs_of_the_older_single_list_are_the_packs_of_the_graph_and_the_seat() {
+    // `seat-launcher` loads apps/graph.packs then apps/seat.packs; `cliffvm serve` and most tests load apps/barest.packs. A pack listed in one only is a pack Memo runs without (or tests never saw).
+    let r = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap();
+    let names = |f: &str| -> std::collections::BTreeSet<String> { std::fs::read_to_string(r.join(format!("membrane/apps/{f}.packs"))).unwrap().lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect() };
+    let both: std::collections::BTreeSet<String> = names("graph").union(&names("seat")).cloned().collect();
+    assert_eq!(names("barest"), both, "barest.packs must list the packs of graph.packs and seat.packs, no more and no fewer");
+}
