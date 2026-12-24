@@ -32,6 +32,8 @@ fn say(h: &Host, rid: &str, list: J) {
     h.feed_val(&format!("claude::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": list.to_string()}))), 1.0);
     h.pump();
 }
+/// the refusals the reactor keeps (the stage and the words), as one text
+fn mist(h: &Host) -> String { h.get("Reactor:1", "smist").as_array().map(|a| a.iter().map(|m| format!("{}: {}", m["s"].as_str().unwrap_or(""), m["x"].as_str().unwrap_or(""))).collect::<Vec<_>>().join(" | ")).unwrap_or_default() }
 fn user(h: &Host, rid: &str) -> String { h.get(&format!("membrane::LlmMsg:{rid}:0"), "content").as_str().unwrap_or("").to_string() }
 
 #[test]
@@ -41,8 +43,8 @@ fn a_wrong_shape_is_not_asked_again_the_next_question_carries_the_explicit_error
     say(&h, "Reactor-1-1", json!({"reply": ["x"]}));
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"));
     assert_eq!(h.get("Reactor:1", "sname"), json!("examine"), "the stage moved on");
-    let t = user(&h, "Reactor-1-2");
-    assert!(t.contains("`examine`") && t.contains("your answer was refused") && t.contains("list of argument lists"), "{t}");
+    let t = mist(&h);
+    assert!(t.contains("think: ") && t.contains("list of argument lists"), "{t}");
 }
 
 fn to_edit(h: &Host) { to_edit_from(h, 1); }
@@ -56,8 +58,8 @@ fn an_edit_of_a_property_the_entity_does_not_have_is_refused_in_words_and_nothin
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([["Thing:a", "colour", "green"]]));
     assert_eq!(h.get("Thing:a", "colour"), J::Null);
-    let t = user(&h, "Reactor-1-5");
-    assert!(t.contains("`fork`") && t.contains("your answer was refused") && t.contains("Thing:a has no property \"colour\""), "{t}");
+    let t = mist(&h);
+    assert!(t.contains("edit: ") && t.contains("Thing:a has no property \"colour\""), "{t}");
 }
 
 #[test]
@@ -66,8 +68,8 @@ fn an_example_copied_word_for_word_is_not_an_entity_and_is_refused() {
     staged(&h);
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([["<an entity id>", "<a property of it>", "<the new value>"]]));
-    let t = user(&h, "Reactor-1-5");
-    assert!(t.contains("`fork`") && t.contains("is not an address"), "{t}");
+    let t = mist(&h);
+    assert!(t.contains("edit: ") && t.contains("is not an address"), "{t}");
 }
 
 #[test]
@@ -110,7 +112,7 @@ fn the_chat_takes_only_a_post_from_the_edit_stage_whatever_way_it_is_written() {
         staged(&h);
         to_edit(&h);
         say(&h, "Reactor-1-4", json!([[e, p, "x"]]));
-        assert!(user(&h, "Reactor-1-5").contains("write nothing there"), "{e}.{p}");
+        assert!(mist(&h).contains("write nothing there"), "{e}.{p}");
     }
 }
 
@@ -122,7 +124,7 @@ fn a_post_is_the_words_of_the_reactor_with_an_id_and_needs_words() {
     h.pump();
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([["Chat:main", "post", "hello"]]));
-    assert!(user(&h, "Reactor-1-5").contains("{\"text\""), "a post is an object: {}", user(&h, "Reactor-1-5"));
+    assert!(mist(&h).contains("{\"text\""), "a post is an object: {}", mist(&h));
     say(&h, "Reactor-1-5", json!([]));
     say(&h, "Reactor-1-6", json!([["the post was refused", "false"]]));
     to_edit_from(&h, 7);
@@ -144,8 +146,8 @@ fn an_empty_edit_while_a_person_waits_and_nothing_is_pending_is_refused_in_words
     to_edit(&h);
     let edit_q = user(&h, "Reactor-1-4");
     say(&h, "Reactor-1-4", json!([]));
-    let t = user(&h, "Reactor-1-5");
-    assert!(t.contains("`fork`") && t.contains("waits and nothing you wrote answers it") && t.contains(r#"[["Chat:main", "post", "#), "{t}");
+    let t = mist(&h);
+    assert!(t.contains("edit: ") && t.contains("waits and nothing you wrote answers it") && t.contains(r#"[["Chat:main", "post", "#), "{t}");
     assert!(!edit_q.contains("perfectly good answer"), "the question must not call an empty list good while it refuses one: {edit_q}");
     assert!(first.contains("perfectly good answer"), "an empty list stays a good answer to the other stages: {first}");
 }
@@ -177,7 +179,7 @@ fn a_post_in_the_answer_that_starts_something_in_a_peer_is_refused_until_its_res
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([["os::Process:u1", "spawn", "{\"id\": \"1\", \"argv\": [\"uname\"]}"], ["Chat:main", "post", "{\"text\": \"Darwin\"}"]]));
     assert_eq!(h.get("membrane::Chat:main", "post"), J::Null, "nothing was written");
-    assert!(user(&h, "Reactor-1-5").contains("do not know its result yet"), "{}", user(&h, "Reactor-1-5"));
+    assert!(mist(&h).contains("do not know its result yet"), "{}", mist(&h));
 }
 
 #[test]
@@ -348,8 +350,8 @@ fn a_reactor_asked_all_the_time_cannot_end_a_turn_with_an_empty_edit_but_can_sle
     to_edit(&h);
     let edit_q = user(&h, "Reactor-1-4");
     say(&h, "Reactor-1-4", json!([]));
-    let t = user(&h, "Reactor-1-5");
-    assert!(t.contains("`fork`") && t.contains("your answer was refused") && t.contains("asked all the time") && t.contains(r#"[["Chat:main", "sleep", "#), "{t}");
+    let t = mist(&h);
+    assert!(t.contains("edit: ") && t.contains("asked all the time") && t.contains(r#"[["Chat:main", "sleep", "#), "{t}");
     assert!(!edit_q.contains("perfectly good answer"), "{edit_q}");
     say(&h, "Reactor-1-5", json!([]));
     say(&h, "Reactor-1-6", json!([["the edit was refused", "false"]]));

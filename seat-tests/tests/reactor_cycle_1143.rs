@@ -31,6 +31,8 @@ fn say(h: &Host, rid: &str, list: J) {
     h.feed_val(&format!("claude::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": list.to_string()}))), 1.0);
     h.pump();
 }
+/// the refusals the reactor keeps (the stage and the words), as one text
+fn mist(h: &Host) -> String { h.get("Reactor:1", "smist").as_array().map(|a| a.iter().map(|m| format!("{}: {}", m["s"].as_str().unwrap_or(""), m["x"].as_str().unwrap_or(""))).collect::<Vec<_>>().join(" | ")).unwrap_or_default() }
 fn user(h: &Host, rid: &str) -> String { h.get(&format!("membrane::LlmMsg:{rid}:0"), "content").as_str().unwrap_or("").to_string() }
 
 
@@ -141,8 +143,7 @@ fn an_advance_is_one_call_with_a_note_and_true_or_false() {
     say(&h, "Reactor-1-12", json!([["a note", "maybe"]]));
     assert!(h.get("Reactor:1", "serr").as_str().unwrap_or("").contains("true or false"), "{}", h.get("Reactor:1", "serr"));
     assert_eq!(h.get("Reactor:1", "sname"), json!("think"), "a refused advance is not asked again: the next round starts");
-    let t = user(&h, "Reactor-1-13");
-    assert!(t.contains("your answer was refused") && t.contains("true or false"), "{t}");
+    assert!(mist(&h).contains("advance: ") && mist(&h).contains("true or false"), "{}", mist(&h));
 }
 
 #[test]
@@ -283,13 +284,12 @@ fn a_refused_answer_is_not_asked_again_the_next_question_shows_why_and_a_refused
     assert_eq!(h.get("Reactor:1", "sname"), json!("fork"), "the refused edit is not asked again");
     assert!(h.get("Reactor:1", "serr").as_str().unwrap_or("").contains("not valid JSON"), "{}", h.get("Reactor:1", "serr"));
     let q = user(&h, "Reactor-1-5");
-    assert!(q.contains("- edit") && q.contains("your answer was refused") && q.contains("not valid JSON"), "the log of the turn says it: {q}");
-    assert!(!q.contains("Answer again"), "{q}");
+    assert!(mist(&h).contains("edit: ") && mist(&h).contains("not valid JSON"), "{}", mist(&h));
+    assert!(!q.contains("your answer was refused") && !q.contains("What I got wrong here") && !q.contains("Answer again"), "another tool's question does not carry it: {q}");
     say(&h, "Reactor-1-5", json!([]));
     say(&h, "Reactor-1-6", json!([["only one", "maybe", "extra"]]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("think"), "a refused advance starts the next round");
-    let n = user(&h, "Reactor-1-7");
-    assert!(n.contains("your answer was refused"), "the refusal is the note of the next round: {n}");
+    assert!(mist(&h).contains("advance: ") && mist(&h).contains("edit: "), "{}", mist(&h));
     assert_eq!(h.get("Reactor:1", "fin"), json!(6), "six answers, no question asked twice");
 }
 
@@ -423,4 +423,44 @@ fn a_fork_on_a_model_that_is_not_a_staged_peer_is_refused_and_a_bare_name_is_the
     say(&h, "Reactor-1-11", json!([["job", "local", ""]]));
     assert_eq!(h.get("Reactor:fork-Reactor-1-11-0", "server"), json!("local"), "a bare name is taken");
     assert_eq!(h.get("Reactor:fork-Reactor-1-11-0", "fork_target").as_str().unwrap_or(""), "", "no target: the frame is the fork's own");
+}
+
+/// one round with nothing to do, from the request `a`: think, examine, predict, edit, fork answered with nothing, advance with a note
+fn quiet_round(h: &Host, a: usize) {
+    for i in a..a + 5 { say(h, &format!("Reactor-1-{i}"), json!([])); }
+    say(h, &format!("Reactor-1-{}", a + 5), json!([["a note", "false"]]));
+}
+
+#[test]
+fn a_refusal_comes_back_only_in_the_question_of_its_tool_in_the_next_rounds() {
+    let h = host();
+    staged(&h);
+    for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    sayraw(&h, "Reactor-1-4", "this is not json");
+    say(&h, "Reactor-1-5", json!([]));
+    assert!(!user(&h, "Reactor-1-6").contains("What I got wrong here"), "not in the question of another tool");
+    say(&h, "Reactor-1-6", json!([["a note", "false"]]));
+    for i in [7, 8, 9] { assert!(!user(&h, &format!("Reactor-1-{i}")).contains("What I got wrong here"), "round 2, request {i}"); say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    let q = user(&h, "Reactor-1-10");
+    assert!(q.contains("What I got wrong here: ") && q.contains("not valid JSON"), "the edit question of the next round carries it: {q}");
+}
+
+#[test]
+fn a_refusal_fades_after_the_rounds_the_owner_sets() {
+    let h = host();
+    staged(&h);
+    h.write("Reactor:1", "fade_rounds", json!(1), "person");
+    h.pump();
+    for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    sayraw(&h, "Reactor-1-4", "this is not json");
+    say(&h, "Reactor-1-5", json!([]));
+    say(&h, "Reactor-1-6", json!([["a note", "false"]]));
+    for i in 7..=9 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    assert!(user(&h, "Reactor-1-10").contains("What I got wrong here"), "one round later it is shown");
+    say(&h, "Reactor-1-10", json!([]));
+    say(&h, "Reactor-1-11", json!([]));
+    say(&h, "Reactor-1-12", json!([["a note", "false"]]));
+    for i in 13..=15 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    assert!(!user(&h, "Reactor-1-16").contains("What I got wrong here"), "two rounds later it is gone");
+    assert_eq!(mist(&h), "", "and it is not kept");
 }
