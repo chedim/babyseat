@@ -107,7 +107,7 @@ fn the_chat_takes_only_the_text_of_a_new_message_from_the_edit_stage_whatever_wa
 }
 
 #[test]
-fn a_message_is_made_by_an_edit_and_its_link_stamps_it_as_the_reactors_and_attaches_it() {
+fn a_message_is_made_by_an_edit_stamped_as_the_reactors_and_joins_the_chat_by_the_members_of_the_chat() {
     let h = host();
     chat(&h);
     staged(&h);
@@ -115,15 +115,35 @@ fn a_message_is_made_by_an_edit_and_its_link_stamps_it_as_the_reactors_and_attac
     h.pump();
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Hello there."]]));
-    assert_eq!(h.get("Reactor:1", "sname"), json!("link"), "the edit made a message");
+    assert_eq!(h.get("Reactor:1", "sname"), json!("fork"));
     assert!(h.get("membrane::Chat:main", "members").as_array().map_or(true, |a| a.is_empty()), "a message that is only made is not delivered");
-    say(&h, "Reactor-1-5", json!([["Chat:main:message:1-r1", "Chat:main"]]));
     let m = "membrane::Chat:main:message:1-r1";
+    for i in 5..=6 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-7", json!([["made it", "false"]]));
+    for i in 8..=10 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-11", json!([["Chat:main", "members", format!("[\"{m}\"]")]]));
     assert_eq!(h.get("membrane::Chat:main", "members"), json!([m]));
     assert_eq!(h.get(m, "text"), json!("Hello there."));
     assert_eq!(h.get(m, "sent_by"), json!("reactor"));
     assert_eq!(h.get(m, "via"), json!("reactor"));
+    assert!(h.get(m, "at").as_f64().is_some(), "the reply is stamped with the start of its round");
+}
+
+#[test]
+fn a_message_made_and_put_in_the_chat_in_one_answer_is_delivered_and_stamped_with_the_start_of_its_round() {
+    let h = host();
+    chat(&h);
+    staged(&h);
+    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
+    h.pump();
+    to_edit(&h);
+    let m = "membrane::Chat:main:message:1-r1";
+    say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Hello there."], ["Chat:main", "members", format!("[\"{m}\"]")]]));
+    assert_eq!(h.get("membrane::Chat:main", "members"), json!([m]), "{}", mist(&h));
+    assert_eq!(h.get(m, "text"), json!("Hello there."));
+    assert_eq!(h.get(m, "sent_by"), json!("reactor"));
     assert_eq!(h.get(m, "at"), h.get("Reactor:1", "sturn_at"), "the reply is stamped with the start of its round");
+    assert!(h.exists("membrane::Chat:main:time:1-r1:main"), "it has its place in the history");
 }
 
 #[test]
@@ -178,7 +198,8 @@ fn a_reactor_that_is_not_continuous_waits_for_a_change_after_its_turn() {
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([]));
     say(&h, "Reactor-1-5", json!([]));
-    say(&h, "Reactor-1-6", json!([["nothing to do", "true"]]));
+    say(&h, "Reactor-1-6", json!([]));
+    say(&h, "Reactor-1-7", json!([["nothing to do", "true"]]));
     assert_eq!(h.get("Reactor:1", "open"), J::Null);
 }
 
@@ -189,7 +210,7 @@ fn continuous(h: &Host) {
 }
 
 #[test]
-fn a_message_linked_in_the_answer_that_starts_something_in_a_peer_is_refused_until_its_result_is_seen() {
+fn the_members_of_the_chat_written_in_the_answer_that_starts_something_in_a_peer_are_refused_until_its_result_is_seen() {
     let h = host();
     chat(&h);
     staged(&h);
@@ -199,11 +220,10 @@ fn a_message_linked_in_the_answer_that_starts_something_in_a_peer_is_refused_unt
     h.feed_val("os::Processes:running", LinkVal::Props(props(json!({"members": []}))), 1.0);
     h.pump();
     to_edit(&h);
-    say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Darwin"], ["os::Process:u1", "argv", "[\"uname\"]"]]));
-    assert_eq!(h.get("Reactor:1", "sname"), json!("link"));
-    say(&h, "Reactor-1-5", json!([["os::Process:u1", "os::Processes:running"], ["Chat:main:message:1-r1", "Chat:main"]]));
+    let m = "membrane::Chat:main:message:1-r1";
+    say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Darwin"], ["os::Process:u1", "argv", "[\"uname\"]"], ["Chat:main", "members", format!("[\"{m}\"]")]]));
     assert!(h.get("membrane::Chat:main", "members").as_array().map_or(true, |a| a.is_empty()), "nothing was written");
-    assert_eq!(h.get("os::Processes:running", "members"), json!([]), "nothing was written");
+    assert_eq!(h.get(m, "text"), J::Null, "nothing was written");
     assert!(!mist(&h).is_empty(), "{}", mist(&h));
 }
 
@@ -229,13 +249,14 @@ fn an_entity_that_was_shown_there_and_is_gone_no_longer_holds_the_turn_and_a_mes
     to_edit(&h);
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
     say(&h, "Reactor-1-5", json!([]));
-    say(&h, "Reactor-1-6", json!([["wrote n", "false"]]));
-    for i in 7..=9 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-6", json!([]));
+    say(&h, "Reactor-1-7", json!([["wrote n", "false"]]));
+    for i in 8..=10 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
     h.write("Thing:a", "retire", json!(true), "person");
     h.pump();
-    say(&h, "Reactor-1-10", json!([["Chat:main:message:1-r1", "text", "Done."]]));
-    say(&h, "Reactor-1-11", json!([["Chat:main:message:1-r1", "Chat:main"]]));
-    assert_eq!(h.get("membrane::Chat:main", "members"), json!(["membrane::Chat:main:message:1-r1"]), "gone is settled, not pending: {}", user(&h, "Reactor-1-12"));
+    let m = "membrane::Chat:main:message:1-r1";
+    say(&h, "Reactor-1-11", json!([["Chat:main:message:1-r1", "text", "Done."], ["Chat:main", "members", format!("[\"{m}\"]")]]));
+    assert_eq!(h.get("membrane::Chat:main", "members"), json!([m]), "gone is settled, not pending: {}", user(&h, "Reactor-1-12"));
 }
 
 #[test]
@@ -297,11 +318,10 @@ fn a_message_is_stamped_with_the_time_its_round_began_so_a_later_message_is_not_
     let began = h.get("Reactor:1", "sturn_at");
     assert!(began.as_f64().is_some(), "the turn has a start: {began}");
     to_edit(&h);
-    say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Hi."]]));
-    say(&h, "Reactor-1-5", json!([["Chat:main:message:1-r1", "Chat:main"]]));
+    say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Hi."], ["Chat:main", "members", "[\"membrane::Chat:main:message:1-r1\"]"]]));
     assert_eq!(h.get("membrane::Chat:main:message:1-r1", "at"), began, "the reply is stamped with the start of its round");
-    for i in 6..=8 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
-    say(&h, "Reactor-1-9", json!([["said", "false"]]));
+    for i in 5..=6 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-7", json!([["said", "false"]]));
     assert!(h.get("Reactor:1", "sturn_at").as_f64().unwrap() > began.as_f64().unwrap(), "the next round has a later start: a message that came in between is covered by its message");
 }
 
@@ -351,9 +371,10 @@ fn a_sleep_that_is_not_the_last_call_or_not_a_number_is_refused() {
     assert!(!h.get("Reactor:1", "serr").as_str().unwrap_or("").is_empty(), "the answer is refused");
     assert_eq!(h.get("Reactor:1", "sname"), json!("fork"), "not asked again");
     say(&h, "Reactor-1-5", json!([]));
-    say(&h, "Reactor-1-6", json!([["refused", "false"]]));
-    to_edit_from(&h, 7);
-    say(&h, "Reactor-1-10", json!([["Chat:main", "sleep", "soon"]]));
+    say(&h, "Reactor-1-6", json!([]));
+    say(&h, "Reactor-1-7", json!([["refused", "false"]]));
+    to_edit_from(&h, 8);
+    say(&h, "Reactor-1-11", json!([["Chat:main", "sleep", "soon"]]));
     assert!(!h.get("Reactor:1", "serr").as_str().unwrap_or("").is_empty(), "the answer is refused");
 }
 
@@ -379,9 +400,10 @@ fn a_reactor_asked_all_the_time_cannot_end_a_turn_with_an_empty_edit_but_can_sle
     let t = mist(&h);
     assert!(t.contains("edit: "), "{t}");
     say(&h, "Reactor-1-5", json!([]));
-    say(&h, "Reactor-1-6", json!([["the edit was refused", "false"]]));
-    to_edit_from(&h, 7);
-    say(&h, "Reactor-1-10", json!([["Chat:main", "sleep", "600"]]));
+    say(&h, "Reactor-1-6", json!([]));
+    say(&h, "Reactor-1-7", json!([["the edit was refused", "false"]]));
+    to_edit_from(&h, 8);
+    say(&h, "Reactor-1-11", json!([["Chat:main", "sleep", "600"]]));
     assert_eq!(h.get("Reactor:1", "serr"), J::Null, "a sleep is a call and is taken");
 }
 

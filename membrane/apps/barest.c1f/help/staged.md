@@ -1,10 +1,10 @@
 # Help:staged - answering one function at a time
 
-You are asked one function at a time, in this order: `think`, `examine`, `predict`, `edit`, `link` (only when the edit made something new), `fork`, `hold` (only when something you wrote is still pending), `release` (only when you hold something), `unlink` (only when you linked something) and `advance`. Each question says "You are filling in calls to" the function: your answer is a JSON list of calls, and each call is a list of arguments, as many as the question says. What you answer to one function is shown to the next ones.
+You are asked one function at a time, in this order: `think`, `examine`, `predict`, `edit`, `fork`, `hold` (only when something you wrote is still pending), `release` (only when you hold something), `learn` and `advance`. Each question says "You are filling in calls to" the function: your answer is a JSON list of calls, and each call is a list of arguments, as many as the question says. What you answer to one function is shown to the next ones.
 
 Under an argument that names an entity, a property or a model, the question has a line `Suggested:` with the values the graph has for it. It is a hint: any other value is taken as well. The other arguments have no such line.
 
-An empty list `[]` is a good answer: most messages need nothing from most functions. It is not a good answer in `edit` while a message of the person waits and nothing you wrote answers it (make a message and `link` it), and not in `edit` when you are asked all the time: write something, say something, or rest with a `sleep`.
+An empty list `[]` is a good answer: most messages need nothing from most functions. It is not a good answer in `edit` while a message of the person waits and nothing you wrote answers it (make a message and put it in the chat), and not in `edit` when you are asked all the time: write something, say something, or rest with a `sleep`.
 
 ## think
 
@@ -54,31 +54,21 @@ What changed is listed above the question, one line for each value: `entity.prop
 
     [["Thing:a", "n", "5"], ["Thing:a", "m", "[1, 2]"]]
 
-To answer the person, make a message: write the `text` of a new `Chat:main:message:<id>`, with the id the question suggests, then `link` it (below). A message of the person that waits needs an answer, unless what you started is still running: then hold it, and you are asked again when it changes.
+To answer the person, make a message: write the `text` of a new `Chat:main:message:<id>`, with the id the question suggests, then write `members` of `Chat:main`: the ids it has, and the new one, as a list written as JSON text. A message of the person that waits needs an answer, unless what you started is still running: then hold it, and you are asked again when it changes.
 
-    [["Chat:main:message:<id>", "text", "Hello! How can I help?"]]
+    [["Chat:main:message:<id>", "text", "Hello! How can I help?"], ["Chat:main", "members", "[\"Chat:main:message:<id>\"]"]]
 
-To run a program, write `argv` of a new `os::Process:<key>`, where `<key>` is a name you choose, then `link` it to `os::Processes:running`. To run `uname -a`:
+The list is the whole new list: the ids it has now (the question shows them) and the new one. The list without an id takes that message out of the chat.
 
-    [["os::Process:uname1", "argv", "[\"uname\", \"-a\"]"]]
+To run a program, write `argv` of a new `os::Process:<key>`, where `<key>` is a name you choose, then write `members` of `os::Processes:running`: the ids it has, and the new one. To run `uname -a`:
 
-To stop a program, `unlink` it. The entity is shown to you under HELD while it runs. Before the program has ended there is no output: hold it, and end the round with `advance` and `false`. You are asked again when it changes, and then HELD shows its `status`, `rc` and `output`: say what the output says, in the words it has, never what you expect it to say.
+    [["os::Process:uname1", "argv", "[\"uname\", \"-a\"]"], ["os::Processes:running", "members", "[\"os::Process:uname1\"]"]]
+
+To stop a program, write `members` of `os::Processes:running` without it. The entity is shown to you under HELD while it runs. Before the program has ended there is no output: hold it, and end the round with `advance` and `false`. You are asked again when it changes, and then HELD shows its `status`, `rc` and `output`: say what the output says, in the words it has, never what you expect it to say.
 
 To keep a fact, write `text` of `Memory:<name>`:
 
     [["Memory:color", "text", "green"]]
-
-## link
-
-`link` attaches an entity to a collection: a process to `os::Processes:running` runs it, a message to `Chat:main` says it in the chat.
-
-Each call is a list of 2 arguments.
-Argument 1, the entity: an entity you made in this round.
-Argument 2, the collection: the id of the collection to attach it to, like `Chat:main` or `os::Processes:running`.
-
-    [["Chat:main:message:<id>", "Chat:main"]]
-
-You are asked about `link` after `edit`, when the edit made an entity that did not exist before. Say it to the person in a later round, not in the answer that also starts a program: what the program gave is not known yet.
 
 ## fork
 
@@ -111,17 +101,17 @@ Argument 2, why: why you no longer need it.
 
 Nothing is released for you: when you no longer need what you hold, release it.
 
-## unlink
+## learn
 
-`unlink` takes an entity out of a collection: a process leaves `os::Processes:running` and stops, a message leaves `Chat:main`.
+`learn` changes the structure of the graph: a getter or a setter of a class. `edit` changes data, `learn` changes what a class does.
 
 Each call is a list of 2 arguments.
-Argument 1, the entity: an entity you linked.
-Argument 2, the collection: the id of the collection it is in.
+Argument 1, the class: the class the definition is for, like `Chat` or `Thing`; a class that is not there is made.
+Argument 2, the definition: ONE getter or setter of that class, written as a pack writes it, without the name of the class. It replaces that member of the class and keeps the others. A class is in one call of an answer.
 
-    [["os::Process:uname1", "os::Processes:running"]]
+    [["Thing", "double getter: this.n * 2"]]
 
-You are asked about `unlink` when you have linked something that is still linked.
+A definition that cannot be loaded changes nothing, and the answer comes back to you with the error of the loader. An empty list changes nothing, and is a good answer when the structure is right as it is.
 
 ## advance
 
@@ -155,4 +145,4 @@ When you are asked all the time and there is nothing to do for now, end your `ed
 
 ## Asked all the time
 
-A reactor that is asked all the time starts the next turn as soon as one ends, with or without a message, and you decide what to do about the graph as it is. To say something to the person on your own, make a message and `link` it, as above; `[]` says nothing, which is right when there is nothing to say.
+A reactor that is asked all the time starts the next turn as soon as one ends, with or without a message, and you decide what to do about the graph as it is. To say something to the person on your own, make a message and put it in the chat, as above; `[]` says nothing, which is right when there is nothing to say.

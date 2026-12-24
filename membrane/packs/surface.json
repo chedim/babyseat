@@ -1194,12 +1194,13 @@
       "Prediction",
       "Reactor"
     ],
-    "members": 216,
+    "members": 213,
     "writes": [
       "*.[]",
       "*.acked",
       "*.made_for",
       "*.retire",
+      "*.text",
       "fs:*.text",
       "membrane:*=ChatMessage()"
     ],
