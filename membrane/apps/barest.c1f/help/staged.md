@@ -103,15 +103,15 @@ Nothing is released for you: when you no longer need what you hold, release it.
 
 ## learn
 
-`learn` changes the structure of the graph: a getter or a setter of a class. `edit` changes data, `learn` changes what a class does.
+`learn` changes the structure of the graph: it writes a pack, the c1f that says what a class does. `edit` changes data, `learn` changes what a class does.
 
 Each call is a list of 2 arguments.
-Argument 1, the class: the class the definition is for, like `Chat` or `Thing`; a class that is not there is made.
-Argument 2, the definition: ONE getter or setter of that class, written as a pack writes it, without the name of the class. It replaces that member of the class and keeps the others. A class is in one call of an answer.
+Argument 1, the pack: the name of the pack, a name you choose; a pack that is not there is made, and a pack that is there is rewritten.
+Argument 2, the text: the whole text of that pack, written as a pack is written: its getters, its setters and what they need. It replaces the text the pack had. Several calls are several packs; for the same pack in one answer the last text counts.
 
-    [["Thing", "double getter: this.n * 2"]]
+    [["mine", "Thing.double getter: this.n * 2"]]
 
-A definition that cannot be loaded changes nothing, and the answer comes back to you with the error of the loader. An empty list changes nothing, and is a good answer when the structure is right as it is.
+A text that cannot be loaded changes nothing, the pack keeps the text it had, and the answer comes back to you with the error of the loader. An empty list changes nothing, and is a good answer when the structure is right as it is.
 
 ## advance
 

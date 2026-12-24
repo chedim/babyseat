@@ -438,7 +438,7 @@ fn the_arguments_that_name_an_entity_a_property_or_a_model_get_the_values_the_gr
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
     assert_eq!(sug(&h), json!(["", "Peer:claude", "Reactor:1, Thing:a"]), "fork: the job has none, the model the staged peers, the entity the shown ones and the one written");
     say(&h, "Reactor-1-5", json!([]));
-    assert_eq!(sug(&h), json!(["Reactor, Thing", ""]), "learn: the classes of the entities shown, and nothing for the definition");
+    assert_eq!(sug(&h), json!(["", ""]), "learn: no pack made yet, and nothing for the text");
     say(&h, "Reactor-1-6", json!([]));
     assert_eq!(sug(&h), json!(["", ""]), "advance: nothing is suggested, done included");
 }
@@ -479,7 +479,7 @@ fn learn_is_asked_every_round_after_fork_and_before_advance_and_an_empty_answer_
     staged(&h);
     to_learn(&h);
     assert_eq!(h.get("Reactor:1", "sname"), json!("learn"));
-    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-6", "settings")["schema"]["items"]["minItems"], json!(2), "a definition is a class and a member");
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-6", "settings")["schema"]["items"]["minItems"], json!(2), "a pack is a name and a text");
     say(&h, "Reactor-1-6", json!([]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("advance"));
     say(&h, "Reactor-1-7", json!([["a note", "false"]]));
@@ -487,76 +487,77 @@ fn learn_is_asked_every_round_after_fork_and_before_advance_and_an_empty_answer_
     assert_eq!(h.get("Reactor:1", "sname"), json!("learn"), "and in the next round too");
 }
 
+/// the next round's learn question: the answer to advance and the stages before learn
+fn next_learn(h: &Host, first: usize) { say(h, &format!("Reactor-1-{first}"), json!([["a note", "false"]])); for i in first + 1..=first + 5 { say(h, &format!("Reactor-1-{i}"), json!([])); } }
+
 #[test]
-fn a_learned_getter_defines_the_member_relearning_replaces_it_and_the_other_members_stay() {
+fn a_pack_the_model_writes_defines_a_getter_and_writing_the_same_pack_again_replaces_its_whole_text() {
     let h = host();
     learner(&h);
     staged(&h);
     to_learn(&h);
-    say(&h, "Reactor-1-6", json!([["Thing", "double getter: this.n * 2"]]));
-    assert_eq!(h.get("Thing:a", "double"), json!(2), "the definition is live: {}", mist(&h));
+    say(&h, "Reactor-1-6", json!([["mine", "Thing.double getter: this.n * 2\nThing.triple getter: this.n * 3"]]));
+    assert_eq!(h.get("Thing:a", "double"), json!(2), "the pack is live: {}", mist(&h));
+    assert_eq!(h.get("Thing:a", "triple"), json!(3));
     assert_eq!(mist(&h), "", "nothing was refused");
-    say(&h, "Reactor-1-7", json!([["a note", "false"]]));
-    for i in 8..=12 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
-    say(&h, "Reactor-1-13", json!([["Thing", "triple getter: this.n * 3"]]));
-    assert_eq!(h.get("Thing:a", "triple"), json!(3), "a second member of the class");
-    assert_eq!(h.get("Thing:a", "double"), json!(2), "the first is kept");
-    say(&h, "Reactor-1-14", json!([["a note", "false"]]));
-    for i in 15..=19 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
-    say(&h, "Reactor-1-20", json!([["Thing", "double getter: this.n * 10"]]));
-    assert_eq!(h.get("Thing:a", "double"), json!(10), "the same member is replaced");
-    assert_eq!(h.get("Thing:a", "triple"), json!(3), "the others are kept");
+    next_learn(&h, 7);
+    say(&h, "Reactor-1-13", json!([["mine", "Thing.double getter: this.n * 10"]]));
+    assert_eq!(h.get("Thing:a", "double"), json!(10), "the same pack is replaced");
+    assert_eq!(h.get("Thing:a", "triple"), J::Null, "what the new text does not say is gone");
     assert_eq!(mist(&h), "", "nothing was refused: {}", mist(&h));
 }
 
 #[test]
-fn two_members_of_one_class_in_one_answer_are_refused_and_nothing_is_written() {
+fn several_packs_in_one_answer_are_all_loaded_and_for_one_pack_the_later_text_wins() {
     let h = host();
     learner(&h);
     staged(&h);
     to_learn(&h);
-    say(&h, "Reactor-1-6", json!([["Thing", "double getter: this.n * 2"], ["Thing", "triple getter: this.n * 3"]]));
-    assert!(mist(&h).contains("learn: "), "{}", mist(&h));
-    assert_eq!(h.get("Thing:a", "double"), J::Null);
-    assert_eq!(h.get("Thing:a", "triple"), J::Null);
-}
-
-#[test]
-fn a_class_another_pack_owns_is_defined_on_with_the_import_the_loader_names() {
-    let h = host();
-    learner(&h);
-    staged(&h);
-    to_learn(&h);
-    say(&h, "Reactor-1-6", json!([["Reactor", "zz getter: 5"]]));
-    assert_eq!(h.get("Reactor:1", "zz"), json!(5), "{}", mist(&h));
+    say(&h, "Reactor-1-6", json!([["one", "Thing.double getter: this.n * 2"], ["two", "Lamp.glow getter: 7"], ["one", "Thing.double getter: this.n * 4"]]));
+    assert_eq!(h.get("Thing:a", "double"), json!(4), "the later text of `one` counts: {}", mist(&h));
+    h.born("Lamp:l", "Lamp", props(json!({})), "person");
+    h.pump();
+    assert_eq!(h.get("Lamp:l", "glow"), json!(7), "`two` is loaded too: {}", mist(&h));
     assert_eq!(mist(&h), "");
 }
 
 #[test]
-fn a_definition_the_loader_refuses_changes_nothing_and_is_refused_with_its_error() {
+fn a_text_the_loader_refuses_changes_nothing_and_is_refused_with_its_error() {
     let h = host();
     learner(&h);
     staged(&h);
     to_learn(&h);
-    say(&h, "Reactor-1-6", json!([["Thing", "double getter: this.n * 2"]]));
+    say(&h, "Reactor-1-6", json!([["mine", "Thing.double getter: this.n * 2"]]));
     assert_eq!(h.get("Thing:a", "double"), json!(2));
-    say(&h, "Reactor-1-7", json!([["a note", "false"]]));
-    for i in 8..=12 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
-    say(&h, "Reactor-1-13", json!([["Thing", "double getter: this.n +"]]));
-    assert_eq!(h.get("Thing:a", "double"), json!(2), "the member that was there still is");
-    assert!(mist(&h).contains("learn: "), "the answer is refused with the loader's words: {}", mist(&h));
-    assert!(mist(&h).contains("not an expression"), "{}", mist(&h));
+    next_learn(&h, 7);
+    say(&h, "Reactor-1-13", json!([["mine", "Thing.double getter: this.n +"]]));
+    assert_eq!(h.get("Thing:a", "double"), json!(2), "the text that was there still runs");
+    assert!(!mist(&h).is_empty(), "the answer is refused with the loader's words: {}", mist(&h));
 }
 
 #[test]
-fn a_definition_without_a_class_or_a_body_is_refused_before_anything_is_written() {
+fn a_pack_without_a_name_or_without_a_text_is_refused_before_anything_is_written() {
+    for call in [json!(["", "Thing.double getter: this.n * 2"]), json!(["mine", ""]), json!(["a b", "Thing.double getter: this.n * 2"])] {
+        let h = host();
+        learner(&h);
+        staged(&h);
+        to_learn(&h);
+        say(&h, "Reactor-1-6", json!([call]));
+        assert!(!mist(&h).is_empty(), "{call}");
+        assert_eq!(h.get("Thing:a", "double"), J::Null);
+    }
+}
+
+#[test]
+fn the_packs_suggested_to_learn_are_the_ones_the_model_made() {
     let h = host();
     learner(&h);
     staged(&h);
     to_learn(&h);
-    say(&h, "Reactor-1-6", json!([["", "double getter: this.n * 2"]]));
-    assert!(!mist(&h).is_empty(), "no class");
-    assert_eq!(h.get("Thing:a", "double"), J::Null);
+    assert_eq!(h.get("Reactor:1", "ssug"), json!(["", ""]), "no pack made yet: nothing is suggested");
+    say(&h, "Reactor-1-6", json!([["mine", "Thing.double getter: this.n * 2"]]));
+    next_learn(&h, 7);
+    assert_eq!(h.get("Reactor:1", "ssug"), json!(["mine", ""]), "the pack the model made, and nothing for the text");
 }
 
 #[test]

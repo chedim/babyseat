@@ -1200,7 +1200,7 @@
       "*.acked",
       "*.made_for",
       "*.retire",
-      "*.text",
+      "Pack:*.text",
       "fs:*.text",
       "membrane:*=ChatMessage()"
     ],
