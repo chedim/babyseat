@@ -205,6 +205,36 @@ fn a_think_call_with_a_model_starts_a_child_that_runs_beside_and_its_note_comes_
 }
 
 #[test]
+fn a_child_that_asks_for_its_own_topic_is_refused_and_a_new_topic_starts_a_grandchild() {
+    let h = host();
+    two(&h);
+    say(&h, "Reactor-1-1", json!([["what is 2 and 2", "Peer:local"]]));
+    let kid = "Reactor:think-Reactor-1-1-0";
+    assert_eq!(h.get(kid, "server"), json!("local"));
+    // the child's first question is think: it answers with the job it was given, the loop a small model falls into
+    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-1", json!([["what is 2 and 2", "Peer:local"]]));
+    let copy = "Reactor:think-Reactor-think-Reactor-1-1-0-1-0";
+    assert_eq!(h.get(copy, "server"), J::Null, "a copy of the child's own job is not started");
+    let why = h.get(kid, "serr");
+    assert!(why.as_str().unwrap_or("").contains("Reactor:think-Reactor-1-1-0"), "the refusal names the reactor that has the topic: {why}");
+    // a refused answer is kept in the refusals and the round goes on (as for any refused call); the next turn of the child asks think again
+    assert_eq!(h.get(kid, "sname"), json!("examine"), "the round of the child goes on");
+    // a topic that differs is a new child: no limit on depth, only on the same job twice
+    let mut open = h.get(kid, "open").as_str().unwrap().to_string();
+    for _ in 0..12 {
+        if h.get(kid, "sname") == json!("think") { break; }
+        let answer = if h.get(kid, "sname") == json!("advance") { json!([["a note", "false"]]) } else { json!([]) };
+        sayns(&h, "local", &open, answer);
+        open = h.get(kid, "open").as_str().unwrap().to_string();
+    }
+    assert_eq!(h.get(kid, "sname"), json!("think"), "the child's next turn begins at think");
+    sayns(&h, "local", &open, json!([["what is 3 and 3", "Peer:local"]]));
+    let again = open;
+    let grand = format!("Reactor:think-{again}-0");
+    assert_eq!(h.get(&grand, "server"), json!("local"), "a different topic is a grandchild");
+}
+
+#[test]
 fn a_model_that_is_not_a_staged_peer_is_refused_in_words() {
     let h = host();
     two(&h);
