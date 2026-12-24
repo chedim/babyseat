@@ -66,7 +66,11 @@ Request.mc_w_prop getter: strip(str(${this.mc_args}['prop'] or ''))
 -- namespace in their packs, and a bare spelling of one of them reaches it instead of creating a second entity. The engine does the mapping
 -- (cliffvm 0.4.1: a read of a bare id nobody holds goes to the `membrane::` twin) and `eid` answers the id it read: an id that already has a row,
 -- or has no `membrane::` twin, is used as written.
-Request.mc_w_id getter: str(${this.mc_w_spec}['eid']) if ${this.mc_w_spec}['eid'] != None else this.mc_w_spec
+-- an id that names a namespace is used as written (docs/entity-api.md): reading its `eid` would wait for an owner that does not say a thing is not there yet, and the write would never be sent
+Request.mc_w_id getter:
+  WHEN '::' in this.mc_w_spec: this.mc_w_spec
+  ELSE WHEN ${this.mc_w_spec}['eid'] != None: str(${this.mc_w_spec}['eid'])
+  ELSE: this.mc_w_spec
 -- DEATH BY NULL (operator, 2026-11-14): `entity_write {spec: 'Stop:3', value: null}` with NO prop destroys the entity, the mirror of a birth (`Stop:3 = None`); a Pack unloads. The key
 -- `value` must be there and null: a call that merely forgets the prop is still refused.
 Request.mc_w_kill getter: this.mc_w_prop == '' and 'value' in this.mc_args and ${this.mc_args}['value'] == None
@@ -229,7 +233,10 @@ Cliff.finished on-setter cliff-lane-stuck:
 
 -- ---- entity_read: the store's row (stored properties, a failed property shown as `Error: <reason>` through the entity's `failed`) or one property through the field ---------------------------------------------------
 Request.mc_r_spec getter: strip(str(${this.mc_args}['spec'] or ''))
-Request.mc_r_id getter: str(${this.mc_r_spec}['eid']) if ${this.mc_r_spec}['eid'] != None else this.mc_r_spec
+Request.mc_r_id getter:
+  WHEN '::' in this.mc_r_spec: this.mc_r_spec
+  ELSE WHEN ${this.mc_r_spec}['eid'] != None: str(${this.mc_r_spec}['eid'])
+  ELSE: this.mc_r_spec
 Request.mc_r_bad getter: 'entity_read needs spec (the entity\'s id)' if this.mc_r_spec == '' else None
 Request.mc_r_meta getter: meta(this.mc_r_id) if this.mc_tool == 'entity_read' and this.mc_r_bad == None else None
 -- A WHOLE READ PRINTS NO VALUES (operator, 2026-11-24): `entity_read` is `meta(spec)` printed: class, parents, property names, getter names, setter names. A chat message's views hold its tool results several times over, and a model that reads a message for its text must not receive them; a value is read with run_cliff, `<entity>[name]`.
@@ -290,14 +297,21 @@ Request.mc_q_more getter: ('\n[this is a page of ' + str(len(this.mc_q_use)) + '
 Request.en_tools getter: ['entity_create', 'entity_update', 'entity_delete']
 Request.en_on getter: this.mc_tool in this.en_tools and not this.mc_anon and not this.mc_barred
 Request.en_spec getter: strip(str(${this.mc_args}['spec'] or ''))
-Request.en_id getter: str(${this.en_spec}['eid']) if ${this.en_spec}['eid'] != None else this.en_spec
-Request.en_exists getter: ${this.en_spec}['eid'] != None
+-- the same for the named writes: an id with a namespace is used as written, and whether it exists is its owner's to say (the owner answers the write)
+Request.en_foreign getter: '::' in this.en_spec and not startswith(this.en_spec, 'membrane::')
+Request.en_id getter:
+  WHEN '::' in this.en_spec: this.en_spec
+  ELSE WHEN ${this.en_spec}['eid'] != None: str(${this.en_spec}['eid'])
+  ELSE: this.en_spec
+Request.en_exists getter:
+  WHEN this.en_foreign: None
+  ELSE: ${this.en_spec}['eid'] != None
 Request.en_props getter: ${this.mc_args}['props'] if ${this.mc_args}['props'] is Dict else {}
 Request.en_bad getter:
   WHEN not this.en_on or this.en_done == True: None
   ELSE WHEN this.en_spec == '' or not (':' in this.en_spec): this.mc_tool + ' needs spec: the entity id, <Class>:<key>'
-  ELSE WHEN this.mc_tool == 'entity_create' and this.en_exists: this.en_spec + ' already exists (entity_update changes it)'
-  ELSE WHEN this.mc_tool != 'entity_create' and not this.en_exists: this.en_spec + ' does not exist' + (' (entity_create makes it)' if this.mc_tool == 'entity_update' else '')
+  ELSE WHEN this.mc_tool == 'entity_create' and not this.en_foreign and this.en_exists: this.en_spec + ' already exists (entity_update changes it)'
+  ELSE WHEN this.mc_tool != 'entity_create' and not this.en_foreign and not this.en_exists: this.en_spec + ' does not exist' + (' (entity_create makes it)' if this.mc_tool == 'entity_update' else '')
   ELSE WHEN this.mc_tool != 'entity_delete' and len(keys(this.en_props)) == 0: this.mc_tool + ' needs props: at least one {name: value}'
   ELSE: None
 Request.en_start getter: this.en_id if this.en_on and this.en_bad == None and this.en_done != True else None

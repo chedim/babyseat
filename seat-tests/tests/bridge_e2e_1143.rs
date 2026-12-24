@@ -262,3 +262,56 @@ fn two_seats_that_are_both_membrane_read_each_others_nodes_through_two_bridges()
     let now = wait_for(&run_b, "Probe:1", "seen", "\"on\"", 60);
     assert!(now.contains("on") && !now.contains("off"), "{now}");
 }
+
+/// one call of the door's tools, from another thread (a write to another graph is held until its owner answers)
+fn door_call(run: &Run, tool: &str, args: J) -> std::thread::JoinHandle<String> {
+    let token = std::fs::read_to_string(run.dir.join("admin.token")).unwrap().trim().to_string();
+    let port = run.port;
+    let body = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": tool, "arguments": args}}).to_string();
+    std::thread::spawn(move || {
+        let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();
+        s.set_read_timeout(Some(Duration::from_secs(60))).unwrap();
+        s.write_all(format!("POST /mcp HTTP/1.1\r\nHost: t\r\nAuthorization: Bearer {token}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).unwrap();
+        let mut out = vec![]; let _ = s.read_to_end(&mut out);
+        let text = String::from_utf8_lossy(&out).to_string();
+        let r: J = serde_json::from_str(text.split_once("\r\n\r\n").map_or("", |x| x.1)).unwrap_or(J::Null);
+        r["result"]["content"][0]["text"].as_str().unwrap_or("").to_string()
+    })
+}
+
+/// the remote answers every write it is sent (and says nothing to a subscription of a node it does not hold, as a peer over TCP does): the `wr` that reached it
+fn answer_writes(remote: &mut Remote, id: &str, secs: u64) -> Option<(String, String, J)> {
+    let end = Instant::now() + Duration::from_secs(secs);
+    while Instant::now() < end {
+        remote.pump();
+        let hit = remote.events.iter().find_map(|e| if let Event::Op(Op::Wr { wid, id: i, prop, value }) = e { if i == id { Some((wid.clone(), prop.clone(), value.clone())) } else { None } } else { None });
+        if let Some((wid, prop, value)) = hit { remote.say(vec![Op::Res { wid: wid.clone(), refused: None }]); return Some((wid, prop, value)); }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    None
+}
+
+#[test]
+fn a_door_write_to_a_node_the_remote_does_not_hold_is_carried_to_the_remote_and_returns_when_it_answers() {
+    let name = peer_name();
+    let _n = Names(name.clone());
+    let dir = tmp("newnode");
+    let (mut remote, addr) = Remote::listening();
+    let run = start(&dir, &[format!("peers={}", decl(&name, Some("kitchen")))]);
+    let _b = bridge("connect", &addr, &name, &run.dir);
+    assert!(remote.until(60_000, |r| r.tcp.is_some() && r.link.is_open()), "the bridge never connected");
+    assert!(wait_for(&run, "Vm:kitchen", "link", "up", 60).contains("up"), "the seat never saw the remote's link up");
+    // `kitchen::Lamp:new` is a node the remote has never held: it stays silent to a subscription of it, so only a write that does not wait for it gets through
+    let call = door_call(&run, "entity_write", json!({"spec": "kitchen::Lamp:new", "prop": "power", "value": "on"}));
+    let got = answer_writes(&mut remote, "kitchen::Lamp:new", 60);
+    let reply = call.join().unwrap();
+    let (_, prop, value) = got.unwrap_or_else(|| panic!("the remote was never sent the write (the door said {reply:?}): {:?} {}", remote.events, std::fs::read_to_string(run.dir.join("bridge.log")).unwrap_or_default()));
+    assert_eq!((prop.as_str(), &value), ("power", &json!("on")));
+    assert!(reply.contains("kitchen::Lamp:new"), "the door's reply: {reply:?}");
+    // a create names the owner's entity the same way
+    let call = door_call(&run, "entity_create", json!({"spec": "kitchen::Lamp:two", "props": {"power": "off"}}));
+    let got = answer_writes(&mut remote, "kitchen::Lamp:two", 60);
+    let reply = call.join().unwrap();
+    assert!(got.is_some(), "the remote was never sent the create: {:?}", remote.events);
+    assert!(!reply.is_empty() && !reply.contains("already exists") && !reply.contains("does not exist"), "the door's reply: {reply:?}");
+}
