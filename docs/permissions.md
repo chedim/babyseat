@@ -137,6 +137,8 @@ An idea of the operator's (2026-12-24): each person gets a home, where their fil
 
 Decision 8: where recall is scoped. Pick: in the recall query's scope, so a private note is never in the candidate list at all (a refusal after the fact would still have read it into a prompt); the tool layer's guard stays as the second check.
 
+**Later, potential feature (an idea of the operator's, 2026-12-24; not designed further, not built): the speaker's identity as a recall key.** The voice fingerprint (`vec`, docs/voice-presence.md) is a different space from text meaning, so it is never compared with the text embeddings. It resolves to a person (or a stranger), and recall then filters or boosts by that person: "what did Ann say about the boat?" is the text's meaning plus "the speaker is Ann". For that, a heard utterance is stored tagged with who said it. A "who said this?" lookup could also match a new utterance to past ones by voice, for example to merge two strangers who turn out to be one person. The fingerprint carries identity, not tone or mood: mood from speech would need a different model. Privacy: a stranger's vectors in recall follow the same retention clock and the same forget rule as the voiceprint (docs/voice-presence.md), so `forget stranger N` removes them from recall too.
+
 Build slices 7 and 8 (late; docs first, then a failing scene, then the c1f):
 
 7. **Homes and the graph subtree.** Scenes: introducing Ann makes her folder and her `Person:Ann:` subtree and a stranger gets neither; the admin reads Ann's folder and Bob (known) is refused; `forget` of a stranger removes the temporary area and nothing else.
