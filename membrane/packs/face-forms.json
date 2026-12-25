@@ -16,11 +16,37 @@
    }
   },
   {
+   "eid": "FaceForm:amoeba",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "amoeba",
+    "parent": "blurp",
+    "label": "the single cell that moves toward food",
+    "character": null,
+    "head": false,
+    "taken_by": "match",
+    "description": "Reacts to what is around it: drifts toward whatever feeds it and draws back from whatever does not, changes how it behaves to suit the company it is in, keeps no fixed routine, and lives among others rather than apart."
+   }
+  },
+  {
+   "eid": "FaceForm:atom",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "atom",
+    "parent": "blurp",
+    "label": "the piece that cannot be cut",
+    "character": null,
+    "head": false,
+    "taken_by": "match",
+    "description": "The smallest unit: only a few simple states and almost no structure. Does nothing until something touches it, answers with one small change, then rests again; very little happens, and it never builds up habits or a store."
+   }
+  },
+  {
    "eid": "FaceForm:peep",
    "cls": "FaceForm",
    "properties": {
     "id": "peep",
-    "parent": "blurp",
+    "parent": "amoeba",
     "label": "the companion",
     "character": "chick",
     "head": true,
@@ -38,7 +64,7 @@
     "character": "bubblehead",
     "head": true,
     "taken_by": "match",
-    "description": "Takes on many different kinds of work, a little of each: some talking, some reading, some writing, some commands. No single kind of activity leads, and the mix keeps changing from week to week.",
+    "description": "Does its work in small exact units, one command, one file, one step at a time, the same way each time, with files, commands and tools. Takes on many different kinds of work, a little of each: some talking, some reading, some writing, some commands. No single kind of activity leads, and the mix keeps changing from week to week.",
     "scale": 0.32
    }
   },
@@ -117,7 +143,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "axolotl",
-    "parent": "blurp",
+    "parent": "amoeba",
     "label": "the animal that grows back",
     "character": null,
     "head": false,
@@ -130,7 +156,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "hedgehog",
-    "parent": "blurp",
+    "parent": "amoeba",
     "label": "the shy one",
     "character": null,
     "head": false,
@@ -195,7 +221,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "sage",
-    "parent": "bit",
+    "parent": "amoeba",
     "label": "the wandering philosopher",
     "character": "sage",
     "head": true,
@@ -208,7 +234,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "kozak",
-    "parent": "bit",
+    "parent": "amoeba",
     "label": "the steppe warrior",
     "character": "cossack",
     "head": true,
@@ -221,7 +247,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "octopus",
-    "parent": "bit",
+    "parent": "amoeba",
     "label": "the escape artist",
     "character": null,
     "head": false,
@@ -234,7 +260,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "cat",
-    "parent": "bit",
+    "parent": "amoeba",
     "label": "Butters, the one-eyed tuxedo ship's cat",
     "character": null,
     "head": false,
@@ -247,7 +273,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "crow",
-    "parent": "bit",
+    "parent": "amoeba",
     "label": "thought and memory",
     "character": null,
     "head": false,
@@ -260,7 +286,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "owl",
-    "parent": "bit",
+    "parent": "amoeba",
     "label": "the owl of the goddess of wisdom",
     "character": null,
     "head": false,
@@ -286,7 +312,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "crystal",
-    "parent": "sage",
+    "parent": "atom",
     "label": "the cave of crystals",
     "character": null,
     "head": false,
@@ -295,11 +321,24 @@
    }
   },
   {
+   "eid": "FaceForm:gem",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "gem",
+    "parent": "crystal",
+    "label": "the cut and polished stone",
+    "character": null,
+    "head": false,
+    "taken_by": "match",
+    "description": "The crystal's exactness cut and polished over a very long life: flawless at the one thing it does, never errs, changes almost not at all, and is sought out by others for that one thing."
+   }
+  },
+  {
    "eid": "FaceForm:star",
    "cls": "FaceForm",
    "properties": {
     "id": "star",
-    "parent": "kozak",
+    "parent": "gas",
     "label": "the navigator's star",
     "character": null,
     "head": false,
@@ -312,7 +351,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "gas",
-    "parent": "octopus",
+    "parent": "atom",
     "label": "the nebula",
     "character": null,
     "head": false,

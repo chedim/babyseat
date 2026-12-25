@@ -8,66 +8,75 @@ The heads of the console face (docs/console-face.md) are the nodes of a developm
 
 A form is a character of the face renderer (a set of numbers, `characters.json` of the face; the faces are drawn by the renderer itself, never converted from pictures) and a description of a way of behaving, in plain words. The description is what is compared; the head is only what it looks like.
 
-There are 25 forms. Six have a head of their own today (the Legion's characters `baby`, `chick`, `bubblehead`, `penguin`, `sage` and `cossack`); 19 have none yet and are marked so in the data (`head: false`). Byte, Kilobit, Kilobyte, Megabit and Megabyte are five of the 19: they wear Bit's `bubblehead` until they have one (section 2a).
+There are 28 forms. Six have a head of their own today (the Legion's characters `baby`, `chick`, `bubblehead`, `penguin`, `sage` and `cossack`); 22 have none yet and are marked so in the data (`head: false`). Byte, Kilobit, Kilobyte, Megabit and Megabyte are five of the 22: they wear Bit's `bubblehead` until they have one (section 2a).
 
 ## 2. The tree
 
+Blurp has three children, the three roots (operator, 2026-12-24): **Bit**, the machines (the two robot lines); **Amoeba**, everything alive (people, animals and the specialists); and **Atom**, the elementals (gas, crystal and what they grow into). Alien is outside the tree.
+
 ```
-Blurp (baby) ─┬─ Peep (chick) ─┬─ Bux (penguin)
-            │                ├─ Dolphin
-            │                ├─ Dog
-            │                └─ Parrot
-            ├─ Bit (bubblehead) ─┬─ Kilobit ── Megabit          (the bitline: the doer, grown)
-            │                    ├─ Byte ── Kilobyte ── Megabyte (the byteline: the keeper, grown)
-            │                    ├─ Sage ─┬─ Whale         (third generation)
-            │                    │        └─ Crystal       (far end)
-            │                    ├─ Kozak ── Star          (far end)
-            │                    ├─ Octopus ── Gas cloud   (far end)
-            │                    ├─ Butters (cat)
-            │                    ├─ Crow
-            │                    └─ Owl
-            ├─ Axolotl
-            └─ Hedgehog
+Blurp (baby) ─┬─ Bit (bubblehead) ─┬─ Kilobit ── Megabit            (the bitline: the doer, grown)
+              │                    └─ Byte ── Kilobyte ── Megabyte  (the byteline: the keeper, grown)
+              │
+              ├─ Amoeba ─┬─ Peep (chick) ─┬─ Bux (penguin)
+              │          │                ├─ Dolphin
+              │          │                ├─ Dog
+              │          │                └─ Parrot
+              │          ├─ Sage (sage) ── Whale
+              │          ├─ Kozak (cossack)
+              │          ├─ Octopus
+              │          ├─ Butters (cat)
+              │          ├─ Crow
+              │          ├─ Owl
+              │          ├─ Axolotl
+              │          └─ Hedgehog
+              │
+              └─ Atom ─┬─ Gas cloud ── Star    (the sun)
+                       └─ Crystal ── Gem       (Gem: proposal, not approved)
 Alien: not a child of any form (section 4)
 ```
 
 | form | grows from | head | what he does | why there |
 |---|---|---|---|---|
 | Blurp | root | `baby` | has done little yet | the start |
-| Peep | Blurp | `chick` | lives among people | people-facing forms start here |
-| Bit | Blurp | `bubblehead` until its robot head is built (planned `bit`, tiny) | many kinds of work, none in the lead | the generalist all the workers start from; Bit alone also flips now and then, an idle bit-flip gag (not built, docs/console-face.md 5h) |
-| Axolotl | Blurp | none | recovers from every fault, stays young | a trait of a whole life, not of one kind of work |
-| Hedgehog | Blurp | none | shy, draws back when refused | the same: a temper, shown from the first weeks |
+| Amoeba | Blurp | none | reacts to what is around it: moves toward whatever feeds it, draws back from what does not, no fixed routine, lives among others | the living root: everything alive grows through it (proposal, not approved) |
+| Atom | Blurp | none | the smallest unit: a few simple states, almost no structure, does nothing until something touches it | the elementals' root: the non-living forms grow through it (proposal, not approved) |
+| Peep | Amoeba | `chick` | lives among people | people-facing forms start here |
+| Bit | Blurp | `bubblehead` until its robot head is built (planned `bit`, tiny) | small exact units of work with files, commands and tools, in fixed routines; many kinds, none in the lead | the machines' root, the generalist both robot lines start from; Bit alone also flips now and then, an idle bit-flip gag (not built, docs/console-face.md 5h) |
+| Axolotl | Amoeba | none | recovers from every fault, stays young | a trait of a whole life, not of one kind of work |
+| Hedgehog | Amoeba | none | shy, draws back when refused | the same: a temper, shown from the first weeks |
 | Bux | Peep | `penguin` | a steady rhythm, the same things in the same order | the keeper of a household |
 | Dolphin | Peep | none | quick playful exchanges, learns by trying | the talk is many and short |
 | Dog | Peep | none | does what is asked at once and comes back | loyal to a person |
 | Parrot | Peep | none | repeats and learns phrases | talks all the time, mimics |
-| Sage | Bit | `sage` | reads and thinks far more than he writes | |
-| Kozak | Bit | `cossack` | acts: files, commands, repairs | |
-| Octopus | Bit | none | many things in parallel, hands parts to tools and peers | |
-| Butters (cat) | Bit | none | acts on his own schedule, explores when idle | an independent explorer |
-| Crow | Bit | none | solves puzzles with tools, remembers faces and places | |
-| Owl | Bit | none | awake at night, watches, speaks to raise an alert | |
+| Sage | Amoeba | `sage` | reads and thinks far more than he writes |  |
+| Kozak | Amoeba | `cossack` | acts: files, commands, repairs |  |
+| Octopus | Amoeba | none | many things in parallel, hands parts to tools and peers |  |
+| Butters (cat) | Amoeba | none | acts on his own schedule, explores when idle | an independent explorer |
+| Crow | Amoeba | none | solves puzzles with tools, remembers faces and places |  |
+| Owl | Amoeba | none | awake at night, watches, speaks to raise an alert |  |
 | Byte | Bit | none: wears `bubblehead` until its robot head is built (planned `byte`, a bigger Bit with a round bite out of it) | writes notes and records, tidies and links what it knows, and answers from its own store first | the keeper: bits send, bytes keep |
 | Kilobit | Bit | none: wears `bubblehead` until its robot head is built (planned `kilobit`, a plain, bigger Bit) | many kinds of work in quick mixed runs, in an even balance, kept up for a long life | the doer grown: a thousand bits where Bit is one |
 | Kilobyte | Byte | none: wears `bubblehead` until its robot head is built (planned `kilobyte`, the bitten head, bigger) | the same keeper, years older: the same even round of filing and linking, a large well-ordered store | the keeper grown: eight thousand bits |
 | Megabit | Kilobit | none: wears `bubblehead` until its robot head is built (planned `megabit`, a plain Bit, bigger still) | the whole range of work, around the clock, for years, for many people and peers | the doer at the largest scale: a million bits |
 | Megabyte | Kilobyte | none: wears `bubblehead` until its robot head is built (planned `megabyte`, the bitten head, the biggest) | a vast store kept around the clock for years, for many people and programs, nearly every answer from it | the keeper at the largest scale: eight million bits |
 | Whale | Sage | none | slow and deep, the biggest store, speaks rarely and long | third generation, only after a long life |
-| Crystal | Sage | none | still, exact, rule-bound, almost no errors | far end: the Sage's reading and care, taken to the limit |
-| Star | Kozak | none | always on, produces a great deal, feeds the seats around it | far end, see below |
-| Gas cloud | Octopus | none | spread over many places, no single centre | far end: the Octopus's many arms with no body left |
+| Crystal | Atom | none | still, exact, rule-bound, almost no errors | the atoms' regular lattice: fixed rules and no change |
+| Star | Gas cloud | none | always on, produces a great deal, feeds the seats around it | the gas cloud gathered into one centre that shines and feeds the seats around it (the sun) |
+| Gas cloud | Atom | none | spread over many places, no single centre | the elementals' first: spread thin, no centre; the sun grows from it |
+| Gem | Crystal | none | the crystal's exactness cut and polished over a very long life: flawless at the one thing it does, and sought out for it | proposal, not approved: the far end of the atoms' line |
 | Alien | (none) | none | fits no form | section 4 |
 
-**Star's parent is Kozak, not Whale.** The Star writes and produces steadily and gives it to others; that is the Kozak's behaviour taken to its end. The Whale is the opposite: it speaks rarely and keeps what it has.
+**The far ends moved with the three roots.** Star is the gas cloud's own later form: what was spread thin gathers into one centre that gives steadily to the seats around it. Gem is the crystal's (proposal, not approved). Fire, water and wind are not forms (not chosen). Kozak, Octopus and Sage no longer have a far end below them (Star, Gas cloud and Crystal left for Atom): theirs are open, and nothing is built for them. Peep, the people-facing form, moved under Amoeba with the other living forms (my pick; the operator did not object).
 
 **Siblings that compete for the same statistics** (they are told apart by the rest of the summary, so these are the pairs the check watches):
 
-- under Blurp: Peep (people) against Bit (varied work); Axolotl and Hedgehog are told apart by what follows a fault (starts again cleanly, or goes quiet);
+- under Blurp: Bit (the machine: small exact units of work in fixed routines, with files, commands and tools), Amoeba (alive: reacts to what is around it, no fixed routine, among others) and Atom (almost nothing: a few simple states, acts only when touched) are told apart by routine against reaction against stillness;
+- under Amoeba: Peep (people) against the specialists; Axolotl and Hedgehog are told apart by what follows a fault (starts again cleanly, or goes quiet); Sage and Kozak split reading from doing; Octopus and Crow both solve problems, the difference is many things at once with helpers (Octopus) against one thing worked out with what is at hand (Crow); Butters (cat) is the one that does not do what he is asked;
 - under Peep: Bux, Dolphin, Dog and Parrot all talk; the difference is the rhythm (Bux), the shortness and speed (Dolphin), doing what was asked (Dog), repeating what was heard (Parrot);
-- under Bit: Kilobit and Byte are Bit's own later forms, the two lines of the robots: Kilobit is the doer (varied work in quick mixed runs, now even and kept up for a long life) and Byte is the keeper (writes notes and records, files, tidies and links, answers from its own store first): told apart by doing against keeping, never by one kind of work. A seat leaving Bit takes exactly ONE branch (Kilobit, Byte or a specialist), forward-only like every lock. Byte is told from Sage (reads and thinks, writes little) by its busy tidying and records, and from the Whale (slow, quiet, rarely speaks; a child of Sage) by the same; Octopus and Crow both solve problems; the difference is many things at once with helpers (Octopus) against one thing worked out with what is at hand (Crow); Sage and Kozak split reading from doing; Cat is the one that does not do what he is asked;
+- under Bit: Kilobit and Byte are Bit's own later forms, the two lines of the robots: Kilobit is the doer (varied work in quick mixed runs, now even and kept up for a long life) and Byte is the keeper (writes notes and records, files, tidies and links, answers from its own store first): told apart by doing against keeping, never by one kind of work. A seat leaving Bit takes exactly ONE branch (Kilobit or Byte), forward-only like every lock;
 - under Kilobit: Megabit is the same doer at the largest scale (the whole range, around the clock, for years, with many people and peers); under Byte: Kilobyte is the same keeper years older (the same even round, a large well-ordered store); under Kilobyte: Megabyte is the same keeper at the largest scale (a vast store, around the clock, many people and programs);
-- under Sage: Whale (memory and slowness) and Crystal (exactness and no change).
+- under Sage: Whale only (memory and slowness); under Atom: Gas cloud (spread thin, no centre) against Crystal (still, exact, fixed rules); under Gas cloud: Star (gathered to one centre, giving a great deal); under Crystal: Gem (the same exactness, sought out).
 
 ## 2a. The generalist line looks like robots, and its head grows
 
@@ -82,7 +91,7 @@ The six are new characters of the face renderer, named (proposal, not approved) 
 
 **Not built, none of it.** The renderer needs a `squareness` parameter (a box-like head shape on the same 3D turn) and new parts, as the cossack's lock and the octopus's arms were (pixel eyes, the antenna, the bite and the seam), and a `scale` parameter (shrinks the head inside the same box, its centre kept; the cell grid, the box and the surroundings do not change). The console's renderer (`headrender.py`/`faceparam.py` on the Legion) and the page's (`face_cells.c1f`) are both being edited by other work, so this page records the design and not the code. The checks the build needs, for every character of the line, on the console and on the page: at `scale` 1.0 and squareness 0 the cells are identical to today's golden frames; at the smallest scale (0.32) the whole head and its parts stay inside the box; both "eyes" are visible at every roll and yaw; the page and the console agree cell for cell at the six scales.
 
-The far-end forms are drawn later as bodies or fields by the cell renderer, not as an egg head; they have no head today and are not a promise of one.
+The Atom line (Atom, Gas cloud, Star, Crystal, Gem) is drawn later as bodies or fields by the cell renderer, not as an egg head, and the Amoeba as a soft cell-like body; none has a head today and none is a promise of one.
 
 ## 3. The descriptions
 
@@ -101,7 +110,7 @@ At a fork the candidates are the current form and its children (a form without a
 
 ## 5. What the check found
 
-The check runs 35 invented summaries (32 asserted, 3 only printed) against the descriptions through `mxbai-embed-large`. What it found, in the order it found it:
+The check runs 37 invented summaries (34 asserted, 3 only printed) against the descriptions through `mxbai-embed-large`. **The numbers below were measured on the tree before the three roots; the restructure is not measured yet.** The check needs `mxbai-embed-large` in Ollama, which was not loaded on the Mac when the tree was changed, so it was not run (the shape of the tree is asserted without it). Not measured: the descriptions of Amoeba, Atom and Gem; Bit's rewritten description (it now says small exact units, and Bit and Kilobit were only 0.037 apart); the three new Blurp cases (machine, reacts, touched); the Gem case; and the cases that moved (the specialists now fork at Amoeba, the rule keeper and the sprawl at Atom, the producer at Gas cloud). What it found, in the order it found it, before that change:
 
 - **The descriptions separate where the behaviours differ.** Every real fit lands on its form with a lead of 0.037 or more (the smallest: a long-settled worker at Bit, Kilobit 0.746 against Bit 0.708; next, the self-healer at Blurp, Axolotl 0.643 against staying 0.595, lead 0.048, which is also the weakest real fit overall, 0.643); the evenly mixed summaries stay.
 - **The margin alone cannot refuse a weak match.** A nonsense summary forked to Peep with a lead above the margin (its best cosine 0.37). That is why the floor exists (section 4). A second invented outlier (the moon tides) has its best at 0.38; the weakest real fit is 0.64, so the floor of 0.45 sits in a wide gap. **Not caught:** an odd behaviour told in the vocabulary of the summaries (silence, one enormous message, deleting it) still sits near a form (Bit 0.547): the floor takes only what is far from every form, and a real summary is always built from the seat's own words, so the Alien will be rare. It is printed, not asserted.
@@ -125,9 +134,9 @@ The summary is one short paragraph of plain sentences built from those counts (a
 
 ## 7. The check, and what is not built
 
-`tests/js/forms_match.test.mjs` embeds every description and invented behaviour summaries written in different words from the descriptions, through the seat's embedder in one request, and asserts each lands on the intended form, on "stay" or on the Alien by the rules of section 4. It prints the table of cosines. It skips, not fails, when the embedder is not reachable. It is the rule's reference, not its implementation. Two rows (a routine-keeper and an odd behaviour, both at Blurp) are printed and not asserted: they record findings of section 5.
+`tests/js/forms_match.test.mjs` embeds every description and invented behaviour summaries written in different words from the descriptions, through the seat's embedder in one request, and asserts each lands on the intended form, on "stay" or on the Alien by the rules of section 4. It prints the table of cosines. It skips, not fails, when the embedder is not reachable. It is the rule's reference, not its implementation. Three rows (a routine-keeper and an odd behaviour, both at Blurp, and a quiet store-holder at Amoeba) are printed and not asserted: they record findings of section 5.
 
-Not built: the getter that writes the summary from the journal, the embedding and the match in c1f, `Face:main.line` (the locked forms with their reasons), the age gate, the operator's reset, the heads of the 14 forms that have none.
+Not built: the getter that writes the summary from the journal, the embedding and the match in c1f, `Face:main.line` (the locked forms with their reasons), the age gate, the operator's reset, the heads of the 22 forms that have none.
 
 ## 8. Credits and cautions
 
@@ -150,14 +159,20 @@ Labels and the stories behind them (public domain, history or real animals and p
 - Crystal: the crystals of the Naica caves.
 - Gas cloud: the Orion Nebula.
 - Star: Polaris, the navigator's star; Sirius, the dog star.
+- Amoeba: the amoeba itself, a single cell that moves toward food; no individual.
+- Atom: the atom, the smallest piece of an element; the old Greek word means uncuttable (an idea only, public domain).
+- Gem: the cut and polished stone; no individual (proposal, not approved).
 - Alien: strangeness only; the Martians of H. G. Wells are public domain and an idea only.
 
 Not used, on purpose: characters whose rights are live or whose old versions only are free (Peter Pan, Winnie-the-Pooh, Steamboat Willie, anything Disney made). The Star Trek name is not used in public: the character `vulcan` ships as `sage`. This page is not legal advice; check a name before it is published.
 
 ## 9. Open decisions for the operator
 
-1. Bux under Peep or under Blurp (section 5). [under Blurp, next to Axolotl and Hedgehog: a routine is a temper of the whole life, not a kind of company]
+1. Bux under Peep or under Amoeba (section 5; Peep moved under Amoeba with the living forms). [under Amoeba, next to Axolotl and Hedgehog: a routine is a temper of the whole life, not a kind of company]
 2. The robot heads of the two lines and their size. [decided: robots, our own drawing; the bitline Bit, Kilobit, Megabit and the byteline Byte, Kilobyte, Megabyte, the bite is Byte's; proposal, not approved: `scale` Bit 0.32, Byte 0.42, Kilobit 0.52, Kilobyte 0.62, Megabit 0.8, Megabyte 1.0 and the names `bit`, `byte`, `kilobit`, `kilobyte`, `megabit`, `megabyte`; none of it is built (section 2a)]
 3. `MARGIN` 0.03, `FLOOR` 0.45, the ages 2,000 and 20,000 journal rows. [proposals; to be set from the first week of real summaries]
 4. Whether a form without a head can be taken at all. [no: not a candidate until it has a head]
 5. Whether the Alien can be left again once taken. [no: forward-only like every lock; the operator's reset is the way back]
+6. Amoeba and Atom have no head, and a form without a head is not a candidate in the seat (decision 4): until the Amoeba has a head, no living form can be reached (Peep, Bux, Sage and Kozak have heads, but they sit behind it), and until the Atom has one, the elementals cannot. [my pick: draw the Amoeba first, then the Atom; the match and the lock stay as they are. Proposal, not approved]
+7. Peep under Amoeba, and Gem under Crystal, with no fire, water or wind. [Peep under Amoeba is my pick, the operator did not object; Gem is a proposal, not approved; fire, water and wind are not chosen]
+8. The far ends below Sage, Kozak and Octopus, now that Crystal, Star and Gas cloud left them for Atom. [open: nothing is built or proposed for them]
