@@ -34,12 +34,12 @@ Read everything you need in one answer.
 `predict` says what the graph will show once you have acted, and by when.
 
 Each call is a list of 4 arguments.
-Argument 1, the condition: an expression about entities that is true when what you expect has happened, like `${'os::Process:u1'}['rc'] == 0`. What `edit` wrote is text, so compare with text: `${'Thing:a'}['n'] == '5'`.
+Argument 1, the condition: an expression about entities that is true when what you expect has happened, like `${'os::Process:u1'}['rc'] == 0`. Write an entity this way, `${'<entity id>'}['<property>']`: it takes every id, a key with a hyphen included (`${'os::Process:uname-a'}['stdout'] == 'Linux'`); written bare, `os::Process:uname-a.stdout`, a hyphen is a minus. What `edit` wrote is text, so compare with text: `${'Thing:a'}['n'] == '5'`.
 Argument 2, the seconds: how long you give it, as a number.
-Argument 3, if true: cliff that runs once when the condition comes true in time; an empty text runs nothing.
-Argument 4, if late: cliff that runs once when the time is up first; an empty text runs nothing.
+Argument 3, if true: a statement that runs once when the condition comes true in time, a write like `('Memory:color').text = 'five'` (the entity in brackets, a dot, the property), not a sentence; an empty text runs nothing.
+Argument 4, if late: a statement of the same form that runs once when the time is up first; an empty text runs nothing.
 
-What the branch returns, or the error it raises, comes back to you in the next question with the prediction and its `state`, `hit` or `miss`. A condition that is not an expression, or that raises an error, is never true: its prediction ends as `miss` when the time is up. What you mean to do is a prediction too: say what the graph will show when you have done it, and by when. The prediction stays on its entity, `Prediction:<id>`. When you expect nothing, answer `[]`.
+What the branch returns, or the error it raises, comes back to you in the next question with the prediction and its `state`, `hit` or `miss`. A condition that cannot be evaluated is refused when you answer, with the form that works; one that raises an error later is never true: its prediction ends as `miss` when the time is up. What you mean to do is a prediction too: say what the graph will show when you have done it, and by when. The prediction stays on its entity, `Prediction:<id>`. When you expect nothing, answer `[]`.
 
 ## edit
 

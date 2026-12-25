@@ -2116,6 +2116,7 @@
       "Reactor.spairs": "List(List(Any))",
       "Reactor.sparsed": "List(List(Any))",
       "Reactor.spending": "List(Any)",
+      "Reactor.spred_bad": "List(List(Any))",
       "Reactor.spredict_bad": "Text?",
       "Reactor.spreds": "List(List(Any))",
       "Reactor.sprompt": "Text?",

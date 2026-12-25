@@ -784,3 +784,48 @@ fn the_result_of_a_fork_the_chat_started_is_said_though_nobody_waits() {
     answer(&h, json!([]));
     assert_eq!(sname(&h), json!("say"), "a started job has come back: the person is told");
 }
+
+// ---- the predict question teaches the form that works (docs/reactor.md, "Predict") ----
+fn to_predict(h: &Host) { say(h, "Reactor-1-1", json!([])); say(h, "Reactor-1-2", json!([])); assert_eq!(h.get("Reactor:1", "sname"), json!("predict")); }
+#[test]
+fn a_condition_that_names_an_entity_with_a_hyphen_in_its_key_settles() {
+    let h = host();
+    h.born("Thing:uname-a", "Thing", props(json!({"stdout": "Linux"})), "person");
+    h.born("Prediction:p1", "Prediction", props(json!({"owner": "Reactor:1", "when": "${'Thing:uname-a'}['stdout'] == 'Linux'", "by": 4102444800.0, "if_true": "", "if_late": ""})), "person");
+    h.pump();
+    assert_eq!(h.get("Prediction:p1", "state"), json!("hit"));
+}
+#[test]
+fn the_example_the_predict_question_shows_is_taken_by_the_loader_and_settles() {
+    let h = host();
+    staged(&h);
+    to_predict(&h);
+    let ex: J = serde_json::from_str(&format!("[{}]", h.get("Reactor:1", "allstages")[2][4].as_str().unwrap())).unwrap();
+    h.born("Thing:a", "Thing", props(json!({"n": "5"})), "person");
+    h.pump();
+    say(&h, "Reactor-1-3", ex.clone());
+    assert_eq!(mist(&h), "", "the example is not refused");
+    let ps: Vec<String> = (0..ex.as_array().unwrap().len()).map(|i| format!("Prediction:Reactor-1-3-{i}")).collect();
+    for p in &ps { assert!(h.exists(p), "{p} was made"); }
+    assert_eq!(h.get(&ps[0], "state"), json!("hit"), "the example condition reads the graph and holds");
+    assert_eq!(h.get("Memory:color", "text"), json!("five"), "its branch ran: {}", h.get(&ps[0], "result"));
+    for p in &ps { assert!(h.get(p, "state") != J::Null); }
+}
+#[test]
+fn a_condition_that_is_not_an_expression_is_refused_and_the_refusal_shows_the_form_that_works() {
+    let h = host();
+    staged(&h);
+    to_predict(&h);
+    say(&h, "Reactor-1-3", json!([["Examine the current state of the system", "600", "", ""]]));
+    assert!(!h.exists("Prediction:Reactor-1-3-0"), "nothing was made");
+    assert!(mist(&h).contains("${'"), "the refusal names the entity form: {}", mist(&h));
+}
+#[test]
+fn a_bare_reference_with_a_hyphen_in_the_key_is_refused_and_the_refusal_shows_the_form_that_works() {
+    let h = host();
+    staged(&h);
+    to_predict(&h);
+    say(&h, "Reactor-1-3", json!([["Thing:uname-a.stdout == 'Linux'", "600", "", ""]]));
+    assert!(!h.exists("Prediction:Reactor-1-3-0"), "nothing was made");
+    assert!(mist(&h).contains("${'"), "the refusal names the entity form: {}", mist(&h));
+}
