@@ -1884,6 +1884,14 @@ fn every_writer_of_a_model_request_is_one_whose_answer_goes_through_the_one_size
     assert_eq!(writers, vec!["grammar:1", "reactor:2", "voice_presence:1"], "a new writer of a model request: it goes through llm_peer's `answer`, and a worker or an ask that must send nothing reads `Peer.limit` first; add it here");
 }
 
+// ---- one writer of `fails` (the engine allows one write of a property per round: a second writer in the same round was refused as `loop: ... already written this round`) ----
+#[test]
+fn the_count_of_failed_answers_has_one_writer_the_answer_taking_setter() {
+    let t = std::fs::read_to_string(std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../membrane/packs/reactor.c1f")).unwrap();
+    let writers: Vec<&str> = t.lines().filter(|l| l.trim_start().starts_with("this.fails =")).collect();
+    assert_eq!(writers.len(), 1, "a second writer of `fails` collides with the first in a round: {writers:?}");
+}
+
 // ---- an id argument is an entity id (docs/reactor.md, "An id is an id"): one line, no whitespace, `[ns::]Class:segment...`, class upper-case ----
 fn blob() -> String { format!("{} {}", "Read the whole of Chat:main and its members", "x".repeat(5000)) }
 fn one_line_refusal(h: &Host, arg: &str) {
