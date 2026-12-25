@@ -510,6 +510,19 @@ fn the_machinery_getters_of_the_reactor_are_never_listed_to_the_model_as_what_ch
 }
 
 #[test]
+fn a_members_list_with_an_id_that_is_no_message_is_refused_and_says_which() {
+    let h = chat_reactor();
+    chat_to_edit(&h);
+    let made = "membrane::Chat:main:message:1-r1";
+    let ghost = "membrane::Chat:main:message:2-ghost";
+    say(&h, &format!("{CHAT}-4"), json!([["Chat:main:message:1-r1", "text", "Hi."], ["Chat:main", "members", format!("[\"membrane::Chat:main:message:000-w\", \"{made}\", \"{ghost}\"]")]]));
+    let members = h.get("membrane::Chat:main", "members").to_string();
+    assert!(!members.contains("ghost"), "an id that is no message never joins the chat: {members}");
+    let text = format!("{} || {}", user(&h, h.get("membrane::Chat:main", "open").as_str().unwrap_or("")), h.get("membrane::Chat:main", "smist"));
+    assert!(text.contains("2-ghost") && text.contains("is no message"), "the model is told which id and why: {text}");
+}
+
+#[test]
 fn a_message_of_the_person_wakes_a_sleeping_reactor() {
     let h = host();
     continuous(&h);
