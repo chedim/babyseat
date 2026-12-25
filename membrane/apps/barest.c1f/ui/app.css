@@ -273,6 +273,8 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .nv-asks[hidden], .nv-exchange[hidden], .nv-head[hidden] { display: none; }
 /* voice mode: Memo's head is ASCII cells (SVG text rows, head_view.c1f) floating on the page: no panel, no frame, no shadow, no blur around it; the column keeps its size so the mic stays where it was */
 .nv-head { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; border: 0; background: none; box-shadow: none; }
+.nv-headline { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--warn); }
+.nv-headline[hidden] { display: none; }
 .nv-headcells { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
 .nv-hg, .nv-ha { font: 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }
 .nv-ha { fill: var(--warn); }

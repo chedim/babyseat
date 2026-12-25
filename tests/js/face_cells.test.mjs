@@ -39,7 +39,7 @@ const show = (H, pose) => {
   write('NowView:main', 'st', { mood_word: word, mood: null }); write('VoicePage:main', 'speaking', speaking);
   tick(at); return rows(H);
 };
-write('VoicePage:main', 'running', true);
+write('VoicePage:main', 'running', true); write('HeadView:main', 'yaw', 0); write('HeadView:main', 'pitch', 0);   // front: the turn is face_turn.test.mjs
 let frames = 0;
 for (const H of [...new Set(Object.keys(golden.frames.baby).map((k) => +k.split(':')[0]))].sort((x, y) => x - y)) {
   write('DomNode:now:head', 'size', { w: 14 * H + 30, h: 14 * H });     // the shorter side is 14 px a row

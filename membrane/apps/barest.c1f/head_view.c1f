@@ -10,7 +10,7 @@ IMPORT face_cells 1
 --   HeadView:main   {on}: set when the Now page is drawn; its getters are the grid (`H` rows of `W` = 2 `H` cells from the measured `size` of `DomNode:now:head`), the character's constants (`K`) and the pose (`P`)
 -- The mood is the nearest word of `Mood:main` as the Now page's state read gives it (`NowView.sv.mood_word`) with the colour of its dials (`mood`); the character is `NowView.sv.character` (`Face:main.character`);
 -- the blink is the shell's clock; the mouth opens while `VoicePage:main.speaking` in a fixed pattern of the clock (a boolean is all the client reports: it is not in step with the audio). Nothing is computed while voice mode is off.
--- NOT BUILT (docs/console-face.md 5g): the 3D turn, the other characters, aging, easing between poses, gaze, irregular blinks, the mouth following a speech level.
+-- NOT BUILT (docs/console-face.md 5g): the other characters, aging, easing between poses, gaze following a pointer, irregular blinks, the mouth following a speech level.
 -- CONSTANTS TRIED, NOT DECIDED: 14 px a row and the limits 16 and 80 rows, the pose table copied from the console's POSES, the blink every 10 s for one tick, the four mouth openings.
 
 HeadView.kind getter: 'headview'
@@ -56,12 +56,32 @@ HeadView.K getter:
 -- the pose the renderer takes: eyes (shut while blinking), look, look down, brow raise, brow tilt, mouth curve, mouth open (the pose of the mood word; the mouth babbles while speaking)
 HeadView.P getter: [0.0 if this.blink else this.pose[0], 0, 0, this.pose[1], this.pose[2], this.pose[3], this.mouth_open]
 HeadView.mouth_open getter: this.talk if this.speaking else this.pose[4]
--- the digits (nibbles, lowest first) of `i * 73856093`, the first term of the dither's hash; they depend on the width only
+-- ---- the fixed dither `rnd(i, j, bx, by)` of the console: h = (i * 73856093) ^ (j * 19349663) ^ (bx * 83492791) ^ ((by * 2654435761) & 0xFFFFFFFF), the dither's bucket (bx, by) the pose's yaw and pitch in 15 degree steps.
+-- The terms that do not depend on the row are folded here, nibble by nibble (the integers are held exactly in floats; a negative `bx * 83492791` is its two's complement in 48 bits, which is all of it the hash's bits 0..44 can see).
+HeadView.bk getter: [(((this.ky / 15.0 + 0.5) + 6755399441055744.0) - 6755399441055744.0) - (1 if (((this.ky / 15.0 + 0.5) + 6755399441055744.0) - 6755399441055744.0) > (this.ky / 15.0 + 0.5) else 0), (((this.kp / 15.0 + 0.5) + 6755399441055744.0) - 6755399441055744.0) - (1 if (((this.kp / 15.0 + 0.5) + 6755399441055744.0) - 6755399441055744.0) > (this.kp / 15.0 + 0.5) else 0)]
+HeadView.cC getter:
+  lx = this.bk[0] * 83492791
+  lx - 281474976710656 * ((((lx / 281474976710656) + 6755399441055744.0) - 6755399441055744.0) - (1 if (((lx / 281474976710656) + 6755399441055744.0) - 6755399441055744.0) > (lx / 281474976710656) else 0))
+HeadView.cD getter:
+  lx = this.bk[1] * 2654435761
+  lx - 4294967296 * ((((lx / 4294967296) + 6755399441055744.0) - 6755399441055744.0) - (1 if (((lx / 4294967296) + 6755399441055744.0) - 6755399441055744.0) > (lx / 4294967296) else 0))
+HeadView.nCD getter:
+  lp = ${'FaceConst:main'}['p16']
+  lk = ${'FaceConst:main'}['kn12']
+  lx = ${'FaceConst:main'}['xt']
+  lc = [(((((this.cC) / lp[kk]) + 6755399441055744.0) - 6755399441055744.0) - (1 if ((((this.cC) / lp[kk]) + 6755399441055744.0) - 6755399441055744.0) > ((this.cC) / lp[kk]) else 0)) - 16 * (((((this.cC) / lp[kk + 1]) + 6755399441055744.0) - 6755399441055744.0) - (1 if ((((this.cC) / lp[kk + 1]) + 6755399441055744.0) - 6755399441055744.0) > ((this.cC) / lp[kk + 1]) else 0)) for kk in lk]
+  ld = [(((((this.cD) / lp[kk]) + 6755399441055744.0) - 6755399441055744.0) - (1 if ((((this.cD) / lp[kk]) + 6755399441055744.0) - 6755399441055744.0) > ((this.cD) / lp[kk]) else 0)) - 16 * (((((this.cD) / lp[kk + 1]) + 6755399441055744.0) - 6755399441055744.0) - (1 if ((((this.cD) / lp[kk + 1]) + 6755399441055744.0) - 6755399441055744.0) > ((this.cD) / lp[kk + 1]) else 0)) for kk in lk]
+  [lx[num(before(str(lc[kk]), '.'))][num(before(str(ld[kk]), '.'))] for kk in lk]
 HeadView.qA getter:
   lp = ${'FaceConst:main'}['p16']
-  lk = ${'FaceConst:main'}['kn10']
-  [[(((i * 73856093 / lp[kk] + 6755399441055744.0) - 6755399441055744.0) - (1 if ((i * 73856093 / lp[kk] + 6755399441055744.0) - 6755399441055744.0) > (i * 73856093 / lp[kk]) else 0)) for kk in lk] for i in this.cols]
-HeadView.dA getter: [[this.qA[i][kk] - 16 * this.qA[i][kk + 1] for kk in ${'FaceConst:main'}['kn9']] for i in this.cols]
+  lk = ${'FaceConst:main'}['kn13']
+  [[(((i * 73856093 / lp[kk]) + 6755399441055744.0) - 6755399441055744.0) - (1 if (((i * 73856093 / lp[kk]) + 6755399441055744.0) - 6755399441055744.0) > (i * 73856093 / lp[kk]) else 0) for kk in lk] for i in this.cols]
+HeadView.dA getter:
+  lk = ${'FaceConst:main'}['kn12']
+  lx = ${'FaceConst:main'}['xt']
+  ln = this.nCD
+  lq = this.qA
+  [[lx[num(before(str(lq[k][kk] - 16 * lq[k][kk + 1]), '.'))][ln[kk]] for kk in lk] for k in this.cols]
 
 -- the colour of the head: the mood's dials (the console's tint); the accent cells are CSS (`nv-ha`)
 HeadView.fill getter:
@@ -100,7 +120,22 @@ NowView.on on-setter head-draw:
       ('DomNode:now:head:a:' + str(j)).x = 0
       ('DomNode:now:head:a:' + str(j)).y = 12 * j + 9
       ('DomNode:now:head:a:' + str(j)).lengthAdjust = 'spacing'
+    ('DomNode:now:head:line').parent = 'DomNode:now:head'
+    ('DomNode:now:head:line').tag = 'div'
+    ('DomNode:now:head:line').class = 'nv-headline'
+    ('DomNode:now:head:line').hidden = True
     ('HeadView:main').on = True
+
+-- ---- the boop: a click or a touch on the head shows one of the character's pokes (the Legion's `boops`) for three seconds under it, and the count steps to the next ----
+DomNode.clicked on-setter head-boop:
+  WHEN this.eid == 'DomNode:now:head' and this.clicked != None:
+    ('HeadView:main').boops = (${'HeadView:main'}['boops'] or 0) + 1
+    ('HeadView:main').bt = ${'HeadView:main'}['ten']
+HeadView.line getter: ${'FaceData:main'}['boops'][this.cname if this.cname in ${'FaceData:main'}['boops'] else 'baby'][num(before(str(((this.boops or 1) - 1) - 10 * num(before(str(((this.boops or 1) - 1) / 10), '.'))), '.'))] if (this.boops or 0) > 0 and this.ten - (this.bt or 0) < 30 else ''
+HeadView.line on-setter head-line:
+  WHEN this.on == True:
+    ('DomNode:now:head:line').text = this.line
+    ('DomNode:now:head:line').hidden = this.line == ''
 
 -- ---- voice mode on and off: what is shown, and the layout classes (CSS `nv-voice`, ui/app.css) ----
 HeadView.layout getter: [this.on == True, this.voice]
@@ -118,3 +153,38 @@ HeadView.tint on-setter head-tint:
   WHEN this.tint[0]:
     ('DomNode:now:head:cells').fill = this.tint[1]
     ('DomNode:now:head:cells').viewBox = this.tint[2]
+
+
+-- ---- the head's turn: yaw and pitch in whole degrees (written by the motion below); the sine and the cosine are the Taylor series (13 terms: below the double's last bit for 90 degrees) ----
+-- the idle turn (a slow sweep of the clock in half seconds; yaw and pitch are only written by a test or a later gaze): a sine of the clock, in whole degrees, so a frame is drawn only when a degree changes
+-- CONSTANTS TRIED, NOT DECIDED: 14 degrees of yaw and 6 of pitch, the sweep 0.3 and 0.19 radians a second, a step every half second (the cost of a turned frame: docs/console-face.md 5g)
+HeadView.hs getter: this.ten - 5 * num(before(str(this.ten / 5), '.'))
+HeadView.tm getter: (this.ten - this.hs) / 10.0
+HeadView.swing getter:
+  la = this.tm * 0.3
+  lc = this.tm * 0.19
+  lw = la - 6.283185307179586 * (((la / 6.283185307179586) + 6755399441055744.0) - 6755399441055744.0)
+  lq = lc - 6.283185307179586 * (((lc / 6.283185307179586) + 6755399441055744.0) - 6755399441055744.0)
+  lsw = fold([lw, lw], [[acc[0] + acc[1] * (0 - lw * lw) / ((2 * n) * (2 * n + 1)), acc[1] * (0 - lw * lw) / ((2 * n) * (2 * n + 1))] for n in this.ns])[0]
+  lsq = fold([lq, lq], [[acc[0] + acc[1] * (0 - lq * lq) / ((2 * n) * (2 * n + 1)), acc[1] * (0 - lq * lq) / ((2 * n) * (2 * n + 1))] for n in this.ns])[0]
+  [num(before(str(14 * lsw + (0.5 if lsw >= 0 else -0.5)), '.')), num(before(str(6 * lsq + (0.5 if lsq >= 0 else -0.5)), '.'))]
+HeadView.ky getter: (this.yaw if this.yaw != None else (this.swing[0] if this.voice else 0))
+HeadView.kp getter: (this.pitch if this.pitch != None else (this.swing[1] if this.voice else 0))
+HeadView.tn getter: 1 if (this.ky != 0 or this.kp != 0) else 0
+HeadView.ns getter: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
+HeadView.trig getter:
+  ly = this.ky * 0.017453292519943295
+  lp = this.kp * 0.017453292519943295
+  [fold([ly, ly], [[acc[0] + acc[1] * (0 - ly * ly) / ((2 * n) * (2 * n + 1)), acc[1] * (0 - ly * ly) / ((2 * n) * (2 * n + 1))] for n in this.ns])[0], fold([1.0, 1.0], [[acc[0] + acc[1] * (0 - ly * ly) / ((2 * n - 1) * (2 * n)), acc[1] * (0 - ly * ly) / ((2 * n - 1) * (2 * n))] for n in this.ns])[0], fold([lp, lp], [[acc[0] + acc[1] * (0 - lp * lp) / ((2 * n) * (2 * n + 1)), acc[1] * (0 - lp * lp) / ((2 * n) * (2 * n + 1))] for n in this.ns])[0], fold([1.0, 1.0], [[acc[0] + acc[1] * (0 - lp * lp) / ((2 * n - 1) * (2 * n)), acc[1] * (0 - lp * lp) / ((2 * n - 1) * (2 * n))] for n in this.ns])[0]]
+-- the ray's constants of the turned head: [cos yaw, sin yaw, cos pitch, sin pitch, B = R^T (0, 0, 1) (3 numbers), and `al` of the quadric]
+HeadView.AN getter:
+  WHEN this.K == None: None
+  ELSE:
+    lr = this.trig
+    lb0 = 0 - lr[0] * lr[3]
+    lb1 = lr[2]
+    lb2 = lr[1] * lr[3]
+    [lr[1], lr[0], lr[3], lr[2], lb0, lb1, lb2, (lb0 / this.K['HEAD_A']) * (lb0 / this.K['HEAD_A']) + (lb1 / this.K['HEAD_B']) * (lb1 / this.K['HEAD_B']) + (lb2 / 0.46) * (lb2 / 0.46)]
+-- the texture, once per size and character: every row's `pre` and `ac` (the 2D face before the pose)
+HeadView.tx getter: [${'FaceRow:' + str(j)}['pre'] for j in ${'FaceConst:main'}['ks'] if this.H != None and j < this.H]
+HeadView.tc getter: [${'FaceRow:' + str(j)}['ac'] for j in ${'FaceConst:main'}['ks'] if this.H != None and j < this.H]

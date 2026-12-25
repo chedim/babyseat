@@ -96,6 +96,8 @@ assert.equal(cells().g, neutral.g, 'an unknown word draws the neutral face');
 // the accent cells (the baby's cheeks) are a second layer of text, amber by CSS: some cell of it is not a space, and none of the head's cells sits under it
 const acc = cells().a.replace(/[ \n]/g, ''); assert.ok(acc.length > 4, 'the cheeks are accent cells');
 
+// the turn is written here: no idle sweep under the blink and the mouth
+write('HeadView:main', 'yaw', 0); write('HeadView:main', 'pitch', 0);
 // the blink: the eyes close for one tick in ten seconds of the shell's clock; any other tick they are open (the eye rows differ)
 mood('calm', colour);
 tick(1020.0); const blink = cells(); tick(1020.5); const open = cells();
@@ -112,6 +114,23 @@ const talking = new Set(); for (let i = 1; i < 10; i++) { tick(1031.0 + i * 0.1)
 assert.ok(talking.size >= 3, 'the mouth opens and closes while Memo speaks');
 write('VoicePage:main', 'speaking', false); tick(1033.5);
 assert.equal(cells().g, [...closed][0], 'silent again: the closed mouth is back');
+
+ // the idle turn: with nobody writing a yaw the head sweeps by itself in whole degrees of the clock (a sine, 14 degrees of yaw, 6 of pitch, a step every half second), and the cells follow
+write('HeadView:main', 'yaw', null); write('HeadView:main', 'pitch', null);
+const turned = new Set(); const yaws = new Set();
+for (let i = 0; i < 24; i++) { tick(1100.0 + i * 0.5); turned.add(cells().g); yaws.add(get('HeadView:main').ky); }
+assert.ok(yaws.size >= 6, 'the idle sweep turns the head through several degrees: ' + [...yaws]);
+assert.ok(Math.max(...yaws) <= 14 && Math.min(...yaws) >= -14, 'and stays within 14 degrees of yaw');
+assert.ok(turned.size >= 6, 'and the cells follow the turn');
+tick(1100.0); const at0 = get('HeadView:main').ky; tick(1100.2); assert.equal(get('HeadView:main').ky, at0, 'a turn changes only on the half second');
+// the boop: a click on the head shows the character's next poke for three seconds, then it goes
+assert.equal(get('DomNode:now:head:line').hidden, true, 'no line before a boop');
+tick(1200.0); write('DomNode:now:head', 'clicked', 1200.0); tick(1200.1);
+assert.equal(get('DomNode:now:head:line').text, 'Boop!', 'the first poke');
+assert.equal(get('DomNode:now:head:line').hidden, false);
+tick(1203.5); assert.equal(get('DomNode:now:head:line').hidden, true, 'the line is gone after three seconds');
+write('DomNode:now:head', 'clicked', 1204.0); tick(1204.1);
+assert.equal(get('DomNode:now:head:line').text, 'Again!', 'the next click is the next poke');
 
 // outside voice mode the head does no work: no tick writes anything of it (not its state, not its nodes)
 write('VoicePage:main', 'running', false);

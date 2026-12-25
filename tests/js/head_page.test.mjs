@@ -81,16 +81,22 @@ try {
     }
     assert.equal(face.ns, 'http://www.w3.org/2000/svg'); assert.equal(face.aFill, 'rgb(242, 180, 90)', 'the accent cells are the page\'s amber');
     assert.equal(chat.main && (await call('api.face()')).main.backgroundColor !== 'rgba(0, 0, 0, 0)', false);
+    await call('api.turn(0, 0)');   // the head faces front here (the idle turn is head_view.test.mjs): the golden frames are the front
     // the cells are the console's, cell for cell, at the grid the page picked (the blink tick is the neutral face with the eyes shut)
     const poses = [];
     for (let k = 0; k < 40 && !poses.length; k++) { const f = await call('api.face()'); const n = golden[f.H + ':neutral'], b = golden[f.H + ':blink']; if (n && JSON.stringify(f.g) === JSON.stringify(n.g)) poses.push('neutral'); else if (b && JSON.stringify(f.g) === JSON.stringify(b.g)) poses.push('blink'); else await sleep(100); }
     assert.ok(poses.length, `${tag}: the page's ${face.H}-row neutral face equals a golden frame of the console's renderer`);
-    sameAsConsole(await call('api.face()') && face, poses[0]);
+    sameAsConsole(await call('api.face()'), poses[0]);
     seen.push(face.H);
     await call("api.mood('happy', null)"); await sleep(200);
     const happy = await call('api.face()');
     let hp = 'happy'; for (let k = 0; k < 40; k++) { const f = await call('api.face()'); if (JSON.stringify(f.g) === JSON.stringify(golden[f.H + ':happy'].g)) break; await sleep(100); }
     sameAsConsole(await call('api.face()'), hp);
+    if (w === 1200) {   // nobody pins the turn: the head sweeps by itself, so the cells change within a few seconds (the idle turn)
+      await call('api.clock(true)'); await call('api.turn(null, null)'); const first = JSON.stringify((await call('api.face()')).g); let moved = false;
+      for (let k = 0; k < 40 && !moved; k++) { await sleep(250); moved = JSON.stringify((await call('api.face()')).g) !== first; }
+      assert.ok(moved, 'the idle turn changes the cells on the page'); await call('api.clock(false)'); await call('api.turn(0, 0)');
+    }
     if (shots && w === 1200) {
       await sleep(150); const png = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(shots, 'voice-happy.png'), Buffer.from(png.result.data, 'base64'));
       await call("api.mood('neutral', null)"); await sleep(300); const p2 = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(shots, 'voice-neutral.png'), Buffer.from(p2.result.data, 'base64'));
