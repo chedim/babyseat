@@ -1,9 +1,10 @@
 #!/bin/sh
-# Deploys Memo to the Legion (docs/memo-on-legion.md): build on this machine, copy, install there. Nothing is built on the Legion.
+# Deploys Memo to the Legion (docs/memo-on-legion.md): build on this machine, copy, install there. The graphlink programs are built on this machine (membrama has its own build: docs/memo-on-legion.md).
 #   scripts/deploy_legion.sh build | push | stage | cutover | update
 # LEGION            the ssh host (an alias of ~/.ssh/config)                                 MEMO_PEER_HOST      the address the Legion's own peer services listen on
 # MEMO_MAC_HOST    the Mac's LAN address, where `membrama serve --listen` (ns mac-35b, port 7013) answers the heavy work (unset: no such peer)
 # MEMO_EMBED_BACKEND  the Ollama the embeddings ask (the Mac's)                               OLD_SEAT / OLD_DATA  the old seat's program and data folders on this machine
+# GRAPHLINK_SRC     a graphlink checkout with commit BRIDGE_MIN (default 265188e, a proposal): `build` builds the bridge from it, `push` refuses a dist whose BRIDGE record is older
 # DEPLOY_CACHE      where `build` leaves its output (default ~/.cache/memo-legion)                ZIG   the zig binary the peers' C code is built with (docs/memo-on-legion.md)
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -24,6 +25,18 @@ peers_linux() {   # graphlink-cron and -http for x86_64 Linux, static (musl), bu
   done
 }
 
+BRIDGE_MIN=${BRIDGE_MIN:-265188e}   # the graphlink commit whose relay the bridge must have (proposal, not approved: docs/memo-on-legion.md)
+bridge_ok() {   # <commit>: it has BRIDGE_MIN in its history, in the checkout GRAPHLINK_SRC
+  git -C "${GRAPHLINK_SRC:?GRAPHLINK_SRC: a graphlink checkout}" merge-base --is-ancestor "$BRIDGE_MIN" "$1" 2>/dev/null
+}
+bridge_linux() {   # graphlink-bridge for x86_64 Linux from GRAPHLINK_SRC (no published graphlink has the relay fix), static like the peers; BRIDGE records the commit
+  head=$(git -C "${GRAPHLINK_SRC:?GRAPHLINK_SRC: a graphlink checkout}" rev-parse HEAD)
+  bridge_ok "$head" || { echo "build: $GRAPHLINK_SRC is older than graphlink $BRIDGE_MIN: its bridge relays too slowly for a model peer" >&2; exit 1; }
+  nice -n 15 "$(rustup which --toolchain stable cargo)" build --release -p graphlink-bridge --target x86_64-unknown-linux-musl --manifest-path "$GRAPHLINK_SRC/Cargo.toml" >&2
+  cp "$GRAPHLINK_SRC/target/x86_64-unknown-linux-musl/release/graphlink-bridge" "$out/dist/bin/graphlink-bridge"
+  echo "graphlink $head" > "$out/dist/BRIDGE"
+}
+
 build() {
   rm -rf "$out/dist" "$out/engine" "$out/peers"; mkdir -p "$out/dist"
   sh "$root/scripts/dist/fetch_cliffvm.sh" "$(cat "$root/CLIFFVM_VERSION")" x86_64-unknown-linux-gnu "$out/engine"
@@ -31,6 +44,7 @@ build() {
   # the release has no peers attached (fetch_cliffvm.sh builds them for THIS machine: not for the Legion)
   for b in cliffvm seat-launcher graphlink-bridge; do cp "$out/engine/bin/$b" "$out/dist/bin/$b"; done
   peers_linux
+  bridge_linux
   (cd "$root" && git archive HEAD membrane/packs membrane/apps) | tar -x -C "$out/dist" --strip-components=1
   cp "$root/scripts/legion/start_memo.py" "$out/dist/start_memo.py"
   cp "$out/engine/VERSION" "$out/dist/ENGINE"
@@ -39,6 +53,8 @@ build() {
 
 push() {
   [ -d "$out/dist" ] || build
+  [ -f "$out/dist/BRIDGE" ] || { echo "push: $out/dist has no BRIDGE record: build it again (the bridge of the engine release is older than graphlink $BRIDGE_MIN)" >&2; exit 1; }
+  bridge_ok "$(cut -d' ' -f2 "$out/dist/BRIDGE")" || { echo "push: the bridge in $out/dist is older than graphlink $BRIDGE_MIN: build it again from a newer GRAPHLINK_SRC" >&2; exit 1; }
   r "mkdir -p ~/memo && umask 077 && printf 'MEMO_PEER_HOST=%s\nMEMO_EMBED_BACKEND=%s\nMEMO_MODEL=%s\nMEMO_MAC_HOST=%s\n' '$MEMO_PEER_HOST' '$MEMO_EMBED_BACKEND' '${MEMO_MODEL:-}' '${MEMO_MAC_HOST:-}' > ~/memo/env"
   rsync -a --delete "$out/dist/" "$LEGION:memo/dist.new/"
   r "cd ~/memo && { [ -d dist ] && mv dist dist.pre-$now || true; } && mv dist.new dist"
