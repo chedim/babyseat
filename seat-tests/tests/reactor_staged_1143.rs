@@ -1724,6 +1724,26 @@ fn a_say_answer_that_is_only_the_name_of_a_stage_is_not_posted_and_the_next_ques
     assert!(q.contains("a stage call") && q.contains("examine"), "{q}");
 }
 
+#[test]
+fn a_say_answer_that_prints_the_stage_labels_on_lines_of_their_own_is_not_posted() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"));
+    let before = replies(&h).len();
+    answer(&h, json!("examine\n\nI need to read the actual current state of the memory entries.\n\nedit\n\nI should write a response that acknowledges what I found.\n\nsay\n\nI looked: nothing is there yet."));
+    assert_eq!(replies(&h).len(), before, "a trace of the stages is not an answer to the person");
+    let q = user(&h, open_of(&h).as_str().unwrap());
+    assert!(q.contains("a stage call") && q.contains("examine"), "the refusal names the stage it found: {q}");
+}
+#[test]
+fn a_say_answer_that_only_mentions_a_stage_in_a_sentence_is_posted() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    let before = replies(&h).len();
+    answer(&h, json!("I will examine the memory first and then tell you what I find."));
+    assert_eq!(replies(&h).len(), before + 1, "words that contain a stage name are words");
+}
+
 // ---- a page of the help is read through its getter: the entity names its getters, `entity.getter` reads one (docs/reactor.md, "Examine") ----
 fn page_host() -> Host {
     let h = host();
