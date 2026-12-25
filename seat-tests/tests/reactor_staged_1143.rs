@@ -1572,3 +1572,50 @@ fn the_say_question_gives_no_recipe_for_running_programs_and_says_what_say_has()
     assert!(!q.contains("argv") && !q.contains("members"), "the how-to of acting is the acting stages' only: {q}");
     assert!(q.contains("in sentences") && q.contains("make the calls"), "{q}");
 }
+
+// ---- one write per property in a round: the answer that rests and the ask of the next round do not write `sti` twice (docs/reactor.md, "One write per round") ----
+#[test]
+fn a_message_that_arrives_with_the_answer_that_rests_starts_the_next_round_and_nothing_is_refused() {
+    let h = host();
+    continuous(&h);
+    h.born("membrane::Chat:main", "Thing", props(json!({"members": []})), "person");
+    to_edit_c(&h);
+    for i in 4..=5 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    // the rest answer and the person's message land in the same step
+    let mut reply = Map::new();
+    reply.insert("state".into(), json!("done")); reply.insert("chunks".into(), json!(1)); reply.insert("finish".into(), json!("stop"));
+    h.feed_val("claude::Reply:Reactor-1-6", LinkVal::Props(reply), 1.0);
+    h.feed_val("claude::Chunk:Reactor-1-6:0", LinkVal::Props(props(json!({"text": json!([["nothing to do", "true"]]).to_string()}))), 1.0);
+    h.write("Reactor:1", "unanswered", json!([{"eid": "m1", "text": "hi"}]), "person");
+    h.pump();
+    assert_eq!(mist(&h), "", "nothing is refused");
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-7"), "the message asks the next round");
+}
+
+/// the properties a setter of the pack writes on `this` (one per line, `this.<prop> = `)
+fn pack_writes(setter: &str) -> std::collections::BTreeSet<String> {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let text = std::fs::read_to_string(root.join("membrane/packs/reactor.c1f")).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    let at = lines.iter().position(|l| l.contains(&format!("on-setter {setter}:"))).unwrap_or_else(|| panic!("no setter {setter}"));
+    lines[at + 1..].iter().take_while(|l| l.is_empty() || l.starts_with(' '))
+        .filter_map(|l| l.trim_start().strip_prefix("this.").and_then(|r| r.split_once(" = ")).map(|(p, _)| p.to_string())).collect()
+}
+#[test]
+fn the_ask_and_the_answer_write_no_property_in_common_so_a_round_that_does_both_has_no_refused_write() {
+    let (ask, got) = (pack_writes("reactor-stage-ask"), pack_writes("reactor-stage-got"));
+    let both: Vec<_> = ask.intersection(&got).collect();
+    assert!(both.is_empty(), "written by the ask and by the answer (the engine allows one write per property in a round): {both:?}");
+    let boot = pack_writes("reactor-lost-requests");
+    let b2: Vec<_> = boot.intersection(&ask).collect();
+    assert!(b2.is_empty(), "{b2:?}");
+}
+#[test]
+fn a_chat_round_through_every_stage_leaves_no_refused_write() {
+    let h = chat_reactor();
+    for _ in 0..12 {
+        if open_of(&h).is_null() { break; }
+        answer(&h, json!([]));
+        assert_eq!(h.get("membrane::Chat:main", "refused"), J::Null, "after {}", sname(&h));
+    }
+}

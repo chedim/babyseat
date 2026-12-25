@@ -316,6 +316,8 @@ Boot.started on-setter reactor-lost-requests:
       r.fin = r.n
       r.sent = None
       r.sti = None
+      r.slog = []
+      r.sedit = []
       r.boots = (r.boots or 0) + 1
       r.sforks = [e for e in (r.sforks or []) if ${e['r']}['text'] != None or not startswith(str(why(meta(e['k']))), 'absent')]
     -- a link stored `up` is not trusted at the start: a peer says `up` itself when it says hello (cliffvm:src/peers.rs), which comes after this
@@ -502,7 +504,8 @@ Reactor.sedit_errs getter: [m for m in [((c[0] + ' is part of the chat: only the
 Reactor.ssleeps getter: [c for c in this.sedits if replace(c[0], 'membrane::', '') == 'Chat:main' and c[1] == 'sleep']
 Reactor.ssecs getter: json(strip(this.ssleeps[0][2])) if len(this.ssleeps) > 0 else None
 Reactor.ssleep_bad getter: None if len(this.ssleeps) == 0 else ('sleep is the last call of the answer: write it after the others' if (len(this.ssleeps) > 1 or not (replace(this.sedits[len(this.sedits) - 1][0], 'membrane::', '') == 'Chat:main' and this.sedits[len(this.sedits) - 1][1] == 'sleep')) else (None if ((this.ssecs is Int or this.ssecs is Float) and this.ssecs > 0) else 'the seconds of a sleep are a number above zero, like "600"'))
-Reactor.sleeping getter: this.sleep_at != None and (this.sleep_for == None or clock < this.sleep_at + this.sleep_for)
+-- a sleep or rest belongs to the question it followed: a question asked since (asked_at) ends it; the ask does not write sleep_at (the answer's write is the round's one)
+Reactor.sleeping getter: this.sleep_at != None and (this.asked_at == None or this.sleep_at > this.asked_at) and (this.sleep_for == None or clock < this.sleep_at + this.sleep_for)
 -- the models a think call can name: the staged model peers that are up (docs/reactor.md, "Think")
 Reactor.smodels getter: [replace(replace(str(p), 'membrane::', ''), 'Peer:', '') for p in instances('Peer') if ${p}['staged'] == True and (${p}['entry'] == None or ${'Vm:' + str(${${p}['entry']}['ns'] or replace(replace(str(p), 'membrane::', ''), 'Peer:', ''))}['link'] == 'up')]
 -- the answers of hold, release, advance and think that cannot be taken, in words
@@ -599,7 +602,7 @@ Reactor.sact on-setter reactor-stage-got:
     this.snotes = ([] if sl_end else concat(this.snotes or [], [q[0] for q in sl_notes])) if sl_ok else this.snotes
     this.slog = ([] if sl_end else (([sl_entry] if sl_ok else []) if sl_name == 'advance' else concat(this.slog or [], [sl_entry] if (sl_ok and sl_name != 'say') else []))) if (sl_taken and sl_name != 'say') else ([] if sl_say != '' else this.slog)
     this.spend = sl_pend if (sl_ok and sl_name == 'edit') else this.spend
-    this.sti = sl_next if sl_taken else this.sti
+    this.sti = sl_next if sl_taken else (this.sti if this.sti != None else 0)
     this.smist = [m for m in concat(this.smist or [], [{'s': sl_name, 'x': sl_bad, 'r': this.sround or 0}] if (sl_taken and not sl_ok) else []) if (this.sround or 0) + (1 if (sl_taken and sl_name == 'advance') else 0) - m['r'] <= this.sfade]
     this.sprev = sl_pairs if (sl_ok and sl_name == 'edit' and len(sl_pairs) > 0) else this.sprev
     this.sround = (this.sround or 0) + (1 if (sl_taken and sl_name == 'advance') else 0)
@@ -645,7 +648,7 @@ Reactor.sgone on-setter reactor-worker-gone:
     (this.eid).retire = True
 -- the value carries the starts of the seat (`boots`): a seat that starts with the turn due has the same state as before it stopped, and only a changed value asks
 -- the question as it goes to the model, in one value: the ask reads it, so the system text, the question and the schema are all the ones of the stage the reactor is at, never a value kept from the stage before (a setter that read these getters itself would read what they last held when its trigger fired)
-Reactor.sask getter: {'system': this.ssystem, 'prompt': this.sprompt, 'settings': this.ssettings} if (this.sgo and ((this.sti == None and (this.moved or (this.continuous and not this.sleeping))) or this.sti != None)) else None
+Reactor.sask getter: {'system': this.ssystem, 'prompt': this.sprompt, 'settings': this.ssettings} if (this.sgo and ((this.sti == None and (this.moved or (this.continuous and not this.sleeping))) or this.sti != None or this.slost)) else None
 Reactor.swant getter: [this.n, this.boots] if this.sask != None else None
 Reactor.swant on-setter reactor-stage-ask:
   WHEN this.swant != None:
@@ -654,7 +657,7 @@ Reactor.swant on-setter reactor-stage-ask:
     ('membrane::LlmMsg:' + this.nextrid + ':s') = LlmMsg(role: 'system', content: ${this.sask}['system'])
     ('membrane::LlmMsg:' + this.nextrid + ':0') = LlmMsg(role: 'user', content: ${this.sask}['prompt'])
     ('membrane::LlmRequest:' + this.nextrid) = LlmRequest(server: this.sserver, settings: ${this.sask}['settings'], messages: ['membrane::LlmMsg:' + this.nextrid + ':s', 'membrane::LlmMsg:' + this.nextrid + ':0'], tools: [])
-    sl_new = this.sti == None
+    sl_new = this.sti == None and this.open == None
     this.fails = (this.fails or 0) if this.same_view else 0
     this.turn_at = (this.n or 0) + 1
     this.sent = this.shown if sl_new else this.sent
@@ -666,17 +669,11 @@ Reactor.swant on-setter reactor-stage-ask:
     this.sasked = this.sidx
     this.sseenq = [m['eid'] for m in (${this.eid}['unanswered'] or [])]
     this.sturn_at = clock if (this.sti or 0) == 0 else this.sturn_at
-    FOR z IN ([1] if (sl_new and this.sleep_at != None) else []):
-      this.sleep_at = None
     -- a staged turn has no `flaw`: the one the frames mode left (a persisted store) is not about this round
     FOR z IN ([1] if (sl_new and this.flaw != None) else []):
       this.flaw = None
     this.asked_at = clock
     this.stold = this.bounced
-    this.slog = [] if sl_new else this.slog
-    this.sedit = [] if sl_new else this.sedit
-    FOR z IN ([0] if this.sti == None else []):
-      this.sti = z
     FOR old IN (['membrane::LlmRequest:' + sl_old] if sl_lost else []):
       (old).retire = True
     this.n = (this.n or 0) + 1
