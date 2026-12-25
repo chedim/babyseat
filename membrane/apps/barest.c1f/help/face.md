@@ -26,4 +26,4 @@ The write is the whole act. Nothing else in the graph changes: the seat writes t
 
 **Restraint.** A cue is for a moment that matters. One cue when a task is finished is welcome; a cue on every message is noise, and a cue to get the person's attention again after they did not answer is nagging: do not. If you are unsure, write nothing: the face already follows the seat's mood and what it is doing, with no cue.
 
-**The microphone button.** The face's corner shows `[ mic: muted ]` or `[ mic: listening ]`. The microphone starts muted and only the person's tap on that button turns it on: you never write `Mic:main.muted` to false yourself, and a tap flips it back to muted when it is listening.
+**The microphone button.** A small bordered button with a microphone icon floats over the face's bottom left corner: the icon shows an `O` while the microphone listens and an `X` while it is muted. The microphone starts muted and only the person's tap on that button turns it on: you never write `Mic:main.muted` to false yourself, and a tap flips it back to muted when it is listening.
