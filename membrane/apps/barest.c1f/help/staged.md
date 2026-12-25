@@ -13,7 +13,7 @@ An example. `think` looks up what `uname` is and sends the answer to `edit`; `ed
     think: [["what uname -a prints", "", "edit"]]
     edit:  [["os::Process:uname1", "argv", "[\"uname\", \"-a\"]", ""], ["os::Processes:running", "members", "[\"uname1\"]", "say"]]
 
-The stages are asked in this order when they are asked: `think`, `examine`, `predict`, `edit`, `fork`, `hold`, `release`, `learn` and `advance`, with `say` first whenever a person waits. Each question says "You are filling in calls to" the function: your answer is a JSON list of calls, and each call is a list of arguments, as many as the question says. What you answer to one function is shown to the next ones, or, when a call names a stage, only to that one. A stage is asked only when something was sent to it: a call with no stage named sends its result to the usual next stage (`think` to `examine`, `examine` to `predict`, `predict` to `edit`, `edit` to `fork`), `hold` is asked only while something you wrote is pending, `release` only while you hold something, `learn` when the round did something, and `advance` always, to end the round. So with `[]` in `think` nothing else is asked but `advance`: that is how a round ends without doing anything.
+The stages are asked in this order when they are asked: `examine`, `think`, `predict`, `edit`, `fork`, `hold`, `release`, `learn` and `advance`. `examine` starts every round and sends on: its calls may name any later stage and `say`. The message of the person is the `Input:` of `examine`, and `say` is asked when something was sent to it, and before `advance` while a person still waits. Each question says "You are filling in calls to" the function: your answer is a JSON list of calls, and each call is a list of arguments, as many as the question says. What you answer to one function is shown to the next ones, or, when a call names a stage, only to that one. A stage is asked only when something was sent to it: a call with no stage named sends its result to the usual next stage (`examine` to `think`, `think` to `predict`, `predict` to `edit`, `edit` to `fork`), `hold` is asked only while something you wrote is pending, `release` only while you hold something, `learn` when the round did something, and `advance` always, to end the round. So with `[]` in `think` nothing else is asked but `advance`: that is how a round ends without doing anything.
 
 Under an argument that names an entity, a property or a model, the question has a line `Suggested:` with the values the graph has for it. It is a hint: any other value is taken as well. The other arguments have no such line.
 
@@ -28,7 +28,7 @@ What it is for: looking before you act. Example: you were asked to run `uname`, 
 Each call is a list of 3 arguments.
 Argument 1, the topic: what to think about, in your own words. It is looked up in the memory of the graph (`(nothing found)` when there is nothing).
 Argument 2, the model: `Peer:<name>` to ask that model the topic once, beside you: its answer comes back later as a note, or an empty text to keep the topic as your note.
-Argument 3, the stage that gets the result: one of `examine`, `predict`, `edit`, `fork`, `hold`, `release`, `learn`, `advance`, or an empty text. A stage you name is shown the result as its `Input:` line and the log of the turn does not carry it; an empty text puts it in the log that every later stage reads, as before.
+Argument 3, the stage that gets the result: one of `predict`, `edit`, `fork`, `hold`, `release`, `learn`, `advance`, or an empty text. A stage you name is shown the result as its `Input:` line and the log of the turn does not carry it; an empty text puts it in the log that every later stage reads, as before.
 
 An empty list `[]` looks nothing up: the activation of this round ends there, and what the person asked, which was shown to you once, is not carried on.
 
@@ -38,13 +38,13 @@ Several calls are several topics: they are asked side by side. You do not wait f
 
 ## examine
 
-`examine` reads an entity: its values come back in the next questions.
+`examine` reads an entity: its values come back in the next questions. It is the first stage of a round and it sends on: what the person wrote is its `Input:`, and its calls name the stage that does the work (`edit` for a request, `think` for something to look up, `say` for plain chat).
 
 What it is for: reading an entity before you rely on it. You name an entity, and its values come back in the questions after, with a line under CHANGED whenever one changes. It changes nothing. Example: to read a file, `[["File:/etc/hosts", ""]]`, and the next stage shows its `content`.
 
 Each call is a list of 2 arguments.
 Argument 1, the entity: an entity id, like `Chat:main`, `Help:index` or `File:/etc/hosts`.
-Argument 2, the stage that gets the result: one of `predict`, `edit`, `fork`, `hold`, `release`, `learn`, `advance`, or an empty text, as for `think`.
+Argument 2, the stage that gets the result: one of `think`, `predict`, `edit`, `fork`, `hold`, `release`, `learn`, `advance`, `say`, or an empty text (which goes to `think`). `examine` is the first stage and sends on: a request goes to `edit`, something to look up to `think`, plain chat to `say`.
 
 Read everything you need in one answer.
 

@@ -1263,6 +1263,7 @@
       "Stage:edit.purpose",
       "Stage:examine.default",
       "Stage:examine.exits",
+      "Stage:examine.fed",
       "Stage:examine.purpose",
       "Stage:fork.exits",
       "Stage:fork.purpose",
@@ -1283,7 +1284,6 @@
       "Stage:say.purpose",
       "Stage:think.default",
       "Stage:think.exits",
-      "Stage:think.fed",
       "Stage:think.purpose",
       "fs:*.text"
     ],

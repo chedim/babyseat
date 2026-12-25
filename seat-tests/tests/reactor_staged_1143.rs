@@ -60,9 +60,9 @@ fn a_wrong_shape_is_not_asked_again_the_next_question_carries_the_explicit_error
     staged(&h);
     say(&h, "Reactor-1-1", json!({"reply": ["x"]}));
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"));
-    assert_eq!(h.get("Reactor:1", "sname"), json!("examine"), "the stage moved on");
+    assert_eq!(h.get("Reactor:1", "sname"), json!("think"), "the stage moved on");
     let t = mist(&h);
-    assert!(t.contains("think: "), "{t}");
+    assert!(t.contains("examine: "), "{t}");
 }
 
 fn to_edit(h: &Host) { to_edit_from(h, 1); }
@@ -78,10 +78,10 @@ fn route(stage: &str) -> J {
 /// the stage of reactor `r` asked now
 fn stage_of(h: &Host, r: &str) -> String { h.get(r, "sname").as_str().unwrap_or("").to_string() }
 /// the first two questions of a round that starts at request `n`
-/// (no stage is forced: think sends to examine, examine to predict, predict to edit, and each is asked only then)
+/// (no stage is forced: examine sends to think, think to predict, predict to edit, and each is asked only then)
 fn to_edit_from(h: &Host, n: usize) {
-    say(h, &format!("Reactor-1-{n}"), json!([["look", "", ""]]));
-    say(h, &format!("Reactor-1-{}", n + 1), json!([["Thing:a", ""]]));
+    say(h, &format!("Reactor-1-{n}"), json!([["Thing:a", ""]]));
+    say(h, &format!("Reactor-1-{}", n + 1), json!([["look", "", ""]]));
     say(h, &format!("Reactor-1-{}", n + 2), json!([["${'Thing:a'}['n'] == '99'", "600", "", ""]]));
 }
 
@@ -150,7 +150,7 @@ fn the_log_shows_what_an_edit_wrote_as_the_entity_is_now_and_not_as_it_was_writt
 }
 
 #[test]
-fn a_staged_turn_that_was_out_when_the_seat_stopped_begins_again_at_think_after_the_start() {
+fn a_staged_turn_that_was_out_when_the_seat_stopped_begins_again_at_examine_after_the_start() {
     let h = host();
     staged(&h);
     say(&h, "Reactor-1-1", json!([]));
@@ -158,7 +158,7 @@ fn a_staged_turn_that_was_out_when_the_seat_stopped_begins_again_at_think_after_
     cliffvm::host::boot_started(&h, &Map::new(), true);
     h.pump();
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-3"), "the lost request is not waited for");
-    assert_eq!(h.get("Reactor:1", "sname"), json!("think"));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("examine"));
 }
 
 #[test]
@@ -181,7 +181,7 @@ fn a_question_the_peer_never_took_is_asked_again_after_120_seconds_and_one_it_to
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"));
     h.write("Reactor:1", "asked_at", json!(1.0), "person");
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "no Reply for it: it was never taken");
-    assert_eq!(h.get("Reactor:1", "sname"), json!("think"), "the same stage is asked again");
+    assert_eq!(h.get("Reactor:1", "sname"), json!("examine"), "the same stage is asked again");
     h.feed_val("claude::Reply:Reactor-1-2", LinkVal::Props(props(json!({"state": "running"}))), 1.0);
     h.write("Reactor:1", "asked_at", json!(1.0), "person");
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the peer took it: it is waited for");
@@ -223,9 +223,9 @@ fn an_answer_for_the_open_request_is_taken_even_when_no_stage_is_set() {
     staged(&h);
     h.write("Reactor:1", "sti", J::Null, "person");
     h.pump();
-    say(&h, "Reactor-1-1", route("think"));
+    say(&h, "Reactor-1-1", route("examine"));
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the answer was taken and the next stage asked");
-    assert_eq!(h.get("Reactor:1", "sname"), json!("examine"));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("think"));
 }
 
 #[test]
@@ -323,9 +323,9 @@ fn a_worker_never_jumps_to_the_chat_stage() {
     h.born("Reactor:w", "Reactor", props(json!({"server": "claude", "returns": "text", "report_to": "ForkReport:w", "stack": [{"t": "Thing:a", "c": "", "x": "", "u": "", "k": "fork"}]})), "person");
     h.pump();
     let o = h.get("Reactor:w", "open");
-    assert_eq!(h.get("Reactor:w", "sname"), json!("think"));
-    say(&h, o.as_str().unwrap(), route("think"));
-    assert_eq!(h.get("Reactor:w", "sname"), json!("examine"), "a worker has no person: its round is the usual one");
+    assert_eq!(h.get("Reactor:w", "sname"), json!("examine"));
+    say(&h, o.as_str().unwrap(), route("examine"));
+    assert_eq!(h.get("Reactor:w", "sname"), json!("think"), "a worker has no person: its round is the usual one");
 }
 
 #[test]
@@ -334,7 +334,7 @@ fn a_round_with_nobody_waiting_is_unchanged() {
     nobody_waits(&h);
     let mut seen = vec![];
     for _ in 0..12 { if open_of(&h).is_null() { break; } seen.push(sname(&h).as_str().unwrap().to_string()); let n = seen.len(); answer(&h, if seen[n - 1] == "advance" { json!([["done", "true"]]) } else { route(&seen[n - 1]) }); }
-    assert_eq!(seen[..4], ["think", "examine", "predict", "edit"], "the stages in order: {seen:?}");
+    assert_eq!(seen[..4], ["examine", "think", "predict", "edit"], "the stages in order: {seen:?}");
     assert!(seen.contains(&"learn".to_string()) && seen.contains(&"advance".to_string()), "the round runs to the advance: {seen:?}");
 }
 
@@ -456,8 +456,8 @@ fn a_value_that_several_properties_hold_is_listed_once_by_the_first_that_holds_i
 fn an_empty_list_is_taken_by_the_optional_functions() {
     let h = host();
     staged(&h);
-    for (i, want) in [(1, "examine"), (2, "predict"), (3, "edit"), (4, "learn"), (5, "advance")] {
-        say(&h, &format!("Reactor-1-{i}"), if i <= 2 { route(if i == 1 { "think" } else { "examine" }) } else if i == 3 { route("predict") } else { json!([]) });
+    for (i, want) in [(1, "think"), (2, "predict"), (3, "edit"), (4, "learn"), (5, "advance")] {
+        say(&h, &format!("Reactor-1-{i}"), if i <= 2 { route(if i == 1 { "examine" } else { "think" }) } else if i == 3 { route("predict") } else { json!([]) });
         assert_eq!(h.get("Reactor:1", "sname"), json!(want), "after {i}: {}", mist(&h));
         assert_eq!(mist(&h), "");
     }
@@ -497,7 +497,7 @@ fn a_worker_never_writes_to_the_chat_its_note_is_what_it_has_to_say() {
         staged(&h);
         h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
         worker(&h);
-        for (i, st) in ["think", "examine", "predict"].iter().enumerate() { say(&h, &format!("Reactor-2-{}", i + 1), route(st)); }
+        for (i, st) in ["examine", "think", "predict"].iter().enumerate() { say(&h, &format!("Reactor-2-{}", i + 1), route(st)); }
         assert_eq!(h.get("Reactor:2", "sname"), json!("edit"));
         say(&h, "Reactor-2-4", json!([[e, p, v, ""]]));
         let m = h.get("Reactor:2", "smist").to_string();
@@ -528,11 +528,11 @@ fn a_worker_started_with_no_model_takes_the_work_model_of_the_chat_and_else_the_
         if let Some(w) = work { h.write("membrane::Chat:main", "work_server", json!(w), "person"); }
         h.pump();
         nobody_waits(&h);
-        for (i, st) in ["think", "examine", "predict"].iter().enumerate() { say(&h, &format!("{CHAT}-{}", i + 1), route(st)); }
-        say(&h, &format!("{CHAT}-4"), json!([["Thing:a", "n", "5", ""]]));
+        for st in ["examine", "think", "predict"] { answer(&h, route(st)); }
+        answer(&h, json!([["Thing:a", "n", "5", ""]]));
         assert_eq!(h.get("membrane::Chat:main", "sname"), json!("fork"));
-        say(&h, &format!("{CHAT}-5"), json!([["look into it", "", "", ""]]));
-        assert_eq!(h.get(&format!("Reactor:fork-{CHAT}-5-0"), "server"), json!(want), "{}", h.get("membrane::Chat:main", "smist"));
+        let o = answer(&h, json!([["look into it", "", "", ""]]));
+        assert_eq!(h.get(&format!("Reactor:fork-{}-0", o.as_str().unwrap()), "server"), json!(want), "{}", h.get("membrane::Chat:main", "smist"));
     }
 }
 
@@ -546,7 +546,7 @@ fn a_write_to_a_peer_refused_twice_with_the_same_words_ends_the_work_with_those_
     h.feed_val("os::Processes:running", LinkVal::Props(props(json!({"members": []}))), 1.0);
     h.pump();
     worker(&h);
-    for (i, st) in ["think", "examine", "predict"].iter().enumerate() { say(&h, &format!("Reactor-2-{}", i + 1), route(st)); }
+    for (i, st) in ["examine", "think", "predict"].iter().enumerate() { say(&h, &format!("Reactor-2-{}", i + 1), route(st)); }
     let why = "refused: no Process u1: members are the keys";
     let mut rid = 4;
     for _ in 0..2 {
@@ -594,6 +594,8 @@ fn chat_reactor() -> Host {
     h.born("membrane::Chat:main", "Chat", props(json!({"name": "main", "server": "claude", "continuous": true, "parents": ["cls:error", "cls:Chat", "cls:reactor", ""]})), "person");
     h.pump();
     person_waits(&h);
+    // the question asked before the message came is answered (an examine that read nothing): the next ask is the examine of the message
+    answer(&h, json!([]));
     h
 }
 fn chat_mist(h: &Host) -> usize { h.get("membrane::Chat:main", "smist").as_array().map_or(0, |a| a.len()) }
@@ -647,7 +649,7 @@ fn a_person_waiting_makes_the_say_question_the_next_ask_and_the_round_goes_on_af
     assert!(h.get("membrane::Chat:main", "recent").to_string().contains("Hello, I am here."), "and is in the conversation");
     assert_eq!(h.get(&r, "sent_by"), json!("reactor"));
     assert_eq!(h.get("membrane::Chat:main", "unanswered"), J::Null, "the person is answered");
-    assert_eq!(sname(&h), json!("think"), "after say the next stage is think");
+    assert_eq!(sname(&h), json!("advance"), "after say the round goes on where it was");
 }
 #[test]
 fn the_say_question_is_answered_in_text_and_names_what_the_round_started() {
@@ -673,6 +675,7 @@ fn two_messages_in_a_row_are_each_answered_by_one_say_and_the_replies_are_chaine
     answer(&h, json!([]));
     answer(&h, json!("one"));
     person_writes(&h, "002-b", now() - 0.0001);
+    answer(&h, json!([["noted", "true"]]));
     answer(&h, json!([]));
     assert_eq!(sname(&h), json!("say"), "the second message is answered at the next question too");
     answer(&h, json!("two"));
@@ -707,7 +710,7 @@ fn only_the_say_question_goes_to_the_say_server_and_the_round_resumes_on_the_ser
     assert_eq!(sname(&h), json!("say"));
     assert_eq!(asked_of(&h), "haiku", "the person's words are asked of the say server");
     answer_ns(&h, json!("Hello from haiku."));
-    assert_eq!(sname(&h), json!("think"), "after say the next stage is think");
+    assert_eq!(sname(&h), json!("advance"), "after say the round goes on where it was");
     assert_eq!(asked_of(&h), "claude", "the interrupted stage resumes on the server");
     assert_eq!(replies(&h).len(), 1);
 }
@@ -772,9 +775,8 @@ fn a_say_the_say_server_fails_is_asked_once_of_the_server_and_the_failure_is_rec
     answer_ns(&h, json!("Hello from the server."));
     assert_eq!(replies(&h).len(), 1, "the person got the answer");
     // the next say goes to the say server again: nothing was switched off
-    answer_ns(&h, json!([]));
     person_writes(&h, "003-c", now() - 0.0001);
-    answer_ns(&h, json!([]));
+    for _ in 0..8 { if sname(&h) == json!("say") { break; } answer_ns(&h, ans_for(&h)); }
     assert_eq!(sname(&h), json!("say"));
     assert_eq!(asked_of(&h), "haiku", "no sticky state");
 }
@@ -807,7 +809,7 @@ fn the_result_of_a_fork_the_chat_started_is_said_though_nobody_waits() {
 }
 
 // ---- the predict question teaches the form that works (docs/reactor.md, "Predict") ----
-fn to_predict(h: &Host) { say(h, "Reactor-1-1", json!([["look", "", ""]])); say(h, "Reactor-1-2", json!([["Thing:a", ""]])); assert_eq!(h.get("Reactor:1", "sname"), json!("predict")); }
+fn to_predict(h: &Host) { say(h, "Reactor-1-1", json!([["Thing:a", ""]])); say(h, "Reactor-1-2", json!([["look", "", ""]])); assert_eq!(h.get("Reactor:1", "sname"), json!("predict")); }
 #[test]
 fn a_condition_that_names_an_entity_with_a_hyphen_in_its_key_settles() {
     let h = host();
@@ -865,10 +867,9 @@ fn a_say_asked_of_a_peer_that_is_no_longer_the_say_peer_is_asked_again_of_the_cu
     assert_eq!(asked_of(&h), "claude", "and asked again of the current slot, without waiting 120 seconds");
 }
 
-const STAGES: [&str; 7] = ["think", "examine", "predict", "edit", "fork", "learn", "advance"];
+const STAGES: [&str; 7] = ["examine", "think", "predict", "edit", "fork", "learn", "advance"];
 fn ans_for(h: &Host) -> J { match sname(h).as_str().unwrap_or("") { "advance" => json!([["noted", "true"]]), "edit" => json!([["Thing:a", "n", "5", ""]]), st => route(st) } }
-const ASKED: &str = "The person asked (answered in words): ";
-/// a message arrives while stage `k` is open; say answers it; the next ask is `think`, which is shown it and nothing after it is
+/// a message arrives while stage `k` is open; the answer of that stage is taken; the next ask is `examine`, shown the message as its input (no `say` first)
 fn arrives_at(k: usize) {
     let h = chat_reactor();
     h.write("membrane::Chat:main", "last_reply_at", json!(1.0), "person");
@@ -878,110 +879,74 @@ fn arrives_at(k: usize) {
     assert_eq!(sname(&h), json!(STAGES[k]));
     person_writes(&h, "001-a", now());
     answer(&h, ans_for(&h));
-    assert_eq!(sname(&h), json!("say"), "stage {k}: the next ask is the say");
+    assert_eq!(sname(&h), json!("examine"), "stage {k}: the next ask is examine, not say");
+    let q = user(&h, open_of(&h).as_str().unwrap());
+    assert_eq!(q.matches("The person: 001-a").count(), 1, "stage {k}: examine is shown the message once: {q}");
+    answer(&h, json!([["Thing:a", "say"]]));
+    assert_eq!(sname(&h), json!("say"), "stage {k}: what examine sent to say is answered");
     answer(&h, json!("let me do that now"));
     assert_eq!(replies(&h).len(), 1);
-    assert_eq!(sname(&h), json!("think"), "stage {k}: after say the next stage is think");
-    let q = user(&h, open_of(&h).as_str().unwrap());
-    assert_eq!(q.matches(&format!("{ASKED}001-a")).count(), 1, "stage {k}: think is shown the message: {q}");
-    answer(&h, json!([["001-a was asked: run uname", "", ""]]));
-    assert_eq!(h.get("membrane::Chat:main", "srequest"), json!([]), "stage {k}: the message is gone once the think is answered");
-    assert_eq!(sname(&h), json!("examine"));
-    for _ in 0..8 {
-        let n = sname(&h);
-        let q = user(&h, open_of(&h).as_str().unwrap());
-        assert!(!q.contains("The person asked"), "stage {k}: {n} is not shown the message: {q}");
-        if n != json!("advance") { assert!(q.contains("001-a was asked: run uname"), "stage {k}: {n} sees the request through the think: {q}"); }
-        if n == json!("advance") { break; }
-        answer(&h, ans_for(&h));
-    }
-    assert_eq!(replies(&h).len(), 1, "say fired once");
+    assert!(!user(&h, open_of(&h).as_str().unwrap()).contains("The person: 001-a"), "stage {k}: the message is shown to examine once");
 }
-#[test] fn a_message_arriving_at_think_is_carried_into_the_next_think() { arrives_at(0); }
-#[test] fn a_message_arriving_at_examine_is_carried_into_the_next_think() { arrives_at(1); }
-#[test] fn a_message_arriving_at_predict_is_carried_into_the_next_think() { arrives_at(2); }
-#[test] fn a_message_arriving_at_edit_is_carried_into_the_next_think() { arrives_at(3); }
-#[test] fn a_message_arriving_at_fork_is_carried_into_the_next_think() { arrives_at(4); }
-#[test] fn a_message_arriving_at_learn_is_carried_into_the_next_think() { arrives_at(5); }
-#[test] fn a_message_arriving_at_advance_is_carried_into_the_next_think() { arrives_at(6); }
+#[test] fn a_message_arriving_at_examine_jumps_to_examine() { arrives_at(0); }
+#[test] fn a_message_arriving_at_think_jumps_to_examine() { arrives_at(1); }
+#[test] fn a_message_arriving_at_predict_jumps_to_examine() { arrives_at(2); }
+#[test] fn a_message_arriving_at_edit_jumps_to_examine() { arrives_at(3); }
+#[test] fn a_message_arriving_at_fork_jumps_to_examine() { arrives_at(4); }
+#[test] fn a_message_arriving_at_learn_jumps_to_examine() { arrives_at(5); }
+#[test] fn a_message_arriving_at_advance_jumps_to_examine() { arrives_at(6); }
 #[test]
-fn two_messages_in_a_row_are_both_carried_into_the_same_think() {
+fn two_messages_in_a_row_are_each_shown_to_examine_once() {
     let h = chat_reactor();
-    h.write("membrane::Chat:main", "last_reply_at", json!(1.0), "person");
-    h.write("membrane::Chat:main", "waiting", json!([]), "person");
-    h.pump();
-    answer(&h, json!([]));
-    person_writes(&h, "001-a", now());
-    answer(&h, json!([]));
-    assert_eq!(sname(&h), json!("say"));
+    answer(&h, json!([["Thing:a", "say"]]));
     answer(&h, json!("one"));
-    assert_eq!(sname(&h), json!("think"));
-    let q = user(&h, open_of(&h).as_str().unwrap());
-    assert!(q.contains(&format!("{ASKED}001-a")), "{q}");
-    answer(&h, json!([["001-a asked", "", ""]]));
-    assert_eq!(sname(&h), json!("examine"));
     person_writes(&h, "002-b", now());
-    answer(&h, json!([]));
-    assert_eq!(sname(&h), json!("say"));
-    answer(&h, json!("two"));
-    assert_eq!(sname(&h), json!("think"));
+    answer(&h, json!([["noted", "false"]]));
+    assert_eq!(sname(&h), json!("examine"));
     let q = user(&h, open_of(&h).as_str().unwrap());
-    assert!(q.contains(&format!("{ASKED}002-b")) && !q.contains("001-a was") , "{q}");
-    assert_eq!(replies(&h).len(), 2, "say fired once for each");
+    assert!(q.contains("The person: 002-b") && q.matches("The person: ").count() == 1, "only the new message: {q}");
+    assert_eq!(replies(&h).len(), 1);
 }
 
 // ---- routing: a call may name the stage that gets its result (docs/stage-machine.md, slice 1) ----
 #[test]
-fn a_think_call_that_names_edit_is_the_input_of_edit_alone() {
+fn an_examine_call_that_names_edit_is_the_input_of_edit_alone() {
     let h = host();
     staged(&h);
-    say(&h, "Reactor-1-1", json!([["the uname topic", "", "edit"]]));
-    assert_eq!(asked(&h), json!("edit"), "examine and predict had nothing sent");
+    say(&h, "Reactor-1-1", json!([["Thing:a", "edit"]]));
+    assert_eq!(asked(&h), json!("edit"), "think and predict had nothing sent");
     let ed = user(&h, "Reactor-1-2");
-    assert!(ed.contains("Input:") && ed.contains("the uname topic"), "edit is shown it as its input: {ed}");
+    assert!(ed.contains("Input:") && ed.contains("Thing:a") && ed.contains("n = 1"), "edit is shown it as its input: {ed}");
     say(&h, "Reactor-1-2", json!([]));
-    assert!(!user(&h, "Reactor-1-3").contains("the uname topic"), "the input is gone once edit is answered");
+    assert!(!user(&h, "Reactor-1-3").contains("Input:"), "the input is gone once edit is answered");
 }
 #[test]
 fn a_target_that_is_not_in_the_list_is_refused_and_the_refusal_names_the_list() {
     let h = host();
     staged(&h);
-    say(&h, "Reactor-1-1", json!([["a topic", "", "think"]]));
-    assert_eq!(h.get("Reactor:1", "sname"), json!("examine"), "refused answers apply nothing and the cycle goes on");
-    assert!(mist(&h).contains("examine, predict, edit"), "the list is told: {}", mist(&h));
-    assert!(!user(&h, "Reactor-1-2").contains("a topic"));
+    say(&h, "Reactor-1-1", json!([["Thing:a", "examine"]]));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("think"), "refused answers apply nothing and the cycle goes on");
+    assert!(mist(&h).contains("think, predict, edit"), "the list is told: {}", mist(&h));
 }
 #[test]
 fn a_think_call_with_no_target_is_in_the_log_every_later_stage_reads() {
     let h = host();
     staged(&h);
-    say(&h, "Reactor-1-1", json!([["the plain topic", "", ""]]));
-    say(&h, "Reactor-1-2", json!([]));
+    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-2", json!([["the plain topic", "", ""]]));
     let q = user(&h, "Reactor-1-3");
     assert!(q.contains("the plain topic") && !q.contains("Input:"), "as today: {q}");
 }
 #[test]
-fn an_examine_call_that_names_edit_gives_edit_the_values_as_its_input() {
+fn a_think_call_that_names_edit_is_the_input_of_edit() {
     let h = host();
     staged(&h);
-    say(&h, "Reactor-1-1", json!([["look", "", ""]]));
-    say(&h, "Reactor-1-2", json!([["Thing:a", "edit"]]));
+    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-2", json!([["the uname topic", "", "edit"]]));
     assert_eq!(asked(&h), json!("edit"), "predict had nothing sent");
     let ed = user(&h, "Reactor-1-3");
-    assert!(ed.contains("Input:") && ed.contains("Thing:a") && ed.contains("n = 1"), "{ed}");
+    assert!(ed.contains("Input:") && ed.contains("the uname topic"), "{ed}");
 }
-#[test]
-fn a_think_answered_with_nothing_ends_the_activation_and_clears_the_carried_message() {
-    let h = chat_reactor();
-    answer(&h, json!([]));
-    answer(&h, json!("let me do that now"));
-    assert_eq!(sname(&h), json!("think"));
-    assert_eq!(h.get("membrane::Chat:main", "srequest"), json!(["hello?"]));
-    answer(&h, json!([]));
-    assert_eq!(h.get("membrane::Chat:main", "srequest"), json!([]), "cleared");
-    assert_eq!(sname(&h), json!("advance"), "nothing was sent on: only the end of the round is asked");
-}
-
 // ---- routing: a stage nothing was sent to is skipped, none is forced (docs/stage-machine.md, slice 2) ----
 fn asked(h: &Host) -> J { h.get("Reactor:1", "sname") }
 #[test]
@@ -992,12 +957,12 @@ fn a_think_of_nothing_sends_nothing_so_only_advance_is_asked() {
     assert_eq!(asked(&h), json!("advance"), "no stage was fed and the round did nothing");
 }
 #[test]
-fn a_think_call_with_no_target_sends_to_examine_and_an_examine_call_to_predict() {
+fn an_examine_call_with_no_target_sends_to_think_and_a_think_call_to_predict() {
     let h = host();
     staged(&h);
-    say(&h, "Reactor-1-1", json!([["a topic", "", ""]]));
-    assert_eq!(asked(&h), json!("examine"));
-    say(&h, "Reactor-1-2", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    assert_eq!(asked(&h), json!("think"));
+    say(&h, "Reactor-1-2", json!([["a topic", "", ""]]));
     assert_eq!(asked(&h), json!("predict"));
     say(&h, "Reactor-1-3", json!([]));
     assert_eq!(asked(&h), json!("learn"), "edit had nothing sent, and the round did something");
@@ -1005,19 +970,19 @@ fn a_think_call_with_no_target_sends_to_examine_and_an_examine_call_to_predict()
     assert_eq!(asked(&h), json!("advance"));
 }
 #[test]
-fn an_examine_that_made_no_call_does_not_feed_predict() {
+fn a_think_that_made_no_call_does_not_feed_predict() {
     let h = host();
     staged(&h);
-    say(&h, "Reactor-1-1", json!([["a topic", "", ""]]));
+    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
     say(&h, "Reactor-1-2", json!([]));
-    assert_eq!(asked(&h), json!("learn"), "predict was sent nothing, the think made a call");
+    assert_eq!(asked(&h), json!("learn"), "predict was sent nothing, the examine made a call");
 }
 #[test]
 fn a_predict_call_sends_to_edit_and_an_edit_call_sends_to_fork() {
     let h = host();
     staged(&h);
-    say(&h, "Reactor-1-1", json!([["a topic", "", ""]]));
-    say(&h, "Reactor-1-2", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-2", json!([["a topic", "", ""]]));
     say(&h, "Reactor-1-3", json!([["${'Thing:a'}['n'] == '5'", "60", "", ""]]));
     assert_eq!(asked(&h), json!("edit"));
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5", ""]]));
@@ -1026,11 +991,11 @@ fn a_predict_call_sends_to_edit_and_an_edit_call_sends_to_fork() {
     assert_ne!(asked(&h), json!("fork"));
 }
 #[test]
-fn a_refused_think_goes_on_to_the_default_stage_as_before() {
+fn a_refused_examine_goes_on_to_the_default_stage_as_before() {
     let h = host();
     staged(&h);
     say(&h, "Reactor-1-1", json!({"reply": ["x"]}));
-    assert_eq!(asked(&h), json!("examine"));
+    assert_eq!(asked(&h), json!("think"));
 }
 
 // ---- routing: the table of stages is the entities `Stage:<name>` (docs/stage-machine.md, slice 3) ----
@@ -1038,11 +1003,11 @@ fn a_refused_think_goes_on_to_the_default_stage_as_before() {
 fn the_table_is_the_stage_entities_and_a_changed_default_changes_where_a_call_goes() {
     let h = host();
     staged(&h);
-    assert_eq!(h.get("Stage:think", "default"), json!("examine"));
-    h.write("Stage:think", "default", json!("edit"), "person");
+    assert_eq!(h.get("Stage:examine", "default"), json!("think"));
+    h.write("Stage:examine", "default", json!("edit"), "person");
     h.pump();
-    say(&h, "Reactor-1-1", json!([["a topic", "", ""]]));
-    assert_eq!(asked(&h), json!("edit"), "the default of think is read from its entity");
+    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    assert_eq!(asked(&h), json!("edit"), "the default of examine is read from its entity");
 }
 #[test]
 fn a_table_in_which_a_stage_is_sent_nothing_is_refused_and_the_reactor_is_not_asked() {
@@ -1096,17 +1061,19 @@ fn a_think_call_may_name_any_later_stage_and_its_input_reaches_it() {
     for (target, name) in [("predict", "predict"), ("fork", "fork"), ("learn", "learn")] {
         let h = host();
         staged(&h);
-        say(&h, "Reactor-1-1", json!([["the topic for it", "", target]]));
+        say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+        say(&h, "Reactor-1-2", json!([["the topic for it", "", target]]));
         assert_eq!(asked(&h), json!(name), "{target}: the stage it was sent to is asked next, the ones between get nothing");
-        assert!(user(&h, "Reactor-1-2").contains("Input:") && user(&h, "Reactor-1-2").contains("the topic for it"), "{target}: {}", user(&h, "Reactor-1-2"));
+        assert!(user(&h, "Reactor-1-3").contains("Input:") && user(&h, "Reactor-1-3").contains("the topic for it"), "{target}: {}", user(&h, "Reactor-1-3"));
     }
 }
 #[test]
 fn a_think_call_that_names_think_is_refused_with_the_list() {
     let h = host();
     staged(&h);
-    say(&h, "Reactor-1-1", json!([["a topic", "", "think"]]));
-    assert!(mist(&h).contains("examine, predict, edit"), "{}", mist(&h));
+    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-2", json!([["a topic", "", "think"]]));
+    assert!(mist(&h).contains("predict, edit"), "{}", mist(&h));
 }
 
 // ---- routing: edit and fork carry a target, and `say` is a target (docs/stage-machine.md, slice 4) ----
@@ -1152,7 +1119,7 @@ fn a_worker_that_names_say_is_refused() {
     h.born("Reactor:w", "Reactor", props(json!({"server": "claude", "returns": "text", "report_to": "ForkReport:w", "stack": [{"t": "Thing:a", "c": "", "x": "", "u": "", "k": "fork"}]})), "person");
     h.pump();
     let o = h.get("Reactor:w", "open");
-    say(&h, o.as_str().unwrap(), json!([["look", "", "say"]]));
+    say(&h, o.as_str().unwrap(), json!([["Thing:a", "say"]]));
     assert!(h.get("Reactor:w", "smist").to_string().contains("never names `say`"), "{}", h.get("Reactor:w", "smist"));
 }
 
@@ -1207,4 +1174,42 @@ fn the_say_question_lists_what_the_round_wrote_or_says_nothing_was() {
     let q = user(&h, open_of(&h).as_str().unwrap());
     assert!(q.contains("What you wrote this round: ") && q.contains("Thing:a: ") && q.contains("n = 5"), "{q}");
     assert!(!q.contains("You wrote nothing this round."), "{q}");
+}
+
+// ---- the entry is examine, and say is a target (docs/reactor.md, "The chat stage") ----
+#[test]
+fn a_message_of_the_person_is_the_input_of_examine_and_not_a_say() {
+    let h = chat_reactor();
+    assert_eq!(sname(&h), json!("examine"), "the first ask of a round with a person waiting");
+    let q = user(&h, open_of(&h).as_str().unwrap());
+    assert!(q.contains("Input:") && q.contains("The person: hello?"), "{q}");
+}
+#[test]
+fn a_greeting_is_examine_then_say_then_advance_and_nothing_is_asked_for_nothing() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"), "nothing took the message: the person is answered before the round ends");
+    answer(&h, json!("Hello."));
+    assert_eq!(replies(&h).len(), 1);
+    assert_eq!(sname(&h), json!("advance"), "after say the round goes on where it was");
+}
+#[test]
+fn examine_may_name_think_and_say_and_what_it_names_is_asked() {
+    let h = chat_reactor();
+    answer(&h, json!([["Thing:a", "think"]]));
+    assert_eq!(sname(&h), json!("think"));
+    let h = chat_reactor();
+    answer(&h, json!([["Thing:a", "say"]]));
+    assert_eq!(sname(&h), json!("say"));
+    answer(&h, json!("Hello."));
+    assert_eq!(replies(&h).len(), 1, "a message routed to say is answered");
+}
+#[test]
+fn a_person_who_waits_is_answered_before_the_round_ends_whatever_the_round_did() {
+    let h = chat_reactor();
+    answer(&h, json!([["Thing:a", "edit"]]));
+    for _ in 0..8 { if sname(&h) == json!("say") || sname(&h) == json!("advance") { break; } answer(&h, ans_for(&h)); }
+    assert_eq!(sname(&h), json!("say"), "the round is about to end and the person has no answer: say comes before advance");
+    answer(&h, json!("Done."));
+    assert_eq!(sname(&h), json!("advance"));
 }

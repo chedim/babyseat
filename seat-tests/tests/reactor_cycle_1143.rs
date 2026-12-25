@@ -55,17 +55,18 @@ fn pending(h: &Host) { h.born("Vm:os", "Vm", props(json!({"link": "up"})), "pers
 const U: &str = "[\"uname\"]";
 
 #[test]
-fn a_round_is_think_examine_edit_advance_and_a_false_advance_starts_the_next_round_at_think() {
+fn a_round_is_examine_think_edit_advance_and_a_false_advance_starts_the_next_round_at_examine() {
     let h = host();
     staged(&h);
     let q = "membrane::LlmRequest:Reactor-1-1";
-    assert_eq!(h.get("Reactor:1", "sname"), json!("think"));
-    assert_eq!(h.get(q, "settings")["schema"]["items"]["minItems"], json!(3), "a think call is a topic, a model and the stage that gets the result");
-    say(&h, "Reactor-1-1", json!([["the person wants n to be 5", "", ""]]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("examine"));
-    assert!(user(&h, "Reactor-1-2").contains("the person wants n to be 5"));
-    say(&h, "Reactor-1-2", json!([["Thing:a", ""]]));
+    assert_eq!(h.get(q, "settings")["schema"]["items"]["minItems"], json!(2), "an examine call is an entity and the stage that gets the result");
+    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("think"));
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-2", "settings")["schema"]["items"]["minItems"], json!(3), "a think call is a topic, a model and the stage that gets the result");
+    say(&h, "Reactor-1-2", json!([["the person wants n to be 5", "", ""]]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("predict"));
+    assert!(user(&h, "Reactor-1-3").contains("the person wants n to be 5"));
     say(&h, "Reactor-1-3", full("predict"));
     assert_eq!(h.get("Reactor:1", "sname"), json!("edit"));
     assert!(user(&h, "Reactor-1-4").contains("n = 1"));
@@ -80,7 +81,7 @@ fn a_round_is_think_examine_edit_advance_and_a_false_advance_starts_the_next_rou
     assert_eq!(h.get("membrane::LlmRequest:Reactor-1-7", "settings")["schema"]["items"]["minItems"], json!(2));
     say(&h, "Reactor-1-7", json!([["n is five", "false"]]));
     let t = user(&h, "Reactor-1-8");
-    assert_eq!(h.get("Reactor:1", "sname"), json!("think"));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("examine"));
     assert!(t.contains("n is five") && !t.contains("the person wants n to be 5"), "the next round starts with the note only: {t}");
 }
 
@@ -88,12 +89,13 @@ fn a_round_is_think_examine_edit_advance_and_a_false_advance_starts_the_next_rou
 fn a_topic_is_a_note_that_is_retired_when_the_turn_ends() {
     let h = host();
     staged(&h);
-    say(&h, "Reactor-1-1", json!([["green", "", ""]]));
-    assert_eq!(h.get("Memory:rq-Reactor-1-1-0", "text"), json!("green"));
-    go(&h, 2, 6);
+    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-2", json!([["green", "", ""]]));
+    assert_eq!(h.get("Memory:rq-Reactor-1-2-0", "text"), json!("green"));
+    go(&h, 3, 6);
     say(&h, "Reactor-1-7", json!([["done", "true"]]));
     assert_eq!(h.get("Reactor:1", "open"), J::Null, "advance true ends the turn of a reactor that is not asked all the time");
-    assert_eq!(h.get("Memory:rq-Reactor-1-1-0", "text"), J::Null, "the note is gone");
+    assert_eq!(h.get("Memory:rq-Reactor-1-2-0", "text"), J::Null, "the note is gone");
 }
 
 #[test]
@@ -164,7 +166,7 @@ fn an_advance_is_one_call_with_a_note_and_true_or_false() {
     say(&h, "Reactor-1-3", json!([]));
     say(&h, "Reactor-1-4", json!([["a note", "maybe"]]));
     assert!(!h.get("Reactor:1", "serr").as_str().unwrap_or("").is_empty(), "the answer is refused");
-    assert_eq!(h.get("Reactor:1", "sname"), json!("think"), "a refused advance is not asked again: the next round starts");
+    assert_eq!(h.get("Reactor:1", "sname"), json!("examine"), "a refused advance is not asked again: the next round starts");
     assert!(mist(&h).contains("advance: "), "{}", mist(&h));
 }
 
@@ -200,35 +202,37 @@ fn two(h: &Host) {
 fn a_think_call_with_a_model_starts_a_one_shot_child_and_its_answer_comes_back_later() {
     let h = host();
     two(&h);
-    say(&h, "Reactor-1-1", json!([["what is 2 and 2", "Peer:local", ""]]));
-    let kid = "Reactor:think-Reactor-1-1-0";
+    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-2", json!([["what is 2 and 2", "Peer:local", ""]]));
+    let kid = "Reactor:think-Reactor-1-2-0";
     assert_eq!(h.get(kid, "server"), json!("local"), "the child asks the model that was named");
-    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the caller is asked the next question at once");
-    assert_eq!(h.get("Reactor:1", "sname"), json!("examine"), "the round goes on");
-    let krid = "Reactor-think-Reactor-1-1-0-1";
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-3"), "the caller is asked the next question at once");
+    assert_eq!(h.get("Reactor:1", "sname"), json!("predict"), "the round goes on");
+    let krid = "Reactor-think-Reactor-1-2-0-1";
     assert_eq!(h.get(kid, "open"), json!(krid));
     assert_eq!(h.get(kid, "sname"), json!("advance"), "the child's only function is the answer");
     assert_eq!(h.get(&format!("membrane::LlmRequest:{krid}"), "settings")["max_new"], json!(321), "a child asks with the settings of its parent");
     assert!(user(&h, krid).contains("what is 2 and 2"), "{}", user(&h, krid));
     sayns(&h, "local", krid, json!([["four"]]));
-    assert_eq!(h.get("ForkReport:think-Reactor-1-1-0", "text"), json!("four"), "the child's first answer is what it hands back");
+    assert_eq!(h.get("ForkReport:think-Reactor-1-2-0", "text"), json!("four"), "the child's first answer is what it hands back");
     assert_eq!(h.get(kid, "server"), J::Null, "the child is retired");
-    say(&h, "Reactor-1-2", json!([]));
-    assert!(user(&h, "Reactor-1-3").contains("four"), "the answer the child handed back is shown in a later question: {}", user(&h, "Reactor-1-3"));
     say(&h, "Reactor-1-3", json!([]));
+    assert!(user(&h, "Reactor-1-4").contains("four"), "the answer the child handed back is shown in a later question: {}", user(&h, "Reactor-1-4"));
     say(&h, "Reactor-1-4", json!([]));
-    assert!(!user(&h, "Reactor-1-5").contains("four"), "and only once: {}", user(&h, "Reactor-1-5"));
+    say(&h, "Reactor-1-5", json!([]));
+    assert!(!user(&h, "Reactor-1-6").contains("four"), "and only once: {}", user(&h, "Reactor-1-6"));
 }
 
 #[test]
 fn a_one_shot_child_is_asked_once_and_its_first_answer_is_taken() {
     let h = host();
     two(&h);
-    say(&h, "Reactor-1-1", json!([["what is 2 and 2", "Peer:local", ""]]));
-    let kid = "Reactor:think-Reactor-1-1-0";
-    assert_eq!(h.get("membrane::LlmRequest:Reactor-think-Reactor-1-1-0-1", "settings")["schema"]["items"]["minItems"], json!(1), "the child's function has one argument: the answer, there is no done");
-    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-1", json!([["I need to start a process with argv uname"]]));
-    assert_eq!(h.get("ForkReport:think-Reactor-1-1-0", "text"), json!("I need to start a process with argv uname"), "the first answer is the answer, as it is");
+    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-2", json!([["what is 2 and 2", "Peer:local", ""]]));
+    let kid = "Reactor:think-Reactor-1-2-0";
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-think-Reactor-1-2-0-1", "settings")["schema"]["items"]["minItems"], json!(1), "the child's function has one argument: the answer, there is no done");
+    sayns(&h, "local", "Reactor-think-Reactor-1-2-0-1", json!([["I need to start a process with argv uname"]]));
+    assert_eq!(h.get("ForkReport:think-Reactor-1-2-0", "text"), json!("I need to start a process with argv uname"), "the first answer is the answer, as it is");
     assert_eq!(h.get(kid, "server"), J::Null, "the child is retired: it is never asked again");
     assert_eq!(h.get(kid, "open"), J::Null, "no second question is open");
     assert_eq!(h.get(kid, "n"), J::Null, "the child is gone, with no count of asks");
@@ -288,12 +292,12 @@ fn a_refused_answer_is_not_asked_again_the_next_question_shows_why_and_a_refused
     say(&h, "Reactor-1-5", json!([]));
     say(&h, "Reactor-1-6", json!([]));
     say(&h, "Reactor-1-7", json!([["only one", "maybe", "extra", ""]]));
-    assert_eq!(h.get("Reactor:1", "sname"), json!("think"), "a refused advance starts the next round");
+    assert_eq!(h.get("Reactor:1", "sname"), json!("examine"), "a refused advance starts the next round");
     assert!(mist(&h).contains("advance: ") && mist(&h).contains("edit: "), "{}", mist(&h));
     assert_eq!(h.get("Reactor:1", "fin"), json!(7), "seven answers, no question asked twice");
 }
 
-fn to_predict(h: &Host) { say(h, "Reactor-1-1", json!([["look", "", ""]])); say(h, "Reactor-1-2", json!([["Thing:a", ""]])); }
+fn to_predict(h: &Host) { say(h, "Reactor-1-1", json!([["Thing:a", ""]])); say(h, "Reactor-1-2", json!([["look", "", ""]])); }
 
 #[test]
 fn predict_is_asked_after_examine_before_edit_and_nothing_expected_is_a_good_answer() {
@@ -454,11 +458,11 @@ fn the_arguments_that_name_an_entity_a_property_or_a_model_get_the_values_the_gr
     let h = host();
     staged(&h);
     let sug = |h: &Host| h.get("Reactor:1", "ssug");
-    assert_eq!(h.get("Reactor:1", "sname"), json!("think"));
-    assert_eq!(sug(&h), json!(["", "Peer:claude"]), "think: no suggestion for the topic, the staged peers for the model");
-    say(&h, "Reactor-1-1", full("think"));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("examine"));
     assert_eq!(sug(&h), json!(["Reactor:1, Help:index"]), "examine: the entities the question shows, and the help index");
-    say(&h, "Reactor-1-2", full("examine"));
+    say(&h, "Reactor-1-1", full("examine"));
+    assert_eq!(sug(&h), json!(["", "Peer:claude"]), "think: no suggestion for the topic, the staged peers for the model");
+    say(&h, "Reactor-1-2", full("think"));
     assert_eq!(sug(&h), json!(["", "", "", ""]), "predict: nothing is suggested, seconds included");
     say(&h, "Reactor-1-3", full("predict"));
     let e = sug(&h);
@@ -629,17 +633,19 @@ fn no_write_of_the_stage_setters_is_refused_in_a_whole_round() {
 fn the_think_question_carries_the_purpose_of_think_and_the_way_to_act() {
     let h = host();
     two(&h);
-    let q = user(&h, "Reactor-1-1");
+    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    let q = user(&h, "Reactor-1-2");
     assert!(q.contains("looks things up") && q.contains("write an entity when `edit` asks"), "{q}");
 }
 #[test]
 fn the_answer_of_a_think_child_is_the_input_of_the_stage_the_call_named_and_not_a_lookup_or_a_fork() {
     let h = host();
     two(&h);
-    say(&h, "Reactor-1-1", json!([["what is two and two", "Peer:local", "advance"]]));
-    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-1", json!([["four"]]));
-    say(&h, "Reactor-1-2", json!([]));
-    let q = user(&h, "Reactor-1-3");
+    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-2", json!([["what is two and two", "Peer:local", "advance"]]));
+    sayns(&h, "local", "Reactor-think-Reactor-1-2-0-1", json!([["four"]]));
+    say(&h, "Reactor-1-3", json!([]));
+    let q = user(&h, "Reactor-1-4");
     assert_eq!(h.get("Reactor:1", "sname"), json!("advance"));
     assert!(q.contains("Input:") && q.contains("four"), "the answer reaches the target's input: {q}");
     assert!(!q.contains("Forks:") && !q.contains("Lookups:"), "{q}");
@@ -648,9 +654,10 @@ fn the_answer_of_a_think_child_is_the_input_of_the_stage_the_call_named_and_not_
 fn a_lookup_that_named_no_stage_is_shown_under_lookups_and_not_under_forks() {
     let h = host();
     two(&h);
-    say(&h, "Reactor-1-1", json!([["what is two and two", "Peer:local", ""]]));
-    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-1", json!([["four"]]));
-    let q = user(&h, "Reactor-1-2");
+    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-2", json!([["what is two and two", "Peer:local", ""]]));
+    sayns(&h, "local", "Reactor-think-Reactor-1-2-0-1", json!([["four"]]));
+    let q = user(&h, "Reactor-1-3");
     assert!(q.contains("Lookups: what is two and two"), "{q}");
     assert!(!q.contains("Forks:"), "a think child is not a fork: {q}");
 }
