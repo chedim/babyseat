@@ -52,6 +52,7 @@ def test_the_bridge_is_built_on_the_legion_and_recorded():
         assert "cargo build --release --offline" in calls(t) and "-p graphlink-bridge" in calls(t) and "musl" not in calls(t) and "zig" not in calls(t).lower()
         assert (t / "cache" / "dist" / "BRIDGE").read_text().strip() == f"graphlink {fix}"
         assert (t / "cache" / "dist" / "bin" / "graphlink-bridge").exists()
+        assert "-p graphlink-os" in calls(t) and (t / "cache" / "dist" / "bin" / "graphlink-os").exists()
 
 
 def test_a_checkout_without_the_fix_is_refused_and_nothing_is_built():

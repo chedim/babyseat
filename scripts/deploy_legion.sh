@@ -37,9 +37,9 @@ bridge_linux() {   # graphlink-bridge for x86_64 Linux from GRAPHLINK_SRC (no pu
   sed "s|^members *=.*|members = [${keep%, }]|" "$tmp/Cargo.toml" > "$tmp/Cargo.new" && mv "$tmp/Cargo.new" "$tmp/Cargo.toml"
   r 'rm -rf ~/bridge-build'
   rsync -a "$tmp/" "$LEGION:bridge-build/"
-  r 'cd ~/bridge-build && nice -n 15 ~/.cargo/bin/cargo build --release --offline -j2 -p graphlink-bridge' >&2
+  r 'cd ~/bridge-build && nice -n 15 ~/.cargo/bin/cargo build --release --offline -j2 -p graphlink-bridge -p graphlink-os' >&2
   mkdir -p "$out/dist/bin"
-  rsync -a "$LEGION:bridge-build/target/release/graphlink-bridge" "$out/dist/bin/graphlink-bridge"
+  for b in graphlink-bridge graphlink-os; do rsync -a "$LEGION:bridge-build/target/release/$b" "$out/dist/bin/$b"; done
   echo "graphlink $head" > "$out/dist/BRIDGE"; rm -rf "$tmp"
 }
 
