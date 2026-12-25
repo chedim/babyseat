@@ -71,7 +71,7 @@ fn route(stage: &str) -> J {
     match stage {
         "think" => json!([["look", "", ""]]),
         "examine" => json!([["Peer:claude", "", ""]]),
-        "predict" => json!([["${'Peer:claude'}['staged'] == 'never'", "600", "", ""]]),
+        "predict" => json!([["${'Peer:claude'}['staged'] == 'never'", "600", "", "", ""]]),
         _ => json!([]),
     }
 }
@@ -82,7 +82,7 @@ fn stage_of(h: &Host, r: &str) -> String { h.get(r, "sname").as_str().unwrap_or(
 fn to_edit_from(h: &Host, n: usize) {
     say(h, &format!("Reactor-1-{n}"), json!([["Thing:a", "", ""]]));
     say(h, &format!("Reactor-1-{}", n + 1), json!([["look", "", ""]]));
-    say(h, &format!("Reactor-1-{}", n + 2), json!([["${'Thing:a'}['n'] == '99'", "600", "", ""]]));
+    say(h, &format!("Reactor-1-{}", n + 2), json!([["${'Thing:a'}['n'] == '99'", "600", "", "", ""]]));
 }
 
 #[test]
@@ -871,7 +871,7 @@ fn a_condition_that_is_not_an_expression_is_refused_and_the_refusal_shows_the_fo
     let h = host();
     staged(&h);
     to_predict(&h);
-    say(&h, "Reactor-1-3", json!([["Examine the current state of the system", "600", "", ""]]));
+    say(&h, "Reactor-1-3", json!([["Examine the current state of the system", "600", "", "", ""]]));
     assert!(!h.exists("Prediction:Reactor-1-3-0"), "nothing was made");
     assert!(mist(&h).contains("${'"), "the refusal names the entity form: {}", mist(&h));
 }
@@ -880,7 +880,7 @@ fn a_bare_reference_with_a_hyphen_in_the_key_is_refused_and_the_refusal_shows_th
     let h = host();
     staged(&h);
     to_predict(&h);
-    say(&h, "Reactor-1-3", json!([["Thing:uname-a.stdout == 'Linux'", "600", "", ""]]));
+    say(&h, "Reactor-1-3", json!([["Thing:uname-a.stdout == 'Linux'", "600", "", "", ""]]));
     assert!(!h.exists("Prediction:Reactor-1-3-0"), "nothing was made");
     assert!(mist(&h).contains("${'"), "the refusal names the entity form: {}", mist(&h));
 }
@@ -1015,7 +1015,7 @@ fn a_predict_call_sends_to_edit_and_an_edit_call_sends_to_fork() {
     staged(&h);
     say(&h, "Reactor-1-1", json!([["Thing:a", "", ""]]));
     say(&h, "Reactor-1-2", json!([["a topic", "", ""]]));
-    say(&h, "Reactor-1-3", json!([["${'Thing:a'}['n'] == '5'", "60", "", ""]]));
+    say(&h, "Reactor-1-3", json!([["${'Thing:a'}['n'] == '5'", "60", "", "", ""]]));
     assert_eq!(asked(&h), json!("edit"));
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5", ""]]));
     assert_eq!(asked(&h), json!("fork"));
