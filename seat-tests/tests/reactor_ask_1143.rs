@@ -607,18 +607,22 @@ fn the_report_of_the_bottom_frame_is_the_entitys_report() {
     h.pump();
     ret_text(&h, "Reactor-1-1", "hello person");
     let r = h.get("Reactor:1", "report");
-    assert_eq!((r["id"].clone(), r["text"].clone()), (json!("Reactor-1-1"), json!("hello person")));
+    // the id is the key of the chat message the report becomes, and key order is time order: `<ms>-q<n>`, the shape of a person's `<ms>-<n>` (never the request's id, which sorts after every number)
+    let shaped = |id: &J| { let t = id.as_str().unwrap_or("").to_string(); let (ms, q) = t.split_once("-q").unwrap_or(("", "")); ms.len() == 13 && ms.chars().all(|c| c.is_ascii_digit()) && !q.is_empty() && q.chars().all(|c| c.is_ascii_digit()) };
+    assert!(shaped(&r["id"]), "the report's id is time-ordered like a person's message: {r}");
+    assert_eq!(r["text"], json!("hello person"));
     assert!(r["since"].as_f64().unwrap() > 1.0e9, "the report says when the ask it answers was made: {r}");
     h.write("Reactor:1", "mood", json!("tense"), "person");
     h.pump();
     ret_text(&h, "Reactor-1-2", "hello person");
     let r2 = h.get("Reactor:1", "report");
-    assert_eq!((r2["id"].clone(), r2["text"].clone()), (json!("Reactor-1-2"), json!("hello person")), "two equal texts are two reports");
+    assert!(shaped(&r2["id"]) && r2["id"] != r["id"] && r2["id"].as_str() > r["id"].as_str(), "two equal texts are two reports, the later one later: {r} {r2}");
+    assert_eq!(r2["text"], json!("hello person"));
     assert!(r2["since"].as_f64().unwrap() >= r["since"].as_f64().unwrap(), "a later ask is not earlier");
     h.write("Reactor:1", "mood", json!("angry"), "person");
     h.pump();
     ret_text(&h, "Reactor-1-3", "");
-    assert_eq!(h.get("Reactor:1", "report")["id"], json!("Reactor-1-2"), "an empty report is no report");
+    assert_eq!(h.get("Reactor:1", "report")["id"], r2["id"], "an empty report is no report");
 }
 
 #[test]

@@ -680,6 +680,90 @@
     ]
   },
   {
+    "name": "the ids the seat makes are time-ordered on one scale: a person's <ms>-<n> and a reactor's <ms>-q<n> (never the request's id): the window shows the last two runs in time order",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/chat.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "started": 50
+        }
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "class": "Chat",
+        "props": {}
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "class": "ChatView",
+        "props": {
+          "n": 20
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:1798237570000-00000001",
+        "class": "Chat",
+        "props": {
+          "text": "t0",
+          "at": 100,
+          "sent_by": ""
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:1798237571000-q1",
+        "class": "Chat",
+        "props": {
+          "text": "t1",
+          "at": 200,
+          "sent_by": "reactor"
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:1798237572000-00000002",
+        "class": "Chat",
+        "props": {
+          "text": "t2",
+          "at": 300,
+          "sent_by": ""
+        }
+      },
+      {
+        "eid": "membrane::Chat:main:message:1798237573000-q2",
+        "class": "Chat",
+        "props": {
+          "text": "t3",
+          "at": 400,
+          "sent_by": "reactor"
+        }
+      }
+    ],
+    "writes": [],
+    "expect": [
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.0.id",
+        "equals": "1798237572000-00000002"
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.1.id",
+        "equals": "1798237573000-q2"
+      },
+      {
+        "eid": "membrane::ChatView:main",
+        "prop": "rows.2",
+        "equals": null
+      }
+    ]
+  },
+  {
     "name": "a reactor follow-up appends to its run: I M M",
     "packs": [
       "membrane/packs/boot.c1f",
