@@ -800,6 +800,37 @@
     "claims": [],
     "boot_facts": []
   },
+  "ha": {
+    "imports": [
+      "door",
+      "door_state"
+    ],
+    "classes": [
+      "HaAllow",
+      "HaCall",
+      "HaCatalog",
+      "Request"
+    ],
+    "members": 49,
+    "writes": [
+      "*.claim",
+      "*.finish",
+      "HaCatalog:ha.entities",
+      "HaCatalog:ha.received",
+      "HaCatalog:ha.services"
+    ],
+    "claims": [
+      "/membrane/ha/calls",
+      "/membrane/ha/catalog",
+      "/membrane/ha/metrics"
+    ],
+    "boot_facts": [],
+    "resident": [
+      "HaCall",
+      "HaCatalog",
+      "HaAllow"
+    ]
+  },
   "head": {
     "imports": [
       "boot",
@@ -1251,7 +1282,7 @@
       "Reactor",
       "Stage"
     ],
-    "members": 290,
+    "members": 291,
     "writes": [
       "*.[]",
       "*.acked",
