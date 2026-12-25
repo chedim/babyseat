@@ -90,3 +90,23 @@ fn a_person_message_already_linked_by_the_intake_is_not_linked_again_when_the_mo
     assert_eq!(h.get(B, "prev"), json!(P));
     assert_eq!(h.get("membrane::Chat:main", "last"), json!(B));
 }
+
+#[test]
+fn the_page_window_is_in_message_id_order_not_at_order() {
+    // a reply made in a round that STARTED before the person's message arrived has the older `at`, but its id is later: it is shown below the message
+    let h = host();
+    let (q, a1, p, r) = ("membrane::Chat:main:message:100-00000001", "membrane::Chat:main:message:150-r1", "membrane::Chat:main:message:200-00000075", "membrane::Chat:main:message:300-r2");
+    h.born(q, "Chat", props(json!({"text": "hi", "at": 10.0, "via": "chat"})), "person");
+    h.born(a1, "Chat", props(json!({"text": "hello", "at": 12.0, "sent_by": "reactor", "via": "reactor"})), "person");
+    h.born(p, "Chat", props(json!({"text": "boop?", "at": 20.0, "via": "chat"})), "person");
+    h.born(r, "Chat", props(json!({"text": "Boop!", "at": 15.0, "sent_by": "reactor", "via": "reactor"})), "person");
+    h.born("membrane::ChatView:main", "ChatView", props(json!({"n": 20})), "person");
+    h.pump();
+    // the window: the last two runs, newest first: (reply) then (the person's message); the earlier exchange is out
+    let refs = |v: J| -> J { J::Array(v.as_array().unwrap().iter().map(|x| x["$ref"].clone()).collect()) };
+    assert_eq!(refs(h.get("membrane::ChatView:main", "msgs")), json!([r, p, a1, q]), "newest first by id");
+    assert_eq!(refs(h.get("membrane::ChatView:main", "window")), json!([r, p]), "the last two runs");
+    let rows = h.get("membrane::ChatView:main", "rows");
+    let texts: Vec<_> = rows.as_array().unwrap().iter().map(|x| format!("{}{}", x["text"].as_str().unwrap_or(""), x["response"].as_str().unwrap_or(""))).collect();
+    assert_eq!(texts, vec!["boop?", "Boop!"], "oldest first: the message, then its reply");
+}

@@ -94,12 +94,12 @@ Chat.members on-setter chat-link:
 ChatView.n getter: 20
 -- THE THREAD STARTS AT THIS SEAT START: a restart scrolls a fresh thread; the OLDER rows stay in the field (entity_read / entity_query) but the page and the history never auto-load them.
 ChatView.since getter: ([b.started for b in instances('Boot') if b.started != None] or [0])[0]
--- THE WINDOW (docs/messenger.md, "The window"): of this run's messages, newest first, the last two RUNS (a run is consecutive messages of one side, the person's or the reactor's). `cut` is the `at` of the newest message of the last run's side that is older than the run before it (0 with one run or none): the window is what is after it
-ChatView.msgs getter: [e for e in ordered('Chat', 'at', True, 200) if startswith(e.eid, 'membrane::Chat:main:message:') and before(after(e.eid, 'membrane::Chat:main:message:'), ':') == after(e.eid, 'membrane::Chat:main:message:') and e.at != None and e.at >= this.since]
+-- THE WINDOW (docs/messenger.md, "The window"): of this run's messages, newest first BY MESSAGE ID (the key order is the time order; NOT by `at`: a reply's `at` is its round's start, older than a message that arrived during the round), the last two RUNS (a run is consecutive messages of one side, the person's or the reactor's). `cut_id` is the id of the newest message of the last run's side that is older than the run before it (0 with one run or none): the window is what is after it
+ChatView.msgs getter: [${d['k']} for d in sort_by([{'k': e.eid} for e in ordered('Chat', 'at', True, 200) if startswith(e.eid, 'membrane::Chat:main:message:') and before(after(e.eid, 'membrane::Chat:main:message:'), ':') == after(e.eid, 'membrane::Chat:main:message:') and e.at != None and e.at >= this.since], 'k', True)]
 ChatView.last_side getter: (this.msgs[0]).person if len(this.msgs) > 0 else None
-ChatView.other_at getter: ([e.at for e in this.msgs if e.person != this.last_side] or [0])[0]
-ChatView.cut getter: ([e.at for e in this.msgs if e.person == this.last_side and e.at < this.other_at] or [0])[0]
-ChatView.window getter: [e for e in this.msgs if e.at > this.cut]
+ChatView.other_id getter: ([e.eid for e in this.msgs if e.person != this.last_side] or [''])[0]
+ChatView.cut_id getter: ([e.eid for e in this.msgs if e.person == this.last_side and e.eid < this.other_id] or [''])[0]
+ChatView.window getter: [e for e in this.msgs if e.eid > this.cut_id]
 ChatView.rows getter: fold([], [concat([${x}['page_view']], acc) for x in head(this.window, this.n or 20)])
 
 -- THE INPUT SLOT (docs/messenger.md, "The input slot"): `Chat:main.input` is the eid of a `Form` the page draws in the place of the text box, for one turn. `Form.spec` is what the page gets; a form already answered is not shown.
@@ -225,7 +225,7 @@ Request.ev_snap on-setter ev-send:
 Request.hs_on getter: this.route == '/membrane/chat/messages'
 Request.hs_limit getter: max(1, (num(([q[1] for q in this.qpairs if q[0] == 'limit'] or ['20'])[0]) or 20))
 -- THE HISTORY READS THE GRAPH, not the store: under derivation the messages live in the field (ports), so the store is empty. The newest
--- page, ordered by `at`, newest first, of THIS seat run (`at >= Boot.started`) and of that the last two runs (`ChatView.window`): a restart scrolls a fresh thread, the older rows stay in the field.
+-- page, ordered by message id, newest first, of THIS seat run (`at >= Boot.started`) and of that the last two runs (`ChatView.window`): a restart scrolls a fresh thread, the older rows stay in the field.
 -- A message is a key under the prefix with no colon after it (its children, `:body`, have one).
 Request.hs_prefix getter: 'membrane::Chat:main:message:'
 Request.hs_since getter: ([b.started for b in instances('Boot') if b.started != None] or [0])[0]

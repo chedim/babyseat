@@ -219,7 +219,7 @@ Cliff.speak on-setter cliff-peer-speak:
     (this.reply_msg).reply = this.speak
     (this.reply_msg).replied_at = clock
   ELSE WHEN this.speak != None:
-    mid = str(clock) + '-r' + this.cid
+    mid = words(replace(str(clock * 1000), '.', ' '))[0] + '-r' + this.cid
     cn = this.chat
     membrane::Chat[cn]:message[mid] = ChatMessage(text: this.speak, at: (this.turn_at if this.turn_at != None else clock), sent_by: 'reactor', via: 'reactor')
     ('membrane::Chat:' + cn).members = concat(${'membrane::Chat:' + cn}['members'] or [], ['membrane::Chat:' + cn + ':message:' + mid])
