@@ -727,3 +727,33 @@ fn a_reply_and_a_message_of_the_person_in_one_round_both_stay_in_the_chain() {
     assert_eq!(rs.len(), 1, "the reply is made");
     assert_eq!(h.get("membrane::Chat:main", "unanswered").as_array().map(|a| a.len()), Some(1), "the new message still waits");
 }
+
+fn fail_ns(h: &Host, ns: &str, rid: &str, why: &str) {
+    let mut reply = Map::new();
+    reply.insert("state".into(), json!("error")); reply.insert("error".into(), json!(why));
+    h.feed_val(&format!("{ns}::Reply:{rid}"), LinkVal::Props(reply), 1.0);
+    h.pump();
+}
+#[test]
+fn a_say_the_say_server_fails_is_asked_once_of_the_server_and_the_failure_is_recorded() {
+    let h = chat_reactor();
+    haiku(&h);
+    answer_ns(&h, json!([]));
+    assert_eq!(asked_of(&h), "haiku");
+    let o = open_of(&h);
+    fail_ns(&h, "haiku", o.as_str().unwrap(), "you have hit your limit");
+    assert_eq!(sname(&h), json!("say"), "the person is still owed the answer");
+    assert_eq!(asked_of(&h), "claude", "asked once more, of the server");
+    assert_ne!(open_of(&h), o);
+    let f = h.get("membrane::Chat:main", "say_failed");
+    assert_eq!(f["peer"], json!("haiku"), "{f}");
+    assert!(f["error"].as_str().unwrap_or("").contains("hit your limit"), "{f}");
+    answer_ns(&h, json!("Hello from the server."));
+    assert_eq!(replies(&h).len(), 1, "the person got the answer");
+    // the next say goes to the say server again: nothing was switched off
+    answer_ns(&h, json!([]));
+    person_writes(&h, "003-c", now() - 0.0001);
+    answer_ns(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"));
+    assert_eq!(asked_of(&h), "haiku", "no sticky state");
+}

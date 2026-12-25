@@ -2186,6 +2186,7 @@
       "Reactor.report": "Any",
       "Reactor.retry_at": "Num?",
       "Reactor.sasked": "Any",
+      "Reactor.say_failed": "Dict",
       "Reactor.sedit": "Any",
       "Reactor.seen": "Dict",
       "Reactor.sent": "Any",
