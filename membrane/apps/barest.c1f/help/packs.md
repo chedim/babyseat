@@ -59,7 +59,7 @@ Note.line getter: 'note: ' + this.title
 ## Classes of one entity: the nearest wins
 
 An entity has ONE ordered list of classes, its `parents` (`cls:<name>` entries); the nearest class is the first entry, and the root class
-`Entity` is implicitly last (the pack `entity` declares `Entity.summary`: the id and the class list, in one line, on every entity). The class in
+`Entity` is implicitly last (the pack `entity` declares `Entity.summary`: the id and the class list, in one line, on every entity, and `Entity.about`: one line the entity says about itself, empty until someone writes it; write `about` of an entity you make so the next reader knows what it is for). The class in
 the id only starts the list: an entity born with no `parents` is the list [its id's class], one born with `parents` gets its id's class put
 first; after that the id has no standing, and writing `parents` (the whole list) reorders, adds or replaces classes. For one property the
 getters of all those classes form ONE list of arms, in list order, then `Entity`; within a class the top layer first. The first arm whose
@@ -75,6 +75,9 @@ adds to what the farther class says instead of hiding it. A class you drop from 
 -- reads Lamp:desk.brightness = "dim"
 -- reads Fixture:x.brightness = "dim"
 -- reads Fixture:x.summary = "Fixture:x (Fixture)"
+-- reads Fixture:x.about = ""
+-- write Fixture:x.about = "a spare one"
+-- reads Fixture:x.about = "a spare one"
 -- write Lamp:desk.parents = ["cls:fixture", "cls:lamp"]
 -- reads Lamp:desk.label = "fixture"
 -- write Lamp:desk.parents = ["cls:fixture"]

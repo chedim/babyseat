@@ -26,7 +26,7 @@ the LOWEST layer of data files. The FIRST app is the root of trust (see Privileg
 | data files served by the door, upper layer shadowing (`Boot:seat.app_dirs`, `door.c1f`, one stat at a time) | built; `door_static.rs`, `cliffvm_process.rs` |
 | replacing a pack's text with one that lacks a getter clears the value | built; `apps_1143.rs` |
 | getter arms stacked across packs, top first, an upper default ends it | built; `layers_1143.rs` |
-| one resolution rule across the classes of an entity (the class list `parents` in order, root `Entity`); root pack `entity.c1f` with `Entity.summary` | built; `resolution_1143.rs` |
+| one resolution rule across the classes of an entity (the class list `parents` in order, root `Entity`); root pack `entity.c1f` with `Entity.summary` and `Entity.about` (the entity's own line about itself: any writer sets `about`, the getter reads it, empty when nobody did; a class that says more declares `<Class>.about getter`, which is nearer and wins) | built; `resolution_1143.rs` |
 | setters: top first, same-name replacement, first write wins (quiet skip before the right-hand side), in-layer double write stays the error | built |
 | `Why`: `Fields::why_layer` (`layer: <pack>`, `overridden by <pack>: <pack>'s <setter> write skipped`) | built as a Rust API; no door route shows it yet |
 | safety rule (override only what you import), stale-setter check across layers | built |

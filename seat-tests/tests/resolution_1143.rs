@@ -145,3 +145,18 @@ fn a_model_pack_overrides_summary_for_its_class_with_one_import_and_the_root_sta
     h.rebuild(); h.pump();
     assert_eq!(h.get("Note:a", "summary"), json!("y"), "with the import the upper layer wins");
 }
+
+#[test]
+fn every_entity_carries_an_about_line_empty_until_written_and_a_class_getter_is_nearer() {
+    let h = seat();
+    h.load_pack("mine", "PACK mine 1\nIMPORT entity 1\nTrip.about getter: 'a trip'\n").unwrap();
+    h.rebuild();
+    h.born("Note:a", "Note", Map::new(), "person");
+    h.born("Trip:main", "Trip", Map::new(), "person");
+    h.pump();
+    assert_eq!(h.get("Note:a", "about"), json!(""), "nobody wrote it: empty, not absent");
+    h.write("Note:a", "about", json!("what I keep for the memo"), "person");
+    h.pump();
+    assert_eq!(h.get("Note:a", "about"), json!("what I keep for the memo"));
+    assert_eq!(h.get("Trip:main", "about"), json!("a trip"), "the class that says more is nearer than the root");
+}

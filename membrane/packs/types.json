@@ -1162,6 +1162,7 @@
   },
   "entity": {
     "getters": {
+      "Entity.about": "Any",
       "Entity.summary": "Text?",
       "Error.failed": "Any"
     },
