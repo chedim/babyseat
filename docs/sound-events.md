@@ -22,6 +22,9 @@ A later requirement on top of section 1, needing a microphone array (two or more
 2. **Echolocation as well** (operator, 2026-12-24): the seat may play a short chirp from its speaker and read the echoes at the mics: from the delays, how far the walls and objects are, and whether
    something moved since the last chirp. It is written as data like the rest. It needs a speaker and mics that can carry the chirp; an audible chirp is heard by people, so when it may chirp is the
    operator's setting (off until set).
+   The chirp's band is chosen to be inaudible to the people and animals in the room: above about 20 kHz for people, and above the hearing of the room's pets (dogs and cats hear to roughly 45 to 80 kHz;
+   figures from memory, to be checked) where the hardware allows. That needs audio at 96 kHz or more and a speaker and mic that carry ultrasound; the Legion's built-in ones probably stop near 20 kHz
+   (not measured). Short and quiet chirps whatever the band.
 3. **Not decided:** the array geometry, the chirp (band, length, how often), the accuracy that is good enough, and what the face does with a bearing. Each is measured on the real hardware before it is a number here.
 
 ## 2. The data (the shape, wire names to be fixed when built; with an array, also `bearing` and `distance`)
