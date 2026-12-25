@@ -25,7 +25,7 @@ Found by reading the engine's verb list (`cliffvm:src/drivers.rs` `VERBS`, 20 ve
 |---|---|
 | `File.write`, `File.move`, `File.delete` | `fs::File:<path>`: `content` is the file; delete the entity to delete it; a move is the entity at the new path |
 | `Command.run`, `Command.stop` | `os::Process:<key>` attached to `os::Processes:running.members` runs; removed from it, it stops |
-| `Channel.open`, `.send`, `.read`, `.close` | a `Process` created without `stdin`, its acts `os::Process:<key>:stdin:<n>` `{text, raw?, until?, quiet_ms?, timeout_s?}` (writes and collects), `:read:<n>` (collects), `:close:<n>` (ends it); each records `stdout`, `stderr`, `matched`, `status` on itself |
+| `Channel.open`, `.send`, `.read`, `.close` | a `Process` created without `stdin` and kept running; its input is `os::Process:<key>:stdin:<n>` `{text}`; what it printed is read from the Process (`output`, `errors`) once it has ended; removing it from `os::Processes:running` ends it |
 | `Cron.arm` | `cron::Cron:<name>.at` is armed; `at` null or the entity deleted disarms; `fired` is read |
 | `Fetch.request` | `http::Fetch:<name>` created with the request props; the response props are read from it (HAR); http and https (rustls) |
 | `SqlQuery.run` | `sql::Query:<name>` created with `sql`, `params`, `max_rows`; `rows`, `rows_affected`, `status` are read from it |
@@ -53,6 +53,35 @@ The seat's c1f handles over them (`Fetch:<x>.send`, `SqlQuery:<x>.send`, `Cron:<
 - The door holds a write until its owner has answered (rule 8, `outbox`), and a read of another graph's entity waits for its owner (a getter that reads a pending value reads null until it arrives; `pending_s` is an opt-in fact): `entity_read` no longer answers `pending ... ask again`.
 - The engine's verbs for these effects are removed in cliffvm; the packs no longer depend on them.
 - The door sends a write to another graph's entity to its owner as it is spelled: an id with a namespace (`<ns>::<Class>:<key>`) is used as written, and only a bare id is looked up (its `membrane::` twin), so a write to an entity its owner does not hold yet (a file, a process) is carried at once and returns when the owner answers; it never waits for the owner to say the entity exists, which an owner does not (a subscription to an id that is not there stays silent, docs/events-v2.md). This holds for `entity_write` and `entity_create`, `entity_update`, `entity_delete`.
+
+## Acts as the four operations (design, not built; operator, 2026-12-24)
+
+The graph is the representation of the world, and every act of the model is one of four operations on entities: **create** an entity, **attach** an entity to a collection, **delete** an entity, **edit** an entity (write a property). Every read is a property read. A name that is a verb (`signal`, `append`, `close`, `read`) is debt: the thing it asks for must be one of the four, or it is an open question below. **The peers still do what they do today until the operator approves this design;** this section changes nothing in the code.
+
+**The verb-named acts the peers have today (names only):**
+- **os:** `os::Process:<key>:signal:<n>` `{signo}` (sends the signal to the program's group) and `os::Process:<key>:stdin:<n>` `{text}` (feeds a line); each says `delivered` and `result` on itself.
+- **fs:** `fs::File:<path>:append:<n>` `{text}` (adds the text to the end of the file).
+- **cron, http, sql, jira:** none.
+
+**os, each capability as one of the four:**
+
+| Capability | The model does | The peer, on seeing it |
+|---|---|---|
+| start a program | **create** `os::Process:<key>` (its props), then **attach** the key to `os::Processes:running.members` | starts it (built) |
+| kill a program | **detach** the key from `os::Processes:running.members` (an edit of the collection) | SIGKILLs its group, the Process stays readable (built) |
+| change a limit (timeout) | **edit** `timeout_s` of the Process | the peer's clock uses the new value (today only before the start: a running program's `timeout_s` is not edited) |
+| feed input | **create** an input entity under the Process (today `Process:<key>:stdin:<n>` with `text`): the entity IS the input, no verb in it | writes its text to the program's input; what happened is read on the same entity (`delivered`, `result`: reads, built) |
+| close the input | **delete** the input stream: the Process's stdin as an entity (`Process:<key>:stdin`, which the inputs above are attached to) that exists while the input is open | the program sees end of input; not built: today input is closed at creation (`stdin` given) or never |
+| read output as it comes | **nothing**: a read of `output` and `errors` | publishes them as they grow, bounded by the owner's cap; today they are withheld while the program runs (it publishes `wait_s` instead) |
+| end it politely (SIGTERM, then it leaves by itself) | open question (below) | |
+| any other signal (SIGHUP, SIGUSR1, SIGSTOP/SIGCONT) | open question (below) | |
+
+**fs:** `append` is **edit** `content` of the File to the whole new text, or **create** a chunk entity attached to the File (`File:<path>:chunk:<n>` `{text}`); the second is what `append` already is, with a noun for a name. Which one is the operator's.
+
+**Open questions (a capability the four operations do not express without a mechanism the operator has not approved):**
+1. **A polite signal against a kill.** Detaching is the one stop and it is SIGKILL. A second collection (`os::Processes:stopping`, attach = ask it to end, the program leaves `running` when it exits) is expressible, but it is a mechanism of its own.
+2. **Arbitrary signals.** Nothing in create/attach/delete/edit says "SIGHUP"; either the peer does not offer them, or a Process property (`signal`, an edit) does, which is a verb field.
+3. **Incremental reads while running.** The seat reads `pending` for what a running program has not produced; publishing a growing `output` is a republish per change (churn on the link), a cost to measure before it is chosen.
 
 ## Not built yet
 
