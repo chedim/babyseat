@@ -43,7 +43,7 @@ fn full(stage: &str) -> J {
     match stage {
         "think" => json!([["look", "", ""]]),
         "examine" => json!([["Thing:a", "", ""]]),
-        "predict" => json!([["${'Thing:a'}['n'] == '99'", "600", "", "", ""]]),
+        "predict" => json!([["${'Thing:a'}['n'] == '99'", "600", "", ""]]),
         "edit" => json!([["Thing:a", "m", "1", ""]]),
         _ => json!([]),
     }
@@ -316,7 +316,7 @@ fn predict_is_asked_after_examine_before_edit_and_nothing_expected_is_a_good_ans
     staged(&h);
     to_predict(&h);
     assert_eq!(h.get("Reactor:1", "sname"), json!("predict"));
-    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-3", "settings")["schema"]["items"]["minItems"], json!(5), "a prediction is a condition, seconds, two branches and the stage that gets the result");
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-3", "settings")["schema"]["items"]["minItems"], json!(4), "a prediction is a condition, seconds and two branches; a fifth, the stage that gets the result, is optional");
     say(&h, "Reactor-1-3", json!([]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("learn"), "nothing expected sends nothing to edit");
     assert_eq!(h.get("Reactor:1", "serr"), J::Null);
@@ -327,7 +327,7 @@ fn a_prediction_is_an_entity_that_is_open_until_its_condition_comes_true_and_the
     let h = host();
     staged(&h);
     to_predict(&h);
-    say(&h, "Reactor-1-3", json!([["${'Thing:a'}['n'] == '5'", "600", "1 + 1", "7 + 7", ""]]));
+    say(&h, "Reactor-1-3", json!([["${'Thing:a'}['n'] == '5'", "600", "1 + 1", "7 + 7"]]));
     let p = "Prediction:Reactor-1-3-0";
     assert_eq!(h.get(p, "owner"), json!("Reactor:1"));
     assert_eq!(h.get(p, "state"), json!("open"));
@@ -347,7 +347,7 @@ fn a_prediction_whose_time_is_up_first_is_a_miss_and_runs_the_other_branch() {
     let h = host();
     staged(&h);
     to_predict(&h);
-    say(&h, "Reactor-1-3", json!([["${'Thing:a'}['n'] == '99'", "600", "1 + 1", "7 + 7", ""]]));
+    say(&h, "Reactor-1-3", json!([["${'Thing:a'}['n'] == '99'", "600", "1 + 1", "7 + 7"]]));
     let p = "Prediction:Reactor-1-3-0";
     assert_eq!(h.get(p, "state"), json!("open"));
     h.write(p, "by", json!(1.0), "person");
@@ -361,7 +361,7 @@ fn the_seconds_of_a_prediction_are_a_number_above_zero() {
     let h = host();
     staged(&h);
     to_predict(&h);
-    say(&h, "Reactor-1-3", json!([["${'Thing:a'}['n'] == 5", "soon", "", "", ""]]));
+    say(&h, "Reactor-1-3", json!([["${'Thing:a'}['n'] == 5", "soon", "", ""]]));
     assert!(!h.get("Reactor:1", "serr").as_str().unwrap_or("").is_empty(), "the answer is refused");
     assert_eq!(h.get("Prediction:Reactor-1-3-0", "state"), J::Null, "a refused answer made no prediction");
 }
@@ -405,6 +405,17 @@ fn predict_naming_a_later_stage_still_goes_there() {
         let asked = if t == "advance" { "learn" } else { t };
         assert_eq!(h.get("Reactor:1", "sname"), json!(asked), "predict names {t} (learn, fed by a round that did something, comes before advance as for every stage)");
     }
+}
+
+#[test]
+fn a_predict_call_of_four_arguments_is_valid_and_goes_to_edit() {
+    let h = host();
+    staged(&h);
+    to_predict(&h);
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-3", "settings")["schema"]["items"]["maxItems"], json!(5), "the fifth argument is optional");
+    say(&h, "Reactor-1-3", json!([["${'Thing:a'}['n'] == '99'", "600", "", ""]]));
+    assert_eq!(h.get("Reactor:1", "serr"), J::Null);
+    assert_eq!(h.get("Reactor:1", "sname"), json!("edit"));
 }
 
 #[test]

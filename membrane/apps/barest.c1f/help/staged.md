@@ -55,14 +55,14 @@ Read everything you need in one answer.
 
 `predict` is optional (answer [] when you have no expectation): it is a temporal if, a branching operator over time. You give a condition you think will become true, the period to wait for it, and the code to run if it became true within the period and the code to run if it did not. The seat checks the condition and runs the matching one.
 
-What it is for: a temporal if. If you think you should, you give a condition you expect to become true, the period to wait, and the code to run if it did and the code to run if it did not. The seat checks the condition itself and runs one of the two, once; you are told which, and what it returned. Example: after starting a program, `[["${'os::Process:u1'}['rc'] == '0'", "60", "", "", ""]]`.
+What it is for: a temporal if. If you think you should, you give a condition you expect to become true, the period to wait, and the code to run if it did and the code to run if it did not. The seat checks the condition itself and runs one of the two, once; you are told which, and what it returned. Example: after starting a program, `[["${'os::Process:u1'}['rc'] == '0'", "60", "", ""]]`.
 
-Each call is a list of 5 arguments.
+Each call is a list of 4 arguments, or 5 when you name the stage that gets the result.
 Argument 1, the condition: an expression about entities that is true when what you expect has happened, like `${'os::Process:u1'}['rc'] == 0`. Write an entity this way, `${'<entity id>'}['<property>']`: it takes every id, a key with a hyphen included (`${'os::Process:uname-a'}['stdout'] == 'Linux'`); written bare, `os::Process:uname-a.stdout`, a hyphen is a minus. What `edit` wrote is text, so compare with text: `${'Thing:a'}['n'] == '5'`.
 Argument 2, the seconds: how long you give it, as a number.
 Argument 3, if true: a statement that runs once when the condition comes true in time, a write like `('Memory:color').text = 'five'` (the entity in brackets, a dot, the property), not a sentence; an empty text runs nothing.
 Argument 4, if late: a statement of the same form that runs once when the time is up first; an empty text runs nothing.
-Argument 5, the stage that gets the result: one of `examine`, `think`, `edit`, `fork`, `hold`, `release`, `learn`, `advance`, `say`, or an empty text for `edit`. You may go back (to `think` to look something up again) as often as you like; nothing counts the loops, and every round is a request, so go back when it helps.
+Argument 5, optional, the stage that gets the result: one of `examine`, `think`, `edit`, `fork`, `hold`, `release`, `learn`, `advance`, `say`. Leave it out, or write an empty text, for `edit`. You may go back (to `think` to look something up again) as often as you like; nothing counts the loops, and every round is a request, so go back when it helps.
 
 What the branch returns, or the error it raises, comes back to you in the next question with the prediction and its `state`, `hit` or `miss`. A condition that cannot be evaluated is refused when you answer, with the form that works; one that raises an error later is never true: its prediction ends as `miss` when the time is up. What you mean to do is a prediction too: say what the graph will show when you have done it, and by when. The prediction stays on its entity, `Prediction:<id>`. When you expect nothing, answer `[]`.
 
