@@ -1369,9 +1369,10 @@
     ],
     "classes": [
       "Chat",
+      "ChatMessage",
       "Say"
     ],
-    "members": 4,
+    "members": 5,
     "writes": [],
     "claims": [],
     "boot_facts": [

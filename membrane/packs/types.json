@@ -2328,6 +2328,7 @@
     "getters": {
       "Chat.speak_ns": "Text",
       "Chat.speak_voice": "Text",
+      "ChatMessage.channel": "Text",
       "Say.kind": "Text"
     },
     "writes": {},
