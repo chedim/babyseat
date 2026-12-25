@@ -235,7 +235,7 @@
    "properties": {
     "id": "cat",
     "parent": "bit",
-    "label": "the ship's cat",
+    "label": "Butters, the one-eyed tuxedo ship's cat",
     "character": null,
     "head": false,
     "taken_by": "match",

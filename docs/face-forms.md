@@ -23,7 +23,7 @@ Blurp (baby) ─┬─ Peep (chick) ─┬─ Bux (penguin)
             │                    │        └─ Crystal       (far end)
             │                    ├─ Kozak ── Star          (far end)
             │                    ├─ Octopus ── Gas cloud   (far end)
-            │                    ├─ Cat
+            │                    ├─ Butters (cat)
             │                    ├─ Crow
             │                    └─ Owl
             ├─ Axolotl
@@ -45,7 +45,7 @@ Alien: not a child of any form (section 4)
 | Sage | Bit | `sage` | reads and thinks far more than he writes | |
 | Kozak | Bit | `cossack` | acts: files, commands, repairs | |
 | Octopus | Bit | none | many things in parallel, hands parts to tools and peers | |
-| Cat | Bit | none | acts on his own schedule, explores when idle | an independent explorer |
+| Butters (cat) | Bit | none | acts on his own schedule, explores when idle | an independent explorer |
 | Crow | Bit | none | solves puzzles with tools, remembers faces and places | |
 | Owl | Bit | none | awake at night, watches, speaks to raise an alert | |
 | Byte | Bit | none: wears `bubblehead` until its robot head is built (planned `byte`, a bigger Bit with a round bite out of it) | writes notes and records, tidies and links what it knows, and answers from its own store first | the keeper: bits send, bytes keep |
@@ -140,7 +140,7 @@ Labels and the stories behind them (public domain, history or real animals and p
 - Whale: Old Tom, the orca of Eden; not the whale of *Moby-Dick*, whose temper is the opposite.
 - Octopus: Inky, the octopus that escaped from a New Zealand aquarium in 2016; the Kraken of folklore is its grand cousin.
 - Dog: Hachiko and Greyfriars Bobby, real dogs known for their faithfulness.
-- Cat: Mrs Chippy, the ship's cat of the *Endurance*; Unsinkable Sam.
+- Butters (id `cat`): named after the operator's own tuxedo cat, who has one eye; Mrs Chippy, the ship's cat of the *Endurance*, and Unsinkable Sam are the credit of the form.
 - Parrot: Alex, the grey parrot who learned concepts.
 - Crow: Huginn and Muninn, thought and memory (Norse myth); Poe's *The Raven* is public domain, an idea only.
 - Axolotl, Hedgehog: the animals themselves; no individual.
