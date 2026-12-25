@@ -132,6 +132,24 @@ fn nothing_is_sent_before_the_http_peers_link_is_up_and_the_request_goes_out_whe
 }
 
 #[test]
+fn the_start_can_set_a_link_the_last_run_stored_up_to_gone_so_the_first_send_waits_for_the_hello() {
+    // the live seat's state at a restart: `Vm:http.link` is `up` in the store; the start sets it `gone` (the reactor pack's start setter, which needs IMPORT link to write a Vm), so the queue's link gate is shut until the peer says hello
+    cliffvm::expr::set_eval_time_ms(Some(10_000));
+    let dir = tmp("stale-link");
+    let h = open(Some(dir.join("seat.sqlite").to_str().unwrap()), true);
+    h.set_linked("http", false);
+    load(&h, "");
+    h.born("Vm:http", "Vm", props(json!({"kind": "peer", "link": "up"})), "person");
+    h.pump();
+    let mut f = Map::new();
+    f.insert("seat_backend".into(), json!(BACKEND));
+    boot_started(&h, &f, true);
+    h.pump();
+    assert_eq!(h.get("Boot:seat", "refused"), J::Null, "the start's setters all ran");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn the_embed_model_fact_wins_over_the_default() {
     let h = seat_with(&[("embed_model", "nomic-embed-text")]);
     box_(&h);
