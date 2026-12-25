@@ -79,6 +79,12 @@ try {
       assert.ok(face[k].borderTopStyle === 'none' || colour(face[k].borderTopColor), `${tag}: ${k} has no visible border (${face[k].borderTopStyle} ${face[k].borderTopColor})`);
       assert.equal(face[k].outlineStyle, 'none', `${tag}: ${k} has no outline`);
     }
+    // THE ART IS NOT SELECTABLE AND TAKES NO INPUT (the caption under it is text and keeps its behaviour): style, select-all, and what is under the middle of the head
+    assert.equal(face.input.cellsSelect, 'none', tag + ': the cells cannot be selected'); assert.equal(face.input.textSelect, 'none', tag + ': nor the rows of text');
+    assert.equal(face.input.cellsEvents, 'none', tag + ': the cells take no pointer events'); assert.equal(face.input.textEvents, 'none', tag + ': nor the rows');
+    assert.equal(face.input.cellsDrag, 'none', tag + ': the cells cannot be dragged');
+    assert.ok(face.input.row.length >= 8, tag + ': a row of the art to look for'); assert.equal(face.input.selHasRow, false, tag + ': select-all does not copy the art (' + face.input.row + ')');
+    assert.equal(face.input.hitInCells, false, tag + ': nothing in the cells is under the middle of the head');
     assert.equal(face.ns, 'http://www.w3.org/2000/svg'); assert.equal(face.aFill, 'rgb(242, 180, 90)', 'the accent cells are the page\'s amber');
     assert.equal(chat.main && (await call('api.face()')).main.backgroundColor !== 'rgba(0, 0, 0, 0)', false);
     await call('api.turn(0, 0)');   // the head faces front here (the idle turn is head_view.test.mjs): the golden frames are the front

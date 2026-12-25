@@ -49,7 +49,15 @@ try {
     return { H: n, W: n ? g[0].length : 0, g: g.slice(0, n), a: a.slice(0, n), viewBox: svg.getAttribute('viewBox'), svg: svg.getBoundingClientRect().toJSON(), cellsRect: (() => { const r = el('DomNode:now:head:cells').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })(),
       gFill: getComputedStyle(document.querySelector('.nv-hg')).fill, aFill: getComputedStyle(document.querySelector('.nv-ha')).fill,
       head: frameStyle('DomNode:now:head'), main: frameStyle('DomNode:now:main'), cells: frameStyle('DomNode:now:head:cells'), box: frameStyle('DomNode:now:box'), form: frameStyle('DomNode:now:form'),
-      ns: svg.namespaceURI, text_ns: document.querySelector('.nv-hg').namespaceURI };
+      ns: svg.namespaceURI, text_ns: document.querySelector('.nv-hg').namespaceURI,
+      // THE ART TAKES NO INPUT AND CANNOT BE SELECTED (docs/console-face.md 5g): computed style, what select-all copies, what is under the middle of the head
+      input: (() => {
+        const c = getComputedStyle(svg), t = getComputedStyle(document.querySelector('.nv-hg')), r = svg.getBoundingClientRect();
+        const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        const row = g.map((x) => x.trim()).filter((x) => x.length >= 8).sort((x, y) => y.length - x.length)[0] || '';
+        const s = getSelection(); s.removeAllRanges(); document.execCommand('selectAll'); const sel = s.toString(); s.removeAllRanges();
+        return { cellsSelect: c.userSelect, textSelect: t.userSelect, cellsEvents: c.pointerEvents, textEvents: t.pointerEvents, cellsDrag: c.webkitUserDrag, row, selHasRow: row !== '' && sel.includes(row), hitInCells: !!(hit && hit.closest('.nv-headcells')) };
+      })() };
   };
   window.api = {
     snap, face, frame,

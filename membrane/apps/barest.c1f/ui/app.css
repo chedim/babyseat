@@ -275,7 +275,7 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .nv-head { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; border: 0; background: none; box-shadow: none; }
 .nv-headline { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--warn); }
 .nv-headline[hidden] { display: none; }
-.nv-headcells { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.nv-headcells { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; pointer-events: none; }   /* the art cannot be selected, dragged or touched (docs/console-face.md 5g); the caption and the head's own box keep theirs */
 .nv-hg, .nv-ha { font: 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }
 .nv-ha { fill: var(--warn); }
 .nv-main.nv-voice { height: 68vh; border-color: transparent; background: none; box-shadow: none; backdrop-filter: none; }
