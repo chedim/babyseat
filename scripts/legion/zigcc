@@ -1,0 +1,4 @@
+#!/bin/sh
+# the C compiler and linker for x86_64 Linux (musl) on the Mac (docs/memo-on-legion.md "Building the Linux programs on the Mac"): ZIG names the zig binary; the cc crate's own --target=<triple> is dropped (zig names its target by -target)
+for a; do shift; case $a in --target=*) ;; *) set -- "$@" "$a";; esac; done
+exec "${ZIG:?ZIG: the zig binary}" cc -target x86_64-linux-musl "$@"

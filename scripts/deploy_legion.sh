@@ -3,7 +3,7 @@
 #   scripts/deploy_legion.sh build | push | stage | cutover | update
 # LEGION            the ssh host (an alias of ~/.ssh/config)                                 MEMO_PEER_HOST      the address the Legion's own peer services listen on
 # MEMO_EMBED_BACKEND  the Ollama the embeddings ask (the Mac's)                               OLD_SEAT / OLD_DATA  the old seat's program and data folders on this machine
-# DEPLOY_CACHE      where `build` leaves its output (default ~/.cache/memo-legion)
+# DEPLOY_CACHE      where `build` leaves its output (default ~/.cache/memo-legion)                ZIG   the zig binary the peers' C code is built with (docs/memo-on-legion.md)
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 : "${LEGION:?LEGION: the ssh host}"; : "${MEMO_PEER_HOST:?MEMO_PEER_HOST}"; : "${MEMO_EMBED_BACKEND:?MEMO_EMBED_BACKEND}"
@@ -13,12 +13,23 @@ now=$(date +%H%M%S)
 r() { ssh -o BatchMode=yes "$LEGION" "$@"; }
 rhome=$(r 'echo $HOME'); ruser=$(r 'id -un')
 
+peers_linux() {   # graphlink-cron and -http for x86_64 Linux, static (musl), built here: the toolchain of rustup (the cargo on the PATH of this machine may be another), zig for the C code
+  : "${ZIG:?ZIG: the zig binary}"; export ZIG
+  export RUSTC=$(rustup which --toolchain stable rustc) CC_x86_64_unknown_linux_musl="$root/scripts/legion/zigcc" AR_x86_64_unknown_linux_musl="$root/scripts/legion/zigar"
+  export CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER="$root/scripts/legion/zigcc" CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS="-C link-self-contained=no"
+  for p in cron http; do
+    nice -n 15 "$(rustup which --toolchain stable cargo)" install "graphlink-$p" --version "$(cat "$root/GRAPHLINK_VERSION")" --locked --target x86_64-unknown-linux-musl --root "$out/peers" >&2
+    cp "$out/peers/bin/graphlink-$p" "$out/dist/bin/graphlink-$p"
+  done
+}
+
 build() {
-  rm -rf "$out/dist" "$out/engine"; mkdir -p "$out/dist"
+  rm -rf "$out/dist" "$out/engine" "$out/peers"; mkdir -p "$out/dist"
   sh "$root/scripts/dist/fetch_cliffvm.sh" "$(cat "$root/CLIFFVM_VERSION")" x86_64-unknown-linux-gnu "$out/engine"
   mkdir -p "$out/dist/bin"
   # the release has no peers attached (fetch_cliffvm.sh builds them for THIS machine: not for the Legion)
   for b in cliffvm seat-launcher graphlink-bridge; do cp "$out/engine/bin/$b" "$out/dist/bin/$b"; done
+  peers_linux
   (cd "$root" && git archive HEAD membrane/packs membrane/apps) | tar -x -C "$out/dist" --strip-components=1
   cp "$root/scripts/legion/start_memo.py" "$out/dist/start_memo.py"
   cp "$out/engine/VERSION" "$out/dist/ENGINE"

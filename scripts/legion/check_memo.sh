@@ -6,7 +6,7 @@ set -u
 port=${1:?usage: check_memo.sh <port> [peer namespaces]}; shift
 H=${MEMO_HOME:-$HOME/memo}; D=$H/data; [ "${MEMO_STAGE:-}" = 1 ] && D=$H/stage/data
 face=${MEMO_FACE:-$HOME/memo-home/face}
-peers=${*:-"os fs legion-os legion-fs legion-4b legion-1b"}
+peers=${*:-"os fs legion-os legion-fs legion-4b legion-1b cron http"}
 fail() { echo "check_memo: FAIL: $1" >&2; exit 1; }
 q() { python3 -I - "$1" <<'P'
 import json, os, sys, urllib.request

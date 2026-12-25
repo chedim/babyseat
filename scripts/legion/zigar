@@ -1,0 +1,3 @@
+#!/bin/sh
+# the archiver for the same build
+exec "${ZIG:?ZIG: the zig binary}" ar "$@"
