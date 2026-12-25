@@ -3,6 +3,7 @@ usage (memo-seat.service runs it): MEMO_PEER_HOST=<the Legion's own address> MEM
   MEMO_HOME   the seat's folder (default ~/memo): dist/ the program (bin/ packs/ apps/), data/ the store; MEMO_PORT the door (default 4097)
   (the real seat's door listens on MEMO_PEER_HOST, the Legion's LAN address: the page is opened from another machine; the staged one stays on 127.0.0.1)
   MEMO_MAC_HOST  the Mac's LAN address, where its `membrama serve --listen` (ns mac-35b, port 7013) answers the heavy work: a bridge `mac-35b` to it; unset, the seat has no such peer
+  MEMO_MAC_CLAUDE_PORT  with MEMO_MAC_HOST: the port of the Mac's `graphlink-bridge own` for `graphlink-claude` (ns mac-claude): a bridge `mac-claude` to it; unset, no such peer
   MEMO_MODEL  the gguf the chat is answered by (a model peer of the seat: ns membrama), MEMO_CTX its context (default 8192)
   MEMO_STAGE  1: the staged copy (docs/memo-on-legion.md "stage"): the folder MEMO_HOME/stage, the door MEMO_PORT (4098), the face files go to a scratch folder by a file peer of the seat's own,
               and the OS peer of the machine is not reached (a copy of the store must not act on the machine)."""
@@ -36,6 +37,7 @@ peers = [local("memo-os", "os", "graphlink-os", 8192, 4096, ("--out-cap", "1500"
          bridge("legion-fs", 7002, 65536) if not stage else local("memo-legion-fs", "legion-fs", "graphlink-fs", 2048, 65536, ("--root", f"{H}/stage/face")),
          bridge("legion-4b", 7011, 65536), bridge("legion-1b", 7012, 65536),
          *([bridge("mac-35b", 7013, 65536, addr=os.environ["MEMO_MAC_HOST"], again=(30, 2880))] if os.environ.get("MEMO_MAC_HOST") else []),
+         *([bridge("mac-claude", int(os.environ["MEMO_MAC_CLAUDE_PORT"]), 65536, addr=os.environ["MEMO_MAC_HOST"], again=(30, 2880))] if os.environ.get("MEMO_MAC_HOST") and os.environ.get("MEMO_MAC_CLAUDE_PORT") else []),   # the Mac's `graphlink-claude` behind a `graphlink-bridge own` (docs/memo-on-legion.md "The chat on Claude"); the chat is moved to it only by scripts/legion/switch_chat.sh
          *([bridge("legion-speech", int(os.environ["MEMO_SPEECH_PORT"]), 65536)] if os.environ.get("MEMO_SPEECH_PORT") else []),   # the speech peer of the Legion (its unit is installed disabled; docs/voice-presence.md 12c)
          local("memo-cron", "cron", "graphlink-cron", 256, 4096), local("memo-http", "http", "graphlink-http", 256, 65536)]
 model = os.environ.get("MEMO_MODEL")   # the chat's model: a peer of the seat's own, `membrama` as on the Mac (the namespace Chat:main.server names); the program is the one installed on the Legion

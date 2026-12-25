@@ -146,20 +146,32 @@ Memo speaks through `graphlink-speech` on the Legion (graphlink's `docs/speech-p
 
 Turning the row empty again stops it at once; the unit can be stopped with it.
 
-## The chat on Claude (design, 2026-12-25: not built, the Claude peer has no TCP listener)
+## The chat on Claude (Haiku through the CLI login on the Mac; run steps written, nothing started)
 
-Operator: the chat stage answered by Claude through the CLI's own login on the Mac, the workers on local models, nothing that is a credential on the Legion. The chat stage's question (the person's messages, the recall, the graph slice it is shown) goes to Anthropic.
+Operator, 2026-12-25: the chat stage answered by Claude Haiku through the `claude` CLI under the operator's own login on the Mac, the workers on local models, nothing that is a credential on the Legion. What the chat stage is shown (the person's messages, the recall, the graph slice) goes to Anthropic. Nothing here has run against the real CLI.
 
-- **What exists.** `graphlink-claude serve --auth login` (opt-in, never chosen silently, `docs/claude-peer.md` in graphlink) runs the `claude` CLI in print mode with its built-in tools off, as a model peer over shared memory. The CLI's `--model` takes an alias such as `fable`; whether the peer's `--model` takes the full id `claude-fable-5-2` is not verified, and nothing has run against the real CLI.
-- **What is missing.** `graphlink-claude` serves over shared memory only (`docs/tcp-peers.md` in graphlink names it among the peers that do not have `--listen`), and the Legion's seat reaches a peer on the Mac only through `graphlink-bridge connect` to a peer started with `--listen`. It needs the change `graphlink-os` and `graphlink-fs` have: `--listen`, `--tls-dir`, `--secret-file`, through `TcpOwner`, and, because it reads the seat's requests as `membrama` does, the three calls of "A program that also reads the seat" in that page; with its tests. Until then nothing of this runs.
-- **Then.** On the Mac, under the operator's own `claude` login (the operator logs in; the seat and the agents never do): `graphlink-claude serve --listen <the Mac's address>:7014 --ns claude --auth login ...`. On the Legion, a bridge `claude` like `mac-35b` and the peer line `staged` and `continuous` written before `Chat:main.server`, which is written last, by a step the operator runs.
-- **The workers.** A worker started with no model takes `Chat:main.work_server`, else its caller's model (`docs/reactor.md`). `work_server` is not a launch fact and is not set on the Legion (read 2026-12-25: `server` `legion-4b`, `work_server` none), so switching `Chat:main.server` alone sends the workers to Claude. The switch writes `work_server` first, a local model (`legion-4b`, or `mac-35b` once it is up), then `server`.
-- **Proposals, not approved:** port 7014, the namespace `claude`, the model alias, the peer's numbers (the CLI has no token limit option here).
+**The shape: peers are shared-memory programs, bridges do the TCP** (`docs/tcp-peers.md` in graphlink, "A shared-memory peer on a machine with no seat"). On the Mac `graphlink-bridge own` makes the rings like a seat and listens (TLS and a secret); the unmodified `graphlink-claude` attaches to them; the Legion's seat reaches it through a `graphlink-bridge connect` named `mac-claude`, as it reaches `mac-35b`.
+
+```
+# on the Mac, under the operator's login (the operator runs `claude` login first; nothing here reads ~/.claude)
+graphlink-bridge own <the Mac's address>:7014 --peer mac-claude --ns mac-claude --ring 262144 --slots 8192 --key-cap 128 --val-cap 65536 --epoch 1 --spins 1000000 --depth 32 \
+  --allow-remote --secret-file ~/graphlink-peers/mac-claude.secret --tls-dir ~/graphlink-peers/tls-mac-claude --tls-san <the Mac's address>
+graphlink-claude serve --peer mac-claude --ns mac-claude --claude-bin <path of claude> --model haiku --auth login \
+  --slots 8192 --key-cap 128 --val-cap 65536 --epoch 1 --spins 1000000 --depth 32 --nap-ms 500 --term-wait-ms 5000 --die-with-parent
+```
+
+The numbers of the two lines are the same (the peer's regions equal the bridge's); they are those of `mac-35b` (`docs/tcp-peers.md`), a proposal, not approved, as are the port 7014, the name and namespace `mac-claude` (one name for the peer, the namespace and `Chat:main.server`, as `mac-35b`), `--nap-ms 500` and `--term-wait-ms 5000`. Start the bridge first (it makes the rings), then the peer; start them by hand with the process ids written down, and stop only those. `--model haiku` is the CLI's alias (`claude --help` lists `haiku`, `sonnet`, `opus`, `fable`); the full id `claude-haiku-5-5` is not verified with the peer. The secret is 64 hex characters (mode 600) and the Legion's token is minted for the seat's namespace `membrane`, as for `mac-35b` ("The Mac's listener" above): these are the link's, not Anthropic's, and the Legion never holds a Claude key or login.
+
+**The Legion.** `MEMO_MAC_CLAUDE_PORT` (with `MEMO_MAC_HOST`) makes `scripts/legion/start_memo.py` add the bridge `mac-claude` (started again every 30 s for about a day, as `mac-35b`: a Mac that is off or logged out does not stop the seat); `mac-claude.remote.token` and `mac-claude.cert.pem` go into `~/memo/data/peers/` as the `mac-35b` ones do. It is not in `staged_peers`: the chat is not moved by the launcher.
+
+**The switch** is one step, `scripts/legion/switch_chat.sh <server> <work server> [--dry-run]`, run on the Legion with the door's token as `check_memo.sh` reads it: it refuses a `<server>` whose `Vm:<server>` is not `up`, then writes, in this order, `Peer:<server>.staged` true, `Peer:<server>.continuous` false, `Chat:main.work_server`, and last `Chat:main.server`; `--dry-run` prints the four writes and writes nothing. `work_server` first, because a worker started with no model takes `work_server`, else its caller's model (`docs/reactor.md`), and `work_server` is not a launch fact and is unset on the Legion (read 2026-12-25): switching `server` alone would send the workers to Claude. **Local now:** `switch_chat.sh mac-claude legion-4b` (`mac-35b` once it is up). **Back:** `switch_chat.sh legion-4b legion-4b`. `continuous` false is a proposal, not approved: a continuous chat asks the model again the moment a turn ends, and every turn of a staged round is a call under the operator's login.
+
+**The check** is `scripts/legion/ask_once.sh <port>`: one plain question through the door as a person's message, then the reply and the seconds it took (240 s is a proposal); no token or key is printed.
 
 ## Owed
 
 - A reboot test of the whole chain (`systemd-analyze verify` and a `systemctl restart face-live` were run, not a reboot).
 - A model for Memo's chat that answers and fits: the design is "The 35B on the Mac" above (the chat on `legion-4b` with `membrama` of `be291b4` built for the Legion, the chat prompt measured to fit once, `max_new` lowered); the seat's own 4B peer instead of `membrama-4b` is not the plan.
-- The chat on Claude: "The chat on Claude" above; the peer needs `--listen` first.
+- The chat on Claude: "The chat on Claude" above: the run steps are written; nothing of it has run (the CLI login on the Mac is the operator's).
 - The 35B as a remote peer of the Legion's Memo (`mac-35b`, a `graphlink-bridge` to a `membrama serve --listen` on the Mac): the design above, steps 1 to 7; nothing of it is built.
 - An embedder on the Legion (installing Ollama or serving embeddings from `membrama` is a download: it needs the operator's yes); today the embeddings ask the Mac's Ollama through the `http` peer, so they wait while the Mac is off.
