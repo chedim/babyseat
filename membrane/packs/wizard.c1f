@@ -22,6 +22,11 @@ Boot.started on-setter launch-staged-peers:
     FOR n IN [str(x) for x in this.staged_peers if len([p for p in instances('Peer') if p.eid == 'Peer:' + str(x) and p.staged != None]) == 0]:
       ('Peer:' + n).staged = True
       ('Peer:' + n).continuous = True
+-- `peer_contexts` (a dict, model peer name -> its context in tokens, which the launcher knows because it starts the model with it): the peer's `context` is set when it has none, so the one size check (packs/llm_peer.c1f, docs/reactor.md "One check for every request") has a limit; one the owner wrote by hand is left as it is
+Boot.started on-setter launch-peer-contexts:
+  WHEN this.peer_contexts is Dict:
+    FOR n IN [str(x) for x in keys(this.peer_contexts) if ${'Peer:' + str(x)}['context'] == None]:
+      ('Peer:' + n).context = this.peer_contexts[n]
 -- `chat_server` and `chat_settings`: the chat is made a reactor on that model peer as the answered form does (`parents`, `server`, `settings`), only while it has no `server`
 Boot.started on-setter launch-chat-reactor:
   WHEN this.chat_server != None:

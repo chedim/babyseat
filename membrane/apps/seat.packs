@@ -8,7 +8,6 @@ settings
 link_route
 logview
 voice_room
-peer
 wizard
 face
 voice_presence

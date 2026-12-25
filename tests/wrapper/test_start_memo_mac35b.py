@@ -49,6 +49,7 @@ def test_the_model_peers_are_staged_and_the_chat_is_a_reactor_on_the_4b_from_the
     # a model peer that is not `staged` when the chat asks leaves the read of its entity pending for ever (the staged run of 2026-12-24 night: no answer until a restart)
     f = facts_of("m")
     assert json.loads(f["staged_peers"]) == ["legion-4b", "mac-35b"]
+    assert json.loads(f["peer_contexts"]) == {"legion-4b": 8192}, "the size check has the context the 4B is started with"
     assert f["chat_server"] == "legion-4b" and json.loads(f["chat_settings"]) == {"max_new": 2048, "enable_thinking": False}
 
 

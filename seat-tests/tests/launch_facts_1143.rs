@@ -40,3 +40,13 @@ fn launch_facts_on(list: &str) {
     assert_eq!(h.get("membrane::Chat:main", "settings"), json!({"max_new": 2048, "enable_thinking": false}));
     assert_eq!(h.get("membrane::Chat:main", "parents"), json!(["cls:Chat", "cls:reactor"]));
 }
+
+/// the launcher knows the context it started a model with: the fact `peer_contexts` says it, so the size check (docs/reactor.md, "One check for every request") has a limit on a seat whose owner never wrote `Peer:<name>.context` by hand
+#[test]
+fn the_launch_fact_peer_contexts_gives_each_model_peer_its_context_when_it_has_none() {
+    let (h, msgs) = seat("barest.packs", json!({"seat_default": "qwen4", "seat_name": "Memo", "staged_peers": ["legion-4b", "mac-35b"], "peer_contexts": {"legion-4b": 8192}}));
+    assert!(msgs.is_empty(), "{msgs:?}");
+    assert_eq!(h.get("Peer:legion-4b", "context"), json!(8192));
+    assert_eq!(h.get("Peer:legion-4b", "limit"), json!(32768), "the limit is four characters a token");
+    assert!(h.get("Peer:mac-35b", "context").is_null(), "a peer the fact does not name has none");
+}

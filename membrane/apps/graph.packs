@@ -18,6 +18,7 @@ semtext
 mentions
 window
 llm
+peer
 llm_peer
 grammar
 vector

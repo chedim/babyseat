@@ -2686,6 +2686,7 @@
     },
     "writes": {
       "Chat.input": "Text",
+      "Peer.context": "Any",
       "Peer.continuous": "Bool",
       "Peer.entry": "Dict",
       "Peer.staged": "Bool",

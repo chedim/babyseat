@@ -273,6 +273,10 @@
    "wired": false,
    "why": "the model peers whose `Peer:<name>` is made `staged` and `continuous` at the start when it has no `staged` yet (packs/wizard.c1f `launch-staged-peers`): these two settings are what make a local Qwen chat work (docs/reactor.md, the staged mode), and as a launch fact an erase of the store does not lose them; a list of names, for example `[\"membrama\"]`; unset, no peer is touched; told by `--fact staged_peers='[\"membrama\"]'`"
   },
+  "peer_contexts": {
+   "wired": false,
+   "why": "the context, in tokens, of each model peer, a dict name -> tokens (packs/wizard.c1f `launch-peer-contexts`): the launcher knows it because it starts the model with it (`--n-ctx`); the peer's `context` is set at the start when it has none, and the size check of every model request reads it (docs/reactor.md, \"One check for every request\"); a peer the fact does not name has no limit; told by `--fact peer_contexts='{\"legion-4b\": 8192}'`"
+  },
   "chat_server": {
    "wired": false,
    "why": "the model peer's namespace the chat is made a reactor on at the start when `Chat:main` has no `server` yet (packs/wizard.c1f `launch-chat-reactor`: `parents`, `server`, `settings`, as an answered first-use form writes them: docs/messenger.md); a chat that has a `server` is left as it is; unset, the chat is made a reactor only by the wizard's answer; told by `--fact chat_server=<ns>`"

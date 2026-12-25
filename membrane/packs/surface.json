@@ -1619,6 +1619,7 @@
     ],
     "members": 11,
     "writes": [
+      "Peer:*.context",
       "Peer:*.continuous",
       "Peer:*.staged",
       "Peer:claude.entry",
@@ -1644,6 +1645,7 @@
       "chat_server",
       "chat_settings",
       "fs_root",
+      "peer_contexts",
       "seat_backend",
       "seat_cwd",
       "seat_data_dir",

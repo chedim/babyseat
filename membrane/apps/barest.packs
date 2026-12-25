@@ -19,6 +19,7 @@ mentions
 chat
 speak
 llm
+peer
 llm_peer
 grammar
 vector
@@ -37,7 +38,6 @@ logview
 placement
 voice_room
 reactor
-peer
 wizard
 face
 voice_presence
