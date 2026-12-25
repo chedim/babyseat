@@ -1,0 +1,19 @@
+[Unit]
+Description=Memo, the head seat (docs/memo-on-legion.md)
+After=network-online.target graphlink-os.service graphlink-fs.service membrama-4b.service membrama-1b.service
+Wants=network-online.target
+
+[Service]
+User=@USER@
+Environment=PYTHONSAFEPATH=1
+EnvironmentFile=@HOME@/memo/env
+ExecStart=/usr/bin/python3 @HOME@/memo/dist/start_memo.py
+Restart=on-failure
+RestartSec=5
+KillMode=control-group
+TimeoutStopSec=40
+MemoryHigh=3G
+MemoryMax=4G
+
+[Install]
+WantedBy=multi-user.target

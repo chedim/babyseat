@@ -1,0 +1,93 @@
+#!/bin/sh
+# Deploys Memo to the Legion (docs/memo-on-legion.md): build on this machine, copy, install there. Nothing is built on the Legion.
+#   scripts/deploy_legion.sh build | push | stage | cutover | update
+# LEGION            the ssh host (an alias of ~/.ssh/config)                                 MEMO_PEER_HOST      the address the Legion's own peer services listen on
+# MEMO_EMBED_BACKEND  the Ollama the embeddings ask (the Mac's)                               OLD_SEAT / OLD_DATA  the old seat's program and data folders on this machine
+# DEPLOY_CACHE      where `build` leaves its output (default ~/.cache/memo-legion)
+set -eu
+root=$(cd "$(dirname "$0")/.." && pwd)
+: "${LEGION:?LEGION: the ssh host}"; : "${MEMO_PEER_HOST:?MEMO_PEER_HOST}"; : "${MEMO_EMBED_BACKEND:?MEMO_EMBED_BACKEND}"
+OLD_SEAT=${OLD_SEAT:-$HOME/projects/membrane/dist/seat-head}; OLD_DATA=${OLD_DATA:-$HOME/projects/membrane/.membrane-i}
+out=${DEPLOY_CACHE:-$HOME/.cache/memo-legion}
+now=$(date +%H%M%S)
+r() { ssh -o BatchMode=yes "$LEGION" "$@"; }
+rhome=$(r 'echo $HOME'); ruser=$(r 'id -un')
+
+build() {
+  rm -rf "$out/dist" "$out/engine"; mkdir -p "$out/dist"
+  sh "$root/scripts/dist/fetch_cliffvm.sh" "$(cat "$root/CLIFFVM_VERSION")" x86_64-unknown-linux-gnu "$out/engine"
+  mkdir -p "$out/dist/bin"
+  # the release has no peers attached (fetch_cliffvm.sh builds them for THIS machine: not for the Legion)
+  for b in cliffvm seat-launcher graphlink-bridge; do cp "$out/engine/bin/$b" "$out/dist/bin/$b"; done
+  (cd "$root" && git archive HEAD membrane/packs membrane/apps) | tar -x -C "$out/dist" --strip-components=1
+  cp "$root/scripts/legion/start_memo.py" "$out/dist/start_memo.py"
+  cp "$out/engine/VERSION" "$out/dist/ENGINE"
+  echo "build: $(cat "$out/dist/ENGINE") + packs of $(cd "$root" && git rev-parse --short HEAD) at $out/dist"
+}
+
+push() {
+  [ -d "$out/dist" ] || build
+  r "mkdir -p ~/memo && umask 077 && printf 'MEMO_PEER_HOST=%s\nMEMO_EMBED_BACKEND=%s\nMEMO_MODEL=%s\n' '$MEMO_PEER_HOST' '$MEMO_EMBED_BACKEND' '${MEMO_MODEL:-}' > ~/memo/env"
+  rsync -a --delete "$out/dist/" "$LEGION:memo/dist.new/"
+  r "cd ~/memo && { [ -d dist ] && mv dist dist.pre-$now || true; } && mv dist.new dist"
+  sed -e "s|@USER@|$ruser|" -e "s|@HOME@|$rhome|g" "$root/scripts/legion/memo-seat.service" | r 'sudo tee /etc/systemd/system/memo-seat.service >/dev/null && sudo systemctl daemon-reload'
+  echo "push: ~/memo/dist on the Legion (the unit is installed, not enabled: the cutover does that)"
+}
+
+# the credentials and the packs of the data folder, with the modes they have (the token and the door secret are the same files: the page's sign-in keeps working)
+ship_data() {   # <destination folder on the Legion>
+  r "umask 077 && mkdir -p $1/peers"
+  (cd "$OLD_DATA" && tar -c admin.token door.secret packs peers/*.remote.token peers/*.cert.pem) | r "cd $1 && tar -x"
+}
+snapshot() {    # <destination file on the Legion>: a consistent copy of the old store (sqlite .backup: the live file's bytes are never copied)
+  tmp=$(mktemp -d); sqlite3 "$OLD_DATA/seat.sqlite" ".backup $tmp/seat.sqlite"
+  echo "snapshot: $(ls -la "$tmp/seat.sqlite" | awk '{print $5}') bytes, $(sqlite3 "$tmp/seat.sqlite" 'select count(*) from c_journal') journal rows"
+  rsync -a "$tmp/seat.sqlite" "$LEGION:$1"; rm -rf "$tmp"
+}
+
+stage() {
+  r 'sudo systemctl stop memo-stage 2>/dev/null || true'
+  r "rm -rf ~/memo/stage && umask 077 && mkdir -p ~/memo/stage/data ~/memo/stage/face"
+  ship_data "$rhome/memo/stage/data"; snapshot "memo/stage/data/seat.sqlite"
+  r "sudo systemd-run --quiet --unit=memo-stage --uid=$ruser -p MemoryMax=4G -E PYTHONSAFEPATH=1 -E MEMO_STAGE=1 -E MEMO_HOME=$rhome/memo -E MEMO_PEER_HOST=$MEMO_PEER_HOST -E MEMO_EMBED_BACKEND=$MEMO_EMBED_BACKEND -E MEMO_MODEL=${MEMO_MODEL:-} /usr/bin/python3 $rhome/memo/dist/start_memo.py"
+  sleep 25
+  r "MEMO_ROUNDTRIP=membrama MEMO_STAGE=1 MEMO_FACE=$rhome/memo/stage/face/face sh -s 4098 os fs legion-fs legion-4b legion-1b" < "$root/scripts/legion/check_memo.sh"
+}
+
+quiet_old() {   # the old seat's journal does not move for 8 s (a person's turn is not in flight); tries for 10 minutes
+  for i in $(seq 1 60); do
+    a=$(sqlite3 -readonly "$OLD_DATA/seat.sqlite" 'select max(rowid) from c_journal'); sleep 8; b=$(sqlite3 -readonly "$OLD_DATA/seat.sqlite" 'select max(rowid) from c_journal')
+    [ "$a" = "$b" ] && return 0; sleep 2
+  done
+  echo "cutover: the old seat is busy for 10 minutes; nothing was stopped" >&2; return 1
+}
+
+cutover() {
+  quiet_old
+  r 'sudo systemctl stop memo-stage 2>/dev/null || true'
+  # stop the old seat by the pids of ITS OWN processes (the launcher, then what is left of its peers); nothing else is touched
+  P=$(cat "$OLD_DATA/seat.pid"); kill -TERM "$P"; for i in $(seq 1 60); do kill -0 "$P" 2>/dev/null || break; sleep 1; done
+  left=$(ps -axo pid=,command= | awk -v d="$OLD_SEAT/bin/" 'index($0, d) > 0 && $1 != '$$' {print $1}')
+  [ -z "$left" ] || { echo "$left" | xargs kill -TERM; sleep 3; }
+  [ -z "$(ps -axo pid=,command= | awk -v d="$OLD_SEAT/bin/" 'index($0, d) > 0 {print $1}')" ] || { echo "cutover: the old seat's processes are still there" >&2; exit 1; }
+  r "umask 077 && mkdir -p ~/memo/data && { [ -f ~/memo/data/seat.sqlite ] && mv ~/memo/data/seat.sqlite ~/memo/data/seat.sqlite.pre-$now || true; } && rm -f ~/memo/data/seat.sqlite-wal ~/memo/data/seat.sqlite-shm"
+  ship_data "$rhome/memo/data"; snapshot "memo/data/seat.sqlite"
+  sed -e "s|@USER@|$ruser|" -e "s|@HOME@|$rhome|g" "$root/scripts/legion/memo-seat.service" | r 'sudo tee /etc/systemd/system/memo-seat.service >/dev/null'
+  r 'sudo mkdir -p /etc/systemd/system/face-live.service.d && sudo tee /etc/systemd/system/face-live.service.d/10-memo-seat.conf >/dev/null && sudo systemctl daemon-reload && sudo systemctl enable --now memo-seat' < "$root/scripts/legion/face-live-memo.conf"
+  sleep 30
+  r "MEMO_ROUNDTRIP=membrama MEMO_DOOR_HOST=$MEMO_PEER_HOST sh -s 4097" < "$root/scripts/legion/check_memo.sh"
+}
+
+rows() { r "python3 -I -c \"import sqlite3,os; print(sqlite3.connect('file:'+os.path.expanduser('~/memo/data/seat.sqlite')+'?mode=ro', uri=True).execute('select max(rowid) from c_journal').fetchone()[0])\""; }
+update() {
+  build; push
+  for i in $(seq 1 60); do
+    a=$(rows); sleep 8; b=$(rows)
+    [ "$a" = "$b" ] && break; sleep 2
+  done
+  [ "$a" = "$b" ] || { echo "update: Memo is busy for 10 minutes; the new files are in place, restart later with: ssh $LEGION sudo systemctl restart memo-seat" >&2; exit 1; }
+  r 'sudo systemctl restart memo-seat'; sleep 30
+  r "MEMO_DOOR_HOST=$MEMO_PEER_HOST sh -s 4097" < "$root/scripts/legion/check_memo.sh"
+}
+
+case ${1:-} in build) build;; push) push;; stage) stage;; cutover) cutover;; update) update;; *) echo "usage: scripts/deploy_legion.sh build|push|stage|cutover|update" >&2; exit 2;; esac
