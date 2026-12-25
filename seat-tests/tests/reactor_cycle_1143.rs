@@ -707,6 +707,17 @@ fn a_round_that_wrote_an_entity_starts_exactly_one_learn_worker_when_it_ends_and
     assert_eq!(taps(&h).len(), 1, "one tap for the round");
 }
 #[test]
+fn the_learn_worker_is_asked_of_learn_server_when_it_is_set_else_work_server_else_server() {
+    // (work_server, learn_server) -> the server of the tap's worker
+    for (work, learn, want) in [(Some("A"), Some("B"), "B"), (Some("A"), None, "A"), (Some("A"), Some(""), "A"), (None, Some(""), "claude")] {
+        let h = host(); learner(&h); round_that_wrote(&h);
+        if let Some(w) = work { h.write("Reactor:1", "work_server", json!(w), "person"); }
+        if let Some(l) = learn { h.write("Reactor:1", "learn_server", json!(l), "person"); }
+        say(&h, "Reactor-1-7", json!([["a note", "false"]]));
+        assert_eq!(h.get("Reactor:learn-Reactor-1-7", "server"), json!(want), "work {work:?} learn {learn:?}");
+    }
+}
+#[test]
 fn a_round_that_only_read_starts_no_learn_worker() {
     let h = host(); learner(&h); staged(&h);
     say(&h, "Reactor-1-1", json!([]));
