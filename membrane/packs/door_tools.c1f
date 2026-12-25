@@ -135,8 +135,9 @@ Request.rx_lines getter:
   ELSE: concat(['reactions: ' + str(this.rx_full)], ['other changes: ' + join(this.rx_groups, ', ') for x in [1] if len(this.rx_groups) > 0])
 Request.mc_w_text getter:
   WHEN this.mc_write == None: None
-  ELSE WHEN this.mc_done != True: None
+  -- a refused write undoes its whole setter run (cliffvm 0.5.18, a setter run is atomic: `mc_done` is undone with it), so the refusal itself is the answer; it is read before `mc_done`
   ELSE WHEN this.refused != None: 'refused: ' + str(this.refused)
+  ELSE WHEN this.mc_done != True: None
   ELSE WHEN this.mc_w_returned == None: None
   ELSE: join(concat(concat([this.mc_w_head], this.rx_pack_lines), this.rx_lines), '\n')
 
