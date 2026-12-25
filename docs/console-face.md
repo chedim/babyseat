@@ -2,6 +2,8 @@
 
 Mostly design. Built on branch `main`, in no release: `Face:main`'s state getters of section 2 and the files of section 5f that a preview of the face on the host machine reads (`membrane/packs/face.c1f`, test `seat-tests/tests/face_feed_1143.rs`). Not built: the console peer, the frames, the graph, `Face:main.nodes` and everything after section 5f; no unit file exists for them. Related: docs/graph-link.md (section 18, the seat's local peers and the bridges), docs/reactor.md (the staged mode: the stages and the states the face shows), docs/messenger.md (the chat's properties), docs/ui-rebuild-plan.md (the page is c1f view packs; this is the same idea for a text console), docs/porting-brief.md (the rules for c1f and Rust work).
 
+**One renderer for the console and the page** (design, not built): [face-renderer.md](face-renderer.md).
+
 ## 1. What it is
 
 A machine that hosts Memo (the Lenovo box, Ubuntu Server) boots into text mode and shows a login prompt on its console. This replaces what is on `tty1` with a screen that is Memo: a face drawn like a low-resolution video portrait on a phosphor monitor, in front, and a slow graph of the entities Memo is working on, behind. The face says what Memo is doing in one look (idle, thinking, a person waits, writing, in a refusal loop, resting); the graph says what it is touching. A console on another tty keeps the login prompt, so the machine is never locked out of.
