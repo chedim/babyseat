@@ -8,7 +8,7 @@ The heads of the console face (docs/console-face.md) are the nodes of a developm
 
 A form is a character of the face renderer (a set of numbers, `characters.json` of the face; the faces are drawn by the renderer itself, never converted from pictures) and a description of a way of behaving, in plain words. The description is what is compared; the head is only what it looks like.
 
-There are 28 forms. Six have a head of their own today (the Legion's characters `baby`, `chick`, `bubblehead`, `penguin`, `sage` and `cossack`); 22 have none yet and are marked so in the data (`head: false`). Byte, Kilobit, Kilobyte, Megabit and Megabyte are five of the 22: they wear Bit's `bubblehead` until they have one (section 2a).
+There are 28 forms, and every one has a head: a character of the console face on the Legion (a key of its `characters.json`, the `character` of the form in the data; the table below names it and docs/console-face.md 5s says what is live). Six forms had theirs on the Legion already (`baby`, `babytux`, `tux`, `vulcan`, `cossack` and `octopus`; `bubblehead`, Bit's old placeholder, stays in the file); the other 22 were drawn on 2026-12-24 and are live since. Every head is a proposal, not approved, and the page's head (docs/console-face.md 5g) still draws only the baby.
 
 ## 2. The tree
 
@@ -39,33 +39,33 @@ Alien: not a child of any form (section 4)
 | form | grows from | head | what he does | why there |
 |---|---|---|---|---|
 | Blurp | root | `baby` | has done little yet | the start |
-| Amoeba | Blurp | none in the live files: a prototype, `amoeba`, in a scratch copy (docs/console-face.md 5p) | reacts to what is around it: moves toward whatever feeds it, draws back from what does not, no fixed routine, lives among others | the living root: everything alive grows through it (proposal, not approved) |
-| Atom | Blurp | none in the live files: a prototype, `atom`, in a scratch copy (docs/console-face.md 5p) | the smallest unit: a few simple states, almost no structure, does nothing until something touches it | the elementals' root: the non-living forms grow through it (proposal, not approved) |
-| Peep | Amoeba | `chick` | lives among people | people-facing forms start here |
-| Bit | Blurp | `bubblehead` until its robot head is built (planned `bit`, tiny) | small exact units of work with files, commands and tools, in fixed routines; many kinds, none in the lead | the machines' root, the generalist both robot lines start from; Bit alone also flips now and then, an idle bit-flip gag (not built, docs/console-face.md 5h) |
-| Axolotl | Amoeba | none | recovers from every fault, stays young | a trait of a whole life, not of one kind of work |
-| Hedgehog | Amoeba | none | shy, draws back when refused | the same: a temper, shown from the first weeks |
-| Bux | Peep | `penguin` | a steady rhythm, the same things in the same order | the keeper of a household |
-| Dolphin | Peep | none | quick playful exchanges, learns by trying | the talk is many and short |
-| Dog | Peep | none | does what is asked at once and comes back | loyal to a person |
-| Parrot | Peep | none | repeats and learns phrases | talks all the time, mimics |
-| Sage | Amoeba | `sage` | reads and thinks far more than he writes |  |
+| Amoeba | Blurp | `amoeba` (docs/console-face.md 5n) | reacts to what is around it: moves toward whatever feeds it, draws back from what does not, no fixed routine, lives among others | the living root: everything alive grows through it (proposal, not approved) |
+| Atom | Blurp | `atom` (docs/console-face.md 5n) | the smallest unit: a few simple states, almost no structure, does nothing until something touches it | the elementals' root: the non-living forms grow through it (proposal, not approved) |
+| Peep | Amoeba | `babytux` (the chick) | lives among people | people-facing forms start here |
+| Bit | Blurp | `bit` (docs/console-face.md 5m: a tiny robot head, scale 0.32) | small exact units of work with files, commands and tools, in fixed routines; many kinds, none in the lead | the machines' root, the generalist both robot lines start from; Bit alone also flips now and then, an idle bit-flip gag (built, docs/console-face.md 5m) |
+| Axolotl | Amoeba | `axolotl` (docs/console-face.md 5k) | recovers from every fault, stays young | a trait of a whole life, not of one kind of work |
+| Hedgehog | Amoeba | `hedgehog` (docs/console-face.md 5k) | shy, draws back when refused | the same: a temper, shown from the first weeks |
+| Bux | Peep | `tux` (the penguin) | a steady rhythm, the same things in the same order | the keeper of a household |
+| Dolphin | Peep | `dolphin` (docs/console-face.md 5k) | quick playful exchanges, learns by trying | the talk is many and short |
+| Dog | Peep | `dog` (docs/console-face.md 5k) | does what is asked at once and comes back | loyal to a person |
+| Parrot | Peep | `parrot` (docs/console-face.md 5k) | repeats and learns phrases | talks all the time, mimics |
+| Sage | Amoeba | `vulcan` (the sage) | reads and thinks far more than he writes |  |
 | Kozak | Amoeba | `cossack` | acts: files, commands, repairs |  |
-| Octopus | Amoeba | none | many things in parallel, hands parts to tools and peers |  |
-| Butters (cat) | Amoeba | none | acts on his own schedule, explores when idle | an independent explorer |
-| Crow | Amoeba | none | solves puzzles with tools, remembers faces and places |  |
-| Owl | Amoeba | none | awake at night, watches, speaks to raise an alert |  |
-| Byte | Bit | none: wears `bubblehead` until its robot head is built (planned `byte`, a bigger Bit with a round bite out of it) | writes notes and records, tidies and links what it knows, and answers from its own store first | the keeper: bits send, bytes keep |
-| Kilobit | Bit | none: wears `bubblehead` until its robot head is built (planned `kilobit`, a plain, bigger Bit) | many kinds of work in quick mixed runs, in an even balance, kept up for a long life | the doer grown: a thousand bits where Bit is one |
-| Kilobyte | Byte | none: wears `bubblehead` until its robot head is built (planned `kilobyte`, the bitten head, bigger) | the same keeper, years older: the same even round of filing and linking, a large well-ordered store | the keeper grown: eight thousand bits |
-| Megabit | Kilobit | none: wears `bubblehead` until its robot head is built (planned `megabit`, a plain Bit, bigger still) | the whole range of work, around the clock, for years, for many people and peers | the doer at the largest scale: a million bits |
-| Megabyte | Kilobyte | none: wears `bubblehead` until its robot head is built (planned `megabyte`, the bitten head, the biggest) | a vast store kept around the clock for years, for many people and programs, nearly every answer from it | the keeper at the largest scale: eight million bits |
-| Whale | Sage | none | slow and deep, the biggest store, speaks rarely and long | third generation, only after a long life |
-| Crystal | Atom | none in the live files: a prototype, `crystal`, in a scratch copy (docs/console-face.md 5p) | still, exact, rule-bound, almost no errors | the atoms' regular lattice: fixed rules and no change |
-| Star | Gas cloud | none in the live files: a prototype, `star`, in a scratch copy (docs/console-face.md 5p) | always on, produces a great deal, feeds the seats around it | the gas cloud gathered into one centre that shines and feeds the seats around it (the sun) |
-| Gas cloud | Atom | none in the live files: a prototype, `gascloud`, in a scratch copy (docs/console-face.md 5p) | spread over many places, no single centre | the elementals' first: spread thin, no centre; the sun grows from it |
-| Gem | Crystal | none in the live files: a prototype, `gem`, in a scratch copy (docs/console-face.md 5p) | the crystal's exactness cut and polished over a very long life: flawless at the one thing it does, and sought out for it | proposal, not approved: the far end of the atoms' line |
-| Alien | (none) | none in the live files: a prototype, `alien`, in a scratch copy (docs/console-face.md 5p) | fits no form | section 4 |
+| Octopus | Amoeba | `octopus` (the first drawing; the redraw `octopus6`, docs/console-face.md 5o, is not the live octopus until the operator has seen it) | many things in parallel, hands parts to tools and peers |  |
+| Butters (cat) | Amoeba | `butters` (docs/console-face.md 5i) | acts on his own schedule, explores when idle | an independent explorer |
+| Crow | Amoeba | `crow` (docs/console-face.md 5q) | solves puzzles with tools, remembers faces and places |  |
+| Owl | Amoeba | `owl` (docs/console-face.md 5p) | awake at night, watches, speaks to raise an alert |  |
+| Byte | Bit | `byte` (docs/console-face.md 5m: a bigger Bit with a round bite out of it) | writes notes and records, tidies and links what it knows, and answers from its own store first | the keeper: bits send, bytes keep |
+| Kilobit | Bit | `kilobit` (docs/console-face.md 5m: a plain, bigger Bit) | many kinds of work in quick mixed runs, in an even balance, kept up for a long life | the doer grown: a thousand bits where Bit is one |
+| Kilobyte | Byte | `kilobyte` (docs/console-face.md 5m: the bitten head, bigger) | the same keeper, years older: the same even round of filing and linking, a large well-ordered store | the keeper grown: eight thousand bits |
+| Megabit | Kilobit | `megabit` (docs/console-face.md 5m: a plain Bit, bigger still) | the whole range of work, around the clock, for years, for many people and peers | the doer at the largest scale: a million bits |
+| Megabyte | Kilobyte | `megabyte` (docs/console-face.md 5m: the bitten head, the biggest) | a vast store kept around the clock for years, for many people and programs, nearly every answer from it | the keeper at the largest scale: eight million bits |
+| Whale | Sage | `whale` (docs/console-face.md 5l) | slow and deep, the biggest store, speaks rarely and long | third generation, only after a long life |
+| Crystal | Atom | `crystal` (docs/console-face.md 5n) | still, exact, rule-bound, almost no errors | the atoms' regular lattice: fixed rules and no change |
+| Star | Gas cloud | `star` (docs/console-face.md 5n) | always on, produces a great deal, feeds the seats around it | the gas cloud gathered into one centre that shines and feeds the seats around it (the sun) |
+| Gas cloud | Atom | `gascloud` (docs/console-face.md 5n) | spread over many places, no single centre | the elementals' first: spread thin, no centre; the sun grows from it |
+| Gem | Crystal | `gem` (docs/console-face.md 5n) | the crystal's exactness cut and polished over a very long life: flawless at the one thing it does, and sought out for it | proposal, not approved: the far end of the atoms' line |
+| Alien | (none) | `alien` (docs/console-face.md 5n) | fits no form | section 4 |
 
 **The far ends moved with the three roots.** Star is the gas cloud's own later form: what was spread thin gathers into one centre that gives steadily to the seats around it. Gem is the crystal's (proposal, not approved). Fire, water and wind are not forms (not chosen). Kozak, Octopus and Sage no longer have a far end below them (Star, Gas cloud and Crystal left for Atom): theirs are open, and nothing is built for them. Peep, the people-facing form, moved under Amoeba with the other living forms (my pick; the operator did not object).
 
@@ -89,7 +89,7 @@ The two lines Bit, Kilobit, Megabit (the bitline, the doer) and Byte, Kilobyte, 
 
 The six are new characters of the face renderer, named (proposal, not approved) `bit`, `byte`, `kilobit`, `kilobyte`, `megabit` and `megabyte` in `characters.json`; once built they replace the `bubblehead` for these forms, and until then the forms wear `bubblehead` (the data says so). The size is a per-form number, `scale`, in `membrane/packs/face-forms.json` (Bit 0.32, Byte 0.42, Kilobit 0.52, Kilobyte 0.62, Megabit 0.8, Megabyte 1.0: proposals, not approved). The sizes follow the real ladder of the units, which alternates, bit < byte < kilobit < kilobyte < megabit < megabyte (a byte is eight bits, a kilobit a thousand bits, a kilobyte eight thousand, and so on), which is why the sizes of the two lines interleave: Bit 0.32, Byte 0.42, Kilobit 0.52, Kilobyte 0.62, Megabit 0.8, Megabyte 1.0. Bit looks small on purpose: it is the smallest form and the two lines grow from it. Its size, `SCALE` 0.32, is the one the operator approved on the console screen with the patched preview ("perfect", 2026-12-24); the smaller sizes tried before it (0.05 to 0.18) were seen on a player that ignored the scale, so they are discarded.; the other forms have no `scale` and draw at full size, as today. The robot line's body brightness is `BODY_B` 0.55 and `BODY_SHADE` 0.75 (proposals, operator-approved on the same preview): the first prototype's darker body (`BODY_B` 0.27) made the eyes and the mouth float like the Cheshire cat's grin.
 
-**Drawn in a scratch copy, not in the live files (docs/console-face.md 5m).** The renderer needs a `squareness` parameter (a box-like head shape on the same 3D turn) and new parts, as the cossack's lock and the octopus's arms were (pixel eyes, the antenna, the bite and the seam), and a `scale` parameter (shrinks the head inside the same box, its centre kept; the cell grid, the box and the surroundings do not change). The console's renderer (`headrender.py`/`faceparam.py` on the Legion) and the page's (`face_cells.c1f`) are both being edited by other work, so this page records the design and not the code. The checks the build needs, for every character of the line, on the console and on the page: at `scale` 1.0 and squareness 0 the cells are identical to today's golden frames; at the smallest scale (0.32) the whole head and its parts stay inside the box; both "eyes" are visible at every roll and yaw; the page and the console agree cell for cell at the six scales.
+**Drawn, and live on the Legion since docs/console-face.md 5s (5m).** The renderer got a `squareness` parameter (a box-like head shape on the same 3D turn) and new parts, as the cossack's lock and the octopus's arms were (pixel eyes, the antenna, the bite and the seam), and a `scale` parameter (shrinks the head inside the same box, its centre kept; the cell grid, the box and the surroundings do not change). The console's renderer (`headrender.py`/`faceparam.py` on the Legion) and the page's (`face_cells.c1f`) now carry it on the console; the page's (`face_cells.c1f`) does not have it yet. The checks the build needs, for every character of the line, on the console and on the page (the console's are in docs/console-face.md 5m): at `scale` 1.0 and squareness 0 the cells are identical to today's golden frames; at the smallest scale (0.32) the whole head and its parts stay inside the box; both "eyes" are visible at every roll and yaw; the page and the console agree cell for cell at the six scales.
 
 The Atom line (Atom, Gas cloud, Star, Crystal, Gem) is drawn later as bodies or fields by the cell renderer, not as an egg head, and the Amoeba as a soft cell-like body; none has a head today and none is a promise of one.
 

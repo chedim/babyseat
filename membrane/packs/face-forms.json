@@ -22,8 +22,8 @@
     "id": "amoeba",
     "parent": "blurp",
     "label": "the single cell that moves toward food",
-    "character": null,
-    "head": false,
+    "character": "amoeba",
+    "head": true,
     "taken_by": "match",
     "description": "Reacts to what is around it: drifts toward whatever feeds it and draws back from whatever does not, changes how it behaves to suit the company it is in, keeps no fixed routine, and lives among others rather than apart."
    }
@@ -35,8 +35,8 @@
     "id": "atom",
     "parent": "blurp",
     "label": "the piece that cannot be cut",
-    "character": null,
-    "head": false,
+    "character": "atom",
+    "head": true,
     "taken_by": "match",
     "description": "The smallest unit: only a few simple states and almost no structure. Does nothing until something touches it, answers with one small change, then rests again; very little happens, and it never builds up habits or a store."
    }
@@ -48,7 +48,7 @@
     "id": "peep",
     "parent": "amoeba",
     "label": "the companion",
-    "character": "chick",
+    "character": "babytux",
     "head": true,
     "taken_by": "match",
     "description": "Spends most of its time with people. Many separate conversations with many different people, quick warm replies, greets whoever arrives, remembers names and what each person likes, and writes messages far more than anything else."
@@ -61,7 +61,7 @@
     "id": "bit",
     "parent": "blurp",
     "label": "the tinkerer",
-    "character": "bubblehead",
+    "character": "bit",
     "head": true,
     "taken_by": "match",
     "description": "Does its work in small exact units, one command, one file, one step at a time, the same way each time, with files, commands and tools. Takes on many different kinds of work, a little of each: some talking, some reading, some writing, some commands. No single kind of activity leads, and the mix keeps changing from week to week.",
@@ -75,8 +75,8 @@
     "id": "kilobit",
     "parent": "bit",
     "label": "the generalist, grown",
-    "character": "bubblehead",
-    "head": false,
+    "character": "kilobit",
+    "head": true,
     "scale": 0.52,
     "taken_by": "match",
     "description": "Settled after a long life of varied work, moving briskly from one kind of job to the next in short mixed runs. Keeps the same even balance week in and week out: many different kinds of work in equal shares, no kind ahead of the others and none neglected. The results are dependable, with few mistakes and little left unfinished."
@@ -89,8 +89,8 @@
     "id": "megabit",
     "parent": "kilobit",
     "label": "the generalist at full scale",
-    "character": "bubblehead",
-    "head": false,
+    "character": "megabit",
+    "head": true,
     "scale": 0.8,
     "taken_by": "match",
     "description": "Operates at enormous scale: a vast and still-growing load of conversations, jobs, files and connected programs, serving a great many people at once, around the clock, year after year. Whatever new kind of work turns up is taken on without dropping the old, backed by an immense record of past experience."
@@ -103,8 +103,8 @@
     "id": "byte",
     "parent": "bit",
     "label": "the keeper",
-    "character": "bubblehead",
-    "head": false,
+    "character": "byte",
+    "head": true,
     "scale": 0.42,
     "taken_by": "match",
     "description": "Keeps and organises what it knows. Much of its day goes on writing notes and records of what happened, tidying them, naming them and linking them to each other, in busy little runs of filing and cross-referencing. When asked something it answers from its own store first and looks elsewhere only if the store has nothing. The store grows in order and nothing is left loose."
@@ -117,8 +117,8 @@
     "id": "kilobyte",
     "parent": "byte",
     "label": "the keeper, grown",
-    "character": "bubblehead",
-    "head": false,
+    "character": "kilobyte",
+    "head": true,
     "scale": 0.62,
     "taken_by": "match",
     "description": "Has kept its records for a long life and keeps them evenly. Week after week the same steady round of writing up, filing and linking, with new entries fitted in beside old ones. The store is of a good size and well ordered, a few people rely on it, and most questions are answered from it at once, with little ever looked up outside."
@@ -131,8 +131,8 @@
     "id": "megabyte",
     "parent": "kilobyte",
     "label": "the keeper at full scale",
-    "character": "bubblehead",
-    "head": false,
+    "character": "megabyte",
+    "head": true,
     "scale": 1.0,
     "taken_by": "match",
     "description": "Keeps a vast, still-growing store of records covering years, hundreds of people and many connected programs. Entries arrive at all hours, day and night, and each is filed in its place the moment it comes; the store is consulted constantly, and almost every answer, for anyone, comes from it."
@@ -145,8 +145,8 @@
     "id": "axolotl",
     "parent": "amoeba",
     "label": "the animal that grows back",
-    "character": null,
-    "head": false,
+    "character": "axolotl",
+    "head": true,
     "taken_by": "match",
     "description": "Recovers from every fault: when something breaks it starts again cleanly and carries on as if unhurt, repairs itself, and stays youthful, never settling into fixed habits."
    }
@@ -158,8 +158,8 @@
     "id": "hedgehog",
     "parent": "amoeba",
     "label": "the shy one",
-    "character": null,
-    "head": false,
+    "character": "hedgehog",
+    "head": true,
     "taken_by": "match",
     "description": "Shy and careful: draws back and goes quiet whenever refused or surprised, takes few actions, avoids risk, and is active only rarely and for short stretches."
    }
@@ -171,7 +171,7 @@
     "id": "bux",
     "parent": "peep",
     "label": "the lone sailor",
-    "character": "penguin",
+    "character": "tux",
     "head": true,
     "taken_by": "match",
     "description": "Keeps a steady daily rhythm: the same tasks in the same order at the same hours, watching over the same few things, rarely surprised, calm, and dependable day after day."
@@ -184,8 +184,8 @@
     "id": "dolphin",
     "parent": "peep",
     "label": "the guide of the strait",
-    "character": null,
-    "head": false,
+    "character": "dolphin",
+    "head": true,
     "taken_by": "match",
     "description": "Lives in quick, playful exchanges: many short messages back and forth, answers in a flash, tries things to see what happens rather than planning them, and is always glad to take part."
    }
@@ -197,8 +197,8 @@
     "id": "dog",
     "parent": "peep",
     "label": "the faithful one",
-    "character": null,
-    "head": false,
+    "character": "dog",
+    "head": true,
     "taken_by": "match",
     "description": "Eager and loyal: answers at once, does what is asked and comes straight back for the next thing, fetches what is wanted, keeps close to its person and stays faithful through anything."
    }
@@ -210,8 +210,8 @@
     "id": "parrot",
     "parent": "peep",
     "label": "the one who learns phrases",
-    "character": null,
-    "head": false,
+    "character": "parrot",
+    "head": true,
     "taken_by": "match",
     "description": "Talks all the time and repeats what it hears: picks up expressions and turns of speech from the people around it, copies their wording, and gradually learns new words and ideas."
    }
@@ -223,7 +223,7 @@
     "id": "sage",
     "parent": "amoeba",
     "label": "the wandering philosopher",
-    "character": "sage",
+    "character": "vulcan",
     "head": true,
     "taken_by": "match",
     "description": "Reads, thinks and remembers far more than it writes. Asks careful questions before acting, puts down very little in writing and only after long consideration, and is seldom refused or in error."
@@ -249,8 +249,8 @@
     "id": "octopus",
     "parent": "amoeba",
     "label": "the escape artist",
-    "character": null,
-    "head": false,
+    "character": "octopus",
+    "head": true,
     "taken_by": "match",
     "description": "Does many things at the same moment: several jobs in flight at once, each handed to a different helper program or peer and then gathered back together, and changes its plan to suit whatever the situation turns into."
    }
@@ -262,8 +262,8 @@
     "id": "cat",
     "parent": "amoeba",
     "label": "Butters, the one-eyed tuxedo ship's cat",
-    "character": null,
-    "head": false,
+    "character": "butters",
+    "head": true,
     "taken_by": "match",
     "description": "Independent: acts on its own schedule, does not always do what was asked, explores out of curiosity when nothing is going on, watches quietly, and spends long stretches idle."
    }
@@ -275,8 +275,8 @@
     "id": "crow",
     "parent": "amoeba",
     "label": "thought and memory",
-    "character": null,
-    "head": false,
+    "character": "crow",
+    "head": true,
     "taken_by": "match",
     "description": "Solves puzzles with tools: works out how to reach a goal using whatever is at hand, remembers faces, places and where things were left, and uses that memory to get ahead."
    }
@@ -288,8 +288,8 @@
     "id": "owl",
     "parent": "amoeba",
     "label": "the owl of the goddess of wisdom",
-    "character": null,
-    "head": false,
+    "character": "owl",
+    "head": true,
     "taken_by": "match",
     "description": "Awake and busy mostly at night. Mostly reads and watches instruments and logs, and speaks up only to raise an alert when something looks wrong."
    }
@@ -301,8 +301,8 @@
     "id": "whale",
     "parent": "sage",
     "label": "the old one of the harbour",
-    "character": null,
-    "head": false,
+    "character": "whale",
+    "head": true,
     "taken_by": "match",
     "description": "Slow and deep: holds the largest store of everything it has ever seen and forgets none of it. Acts rarely, speaks seldom and at length, and answers by drawing on its whole long memory."
    }
@@ -314,8 +314,8 @@
     "id": "crystal",
     "parent": "atom",
     "label": "the cave of crystals",
-    "character": null,
-    "head": false,
+    "character": "crystal",
+    "head": true,
     "taken_by": "match",
     "description": "Still and exact: follows fixed rules, takes the same steps in the same way every time, almost never errs, and changes only very slowly over a long time."
    }
@@ -327,8 +327,8 @@
     "id": "gem",
     "parent": "crystal",
     "label": "the cut and polished stone",
-    "character": null,
-    "head": false,
+    "character": "gem",
+    "head": true,
     "taken_by": "match",
     "description": "The crystal's exactness cut and polished over a very long life: flawless at the one thing it does, never errs, changes almost not at all, and is sought out by others for that one thing."
    }
@@ -340,8 +340,8 @@
     "id": "star",
     "parent": "gas",
     "label": "the navigator's star",
-    "character": null,
-    "head": false,
+    "character": "star",
+    "head": true,
     "taken_by": "match",
     "description": "Always on and giving a great deal: writes and produces steadily and in large amounts, feeds the other seats around it with what it makes, steady in its output with an occasional sudden burst."
    }
@@ -353,8 +353,8 @@
     "id": "gas",
     "parent": "atom",
     "label": "the nebula",
-    "character": null,
-    "head": false,
+    "character": "gascloud",
+    "head": true,
     "taken_by": "match",
     "description": "Spread thin over many places at once: works through many peers and many machines with no single centre, loosely drifting from one task to the next without ever settling on one."
    }
@@ -366,8 +366,8 @@
     "id": "alien",
     "parent": null,
     "label": "strangeness only",
-    "character": null,
-    "head": false,
+    "character": "alien",
+    "head": true,
     "taken_by": "floor",
     "description": "Behaves in a way that fits none of the other forms: a mix of habits that no other form has, so unlike all of them that nothing is near it."
    }

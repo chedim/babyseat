@@ -19,7 +19,12 @@ const forms = all.filter((f) => f.taken_by === 'match');           // the Alien 
 assert.equal(all.filter((f) => f.taken_by === 'floor').map((f) => f.id).join(), 'alien', 'the Alien is the one form the floor takes');
 const byId = Object.fromEntries(forms.map((f) => [f.id, f]));
 for (const f of forms) assert.ok(f.parent === null || byId[f.parent], `${f.id}: its parent is a form`);
-assert.equal(forms.filter((f) => f.head).length, 6, 'six forms have a head today (the Legion characters)');
+// every form has a head: the character of the console face that draws it (a key of the face's characters.json; docs/console-face.md 5s lists them)
+const CHARACTERS = { blurp: 'baby', peep: 'babytux', bux: 'tux', sage: 'vulcan', kozak: 'cossack', octopus: 'octopus', cat: 'butters', crow: 'crow', owl: 'owl', amoeba: 'amoeba', atom: 'atom', bit: 'bit', kilobit: 'kilobit', megabit: 'megabit', byte: 'byte', kilobyte: 'kilobyte', megabyte: 'megabyte',
+  axolotl: 'axolotl', hedgehog: 'hedgehog', dolphin: 'dolphin', dog: 'dog', parrot: 'parrot', whale: 'whale', crystal: 'crystal', gem: 'gem', star: 'star', gas: 'gascloud' };
+for (const f of forms) { assert.ok(f.head, `${f.id} has a head`); assert.equal(f.character, CHARACTERS[f.id], `${f.id}: its character`); }
+assert.equal(all.find((f) => f.id === 'alien').character, 'alien', 'the Alien has a head too');
+assert.equal(new Set(Object.values(CHARACTERS)).size, Object.keys(CHARACTERS).length, 'one character per form');
 // the head size of the generalist line (docs/face-forms.md section 2a): proposals, not approved; only the six forms of the two lines have a scale
 const SCALES = { bit: 0.32, byte: 0.42, kilobit: 0.52, kilobyte: 0.62, megabit: 0.8, megabyte: 1.0 };
 for (const f of forms) assert.equal(f.scale, SCALES[f.id], `${f.id}: its head scale (undefined = full size)`);
@@ -37,7 +42,6 @@ assert.equal(kids('amoeba'), 'axolotl,cat,crow,hedgehog,kozak,octopus,owl,peep,s
 assert.equal(kids('peep'), 'bux,dog,dolphin,parrot'); assert.equal(kids('sage'), 'whale');
 assert.equal(kids('atom'), 'crystal,gas', 'the elementals are under Atom'); assert.equal(kids('gas'), 'star'); assert.equal(kids('crystal'), 'gem');
 for (const id of ['kozak', 'octopus', 'whale', 'star', 'gem']) assert.equal(kids(id), '', `${id} has no children`);
-for (const id of ['amoeba', 'atom', 'gem']) assert.ok(!byId[id].head && byId[id].character === null, `${id} has no head yet`);
 
 // from: the form he is now; want: the form he must be after the match ('stay' = the same form, 'alien' = taken by the floor,
 // null = printed and not asserted: it records a finding of docs/face-forms.md section 5: a routine-keeper at Blurp goes to Bit, and an odd
