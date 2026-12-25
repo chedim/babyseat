@@ -127,7 +127,7 @@
       "Form",
       "Request"
     ],
-    "members": 65,
+    "members": 67,
     "writes": [
       "*.answer",
       "*.next",
@@ -138,6 +138,7 @@
       "membrane:*.mention",
       "membrane:*.prev",
       "membrane:*.retire",
+      "membrane:*.sent_by",
       "membrane:*.text",
       "membrane:*.via",
       "membrane:*.waiting",
@@ -597,7 +598,7 @@
       "Fetch",
       "SemText"
     ],
-    "members": 42,
+    "members": 43,
     "writes": [
       "*.cache",
       "*.emb_n",

@@ -35,8 +35,11 @@ ChatLine.kind getter: 'line'
 -- so the value-driven construction is what keeps the answer in its turn.
 -- WHAT THE PAGE AND THE ROUTES SEE OF A MESSAGE (the chat is flat): a person's message is the person's row, pending (`queued`) until it is delivered; any other message (the reactor's, the seat's, an agent's, a goal's) is a row of the seat whose words are its `text`.
 -- The row keeps the shape the page has always read (`text` for the person's bubble, `response` for the seat's), so the page looks the same.
-Chat.person getter: this.sent_by == None or this.sent_by == ''
-Chat.flat getter: {'id': after(this.eid, ':message:'), 'text': (this.text if this.person else ''), 'state': 'done', 'response': (None if this.person else this.text), 'tools': [], 'turn': None, 'sent_by': this.sent_by, 'via': this.via, 'agent': this.agent, 'interrupted': None, 'kept': None, 'tool_calls': [], 'delivered': True, 'at': this.at}
+-- a participant is a speaker the seat knows by name: a `Voiceprint:<key>` with a `name` (docs/messenger.md, "A named participant in the chat"); a message whose `sent_by` is its key is a message of a person of the chat
+Chat.participant getter: ${'membrane::Voiceprint:' + str(this.sent_by)}['name'] != None if (this.sent_by != None and this.sent_by != '') else False
+Chat.speaker getter: str(${'membrane::Voiceprint:' + str(this.sent_by)}['name']) if this.participant else (str(this.sent_by) if (this.sent_by != None and this.sent_by != '') else 'person')
+Chat.person getter: this.sent_by == None or this.sent_by == '' or this.participant
+Chat.flat getter: {'id': after(this.eid, ':message:'), 'text': (this.text if this.person else ''), 'state': 'done', 'response': (None if this.person else this.text), 'tools': [], 'turn': None, 'sent_by': this.sent_by, 'name': (this.speaker if this.participant else None), 'via': this.via, 'agent': this.agent, 'interrupted': None, 'kept': None, 'tool_calls': [], 'delivered': True, 'at': this.at}
 Chat.view getter: this.flat
 Chat.stream_view getter: this.flat
 Chat.history_view getter: this.flat
@@ -163,6 +166,8 @@ Request.cm_at on-setter chat-message:
       FOR p IN [x for x in [${'membrane::Chat:main'}['last']] if x != None]:
         membrane::Chat:main:message[id].prev = p
         (p).next = 'membrane::Chat:main:message:' + id
+      FOR by IN ([this.cm_via] if ${'membrane::Voiceprint:' + this.cm_via}['name'] != None else []):
+        membrane::Chat:main:message[id].sent_by = by
       membrane::Chat:main.last = 'membrane::Chat:main:message:' + id
       membrane::Chat:main.waiting = concat(${'membrane::Chat:main'}['waiting'] or [], ['membrane::Chat:main:message:' + id])   -- the person's messages the chat has not answered, oldest first (`unanswered`)
       membrane::Chat:main.last_person = 'membrane::Chat:main:message:' + id   -- the last PERSON message
@@ -239,10 +244,10 @@ Request.r_session getter:
   ELSE WHEN this.cm_events: this.cm_stream
   ELSE: this.cm_get
 -- THE PERSON'S MESSAGES THE CHAT HAS NOT ANSWERED (the main chat): a list, oldest first, each `{eid, text, sent_by, at, recalled}`, those written after the latest reactor stamp (`last_reply_at`); a message that comes while the model works is added. `Vm:<ns>.unprocessed` (link.c1f) is the newest; a Reactor that is the chat sees the list in `IN`.
-Chat.waiting_now getter: [{'eid': m, 'text': str(${m}['text'] or ''), 'sent_by': 'person', 'at': ${m}['at'], 'recalled': str(${m + ':body'}['reminds'] or '')} for m in (this.waiting or ([this.last_person] if this.last_person != None else [])) if (this.last_reply_at == None or this.last_reply_at < ${m}['at'])] if this.eid == 'membrane::Chat:main' else []
+Chat.waiting_now getter: [{'eid': m, 'text': str(${m}['text'] or ''), 'sent_by': str(${m}['speaker']), 'at': ${m}['at'], 'recalled': str(${m + ':body'}['reminds'] or '')} for m in (this.waiting or ([this.last_person] if this.last_person != None else [])) if (this.last_reply_at == None or this.last_reply_at < ${m}['at'])] if this.eid == 'membrane::Chat:main' else []
 -- THE LAST TURNS (docs/reactor.md, "The chat stage"): who said what, the text only, oldest first; the staged question shows them so the model need not read the message entities to know what was just said. The count is a proposal, not approved
 Chat.recent_n getter: 6
-Chat.recent getter: [str(${m}['sent_by'] or 'person') + ': ' + str(${m}['text'] or '') for m in tail([x for x in (this.members or []) if ${x}['via'] != 'account'], this.recent_n)]
+Chat.recent getter: [str(${m}['speaker']) + ': ' + str(${m}['text'] or '') for m in tail([x for x in (this.members or []) if ${x}['via'] != 'account'], this.recent_n)]
 Chat.unanswered getter: this.waiting_now if len(this.waiting_now) > 0 else None
 -- the newest of them: the message a reply is for and `Vm:<ns>.unprocessed` (link.c1f)
 Chat.newest_unanswered getter: (this.waiting_now[len(this.waiting_now) - 1]) if len(this.waiting_now) > 0 else None

@@ -274,3 +274,32 @@ fn the_history_starts_at_this_seat_and_an_attached_message_joins_the_chat() {
     assert_eq!(st, 200, "{body}");
     assert!(read(&run, "membrane::Chat:probe", "last").contains(eid), "the attached message is the chat's last: {}", read(&run, "membrane::Chat:probe", "last"));
 }
+
+// ---- a named participant (docs/messenger.md, "A named participant in the chat") ----
+fn mcp_write(run: &Run, spec: &str, prop: &str, value: J) {
+    let body = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "entity_write", "arguments": {"spec": spec, "prop": prop, "value": value}}}).to_string();
+    let (st, out) = authed(run, "POST", "/mcp", &body);
+    assert_eq!(st, 200, "{out}");
+}
+fn send_via(run: &Run, text: &str, via: &str) -> String {
+    let (st, body) = authed(run, "POST", "/membrane/chat/message", &json!({"text": text, "via": via}).to_string());
+    assert_eq!(st, 202, "{body}");
+    serde_json::from_str::<J>(&body).unwrap()["id"].as_str().unwrap().to_string()
+}
+#[test]
+fn a_post_naming_a_participant_is_that_participants_message_and_the_model_reads_its_name_unsigned() {
+    let (run, _n, _peer) = seat_with_grants("ms-part", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    mcp_write(&run, "membrane::Voiceprint:claude", "name", json!("Claude"));
+    let id = send_via(&run, "the graph is a recording", "claude");
+    assert!(read(&run, &eid(&id, ""), "sent_by").contains("claude"), "{}", read(&run, &eid(&id, ""), "sent_by"));
+    assert!(read(&run, &eid(&id, ""), "person").to_lowercase().contains("true"), "a participant is a person of the chat: {}", read(&run, &eid(&id, ""), "person"));
+    let waiting = read(&run, "membrane::Chat:main", "unanswered");
+    assert!(waiting.contains("Claude") && waiting.contains("the graph is a recording") && !waiting.contains("— Claude"), "the model reads the name, no signature in the text: {waiting}");
+    let other = send_via(&run, "who am i", "nobody");
+    assert!(read(&run, &eid(&other, ""), "sent_by").contains("null"), "a name nobody registered stays a person: {}", read(&run, &eid(&other, ""), "sent_by"));
+    let h = history(&run);
+    let row = h.iter().find(|m| m["id"] == json!(id)).expect("in the history");
+    assert_eq!(row["sent_by"], json!("claude"));
+    assert_eq!(row["name"], json!("Claude"), "the page gets the name");
+}
