@@ -1507,7 +1507,7 @@
       "Form",
       "Wizard"
     ],
-    "members": 9,
+    "members": 11,
     "writes": [
       "Peer:claude.entry",
       "Peer:cron.entry",
@@ -1533,6 +1533,8 @@
       "seat_backend",
       "seat_cwd",
       "seat_data_dir",
+      "seat_default",
+      "seat_name",
       "sql_db",
       "sql_mode",
       "started"

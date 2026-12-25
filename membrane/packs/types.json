@@ -2486,6 +2486,8 @@
       "Wizard.claude_bin": "Text",
       "Wizard.fs_root": "Text",
       "Wizard.missing": "Bool",
+      "Wizard.model_chosen": "Bool",
+      "Wizard.name_chosen": "Bool",
       "Wizard.sql_db": "Any",
       "Wizard.sql_mode": "Text",
       "Wizard.tokens": "Text"
