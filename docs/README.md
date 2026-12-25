@@ -17,6 +17,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [cliffvm.md](cliffvm.md) | the reference: `cliffvm serve` and `run`, facts, the data folder, the dist folder, the door's routes, the chat turn, storage modes, packs the model loads, the history cutover |
 | [settings-groups.md](settings-groups.md) | the settings rows: every row, the one write door, the feed, the first-run window, what is launch-only; the read-only Components list (Phase 1a) |
 | [memo-on-legion.md](memo-on-legion.md) | where Memo's seat runs (the Legion, started at boot by the viewer), what runs where, the one deploy command, the check, backing up, rolling back, what is owed |
+| [peer-delivery.md](peer-delivery.md) | programs on machines as entities: the supervisor per machine, health from the link, a pull checked against the entity's checksum, credentials by file name, the owner-bridge rule, the open decisions (design, not built) |
 | [rosie-migration.md](rosie-migration.md) | moving a Rosie-era seat to this build: the chat history rewrite (in progress) |
 | [release-verification.md](release-verification.md) | the auth checklist: what was proved by which test |
 | [packaging-plan.md](packaging-plan.md) | packaging and the launcher: what is decided, built and in progress (wheels, installer, image) |

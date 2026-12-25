@@ -1,0 +1,57 @@
+# Peer delivery: programs on machines as entities
+
+**Status: design, not built (branch `main`).** Nothing on this page exists yet except where it says so. Written 2026-12-25 after the night the seat moved to the Legion (`docs/memo-on-legion.md`). Every number and name here is a proposal, not approved.
+
+## Why
+
+What went wrong that night, all of it by hand:
+
+- **Programs started by hand with `nohup` have no owner.** A bridge and its peer, started on the Mac for the Legion's seat to reach, were gone within the half hour; nobody was told, and the pid files were then overwritten by a later start.
+- **The seat's "started again every 30 s" is false for a killed bridge.** The Legion's bridge to the Mac was killed by its pid; the seat started it again, and the new process ended at once on `cannot attach the seat's cell table: cannot open region` every 30 s, with `Vm:mac-35b` `gone` until the seat itself restarted (`docs/memo-on-legion.md`, found, not fixed; the fix is the seat's, `cliffvm:src/peers.rs`).
+- **The wrong build ran.** A peer built without TLS (`--tls-dir` refused), a bridge older than the owner mode (`graphlink-bridge own`), a peer built from a source nobody recorded: each found by trying it.
+- **Certificates, tokens and secrets were copied by hand** between machines, and a token has a life: the speech peer's, minted for 30 days on 2026-12-25, ends about 2027-01-24, and nothing says so.
+
+## The shape
+
+**A program on a machine is an entity.** It says what runs, where, and with what: nothing about it lives only in a shell history, a unit file or a launch plist that somebody wrote.
+
+| property | what it holds |
+|---|---|
+| `machine` | the machine that runs it |
+| `binary`, `version`, `sha256` | the program's name, the release or commit it is built from, and the checksum of the file that must be run |
+| `argv` | the flags, as a list (no secret in it) |
+| `regions` | the ring numbers (`slots`, `key-cap`, `val-cap`, `epoch`, `spins`, `depth`, `ring`): the peer and its bridge must agree, so they are written once and both read them |
+| `secret`, `cert`, `token` | the NAMES of the files on the machine (never their content) and the day a token ends |
+| `again` | the seconds between two starts and how many (the seat's `run` fact has these today) |
+
+The class and property names are proposals (decision 1).
+
+**A supervisor per machine runs exactly what the entities say, and starts it again.** launchd on the Mac, systemd on the Legion; nothing new is written in Python or in a new program. The seat renders the unit or the plist from the entity into a file through the machine's file peer, and loads it through the machine's OS peer (`daemon-reload`, `launchctl bootstrap`): both peers exist (`docs/memo-on-legion.md`). What the supervisor runs is what the entity says; a program that is not an entity is not run by it.
+
+**Health is the link state, written back to the graph.** `Vm:<ns>.link` is already `up` or `gone` for every peer the seat reaches. A getter on the program entity reads it (`up`, `gone`, or `never` for one that has not connected), and a peer that is down is visible where the person looks: the page's components list (`docs/settings-groups.md`) and one chat line when it has been `gone` for more than an owner's number of seconds.
+
+**Delivery is a pull, and a checksum that does not match the entity is refused.** The machine fetches the file the entity names, checks its sha256 against `sha256`, and does not run it on a mismatch; a file already there with the right checksum is not fetched again. This is `scripts/dist/fetch_cliffvm.sh`: the tarball's `.sha256`, then its `MANIFEST.sha256` file by file, then its `VERSION`, and nothing left behind when a check fails.
+
+**Credentials stay out of the graph.** The link's secret is a file of 64 hex characters on the owner's machine (mode 600); a token is minted from it (`graphlink token mint --secret-file <file> --sub <sub> --ns <ns> --ttl <seconds>`), copied to the connecting machine, and carries its own end. The entity holds file names and the day a token ends, never a value. A getter `token_days_left` is shown with the peer, so an ending token is a number on the page and not a night spent finding out.
+
+**The owner-bridge rule.** Peers are shared-memory programs; bridges carry the TCP (`docs/tcp-peers.md` in graphlink). On the machine that runs the peer, `graphlink-bridge own` makes the rings and listens (TLS, a secret); on the seat's machine, `graphlink-bridge connect` dials it. A peer is the same program on either side of that. Today several peers also carry a TCP listener of their own (`--listen`: `graphlink-os`, `graphlink-fs`, `graphlink-speech`, `graphlink-voice`, `membrama`): that is the debt, and decision 6 says how it goes.
+
+## What a machine needs to join
+
+One supervisor (launchd or systemd, already there), the bridge binary, the binary of each peer it serves, and a secret file per link. Then its programs are entities, and the supervisor runs them. The first install of those pieces is by hand, once, from the steps in this page's decision 9; every later change is an entity write.
+
+## Rollback
+
+An entity keeps the version and checksum it had before (`was`). Writing them back makes the supervisor run the previous file, which is still on the machine beside the new one (a binary is kept under its checksum, never overwritten). A program that cannot be fetched or fails its checksum leaves the previous one running.
+
+## Open decisions
+
+1. **The class and where it lives.** `Peer:<ns>` already is a model peer's settings entity (`staged`, `continuous`), so a program entity cannot reuse it. Example: `Program:legion:graphlink-os` next to `Peer:legion-os`. **Pick:** a new class `Program`, one entity per program per machine, named `Program:<machine>:<name>`.
+2. **How a machine's supervisor learns what to run.** (a) The seat renders the unit or plist into a file through the machine's file peer and reloads through its OS peer; nothing new is installed. (b) A small agent on each machine reads the entities itself. Example: changing `argv` of the Mac's bridge rewrites its plist and restarts it under (a). **Pick:** (a): no new program, only the two peers every machine already has.
+3. **Where binaries are pulled from.** (a) GitHub release assets of graphlink, per target, with a `.sha256` like cliffvm's. (b) The build machine serves them through its file peer. Example: the Legion's bridge of tonight came from a Mac cross-build that needed a C linker; with (a) it is a download with a checksum. **Pick:** (a), the same fetch script shape; until the release exists, a machine builds and records the checksum in the entity.
+4. **A token's life and its renewal.** The speech peer's token ends in 30 days; the `mac-35b` one was minted for one year (a proposal). Example: on 2027-01-24 the Legion's bridge to the speech peer is refused with `refused: auth` and Memo stops speaking. **Pick:** one year for links inside the house, a `token_days_left` shown on the page, and a renewal that is one entity write that mints a new token and installs it; the number of days is the owner's.
+5. **One `own` bridge per peer, or one for many.** `graphlink-bridge own` takes one `--peer` today. Example: the Mac serves the 35B and could serve a second peer, which means a second bridge process on a second port. **Pick:** one per peer: each has its own rings, secret and restart, and a dead one takes down only itself.
+6. **How the peers' own `--listen` retires.** Example: `graphlink-os serve --listen` works today on the Legion, so it stays until the Legion runs `graphlink-bridge own` for it. **Pick:** one peer at a time, after its machine has the bridge pair running under the supervisor and the seat reaches it through `connect`; its tests move to the bridge; the shared `graphlink-net` owner code (`TcpOwner`) is what `own` uses; `membrama` last, because it is the one that loads a 35B model.
+7. **Who restarts what.** The seat already supervises the bridges it starts (`run` in the `peers` fact) and gives up after `max_restarts`; a machine's supervisor would restart the programs that serve the seat. Example: the Legion's bridge to the Mac is the seat's, the Mac's `own` bridge is launchd's. **Pick:** keep the split, and fix the seat's killed-bridge bug first (the new process must attach a cell table that still exists), because no design helps while a restarted bridge cannot attach.
+8. **What a down peer shows.** Example: the Mac's bridge goes `gone` at 03:10. **Pick:** a row in the components list from the first minute, and one chat line only after it has been `gone` for more than an owner's number of seconds (no number is set here), so a sleeping Mac does not talk all night.
+9. **The first install on a new machine.** Example: the Mac today has a bridge binary in a folder under `~` that nobody recorded. **Pick:** a written list of steps (put the bridge and the OS and file peers in place, make the secret, load the two units) and no script until a second machine really joins, so the script is written from two cases and not one.
