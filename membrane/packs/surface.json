@@ -656,14 +656,16 @@
       "Boot",
       "Face"
     ],
-    "members": 26,
+    "members": 32,
     "writes": [
       "*.content",
+      "*.muted",
       "Face:main=Face()"
     ],
     "claims": [],
     "boot_facts": [
-      "face_ns"
+      "face_ns",
+      "voice_ns"
     ],
     "resident": [
       "Face"

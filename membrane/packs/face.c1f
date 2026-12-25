@@ -7,7 +7,8 @@ IMPORT fs 1
 --   Face:main.state / .stage / .waiting   section 2: what the reactor of `Chat:main` is doing (a person waits, a refusal is asked again, writing, thinking, asleep, idle), the stage of the open question, the number of unanswered messages
 --   Face:main.mood_file / .status_file / .age_file   the text of `face/mood.json`, `face/status.txt` and `face/age.json`: the nearest mood word, its blend and dials (`Mood:main`), the beat; `memo: <state>`; the age and the beat
 --   Face:main.age                         0..1, forward-only: the journal's rows on a log scale between `age_from` (0) and `age_to` (1); `age_top` is the highest it was (a stored property: the store keeps it)
---   Face:main.touch                       the text of `face/touch.json` the host's program writes; nothing reacts to it
+--   Face:main.touch                       the text of `face/touch.json` the host's program writes; only a fresh `mute` tap reacts to it (below)
+--   Face:main.mic_file / .mute_tap        the text of `face/mic.json` {muted, at} (the voice peer's `Mic:main.muted`; muted when unknown); `mute_tap` the `at` of the newest tap on the player's mic button, whose setter flips `Mic:main.muted` when fresh (docs/console-face.md 5f)
 --   Face:main.cue / .cue_at / .cue_file   a cue (docs/console-face.md 5j) the seat sets by one write (`Face:main.cue = 'done'`); `cue_at` is the clock at that write; the beat lets the cue go after `cue_hold_s` (3 s, proposal), so the same name can be written again; `cue_file` is the text of `face/cue.json`: {cue, at}. The head's player plays it when `at` is new
 -- The files are the graphlink-fs peer's (the boot fact `face_ns` names its namespace: `legion-fs` for the Lenovo, `fs` for a peer on the same machine; docs/graph-link.md 18b): one setter writes both while the
 -- peer's link is up (below). No `face_ns`: nothing is written and nothing is read. The beat is the clock in steps of `beat_s`; `mood_file` carries it, so it is rewritten every beat while the seat runs.
@@ -70,12 +71,25 @@ Face.beat on-setter face-cue-clear:
   WHEN str(this.cue or '') != '' and clock - (this.cue_at or 0) >= this.cue_hold_s:
     this.cue = ''
 Face.cue_file getter: str({'cue': str(this.cue or ''), 'at': this.cue_at or 0})
-Face.out getter: [this.mood_file, this.status_file, this.age_file, this.cue_file] if this.up else None
+-- the microphone button (docs/console-face.md 5f): the voice peer's namespace (the boot fact `voice_ns`, as VoiceRoom reads it); the button shows `mic_file`: muted unless the peer says it listens
+Face.voice_ns getter: str(([b.voice_ns for b in instances('Boot') if b.voice_ns != None] or [''])[0])
+Face.mic_muted getter: this.voice_ns == '' or ${this.voice_ns + '::Mic:main'}['muted'] != False
+Face.mic_file getter: str({'muted': this.mic_muted, 'at': this.beat})
+Face.out getter: [this.mood_file, this.status_file, this.age_file, this.cue_file, this.mic_file] if this.up else None
 Face.out on-setter face-write:
   WHEN this.out != None:
     (this.ns + '::File:' + this.dir + '/mood.json').content = this.out[0]
     (this.ns + '::File:' + this.dir + '/status.txt').content = this.out[1]
     (this.ns + '::File:' + this.dir + '/age.json').content = this.out[2]
     (this.ns + '::File:' + this.dir + '/cue.json').content = this.out[3]
+    (this.ns + '::File:' + this.dir + '/mic.json').content = this.out[4]
     (this.ns + '::File:' + this.dir + '/touch.json') = File(path: this.dir + '/touch.json')
 Face.touch getter: str(${this.ns + '::File:' + this.dir + '/touch.json'}['content'] or '') if this.ns != '' else ''
+-- a tap on the player's mic button is `kind: 'mute'` in touch.json; its `at` is `mute_tap`. A tap flips the voice peer's `muted` only while it is fresh (`mute_fresh_s`, 10 s, a proposal), so a touch.json left from before a restart never
+-- flips the microphone; the seat makes no other write to `muted`, and no voice peer means no write at all
+Face.mute_fresh_s getter: 10
+Face.tap getter: {} if this.touch == '' or json(this.touch) is Error else json(this.touch)
+Face.mute_tap getter: this.tap['at'] if this.tap['kind'] == 'mute' else None
+Face.mute_tap on-setter face-mute-toggle:
+  WHEN this.mute_tap != None and this.voice_ns != '' and clock - this.mute_tap < this.mute_fresh_s:
+    (this.voice_ns + '::Mic:main').muted = not this.mic_muted

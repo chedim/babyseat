@@ -135,7 +135,7 @@ The recommended design is **one decision with two layers: an existing model that
 
     peer("memo-legion-voice", "legion-voice", 8192, 4096, [f"{B}/graphlink-bridge", "connect", "<legion-address>:7021", "--peer", "memo-legion-voice", ...the flags of memo-legion-os, with its own token and certificate files...], None, v2=False)
 
-and `--fact voice_ns=legion-voice`; then the service on the Lenovo, still muted. Unmuting is one write (`Mic:main.muted = false`) by the person.
+and `--fact voice_ns=legion-voice`; then the service on the Lenovo, still muted. Unmuting is one write (`Mic:main.muted = false`) by the person. On the Lenovo the person's write is a tap on the mic button in the bottom left corner of the face (docs/console-face.md 5f, "The microphone button"): the player reports the tap, the seat's `Face:main` writes `Mic:main.muted` to its opposite; the seat makes no other write to it, and the unit of the voice peer is enabled only when the operator allows the microphone.
 
 **What was measured** (`voice_presence_1143`, a model that says `silent` to everything and a person who reacts): after 60 labelled decisions the head answers all of the last five utterances in which the seat's name was said, with no false `address`. That is the machinery (labels, learning, handover) working on a made-up signal; **it is not a measure of how well the real model or the real rooms do**: that needs the first week of real logs (section 13).
 
