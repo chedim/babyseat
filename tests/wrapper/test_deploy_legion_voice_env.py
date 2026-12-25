@@ -1,0 +1,27 @@
+"""`scripts/deploy_legion.sh push` writes the seat's env file on the Legion, and with `MEMO_VOICE_PORT` set it carries that port (docs/memo-on-legion.md "The voice peer"): the launcher bridges to the voice peer
+only then. Unset, the line is empty and the launcher sees none."""
+import os
+import subprocess
+import tempfile
+from pathlib import Path
+
+from .test_deploy_legion_bridge import push, repo
+
+
+def env_line(voice: str | None) -> str:
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t); g, old, fix = repo(t)
+        if voice is None: os.environ.pop("MEMO_VOICE_PORT", None)
+        else: os.environ["MEMO_VOICE_PORT"] = voice
+        try: r = push(t, fix, fix, g)
+        finally: os.environ.pop("MEMO_VOICE_PORT", None)
+        assert r.returncode == 0, r.stderr
+        return next(l for l in (t / "calls").read_text().splitlines() if "> ~/memo/env" in l)
+
+
+def test_the_voice_port_is_in_the_env_file_when_it_is_asked_for():
+    assert "'7021' > ~/memo/env" in env_line("7021")
+
+
+def test_without_it_the_env_file_carries_an_empty_port():
+    assert "'' > ~/memo/env" in env_line(None)

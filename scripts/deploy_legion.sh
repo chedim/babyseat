@@ -3,6 +3,7 @@
 #   scripts/deploy_legion.sh build | push | stage | cutover | update
 # LEGION            the ssh host (an alias of ~/.ssh/config)                                 MEMO_PEER_HOST      the address the Legion's own peer services listen on
 # MEMO_SPEECH_PORT  the port of the Legion's speech peer (7022): the seat bridges to it only when set (docs/memo-on-legion.md "The speech peer")
+# MEMO_VOICE_PORT   the port of the Legion's listening peer (7021): the seat bridges to it only when set; the microphone starts muted (docs/memo-on-legion.md "The listening peer")
 # MEMO_MAC_HOST    the Mac's LAN address, where `membrama serve --listen` (ns mac-35b, port 7013) answers the heavy work (unset: no such peer)
 # MEMO_MAC_CLAUDE_PORT  with MEMO_MAC_HOST: the port of the Mac's `graphlink-bridge own` for `graphlink-claude` (the bridge `mac-claude`; unset: none)
 # MEMO_EMBED_BACKEND  the Ollama the embeddings ask (the Mac's)                               OLD_SEAT / OLD_DATA  the old seat's program and data folders on this machine
@@ -63,7 +64,7 @@ push() {
   [ -d "$out/dist" ] || build
   [ -f "$out/dist/BRIDGE" ] || { echo "push: $out/dist has no BRIDGE record: build it again (the bridge of the engine release is older than graphlink $BRIDGE_MIN)" >&2; exit 1; }
   bridge_ok "$(cut -d' ' -f2 "$out/dist/BRIDGE")" || { echo "push: the bridge in $out/dist is older than graphlink $BRIDGE_MIN: build it again from a newer GRAPHLINK_SRC" >&2; exit 1; }
-  r "mkdir -p ~/memo && umask 077 && printf 'MEMO_PEER_HOST=%s\nMEMO_EMBED_BACKEND=%s\nMEMO_MODEL=%s\nMEMO_MAC_HOST=%s\nMEMO_MAC_CLAUDE_PORT=%s\nMEMO_SPEECH_PORT=%s\n' '$MEMO_PEER_HOST' '$MEMO_EMBED_BACKEND' '${MEMO_MODEL:-}' '${MEMO_MAC_HOST:-}' '${MEMO_MAC_CLAUDE_PORT:-}' '${MEMO_SPEECH_PORT:-}' > ~/memo/env"
+  r "mkdir -p ~/memo && umask 077 && printf 'MEMO_PEER_HOST=%s\nMEMO_EMBED_BACKEND=%s\nMEMO_MODEL=%s\nMEMO_MAC_HOST=%s\nMEMO_MAC_CLAUDE_PORT=%s\nMEMO_SPEECH_PORT=%s\nMEMO_VOICE_PORT=%s\n' '$MEMO_PEER_HOST' '$MEMO_EMBED_BACKEND' '${MEMO_MODEL:-}' '${MEMO_MAC_HOST:-}' '${MEMO_MAC_CLAUDE_PORT:-}' '${MEMO_SPEECH_PORT:-}' '${MEMO_VOICE_PORT:-}' > ~/memo/env"
   rsync -a --delete "$out/dist/" "$LEGION:memo/dist.new/"
   r "cd ~/memo && { [ -d dist ] && mv dist dist.pre-$now || true; } && mv dist.new dist"
   sed -e "s|@USER@|$ruser|" -e "s|@HOME@|$rhome|g" "$root/scripts/legion/memo-seat.service" | r 'sudo tee /etc/systemd/system/memo-seat.service >/dev/null && sudo systemctl daemon-reload'
