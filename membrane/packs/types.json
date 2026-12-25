@@ -2244,6 +2244,7 @@
       "Reactor.sleep_at": "Any",
       "Reactor.sleep_for": "Any",
       "Reactor.slog": "Any",
+      "Reactor.slooked": "List(Any)",
       "Reactor.smist": "List(Any)",
       "Reactor.snotes": "Any",
       "Reactor.spend": "Any",

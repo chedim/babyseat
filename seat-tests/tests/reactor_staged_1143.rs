@@ -1532,3 +1532,21 @@ fn a_question_about_a_process_of_the_os_peer_is_given_its_status_and_output() {
     let kq = user(&h, &rid);
     assert!(kq.contains("status = exited") && kq.contains("output = Linux legion 6.8"), "{kq}");
 }
+
+// ---- one write per property per round: the answer of a stage and the next ask must not both rewrite the lookups (docs/reactor.md, "No leftovers") ----
+#[test]
+fn an_examine_that_asks_two_questions_one_for_the_next_stage_does_not_refuse_the_next_ask() {
+    let h = host();
+    staged(&h);
+    say(&h, "Reactor-1-1", json!([["Thing:a", "what is n?", "think"], ["Thing:a", "what is m?", ""]]));
+    assert_eq!(h.get("Reactor:1", "refused"), J::Null, "{}", h.get("Reactor:1", "refused"));
+    assert!(!h.get("Reactor:1", "open").is_null(), "the next stage is asked");
+    for i in 0..2 {
+        let rid = h.get(&format!("Reactor:think-Reactor-1-1-{i}"), "open").as_str().unwrap().to_string();
+        say(&h, &rid, json!("an answer"));
+    }
+    let o = h.get("Reactor:1", "open");
+    say(&h, o.as_str().unwrap(), json!([]));
+    assert_eq!(h.get("Reactor:1", "refused"), J::Null, "{}", h.get("Reactor:1", "refused"));
+    assert!(!h.get("Reactor:1", "open").is_null(), "the round goes on");
+}
