@@ -368,6 +368,8 @@ fn a_forks_reactor_that_was_asking_when_the_seat_stopped_asks_again_after_the_st
     }
     let h = host_at(&store);
     h.load_stored_entities();
+    // the rows of a lazy class load in the background: the start is told once they are all in (else a loaded machine tells it first and the reactor is not there to forget its request)
+    while h.warm_step() {}
     cliffvm::host::boot_started(&h, &serde_json::Map::new(), true);
     h.pump();
     assert!(h.exists("membrane::LlmRequest:Reactor-fork-x-2"), "it is asked again, though nothing had read it");

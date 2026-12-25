@@ -40,11 +40,12 @@ fn staged(h: &Host) {
     h.pump();
 }
 /// the model's answer to a request: the JSON text of a list
-fn say(h: &Host, rid: &str, list: J) {
+fn say(h: &Host, rid: &str, list: J) { say_ns(h, "claude", rid, list) }
+fn say_ns(h: &Host, ns: &str, rid: &str, list: J) {
     let mut reply = Map::new();
     reply.insert("state".into(), json!("done")); reply.insert("chunks".into(), json!(1)); reply.insert("finish".into(), json!("stop"));
-    h.feed_val(&format!("claude::Reply:{rid}"), LinkVal::Props(reply), 1.0);
-    h.feed_val(&format!("claude::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": list.as_str().map(|t| t.to_string()).unwrap_or_else(|| list.to_string())}))), 1.0);
+    h.feed_val(&format!("{ns}::Reply:{rid}"), LinkVal::Props(reply), 1.0);
+    h.feed_val(&format!("{ns}::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": list.as_str().map(|t| t.to_string()).unwrap_or_else(|| list.to_string())}))), 1.0);
     h.pump();
 }
 /// the refusals the reactor keeps (the stage and the words), as one text
@@ -670,4 +671,59 @@ fn the_edit_stage_cannot_write_the_chat_and_says_the_say_question_is_how_to_spea
     answer(&h, json!([[m, "text", "hello"], ["Chat:main", "members", format!("[\"{m}\"]")]]));
     assert_eq!(h.get(m, "text"), J::Null, "nothing was written");
     assert!(mist(&h).contains("say") || chat_mist(&h) > 0, "refused in words");
+}
+
+// ---- the say stage may be answered by another model (docs/reactor.md, "The model slot of each part") ----
+fn asked_of(h: &Host) -> String { h.get(&format!("membrane::LlmRequest:{}", open_of(h).as_str().unwrap()), "server").as_str().unwrap_or("").to_string() }
+fn answer_ns(h: &Host, list: J) { let o = open_of(h); let ns = asked_of(h); say_ns(h, &ns, o.as_str().unwrap(), list); }
+fn haiku(h: &Host) { h.born("Peer:haiku", "Peer", props(json!({})), "person"); h.write("membrane::Chat:main", "say_server", json!("haiku"), "person"); h.pump(); }
+#[test]
+fn only_the_say_question_goes_to_the_say_server_and_the_round_resumes_on_the_server() {
+    let h = chat_reactor();
+    haiku(&h);
+    assert_eq!(asked_of(&h), "claude", "the open think question was asked before");
+    answer_ns(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"));
+    assert_eq!(asked_of(&h), "haiku", "the person's words are asked of the say server");
+    answer_ns(&h, json!("Hello from haiku."));
+    assert_eq!(sname(&h), json!("examine"), "the round goes on where it was");
+    assert_eq!(asked_of(&h), "claude", "the interrupted stage resumes on the server");
+    assert_eq!(replies(&h).len(), 1);
+}
+#[test]
+fn without_a_say_server_the_say_question_goes_to_the_server() {
+    let h = chat_reactor();
+    answer_ns(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"));
+    assert_eq!(asked_of(&h), "claude");
+}
+#[test]
+fn a_say_server_that_is_not_there_leaves_the_person_answered_by_the_server() {
+    let h = chat_reactor();
+    h.write("membrane::Chat:main", "say_server", json!("gone"), "person");
+    h.pump();
+    answer_ns(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"));
+    assert_eq!(asked_of(&h), "claude", "no peer of that name: the server answers");
+}
+
+#[test]
+fn a_reply_and_a_message_of_the_person_in_one_round_both_stay_in_the_chain() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"));
+    let o = open_of(&h);
+    let rid = o.as_str().unwrap();
+    let mut reply = Map::new();
+    reply.insert("state".into(), json!("done")); reply.insert("chunks".into(), json!(1)); reply.insert("finish".into(), json!("stop"));
+    h.feed_val(&format!("claude::Reply:{rid}"), LinkVal::Props(reply), 1.0);
+    h.feed_val(&format!("claude::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": "reply one"}))), 1.0);
+    let m = "membrane::Chat:main:message:002-b";
+    h.born(m, "Chat", props(json!({"text": "again", "at": now() - 0.0001, "via": "chat"})), "person");
+    h.write("membrane::Chat:main", "waiting", json!([m]), "person");
+    h.write("membrane::Chat:main", "last_person", json!(m), "person");
+    h.pump();
+    let rs = replies(&h);
+    assert_eq!(rs.len(), 1, "the reply is made");
+    assert_eq!(h.get("membrane::Chat:main", "unanswered").as_array().map(|a| a.len()), Some(1), "the new message still waits");
 }
