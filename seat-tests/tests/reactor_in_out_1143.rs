@@ -82,7 +82,7 @@ fn a_disabled_field_does_not_exist_for_the_reactor_not_shown_not_set_and_a_chang
     let open = h.get("Reactor:1", "open");
     h.write("Reactor:1", "last", json!("m2"), "person");
     h.pump();
-    assert_eq!(h.get("Reactor:1", "shown"), h.get("Reactor:1", "sent"), "nothing that counts changed");
+    assert_eq!(h.get("Reactor:1", "shown"), h.get("Reactor:1", "sentv"), "nothing that counts changed");
     assert_eq!(h.get("Reactor:1", "open"), open);
     h.write("Reactor:1", "reply", json!({"id": "Reactor-1-1", "text": "", "calls": [{"name": "return", "arguments": {"value": {"last": "forged", "mood": "sad"}, "why": "t"}}]}), "person");
     h.pump();
