@@ -1,0 +1,14 @@
+PACK speak 1
+IMPORT chat 1
+-- MEMO SPEAKS (#1143, docs/voice-presence.md 12c): a reply the reactor made and the main chat attached is spoken through the speech peer (graphlink's docs/speech-peer.md).
+-- The peer's entity is `<speech ns>::Say:<key>`: CREATING it is the request (`text`, `voice`), the peer shows `state` (queued, speaking, done, failed) and `reason` on it, and keeps only its newest
+-- `--keep` finished ones: the seat forgets nothing itself. The key is the reply's id, so a reply is spoken once. The namespace is the boot fact `speech_ns` (default `speech`; the Legion's is `legion-speech`).
+-- THE ONE SWITCH is `Setting:voice.speak` (packs/settings.c1f): empty = the seat speaks nothing (the default), a voice name of the peer = that voice. Nothing here checks the room's microphone (docs/voice-presence.md 12c).
+Say.kind getter: 'say'
+Chat.speak_ns getter: str(([b.speech_ns for b in instances('Boot') if b.speech_ns != None] or ['speech'])[0])
+Chat.speak_voice getter: strip(str(${'Setting:voice.speak'}['current'] or ''))
+-- the same set of new messages the chat's own link takes (packs/chat.c1f `chat-link`: the ones not yet in `delivered`), the main chat only, the reactor's own words only
+Chat.members on-setter chat-speak:
+  WHEN this.members != None and this.eid == 'membrane::Chat:main' and this.speak_voice != '':
+    FOR m IN distinct([x for x in this.members if not (x in (this.delivered or [])) and ${x}['sent_by'] == 'reactor' and strip(str(${x}['text'] or '')) != '']):
+      (this.speak_ns + '::Say:' + after(m, ':message:')) = Say(text: str(${m}['text']), voice: this.speak_voice)

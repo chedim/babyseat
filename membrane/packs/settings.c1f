@@ -84,7 +84,7 @@ Setting.set on-setter setting-set:
 
 -- ---- the rows ------------------------------------------------------------------------------------------------------------------------------
 -- A row with `hidden: True` is a row the settings window does not list (operator 2026-11-14: the Map group, while the field view is DISABLED in the first release: its readers in door_fieldvm.c1f still read the rows).
--- (an id is `<group>.<key>`; the order is the window's: Model, Chat, Map, Home, Import, Access, Limits)
+-- (an id is `<group>.<key>`; the order is the window's: Model, Chat, Voice, Map, Home, Import, Access, Limits)
 Boot.setting_keys getter: ['label', 'help', 'kind', 'live', 'order', 'default', 'min', 'max', 'whole', 'unit', 'fact', 'source', 'source_prop', 'how', 'hidden']
 Boot.setting_rows getter:
   [{'id': 'model.chat', 'order': 1, 'label': 'Model', 'help': 'The model that answers your messages: one the local model server (Ollama) lists. None is picked until you pick one.', 'kind': 'model', 'live': 'live', 'source': 'Minds:seat', 'source_prop': 'loops'},
@@ -96,6 +96,7 @@ Boot.setting_rows getter:
    {'id': 'chat.name', 'order': 6.5, 'label': 'Name', 'help': 'The name the assistant goes by. It is the first thing the assistant is told. Takes effect with the next message.', 'kind': 'text', 'live': 'live', 'default': 'Bob', 'fact': 'seat_name'},
    {'id': 'chat.max_steps', 'order': 7, 'label': 'Most steps per answer', 'help': 'How many tool steps one answer may take. Takes effect with the next message.', 'kind': 'number', 'live': 'live', 'default': 2048, 'min': 1, 'max': 100000, 'whole': True, 'unit': 'steps', 'fact': 'chat_max_turns'},
    {'id': 'chat.timeout', 'order': 8, 'label': 'Answer time limit', 'help': 'How long one answer may run before it is stopped. Takes effect with the next message.', 'kind': 'number', 'live': 'live', 'default': 21600, 'min': 1, 'max': 604800, 'unit': 'seconds', 'fact': 'chat_turn_timeout_s'},
+   {'id': 'voice.speak', 'order': 8.5, 'label': 'Memo speaks', 'help': 'Empty: the assistant speaks nothing. A voice name of the speech peer (memo, ljspeech, bit): each answer it gives in the chat is also said aloud in that voice, through the speaker of the machine the peer runs on. Takes effect with the next answer.', 'kind': 'text', 'live': 'live', 'default': ''},
    {'id': 'map.hidden', 'order': 9, 'label': 'Hidden kinds', 'help': 'Kinds of things the map leaves out.', 'kind': 'list', 'live': 'live', 'default': ['Message', 'SemText', 'Span', 'Request', 'DomNode', 'View', 'Fetch', 'Setting'], 'fact': 'map_hidden', 'hidden': True},
    {'id': 'map.hidden_prefix', 'order': 10, 'label': 'Hidden name starts', 'help': 'Things whose name starts with one of these are left out of the map.', 'kind': 'list', 'live': 'live', 'default': ['Chat:message:', 'Chat:session:', 'Chat:main'], 'fact': 'map_hidden_prefix', 'hidden': True},
    {'id': 'map.window', 'order': 11, 'label': 'Things shown', 'help': 'How many of the most recently active things the map shows.', 'kind': 'number', 'live': 'live', 'default': 150, 'min': 1, 'max': 10000, 'whole': True, 'unit': 'things', 'fact': 'field_window', 'hidden': True},

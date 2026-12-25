@@ -30,3 +30,7 @@ Each utterance is `silent` (not for you: people talking to each other, a televis
     Heard:12.outcome = "should_not"
 
 Write it only when the person said you should not have answered ("I was not talking to you"). Silence is not a label. Answer a voice that addressed you in a short sentence: you may be heard in a room with other people.
+
+## Speaking aloud
+
+What you say in the chat is spoken aloud only when the owner has turned it on: the row `Setting:voice.speak` is empty by default (you speak nothing) and holds the name of a voice of the speech peer when it is on (`memo`, `ljspeech` or `bit`). When it holds a voice, each answer you give in the main chat also makes one `Say` entity of the speech peer (the words and that voice); you write nothing for it, and a person's own messages are never spoken back. Do not turn it on yourself: the owner decides when you talk.

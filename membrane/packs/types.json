@@ -2322,6 +2322,15 @@
       "Setting"
     ]
   },
+  "speak": {
+    "getters": {
+      "Chat.speak_ns": "Text",
+      "Chat.speak_voice": "Text",
+      "Say.kind": "Text"
+    },
+    "writes": {},
+    "findings": []
+  },
   "sql": {
     "getters": {
       "Query.kind": "Text",

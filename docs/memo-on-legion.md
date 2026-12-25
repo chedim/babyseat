@@ -136,6 +136,16 @@ The store is one SQLite file (about 10 MB). `sqlite3 ~/memo/data/seat.sqlite ".b
 2. On the Mac: start the old seat from its backup, `dist/seat-head/restart.sh` (it uses `.membrane-i`, which the cutover did not change). Whatever Memo learned on the Legion after the cutover is in `~/memo/data/seat.sqlite`; copy it off before deciding.
 3. The face files are written by whichever seat runs: with the Mac's seat up again, `face_ns` still reaches the Legion's file peer.
 
+## The speech peer (built in the seat; OFF; its unit is installed and disabled)
+
+Memo speaks through `graphlink-speech` on the Legion (graphlink's `docs/speech-peer.md`; the seat's side is `docs/voice-presence.md` 12c). Nothing is turned on: the unit `graphlink-speech.service` is installed disabled (port 7022, namespace `legion-speech`, the analog card), the seat starts no bridge to it unless `MEMO_SPEECH_PORT` is set, and the row `Setting:voice.speak` is empty, so no `Say` is made. To turn it on, in this order, on the operator's go:
+
+1. On the Legion, make the peer's `speech.secret` and start the unit once (`systemctl enable --now graphlink-speech`): the first start makes `~/graphlink-peers/tls-speech/cert.pem`. Mint its token for the namespace `legion-speech` with `graphlink token mint` as for the other peers (`docs/tcp-peers.md`), and put the seat's two files in the seat's data folder: `peers/legion-speech.remote.token` and `peers/legion-speech.cert.pem` (the same names the other bridges use).
+2. Add `MEMO_SPEECH_PORT=7022` to `~/memo/env` and restart `memo-seat` when no person's turn is open (the launcher then starts the bridge `memo-legion-speech` and sets the fact `speech_ns` to `legion-speech`).
+3. Check that `legion-speech::About:main` shows the voices, then write `Setting:voice.speak` = `memo` (the owner's write, the door's `entity_write`). The next reply Memo posts in the main chat is spoken.
+
+Turning the row empty again stops it at once; the unit can be stopped with it.
+
 ## The chat on Claude (design, 2026-12-25: not built, the Claude peer has no TCP listener)
 
 Operator: the chat stage answered by Claude through the CLI's own login on the Mac, the workers on local models, nothing that is a credential on the Legion. The chat stage's question (the person's messages, the recall, the graph slice it is shown) goes to Anthropic.

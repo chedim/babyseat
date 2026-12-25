@@ -36,6 +36,7 @@ peers = [local("memo-os", "os", "graphlink-os", 8192, 4096, ("--out-cap", "1500"
          bridge("legion-fs", 7002, 65536) if not stage else local("memo-legion-fs", "legion-fs", "graphlink-fs", 2048, 65536, ("--root", f"{H}/stage/face")),
          bridge("legion-4b", 7011, 65536), bridge("legion-1b", 7012, 65536),
          *([bridge("mac-35b", 7013, 65536, addr=os.environ["MEMO_MAC_HOST"], again=(30, 2880))] if os.environ.get("MEMO_MAC_HOST") else []),
+         *([bridge("legion-speech", int(os.environ["MEMO_SPEECH_PORT"]), 65536)] if os.environ.get("MEMO_SPEECH_PORT") else []),   # the speech peer of the Legion (its unit is installed disabled; docs/voice-presence.md 12c)
          local("memo-cron", "cron", "graphlink-cron", 256, 4096), local("memo-http", "http", "graphlink-http", 256, 65536)]
 model = os.environ.get("MEMO_MODEL")   # the chat's model: a peer of the seat's own, `membrama` as on the Mac (the namespace Chat:main.server names); the program is the one installed on the Legion
 if model: peers.append(peer("memo-membrama", "membrama", 8192, 65536, ["/opt/membrama/membrama", "serve", "--peer", "memo-membrama", "--ns", "membrama", "--model", model, "--n-ctx", os.environ.get("MEMO_CTX") or "8192",
@@ -45,7 +46,7 @@ if not stage: peers.insert(2, bridge("legion-os", 7001, 4096))
 cloud = [{"name": "qwen4", "backend": "llamacpp", "base_url": "http://127.0.0.1:8089", "reasoning": {"enabled": False}}]
 facts = {"seat_backend": embed, "embed_model": "mxbai-embed-large", "seat_name": "Memo", "fs_root": H, "ledger": "operator-ledger.jsonl", "seat_default": "qwen4", "field_derivation": "false",
          "memory_budget_mb": "3072", "unload_batch": "50", "face_ns": "legion-fs", "cloud_models": json.dumps(cloud, separators=(",", ":")), "peers": json.dumps(peers, separators=(",", ":")),
-         "staged_peers": json.dumps(["legion-4b"] + (["mac-35b"] if os.environ.get("MEMO_MAC_HOST") else [])), "chat_server": "legion-4b", "chat_settings": json.dumps({"max_new": 2048, "enable_thinking": False})}   # the model peers are `staged` and the chat is a reactor on the 4B from the first start (membrane/packs/wizard.c1f): written after the start, the chat's read of the peer waited for ever
+         "staged_peers": json.dumps(["legion-4b"] + (["mac-35b"] if os.environ.get("MEMO_MAC_HOST") else [])), "chat_server": "legion-4b", "chat_settings": json.dumps({"max_new": 2048, "enable_thinking": False}), **({"speech_ns": "legion-speech"} if os.environ.get("MEMO_SPEECH_PORT") else {})}   # the model peers are `staged` and the chat is a reactor on the 4B from the first start (membrane/packs/wizard.c1f): written after the start, the chat's read of the peer waited for ever
 argv = [f"{B}/seat-launcher", "--port", port, *([] if stage else ["--bind", host]), "--data-dir", D, "--root", R] + [x for k, v in facts.items() for x in ("--fact", f"{k}={v}")]
 env = {k: v for k, v in os.environ.items() if not (k.startswith("CLAUDE") or k in ("AI_AGENT", "CLAUDECODE", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"))}
 sys.exit(subprocess.call(argv, cwd=H, env=env))   # the service stays up while the seat does (KillMode control-group takes the peers with it)

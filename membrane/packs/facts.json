@@ -197,6 +197,10 @@
    "wired": false,
    "why": "the namespace of the `graphlink-voice` peer whose microphone the seat listens through (`legion-voice` for a seat that reaches the Lenovo through a bridge; docs/voice-presence.md 4c): the `voice_presence` pack reads `<ns>::Mic:main.muted` and the face says `listening` while it is false. The peer starts muted and the seat never unmutes it. Unset, nothing is read. Told by `--fact voice_ns=<namespace>`"
   },
+  "speech_ns": {
+   "wired": false,
+   "why": "the namespace of the `graphlink-speech` peer that says the seat's replies aloud (`legion-speech` for a seat that reaches the Legion's speaker through a bridge; default `speech`, a peer on the same machine; docs/voice-presence.md 12c): the `speak` pack makes `<ns>::Say:<reply id>` for each reply of the reactor in the main chat while `Setting:voice.speak` names a voice. Told by `--fact speech_ns=<namespace>`"
+  },
   "fs_root": {
    "wired": false,
    "why": "the folder the `graphlink-fs` peer serves (its `--root`; the wizard's `Peer:fs` and the edit pack's path under it read it; docs/graph-link.md 18b); unset, the seat's working folder `seat_cwd`. Told by `--fact fs_root=<folder>`"

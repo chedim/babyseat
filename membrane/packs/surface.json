@@ -1364,6 +1364,21 @@
       "Setting"
     ]
   },
+  "speak": {
+    "imports": [
+      "chat"
+    ],
+    "classes": [
+      "Chat",
+      "Say"
+    ],
+    "members": 4,
+    "writes": [],
+    "claims": [],
+    "boot_facts": [
+      "speech_ns"
+    ]
+  },
   "sql": {
     "imports": [
       "boot"

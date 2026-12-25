@@ -17,6 +17,7 @@ door_tools
 semtext
 mentions
 chat
+speak
 llm
 llm_peer
 grammar
