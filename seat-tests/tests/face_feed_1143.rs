@@ -163,3 +163,29 @@ fn the_touch_the_host_writes_is_read_back_into_the_face() {
     std::fs::write(root2.join("face/touch.json"), "{\"down\": true, \"x\": 5, \"y\": 6, \"fingers\": 2, \"at\": 3.0}").unwrap();
     until(30, "a touch file made later never reached Face:main", || read(run2.port, "Face:main", "touch").contains("\"fingers\": 2"));
 }
+
+#[test]
+fn a_cue_the_seat_sets_is_a_file_the_head_reads_and_is_let_go_so_the_same_cue_can_come_again() {
+    // docs/console-face.md 5j: `Face:main.cue = 'done'` makes `face/cue.json` = {"cue", "at"}; `at` is the clock of the write, so the same name written again is a new event
+    let (dir, root) = (tmp("seat-c"), tmp("root-c"));
+    let name = format!("f{}x{}", std::process::id() % 100000, common::unique().rsplit('-').next().unwrap());
+    let _names = Names(name.clone());
+    let run = seat(&dir, &root, &name);
+    until(60, "the fs peer never came up", || read(run.port, "Vm:fs", "link").contains("up"));
+    // no cue yet: the file says nothing (an empty name), so a head that starts has nothing to play
+    until(60, "face/cue.json was never written", || parsed(&root, "face/cue.json").is_some());
+    let c0 = parsed(&root, "face/cue.json").unwrap();
+    assert_eq!(c0["cue"], "", "no cue was set: {c0}");
+    // one write, no tool: the cue is the file
+    call(run.port, "entity_write", json!({"spec": "Face:main", "prop": "cue", "value": "done"}));
+    until(30, "the cue never reached face/cue.json", || parsed(&root, "face/cue.json").map_or(false, |c| c["cue"] == "done"));
+    let c1 = parsed(&root, "face/cue.json").unwrap();
+    assert!(c1["at"].as_f64().unwrap() > 1.0e9, "`at` is the clock of the write: {c1}");
+    // the beat lets the cue go (the engine drops a write that changes nothing): the file says no cue, and the same name written again is a new event with a new `at`
+    until(40, "the cue was never let go", || parsed(&root, "face/cue.json").map_or(false, |c| c["cue"] == ""));
+    call(run.port, "entity_write", json!({"spec": "Face:main", "prop": "cue", "value": "done"}));
+    until(30, "the same cue again never moved `at`", || parsed(&root, "face/cue.json").map_or(false, |c| c["cue"] == "done" && c["at"].as_f64().unwrap_or(0.0) > c1["at"].as_f64().unwrap()));
+    // another name
+    call(run.port, "entity_write", json!({"spec": "Face:main", "prop": "cue", "value": "notify"}));
+    until(30, "the next cue never reached face/cue.json", || parsed(&root, "face/cue.json").map_or(false, |c| c["cue"] == "notify"));
+}

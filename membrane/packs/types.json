@@ -1175,6 +1175,8 @@
       "Face.beat": "Num?",
       "Face.beat_s": "Int",
       "Face.character": "Text",
+      "Face.cue_file": "Text",
+      "Face.cue_hold_s": "Int",
       "Face.dir": "Text",
       "Face.kind": "Text",
       "Face.mood_file": "Text",
@@ -1192,7 +1194,9 @@
     },
     "writes": {
       "*.content": "Text?",
-      "Face.age_top": "Num?"
+      "Face.age_top": "Num?",
+      "Face.cue": "Text",
+      "Face.cue_at": "Num"
     },
     "findings": [],
     "resident": [
