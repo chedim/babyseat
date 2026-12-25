@@ -2333,6 +2333,7 @@
       "Reactor.fails": "Num?",
       "Reactor.fin": "Any",
       "Reactor.flaw": "Any",
+      "Reactor.fsrv": "Any",
       "Reactor.fview": "Any",
       "Reactor.held": "Any",
       "Reactor.n": "Num?",

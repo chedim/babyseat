@@ -175,16 +175,46 @@ fn a_staged_reactor_whose_peer_the_seat_runs_asks_only_when_that_peer_is_up() {
 }
 
 #[test]
-fn a_question_the_peer_never_took_is_asked_again_after_120_seconds_and_one_it_took_is_waited_for() {
+fn a_question_out_for_120_seconds_is_asked_again_whether_or_not_the_peer_took_it() {
     let h = host();
     staged(&h);
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"));
     h.write("Reactor:1", "asked_at", json!(1.0), "person");
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "no Reply for it: it was never taken");
     assert_eq!(h.get("Reactor:1", "sname"), json!("examine"), "the same stage is asked again");
+    // the peer took it (its model process may have died: the bridge stays up and the Reply stays `running`)
     h.feed_val("claude::Reply:Reactor-1-2", LinkVal::Props(props(json!({"state": "running"}))), 1.0);
+    h.write("Reactor:1", "asked_at", json!(now() - 5.0), "person");
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "out for less than 120 s: waited for");
     h.write("Reactor:1", "asked_at", json!(1.0), "person");
-    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the peer took it: it is waited for");
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-3"), "out for more than 120 s, taken or not: asked again");
+}
+
+#[test]
+fn a_changed_server_asks_an_open_request_again_at_once_of_the_new_server_even_when_the_old_peer_took_it() {
+    let h = host();
+    staged(&h);
+    h.born("Peer:other", "Peer", props(json!({"staged": true})), "person");
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-1"));
+    h.feed_val("claude::Reply:Reactor-1-1", LinkVal::Props(props(json!({"state": "running"}))), 1.0);
+    h.write("Reactor:1", "server", json!("other"), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "asked again at once");
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-1-2", "server"), json!("other"), "of the current server");
+}
+
+#[test]
+fn a_changed_server_is_not_made_to_wait_out_the_pause_of_the_failures_of_the_old_one() {
+    let h = host();
+    staged(&h);
+    h.born("Peer:other", "Peer", props(json!({"staged": true})), "person");
+    fail_ns(&h, "claude", "Reactor-1-1", "the model process died");
+    assert!(h.get("Reactor:1", "open").is_null() || h.get("Reactor:1", "open") == json!("Reactor-1-1"), "the failed answer waits for its pause");
+    for _ in 0..3 { h.pump(); }
+    h.write("Reactor:1", "server", json!("other"), "person");
+    h.pump();
+    let o = h.get("Reactor:1", "open");
+    assert!(!o.is_null() && h.get(&format!("membrane::LlmRequest:{}", o.as_str().unwrap()), "server") == json!("other"), "asked of the new server at once: {o}");
 }
 
 /// a worker whose model has no peer the seat runs (a `Peer:` made by a write, listed among the models, nothing answers for it): its question will not be taken, so the work ends and its note says which model did not take it; the chat reads the note and tells the person
