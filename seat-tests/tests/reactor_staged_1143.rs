@@ -1821,3 +1821,36 @@ fn every_writer_of_a_model_request_is_one_whose_answer_goes_through_the_one_size
     writers.sort();
     assert_eq!(writers, vec!["grammar:1", "reactor:2", "voice_presence:1"], "a new writer of a model request: it goes through llm_peer's `answer`, and a worker or an ask that must send nothing reads `Peer.limit` first; add it here");
 }
+
+// ---- an id argument is an entity id (docs/reactor.md, "An id is an id"): one line, no whitespace, `[ns::]Class:segment...`, class upper-case ----
+fn blob() -> String { format!("{} {}", "Read the whole of Chat:main and its members", "x".repeat(5000)) }
+fn one_line_refusal(h: &Host, arg: &str) {
+    let m = mist(h);
+    assert!(m.contains(&format!("{arg} is not an entity id (got Read the whole of Chat:main and its memb")), "{m}");
+    assert!(m.len() < 400, "one short line, not the blob: {}", m.len());
+}
+#[test]
+fn an_examine_target_that_is_a_blob_of_text_is_refused_in_one_line_and_not_asked_again_with_it() {
+    let h = host(); staged(&h);
+    say(&h, "Reactor-1-1", json!([[blob(), "", "edit"]]));
+    one_line_refusal(&h, "the thing to examine");
+    assert_eq!(h.get("Reactor:1", "sname"), json!("think"), "a refused answer is not asked again at once");
+    assert!(user(&h, "Reactor-1-2").len() < 30000, "the next question does not carry the blob");
+    assert!(!user(&h, "Reactor-1-2").contains(&"x".repeat(200)), "the blob is not in the next question");
+}
+#[test]
+fn an_examine_of_a_property_or_a_getter_of_a_well_formed_id_still_passes() {
+    let h = host(); staged(&h);
+    h.born("fs::File:a-b.log:c", "File", props(json!({"n": 1})), "person");
+    say(&h, "Reactor-1-1", json!([["Thing:a", "", "edit"], ["Thing:a.n", "", "edit"], ["Unknown:never", "", "edit"]]));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("edit"), "{}", mist(&h));
+}
+#[test]
+fn a_fork_target_that_is_a_blob_of_text_is_refused_in_one_line() {
+    let h = host(); staged(&h);
+    to_edit_c(&h);
+    say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5", ""]]));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("fork"));
+    say(&h, "Reactor-1-5", json!([["look at it", "", blob(), ""]]));
+    one_line_refusal(&h, "the entity of the fork");
+}
