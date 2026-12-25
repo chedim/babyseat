@@ -2,6 +2,7 @@
 usage (memo-seat.service runs it): MEMO_PEER_HOST=<the Legion's own address> MEMO_EMBED_BACKEND=<an Ollama address> PYTHONSAFEPATH=1 python3 start_memo.py
   MEMO_HOME   the seat's folder (default ~/memo): dist/ the program (bin/ packs/ apps/), data/ the store; MEMO_PORT the door (default 4097)
   (the real seat's door listens on MEMO_PEER_HOST, the Legion's LAN address: the page is opened from another machine; the staged one stays on 127.0.0.1)
+  MEMO_MAC_HOST  the Mac's LAN address, where its `membrama serve --listen` (ns mac-35b, port 7013) answers the heavy work: a bridge `mac-35b` to it; unset, the seat has no such peer
   MEMO_MODEL  the gguf the chat is answered by (a model peer of the seat: ns membrama), MEMO_CTX its context (default 8192)
   MEMO_STAGE  1: the staged copy (docs/memo-on-legion.md "stage"): the folder MEMO_HOME/stage, the door MEMO_PORT (4098), the face files go to a scratch folder by a file peer of the seat's own,
               and the OS peer of the machine is not reached (a copy of the store must not act on the machine)."""
@@ -27,13 +28,14 @@ def local(name, ns, binary, slots, val, extra=()):
     exe = program(binary)
     return exe and peer(name, ns, slots, val, [exe, "serve", "--peer", name, "--ns", ns, *extra, "--slots", str(slots), "--key-cap", "128", "--val-cap", str(val), "--epoch", "1", "--spins", "1000000",
         "--depth", "32", "--nap-ms", "500", "--die-with-parent", "--token-file", tok(name)] + v2args)
-def bridge(ns, port_, val):   # the Legion's own services (membrama-4b/1b, graphlink-os/fs): the names and namespaces are the ones the seat had on the Mac; the address is the Legion's own
+def bridge(ns, port_, val, addr=host):   # the Legion's own services (membrama-4b/1b, graphlink-os/fs): the names and namespaces are the ones the seat had on the Mac; the address is the Legion's own
     name = f"memo-{ns}"
-    return peer(name, ns, 8192, val, [f"{B}/graphlink-bridge", "connect", f"{host}:{port_}", "--peer", name, "--slots", "8192", "--key-cap", "128", "--val-cap", str(val), "--epoch", "1", "--spins", "1000000",
-        "--depth", "32", "--die-with-parent", "--token-file", tok(name), "--remote-token-file", f"{D}/peers/{ns}.remote.token", "--tls-cert", f"{D}/peers/{ns}.cert.pem", "--tls-name", host], v2=False)
+    return peer(name, ns, 8192, val, [f"{B}/graphlink-bridge", "connect", f"{addr}:{port_}", "--peer", name, "--slots", "8192", "--key-cap", "128", "--val-cap", str(val), "--epoch", "1", "--spins", "1000000",
+        "--depth", "32", "--die-with-parent", "--token-file", tok(name), "--remote-token-file", f"{D}/peers/{ns}.remote.token", "--tls-cert", f"{D}/peers/{ns}.cert.pem", "--tls-name", addr], v2=False)
 peers = [local("memo-os", "os", "graphlink-os", 8192, 4096, ("--out-cap", "1500")), local("memo-fs", "fs", "graphlink-fs", 2048, 65536, ("--root", H)),
          bridge("legion-fs", 7002, 65536) if not stage else local("memo-legion-fs", "legion-fs", "graphlink-fs", 2048, 65536, ("--root", f"{H}/stage/face")),
          bridge("legion-4b", 7011, 65536), bridge("legion-1b", 7012, 65536),
+         *([bridge("mac-35b", 7013, 65536, addr=os.environ["MEMO_MAC_HOST"])] if os.environ.get("MEMO_MAC_HOST") else []),
          local("memo-cron", "cron", "graphlink-cron", 256, 4096), local("memo-http", "http", "graphlink-http", 256, 65536)]
 model = os.environ.get("MEMO_MODEL")   # the chat's model: a peer of the seat's own, `membrama` as on the Mac (the namespace Chat:main.server names); the program is the one installed on the Legion
 if model: peers.append(peer("memo-membrama", "membrama", 8192, 65536, ["/opt/membrama/membrama", "serve", "--peer", "memo-membrama", "--ns", "membrama", "--model", model, "--n-ctx", os.environ.get("MEMO_CTX") or "8192",
