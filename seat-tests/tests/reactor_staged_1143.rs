@@ -843,3 +843,19 @@ fn a_say_asked_of_a_peer_that_is_no_longer_the_say_peer_is_asked_again_of_the_cu
     assert_ne!(open_of(&h), o, "the question that waits on the old peer is retired");
     assert_eq!(asked_of(&h), "claude", "and asked again of the current slot, without waiting 120 seconds");
 }
+
+#[test]
+fn what_the_person_asked_stays_in_front_of_the_work_stages_after_the_say_and_ends_with_the_round() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"));
+    assert_eq!(h.get("membrane::Chat:main", "srequest"), json!([]), "nothing answered yet");
+    answer(&h, json!("let me do that now"));
+    assert_eq!(sname(&h), json!("examine"), "the round goes on");
+    assert_eq!(h.get("membrane::Chat:main", "srequest"), json!(["hello?"]), "the request is kept");
+    let q = user(&h, open_of(&h).as_str().unwrap());
+    assert!(q.contains("hello?") && q.contains("still yours to do"), "the work stage is shown it: {q}");
+    // the round runs to its advance: the request ends with it
+    for _ in 0..12 { if h.get("membrane::Chat:main", "srequest") == json!([]) { break; } let s = sname(&h); let a = if s == json!("advance") { json!([["noted", "true"]]) } else { json!([]) }; answer(&h, a); }
+    assert_eq!(h.get("membrane::Chat:main", "srequest"), json!([]), "the advance ended the round and its request");
+}
