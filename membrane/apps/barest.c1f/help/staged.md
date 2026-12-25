@@ -34,7 +34,7 @@ Read everything you need in one answer.
 `predict` says what the graph will show once you have acted, and by when.
 
 Each call is a list of 4 arguments.
-Argument 1, the condition: an expression about entities that is true when what you expect has happened, like `${'os::Process:u1'}['exit'] == 0`. What `edit` wrote is text, so compare with text: `${'Thing:a'}['n'] == '5'`.
+Argument 1, the condition: an expression about entities that is true when what you expect has happened, like `${'os::Process:u1'}['rc'] == 0`. What `edit` wrote is text, so compare with text: `${'Thing:a'}['n'] == '5'`.
 Argument 2, the seconds: how long you give it, as a number.
 Argument 3, if true: cliff that runs once when the condition comes true in time; an empty text runs nothing.
 Argument 4, if late: cliff that runs once when the time is up first; an empty text runs nothing.
@@ -54,7 +54,7 @@ What changed is listed above the question, one line for each value: `entity.prop
 
     [["Thing:a", "n", "5"], ["Thing:a", "m", "[1, 2]"]]
 
-To answer the person (only the chat does: a worker you started does not, its note is what it has to say), make a message: write the `text` of a new `Chat:main:message:<id>`, with the id the question suggests, then write `members` of `Chat:main`: the ids it has, and the new one, as a list written as JSON text. A message of the person that waits needs an answer, unless what you started is still running: then hold it, and you are asked again when it changes.
+To answer the person (only the chat does: a worker you started does not, its note is what it has to say), make a message: write the `text` of a new `Chat:main:message:<id>`, with the id the question suggests, then write `members` of `Chat:main`: the ids it has, and the new one, as a list written as JSON text. A message of the person that waits needs an answer, unless what you started is still running: then hold it, and you are asked again when it changes. The question offers a new message only while a person waits or something you started has come back; at any other time it does not offer one, and a message you make then is refused.
 
     [["Chat:main:message:<id>", "text", "Hello! How can I help?"], ["Chat:main", "members", "[\"Chat:main:message:<id>\"]"]]
 
