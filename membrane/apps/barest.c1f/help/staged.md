@@ -8,7 +8,7 @@ An empty list `[]` is a good answer: most messages need nothing from most functi
 
 ## think
 
-`think` looks a topic up in the memory of the graph and, with a model, asks that model the topic once.
+`think` looks a topic up in the memory of the graph and, with a model, asks that model the topic once. It only looks up and asks: it cannot act, and nothing you write as a topic runs, writes or starts anything. An action is a write to an entity.
 
 Each call is a list of 3 arguments.
 Argument 1, the topic: what to think about, in your own words. It is looked up in the memory of the graph (`(nothing found)` when there is nothing).

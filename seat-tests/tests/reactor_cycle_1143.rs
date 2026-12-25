@@ -626,3 +626,26 @@ fn no_write_of_the_stage_setters_is_refused_in_a_whole_round() {
         assert_eq!(h.get("Reactor:1", "refused"), J::Null, "answer {i}: a write of the setters was refused (two writes of one property in a round)");
     }
 }
+
+// ---- a think child can only answer in words: it ends honestly (docs/reactor.md, "Think") ----
+#[test]
+fn the_think_question_says_it_cannot_act_and_that_an_action_is_a_write() {
+    let h = host();
+    two(&h);
+    let q = user(&h, "Reactor-1-1");
+    assert!(q.contains("it cannot act") && q.contains("An action is a write to an entity"), "{q}");
+}
+#[test]
+fn a_think_child_that_answers_false_is_asked_once_more_with_its_answer_and_the_words_it_can_only_give_and_a_second_false_ends_it_with_the_last_answer() {
+    let h = host();
+    two(&h);
+    say(&h, "Reactor-1-1", json!([["Run uname -a and report the output", "Peer:local", ""]]));
+    let kid = "Reactor:think-Reactor-1-1-0";
+    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-1", json!([["I need to start a process with argv uname", "false"]]));
+    let again = user(&h, "Reactor-think-Reactor-1-1-0-2");
+    assert!(again.contains("I need to start a process with argv uname") && again.contains("only answer in words"), "the second ask shows the first answer and what the child can do: {again}");
+    assert_eq!(h.get("ForkReport:think-Reactor-1-1-0", "text"), J::Null, "not handed back yet");
+    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-2", json!([["I cannot run it from here", "false"]]));
+    assert_eq!(h.get("ForkReport:think-Reactor-1-1-0", "text"), json!("I cannot run it from here"), "the last answer is handed back");
+    assert_eq!(h.get(kid, "server"), J::Null, "the child is retired: it is not asked a third time");
+}

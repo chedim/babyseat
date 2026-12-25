@@ -2211,6 +2211,7 @@
       "Reactor.sfed": "Any",
       "Reactor.sforks": "Any",
       "Reactor.sinput": "Any",
+      "Reactor.slast": "Any",
       "Reactor.slearned": "Any",
       "Reactor.slearnq": "Any",
       "Reactor.sleep_at": "Any",
