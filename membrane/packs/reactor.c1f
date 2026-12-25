@@ -383,7 +383,7 @@ Reactor.scame getter: join(concat([t for t in [e['t'] for e in this.hold_list] i
 -- THE CHAT SPEAKS WHEN SOMEONE IS OWED AN ANSWER: a person waits, or what the chat started has come back and was not said (a worker never speaks)
 -- the person's messages the stage `examine` has not been answered about: a new message sends the next ask to `examine`, whatever stage the round is at, and is its `Input:` (docs/reactor.md, "The chat stage")
 Reactor.snew getter: [m for m in (${this.eid}['unanswered'] or []) if not (m['eid'] in (this.sheard or []))] if (this.schat and not this.sworker) else []
-Reactor.sdue getter: this.schat and not this.sworker and this.report_to == None and ((${this.eid}['unanswered'] != None and this.sti == 8 and len(this.snew) == 0) or ('say' in keys(this.sinput or {}) and len((this.sinput or {})['say']) > 0) or (this.scame != '' and this.scame != this.ssaid))
+Reactor.sdue getter: this.schat and not this.sworker and this.report_to == None and ((${this.eid}['unanswered'] != None and this.sti == 8 and len(this.snew) == 0) or ('say' in keys(this.sinput or {}) and len((this.sinput or {})['say']) > 0 and (${this.eid}['unanswered'] != None or len(this.swrote) + len(this.slearned or []) > 0)) or (this.scame != '' and this.scame != this.ssaid))
 Reactor.sidx getter: this.sasked if (this.open != None and this.sasked != None) else (9 if this.sdue else (0 if (len(this.snew) > 0 and this.schat and not this.sworker) else (this.sti or 0)))
 Reactor.sedit_chat_props getter: ['sleep']
 Reactor.schat getter: startswith(replace(this.eid, 'membrane::', ''), 'Chat:')

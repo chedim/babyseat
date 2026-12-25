@@ -1213,3 +1213,26 @@ fn a_person_who_waits_is_answered_before_the_round_ends_whatever_the_round_did()
     answer(&h, json!("Done."));
     assert_eq!(sname(&h), json!("advance"));
 }
+#[test]
+fn a_continuous_round_with_nobody_waiting_and_nothing_written_posts_no_account() {
+    let h = chat_reactor();
+    nobody_waits(&h);
+    for _ in 0..3 {
+        for _ in 0..12 {
+            if open_of(&h).is_null() { break; }
+            assert_ne!(sname(&h), json!("say"), "nobody waits and nothing was written or came back: say is not asked");
+            let a = if sname(&h) == json!("examine") { json!([["Thing:a", "say"]]) } else if sname(&h) == json!("advance") { json!([["noted", "true"]]) } else { route(sname(&h).as_str().unwrap_or("")) };
+            answer(&h, a);
+            if sname(&h) == json!("examine") && h.get("membrane::Chat:main", "sround").as_i64().unwrap_or(0) > 0 { break; }
+        }
+    }
+    assert!(replies(&h).is_empty(), "no account was posted: {:?}", replies(&h));
+}
+#[test]
+fn what_examine_routes_to_say_after_the_round_wrote_something_is_still_said() {
+    let h = chat_reactor();
+    nobody_waits(&h);
+    answer(&h, json!([["Thing:a", "edit"]]));
+    answer(&h, json!([["Thing:a", "n", "5", "say"]]));
+    assert_eq!(sname(&h), json!("say"));
+}
