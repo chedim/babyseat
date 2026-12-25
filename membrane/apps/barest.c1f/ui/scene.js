@@ -14,7 +14,7 @@ const rng = (seed) => { let s = (seed % 2147483646) + 1; return () => (s = (s * 
 
 export function layout(peers, edges, opt = {}) {
   const P = peers.map((p, i) => {
-    const prior = opt.prior && opt.prior[p.id];
+    const pr = opt.prior && opt.prior[p.id], prior = pr && [pr.x, pr.y, pr.z].every((v) => typeof v === 'number' && isFinite(v)) ? pr : null;   // a saved place that is not three numbers is no place
     const a = (i / Math.max(1, peers.length)) * Math.PI * 2, r = rng(hash(p.id));
     return prior ? { id: p.id, ...prior, vx: 0, vy: 0, vz: 0 } : { id: p.id, x: Math.cos(a) * 200, y: (r() - 0.5) * 120, z: Math.sin(a) * 200, vx: 0, vy: 0, vz: 0 };
   });
@@ -153,7 +153,7 @@ export class Scene {
   rect() { return (this.host.avoid && this.host.avoid()) || { left: -1, top: -1, right: -1, bottom: -1 }; }
 
   set(data) {
-    this.data = { peers: data.peers || [], edges: data.edges || [], pulses: data.pulses || [], busy: data.busy === true };
+    this.data = { peers: (data.peers || []).map((p) => ({ ...p, n: Number.isFinite(p.n) && p.n > 0 ? p.n : 0 })), edges: data.edges || [], pulses: data.pulses || [], busy: data.busy === true };
     this.entityIds = {}; for (const e of (data.entities || [])) { const a = this.entityIds[e.peer] || (this.entityIds[e.peer] = []); a.push(e.id); }
     const hub = typeof data.hub === 'string' && data.hub ? data.hub : null;   // the chat panel in the middle is a node of its own (the page's link): no label, no cloud, no place among the peers; its wires and pulses end at the middle, where the panel is
     this.hub = hub;
@@ -207,8 +207,13 @@ export class Scene {
     this.sel = id; this.selEntity = null; if (this.host.onpick) this.host.onpick(id);
   }
 
+  /** A frame that fails is reported once and the loop goes on: the next frame is asked for whatever this one did, so a picture that cannot be drawn does not also stop answering a drag (docs/ui-rebuild-plan.md). */
   frame() {
     if (this.stop) return;
+    try { this.draw(); } catch (err) { const m = String((err && err.message) || err); if (m !== this.failed) { this.failed = m; console.error('scene: a frame failed: ' + m); } }
+    requestAnimationFrame((t) => this.frame(t));
+  }
+  draw() {
     this.t++; this.idle++;
     const { w, h } = this.size(), dpr = (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1;
     if (this.el.width !== Math.round(w * dpr)) { this.el.width = Math.round(w * dpr); this.el.height = Math.round(h * dpr); }
@@ -315,6 +320,5 @@ export class Scene {
       }
     });
     this.flags = nextFlags;
-    requestAnimationFrame((t) => this.frame(t));
   }
 }
