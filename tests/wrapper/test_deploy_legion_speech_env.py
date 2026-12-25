@@ -20,7 +20,7 @@ def env_line(speech: str | None) -> str:
 
 
 def test_the_speech_port_is_in_the_env_file_when_it_is_asked_for():
-    assert "'7022' > ~/memo/env" in env_line("7022")
+    assert "'7022' '' > ~/memo/env" in env_line("7022")
 
 
 def test_without_it_the_env_file_carries_an_empty_port():
