@@ -30,4 +30,6 @@ Boot.started on-setter seed-help:
     Help:files.file = dir + '/help/files.md'
     Help:chat.file = dir + '/help/chat.md'
     Help:staged.file = dir + '/help/staged.md'
+    Help:face.file = dir + '/help/face.md'
+    Help:voice.file = dir + '/help/voice.md'
     Help:index.file = dir + '/help/index.md'

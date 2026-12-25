@@ -13,6 +13,7 @@ There is no shell, and no `Path`, `ls` or `cat`: the machine is reached through 
 | run a program | make `os::Process:<key>` with its `argv`, then attach it to `os::Processes:running` (`Help:os`) |
 | keep a fact | edit `Memory:<name>` and return its `text` |
 | find what was said or kept | `recall` |
+| make the face react (a finished task, an error, a question) | write one name to `Face:main.cue` (`Help:face`) |
 | read a help page | examine `Help:<topic>` |
 
 If what you want is not in this table, it is an entity of a pack: read `Help:packs`, or define it.
@@ -32,3 +33,5 @@ If what you want is not in this table, it is an entity of a pack: read `Help:pac
 - `Help:lsp` - the lsp peer: a language server's errors and outline for a file, as entities
 - `Help:chat` - the chat and how it is answered
 - `Help:staged` - how to answer when you are asked one small question at a time, one tool at a time
+- `Help:face` - the seat's face: make it react to a moment (done, error, question) with one write
+- `Help:voice` - people who speak through a microphone: who they are, strangers and introductions, what to answer
