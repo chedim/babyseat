@@ -35,7 +35,7 @@ Alien: not a child of any form (section 4)
 |---|---|---|---|---|
 | Blurp | root | `baby` | has done little yet | the start |
 | Peep | Blurp | `chick` | lives among people | people-facing forms start here |
-| Bit | Blurp | `bubblehead` until its robot head is built (planned `bit`, tiny) | many kinds of work, none in the lead | the generalist all the workers start from |
+| Bit | Blurp | `bubblehead` until its robot head is built (planned `bit`, tiny) | many kinds of work, none in the lead | the generalist all the workers start from; Bit alone also flips now and then, an idle bit-flip gag (not built, docs/console-face.md 5h) |
 | Axolotl | Blurp | none | recovers from every fault, stays young | a trait of a whole life, not of one kind of work |
 | Hedgehog | Blurp | none | shy, draws back when refused | the same: a temper, shown from the first weeks |
 | Bux | Peep | `penguin` | a steady rhythm, the same things in the same order | the keeper of a household |
