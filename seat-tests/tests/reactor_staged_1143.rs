@@ -1561,7 +1561,7 @@ fn a_say_answer_that_writes_a_stage_call_as_markup_is_not_posted_and_the_next_qu
     answer(&h, json!("I'll run it now. <edit> os::Process:u1.argv = [\"uname\"] </edit>"));
     assert_eq!(replies(&h).len(), before, "nothing was posted to the person");
     let q = user(&h, open_of(&h).as_str().unwrap());
-    assert!(q.contains("has a stage call in it") && q.contains("<edit>"), "{q}");
+    assert!(q.contains("a stage call") && q.contains("<edit>"), "{q}");
 }
 #[test]
 fn the_say_question_gives_no_recipe_for_running_programs_and_says_what_say_has() {
@@ -1710,4 +1710,16 @@ fn the_report_of_a_lookup_the_stage_answer_has_taken_is_retired_with_it() {
     let o = h.get("Reactor:1", "open");
     say(&h, o.as_str().unwrap(), json!([]));
     assert!(!h.exists("ForkReport:think-Reactor-1-1-0"), "the answer took it: the report is gone");
+}
+
+#[test]
+fn a_say_answer_that_is_only_the_name_of_a_stage_is_not_posted_and_the_next_question_asks_for_words() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"));
+    let before = replies(&h).len();
+    answer(&h, json!("examine"));
+    assert_eq!(replies(&h).len(), before, "the bare stage name was not posted");
+    let q = user(&h, open_of(&h).as_str().unwrap());
+    assert!(q.contains("a stage call") && q.contains("examine"), "{q}");
 }
