@@ -829,3 +829,17 @@ fn a_bare_reference_with_a_hyphen_in_the_key_is_refused_and_the_refusal_shows_th
     assert!(!h.exists("Prediction:Reactor-1-3-0"), "nothing was made");
     assert!(mist(&h).contains("${'"), "the refusal names the entity form: {}", mist(&h));
 }
+
+#[test]
+fn a_say_asked_of_a_peer_that_is_no_longer_the_say_peer_is_asked_again_of_the_current_one_at_once() {
+    let h = chat_reactor();
+    haiku(&h);
+    answer_ns(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"));
+    assert_eq!(asked_of(&h), "haiku");
+    let o = open_of(&h);
+    h.write("membrane::Chat:main", "say_server", json!("claude"), "person");
+    h.pump();
+    assert_ne!(open_of(&h), o, "the question that waits on the old peer is retired");
+    assert_eq!(asked_of(&h), "claude", "and asked again of the current slot, without waiting 120 seconds");
+}
