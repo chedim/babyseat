@@ -17,7 +17,7 @@ Argument 3, the stage that gets the result: one of `examine`, `predict`, `edit`,
 
 An empty list `[]` looks nothing up: the activation of this round ends there, and what the person asked, which was shown to you once, is not carried on.
 
-Several calls are several topics: they are asked side by side. You do not wait for the answer of a model: the round goes on, and its answer comes back in a later question, shown once, in the `Forks:` line.
+Several calls are several topics: they are asked side by side. You do not wait for the answer of a model: the round goes on, and its answer comes back in a later question, shown once, in the `Lookups:` line, or as the `Input:` of the stage you named in the third argument.
 
     [["what the person asks for", "", "edit"], ["how to answer it", "Peer:<name>", ""]]
 

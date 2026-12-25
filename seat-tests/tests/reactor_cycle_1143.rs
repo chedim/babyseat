@@ -210,7 +210,7 @@ fn a_think_call_with_a_model_starts_a_one_shot_child_and_its_answer_comes_back_l
     assert_eq!(h.get(kid, "sname"), json!("advance"), "the child's only function is the answer");
     assert_eq!(h.get(&format!("membrane::LlmRequest:{krid}"), "settings")["max_new"], json!(321), "a child asks with the settings of its parent");
     assert!(user(&h, krid).contains("what is 2 and 2"), "{}", user(&h, krid));
-    sayns(&h, "local", krid, json!([["four", "true"]]));
+    sayns(&h, "local", krid, json!([["four"]]));
     assert_eq!(h.get("ForkReport:think-Reactor-1-1-0", "text"), json!("four"), "the child's first answer is what it hands back");
     assert_eq!(h.get(kid, "server"), J::Null, "the child is retired");
     say(&h, "Reactor-1-2", json!([]));
@@ -221,20 +221,17 @@ fn a_think_call_with_a_model_starts_a_one_shot_child_and_its_answer_comes_back_l
 }
 
 #[test]
-fn a_one_shot_child_cannot_start_another_job_and_a_false_answer_is_asked_again() {
+fn a_one_shot_child_is_asked_once_and_its_first_answer_is_taken() {
     let h = host();
     two(&h);
     say(&h, "Reactor-1-1", json!([["what is 2 and 2", "Peer:local", ""]]));
     let kid = "Reactor:think-Reactor-1-1-0";
-    // a small model that answers with the job it was given, or with a note that says it goes on: it is asked the same question again, and nothing else starts
-    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-1", json!([["what is 2 and 2", "false"]]));
-    assert_eq!(h.get(kid, "sname"), json!("advance"), "the child has no other function to be asked");
-    assert_eq!(h.get(kid, "open"), json!("Reactor-think-Reactor-1-1-0-2"), "it is asked again");
-    let started: Vec<_> = (0..4).filter(|i| h.get(&format!("Reactor:think-Reactor-think-Reactor-1-1-0-1-{i}"), "server") != J::Null).collect();
-    assert!(started.is_empty(), "a child of a one-shot question is never started: {started:?}");
-    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-2", json!([["four", "true"]]));
-    assert_eq!(h.get("ForkReport:think-Reactor-1-1-0", "text"), json!("four"));
-    assert_eq!(h.get(kid, "server"), J::Null, "the child ends on its answer");
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-think-Reactor-1-1-0-1", "settings")["schema"]["items"]["minItems"], json!(1), "the child's function has one argument: the answer, there is no done");
+    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-1", json!([["I need to start a process with argv uname"]]));
+    assert_eq!(h.get("ForkReport:think-Reactor-1-1-0", "text"), json!("I need to start a process with argv uname"), "the first answer is the answer, as it is");
+    assert_eq!(h.get(kid, "server"), J::Null, "the child is retired: it is never asked again");
+    assert_eq!(h.get(kid, "open"), J::Null, "no second question is open");
+    assert_eq!(h.get(kid, "n"), J::Null, "the child is gone, with no count of asks");
 }
 
 #[test]
@@ -636,16 +633,24 @@ fn the_think_question_says_it_cannot_act_and_that_an_action_is_a_write() {
     assert!(q.contains("it cannot act") && q.contains("An action is a write to an entity"), "{q}");
 }
 #[test]
-fn a_think_child_that_answers_false_is_asked_once_more_with_its_answer_and_the_words_it_can_only_give_and_a_second_false_ends_it_with_the_last_answer() {
+fn the_answer_of_a_think_child_is_the_input_of_the_stage_the_call_named_and_not_a_lookup_or_a_fork() {
     let h = host();
     two(&h);
-    say(&h, "Reactor-1-1", json!([["Run uname -a and report the output", "Peer:local", ""]]));
-    let kid = "Reactor:think-Reactor-1-1-0";
-    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-1", json!([["I need to start a process with argv uname", "false"]]));
-    let again = user(&h, "Reactor-think-Reactor-1-1-0-2");
-    assert!(again.contains("I need to start a process with argv uname") && again.contains("only answer in words"), "the second ask shows the first answer and what the child can do: {again}");
-    assert_eq!(h.get("ForkReport:think-Reactor-1-1-0", "text"), J::Null, "not handed back yet");
-    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-2", json!([["I cannot run it from here", "false"]]));
-    assert_eq!(h.get("ForkReport:think-Reactor-1-1-0", "text"), json!("I cannot run it from here"), "the last answer is handed back");
-    assert_eq!(h.get(kid, "server"), J::Null, "the child is retired: it is not asked a third time");
+    say(&h, "Reactor-1-1", json!([["what is two and two", "Peer:local", "advance"]]));
+    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-1", json!([["four"]]));
+    say(&h, "Reactor-1-2", json!([]));
+    let q = user(&h, "Reactor-1-3");
+    assert_eq!(h.get("Reactor:1", "sname"), json!("advance"));
+    assert!(q.contains("Input:") && q.contains("four"), "the answer reaches the target's input: {q}");
+    assert!(!q.contains("Forks:") && !q.contains("Lookups:"), "{q}");
+}
+#[test]
+fn a_lookup_that_named_no_stage_is_shown_under_lookups_and_not_under_forks() {
+    let h = host();
+    two(&h);
+    say(&h, "Reactor-1-1", json!([["what is two and two", "Peer:local", ""]]));
+    sayns(&h, "local", "Reactor-think-Reactor-1-1-0-1", json!([["four"]]));
+    let q = user(&h, "Reactor-1-2");
+    assert!(q.contains("Lookups: what is two and two"), "{q}");
+    assert!(!q.contains("Forks:"), "a think child is not a fork: {q}");
 }
