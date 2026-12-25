@@ -1,5 +1,7 @@
 # One face renderer for the console and the page
 
+**Where this sits.** The babyos UI is the text UI of a machine's console: the face AND the graph view, the status bar and the toasts ([console-face.md](console-face.md)). Today it is the Python player on the Lenovo (a stopgap, a preview); the plan is a Rust rewrite. The crate `graphlink-face` (slices 0 and 1 built, the baby only) is the part of it that owns pose to cells and the animator, and nothing else: each surface (the console, the page, Babydroid) owns its writer, its graph and its sensors. The page (`membrane/apps/barest.c1f/ui`) is a different surface and not the babyos UI; it is a second consumer of the same crate. Babydroid (github.com/chedim/babydroid) is a third: the Android screen draws the same cell grid with the graph view and all 32 characters, fed the state and the mood by the seat over a graphlink peer (in progress, no code; the operator's decision of 2026-12-25).
+
 **Status: slices 0 and 1 built (#1143); the rest is design.** The reference renderer is in the graphlink repository (`graphlink-face/reference/`, slice 0) and the crate `graphlink-face` draws the baby, flat and turned, cell for cell equal to the goldens (slice 1). Nothing consumes the crate yet: the page and the console still run what section 2 describes. Operator, 2026-12-24: "animational parity between babyseat and babyos", and the page keeps its click boop.
 
 ## 1. Goals, and what is not a goal
@@ -8,7 +10,7 @@
 
 **Not a goal (operator, 2026-12-24: "parity for faces tho, not for the graph rendering style"):**
 
-- **The graph view is not part of this renderer.** The console draws its graph its own way and the page draws its graph its own way; neither follows the other. The renderer draws the face and nothing else, and **the frame format of section 4 carries no graph content** (no node, no edge, no entity id, no text of the world).
+- **The graph view is part of the babyos UI, but not of this renderer (the crate).** The console draws its graph its own way and the page draws its graph its own way; neither follows the other. The renderer draws the face and nothing else, and **the frame format of section 4 carries no graph content** (no node, no edge, no entity id, no text of the world).
 - **The roll and fall animation's rule that the graph stays fixed in the room while the text and the UI follow the screen is the console's own concern** (docs/console-face.md 5b). The renderer takes the roll angle as ONE input of the head's pose and draws the face rolled; what the rest of the screen does with the same angle is not its business.
 - No camera, no gaze tracking of a real person, and no 3D of anything but heads.
 - The colours: each surface maps a cell's brightness to its own colours (the console's 16-slot ramp, the page's mood tint, section 4).

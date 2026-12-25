@@ -11,7 +11,7 @@ RESIDENT Doorbell
 --   GET  /membrane/chat/messages?limit=N&before=<id>   the HISTORY, one answer: the newest N messages of THIS seat run (default 20), oldest first; older runs stay in the field and are never auto-loaded (see "GET: the history" below)
 --   GET  /membrane/chat/message/<id>/events   the message as an event stream: one `message` event per change of its row, the last when `state` is done, then the connection closes
 -- THE KEY: a message is `membrane::Chat:main:message:<id>`, the kind ChatMessage (its eid names the class Chat, as the constructor rule says). `<id>` is `<ms>-<n>` with n padded to 8 digits, so key order is
--- time order. EVERY message also has a TIME ROW `membrane::Chat:main:time:<id>:main` (the kind ChatLine): the history reads those in one time order. The reactor's answer is the program's value (below).
+-- time order (a reply of the reactor is `<ms>-q<n>` in frames mode, `<ms>-r<round>` staged: never the request id). EVERY message also has a TIME ROW `membrane::Chat:main:time:<id>:main` (the kind ChatLine): the history reads those in one time order. The reactor's answer is the program's value (below).
 -- THE BODY (docs/semtext-and-legs.md): the message's words are ALSO a SemText, made explicitly, `<message>:body` (packs/semtext.c1f): its sentences, words, identifiers and paths are read from it, and
 -- `mention = True` asks the mention rules (packs/mentions.c1f, when loaded) to turn its words into entities. The message's `text` stays what it was (the page's API).
 
@@ -97,7 +97,7 @@ Chat.members on-setter chat-link:
 ChatView.n getter: 20
 -- THE THREAD STARTS AT THIS SEAT START: a restart scrolls a fresh thread; the OLDER rows stay in the field (entity_read / entity_query) but the page and the history never auto-load them.
 ChatView.since getter: ([b.started for b in instances('Boot') if b.started != None] or [0])[0]
--- THE WINDOW (docs/messenger.md, "The window"): of this run's messages, newest first BY MESSAGE ID (the key order is the time order; NOT by `at`: a reply's `at` is its round's start, older than a message that arrived during the round), the last two RUNS (a run is consecutive messages of one side, the person's or the reactor's). `cut_id` is the id of the newest message of the last run's side that is older than the run before it (0 with one run or none): the window is what is after it
+-- THE WINDOW (docs/messenger.md, "The window"): of this run's messages, newest first BY MESSAGE ID (the key order is the time order, a reply's id being `<ms>-q<n>` or `<ms>-r<round>`; NOT by `at`: a reply's `at` is its round's start, older than a message that arrived during the round), the last two RUNS (a run is consecutive messages of one side, the person's or the reactor's). `cut_id` is the id of the newest message of the last run's side that is older than the run before it (0 with one run or none): the window is what is after it
 ChatView.msgs getter: [${d['k']} for d in sort_by([{'k': e.eid} for e in ordered('Chat', 'at', True, 200) if startswith(e.eid, 'membrane::Chat:main:message:') and before(after(e.eid, 'membrane::Chat:main:message:'), ':') == after(e.eid, 'membrane::Chat:main:message:') and e.at != None and e.at >= this.since], 'k', True)]
 ChatView.last_side getter: (this.msgs[0]).person if len(this.msgs) > 0 else None
 ChatView.other_id getter: ([e.eid for e in this.msgs if e.person != this.last_side] or [''])[0]
