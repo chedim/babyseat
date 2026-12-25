@@ -39,7 +39,35 @@
     "head": true,
     "taken_by": "match",
     "description": "Takes on many different kinds of work, a little of each: some talking, some reading, some writing, some commands. No single kind of activity leads, and the mix keeps changing from week to week.",
-    "scale": 0.45
+    "scale": 0.1
+   }
+  },
+  {
+   "eid": "FaceForm:kilobit",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "kilobit",
+    "parent": "bit",
+    "label": "the generalist, grown",
+    "character": "bubblehead",
+    "head": false,
+    "scale": 0.3,
+    "taken_by": "match",
+    "description": "Settled after a long life of varied work, moving briskly from one kind of job to the next in short mixed runs. Keeps the same even balance week in and week out: many different kinds of work in equal shares, no kind ahead of the others and none neglected. The results are dependable, with few mistakes and little left unfinished."
+   }
+  },
+  {
+   "eid": "FaceForm:megabit",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "megabit",
+    "parent": "kilobit",
+    "label": "the generalist at full scale",
+    "character": "bubblehead",
+    "head": false,
+    "scale": 0.62,
+    "taken_by": "match",
+    "description": "Operates at enormous scale: a vast and still-growing load of conversations, jobs, files and connected programs, serving a great many people at once, around the clock, year after year. Whatever new kind of work turns up is taken on without dropping the old, backed by an immense record of past experience."
    }
   },
   {
@@ -48,26 +76,40 @@
    "properties": {
     "id": "byte",
     "parent": "bit",
-    "label": "the generalist, grown",
+    "label": "the keeper",
     "character": "bubblehead",
     "head": false,
-    "scale": 0.7,
+    "scale": 0.18,
     "taken_by": "match",
-    "description": "Settled after a long life of varied work. Keeps the same even balance week in and week out: about eight different kinds of work in equal shares, no kind ahead of the others and none neglected. The routine is steady and the results dependable, with few mistakes and little left unfinished."
+    "description": "Keeps and organises what it knows. Much of its day goes on writing notes and records of what happened, tidying them, naming them and linking them to each other, in busy little runs of filing and cross-referencing. When asked something it answers from its own store first and looks elsewhere only if the store has nothing. The store grows in order and nothing is left loose."
    }
   },
   {
-   "eid": "FaceForm:mega",
+   "eid": "FaceForm:kilobyte",
    "cls": "FaceForm",
    "properties": {
-    "id": "mega",
+    "id": "kilobyte",
     "parent": "byte",
-    "label": "the generalist at full scale",
+    "label": "the keeper, grown",
     "character": "bubblehead",
     "head": false,
-    "scale": 1.0,
+    "scale": 0.42,
     "taken_by": "match",
-    "description": "Operates at enormous scale: a vast and still-growing load of conversations, jobs, files and connected programs, serving a great many people at once, around the clock, year after year. Whatever new kind of work turns up is taken on without dropping the old, backed by an immense record of past experience."
+    "description": "Has kept its records for a long life and keeps them evenly. Week after week the same steady round of writing up, filing and linking, with new entries fitted in beside old ones. The store is of a good size and well ordered, a few people rely on it, and most questions are answered from it at once, with little ever looked up outside."
+   }
+  },
+  {
+   "eid": "FaceForm:megabyte",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "megabyte",
+    "parent": "kilobyte",
+    "label": "the keeper at full scale",
+    "character": "bubblehead",
+    "head": false,
+    "scale": 0.85,
+    "taken_by": "match",
+    "description": "Keeps a vast, still-growing store of records covering years, hundreds of people and many connected programs. Entries arrive at all hours, day and night, and each is filed in its place the moment it comes; the store is consulted constantly, and almost every answer, for anyone, comes from it."
    }
   },
   {

@@ -20,10 +20,10 @@ assert.equal(all.filter((f) => f.taken_by === 'floor').map((f) => f.id).join(), 
 const byId = Object.fromEntries(forms.map((f) => [f.id, f]));
 for (const f of forms) assert.ok(f.parent === null || byId[f.parent], `${f.id}: its parent is a form`);
 assert.equal(forms.filter((f) => f.head).length, 6, 'six forms have a head today (the Legion characters)');
-// the head size of the generalist line (docs/face-forms.md section 2a): proposals, not approved; only the three forms of the line have a scale
-const SCALES = { bit: 0.45, byte: 0.7, mega: 1.0 };
+// the head size of the generalist line (docs/face-forms.md section 2a): proposals, not approved; only the six forms of the two lines have a scale
+const SCALES = { bit: 0.1, byte: 0.18, kilobit: 0.3, kilobyte: 0.42, megabit: 0.62, megabyte: 0.85 };
 for (const f of forms) assert.equal(f.scale, SCALES[f.id], `${f.id}: its head scale (undefined = full size)`);
-assert.ok(SCALES.bit < SCALES.byte && SCALES.byte < SCALES.mega && SCALES.mega <= 1, 'the head grows along the line and never past the box');
+assert.ok(SCALES.bit < SCALES.byte && SCALES.byte < SCALES.kilobit && SCALES.kilobit < SCALES.kilobyte && SCALES.kilobyte < SCALES.megabit && SCALES.megabit < SCALES.megabyte && SCALES.megabyte <= 1, 'the head grows along the ladder bit < byte < kilobit < kilobyte < megabit < megabyte and never past the box');
 const children = (id) => forms.filter((f) => f.parent === id).map((f) => f.id);
 
 // from: the form he is now; want: the form he must be after the match ('stay' = the same form, 'alien' = taken by the floor,
@@ -55,9 +55,15 @@ const CASES = [
   { name: 'rule keeper',   from: 'sage',    want: 'crystal', text: 'He followed the rules to the letter, took each step exactly as before, never once made a mistake, and was no different from one season to the next.' },
   { name: 'sprawl',        from: 'octopus', want: 'gas',     text: 'His work was scattered across a dozen machines and a score of other programs, nothing in charge of it, drifting from one thing to the next.' },
   { name: 'producer',      from: 'kozak',   want: 'star',    text: 'He turned out a steady flood of files and results all day, sent much of it to the seats nearby, and now and then a sudden huge burst.' },
-  { name: 'settled worker', from: 'bit',    want: 'byte',    text: 'After many months his work had settled: each week the same even spread over eight kinds of task, chats and reading and writing and commands and searches and timed jobs and helpers and tidying, each taking a similar share and each done without fuss or mistakes.' },
-  { name: 'settled stays',  from: 'byte',   want: 'stay',    text: 'Another quiet, even week: the same eight kinds of work in the same balance as always, reliably done, nothing new and nothing dropped.' },
-  { name: 'vast load',      from: 'byte',   want: 'mega',    text: 'Years in, he carried a huge and growing load day and night: hundreds of people and many other programs depended on him, he took on every new kind of job that appeared without dropping any old one, and he drew on the whole long record of what had worked.' },
+  { name: 'settled worker', from: 'bit',     want: 'kilobit',  text: 'After many months his work had settled into quick mixed runs: a few chats, then some files, then commands, then searches, then a timed job, each kind taking a similar share week after week and each done without fuss or mistakes.' },
+  { name: 'settled stays',  from: 'kilobit', want: 'stay',     text: 'Another quiet, even week of quick mixed runs: the same kinds of work in the same balance as always, reliably done, nothing new and nothing dropped.' },
+  { name: 'vast load',      from: 'kilobit', want: 'megabit',  text: 'Years in, he carried a huge and growing load day and night: hundreds of people and many other programs depended on him, he took on every new kind of job that appeared without dropping any old one, and he drew on the whole long record of what had worked.' },
+  { name: 'keeper',         from: 'bit',     want: 'byte',     text: 'He spent his days writing things down: notes on each conversation, records of what he had run, and a steady tidying of it all, renaming and linking entries so he could find them again; most questions he answered straight from what he had saved.' },
+  { name: 'keeper stays',   from: 'byte',    want: 'stay',     text: 'Another busy day of noting things down, filing them and linking them to the older entries, and answering from his own records.' },
+  { name: 'settled keeper', from: 'byte',    want: 'kilobyte', text: 'For a long time now his week had been the same even round of writing up, filing and linking what he knew, with new entries slotted in beside old ones, and nearly every question answered from his well-ordered store.' },
+  { name: 'vast keeper',    from: 'kilobyte', want: 'megabyte', text: 'Years in, his store was immense and kept growing: records of countless people and programs, filed the moment they arrived, consulted at all hours, and almost nothing ever had to be looked up elsewhere.' },
+  { name: 'slow reader',    from: 'bit',     want: 'sage',     text: 'He spent his days reading through documents and notes and thinking them over slowly; he wrote very little down, and never tidied or filed what he had read.' },
+  { name: 'quiet store @bit', from: 'bit',   want: null,       text: 'He held a great deal of memory and kept it close, spoke rarely and at length when he did, and otherwise let the hours pass in quiet.' },
 ];
 
 
