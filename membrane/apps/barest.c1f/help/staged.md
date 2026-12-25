@@ -60,7 +60,7 @@ To answer the person (only the chat does: a worker you started does not, its not
 
 The list is the whole new list: the ids it has now (the question shows them) and the new one. The list without an id takes that message out of the chat.
 
-To run a program, write `argv` of a new `os::Process:<key>`, where `<key>` is a name you choose, then write `members` of `os::Processes:running`: the keys it has, and the new key (the `<key>` alone, not the id `os::Process:<key>`: the os peer refuses an id there). To run `uname -a`:
+To run a program, write `argv` of a new `os::Process:<key>`, where `<key>` is a name you choose, then write `members` of `os::Processes:running`: the keys it has, and the new key (the `<key>` of `os::Process:<key>`; its id is taken too). To run `uname -a`:
 
     [["os::Process:uname1", "argv", "[\"uname\", \"-a\"]"], ["os::Processes:running", "members", "[\"uname1\"]"]]
 

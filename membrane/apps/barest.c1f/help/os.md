@@ -12,7 +12,7 @@ A Process is made, then attached to the running processes, and it runs while it 
     os::Process:<key>.env_from = {CHILD_VAR: ENV_VAR}   -- environment values handed to the program, masked as `***` in what is published (optional)
     os::Process:<key>.timeout_s = 30                 -- the most it may run (optional)
 
-Its `status` is then `created`. To run it, attach it: `os::Processes:running.members` is the list of the keys that run. Write that list with the key in it (keep the keys already there). To stop a program, write the list without its key: it is killed, and the Process stays readable.
+Its `status` is then `created`. To run it, attach it: `os::Processes:running.members` is the list of the keys that run. Write that list with the key in it (keep the keys already there; the id `os::Process:<key>` is taken as the key). To stop a program, write the list without its key: it is killed, and the Process stays readable.
 
 With your tools, to run `uname -a`: call edit with target `os::Process:uname1` (a new key; the entity does not exist yet, so it is made) and answer with the slot `argv` set to `["uname", "-a"]`. Then call edit on `os::Processes:running` and set `members` to the list that has `"uname1"` in it. Then call hold with the Process as the target and a why ("tell the person what it printed"), and answer the person there ("running it"). If the hold is released before the program ends, the next frame shows its `status`.
 

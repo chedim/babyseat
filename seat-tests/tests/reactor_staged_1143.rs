@@ -658,3 +658,51 @@ fn a_worker_started_with_no_model_takes_the_work_model_of_the_chat_and_else_the_
         assert_eq!(h.get(&format!("Reactor:fork-{CHAT}-5-0"), "server"), json!(want), "{}", h.get("membrane::Chat:main", "smist"));
     }
 }
+
+/// a worker whose write to a peer is refused, and writes it again, and is refused with the same words: nothing changed between the two, so the work is over and its note is the refusal
+#[test]
+fn a_write_to_a_peer_refused_twice_with_the_same_words_ends_the_work_with_those_words() {
+    let h = host();
+    staged(&h);
+    h.born("Vm:os", "Vm", props(json!({"link": "up"})), "person");
+    h.set_linked("os", true);
+    h.feed_val("os::Processes:running", LinkVal::Props(props(json!({"members": []}))), 1.0);
+    h.pump();
+    worker(&h);
+    for i in 1..=3 { say(&h, &format!("Reactor-2-{i}"), json!([])); }
+    let why = "refused: no Process u1: members are the keys";
+    let mut rid = 4;
+    for _ in 0..2 {
+        say(&h, &format!("Reactor-2-{rid}"), json!([["os::Processes:running", "members", "[\"os::Process:u1\"]"]]));
+        h.refuse("Reactor:2", why.to_string());
+        h.pump();
+        rid += 1;
+        // the next questions of the round (fork, learn, advance, ...) are answered with nothing
+        while h.get("Reactor:2", "sname") != json!("edit") && h.get("ForkReport:w", "text") == J::Null && rid < 40 { say(&h, &format!("Reactor-2-{rid}"), json!([])); rid += 1; }
+        if h.get("ForkReport:w", "text") != J::Null { break; }
+        while h.get("Reactor:2", "sname") != json!("edit") && rid < 80 { say(&h, &format!("Reactor-2-{rid}"), json!([])); rid += 1; }
+    }
+    let note = h.get("ForkReport:w", "text");
+    assert!(note.as_str().unwrap_or("").contains(why), "the work ended with the refusal as its note: {note} ({})", rid);
+}
+
+/// the chat has no caller to report to: the same writes refused with the same words are a refused answer, whose words the next question tells it (so it can tell the person), and nothing is written again
+#[test]
+fn the_chat_that_writes_the_same_refused_edit_again_is_told_so_and_not_asked_to_loop() {
+    let h = host();
+    staged(&h);
+    h.born("Vm:os", "Vm", props(json!({"link": "up"})), "person");
+    h.set_linked("os", true);
+    h.feed_val("os::Processes:running", LinkVal::Props(props(json!({"members": []}))), 1.0);
+    h.pump();
+    to_edit(&h);
+    let why = "refused: no Process u1: members are the keys";
+    say(&h, "Reactor-1-4", json!([["os::Processes:running", "members", "[\"os::Process:u1\"]"]]));
+    h.refuse("Reactor:1", why.to_string());
+    h.pump();
+    let mut rid = 5;
+    while h.get("Reactor:1", "sname") != json!("edit") && rid < 40 { say(&h, &format!("Reactor-1-{rid}"), json!([])); rid += 1; }
+    say(&h, &format!("Reactor-1-{rid}"), json!([["os::Processes:running", "members", "[\"os::Process:u1\"]"]]));
+    let m = mist(&h);
+    assert!(m.contains("the same again") && m.contains(why), "the repeat is a refused answer that says so: {m}");
+}
