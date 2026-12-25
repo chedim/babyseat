@@ -646,7 +646,7 @@ fn the_think_question_carries_the_purpose_of_think_and_the_way_to_act() {
     two(&h);
     say(&h, "Reactor-1-1", json!([["Thing:a", "", ""]]));
     let q = user(&h, "Reactor-1-2");
-    assert!(q.contains("looks things up") && q.contains("write an entity when `edit` asks"), "{q}");
+    assert!(q.contains("RECALLS") && q.contains("(that is `examine`)") && q.contains("write an entity when `edit` asks"), "{q}");
     assert!(q.contains("JSON list of argument lists"), "an argument stage asks for a list: {q}");
 }
 #[test]
@@ -749,4 +749,40 @@ fn a_learn_that_fails_in_the_worker_writes_only_its_own_slearnbad_and_leaves_the
     assert_eq!(h.get("Reactor:1", "open"), chat_open, "the chat's own question is the one it asked: its round went on");
     assert!(h.get("Reactor:1", "slearnbad").is_null() || h.get("Reactor:1", "slearnbad") == json!([]), "the chat's slearnbad is not touched: {}", h.get("Reactor:1", "slearnbad"));
     assert!(refused, "the worker reached learn and was refused");
+}
+
+// ---- what `examine` returns (docs/reactor.md, "Examine (staged mode)") ----
+fn exam(h: &Host, id: &str, call: J) -> String { say(h, id, json!([call])); user(h, &format!("Reactor-1-{}", id.rsplit('-').next().unwrap().parse::<usize>().unwrap() + 1)) }
+#[test]
+fn examine_of_entity_dot_property_returns_the_value_at_once() {
+    let h = host(); staged(&h);
+    h.write("Thing:a", "n", json!(41), "person");
+    let q = exam(&h, "Reactor-1-1", json!(["Thing:a.n", "", ""]));
+    assert!(q.contains("Thing:a.n") && q.contains("41"), "{q}");
+}
+#[test]
+fn examine_of_an_entity_alone_returns_the_names_of_its_properties_and_no_values() {
+    let h = host(); staged(&h);
+    h.write("Thing:a", "n", json!(98765), "person");
+    let q = exam(&h, "Reactor-1-1", json!(["Thing:a", "", ""]));
+    assert!(q.contains("Thing:a") && q.contains("n"), "{q}");
+    assert!(!q.contains("98765"), "the values of a whole entity are never listed: {q}");
+}
+#[test]
+fn examine_of_a_value_a_peer_has_not_sent_yet_says_pending_read_it_again_and_the_second_read_has_the_value() {
+    let h = host(); staged(&h); pending(&h);
+    let q = exam(&h, "Reactor-1-1", json!(["os::Thing:x.n", "", ""]));
+    assert!(q.contains("pending") && q.contains("read it again"), "plainly, and not narrated: {q}");
+    h.feed_val("os::Thing:x", cliffvm::fields::LinkVal::Props(props(json!({"n": 7}))), 1.0);
+    h.pump();
+    for _ in 0..6 {
+        if h.get("Reactor:1", "sname") == json!("examine") { break; }
+        let o = h.get("Reactor:1", "open");
+        let ans = if h.get("Reactor:1", "sname") == json!("advance") { json!([["read again", "false"]]) } else { json!([]) };
+        say(&h, o.as_str().unwrap(), ans);
+    }
+    assert_eq!(h.get("Reactor:1", "sname"), json!("examine"));
+    let o2 = h.get("Reactor:1", "open"); let o2 = o2.as_str().unwrap().to_string();
+    let q2 = exam(&h, &o2, json!(["os::Thing:x.n", "", ""]));
+    assert!(q2.contains("7") && !q2.contains("pending"), "{q2}");
 }

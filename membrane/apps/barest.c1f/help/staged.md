@@ -8,7 +8,7 @@ What you give a stage goes somewhere. A call has a last argument, the stage that
 
 In `say` you answer the person in plain words, nothing else. The other stages run on their own after it, look at the conversation, and do things: they ask you for arguments, and the writes happen there.
 
-An example. `think` looks up what `uname` is and sends the answer to `edit`; `edit` starts the program and sends what it wrote to `say`, which tells the person:
+An example. `think` recalls what `uname` is and sends the answer to `edit`; `edit` starts the program and sends what it wrote to `say`, which tells the person:
 
     think: [["what uname -a prints", "", "edit"]]
     edit:  [["os::Process:uname1", "argv", "[\"uname\", \"-a\"]", ""], ["os::Processes:running", "members", "[\"uname1\"]", "say"]]
@@ -21,7 +21,7 @@ An empty list `[]` is a good answer: most messages need nothing from most functi
 
 ## think
 
-`think` looks things up and brings back what it finds: it searches the memory of the graph for your topic and, with a model named, asks that model the topic once. What it finds is shown in the next questions (`(nothing found)` when nothing), and the answer of the model comes later. To act, write an entity when `edit` asks you.
+`think` RECALLS: it searches the memory of the graph for your topic (what was said before, notes) and shows snippets of it, never the current value of an entity (that is `examine`, with `Entity.property`); with a model named, it also asks that model the topic once. What it finds is shown in the next questions (`(nothing found)` when nothing), and the answer of the model comes later. To act, write an entity when `edit` asks you.
 
 What it is for: looking before you act. Example: you were asked to run `uname`, so you look up what you know about it and send what you find to `edit`: `[["how uname -a is run", "", "edit"]]`.
 

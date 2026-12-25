@@ -1320,7 +1320,7 @@ fn a_question_longer_than_the_context_of_its_peer_even_without_its_input_is_not_
 fn a_question_over_the_context_of_its_peer_is_made_shorter_by_leaving_out_its_input_and_is_sent() {
     let small = { let h = host(); staged(&h); say(&h, "Reactor-1-1", json!([["Thing:a.n", "", "edit"]])); user(&h, "Reactor-1-2").len() };
     let h = host();
-    h.born("Peer:claude", "Peer", props(json!({"staged": true, "context": (small + 2000) / 4})), "person");
+    h.born("Peer:claude", "Peer", props(json!({"staged": true, "context": (small + 4000) / 4})), "person");
     h.born("Thing:a", "Thing", props(json!({"n": "x".repeat(20000)})), "person");
     h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
     h.pump();
