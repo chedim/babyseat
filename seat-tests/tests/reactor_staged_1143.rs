@@ -757,3 +757,30 @@ fn a_say_the_say_server_fails_is_asked_once_of_the_server_and_the_failure_is_rec
     assert_eq!(sname(&h), json!("say"));
     assert_eq!(asked_of(&h), "haiku", "no sticky state");
 }
+
+// ---- the chat says nothing when nobody waits and nothing it started for the person has come back ----
+fn child_result(h: &Host, k: &str) {
+    let r = format!("ForkReport:{}", k.trim_start_matches("Reactor:"));
+    h.born(&r, "ForkReport", props(json!({"text": "an answer of the child"})), "person");
+    h.write("membrane::Chat:main", "sforks", json!([{"k": k, "r": r, "j": "a job", "m": "claude"}]), "person");
+    h.pump();
+}
+#[test]
+fn the_note_of_a_think_child_is_not_a_reason_to_speak_to_nobody() {
+    let h = chat_reactor();
+    nobody_waits(&h);
+    answer(&h, json!([]));
+    child_result(&h, "Reactor:think-membrane--Chat-main-1-1");
+    for _ in 0..3 { if sname(&h) == json!("say") { break; } answer(&h, json!([])); }
+    assert_ne!(sname(&h), json!("say"), "nobody waits and a think child is not something the person asked for");
+    assert_eq!(replies(&h).len(), 0, "nothing was posted");
+}
+#[test]
+fn the_result_of_a_fork_the_chat_started_is_said_though_nobody_waits() {
+    let h = chat_reactor();
+    nobody_waits(&h);
+    answer(&h, json!([]));
+    child_result(&h, "Reactor:fork-1");
+    answer(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"), "a started job has come back: the person is told");
+}
