@@ -592,6 +592,9 @@ Reactor.sact on-setter reactor-stage-got:
       (d).retire = True
     FOR fk IN (sl_forks if sl_ok else []):
       (fk[0]) = Reactor(server: fk[2], settings: this.settings, report_to: fk[1], fork_target: fk[4], stack: [{'t': (fk[4] if fk[4] != '' else fk[0]), 'c': fk[3], 'x': '', 'u': '', 'k': 'fork'}])
+    -- a report that was shown or routed is consumed: its owner takes it away (nothing is left of a finished lookup or fork)
+    FOR sl_c IN ([e['r'] for e in (this.sforks or []) if ${e['r']}['text'] != None and (((e['t'] or '') != '' and (e['t'] == sl_name or sl_end or (sl_name == 'advance' and e['t'] == 'say'))) or ((e['t'] or '') == '' and e['k'] in (this.slooked or [])))] if sl_ok else []):
+      (sl_c).retire = True
     this.sforks = [e for e in concat(this.sforks or [], concat([{'k': fk[0], 'r': fk[1], 'j': fk[3], 'm': fk[2], 't': ''} for fk in sl_forks], [{'k': k[1], 'r': k[2], 'j': k[5], 'm': k[0], 't': k[4]} for k in concat(sl_kids, sl_exkids)])) if not (${e['r']}['text'] != None and (((e['t'] or '') != '' and (e['t'] == sl_name or sl_end or (sl_name == 'advance' and e['t'] == 'say'))) or ((e['t'] or '') == '' and e['k'] in (this.slooked or []))))] if sl_ok else this.sforks
     FOR pr IN (sl_preds if sl_ok else []):
       (pr[0]) = Prediction(owner: this.eid, when: pr[1], by: clock + pr[2], if_true: pr[3], if_late: pr[4])

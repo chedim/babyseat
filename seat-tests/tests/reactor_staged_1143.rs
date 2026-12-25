@@ -1691,3 +1691,18 @@ fn a_person_waits_and_the_model_peer_is_not_linked_one_note_says_so_once_per_out
     h.pump();
     assert_eq!(down_notes(&h).len(), 2, "a second outage is told again");
 }
+
+// ---- nothing is left of a finished lookup (docs/reactor.md, "No leftovers") ----
+#[test]
+fn the_report_of_a_lookup_the_stage_answer_has_taken_is_retired_with_it() {
+    let h = host();
+    staged(&h);
+    say(&h, "Reactor-1-1", json!([["Thing:a", "what is n?", "edit"]]));
+    let kid = "Reactor:think-Reactor-1-1-0";
+    let rid = h.get(kid, "open").as_str().unwrap().to_string();
+    say(&h, &rid, json!("n is one"));
+    assert!(h.exists("ForkReport:think-Reactor-1-1-0"), "the report is there until the stage that shows it answers");
+    let o = h.get("Reactor:1", "open");
+    say(&h, o.as_str().unwrap(), json!([]));
+    assert!(!h.exists("ForkReport:think-Reactor-1-1-0"), "the answer took it: the report is gone");
+}
