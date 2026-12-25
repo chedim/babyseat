@@ -643,6 +643,8 @@ fn a_person_waiting_makes_the_say_question_the_next_ask_and_the_round_goes_on_af
     assert_eq!(replies(&h).len(), 1, "one reply, made by the seat: {:?}", h.get("membrane::Chat:main", "members"));
     let r = replies(&h)[0].clone();
     assert_eq!(h.get(&r, "text"), json!("Hello, I am here."), "the words are posted as they are");
+    assert_eq!(h.get(&r, "via"), json!("reactor"), "a reply to a person who waited is a normal reply");
+    assert!(h.get("membrane::Chat:main", "recent").to_string().contains("Hello, I am here."), "and is in the conversation");
     assert_eq!(h.get(&r, "sent_by"), json!("reactor"));
     assert_eq!(h.get("membrane::Chat:main", "unanswered"), J::Null, "the person is answered");
     assert_eq!(sname(&h), json!("think"), "after say the next stage is think");
@@ -1139,6 +1141,9 @@ fn what_an_edit_routes_to_say_is_the_input_of_say_and_say_is_asked_next() {
     answer(&h, json!("n is five now"));
     assert_eq!(replies(&h).len(), 1, "the words were posted");
     assert_eq!(h.get("membrane::Chat:main", "sinput"), json!({}), "the input of say is gone once it is answered");
+    let r = replies(&h)[0].clone();
+    assert_eq!(h.get(&r, "via"), json!("account"), "a reply made when nobody waited is an account");
+    assert!(!h.get("membrane::Chat:main", "recent").to_string().contains("n is five now"), "the conversation view leaves accounts out");
 }
 #[test]
 fn a_worker_that_names_say_is_refused() {
@@ -1173,4 +1178,33 @@ fn the_say_question_keeps_the_conversation_apart_from_what_the_seat_knows() {
     assert!(convo.lines().skip(1).all(|l| l.trim_start().starts_with("person:") || l.trim_start().starts_with("reactor:")), "only turns: {convo}");
     assert!(!convo.contains("Started this round") && !convo.contains("Predictions") && !convo.contains("This turn so far"), "{convo}");
     assert!(!inside.contains("Last turns:"), "{q}");
+}
+
+// ---- the task line (one template) and what was written this round (docs/reactor.md) ----
+#[test]
+fn every_stage_question_carries_the_task_line_once_and_it_comes_from_the_template() {
+    let h = host();
+    staged(&h);
+    let t = h.get("Reactor:1", "stask").as_str().unwrap().to_string();
+    assert!(!t.is_empty());
+    for r in ["Reactor-1-1"] {
+        assert_eq!(user(&h, r).matches(&t).count(), 1, "{}", user(&h, r));
+    }
+    let c = chat_reactor();
+    answer(&c, json!([]));
+    let ct = c.get("membrane::Chat:main", "stask").as_str().unwrap().to_string();
+    assert_eq!(user(&c, open_of(&c).as_str().unwrap()).matches(&ct).count(), 1, "say question");
+}
+#[test]
+fn the_say_question_lists_what_the_round_wrote_or_says_nothing_was() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    assert!(user(&h, open_of(&h).as_str().unwrap()).contains("You wrote nothing this round."));
+    let h = chat_reactor();
+    nobody_waits(&h);
+    chat_to_edit(&h);
+    answer(&h, json!([["Thing:a", "n", "5", "say"]]));
+    let q = user(&h, open_of(&h).as_str().unwrap());
+    assert!(q.contains("What you wrote this round: ") && q.contains("Thing:a: ") && q.contains("n = 5"), "{q}");
+    assert!(!q.contains("You wrote nothing this round."), "{q}");
 }
