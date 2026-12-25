@@ -582,6 +582,29 @@ fn a_message_that_waits_when_a_round_is_at_its_first_stage_is_answered_next_and_
 }
 
 #[test]
+fn a_job_the_round_started_does_not_stop_the_chat_stage_and_the_reply_that_says_so_is_taken() {
+    let h = chat_reactor();
+    h.born("Vm:os", "Vm", props(json!({"link": "up"})), "person");
+    h.set_linked("os", true);
+    h.feed_val("os::Processes:running", LinkVal::Props(props(json!({"members": []}))), 1.0);
+    nobody_waiting_round_to_fork(&h);
+    person_writes(&h, "001-a", now() - 1.0);
+    answer(&h, json!([]));
+    assert_eq!(sname(&h), json!("edit"), "the person is answered at the next stage though a job is out");
+    let m = "membrane::Chat:main:message:10-r1";
+    answer(&h, json!([["Chat:main:message:10-r1", "text", "Started it, I will tell you what comes of it."], ["Chat:main", "members", format!("[\"membrane::Chat:main:message:001-a\", \"{m}\"]")]]));
+    assert_eq!(h.get(m, "text"), json!("Started it, I will tell you what comes of it."), "the reply is not refused: the job is only started, not pending in a way that hides its result");
+}
+
+fn nobody_waiting_round_to_fork(h: &Host) {
+    nobody_waits(h);
+    for _ in 0..3 { answer(h, json!([])); }
+    assert_eq!(sname(h), json!("edit"));
+    answer(h, json!([["os::Process:u1", "argv", "[\"uname\"]"]]));
+    assert_eq!(sname(h), json!("fork"), "the job is started");
+}
+
+#[test]
 fn a_worker_never_jumps_to_the_chat_stage() {
     let h = host();
     chat(&h);
