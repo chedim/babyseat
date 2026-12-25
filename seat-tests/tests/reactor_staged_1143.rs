@@ -198,7 +198,7 @@ fn a_worker_whose_model_has_no_peer_the_seat_runs_ends_when_its_question_is_not_
     h.write("Reactor:2", "asked_at", json!(1.0), "person");
     let note = h.get("ForkReport:w", "text");
     let note = note.as_str().unwrap_or("");
-    assert!(note.contains("claude") && note.contains("did not take"), "the note names the model that did not take the question: {note:?}");
+    assert!(note.contains("claude") && note.contains("did not take") && note.starts_with("no answer"), "the note names the model that did not take the question: {note:?}");
     assert_ne!(h.get("Reactor:2", "open"), json!("Reactor-2-2"), "it is not asked again");
 }
 
@@ -1662,4 +1662,32 @@ fn at_the_start_a_lost_lookup_is_dropped_though_an_answered_one_is_kept_beside_i
     h.pump();
     let ks: Vec<String> = h.get("Reactor:1", "sforks").as_array().unwrap().iter().map(|e| e["k"].as_str().unwrap().to_string()).collect();
     assert_eq!(ks, vec!["Reactor:think-a-0".to_string()], "{ks:?}");
+}
+
+// ---- the chat says once that its model is not linked while a person waits (docs/reactor.md, "The model is not linked") ----
+fn down_notes(h: &Host) -> Vec<String> {
+    h.get("membrane::Chat:main", "members").as_array().cloned().unwrap_or_default().iter()
+        .filter(|m| h.get(m.as_str().unwrap(), "text").as_str().unwrap_or("").contains("cannot reach my model")).map(|m| m.as_str().unwrap().to_string()).collect()
+}
+#[test]
+fn a_person_waits_and_the_model_peer_is_not_linked_one_note_says_so_once_per_outage() {
+    let h = host();
+    chat(&h);
+    h.born("Peer:claude", "Peer", props(json!({"staged": true, "entry": {"name": "claude", "ns": "claude"}})), "person");
+    h.born("Vm:claude", "Vm", props(json!({"link": "gone"})), "person");
+    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main", "server": "claude", "continuous": true, "parents": ["cls:error", "cls:Chat", "cls:reactor", ""]})), "person");
+    h.pump();
+    assert!(down_notes(&h).is_empty(), "nobody waits: nothing is said");
+    person_waits(&h);
+    h.write("membrane::Chat:main", "unanswered", json!([{"eid": "membrane::Chat:main:message:000-w", "text": "hello?"}]), "person");
+    h.pump();
+    assert_eq!(down_notes(&h).len(), 1, "one note");
+    h.pump();
+    assert_eq!(down_notes(&h).len(), 1, "once");
+    assert_eq!(h.get(&down_notes(&h)[0], "via"), json!("account"));
+    h.write("Vm:claude", "link", json!("up"), "person");
+    h.pump();
+    h.write("Vm:claude", "link", json!("gone"), "person");
+    h.pump();
+    assert_eq!(down_notes(&h).len(), 2, "a second outage is told again");
 }

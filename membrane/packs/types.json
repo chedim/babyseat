@@ -2089,6 +2089,7 @@
       "Reactor.schanges": "List(List(Any))",
       "Reactor.schat": "Bool",
       "Reactor.sdefaults": "Any",
+      "Reactor.sdown": "Bool",
       "Reactor.sdrops": "Any",
       "Reactor.sdue": "Bool",
       "Reactor.searching": "Bool",
