@@ -2495,11 +2495,13 @@
     },
     "writes": {
       "Chat.input": "Text",
+      "Peer.continuous": "Bool",
       "Peer.entry": "Dict",
+      "Peer.staged": "Bool",
       "Setting.set": "Any",
       "membrane.parents": "List(Text)",
       "membrane.server": "Any",
-      "membrane.settings": "Dict"
+      "membrane.settings": "Any"
     },
     "findings": []
   }

@@ -1,5 +1,6 @@
 PACK wizard 1
 IMPORT boot 1
+IMPORT peer 1
 IMPORT chat 1
 IMPORT settings 1
 IMPORT components 1
@@ -14,6 +15,22 @@ Boot.started on-setter wizard-start:
         membrane::Chat:main = Chat(name: 'main')
       membrane::Form:wizard = Form(title: 'Set up the seat', fields: [{'name': 'backend', 'label': 'Backend: openai (an OpenAI-compatible server such as Ollama) or claude (the claude CLI)', 'kind': 'select', 'options': ['openai', 'claude']}, {'name': 'base_url', 'label': 'Server address (openai; empty is this seat\'s own model server)', 'kind': 'text'}, {'name': 'model', 'label': 'Model', 'kind': 'text'}, {'name': 'auth', 'label': 'Claude sign-in (claude): api_key from the seat\'s environment, or login', 'kind': 'select', 'options': ['api_key', 'login']}, {'name': 'name', 'label': 'Name', 'kind': 'text'}], submit: 'Save')
       membrane::Chat:main.input = 'membrane::Form:wizard'
+-- THE SEAT'S OWNER SAYS WHAT AN ANSWERED FORM WOULD HAVE WRITTEN (docs/messenger.md, "The first-use wizard"): launch facts, not hand writes, so an erase of the store loses nothing. Both rules leave what is already set as it is.
+-- `staged_peers` (a list of model peer names): the peer's `staged` and `continuous` (the settings that make a local Qwen chat work, docs/reactor.md) are set when it has no `staged` yet
+Boot.started on-setter launch-staged-peers:
+  WHEN this.staged_peers is List:
+    FOR n IN [str(x) for x in this.staged_peers if len([p for p in instances('Peer') if p.eid == 'Peer:' + str(x) and p.staged != None]) == 0]:
+      ('Peer:' + n).staged = True
+      ('Peer:' + n).continuous = True
+-- `chat_server` and `chat_settings`: the chat is made a reactor on that model peer as the answered form does (`parents`, `server`, `settings`), only while it has no `server`
+Boot.started on-setter launch-chat-reactor:
+  WHEN this.chat_server != None:
+    FOR c IN ([1] if len([x for x in instances('Chat') if x.eid == 'membrane::Chat:main']) == 0 else []):
+      membrane::Chat:main = Chat(name: 'main')
+    FOR r IN ([1] if ${'membrane::Chat:main'}['server'] == None else []):
+      ('membrane::Chat:main').parents = ['cls:Chat', 'cls:reactor']
+      ('membrane::Chat:main').server = str(this.chat_server)
+      ('membrane::Chat:main').settings = this.chat_settings if this.chat_settings is Dict else {}
 -- missing: the model or the name is not chosen yet and the form is not answered; it asks at once, whatever the seat can list. It reads the launch facts and the saved name itself, not the `chosen` of the Setting rows: on a fresh store those rows are made in this same start round and have no `chosen` yet, so the seat that was launched with both facts would be asked (settings.c1f says what is chosen: a model in force, a name from a person or a launch fact)
 Wizard.model_chosen getter: (${'Minds:seat'}['loops'] or ${'Minds:seat'}['seat_default'] or ([b.seat_default for b in instances('Boot') if b.seat_default != None] or [''])[0] or '') != ''
 Wizard.name_chosen getter: strip(str(${'Setting:chat.name'}['value'] or ([b.seat_name for b in instances('Boot') if b.seat_name != None] or [''])[0] or '')) != ''

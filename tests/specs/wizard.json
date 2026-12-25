@@ -4,6 +4,7 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/link.c1f",
+      "membrane/packs/peer.c1f",
       "membrane/packs/components.c1f",
       "membrane/packs/door.c1f",
       "membrane/packs/fetch.c1f",
@@ -105,6 +106,7 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/link.c1f",
+      "membrane/packs/peer.c1f",
       "membrane/packs/components.c1f",
       "membrane/packs/door.c1f",
       "membrane/packs/fetch.c1f",
@@ -143,6 +145,7 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/link.c1f",
+      "membrane/packs/peer.c1f",
       "membrane/packs/components.c1f",
       "membrane/packs/door.c1f",
       "membrane/packs/fetch.c1f",
@@ -196,6 +199,7 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/link.c1f",
+      "membrane/packs/peer.c1f",
       "membrane/packs/components.c1f",
       "membrane/packs/door.c1f",
       "membrane/packs/fetch.c1f",
@@ -362,6 +366,7 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/link.c1f",
+      "membrane/packs/peer.c1f",
       "membrane/packs/components.c1f",
       "membrane/packs/door.c1f",
       "membrane/packs/fetch.c1f",
@@ -466,6 +471,173 @@
         "eid": "Peer:os",
         "prop": "entry.ns",
         "equals": "os"
+      }
+    ]
+  },
+  {
+    "name": "a seat launched with the chat and staged-peer facts has the chat a reactor on its model and the model peer staged, on a fresh store, and is not asked",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/link.c1f",
+      "membrane/packs/peer.c1f",
+      "membrane/packs/components.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/fetch.c1f",
+      "membrane/packs/router.c1f",
+      "membrane/packs/settings.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f",
+      "membrane/packs/wizard.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "seat_name": "Memo",
+          "seat_default": "qwen4",
+          "chat_server": "membrama",
+          "chat_settings": {
+            "max_new": 8192,
+            "enable_thinking": false
+          },
+          "staged_peers": [
+            "membrama"
+          ]
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "Boot:seat",
+        "prop": "started",
+        "value": true
+      }
+    ],
+    "expect": [
+      {
+        "eid": "Peer:membrama",
+        "prop": "staged",
+        "equals": true
+      },
+      {
+        "eid": "Peer:membrama",
+        "prop": "continuous",
+        "equals": true
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "server",
+        "equals": "membrama"
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "parents.0",
+        "equals": "cls:Chat"
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "parents.1",
+        "equals": "cls:reactor"
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "settings.max_new",
+        "equals": 8192
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "settings.enable_thinking",
+        "equals": false
+      },
+      {
+        "eid": "membrane::Wizard:main",
+        "prop": "missing",
+        "equals": false
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "input",
+        "none": true
+      }
+    ]
+  },
+  {
+    "name": "the launch facts never overwrite what is already set: a chat with a server and a peer with `staged` set (even false) are left as they are",
+    "packs": [
+      "membrane/packs/boot.c1f",
+      "membrane/packs/link.c1f",
+      "membrane/packs/peer.c1f",
+      "membrane/packs/components.c1f",
+      "membrane/packs/door.c1f",
+      "membrane/packs/fetch.c1f",
+      "membrane/packs/router.c1f",
+      "membrane/packs/settings.c1f",
+      "membrane/packs/fs.c1f",
+      "membrane/packs/banner.c1f",
+      "membrane/packs/semtext.c1f",
+      "membrane/packs/chat.c1f",
+      "membrane/packs/wizard.c1f"
+    ],
+    "given": [
+      {
+        "eid": "Boot:seat",
+        "class": "Boot",
+        "props": {
+          "seat_name": "Memo",
+          "seat_default": "qwen4",
+          "chat_server": "membrama",
+          "chat_settings": {
+            "max_new": 8192
+          },
+          "staged_peers": [
+            "membrama"
+          ]
+        }
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "class": "Chat",
+        "props": {
+          "name": "main",
+          "server": "claude",
+          "settings": {
+            "model": "sonnet"
+          }
+        }
+      },
+      {
+        "eid": "Peer:membrama",
+        "class": "Peer",
+        "props": {
+          "staged": false
+        }
+      }
+    ],
+    "writes": [
+      {
+        "eid": "Boot:seat",
+        "prop": "started",
+        "value": true
+      }
+    ],
+    "expect": [
+      {
+        "eid": "Peer:membrama",
+        "prop": "staged",
+        "equals": false
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "server",
+        "equals": "claude"
+      },
+      {
+        "eid": "membrane::Chat:main",
+        "prop": "settings.model",
+        "equals": "sonnet"
       }
     ]
   }

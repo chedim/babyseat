@@ -1498,6 +1498,7 @@
   "wizard": {
     "imports": [
       "boot",
+      "peer",
       "chat",
       "settings",
       "components"
@@ -1509,6 +1510,8 @@
     ],
     "members": 11,
     "writes": [
+      "Peer:*.continuous",
+      "Peer:*.staged",
       "Peer:claude.entry",
       "Peer:cron.entry",
       "Peer:fs.entry",
@@ -1529,6 +1532,8 @@
     "claims": [],
     "boot_facts": [
       "chat_claude_bin",
+      "chat_server",
+      "chat_settings",
       "fs_root",
       "seat_backend",
       "seat_cwd",
@@ -1537,6 +1542,7 @@
       "seat_name",
       "sql_db",
       "sql_mode",
+      "staged_peers",
       "started"
     ]
   }

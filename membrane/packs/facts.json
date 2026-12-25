@@ -260,6 +260,18 @@
   "sql_mode": {
    "wired": false,
    "why": "how the wizard's `Peer:sql` opens `sql_db`: `ro` (the default; immutable, nothing is written) or `rw` (an existing file, written). Told by `--fact sql_mode=<ro|rw>`"
+  },
+  "staged_peers": {
+   "wired": false,
+   "why": "the model peers whose `Peer:<name>` is made `staged` and `continuous` at the start when it has no `staged` yet (packs/wizard.c1f `launch-staged-peers`): these two settings are what make a local Qwen chat work (docs/reactor.md, the staged mode), and as a launch fact an erase of the store does not lose them; a list of names, for example `[\"membrama\"]`; unset, no peer is touched; told by `--fact staged_peers='[\"membrama\"]'`"
+  },
+  "chat_server": {
+   "wired": false,
+   "why": "the model peer's namespace the chat is made a reactor on at the start when `Chat:main` has no `server` yet (packs/wizard.c1f `launch-chat-reactor`: `parents`, `server`, `settings`, as an answered first-use form writes them: docs/messenger.md); a chat that has a `server` is left as it is; unset, the chat is made a reactor only by the wizard's answer; told by `--fact chat_server=<ns>`"
+  },
+  "chat_settings": {
+   "wired": false,
+   "why": "the chat's `settings` (the request's settings: `max_new`, `enable_thinking`...) written with `chat_server` (packs/wizard.c1f `launch-chat-reactor`); a dict, for example `{\"max_new\": 8192, \"enable_thinking\": false}`; unset with `chat_server`, `{}`; told by `--fact chat_settings='{...}'`"
   }
  }
 }
