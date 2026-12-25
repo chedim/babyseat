@@ -60,9 +60,9 @@ To answer the person (only the chat does: a worker you started does not, its not
 
 The list is the whole new list: the ids it has now (the question shows them) and the new one. The list without an id takes that message out of the chat.
 
-To run a program, write `argv` of a new `os::Process:<key>`, where `<key>` is a name you choose, then write `members` of `os::Processes:running`: the ids it has, and the new one. To run `uname -a`:
+To run a program, write `argv` of a new `os::Process:<key>`, where `<key>` is a name you choose, then write `members` of `os::Processes:running`: the keys it has, and the new key (the `<key>` alone, not the id `os::Process:<key>`: the os peer refuses an id there). To run `uname -a`:
 
-    [["os::Process:uname1", "argv", "[\"uname\", \"-a\"]"], ["os::Processes:running", "members", "[\"os::Process:uname1\"]"]]
+    [["os::Process:uname1", "argv", "[\"uname\", \"-a\"]"], ["os::Processes:running", "members", "[\"uname1\"]"]]
 
 To stop a program, write `members` of `os::Processes:running` without it. The entity is shown to you under HELD while it runs. Before the program has ended there is no output: hold it, and end the round with `advance` and `false`. You are asked again when it changes, and then HELD shows its `status`, `rc` and `output`: say what the output says, in the words it has, never what you expect it to say.
 
