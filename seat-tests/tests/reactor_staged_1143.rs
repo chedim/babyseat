@@ -1647,3 +1647,19 @@ fn the_note_of_a_refused_step_is_cleared_by_the_ask_that_follows_it() {
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-7"));
     assert!(h.get("Reactor:1", "refused").is_null(), "{}", h.get("Reactor:1", "refused"));
 }
+
+// ---- the live stall of 2026-12-25 09:08: a stored lookup list with an answered entry and one whose child and report are gone ----
+#[test]
+fn at_the_start_a_lost_lookup_is_dropped_though_an_answered_one_is_kept_beside_it() {
+    let h = host();
+    staged(&h);
+    h.born("ForkReport:think-a-0", "ForkReport", props(json!({"text": "an answer"})), "person");
+    h.write("Reactor:1", "sforks", json!([
+        {"k": "Reactor:think-a-0", "r": "ForkReport:think-a-0", "j": "q0", "m": "claude", "t": ""},
+        {"k": "Reactor:think-a-1", "r": "ForkReport:think-a-1", "j": "q1", "m": "claude", "t": ""}]), "person");
+    h.pump();
+    cliffvm::host::boot_started(&h, &Map::new(), true);
+    h.pump();
+    let ks: Vec<String> = h.get("Reactor:1", "sforks").as_array().unwrap().iter().map(|e| e["k"].as_str().unwrap().to_string()).collect();
+    assert_eq!(ks, vec!["Reactor:think-a-0".to_string()], "{ks:?}");
+}
