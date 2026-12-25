@@ -9,7 +9,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 
-def peers_of(mac_host: str | None) -> dict:
+def facts_of(mac_host: str | None) -> dict:
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
         (t / "dist" / "bin").mkdir(parents=True)
@@ -23,8 +23,11 @@ def peers_of(mac_host: str | None) -> dict:
         r = subprocess.run(["python3", "-I", str(ROOT / "scripts" / "legion" / "start_memo.py")], capture_output=True, text=True, env=env)
         assert r.returncode == 0, r.stderr
         args = out.read_text().splitlines()
-        fact = next(a for a in args if a.startswith("peers="))[len("peers="):]
-        return {p["name"]: p["run"] for p in json.loads(fact)}
+        return {a.split("=", 1)[0]: a.split("=", 1)[1] for a in args if "=" in a}
+
+
+def peers_of(mac_host: str | None) -> dict:
+    return {p["name"]: p["run"] for p in json.loads(facts_of(mac_host)["peers"])}
 
 
 def test_the_bridge_to_the_mac_is_started_again_every_30_seconds_for_about_a_day():
@@ -40,3 +43,14 @@ def test_the_other_peers_keep_five_seconds_and_sixty_restarts():
 
 def test_without_a_mac_host_there_is_no_such_bridge():
     assert "memo-mac-35b" not in peers_of(None)
+
+
+def test_the_model_peers_are_staged_and_the_chat_is_a_reactor_on_the_4b_from_the_first_start():
+    # a model peer that is not `staged` when the chat asks leaves the read of its entity pending for ever (the staged run of 2026-12-24 night: no answer until a restart)
+    f = facts_of("m")
+    assert json.loads(f["staged_peers"]) == ["legion-4b", "mac-35b"]
+    assert f["chat_server"] == "legion-4b" and json.loads(f["chat_settings"]) == {"max_new": 2048, "enable_thinking": False}
+
+
+def test_no_mac_host_stages_only_the_legions_own_4b():
+    assert json.loads(facts_of(None)["staged_peers"]) == ["legion-4b"]
