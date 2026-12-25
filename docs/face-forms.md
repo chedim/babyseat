@@ -39,8 +39,8 @@ Alien: not a child of any form (section 4)
 | form | grows from | head | what he does | why there |
 |---|---|---|---|---|
 | Blurp | root | `baby` | has done little yet | the start |
-| Amoeba | Blurp | none | reacts to what is around it: moves toward whatever feeds it, draws back from what does not, no fixed routine, lives among others | the living root: everything alive grows through it (proposal, not approved) |
-| Atom | Blurp | none | the smallest unit: a few simple states, almost no structure, does nothing until something touches it | the elementals' root: the non-living forms grow through it (proposal, not approved) |
+| Amoeba | Blurp | none in the live files: a prototype, `amoeba`, in a scratch copy (docs/console-face.md 5p) | reacts to what is around it: moves toward whatever feeds it, draws back from what does not, no fixed routine, lives among others | the living root: everything alive grows through it (proposal, not approved) |
+| Atom | Blurp | none in the live files: a prototype, `atom`, in a scratch copy (docs/console-face.md 5p) | the smallest unit: a few simple states, almost no structure, does nothing until something touches it | the elementals' root: the non-living forms grow through it (proposal, not approved) |
 | Peep | Amoeba | `chick` | lives among people | people-facing forms start here |
 | Bit | Blurp | `bubblehead` until its robot head is built (planned `bit`, tiny) | small exact units of work with files, commands and tools, in fixed routines; many kinds, none in the lead | the machines' root, the generalist both robot lines start from; Bit alone also flips now and then, an idle bit-flip gag (not built, docs/console-face.md 5h) |
 | Axolotl | Amoeba | none | recovers from every fault, stays young | a trait of a whole life, not of one kind of work |
@@ -61,11 +61,11 @@ Alien: not a child of any form (section 4)
 | Megabit | Kilobit | none: wears `bubblehead` until its robot head is built (planned `megabit`, a plain Bit, bigger still) | the whole range of work, around the clock, for years, for many people and peers | the doer at the largest scale: a million bits |
 | Megabyte | Kilobyte | none: wears `bubblehead` until its robot head is built (planned `megabyte`, the bitten head, the biggest) | a vast store kept around the clock for years, for many people and programs, nearly every answer from it | the keeper at the largest scale: eight million bits |
 | Whale | Sage | none | slow and deep, the biggest store, speaks rarely and long | third generation, only after a long life |
-| Crystal | Atom | none | still, exact, rule-bound, almost no errors | the atoms' regular lattice: fixed rules and no change |
-| Star | Gas cloud | none | always on, produces a great deal, feeds the seats around it | the gas cloud gathered into one centre that shines and feeds the seats around it (the sun) |
-| Gas cloud | Atom | none | spread over many places, no single centre | the elementals' first: spread thin, no centre; the sun grows from it |
-| Gem | Crystal | none | the crystal's exactness cut and polished over a very long life: flawless at the one thing it does, and sought out for it | proposal, not approved: the far end of the atoms' line |
-| Alien | (none) | none | fits no form | section 4 |
+| Crystal | Atom | none in the live files: a prototype, `crystal`, in a scratch copy (docs/console-face.md 5p) | still, exact, rule-bound, almost no errors | the atoms' regular lattice: fixed rules and no change |
+| Star | Gas cloud | none in the live files: a prototype, `star`, in a scratch copy (docs/console-face.md 5p) | always on, produces a great deal, feeds the seats around it | the gas cloud gathered into one centre that shines and feeds the seats around it (the sun) |
+| Gas cloud | Atom | none in the live files: a prototype, `gascloud`, in a scratch copy (docs/console-face.md 5p) | spread over many places, no single centre | the elementals' first: spread thin, no centre; the sun grows from it |
+| Gem | Crystal | none in the live files: a prototype, `gem`, in a scratch copy (docs/console-face.md 5p) | the crystal's exactness cut and polished over a very long life: flawless at the one thing it does, and sought out for it | proposal, not approved: the far end of the atoms' line |
+| Alien | (none) | none in the live files: a prototype, `alien`, in a scratch copy (docs/console-face.md 5p) | fits no form | section 4 |
 
 **The far ends moved with the three roots.** Star is the gas cloud's own later form: what was spread thin gathers into one centre that gives steadily to the seats around it. Gem is the crystal's (proposal, not approved). Fire, water and wind are not forms (not chosen). Kozak, Octopus and Sage no longer have a far end below them (Star, Gas cloud and Crystal left for Atom): theirs are open, and nothing is built for them. Peep, the people-facing form, moved under Amoeba with the other living forms (my pick; the operator did not object).
 
