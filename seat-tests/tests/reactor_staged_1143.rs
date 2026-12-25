@@ -496,6 +496,20 @@ fn every_message_of_the_person_that_has_no_answer_is_unanswered_oldest_first_eve
 }
 
 #[test]
+fn the_machinery_getters_of_the_reactor_are_never_listed_to_the_model_as_what_changed() {
+    let h = host();
+    staged(&h);
+    to_edit(&h);
+    say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
+    for rid in ["Reactor-1-1", "Reactor-1-4", "Reactor-1-5"] {
+        let q = user(&h, rid);
+        for name in ["fail_text", "helping", "retry_wait", "soffer", "sex"] {
+            assert!(!q.contains(&format!("Reactor:1.{name}")), "{name} is the reactor's own machinery, not a change in the world: {q}");
+        }
+    }
+}
+
+#[test]
 fn a_message_of_the_person_wakes_a_sleeping_reactor() {
     let h = host();
     continuous(&h);
