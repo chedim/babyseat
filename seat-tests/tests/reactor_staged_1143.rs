@@ -1446,3 +1446,49 @@ fn the_edit_question_says_how_an_entity_is_made_changed_and_removed() {
     let q = user(&h, "Reactor-1-4");
     assert!(q.contains("`retire` to `true`") && q.contains("os::Process:<key>"), "{q}");
 }
+
+// ---- the link is the live truth: a link stored `up` is not trusted at the start; a refused write is shown as refused (docs/reactor.md, "The peers the seat reaches") ----
+#[test]
+fn a_peer_link_stored_up_is_not_listed_after_the_seat_starts_until_the_peer_says_hello() {
+    let h = host();
+    staged(&h);
+    h.born("Vm:os", "Vm", props(json!({"link": "up", "peer_name": "memo-os"})), "person");
+    h.pump();
+    assert!(h.get("Reactor:1", "sreach").as_str().unwrap().contains("os ("), "it is up now");
+    cliffvm::host::boot_started(&h, &Map::new(), true);
+    h.pump();
+    eprintln!("DBG refused={} started={}", h.get("Vm:os", "refused"), h.get("Boot:seat", "started"));
+    assert_eq!(h.get("Vm:os", "link"), json!("gone"));
+    assert!(h.get("Reactor:1", "sreach").as_str().unwrap().contains("No peer is linked"), "{}", h.get("Reactor:1", "sreach"));
+    h.write("Vm:os", "link", json!("up"), "link:peer");
+    h.pump();
+    assert!(h.get("Reactor:1", "sreach").as_str().unwrap().contains("os ("), "up again at its hello");
+}
+#[test]
+fn an_edit_of_a_peer_that_is_not_linked_is_refused_in_words_that_say_what_to_do() {
+    let h = host();
+    staged(&h);
+    to_edit(&h);
+    say(&h, "Reactor-1-4", json!([["os::Process:u1", "argv", "[\"uname\"]", ""]]));
+    let e = h.get("Reactor:1", "serr").as_str().unwrap_or("").to_string();
+    assert!(e.contains("not linked at this moment") && e.contains("Vm:os") && e.contains("nothing was written now"), "{e}");
+}
+#[test]
+fn a_write_the_peer_refused_is_shown_to_say_as_refused() {
+    let h = host();
+    staged(&h);
+    h.write("Thing:a", "refused", json!("os is not connected: nothing owns it"), "person");
+    h.write("Reactor:1", "sedit", json!(["Thing:a"]), "person");
+    h.pump();
+    let t = h.get("Reactor:1", "swrotetext").as_str().unwrap_or("").to_string();
+    assert!(t.contains("REFUSED, not done: os is not connected"), "{t}");
+}
+#[test]
+fn a_write_of_the_round_that_is_not_there_now_is_shown_to_say_as_not_done() {
+    let h = host();
+    staged(&h);
+    h.write("Reactor:1", "sedit", json!(["os::Process:uname-a"]), "person");
+    h.pump();
+    let t = h.get("Reactor:1", "swrotetext").as_str().unwrap_or("").to_string();
+    assert!(t.contains("NOT THERE NOW") && t.contains("did not run"), "{t}");
+}

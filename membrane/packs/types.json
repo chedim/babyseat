@@ -2264,6 +2264,7 @@
       "Stage.exits": "List(Text)",
       "Stage.fed": "Text",
       "Stage.purpose": "Text",
+      "Vm.link": "Text",
       "fs.text": "Text?"
     },
     "findings": [],
