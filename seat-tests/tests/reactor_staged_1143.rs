@@ -1328,3 +1328,49 @@ fn a_question_over_the_context_of_its_peer_is_made_shorter_by_leaving_out_its_in
     let q = user(&h, o.as_str().unwrap());
     assert!(!q.contains("xxxxxxxx") && q.len() < small + 2000, "the input was left out to fit: {}", q.len());
 }
+
+// ---- a lookup that has answered ends its round: the round rests, it does not start again at once (docs/reactor.md, "A round with no new data posts nothing") ----
+#[test]
+fn a_question_about_an_entity_that_is_answered_does_not_start_the_next_round_at_once() {
+    let h = host();
+    continuous(&h);
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    say(&h, "Reactor-1-1", json!([["Thing:a", "what is n?", ""]]));
+    let kid = "Reactor:think-Reactor-1-1-0";
+    let rid = h.get(kid, "open").as_str().unwrap().to_string();
+    say(&h, &rid, json!("n is one"));
+    for _ in 0..8 {
+        let o = h.get("Reactor:1", "open");
+        if o.is_null() { break; }
+        let st = h.get("Reactor:1", "sname");
+        say(&h, o.as_str().unwrap(), if st == json!("advance") { json!([["noted", "true"]]) } else { json!([]) });
+    }
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "the round wrote nothing and what it asked is answered: it rests");
+}
+#[test]
+fn the_same_question_about_the_same_entity_for_the_same_stage_is_asked_of_a_child_once() {
+    let h = host();
+    staged(&h);
+    let call = json!([["Thing:a", "what is n?", "say"]]);
+    say(&h, "Reactor-1-1", call.clone());
+    let rid = h.get("Reactor:think-Reactor-1-1-0", "open").as_str().unwrap().to_string();
+    say(&h, &rid, json!("n is one"));
+    // the round goes on to its end with advance false, and the next round starts at examine
+    for _ in 0..6 {
+        let o = h.get("Reactor:1", "open");
+        if o.is_null() { break; }
+        let st = h.get("Reactor:1", "sname");
+        if st == json!("examine") { say(&h, o.as_str().unwrap(), call.clone()); break; }
+        say(&h, o.as_str().unwrap(), if st == json!("advance") { json!([["keep going", "false"]]) } else { json!([]) });
+    }
+    let kids = h.get("Reactor:1", "sforks").as_array().map(|a| a.len()).unwrap_or(0);
+    assert_eq!(kids, 1, "the question about that entity for that stage was asked once");
+}
+#[test]
+fn the_last_line_of_the_say_question_is_the_message_of_the_person_as_it_was_written() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"));
+    let q = user(&h, open_of(&h).as_str().unwrap());
+    assert_eq!(q.lines().last().unwrap(), "The person wrote: hello?", "{q}");
+}
