@@ -1,0 +1,20 @@
+PACK people 1
+IMPORT boot 1
+IMPORT door_auth 1
+-- (`Person` is declared RESIDENT by door_auth, for the legacy imported history; its entities are plain data here)
+-- PERSONS AND GROUPS (docs/permissions.md, "Built: slices 1 and 2"): who may do what, like Linux. Plain data and one rule; the guard that uses it is the MCP door (door_tools.c1f).
+--   Person:<name>  {groups: [group names], allow: [{verb, target}], deny: [{verb, target}]}   own allow and deny are the exceptions
+--   Group:<name>   {allow: [{verb, target}]}                                                   a group only grants; members are not stored here: the person lists its groups
+-- A permission is {verb: 'read' | 'write' | 'run', target}. A target is a prefix of an entity id, with two special values (proposals, docs/permissions.md): the empty target is the seat's own
+-- graph (every id with no `::`) and `*` is everything, peers' namespaces included.
+-- THE RULE: a call is allowed when one target of `reach` for its verb covers the entity id and no target of `shut` for that verb does; otherwise it is refused (default deny). `reach` is the person's own
+-- allow and every group's allow; `shut` is the person's own deny (a group never denies; a deny always wins). A group name with no Group entity grants nothing.
+Group.name getter: after(this.eid, 'Group:')
+Person.name getter: after(this.eid, 'Person:')
+Person.perms getter: concat(this.allow or [], fold([], [concat(acc, ${'Group:' + g}['allow'] or []) for g in (this.groups or [])]))
+Person.reach getter: {'read': [p['target'] for p in this.perms if p['verb'] == 'read'], 'write': [p['target'] for p in this.perms if p['verb'] == 'write'], 'run': [p['target'] for p in this.perms if p['verb'] == 'run']}
+Person.shut getter: {'read': [p['target'] for p in (this.deny or []) if p['verb'] == 'read'], 'write': [p['target'] for p in (this.deny or []) if p['verb'] == 'write'], 'run': [p['target'] for p in (this.deny or []) if p['verb'] == 'run']}
+-- the built-in groups: made when absent at a start, never reset (the owner changes them with one write on the group)
+Boot.started on-setter people-groups:
+  FOR g IN [g for g in [['admin', [{'verb': 'read', 'target': '*'}, {'verb': 'write', 'target': '*'}, {'verb': 'run', 'target': '*'}]], ['known', [{'verb': 'read', 'target': ''}]], ['strangers', [{'verb': 'read', 'target': 'Chat:'}, {'verb': 'write', 'target': 'Chat:'}]]] if ${'Group:' + g[0]}['eid'] == None]:
+    ('Group:' + g[0]).allow = g[1]

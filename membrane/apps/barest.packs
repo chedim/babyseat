@@ -12,6 +12,7 @@ fetch
 router
 sql
 store
+people
 door_tools
 semtext
 mentions

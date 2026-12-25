@@ -53,7 +53,8 @@ Request.mc_anon getter: this.mc_method == 'tools/call' and this.mc_tool in ['ent
 -- WHAT A MODEL'S TURN IS OFFERED (the launch fact `chat_tools`, a JSON list of tool names; no fact = `run_cliff` alone: every read and write is a block of it): the turn's calls carry the header `X-Turn` (`mc_turn` below: the claude CLI's and the openai rung's), a person's and the page's do not. A turn's `tools/list` shows only the offered tools,
 -- and a call of another is refused, naming the tools the seat has. The door for the page and for a person is whole either way.
 Request.mc_offer getter: ([b.chat_tools for b in instances('Boot') if b.chat_tools != None] or [['run_cliff']])[0]
-Request.mc_barred getter: this.mc_turn != None and this.mc_offer != None and this.mc_name not in this.mc_offer
+Request.mc_unoffered getter: this.mc_turn != None and this.mc_offer != None and this.mc_name not in this.mc_offer
+Request.mc_barred getter: this.mc_unoffered or this.pm_refusal != None
 Request.mc_known getter: this.mc_tool in ['entity_query', 'entity_read', 'entity_write', 'run_cliff', 'entity_create', 'entity_update', 'entity_delete']
 
 -- ---- the tools' list -----------------------------------------------------------------------------------------------------------------------
@@ -238,7 +239,7 @@ Request.mc_r_id getter:
   ELSE WHEN ${this.mc_r_spec}['eid'] != None: str(${this.mc_r_spec}['eid'])
   ELSE: this.mc_r_spec
 Request.mc_r_bad getter: 'entity_read needs spec (the entity\'s id)' if this.mc_r_spec == '' else None
-Request.mc_r_meta getter: meta(this.mc_r_id) if this.mc_tool == 'entity_read' and this.mc_r_bad == None else None
+Request.mc_r_meta getter: meta(this.mc_r_id) if this.mc_tool == 'entity_read' and this.mc_r_bad == None and this.pm_refusal == None else None
 -- A WHOLE READ PRINTS NO VALUES (operator, 2026-11-24): `entity_read` is `meta(spec)` printed: class, parents, property names, getter names, setter names. A chat message's views hold its tool results several times over, and a model that reads a message for its text must not receive them; a value is read with run_cliff, `<entity>[name]`.
 -- `props` (operator 2026-11-29: "props, not just prop"): the NAMED properties are read, one line each, `<name> = <value>`: a value over `mc_r_max` characters is cut and the line says its full length (a model that reads a message for its text
 -- asks for `text`, never for the tool results the whole read keeps out); a property that has no value says so with its reason (`null: ...`). With no `props` the read is the index, as before.
@@ -331,8 +332,35 @@ Request.en_out getter:
   ELSE WHEN this.refused != None: {'text': join(concat(['Error: ' + str(this.refused)], this.rx_pack_lines, this.rx_lines), '\n'), 'err': True}
   ELSE: {'text': join(concat([this.en_head], this.rx_pack_lines, this.rx_lines), '\n'), 'err': False}
 
+-- ---- THE GUARD (docs/permissions.md, "Built: slices 1 and 2"): a call made for a person is checked against what that person may do; the owner is not checked --------------------------------------------
+-- The actor is `acting_for` of the chat message the call's `X-Turn` names (`mc_message`), a person's name. A call with no such message (the page, a token, a cron tick) is the owner's: full reach, as ever.
+-- The rule is `Person.reach` and `Person.shut` (people.c1f): the call's verb and entity id must be covered by a reach target and by no shut target. `run_cliff` is arbitrary code, so its id is `::*`: only `*` covers it.
+-- A write into a peer's namespace (an id with `::` that is not the seat's own `membrane::`) is `run`, as that is where an effect starts; a write into the seat's own graph is `write`.
+Request.pm_who getter: str(${this.mc_message}['acting_for'] or '') if this.mc_message != None else ''
+Request.pm_on getter: this.mc_method == 'tools/call' and this.pm_who != '' and this.mc_known
+Request.pm_id getter:
+  WHEN this.mc_tool == 'entity_read': this.mc_r_id
+  ELSE WHEN this.mc_tool == 'entity_query': this.mc_q_name
+  ELSE WHEN this.mc_tool == 'run_cliff': '::*'
+  ELSE WHEN this.mc_tool == 'entity_write': this.mc_w_id
+  ELSE: this.en_id
+Request.pm_foreign getter: '::' in this.pm_id and not startswith(this.pm_id, 'membrane::')
+Request.pm_verb getter:
+  WHEN this.mc_tool in ['entity_read', 'entity_query']: 'read'
+  ELSE WHEN this.mc_tool == 'run_cliff' or this.pm_foreign: 'run'
+  ELSE: 'write'
+Request.pm_person getter: ('Person:' + this.pm_who) if this.pm_on else None
+Request.pm_known getter: ${this.pm_person}['eid'] != None if this.pm_on else False
+Request.pm_covers getter: [t for t in (${this.pm_person}['reach'] or {'read': [], 'write': [], 'run': []})[this.pm_verb] if t == '*' or (t == '' and not ('::' in this.pm_id)) or (t != '' and t != '*' and startswith(this.pm_id, t))]
+Request.pm_shut getter: [t for t in (${this.pm_person}['shut'] or {'read': [], 'write': [], 'run': []})[this.pm_verb] if t == '*' or (t == '' and not ('::' in this.pm_id)) or (t != '' and t != '*' and startswith(this.pm_id, t))]
+Request.pm_refusal getter:
+  WHEN not this.pm_on: None
+  ELSE WHEN not this.pm_known: 'refused: ' + this.pm_who + ' is not a person this seat knows; the owner can add Person:' + this.pm_who + ' with groups'
+  ELSE WHEN len(this.pm_covers) > 0 and len(this.pm_shut) == 0: None
+  ELSE: 'refused: ' + this.pm_who + ' may not ' + this.pm_verb + ' ' + (this.pm_id if this.mc_tool != 'run_cliff' else 'what a block of code reaches') + ' (groups: ' + join(${this.pm_person}['groups'] or ['none'], ', ') + '); the owner or an admin can add them to a group that allows ' + this.pm_verb + ' there'
+
 -- ---- the tool call's result ---------------------------------------------------------------------------------------------------------------------
-Request.mc_bad getter: ('refused: ' + str(this.mc_tool) + ' is not offered here; the tools this seat has: ' + join(this.mc_offer, ', ')) if this.mc_barred else (this.mc_w_bad if this.mc_tool == 'entity_write' else (this.mc_r_bad if this.mc_tool == 'entity_read' else (this.cl_bad if this.mc_tool == 'run_cliff' else (this.en_bad if this.mc_tool in this.en_tools else this.mc_q_bad))))
+Request.mc_bad getter: this.pm_refusal if this.pm_refusal != None else (('refused: ' + str(this.mc_tool) + ' is not offered here; the tools this seat has: ' + join(this.mc_offer, ', ')) if this.mc_unoffered else (this.mc_w_bad if this.mc_tool == 'entity_write' else (this.mc_r_bad if this.mc_tool == 'entity_read' else (this.cl_bad if this.mc_tool == 'run_cliff' else (this.en_bad if this.mc_tool in this.en_tools else this.mc_q_bad)))))
 Request.mc_text getter:
   WHEN not this.mc_known: 'unknown tool: ' + str(this.mc_tool)
   ELSE WHEN this.mc_bad != None: this.mc_bad

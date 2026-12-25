@@ -1,6 +1,14 @@
 # Permissions: what a person may do, with groups
 
-Status: **design, not built** (#1143). Nothing on this page is in the code. It is the design of what the operator asked for on 2026-12-24 ("what that person can and cannot do? with groups? like linux?"), and the open decisions are in section 9. A doc says what the code does now; section 1 does, the rest does not.
+Status: **slices 1 and 2 are built** (the `Person` and `Group` entities with the rule, `membrane/packs/people.c1f`; the guard on the MCP door, `membrane/packs/door_tools.c1f`); **the rest is design, not built** (#1143). It is the design of what the operator asked for on 2026-12-24 ("what that person can and cannot do? with groups? like linux?"), and the open decisions are in section 9. A doc says what the code does now; section 1 and the "Built" section below do; everything else on the page does not yet.
+
+## Built: slices 1 and 2 (what the code does now)
+
+- **`Person:<name>`** has `groups` (names), and optionally its own `allow` and `deny` (lists of `{verb, target}`). **`Group:<name>`** has `allow`. The first start makes the three built-in groups when they are absent (a start never resets them): `admin` (`read`, `write`, `run` on `*`), `known` (`read` on the empty target) and `strangers` (`read` and `write` on `Chat:`). They are proposals, not approved (decision 2).
+- **The rule** is `Person.reach` and `Person.shut`: the targets a person may read, write or run (their own `allow` and every group's `allow`), and the targets their own `deny` shuts. A call is allowed when one reach target covers the entity id and no shut target does; otherwise it is refused (default deny). A name with no `Person:` entity reaches nothing.
+- **Two special targets** (proposals, not approved; a plain prefix cannot say them): the empty target covers the seat's own graph, which is every id with no `::`; `*` covers everything, peers' namespaces included. Any other target is a prefix of the id.
+- **The guard** is in the MCP door. The actor of a call is `ChatMessage.acting_for` of the message named by the call's `X-Turn` header; a call with no such message (the page, a token, cron, a watcher) is the owner and is not checked. `entity_read` and `entity_query` need `read` on the id (the query's `name~:` prefix); `entity_write`, `entity_create`, `entity_update` and `entity_delete` need `write` on an id of the seat's own graph and `run` on an id with `::`; `run_cliff` runs arbitrary code, so it needs `run` on `*`. A refused call changes nothing and the reply is `refused: <person> may not <verb> <id> (groups: <groups>); ...`.
+- **Not built yet:** the guard on the reactor's own `edit` and `think` writes, a worker acting with the requester's permissions, who writes `acting_for` (slice 3: the speaker on the chat line), introductions, the help topic, the audit view.
 
 ## 1. What exists today (verified in the tree)
 

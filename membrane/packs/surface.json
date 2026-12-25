@@ -514,7 +514,7 @@
       "Request",
       "Return"
     ],
-    "members": 114,
+    "members": 125,
     "writes": [
       "*.[]",
       "*.replied_at",
@@ -1545,5 +1545,22 @@
       "staged_peers",
       "started"
     ]
+  },
+  "people": {
+    "imports": [
+      "boot",
+      "door_auth"
+    ],
+    "classes": [
+      "Boot",
+      "Group",
+      "Person"
+    ],
+    "members": 6,
+    "writes": [
+      "Group:*.allow"
+    ],
+    "claims": [],
+    "boot_facts": []
   }
 }

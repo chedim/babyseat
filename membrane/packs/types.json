@@ -958,6 +958,7 @@
       "Request.mc_tool": "Any",
       "Request.mc_tools": "List(Dict)",
       "Request.mc_turn": "Any",
+      "Request.mc_unoffered": "Bool",
       "Request.mc_w_bad": "Text?",
       "Request.mc_w_cls": "Text?",
       "Request.mc_w_head": "Text",
@@ -970,6 +971,16 @@
       "Request.mc_w_text": "Text?",
       "Request.mc_write": "Dict?",
       "Request.o_tools": "Bool",
+      "Request.pm_covers": "List(Any)",
+      "Request.pm_foreign": "Bool",
+      "Request.pm_id": "Text?",
+      "Request.pm_known": "Bool",
+      "Request.pm_on": "Bool",
+      "Request.pm_person": "Text?",
+      "Request.pm_refusal": "Text?",
+      "Request.pm_shut": "List(Any)",
+      "Request.pm_verb": "Text",
+      "Request.pm_who": "Text",
       "Request.r_tools": "Dict?",
       "Request.rx_full": "List(Any)",
       "Request.rx_groups": "List(Text)",
@@ -2502,6 +2513,19 @@
       "membrane.parents": "List(Text)",
       "membrane.server": "Any",
       "membrane.settings": "Any"
+    },
+    "findings": []
+  },
+  "people": {
+    "getters": {
+      "Group.name": "Text",
+      "Person.name": "Text",
+      "Person.perms": "List(Any)",
+      "Person.reach": "Dict",
+      "Person.shut": "Dict"
+    },
+    "writes": {
+      "Group.allow": "(Text|List(Dict))?"
     },
     "findings": []
   }

@@ -1,0 +1,2670 @@
+[
+ {
+  "name": "people: a person's reach is the targets of their own allow and every group's allow, and their deny is the shut list",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/door_auth.c1f",
+   "membrane/packs/people.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "ui_dir": "/x",
+     "seat_version": "9.9",
+     "facts": {
+      "seat_version": "9.9",
+      "chat_tools": [
+       "entity_read",
+       "entity_write",
+       "run_cliff",
+       "entity_query",
+       "entity_create",
+       "entity_update",
+       "entity_delete"
+      ]
+     },
+     "chat_tools": [
+      "entity_read",
+      "entity_write",
+      "run_cliff",
+      "entity_query",
+      "entity_create",
+      "entity_update",
+      "entity_delete"
+     ]
+    }
+   },
+   {
+    "eid": "Group:admin",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "*"
+      },
+      {
+       "verb": "write",
+       "target": "*"
+      },
+      {
+       "verb": "run",
+       "target": "*"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:known",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": ""
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:strangers",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "Chat:"
+      },
+      {
+       "verb": "write",
+       "target": "Chat:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:ann",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ]
+    }
+   },
+   {
+    "eid": "Person:stan",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "strangers"
+     ]
+    }
+   },
+   {
+    "eid": "Person:eve",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ],
+     "deny": [
+      {
+       "verb": "read",
+       "target": "Scratch:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:boss",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "admin"
+     ]
+    }
+   },
+   {
+    "eid": "Scratch:a",
+    "class": "Scratch",
+    "props": {
+     "color": "red"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:ann",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "ann"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:stan",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "stan"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:eve",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "eve"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:boss",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "boss"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:zed",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "zed"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:none",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi"
+    }
+   }
+  ],
+  "writes": [],
+  "expect": [
+   {
+    "eid": "Person:ann",
+    "prop": "reach",
+    "equals": {
+     "read": [
+      ""
+     ],
+     "write": [],
+     "run": []
+    }
+   },
+   {
+    "eid": "Person:stan",
+    "prop": "reach",
+    "equals": {
+     "read": [
+      "Chat:"
+     ],
+     "write": [
+      "Chat:"
+     ],
+     "run": []
+    }
+   },
+   {
+    "eid": "Person:eve",
+    "prop": "shut",
+    "equals": {
+     "read": [
+      "Scratch:"
+     ],
+     "write": [],
+     "run": []
+    }
+   },
+   {
+    "eid": "Person:boss",
+    "prop": "reach",
+    "equals": {
+     "read": [
+      "*"
+     ],
+     "write": [
+      "*"
+     ],
+     "run": [
+      "*"
+     ]
+    }
+   }
+  ]
+ },
+ {
+  "name": "people: the first start makes the three built-in groups, and a second start keeps what the owner changed",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/door_auth.c1f",
+   "membrane/packs/people.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "ui_dir": "/x",
+     "facts": {}
+    }
+   },
+   {
+    "eid": "Group:known",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "Chat:"
+      }
+     ]
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "Boot:seat",
+    "prop": "started",
+    "value": 5
+   }
+  ],
+  "expect": [
+   {
+    "eid": "Group:admin",
+    "prop": "allow",
+    "equals": [
+     {
+      "verb": "read",
+      "target": "*"
+     },
+     {
+      "verb": "write",
+      "target": "*"
+     },
+     {
+      "verb": "run",
+      "target": "*"
+     }
+    ]
+   },
+   {
+    "eid": "Group:known",
+    "prop": "allow",
+    "equals": [
+     {
+      "verb": "read",
+      "target": "Chat:"
+     }
+    ]
+   },
+   {
+    "eid": "Group:strangers",
+    "prop": "allow",
+    "equals": [
+     {
+      "verb": "read",
+      "target": "Chat:"
+     },
+     {
+      "verb": "write",
+      "target": "Chat:"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "name": "guard: the owner (a call with no turn) writes as before",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/door_auth.c1f",
+   "membrane/packs/people.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "ui_dir": "/x",
+     "seat_version": "9.9",
+     "facts": {
+      "seat_version": "9.9",
+      "chat_tools": [
+       "entity_read",
+       "entity_write",
+       "run_cliff",
+       "entity_query",
+       "entity_create",
+       "entity_update",
+       "entity_delete"
+      ]
+     },
+     "chat_tools": [
+      "entity_read",
+      "entity_write",
+      "run_cliff",
+      "entity_query",
+      "entity_create",
+      "entity_update",
+      "entity_delete"
+     ]
+    }
+   },
+   {
+    "eid": "Group:admin",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "*"
+      },
+      {
+       "verb": "write",
+       "target": "*"
+      },
+      {
+       "verb": "run",
+       "target": "*"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:known",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": ""
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:strangers",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "Chat:"
+      },
+      {
+       "verb": "write",
+       "target": "Chat:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:ann",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ]
+    }
+   },
+   {
+    "eid": "Person:stan",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "strangers"
+     ]
+    }
+   },
+   {
+    "eid": "Person:eve",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ],
+     "deny": [
+      {
+       "verb": "read",
+       "target": "Scratch:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:boss",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "admin"
+     ]
+    }
+   },
+   {
+    "eid": "Scratch:a",
+    "class": "Scratch",
+    "props": {
+     "color": "red"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:ann",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "ann"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:stan",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "stan"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:eve",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "eve"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:boss",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "boss"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:zed",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "zed"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:none",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi"
+    }
+   },
+   {
+    "eid": "Request:1",
+    "class": "Request",
+    "props": {
+     "method": "POST",
+     "path": "/mcp",
+     "query": "",
+     "headers": {
+      "content-type": "application/json"
+     },
+     "body": "",
+     "peer": "127.0.0.1:5",
+     "authed": true,
+     "sub": "owner",
+     "claims": {
+      "sub": "owner"
+     }
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "Request:1",
+    "prop": "body",
+    "value": "{\"jsonrpc\": \"2.0\", \"id\": 5, \"method\": \"tools/call\", \"params\": {\"name\": \"entity_write\", \"arguments\": {\"spec\": \"Scratch:a\", \"prop\": \"color\", \"value\": \"blue\"}}}"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reactions",
+    "value": []
+   }
+  ],
+  "expect": [
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.isError",
+    "equals": false
+   },
+   {
+    "eid": "Scratch:a",
+    "prop": "color",
+    "equals": "blue"
+   }
+  ]
+ },
+ {
+  "name": "guard: a turn whose message names no person is the owner's",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/door_auth.c1f",
+   "membrane/packs/people.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "ui_dir": "/x",
+     "seat_version": "9.9",
+     "facts": {
+      "seat_version": "9.9",
+      "chat_tools": [
+       "entity_read",
+       "entity_write",
+       "run_cliff",
+       "entity_query",
+       "entity_create",
+       "entity_update",
+       "entity_delete"
+      ]
+     },
+     "chat_tools": [
+      "entity_read",
+      "entity_write",
+      "run_cliff",
+      "entity_query",
+      "entity_create",
+      "entity_update",
+      "entity_delete"
+     ]
+    }
+   },
+   {
+    "eid": "Group:admin",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "*"
+      },
+      {
+       "verb": "write",
+       "target": "*"
+      },
+      {
+       "verb": "run",
+       "target": "*"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:known",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": ""
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:strangers",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "Chat:"
+      },
+      {
+       "verb": "write",
+       "target": "Chat:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:ann",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ]
+    }
+   },
+   {
+    "eid": "Person:stan",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "strangers"
+     ]
+    }
+   },
+   {
+    "eid": "Person:eve",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ],
+     "deny": [
+      {
+       "verb": "read",
+       "target": "Scratch:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:boss",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "admin"
+     ]
+    }
+   },
+   {
+    "eid": "Scratch:a",
+    "class": "Scratch",
+    "props": {
+     "color": "red"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:ann",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "ann"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:stan",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "stan"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:eve",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "eve"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:boss",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "boss"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:zed",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "zed"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:none",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi"
+    }
+   },
+   {
+    "eid": "Request:1",
+    "class": "Request",
+    "props": {
+     "method": "POST",
+     "path": "/mcp",
+     "query": "",
+     "headers": {
+      "content-type": "application/json",
+      "x-turn": "membrane::Chat:main:message:none"
+     },
+     "body": "",
+     "peer": "127.0.0.1:5",
+     "authed": true,
+     "sub": "owner",
+     "claims": {
+      "sub": "owner"
+     }
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "Request:1",
+    "prop": "body",
+    "value": "{\"jsonrpc\": \"2.0\", \"id\": 5, \"method\": \"tools/call\", \"params\": {\"name\": \"entity_write\", \"arguments\": {\"spec\": \"Scratch:a\", \"prop\": \"color\", \"value\": \"blue\"}}}"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reactions",
+    "value": []
+   }
+  ],
+  "expect": [
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.isError",
+    "equals": false
+   },
+   {
+    "eid": "Scratch:a",
+    "prop": "color",
+    "equals": "blue"
+   }
+  ]
+ },
+ {
+  "name": "guard: a known person reads an entity of the seat's own graph",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/door_auth.c1f",
+   "membrane/packs/people.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "ui_dir": "/x",
+     "seat_version": "9.9",
+     "facts": {
+      "seat_version": "9.9",
+      "chat_tools": [
+       "entity_read",
+       "entity_write",
+       "run_cliff",
+       "entity_query",
+       "entity_create",
+       "entity_update",
+       "entity_delete"
+      ]
+     },
+     "chat_tools": [
+      "entity_read",
+      "entity_write",
+      "run_cliff",
+      "entity_query",
+      "entity_create",
+      "entity_update",
+      "entity_delete"
+     ]
+    }
+   },
+   {
+    "eid": "Group:admin",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "*"
+      },
+      {
+       "verb": "write",
+       "target": "*"
+      },
+      {
+       "verb": "run",
+       "target": "*"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:known",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": ""
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:strangers",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "Chat:"
+      },
+      {
+       "verb": "write",
+       "target": "Chat:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:ann",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ]
+    }
+   },
+   {
+    "eid": "Person:stan",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "strangers"
+     ]
+    }
+   },
+   {
+    "eid": "Person:eve",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ],
+     "deny": [
+      {
+       "verb": "read",
+       "target": "Scratch:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:boss",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "admin"
+     ]
+    }
+   },
+   {
+    "eid": "Scratch:a",
+    "class": "Scratch",
+    "props": {
+     "color": "red"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:ann",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "ann"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:stan",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "stan"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:eve",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "eve"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:boss",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "boss"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:zed",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "zed"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:none",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi"
+    }
+   },
+   {
+    "eid": "Request:1",
+    "class": "Request",
+    "props": {
+     "method": "POST",
+     "path": "/mcp",
+     "query": "",
+     "headers": {
+      "content-type": "application/json",
+      "x-turn": "membrane::Chat:main:message:ann"
+     },
+     "body": "",
+     "peer": "127.0.0.1:5",
+     "authed": true,
+     "sub": "owner",
+     "claims": {
+      "sub": "owner"
+     }
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "Request:1",
+    "prop": "body",
+    "value": "{\"jsonrpc\": \"2.0\", \"id\": 5, \"method\": \"tools/call\", \"params\": {\"name\": \"entity_read\", \"arguments\": {\"spec\": \"Scratch:a\"}}}"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reactions",
+    "value": []
+   }
+  ],
+  "expect": [
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.isError",
+    "equals": false
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.content.0.text",
+    "contains": "Scratch:a"
+   }
+  ]
+ },
+ {
+  "name": "guard: a known person's write is refused, with the true reason, and nothing changes",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/door_auth.c1f",
+   "membrane/packs/people.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "ui_dir": "/x",
+     "seat_version": "9.9",
+     "facts": {
+      "seat_version": "9.9",
+      "chat_tools": [
+       "entity_read",
+       "entity_write",
+       "run_cliff",
+       "entity_query",
+       "entity_create",
+       "entity_update",
+       "entity_delete"
+      ]
+     },
+     "chat_tools": [
+      "entity_read",
+      "entity_write",
+      "run_cliff",
+      "entity_query",
+      "entity_create",
+      "entity_update",
+      "entity_delete"
+     ]
+    }
+   },
+   {
+    "eid": "Group:admin",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "*"
+      },
+      {
+       "verb": "write",
+       "target": "*"
+      },
+      {
+       "verb": "run",
+       "target": "*"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:known",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": ""
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:strangers",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "Chat:"
+      },
+      {
+       "verb": "write",
+       "target": "Chat:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:ann",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ]
+    }
+   },
+   {
+    "eid": "Person:stan",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "strangers"
+     ]
+    }
+   },
+   {
+    "eid": "Person:eve",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ],
+     "deny": [
+      {
+       "verb": "read",
+       "target": "Scratch:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:boss",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "admin"
+     ]
+    }
+   },
+   {
+    "eid": "Scratch:a",
+    "class": "Scratch",
+    "props": {
+     "color": "red"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:ann",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "ann"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:stan",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "stan"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:eve",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "eve"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:boss",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "boss"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:zed",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "zed"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:none",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi"
+    }
+   },
+   {
+    "eid": "Request:1",
+    "class": "Request",
+    "props": {
+     "method": "POST",
+     "path": "/mcp",
+     "query": "",
+     "headers": {
+      "content-type": "application/json",
+      "x-turn": "membrane::Chat:main:message:ann"
+     },
+     "body": "",
+     "peer": "127.0.0.1:5",
+     "authed": true,
+     "sub": "owner",
+     "claims": {
+      "sub": "owner"
+     }
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "Request:1",
+    "prop": "body",
+    "value": "{\"jsonrpc\": \"2.0\", \"id\": 5, \"method\": \"tools/call\", \"params\": {\"name\": \"entity_write\", \"arguments\": {\"spec\": \"Scratch:a\", \"prop\": \"color\", \"value\": \"blue\"}}}"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reactions",
+    "value": []
+   }
+  ],
+  "expect": [
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.isError",
+    "equals": true
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.content.0.text",
+    "contains": "refused: ann may not write Scratch:a (groups: known)"
+   },
+   {
+    "eid": "Scratch:a",
+    "prop": "color",
+    "equals": "red"
+   }
+  ]
+ },
+ {
+  "name": "guard: a stranger's command (a write into a peer's namespace) is refused and nothing starts",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/door_auth.c1f",
+   "membrane/packs/people.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "ui_dir": "/x",
+     "seat_version": "9.9",
+     "facts": {
+      "seat_version": "9.9",
+      "chat_tools": [
+       "entity_read",
+       "entity_write",
+       "run_cliff",
+       "entity_query",
+       "entity_create",
+       "entity_update",
+       "entity_delete"
+      ]
+     },
+     "chat_tools": [
+      "entity_read",
+      "entity_write",
+      "run_cliff",
+      "entity_query",
+      "entity_create",
+      "entity_update",
+      "entity_delete"
+     ]
+    }
+   },
+   {
+    "eid": "Group:admin",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "*"
+      },
+      {
+       "verb": "write",
+       "target": "*"
+      },
+      {
+       "verb": "run",
+       "target": "*"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:known",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": ""
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:strangers",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "Chat:"
+      },
+      {
+       "verb": "write",
+       "target": "Chat:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:ann",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ]
+    }
+   },
+   {
+    "eid": "Person:stan",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "strangers"
+     ]
+    }
+   },
+   {
+    "eid": "Person:eve",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ],
+     "deny": [
+      {
+       "verb": "read",
+       "target": "Scratch:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:boss",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "admin"
+     ]
+    }
+   },
+   {
+    "eid": "Scratch:a",
+    "class": "Scratch",
+    "props": {
+     "color": "red"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:ann",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "ann"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:stan",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "stan"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:eve",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "eve"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:boss",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "boss"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:zed",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "zed"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:none",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi"
+    }
+   },
+   {
+    "eid": "Request:1",
+    "class": "Request",
+    "props": {
+     "method": "POST",
+     "path": "/mcp",
+     "query": "",
+     "headers": {
+      "content-type": "application/json",
+      "x-turn": "membrane::Chat:main:message:stan"
+     },
+     "body": "",
+     "peer": "127.0.0.1:5",
+     "authed": true,
+     "sub": "owner",
+     "claims": {
+      "sub": "owner"
+     }
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "Request:1",
+    "prop": "body",
+    "value": "{\"jsonrpc\": \"2.0\", \"id\": 5, \"method\": \"tools/call\", \"params\": {\"name\": \"entity_write\", \"arguments\": {\"spec\": \"os::Processes:running\", \"prop\": \"members\", \"value\": [\"uname1\"]}}}"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reactions",
+    "value": []
+   }
+  ],
+  "expect": [
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.isError",
+    "equals": true
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.content.0.text",
+    "contains": "refused: stan may not run os::Processes:running (groups: strangers)"
+   }
+  ]
+ },
+ {
+  "name": "guard: a stranger cannot read outside Chat:",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/door_auth.c1f",
+   "membrane/packs/people.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "ui_dir": "/x",
+     "seat_version": "9.9",
+     "facts": {
+      "seat_version": "9.9",
+      "chat_tools": [
+       "entity_read",
+       "entity_write",
+       "run_cliff",
+       "entity_query",
+       "entity_create",
+       "entity_update",
+       "entity_delete"
+      ]
+     },
+     "chat_tools": [
+      "entity_read",
+      "entity_write",
+      "run_cliff",
+      "entity_query",
+      "entity_create",
+      "entity_update",
+      "entity_delete"
+     ]
+    }
+   },
+   {
+    "eid": "Group:admin",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "*"
+      },
+      {
+       "verb": "write",
+       "target": "*"
+      },
+      {
+       "verb": "run",
+       "target": "*"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:known",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": ""
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:strangers",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "Chat:"
+      },
+      {
+       "verb": "write",
+       "target": "Chat:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:ann",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ]
+    }
+   },
+   {
+    "eid": "Person:stan",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "strangers"
+     ]
+    }
+   },
+   {
+    "eid": "Person:eve",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ],
+     "deny": [
+      {
+       "verb": "read",
+       "target": "Scratch:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:boss",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "admin"
+     ]
+    }
+   },
+   {
+    "eid": "Scratch:a",
+    "class": "Scratch",
+    "props": {
+     "color": "red"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:ann",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "ann"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:stan",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "stan"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:eve",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "eve"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:boss",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "boss"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:zed",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "zed"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:none",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi"
+    }
+   },
+   {
+    "eid": "Request:1",
+    "class": "Request",
+    "props": {
+     "method": "POST",
+     "path": "/mcp",
+     "query": "",
+     "headers": {
+      "content-type": "application/json",
+      "x-turn": "membrane::Chat:main:message:stan"
+     },
+     "body": "",
+     "peer": "127.0.0.1:5",
+     "authed": true,
+     "sub": "owner",
+     "claims": {
+      "sub": "owner"
+     }
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "Request:1",
+    "prop": "body",
+    "value": "{\"jsonrpc\": \"2.0\", \"id\": 5, \"method\": \"tools/call\", \"params\": {\"name\": \"entity_read\", \"arguments\": {\"spec\": \"Scratch:a\"}}}"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reactions",
+    "value": []
+   }
+  ],
+  "expect": [
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.isError",
+    "equals": true
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.content.0.text",
+    "contains": "refused: stan may not read Scratch:a"
+   }
+  ]
+ },
+ {
+  "name": "guard: run_cliff is arbitrary code, so only a person who may run everything has it",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/door_auth.c1f",
+   "membrane/packs/people.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "ui_dir": "/x",
+     "seat_version": "9.9",
+     "facts": {
+      "seat_version": "9.9",
+      "chat_tools": [
+       "entity_read",
+       "entity_write",
+       "run_cliff",
+       "entity_query",
+       "entity_create",
+       "entity_update",
+       "entity_delete"
+      ]
+     },
+     "chat_tools": [
+      "entity_read",
+      "entity_write",
+      "run_cliff",
+      "entity_query",
+      "entity_create",
+      "entity_update",
+      "entity_delete"
+     ]
+    }
+   },
+   {
+    "eid": "Group:admin",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "*"
+      },
+      {
+       "verb": "write",
+       "target": "*"
+      },
+      {
+       "verb": "run",
+       "target": "*"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:known",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": ""
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:strangers",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "Chat:"
+      },
+      {
+       "verb": "write",
+       "target": "Chat:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:ann",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ]
+    }
+   },
+   {
+    "eid": "Person:stan",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "strangers"
+     ]
+    }
+   },
+   {
+    "eid": "Person:eve",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ],
+     "deny": [
+      {
+       "verb": "read",
+       "target": "Scratch:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:boss",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "admin"
+     ]
+    }
+   },
+   {
+    "eid": "Scratch:a",
+    "class": "Scratch",
+    "props": {
+     "color": "red"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:ann",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "ann"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:stan",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "stan"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:eve",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "eve"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:boss",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "boss"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:zed",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "zed"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:none",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi"
+    }
+   },
+   {
+    "eid": "Request:1",
+    "class": "Request",
+    "props": {
+     "method": "POST",
+     "path": "/mcp",
+     "query": "",
+     "headers": {
+      "content-type": "application/json",
+      "x-turn": "membrane::Chat:main:message:ann"
+     },
+     "body": "",
+     "peer": "127.0.0.1:5",
+     "authed": true,
+     "sub": "owner",
+     "claims": {
+      "sub": "owner"
+     }
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "Request:1",
+    "prop": "body",
+    "value": "{\"jsonrpc\": \"2.0\", \"id\": 5, \"method\": \"tools/call\", \"params\": {\"name\": \"run_cliff\", \"arguments\": {\"code\": \"Scratch:a.color = 'blue'\"}}}"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reactions",
+    "value": []
+   }
+  ],
+  "expect": [
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.isError",
+    "equals": true
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.content.0.text",
+    "contains": "refused: ann may not run"
+   },
+   {
+    "eid": "Scratch:a",
+    "prop": "color",
+    "equals": "red"
+   }
+  ]
+ },
+ {
+  "name": "guard: an admin person's run_cliff runs",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/door_auth.c1f",
+   "membrane/packs/people.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "ui_dir": "/x",
+     "seat_version": "9.9",
+     "facts": {
+      "seat_version": "9.9",
+      "chat_tools": [
+       "entity_read",
+       "entity_write",
+       "run_cliff",
+       "entity_query",
+       "entity_create",
+       "entity_update",
+       "entity_delete"
+      ]
+     },
+     "chat_tools": [
+      "entity_read",
+      "entity_write",
+      "run_cliff",
+      "entity_query",
+      "entity_create",
+      "entity_update",
+      "entity_delete"
+     ]
+    }
+   },
+   {
+    "eid": "Group:admin",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "*"
+      },
+      {
+       "verb": "write",
+       "target": "*"
+      },
+      {
+       "verb": "run",
+       "target": "*"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:known",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": ""
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:strangers",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "Chat:"
+      },
+      {
+       "verb": "write",
+       "target": "Chat:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:ann",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ]
+    }
+   },
+   {
+    "eid": "Person:stan",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "strangers"
+     ]
+    }
+   },
+   {
+    "eid": "Person:eve",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ],
+     "deny": [
+      {
+       "verb": "read",
+       "target": "Scratch:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:boss",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "admin"
+     ]
+    }
+   },
+   {
+    "eid": "Scratch:a",
+    "class": "Scratch",
+    "props": {
+     "color": "red"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:ann",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "ann"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:stan",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "stan"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:eve",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "eve"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:boss",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "boss"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:zed",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "zed"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:none",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi"
+    }
+   },
+   {
+    "eid": "Request:1",
+    "class": "Request",
+    "props": {
+     "method": "POST",
+     "path": "/mcp",
+     "query": "",
+     "headers": {
+      "content-type": "application/json",
+      "x-turn": "membrane::Chat:main:message:boss"
+     },
+     "body": "",
+     "peer": "127.0.0.1:5",
+     "authed": true,
+     "sub": "owner",
+     "claims": {
+      "sub": "owner"
+     }
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "Request:1",
+    "prop": "body",
+    "value": "{\"jsonrpc\": \"2.0\", \"id\": 5, \"method\": \"tools/call\", \"params\": {\"name\": \"run_cliff\", \"arguments\": {\"code\": \"Scratch:a.color = 'blue'\"}}}"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reactions",
+    "value": []
+   }
+  ],
+  "expect": [
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.isError",
+    "equals": false
+   },
+   {
+    "eid": "Scratch:a",
+    "prop": "color",
+    "equals": "blue"
+   }
+  ]
+ },
+ {
+  "name": "guard: a person's own deny wins over their group's allow",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/door_auth.c1f",
+   "membrane/packs/people.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "ui_dir": "/x",
+     "seat_version": "9.9",
+     "facts": {
+      "seat_version": "9.9",
+      "chat_tools": [
+       "entity_read",
+       "entity_write",
+       "run_cliff",
+       "entity_query",
+       "entity_create",
+       "entity_update",
+       "entity_delete"
+      ]
+     },
+     "chat_tools": [
+      "entity_read",
+      "entity_write",
+      "run_cliff",
+      "entity_query",
+      "entity_create",
+      "entity_update",
+      "entity_delete"
+     ]
+    }
+   },
+   {
+    "eid": "Group:admin",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "*"
+      },
+      {
+       "verb": "write",
+       "target": "*"
+      },
+      {
+       "verb": "run",
+       "target": "*"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:known",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": ""
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:strangers",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "Chat:"
+      },
+      {
+       "verb": "write",
+       "target": "Chat:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:ann",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ]
+    }
+   },
+   {
+    "eid": "Person:stan",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "strangers"
+     ]
+    }
+   },
+   {
+    "eid": "Person:eve",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ],
+     "deny": [
+      {
+       "verb": "read",
+       "target": "Scratch:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:boss",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "admin"
+     ]
+    }
+   },
+   {
+    "eid": "Scratch:a",
+    "class": "Scratch",
+    "props": {
+     "color": "red"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:ann",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "ann"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:stan",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "stan"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:eve",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "eve"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:boss",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "boss"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:zed",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "zed"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:none",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi"
+    }
+   },
+   {
+    "eid": "Request:1",
+    "class": "Request",
+    "props": {
+     "method": "POST",
+     "path": "/mcp",
+     "query": "",
+     "headers": {
+      "content-type": "application/json",
+      "x-turn": "membrane::Chat:main:message:eve"
+     },
+     "body": "",
+     "peer": "127.0.0.1:5",
+     "authed": true,
+     "sub": "owner",
+     "claims": {
+      "sub": "owner"
+     }
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "Request:1",
+    "prop": "body",
+    "value": "{\"jsonrpc\": \"2.0\", \"id\": 5, \"method\": \"tools/call\", \"params\": {\"name\": \"entity_read\", \"arguments\": {\"spec\": \"Scratch:a\"}}}"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reactions",
+    "value": []
+   }
+  ],
+  "expect": [
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.isError",
+    "equals": true
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.content.0.text",
+    "contains": "refused: eve may not read Scratch:a"
+   }
+  ]
+ },
+ {
+  "name": "guard: a name with no Person entity reaches nothing (default deny)",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/sql.c1f",
+   "membrane/packs/store.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/door_tools.c1f",
+   "membrane/packs/door_auth.c1f",
+   "membrane/packs/people.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "ui_dir": "/x",
+     "seat_version": "9.9",
+     "facts": {
+      "seat_version": "9.9",
+      "chat_tools": [
+       "entity_read",
+       "entity_write",
+       "run_cliff",
+       "entity_query",
+       "entity_create",
+       "entity_update",
+       "entity_delete"
+      ]
+     },
+     "chat_tools": [
+      "entity_read",
+      "entity_write",
+      "run_cliff",
+      "entity_query",
+      "entity_create",
+      "entity_update",
+      "entity_delete"
+     ]
+    }
+   },
+   {
+    "eid": "Group:admin",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "*"
+      },
+      {
+       "verb": "write",
+       "target": "*"
+      },
+      {
+       "verb": "run",
+       "target": "*"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:known",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": ""
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Group:strangers",
+    "class": "Group",
+    "props": {
+     "allow": [
+      {
+       "verb": "read",
+       "target": "Chat:"
+      },
+      {
+       "verb": "write",
+       "target": "Chat:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:ann",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ]
+    }
+   },
+   {
+    "eid": "Person:stan",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "strangers"
+     ]
+    }
+   },
+   {
+    "eid": "Person:eve",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "known"
+     ],
+     "deny": [
+      {
+       "verb": "read",
+       "target": "Scratch:"
+      }
+     ]
+    }
+   },
+   {
+    "eid": "Person:boss",
+    "class": "Person",
+    "props": {
+     "groups": [
+      "admin"
+     ]
+    }
+   },
+   {
+    "eid": "Scratch:a",
+    "class": "Scratch",
+    "props": {
+     "color": "red"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:ann",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "ann"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:stan",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "stan"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:eve",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "eve"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:boss",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "boss"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:zed",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi",
+     "acting_for": "zed"
+    }
+   },
+   {
+    "eid": "membrane::Chat:main:message:none",
+    "class": "ChatMessage",
+    "props": {
+     "text": "hi"
+    }
+   },
+   {
+    "eid": "Request:1",
+    "class": "Request",
+    "props": {
+     "method": "POST",
+     "path": "/mcp",
+     "query": "",
+     "headers": {
+      "content-type": "application/json",
+      "x-turn": "membrane::Chat:main:message:zed"
+     },
+     "body": "",
+     "peer": "127.0.0.1:5",
+     "authed": true,
+     "sub": "owner",
+     "claims": {
+      "sub": "owner"
+     }
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "Request:1",
+    "prop": "body",
+    "value": "{\"jsonrpc\": \"2.0\", \"id\": 5, \"method\": \"tools/call\", \"params\": {\"name\": \"entity_read\", \"arguments\": {\"spec\": \"Scratch:a\"}}}"
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reactions",
+    "value": []
+   }
+  ],
+  "expect": [
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.isError",
+    "equals": true
+   },
+   {
+    "eid": "Request:1",
+    "prop": "reply.body.result.content.0.text",
+    "contains": "refused: zed is not a person this seat knows"
+   }
+  ]
+ }
+]
