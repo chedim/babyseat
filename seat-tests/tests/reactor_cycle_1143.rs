@@ -673,3 +673,18 @@ fn a_lookup_that_named_no_stage_is_shown_under_lookups_and_not_under_forks() {
     assert!(q.contains("Lookups: what is two and two"), "{q}");
     assert!(!q.contains("Forks:"), "a think child is not a fork: {q}");
 }
+
+#[test]
+fn a_learn_text_in_words_is_refused_in_one_line_that_names_the_memory_route_and_no_pack_is_made() {
+    let h = host();
+    learner(&h);
+    staged(&h);
+    to_learn(&h);
+    // the text of the live `Pack:tonight-lessons` (2026-12-25): a numbered list of lessons
+    let words = "1. When a lookup returns nothing, say \"I could not read it\" do not fill the gap with plausible values. 2. The fork context limit (8192 tokens) kills forks that read too many entities at once: split the reads. 3. running.members is the map of live processes, not a spawn list.";
+    say(&h, "Reactor-1-6", json!([["tonight-lessons", words]]));
+    let m = mist(&h);
+    assert!(m.contains("lessons in words go to a Memory:<name> note; learn takes c1f or []"), "{m}");
+    assert!(!m.contains("setter header"), "the loader was not asked: {m}");
+    assert!(!h.exists("Pack:tonight-lessons"), "no pack was made");
+}
