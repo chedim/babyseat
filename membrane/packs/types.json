@@ -2084,14 +2084,14 @@
       "Reactor.scame": "Text",
       "Reactor.schanges": "List(List(Any))",
       "Reactor.schat": "Bool",
-      "Reactor.sdefaults": "Dict",
+      "Reactor.sdefaults": "Any",
       "Reactor.sdue": "Bool",
       "Reactor.searching": "Bool",
       "Reactor.sedit_chat_props": "List(Text)",
       "Reactor.sedit_ents": "List(Any)",
       "Reactor.sedit_errs": "List(Text?)",
       "Reactor.sedits": "Any",
-      "Reactor.sexits": "Dict",
+      "Reactor.sexits": "Any",
       "Reactor.sfade": "Any",
       "Reactor.sfork_bad": "Text?",
       "Reactor.sfork_dups": "List(Any)",
@@ -2147,6 +2147,7 @@
       "Reactor.sstate": "List(List(Any))",
       "Reactor.ssug": "List(Text)",
       "Reactor.ssystem": "Text",
+      "Reactor.stable_bad": "Text?",
       "Reactor.staged": "Bool",
       "Reactor.stages": "List(List(Int|Text))",
       "Reactor.starget_bad": "Text?",
@@ -2176,7 +2177,8 @@
       "Reactor.who": "Text",
       "Reactor.writes": "Text",
       "Reactor.wrong": "Text?",
-      "Reactor.wrote": "Bool"
+      "Reactor.wrote": "Bool",
+      "Stage.name": "Text"
     },
     "writes": {
       "*.[p[1]]": "Any",
@@ -2231,10 +2233,14 @@
       "Reactor.turn_at": "Num?",
       "Reactor.visits": "Any",
       "Reactor.written": "Any",
+      "Stage.default": "Text",
+      "Stage.exits": "List(Text)",
+      "Stage.fed": "Text",
       "fs.text": "Text?"
     },
     "findings": [],
     "resident": [
+      "Stage",
       "Reactor",
       "ForkReport"
     ]

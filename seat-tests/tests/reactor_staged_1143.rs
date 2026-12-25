@@ -15,6 +15,8 @@ fn host() -> Host {
     h.load_app(&root.join("membrane/packs/boot.c1f"), true).unwrap();
     for n in ["cron", "fs", "llm_peer", "semtext", "fetch", "mentions", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
     h.rebuild();
+    cliffvm::host::boot_started(&h, &Map::new(), true);
+    h.pump();
     h
 }
 /// the chat pack, for the tests whose answers are messages of the chat
@@ -942,9 +944,9 @@ fn a_think_call_that_names_edit_is_the_input_of_edit_alone() {
 fn a_target_that_is_not_in_the_list_is_refused_and_the_refusal_names_the_list() {
     let h = host();
     staged(&h);
-    say(&h, "Reactor-1-1", json!([["a topic", "", "predict"]]));
+    say(&h, "Reactor-1-1", json!([["a topic", "", "think"]]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("examine"), "refused answers apply nothing and the cycle goes on");
-    assert!(mist(&h).contains("examine, edit"), "the list is told: {}", mist(&h));
+    assert!(mist(&h).contains("examine, predict, edit"), "the list is told: {}", mist(&h));
     assert!(!user(&h, "Reactor-1-2").contains("a topic"));
 }
 #[test]
@@ -1027,4 +1029,63 @@ fn a_refused_think_goes_on_to_the_default_stage_as_before() {
     staged(&h);
     say(&h, "Reactor-1-1", json!({"reply": ["x"]}));
     assert_eq!(asked(&h), json!("examine"));
+}
+
+// ---- routing: the table of stages is the entities `Stage:<name>` (docs/stage-machine.md, slice 3) ----
+#[test]
+fn the_table_is_the_stage_entities_and_a_changed_default_changes_where_a_call_goes() {
+    let h = host();
+    staged(&h);
+    assert_eq!(h.get("Stage:think", "default"), json!("examine"));
+    h.write("Stage:think", "default", json!("edit"), "person");
+    h.pump();
+    say(&h, "Reactor-1-1", json!([["a topic", "", ""]]));
+    assert_eq!(asked(&h), json!("edit"), "the default of think is read from its entity");
+}
+#[test]
+fn a_table_in_which_a_stage_is_sent_nothing_is_refused_and_the_reactor_is_not_asked() {
+    let h = host();
+    staged(&h);
+    assert_eq!(h.get("Reactor:1", "stable_bad"), J::Null);
+    h.write("Stage:predict", "default", json!(""), "person");
+    h.pump();
+    let why = h.get("Reactor:1", "stable_bad");
+    assert!(why.as_str().unwrap_or("").contains("`edit`"), "the stage is named: {why}");
+    assert_eq!(h.get("Reactor:1", "sgo"), json!(false), "not asked while the table is refused");
+    h.write("Stage:predict", "default", json!("edit"), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "stable_bad"), J::Null, "a table that feeds every stage is taken");
+}
+#[test]
+fn a_default_that_is_not_one_of_the_exits_is_refused() {
+    let h = host();
+    staged(&h);
+    h.write("Stage:fork", "default", json!("advance"), "person");
+    h.pump();
+    assert!(h.get("Reactor:1", "stable_bad").as_str().unwrap_or("").contains("`advance`"), "{}", h.get("Reactor:1", "stable_bad"));
+}
+#[test]
+fn the_question_prints_the_exits_of_the_table() {
+    let h = host();
+    staged(&h);
+    assert!(user(&h, "Reactor-1-1").contains("one of examine, predict, edit, fork, hold, release, learn, advance"), "{}", user(&h, "Reactor-1-1"));
+}
+
+// ---- routing: a call may name any later stage (the first slice's short lists were scaffolding) ----
+#[test]
+fn a_think_call_may_name_any_later_stage_and_its_input_reaches_it() {
+    for (target, name) in [("predict", "predict"), ("fork", "fork"), ("learn", "learn")] {
+        let h = host();
+        staged(&h);
+        say(&h, "Reactor-1-1", json!([["the topic for it", "", target]]));
+        assert_eq!(asked(&h), json!(name), "{target}: the stage it was sent to is asked next, the ones between get nothing");
+        assert!(user(&h, "Reactor-1-2").contains("Input:") && user(&h, "Reactor-1-2").contains("the topic for it"), "{target}: {}", user(&h, "Reactor-1-2"));
+    }
+}
+#[test]
+fn a_think_call_that_names_think_is_refused_with_the_list() {
+    let h = host();
+    staged(&h);
+    say(&h, "Reactor-1-1", json!([["a topic", "", "think"]]));
+    assert!(mist(&h).contains("examine, predict, edit"), "{}", mist(&h));
 }

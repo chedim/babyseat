@@ -13,7 +13,7 @@ An empty list `[]` is a good answer: most messages need nothing from most functi
 Each call is a list of 3 arguments.
 Argument 1, the topic: what to think about, in your own words. It is looked up in the memory of the graph (`(nothing found)` when there is nothing).
 Argument 2, the model: `Peer:<name>` to ask that model the topic once, beside you: its answer comes back later as a note, or an empty text to keep the topic as your note.
-Argument 3, the stage that gets the result: one of `examine`, `edit`, or an empty text. A stage you name is shown the result as its `Input:` line and the log of the turn does not carry it; an empty text puts it in the log that every later stage reads, as before.
+Argument 3, the stage that gets the result: one of `examine`, `predict`, `edit`, `fork`, `hold`, `release`, `learn`, `advance`, or an empty text. A stage you name is shown the result as its `Input:` line and the log of the turn does not carry it; an empty text puts it in the log that every later stage reads, as before.
 
 An empty list `[]` looks nothing up: the activation of this round ends there, and what the person asked, which was shown to you once, is not carried on.
 
@@ -27,7 +27,7 @@ Several calls are several topics: they are asked side by side. You do not wait f
 
 Each call is a list of 2 arguments.
 Argument 1, the entity: an entity id, like `Chat:main`, `Help:index` or `File:/etc/hosts`.
-Argument 2, the stage that gets the result: one of `predict`, `edit`, or an empty text, as for `think`.
+Argument 2, the stage that gets the result: one of `predict`, `edit`, `fork`, `hold`, `release`, `learn`, `advance`, or an empty text, as for `think`.
 
 Read everything you need in one answer.
 

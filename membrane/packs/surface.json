@@ -1245,20 +1245,40 @@
       "Boot",
       "ForkReport",
       "Prediction",
-      "Reactor"
+      "Reactor",
+      "Stage"
     ],
-    "members": 237,
+    "members": 239,
     "writes": [
       "*.[]",
       "*.acked",
       "*.made_for",
       "*.retire",
       "Pack:*.text",
+      "Stage:advance.exits",
+      "Stage:advance.fed",
+      "Stage:edit.default",
+      "Stage:edit.exits",
+      "Stage:examine.default",
+      "Stage:examine.exits",
+      "Stage:fork.exits",
+      "Stage:hold.exits",
+      "Stage:hold.fed",
+      "Stage:learn.exits",
+      "Stage:learn.fed",
+      "Stage:predict.default",
+      "Stage:predict.exits",
+      "Stage:release.exits",
+      "Stage:release.fed",
+      "Stage:think.default",
+      "Stage:think.exits",
+      "Stage:think.fed",
       "fs:*.text"
     ],
     "claims": [],
     "boot_facts": [],
     "resident": [
+      "Stage",
       "Reactor",
       "ForkReport"
     ]
