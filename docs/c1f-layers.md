@@ -94,7 +94,7 @@ own or import (`compose` refuses it, tested).
   `privileged = false` (or none) revokes.
 - **Root of trust: by position, not by name** (decided 2026-11-13). The host marks the packs of the FIRST app given to `cliffvm run`
   privileged (`Host::load_app(.., trusted = true)`), whatever they are called, and nothing else: a pack named `boot` that is not first is
-  not trusted, a later app has no privilege until a grant. `cliffvm serve` loads `boot` first (the first line of `membrane/apps/barest.packs`).
+  not trusted, a later app has no privilege until a grant. `seat-launcher` loads `boot` first (the first line of `membrane/apps/barest.packs`).
   boot.c1f grants `door_tools` at start with a setter on `Boot.started` (`Pack:door_tools.privileged = True`), so the model's
   `entity_write` can write the class a model-written pack owns. It grants `reactor` the same way: the reactor writes for the model (`edit`, `examine`),
   and without the grant an edit that makes an entity of any class the reactor pack does not import (a `Cron`) was refused by the engine and the model never heard of it. The model's tool (privileged) can write the text of the root's packs;

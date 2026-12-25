@@ -1,6 +1,6 @@
 # Auth: who may talk to the seat
 
-Status: describes `cliffvm serve` at 0.7.63 (`membrane/packs/door.c1f`, `door_auth.c1f`, `cliffvm:src/{jwt,admin,http}.rs`). Pinned by `seat-tests/tests/door_auth_1143.rs` and `release_verify_1143.rs` (real processes; see docs/release-verification.md for the checklist).
+Status: describes `seat-launcher` at 0.7.63 (`membrane/packs/door.c1f`, `door_auth.c1f`, `cliffvm:src/{jwt,admin,http}.rs`). Pinned by `seat-tests/tests/door_auth_1143.rs` and `release_verify_1143.rs` (real processes; see docs/release-verification.md for the checklist).
 
 ## No users: every valid token is the admin
 
@@ -13,7 +13,7 @@ answers a verified caller `403`: the one refusal is the `401` of a request with 
 
 ## The rule: an address is not a credential
 
-When the door has a secret (`cliffvm serve` always makes one), EVERY request needs a verified JWT, a request from this machine included. Public: the page's shell
+When the door has a secret (`seat-launcher` always makes one), EVERY request needs a verified JWT, a request from this machine included. Public: the page's shell
 (`/`, `/index.html`, `/membrane`, `/favicon.ico`), `/ui/www/*`, `/ui/login`, `/ui/logout`. `/global/health` is NOT public.
 No token, a bad one, one signed by another key or one past its life: `401`, `WWW-Authenticate: Bearer realm="membrane"`,
 `{"error":{"message":"missing or invalid token","type":"unauthorized"}}`, the same body for each. A request with no token also changes nothing: the getters that start a write or an effect read `Request.entrant`, not the reply.
@@ -22,7 +22,7 @@ The only way to an open door is to name no secret on purpose (`--fact door_secre
 
 **The sign-in screen** (c1f, not JS). A page opened from another machine (a LAN address, a remote name, a loopback `Host` the door does not allow) gets no cookie, so `GET /ui/fieldvm` answers 401; `boot.js` then fetches `/ui/www/login_view.c1f` and runs ONLY that pack (`apps/barest.c1f/login_view.c1f`, imports `dom` and `fetch`). It is the one pack of the app folder the door serves without a token (door.c1f `Request.login_pack`; every other pack is 404 there) and `/ui/fieldvm` never lists it for a signed-in page. The card takes the token in a password box, `POST /ui/login`s it as JSON, and on a 2xx reloads: the cookie is the seat's (HttpOnly, SameSite=Strict as above). A wrong token shows the seat's own reason beside the form; no answer shows "The seat did not answer". The page keeps nothing: no localStorage, the box and the pack's entity are cleared at submit, the token is in no URL. The shell's bar shows **Sign out** (`POST /ui/logout`, then a reload) only when `/ui/conf` says who the page is.
 
-## The files `cliffvm serve` makes (the data folder, `--data-dir`)
+## The files `seat-launcher` makes (the data folder, `--data-dir`)
 
 - `door.secret`: 64 hex characters from `/dev/urandom`, mode 0600, made at the first start and kept. A missing or empty file is made; one shorter than 32 bytes, unreadable, or a folder REFUSES the start (the seat never
   replaces a secret it cannot read: that would log everyone out). A second seat started on a copy of the file accepts the first's tokens.
@@ -32,7 +32,7 @@ The only way to an open door is to name no secret on purpose (`--fact door_secre
 
 ## How each caller authenticates
 
-- **A tool on this machine** reads the file: `curl -H "Authorization: Bearer $(cat <data-dir>/admin.token)" http://127.0.0.1:4096/global/health` (`cliffvm serve` prints this line with the real paths).
+- **A tool on this machine** reads the file: `curl -H "Authorization: Bearer $(cat <data-dir>/admin.token)" http://127.0.0.1:4096/global/health` (`seat-launcher` prints this line with the real paths).
   A token is read only from the `Authorization` header (Bearer, or Basic with the token as the password: what Home Assistant sends) or this seat's cookie; never from the query string.
 - **The page.** A page fetched from this machine is given the admin cookie `membrane_jwt_<8 hex of the secret's hash>` (HttpOnly, SameSite=Strict, Path `/`, 7 days). "From this machine" is three tests together:
   a loopback peer, no `X-Forwarded-For` / `Forwarded` / `X-Real-IP` header, and a `Host` that is `localhost`, `127.0.0.1`, `[::1]` or a name in the launch fact `host_names` (a JSON list or comma text; port ignored, case-insensitive).

@@ -15,7 +15,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | page | what it is |
 |---|---|
 | [auth.md](auth.md) | who may talk to the seat: no users, every valid token is the admin, the secret and token files, the page cookie and its host check, the claude CLI's credential (developer mode) |
-| [cliffvm.md](cliffvm.md) | the reference: `cliffvm serve` and `run`, facts, the data folder, the dist folder, the door's routes, the chat turn, storage modes, packs the model loads, the history cutover |
+| [cliffvm.md](cliffvm.md) | the reference: `seat-launcher` and `run`, facts, the data folder, the dist folder, the door's routes, the chat turn, storage modes, packs the model loads, the history cutover |
 | [settings-groups.md](settings-groups.md) | the settings rows: every row, the one write door, the feed, the first-run window, what is launch-only; the read-only Components list (Phase 1a) |
 | [memo-on-legion.md](memo-on-legion.md) | where Memo's seat runs (the Legion, started at boot by the viewer), what runs where, the one deploy command, the check, backing up, rolling back, what is owed |
 | [peer-delivery.md](peer-delivery.md) | programs on machines as entities: the supervisor per machine, health from the link, a pull checked against the entity's checksum, credentials by file name, the owner-bridge rule, the open decisions (design, not built) |
@@ -33,6 +33,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [messenger.md](messenger.md) | the chat as a flat messenger: the reactor's SIGNAL wake (`Vm:<ns>.unprocessed`/`beat`), how it answers by writing the message itself and links it into the chat's two-way list, AIAO, the recall window, the shell channel; what is gone |
 | [logview.md](logview.md) | the boundary log as a view: what entered the VM (the journal's outside writes), read by a peer from its own cursor as small records, the cursor in the peer's namespace |
 | [c1f-layers.md](c1f-layers.md) | apps and layers, trust by position, privilege, class ownership, storage-mode header lines |
+| [app-distribution.md](app-distribution.md) | installing an app from any git address (design, not built): version = tag, pins, imports as dependencies, the "+" window, trust, open questions |
 | [goalgraph.md](goalgraph.md) | the goal graph: goals, tasks, waits and cards, the plan, the planner and worker lanes as chat messages, the reflex, the report to the chat, the planner ceiling (in progress: branch `goalgraph-auto`) |
 | [c1f-stdlib.md](c1f-stdlib.md) | the Request contract, boot facts, the builtins, locals, entity literals, constructors, the step budget, the contract tests |
 | [c1f-error.md](c1f-error.md) | the `Error` value kind: a failure that is not a null |

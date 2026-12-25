@@ -67,7 +67,7 @@ Docs honest in the same change: docs/auth.md says the above.
 - **Two Authorization headers:** the last one wins (the door keeps one value per header name); the retired Python seat refused two. It never mixes them to the better token.
 - **A cookie with an Authorization header that is not `Bearer`/`Basic`** (e.g. `Token x`) is ignored and the cookie decides. A bad Bearer never falls back.
 - **`--fact door_secret_file=` (empty)** is the open barest seat by name; the page's config says `auth: none`.
-- **Home Assistant over the LAN:** the door opens on 127.0.0.1; a seat for another machine is `cliffvm serve --bind <addr>` (docs/home-assistant.md).
+- **Home Assistant over the LAN:** the door opens on 127.0.0.1; a seat for another machine is `seat-launcher --bind <addr>` (docs/home-assistant.md).
 
 ## Open decisions
 

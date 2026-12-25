@@ -45,11 +45,11 @@ macOS and Linux (x86_64 and arm64); there is no Windows build. The macOS binarie
 | pip | `pip install babyseat`, then `babyseat` (`--port N`, `--data-dir <dir>`) | at the 0.7.63 release |
 | installer | `curl -fsSL https://raw.githubusercontent.com/chedim/membrane/main/install.sh \| sh` (installs `~/.local/share/membrane-app/<version>` and a `~/.local/bin/babyseat` link; `--version X.Y.Z` picks one) | at the 0.7.63 release |
 | Docker | `docker run -p 127.0.0.1:4096:4096 -v babyseat-data:/data chedim/babyseat --fact seat_backend=http://host.docker.internal:11434` (the image has no `claude` CLI; Ollama runs on the host; the admin token: `docker exec <container> cat /data/admin.token`) | at the 0.7.63 release |
-| binary | the GitHub release's `babyseat-0.7.63-<target>.tar.gz` and its `.sha256` (targets: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`): check the sha256, unpack, run `bin/cliffvm serve` | at the 0.7.63 release |
+| binary | the GitHub release's `babyseat-0.7.63-<target>.tar.gz` and its `.sha256` (targets: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`): check the sha256, unpack, run `bin/seat-launcher` | at the 0.7.63 release |
 | Home Assistant | the HACS integration downloads the seat's binary and runs it inside Home Assistant (next section) | at the 0.7.63 release |
 | from source | the next section | works today |
 
-`babyseat` and `membrane` are one command: it starts `cliffvm serve` and nothing else. The old subcommands (`opencode`, `store`, `ingest`, ...) are gone.
+`babyseat` and `membrane` are one command: it starts `seat-launcher` (the seat's program, beside `cliffvm` in the dist folder) and nothing else. The old subcommands (`opencode`, `store`, `ingest`, ...) are gone.
 
 ## Quick start (from source, verified)
 
@@ -58,18 +58,18 @@ git clone https://github.com/chedim/membrane && cd membrane
 scripts/dist/fetch_cliffvm.sh "$(cat CLIFFVM_VERSION)" <target> ./engine   # the pinned engine release (aarch64-apple-darwin, x86_64-unknown-linux-gnu, ...) and the peer programs graphlink-fs/-os/-cron/-http/-sql/-claude (`GRAPHLINK_PEERS` adds `voice` and `speech`) (built with `cargo install` at GRAPHLINK_VERSION into ./engine/bin)
 scripts/dist/build.sh --bin ./engine/bin/cliffvm --engine-version "$(cat CLIFFVM_VERSION)" --out ./dist/0.7.63   # assembles the dist folder
 ollama pull <a chat model> && ollama pull mxbai-embed-large   # the model that makes the memory's vectors
-./dist/0.7.63/bin/cliffvm serve                 # then pick the model in the window the page opens
+./dist/0.7.63/bin/seat-launcher                # then pick the model in the window the page opens
 ```
 
 The model is picked in the page; see [Which model answers](#which-model-answers). It prints, in this order:
 
 ```
-cliffvm serve: claude CLI: /path/to/claude      (only when the claude CLI is on the PATH: the developer mode)
-cliffvm serve: data ~/Library/Application Support/membrane (the door's secret and the admin token are made here)
+seat-launcher: claude CLI: /path/to/claude      (only when the claude CLI is on the PATH: the developer mode)
+seat-launcher: data ~/Library/Application Support/membrane (the door's secret and the admin token are made here)
 cliffvm: door listening on 127.0.0.1:4096
-cliffvm serve: open http://127.0.0.1:4096/
-cliffvm serve: a localhost peer is not the admin: a local tool sends the admin token, written (mode 600, new at every start) to <data>/admin.token
-cliffvm serve: curl -H "Authorization: Bearer $(cat <data>/admin.token)" http://127.0.0.1:4096/global/health
+seat-launcher: open http://127.0.0.1:4096/
+seat-launcher: a localhost peer is not the admin: a local tool sends the admin token, written (mode 600, new at every start) to <data>/admin.token
+seat-launcher: curl -H "Authorization: Bearer $(cat <data>/admin.token)" http://127.0.0.1:4096/global/health
 ```
 
 Open the printed URL: the page loads and you are in the chat. The port is 4096 (`--port <n>` changes it, `--port 0` takes any free port); the data folder is

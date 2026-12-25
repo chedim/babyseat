@@ -5,10 +5,10 @@ Python is only the pip wrapper (`membrane/launcher.py`) and the Home Assistant c
 
 `cliffvm` is the cliffhanger field VM as a process of its own: no Python, no pyo3. `cliffvm --version` prints `cliffvm 0.7.63`
 (the product's version is `pyproject.toml`'s: the Home Assistant manifest and the dist folder's `VERSION` carry the same; the engine has its own, the `version` of `cliffvm:Cargo.toml`, stamped in the dist folder as `ENGINE`). `cliffvm --help` prints the usage;
-`cliffvm serve --help` the launcher's options. The command name lives in ONE place, the `[[bin]] name` in `cliffvm:Cargo.toml`.
+`seat-launcher --help` the seat launcher's options (the seat is started by the separate `bin/seat-launcher`; `cliffvm serve` does not exist since 0.5.11). The command name lives in ONE place, the `[[bin]] name` in `cliffvm:Cargo.toml`.
 
-**The door is strict and there are no users** (docs/auth.md). `cliffvm serve` makes a door secret and an admin token in the data folder; every route but the page's shell needs a verified token and every verified token is the
-admin. The door opens on 127.0.0.1 unless `--bind` says another address. A door with NO secret (`--fact door_secret_file=` on `serve`, or `cliffvm run` without the fact) is open and every caller is the admin: for tests only.
+**The door is strict and there are no users** (docs/auth.md). `seat-launcher` makes a door secret and an admin token in the data folder; every route but the page's shell needs a verified token and every verified token is the
+admin. The door opens on 127.0.0.1 unless `--bind` says another address. A door with NO secret (`--fact door_secret_file=` on `seat-launcher`, or `cliffvm run` without the fact) is open and every caller is the admin: for tests only.
 
 **The app is a folder of packs (or a pack file).** `main()` parses arguments into Boot facts and runs the apps given; every route, tool and view is a `.c1f` pack in one (the shipped `membrane/packs/*.c1f` and
 `membrane/apps/barest.c1f` are the app). Several apps are LAYERS and the FIRST is the root of trust (docs/c1f-layers.md). The Rust side is only the host: the loop, the drivers, the store, the socket.
@@ -20,7 +20,7 @@ A decision a pack could make is not made in Rust: if it shows up, it is listed b
 cd native
 cargo build --release --no-default-features --features bin     # target/release/cliffvm
 cliffvm --version
-cliffvm serve [options]                                        # the users' launcher
+seat-launcher [options]                                        # the users' launcher: the separate binary bin/seat-launcher
 cliffvm run <app> [<app>...] [--store <sqlite>] [--port <n>] [--bind <addr>] [--ui-dir <dir>] [--fact name=value ...]   # the low-level command
 cliffvm token mint --sub <id> --ttl <30d|12h|15m|45s|seconds> --secret-file <path> [--name <name>]
 ```
@@ -36,37 +36,37 @@ cliffvm token mint --sub <id> --ttl <30d|12h|15m|45s|seconds> --secret-file <pat
 - Facts the arguments tell (names as `membrane/packs/facts.json`; `cliffvm:src/cli.rs` `facts`): `door_port`, `ui_dir`, `app_dirs` (the folders of the apps given, the upper layer first; the door serves each one's `ui/` files, an upper layer's
   file shadowing the lower's), `seat_version`, `build_id` (`cliffvm-<version>`), `seat_cwd`, `seat_home`, `anthropic_key_set` (yes or no, never the key), `seat_name`, `seat_named`, `seat_aliases`, `seat_voice_out`, `seat_language`,
   `seat_blurp` (always false), and the whole set as the dict `facts`. Then `--fact name=value` (JSON when the value parses, else text) wins over the seat defaults (`seat_name` Bob, `seat_named`, `seat_aliases`, `seat_voice_out`, `seat_language`, `seat_blurp`), not over the host's own facts (`seat_version`, `build_id`, `seat_cwd`, `seat_home`, `anthropic_key_set`).
-- `--store`: one SQLite file (default `./cliffvm.sqlite3` for `run`, `<data-dir>/seat.sqlite` for `serve`), WAL: the entity rows (`c_field`: eid -> {cls, props, writers}), the journal (`c_journal`), and what `sql(...)` in packs reads
+- `--store`: one SQLite file (default `./cliffvm.sqlite3` for `run`, `<data-dir>/seat.sqlite` for `seat-launcher`), WAL: the entity rows (`c_field`: eid -> {cls, props, writers}), the journal (`c_journal`), and what `sql(...)` in packs reads
   (read-only connections of the same process). The WAL is folded back and truncated by the clock tick once it is over `WAL_LIMIT_BYTES` (8 MB, `host.rs` `trim_wal`; test `cliffvm:tests/wal_1143.rs`). The main file does not shrink after rows are retired
   (freed pages are reused, `auto_vacuum` is off). DURABILITY: the store is WAL with `PRAGMA synchronous = NORMAL` (`Host::open`): a commit is not fsynced one by one, so a power loss (not a process crash) may lose the last commits, never corrupts the file;
   a clean restart keeps everything (test `finished_guard_1143.rs`).
 - The boot plan: this host runs none of the plan's steps, so each is `skipped` and the plan only says when the boot is over. Then `started`.
 
-## Run a seat: `cliffvm serve`
+## Run a seat: `bin/seat-launcher`
 
 ```
-cliffvm serve [--port <n>] [--data-dir <dir>] [--bind <addr>] [--store <sqlite>] [--root <dist folder>] [--legacy <path>] [--fact name=value ...]
+seat-launcher [--port <n>] [--data-dir <dir>] [--bind <addr>] [--store <sqlite>] [--root <dist folder>] [--legacy <path>] [--fact name=value ...]
 scripts/seat [--open] [--data-dir <dir>] [--port <n>] [--fact name=value ...]    # the dev wrapper: the same, on this checkout's membrane/ folder
 ```
 
-`cliffvm serve` only FINDS things. The dist folder is the one above `bin/` (`<root>/bin/cliffvm`; `--root` names another; the repo's `membrane/` has the same shape, `packs/ apps/`); it reads `<root>/apps/barest.packs`
+`seat-launcher` only FINDS things. The dist folder is the one above `bin/` (`<root>/bin/seat-launcher`; `--root` names another; the repo's `membrane/` has the same shape, `packs/ apps/`); it reads `<root>/apps/barest.packs`
 (one pack per line, load order, the first is the root of trust), loads those packs from `<root>/packs/` (`seat-launcher`, the program a seat runs as, loads `<root>/apps/graph.packs` and then `<root>/apps/seat.packs` in their place, and `barest.packs` only in an older dist that has no `graph.packs`: a pack the seat needs is listed in `seat.packs` (or `graph.packs`) AND in `barest.packs`, which lists the same packs as the two together; `contracts` checks it), then `launcher.c1f`, then the app `<root>/apps/barest.c1f` (the page is that app's `ui/` folder).
 The data folder is `--data-dir`, else `$XDG_DATA_HOME/membrane`, else `~/Library/Application Support/membrane` (macOS) or `~/.local/share/membrane`; it holds `seat.sqlite` (the store), `door.secret` (made at the first run, mode 0600)
 and `admin.token` (new at every start, mode 0600). The claude CLI is `CLAUDE_BIN`, else `claude` on PATH. It tells the facts `door_secret_file` and `seat_data_dir` (below), then yours (`--fact`, which win),
-and prints the URL, where the admin token is and a ready curl line once the door is up. `serve` has no `--open`; the dev wrapper has its own. Options not in the list above are refused; `serve` takes no positional arguments.
+and prints the URL, where the admin token is and a ready curl line once the door is up. `seat-launcher` has no `--open`; the dev wrapper has its own. Options not in the list above are refused; `serve` takes no positional arguments.
 
-**The defaults are c1f, not Rust** (`membrane/packs/launcher.c1f`, loaded by `serve` after the packs of `barest.packs`; `cliffvm run` does not load it): the default port (`Boot.default_port`, 4096, read by `door.c1f` when `--port` told none),
+**The defaults are c1f, not Rust** (`membrane/packs/launcher.c1f`, loaded by `seat-launcher` after the packs of `barest.packs`; `cliffvm run` does not load it): the default port (`Boot.default_port`, 4096, read by `door.c1f` when `--port` told none),
 the minds (NO model: the chat's model is unset until the person picks one from what the local Ollama lists; developer mode: `--fact seat_default=claude` makes the claude CLI the model of every mind and the chat's pick and registers the rung `claude`; a `minds` or `cloud_models` fact, as Home Assistant passes them, wins), the local backend address (the default Ollama), `router_on=false`. Each fills a fact only when none was told, so a fact always wins; edit the pack in the dist folder to change a default.
-Not here: `chat_auth` and `chat_claude_bin` are still named in `membrane/packs/facts.json` and read by `settings.c1f` and `door_models.c1f` (`legacy_path` is still told by `cliffvm serve`, and no pack reads it), but no pack starts the claude CLI any more (the reactor does, in its own program), so they have no effect on a message. The facts the page and the packs read are listed with their meaning in `membrane/packs/facts.json` (the contracts test pins that every fact a pack reads is there).
+Not here: `chat_auth` and `chat_claude_bin` are still named in `membrane/packs/facts.json` and read by `settings.c1f` and `door_models.c1f` (`legacy_path` is still told by `seat-launcher`, and no pack reads it), but no pack starts the claude CLI any more (the reactor does, in its own program), so they have no effect on a message. The facts the page and the packs read are listed with their meaning in `membrane/packs/facts.json` (the contracts test pins that every fact a pack reads is there).
 
-`scripts/seat` is `cliffvm serve --root membrane` with the data in `./.cliffvm` (when no `--data-dir`/`--store` is named) and its own `--open`. `CLIFFVM` names the binary (else the one on the PATH).
+`scripts/seat` is `seat-launcher --root membrane` with the data in `./.cliffvm` (when no `--data-dir`/`--store` is named) and its own `--open`. `CLIFFVM` names the binary (else the one on the PATH).
 
 
 
 **The dist folder** (`scripts/dist/build.sh [--bin <cliffvm>] [--out <dir>] [--target <triple>] [--archive <tar.gz>]`; default `dist/<version>`):
 `bin/cliffvm  bin/graphlink-bridge (when the build made one)  packs/  apps/{barest.packs, barest.c1f/}  help/  LICENSE  VERSION  MANIFEST.sha256` (a sha256 per file but itself, sorted; `scripts/dist/verify.sh <dir>` checks it; `scripts/dist/smoke.sh <dir>` starts `serve --port 0` from the folder
 and reads `/global/health`; `scripts/dist/assemble_wheel_payload.sh <dist> <payload>` makes the folder the wheel wrapper packages as `membrane/dist/`). `.github/workflows/release-binaries.yml` builds it per platform on a tag `v*` or by hand and publishes nothing.
-The wheels, the installer and the image are in progress (branch `w118-wheels`; docs/packaging-plan.md). Tests: `seat-tests/tests/serve_1143.rs`, `seat-tests/tests/dist_1143.rs`.
+The wheels, the installer and the image are in progress (branch `w118-wheels`; docs/packaging-plan.md). Tests: `seat-tests/tests/seat_start_1143.rs`, `seat-tests/tests/dist_1143.rs`.
 
 **What you see** (`membrane/apps/barest.c1f/ui/`: `index.html` (a bootstrap: one mount node), `boot.js` (starts the browser engine, feeds it the seat's packs and facts, runs the clock), `app.css`; the whole page is c1f view packs in the browser VM:
 `shell_view.c1f` (layout, nav, sessions, status line, theme, the slide-over detail panel), `now_view.c1f` (the Now page, the home: the conversation, the peers, the goals' steps, what was done and what is next), `firstrun_view.c1f` (the first-run window: docs/settings-groups.md), `link_view.c1f` (tells the seat what the page loaded:
@@ -74,7 +74,7 @@ docs/graph-link.md); see docs/ui-rebuild-plan.md "The shell and the view-pack co
 (`membrane/apps/field.c1f/field_view.c1f`) is built and DISABLED: that folder is not in the dist, and the default launch does not load it, so the page has no Field tab and makes no field request.
 The chat reads `/membrane/chat/messages` (history) and the message's event stream; the model reads and writes the graph through `POST /mcp`.
 
-**The barest packs** (`membrane/apps/barest.packs`, one shipped pack name per line in load order; `cliffvm serve`, `scripts/seat` and `seat_process.rs` read it): `boot entity stats environment door door_auth fs edit cron fetch router sql store door_tools semtext mentions chat llm llm_peer grammar vector embed field mood window door_fieldvm door_state door_models link components settings link_route logview placement voice_room reactor wizard`, each a single-file app (the first, `boot`, is the root of trust), then `launcher` (serve only), then the app folder `barest.c1f`. The other packs in `membrane/packs/`
+**The barest packs** (`membrane/apps/barest.packs`, one shipped pack name per line in load order; `seat-launcher`, `scripts/seat` and `seat_process.rs` read it): `boot entity stats environment door door_auth fs edit cron fetch router sql store door_tools semtext mentions chat llm llm_peer grammar vector embed field mood window door_fieldvm door_state door_models link components settings link_route logview placement voice_room reactor wizard`, each a single-file app (the first, `boot`, is the root of trust), then `launcher` (serve only), then the app folder `barest.c1f`. The other packs in `membrane/packs/`
 (`door_self`, `door_voice`, `door_decisions`, `decisions`, `dev`, `banner`, `attention`, `methods`, `peer`, `turn`, `messages`, `about`, `mcp`, `ported`, ...) are not in `barest.packs`, so the release does not load them (their tests do):
 a request carries none of their getters, and the seat seeds no program entity.
 **Door requests are garbage collected** (`Request` is VIRTUAL; "Garbage collection of virtual entities" below). A request is held by its open connection until its reply is delivered (an event stream until `end`), then nothing holds it and the engine collects it at the end of that round: no pack retires it, nothing is kept for a while (`request_keep_s` is gone; the fact is accepted and does nothing), and a seat that polls does not grow. Read the live ones with `run_cliff` and `instances('Request')`.
@@ -408,7 +408,7 @@ Test: `seat-tests/tests/activity_route_1143.rs` (the cap and the 400, the shape 
 
 The app is packs only: `door_tools.c1f` (the model's tools) and `chat.c1f` (the one chat). The chat is a MESSENGER, a flat list of messages (docs/messenger.md): nothing in the seat starts a model, a program or a turn
 for a message. The reactor (the `graphlink-react` peer program, docs/graph-link.md) reads the pending messages through the seat's change feed and answers by writing a new message through the seat's clifflet runner.
-`cliffvm serve` starts the packs of `barest.packs` plus the barest app folder (its `default_banner.c1f` births the banner).
+`seat-launcher` starts the packs of `barest.packs` plus the barest app folder (its `default_banner.c1f` births the banner).
 
 **Routes** (every one needs a verified token but the page's shell: docs/auth.md; one chat `membrane::Chat:main`):
 - `POST /mcp`: MCP over plain HTTP, JSON-RPC 2.0, one JSON answer per request: `initialize` (echoes the client's `protocolVersion`, else 2025-03-26), `notifications/*` and any request with no id (202, no body), `ping`,

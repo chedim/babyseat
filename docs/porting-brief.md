@@ -1,6 +1,6 @@
 # Porting brief (read this first if you are porting a piece to c1f / Rust)
 
-Status: the Python seat is retired; the rules below are the ones that bind new c1f and Rust work. Python is only `membrane/launcher.py` (the wrapper that execs `cliffvm serve`), `setup.py` and the pip shim, and the Home Assistant component `custom_components/membrane/` (docs/home-assistant.md).
+Status: the Python seat is retired; the rules below are the ones that bind new c1f and Rust work. Python is only `membrane/launcher.py` (the wrapper that execs `seat-launcher`), `setup.py` and the pip shim, and the Home Assistant component `custom_components/membrane/` (docs/home-assistant.md).
 
 Shape (operator, 2026-11-12): everything that decides is `.c1f`; Rust stays minimal (sockets, files, token checks, SQLite, vectors). The HTTP door is Rust and a request is an entity a pack answers. Nothing is forwarded to Python. Tracking issue #1143.
 

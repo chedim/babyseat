@@ -32,7 +32,7 @@ One entry per Home Assistant: one seat.
 
 ## Run a seat inside Home Assistant
 
-The component runs the native seat (`cliffvm serve`) as a child process of Home Assistant, on every Home Assistant flavour (OS, Supervised, Container, Core) whose machine is one of the release's targets (`seat_runner.py`).
+The component runs the native seat (`seat-launcher`) as a child process of Home Assistant, on every Home Assistant flavour (OS, Supervised, Container, Core) whose machine is one of the release's targets (`seat_runner.py`).
 
 **The provider** (the form, then *Configure* to change it later; `seat_options.py`, the same mapping as the add-on's `addon/options.sh`):
 
@@ -60,7 +60,7 @@ As `install.sh` does: the tarball's sha256 is checked against the `.sha256` file
 only then it is moved to `<config>/membrane/app/<version>/`. A failure leaves nothing (the setup is retried by Home Assistant, the reason shown on the entry). At every start the installed folder is checked against its manifest again (no download); a folder that no longer matches is downloaded again.
 A new release of the component downloads its own version's folder; old version folders are left on disk. All of it is off Home Assistant's event loop (aiohttp for the download, the executor for the hashing and the unpacking).
 
-**The process.** `<config>/membrane/app/<version>/bin/cliffvm serve --port <port> --bind 127.0.0.1 --data-dir <config>/membrane --fact ...`, its working folder `<config>/membrane`. The port is kept in the entry (`serve_port`): 4096 when it was free at the setup, else a free one; a port taken at a later start is replaced by a free one (and kept).
+**The process.** `<config>/membrane/app/<version>/bin/seat-launcher --port <port> --bind 127.0.0.1 --data-dir <config>/membrane --fact ...`, its working folder `<config>/membrane`. The port is kept in the entry (`serve_port`): 4096 when it was free at the setup, else a free one; a port taken at a later start is replaced by a free one (and kept).
 The seat is ready when `GET /global/health` answers with the admin token it writes at its start (`<config>/membrane/admin.token`), within 180 seconds; the component then talks to `http://127.0.0.1:<port>` with that token, and mints a fresh one (`cliffvm token mint`, 30 days) every day so a seat that runs for months never holds an expired one.
 The seat's output goes to Home Assistant's log as `membrane seat: <line>` (stdout at debug, stderr at warning; anything that looks like a key or a token is masked). When the seat exits it is started again after 5 s, doubling up to 300 s for each exit that came within 300 s of its start;
 after 5 such exits in a row it is not restarted, and a **repair** (*Settings -> Repairs*) shows its last words: fix the key, model or URL (*Configure*), then reload the integration. Unloading or reloading the entry, and Home Assistant's stop, send the seat SIGTERM (and SIGKILL after 30 s) and wait for it. A seat left running by a Home Assistant that died
@@ -72,10 +72,10 @@ after 5 such exits in a row it is not restarted, and a **repair** (*Settings -> 
 
 ## Connect to a seat I run
 
-The seat is `cliffvm serve` (docs/cliffvm.md; the README has the install and the quick start) on a machine Home Assistant can reach (the same machine, or one on your network). Give the form its URL (for example `http://192.168.1.20:4096`) and its admin token (*The token*, below).
+The seat is `seat-launcher` (docs/cliffvm.md; the README has the install and the quick start) on a machine Home Assistant can reach (the same machine, or one on your network). Give the form its URL (for example `http://192.168.1.20:4096`) and its admin token (*The token*, below).
 
-**The seat listens on 127.0.0.1 by default.** Home Assistant on the same machine reaches it as it is. A seat on another machine must be started with `--bind <address>` (for example `cliffvm serve --bind 0.0.0.0` on a network you trust:
-every route still needs a token, but the port is open to the network). `scripts/seat` (the dev wrapper) passes every `cliffvm serve` option through, `--bind` included.
+**The seat listens on 127.0.0.1 by default.** Home Assistant on the same machine reaches it as it is. A seat on another machine must be started with `--bind <address>` (for example `seat-launcher --bind 0.0.0.0` on a network you trust:
+every route still needs a token, but the port is open to the network). `scripts/seat` (the dev wrapper) passes every `seat-launcher` option through, `--bind` included.
 
 **The seat's door is plain HTTP, and the component does not open the page.** The component talks to the door with the token (`Authorization: Basic`, below); it makes no sidebar panel and no relay for the seat's page (README, "Not in this release"). A browser lets a page use the microphone only in a secure context (https, or localhost), so a person who opens the seat's page from another machine by `http://<address>:4096` has no microphone there. The seat's door has no TLS of its own (`tls` in `docs/cliffvm.md` is https for `Fetch`, and `graphlink-bridge` has TLS for its own link, not for the door); the page's cookie is `Secure` behind https and is handed out for the names in the fact `host_names` (README, "Reaching the seat from another machine"). Opening the page through Home Assistant's own https address is NOT built: nothing in this repository does it, and it is not tested.
 
