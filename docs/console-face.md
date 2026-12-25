@@ -424,18 +424,17 @@ Checks (`check_heads.py` in the scratch copy; passes): the old characters identi
 
 Not done: none of it is in the live `faceparam.py`/`headrender.py`/`characters.json`, the page's `face_chars.c1f` or the roll path; the crow still reads weakly at 80 cells wide (judged by eye on the screen only); the owl's tufts are straight triangles.
 
-## 5i. The octopus's arms, redrawn (prototype v3; a scratch copy on the Legion, `face_octo/`; nothing live changed)
+## 5i. The octopus, redrawn a third time (prototype v4; a scratch copy on the Legion, `face_octo4/`; nothing live changed)
 
-The operator (2026-12-24): the octopus's arms "look more like a beard". The arms hung in a bunch from the chin; they are now eight arms rooted around the lower rim of the head and fanned out, and the head reads as a face with a mantle on top. The change is DATA only: the `ARMS` paths and `ARM_W` in the octopus's `characters.json` entry; `faceparam.py` and `headrender.py` are unchanged, so every other character renders exactly as before (checked by hash).
+The operator (2026-12-24): v2 (a cluster of arms hanging from the chin) looked like a beard, and v3 (arms rooted on the cheeks and jaw) like a bubblehead with tentacles growing out of its cheeks. Both kept a human face (jaw, chin, cheeks) and stuck arms on it. v4 drops the face: the figure is what people draw when they draw an octopus. It is judged by rendering each frame as an image and looking at it, not by the text. The change is DATA only (`characters.json`, the octopus entry; `gen_octo4.py` writes it); `faceparam.py` and `headrender.py` are unchanged, so every other character renders exactly as before (checked by hash).
 
-- **Roots.** Four per side, on the head's surface 30 to 45 percent in from the outline, at v 0.02 to 0.10 (the jaw and the cheek, not the chin), so each arm comes out from behind the jaw; the old roots sat at v 0.235, all within 0.09 of the middle.
-- **Paths.** Each arm is grown from its root: a heading (the outer arm leaves nearly sideways, the inner arm nearly straight down), a length (0.68 to 0.92 of the box), a curvature that is steady (the outer arm arcs from sideways to down, the inner arm bends outward), plus a slow S-wave of its own phase, and a curl at the last 28 to 32 percent of its length (alternating outward and inward from arm to arm). The tips are not spirals: a tight spiral is smaller than two cells at this size and does not read. No two arms on a side cross; the space under the chin is empty.
-- **Width.** `ARM_W` 0.030 at the root and 0.013 at the tip (it was 0.042 and 0.024): thinner and clearly tapering; below 0.012 the tip breaks into separate cells.
-- **The sway.** Unchanged (`ArmSwing`: each arm lags the head with its own spring and keeps its own slow wave); it takes the number of arms from the data, so eight arms need no code.
-- **The size at a roll.** The smallest scale the figure is drawn at, so that it stays inside the box at every roll, is 0.51 at 120x60 and 0.49 at 160x80 (it was 0.46): the arms reach about 0.9 from the head's centre at most.
-- **Checks** (`check_octo.py`): all other characters hash-identical to the live files (10 runs); no arm detached over 1024 root cases (8 arms x 64 pose, swing and time cases x 2 sizes; the first cell of an arm is within one cell of a head cell); roll 0 identical to the 2D face; inside the box and both eyes visible at every roll and over yaw -40..40 x pitch -25..25 (fewest eye cells 19); 120 frames of sway and roll without an exception.
-- **Not built.** Sucker dots on the underside of the arms (a lighter cell pattern: it does not read at 2 to 3 cells of width), and spiral tips.
-- **Proposals, not approved:** every number above (the roots, the headings, the lengths, the curvatures, the curl share, the widths).
+- **The head is one smooth dome** (`HEAD_A` 0.50, `HEAD_B` 0.44, centre v -0.34): no jaw taper (`JAW_TAPER` 0), no chin, cheekbones, nose, ear or brow. A mantle with soft mottled spots on top, `MANTLE_BOX` ending above the eye box (the two boxes must not overlap, or the 2D face and the 3D head differ).
+- **The eyes sit low on the dome**, wide apart, large and round with a highlight and a horizontal slit pupil (`EYE_U` 0.25, `EYE_V` -0.12, `EYE_RX` 0.15); the mouth is a tiny siphon in the accent colour just below, between them.
+- **The arms are the dome's skirt.** Eight arms in four pairs, each rooted just inside the dome's lower rim (`m` 0 there, so the arm comes out of the dome itself) and fanned: the outer pair goes sideways and curls up, the next pairs hang in S-curves of different lengths, the middle pair is the shortest and curls inward. Thick at the root and tapering (`ARM_W` 0.062 to 0.012), tips in the accent colour.
+- **The sway** is unchanged (`ArmSwing`; the number of arms comes from the data).
+- **Checks** (`check_octo.py`): all other characters hash-identical to the live files (10 runs); no arm detached over 1024 root cases; roll 0 identical to the 2D face; inside the box and both eyes visible at every roll and over yaw -40..40 x pitch -25..25 (fewest eye cells 17); 120 frames of sway and roll without an exception. The smallest roll scale is 0.48 at 120x60.
+- **Not built.** Sucker dots along the inside of the arms (they do not read at this size); tight spiral tips.
+- **Proposals, not approved:** every number above (the dome, the eye position and size, the arm roots, lengths, curls and widths).
 
 ## 6. Open decisions for the operator
 
