@@ -126,6 +126,30 @@ The chat reactor (`Chat:main`, the reactor at the bottom of a chat) is the only 
 
 Numbers that are proposals, not approved: the last 6 messages (`Chat.recent_n`).
 
+## A waiting person's round (design, NOT BUILT: awaiting the operator's confirmation)
+
+A staged round asks the model at least seven times in sequence (`think`, `examine`, `predict`, `edit`, `fork`, `learn`, `advance`; more with `hold` and `release`), and on a local model each ask is seconds: a person who wrote a line waits for all of them before the first word of the answer. The fast path is a shorter round for the one case that has a person at the other end. Nothing else about the staged mode changes; every number below is a **proposal, not approved**.
+
+**When it applies.** The chat's reactor is asked while `unanswered` is not empty (`Reactor.soffer` through a person, not through a held entity). A round with nobody waiting (a held entity changed, a continuous turn) keeps the full seven.
+
+**The steps the person's round keeps, in order:**
+1. `think` — kept only when a topic is worth a lookup: it is asked **once, with the message and the memory's own matches shown (`recalled`)**; an answer of `[]` (the usual one) costs one ask. (Proposal: kept; it is what feeds `examine` and the notes.)
+2. `edit` — **kept, and asked first when `think` is skipped**: it is the step that writes the reply (the message and the `members`) and any write the person asked for.
+3. `advance` — **kept**, but its note is written by the seat, not asked: the seat records "answered <id>" and the ids the round touched; the model is asked only when `edit` wrote something other than the reply (a job started), because then the note says what to wait for.
+
+**The steps it skips:** `examine` (reads that the person's message does not name: the recall the seat already attached stands in), `predict`, `fork` (unless `edit` returned a call that starts a job: then `fork` is asked right after it), `learn`, `hold`/`release` (unless `edit` made something pending: then `hold` is asked).
+
+**What the model still gets.** The same prompt as the edit stage today: the person's message with what the memory reminded of, the last turns, the notes of the turn before (`slog`), the held entities, the predictions and the forks: nothing is cut from the view, only the questions about it are fewer. A reply is therefore possible after **one** ask when `think` answers `[]`, **two** when it does not.
+
+**What it can lose.** The model does not look up what a message does not name (`examine`), so an answer that needs a read it would have asked for is made from the recall alone and may be wrong; it does not predict or learn in the round of a person. **The skipped steps catch up after the reply:** once the reply is attached (`members` written) and nobody waits, the round that was cut short is not over: the reactor continues with the steps it skipped (`examine`, `predict`, `fork`, `learn`, in their order, on the view as it is then) as an ordinary turn, whose edit stage offers no reply (nobody waits). A new message of the person during the catch-up ends it at once and starts a person's round (the sleep rule, "Sleep").
+
+**Constants (each a proposal):**
+- `think` skipped when the recall of the message is empty: proposal, not approved.
+- the catch-up starts at once after the reply: proposal, not approved (the alternative is after `n` seconds of quiet).
+- a job started in the person's round asks `fork` straight after `edit`: proposal, not approved.
+
+**Open decisions for the operator:** (1) whether `think` stays in the person's round or goes too (one ask less, no lookup the model chooses); (2) whether the seat writes the `advance` note itself; (3) whether the catch-up runs at once or after a quiet time; (4) whether a worker (a fork) ever takes the fast path (proposal: never, a worker has no person).
+
 ## Several entities in one step
 
 `edit`, `examine` and `hold` take `targets`, a list of ids. An `edit` or `examine` pushes ONE frame on all of them: its status line names them (`Examining File:/a, File:/b`), and `IN`, `OUT`, `SET`, `CHANGED` and `META` hold the rows of every one, each row by its id (`File:/a.content`). In a `slots` frame on several, the names of the value are the rows as shown (`{"File:/a.content": "..."}`); on one entity they are the slot names. `gate` must be `True` for every target. A target that is unusable (not an address, a peer that is not connected, an entity the frame is already on) refuses the whole call. `hold` holds each of its targets, and each must have something pending.
