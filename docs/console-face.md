@@ -635,6 +635,29 @@ To see one head on the screen: `echo '{"name": "<id>"}' | sudo tee ~/face/charac
 
 **Not done.** The page's head (5g) still draws only the baby; the live seat's help does not teach the cues; the roll failures above; the octopus redraw (`octopus6`) is unseen by the operator; no sound has been heard by the operator; every constant of 5h to 5r is a proposal, not approved.
 
+## 5t. Butters' cue sounds, a cat with his own voice for each cue (design; operator, 2026-12-24)
+
+Operator, hearing the cues on the Lenovo: they "all sound almost the same" (every one is the `builtin` annoyed-person `meow` at another level, a man's pitch of 130 to 190 Hz), cats are "more expressive than that", and "the voice should be a bit more cat-like". The attitude stays (the annoyed cat of 5i); the timbre and the variety change. Each cue gets its own recipe, built only from the kinds of 5j (nothing new in the synth): `formant` voices with a cat's pitch (a cat meows at 350 to 1000 Hz, three to five times a man's) gliding through the vowels, a `noise` onset for a hiss or a breath, short `beep` notes in a row for a purr (a note every 40 ms is a 25 Hz flutter of a low tone), `seq` to put them together. The line of each cue and its animation stay as they are.
+
+| cue | what it sounds like |
+|---|---|
+| `startup` | a yawn: a breath, then a low "mrrr-aow" that climbs a little and sinks into a sigh |
+| `notify` | a quick chirpy "mrp-mrp": two short rising trills |
+| `done` | a long, drawn-out, falling, grumpy "maaaaow", a sigh at the end: "that was adequate" |
+| `error` | a hiss, then a sharp loud rising yowl, shaky, at the top of his range |
+| `question` | a rising "mrrOW?", the pitch climbing to the end |
+| `thinking` | a soft, quiet purr (the one cue that purrs while it waits; the seat is asked to cue it rarely, 5j) |
+| `plugged` | a crackle of electricity, then a low rumbling purr: the food |
+| `unplugged` | a puzzled "mrr-ow?": the pitch falls, then comes up again |
+| `low_battery` | three yowls in a row, each longer, higher and louder than the one before |
+| `idle` | silent, as before |
+
+**Not changed:** the battery act's own sounds (the meows that grow louder with the charge, the flat three meows, the zap, the satisfied hum) are the `builtin` functions of `voice.py`, written in code and not as recipes. They keep the annoyed-person voice until the operator says whether they move into recipes too (decision below).
+
+**Checked** (functional, not by wording; `graphlink-face/golden/check_butters_voice.py`): all ten cues' recipes validate, every sound stays within the peak limit, and the cues that make a sound are pairwise distinct by what is measured in the samples: the length, the pitch contour (the zero crossings in three parts of the clip) and the tilt of the spectrum (the energy of the first difference against the energy). Two cues count as distinct when at least one of the three differs by more than its tolerance (a proposal, not approved: 20 % of the length, 15 % of the mean pitch crossing rate, 25 % of the tilt).
+
+**Decision for the operator:** do the battery act's sounds move into recipes too? [proposal: yes, later, one at a time: the meow at a level as a `formant` recipe with a pitch and a length taken from the level, so there is no `builtin` meow left]
+
 ## 6. Open decisions for the operator
 
 Nothing here is chosen silently; each line has my recommendation in brackets.
