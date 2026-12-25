@@ -42,7 +42,7 @@ fn user(h: &Host, rid: &str) -> String { h.get(&format!("membrane::LlmMsg:{rid}:
 fn full(stage: &str) -> J {
     match stage {
         "think" => json!([["look", "", ""]]),
-        "examine" => json!([["Thing:a", ""]]),
+        "examine" => json!([["Thing:a", "", ""]]),
         "predict" => json!([["${'Thing:a'}['n'] == '99'", "600", "", ""]]),
         "edit" => json!([["Thing:a", "m", "1", ""]]),
         _ => json!([]),
@@ -60,8 +60,8 @@ fn a_round_is_examine_think_edit_advance_and_a_false_advance_starts_the_next_rou
     staged(&h);
     let q = "membrane::LlmRequest:Reactor-1-1";
     assert_eq!(h.get("Reactor:1", "sname"), json!("examine"));
-    assert_eq!(h.get(q, "settings")["schema"]["items"]["minItems"], json!(2), "an examine call is an entity and the stage that gets the result");
-    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    assert_eq!(h.get(q, "settings")["schema"]["items"]["minItems"], json!(3), "an examine call is what to read, a question and the stage that gets the result");
+    say(&h, "Reactor-1-1", json!([["Thing:a", "", ""]]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("think"));
     assert_eq!(h.get("membrane::LlmRequest:Reactor-1-2", "settings")["schema"]["items"]["minItems"], json!(3), "a think call is a topic, a model and the stage that gets the result");
     say(&h, "Reactor-1-2", json!([["the person wants n to be 5", "", ""]]));
@@ -69,7 +69,7 @@ fn a_round_is_examine_think_edit_advance_and_a_false_advance_starts_the_next_rou
     assert!(user(&h, "Reactor-1-3").contains("the person wants n to be 5"));
     say(&h, "Reactor-1-3", full("predict"));
     assert_eq!(h.get("Reactor:1", "sname"), json!("edit"));
-    assert!(user(&h, "Reactor-1-4").contains("n = 1"));
+    assert!(user(&h, "Reactor-1-4").contains("Thing:a: m, n"), "{}", user(&h, "Reactor-1-4"));
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5", ""]]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("fork"));
     say(&h, "Reactor-1-5", json!([]));
@@ -89,7 +89,7 @@ fn a_round_is_examine_think_edit_advance_and_a_false_advance_starts_the_next_rou
 fn a_topic_is_a_note_that_is_retired_when_the_turn_ends() {
     let h = host();
     staged(&h);
-    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-1", json!([["Thing:a", "", ""]]));
     say(&h, "Reactor-1-2", json!([["green", "", ""]]));
     assert_eq!(h.get("Memory:rq-Reactor-1-2-0", "text"), json!("green"));
     go(&h, 3, 6);
@@ -210,7 +210,7 @@ fn two(h: &Host) {
 fn a_think_call_with_a_model_starts_a_one_shot_child_and_its_answer_comes_back_later() {
     let h = host();
     two(&h);
-    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-1", json!([["Thing:a", "", ""]]));
     say(&h, "Reactor-1-2", json!([["what is 2 and 2", "Peer:local", ""]]));
     let kid = "Reactor:think-Reactor-1-2-0";
     assert_eq!(h.get(kid, "server"), json!("local"), "the child asks the model that was named");
@@ -235,7 +235,7 @@ fn a_think_call_with_a_model_starts_a_one_shot_child_and_its_answer_comes_back_l
 fn a_one_shot_child_is_asked_once_and_its_first_answer_is_taken() {
     let h = host();
     two(&h);
-    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-1", json!([["Thing:a", "", ""]]));
     say(&h, "Reactor-1-2", json!([["what is 2 and 2", "Peer:local", ""]]));
     let kid = "Reactor:think-Reactor-1-2-0";
     assert!(h.get("membrane::LlmRequest:Reactor-think-Reactor-1-2-0-1", "settings").get("schema").is_none(), "the child is asked for words: no JSON schema");
@@ -252,7 +252,8 @@ fn a_one_shot_child_is_asked_once_and_its_first_answer_is_taken() {
 fn a_model_that_is_not_a_staged_peer_is_refused_in_words() {
     let h = host();
     two(&h);
-    say(&h, "Reactor-1-1", json!([["x", "nosuch", ""]]));
+    say(&h, "Reactor-1-1", json!([["Thing:a", "", "think"]]));
+    say(&h, "Reactor-1-2", json!([["x", "nosuch", ""]]));
     let e = h.get("Reactor:1", "serr");
     assert!(!e.as_str().unwrap_or("").is_empty(), "{e}");
 }
@@ -307,7 +308,7 @@ fn a_refused_answer_is_not_asked_again_the_next_question_shows_why_and_a_refused
     assert_eq!(h.get("Reactor:1", "fin"), json!(7), "seven answers, no question asked twice");
 }
 
-fn to_predict(h: &Host) { say(h, "Reactor-1-1", json!([["Thing:a", ""]])); say(h, "Reactor-1-2", json!([["look", "", ""]])); }
+fn to_predict(h: &Host) { say(h, "Reactor-1-1", json!([["Thing:a", "", ""]])); say(h, "Reactor-1-2", json!([["look", "", ""]])); }
 
 #[test]
 fn predict_is_asked_after_examine_before_edit_and_nothing_expected_is_a_good_answer() {
@@ -643,7 +644,7 @@ fn no_write_of_the_stage_setters_is_refused_in_a_whole_round() {
 fn the_think_question_carries_the_purpose_of_think_and_the_way_to_act() {
     let h = host();
     two(&h);
-    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-1", json!([["Thing:a", "", ""]]));
     let q = user(&h, "Reactor-1-2");
     assert!(q.contains("looks things up") && q.contains("write an entity when `edit` asks"), "{q}");
     assert!(q.contains("JSON list of argument lists"), "an argument stage asks for a list: {q}");
@@ -652,7 +653,7 @@ fn the_think_question_carries_the_purpose_of_think_and_the_way_to_act() {
 fn the_answer_of_a_think_child_is_the_input_of_the_stage_the_call_named_and_not_a_lookup_or_a_fork() {
     let h = host();
     two(&h);
-    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-1", json!([["Thing:a", "", ""]]));
     say(&h, "Reactor-1-2", json!([["what is two and two", "Peer:local", "advance"]]));
     sayplain(&h, "local", "Reactor-think-Reactor-1-2-0-1", "four");
     say(&h, "Reactor-1-3", json!([]));
@@ -665,7 +666,7 @@ fn the_answer_of_a_think_child_is_the_input_of_the_stage_the_call_named_and_not_
 fn a_lookup_that_named_no_stage_is_shown_under_lookups_and_not_under_forks() {
     let h = host();
     two(&h);
-    say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
+    say(&h, "Reactor-1-1", json!([["Thing:a", "", ""]]));
     say(&h, "Reactor-1-2", json!([["what is two and two", "Peer:local", ""]]));
     sayplain(&h, "local", "Reactor-think-Reactor-1-2-0-1", "four");
     let q = user(&h, "Reactor-1-3");

@@ -38,17 +38,18 @@ Several calls are several topics: they are asked side by side. You do not wait f
 
 ## examine
 
-`examine` reads an entity: its values come back in the next questions. It is the first stage of a round and it sends on: what the person wrote is its `Input:`, and its calls name the stage that does the work (`edit` for a request, `think` for something to look up, `say` for plain chat).
+`examine` reads entities and answers what you ask about them. It is the first stage of a round and it sends on: what the person wrote is its `Input:`, and its calls name the stage that does the work (`edit` for a request, `think` for something to look up, `say` for plain chat).
 
-What it is for: reading an entity before you rely on it. You name an entity, and its values come back in the questions after, with a line under CHANGED whenever one changes. It changes nothing. Example: to read a file, `[["File:/etc/hosts", ""]]`, and the next stage shows its `content`.
+What it is for: finding out what an entity holds before you rely on it. You name an entity and, when you want something particular, you ask a question about it: the answer comes back in words, made from what the entity holds. You can also name one property and get its value. It changes nothing. Example: to learn what is waiting for an answer, `[["Chat:main", "what is waiting for an answer?", "edit"]]`; to read one value, `[["Chat:main.waiting_now", "", "edit"]]`; to see what an entity holds, `[["File:/etc/hosts", "", ""]]` gives the names of its properties, and you ask for one by name next.
 
-Each call is a list of 2 arguments.
-Argument 1, the entity: an entity id, like `Chat:main`, `Help:index` or `File:/etc/hosts`.
-Argument 2, the stage that gets the result: one of `think`, `predict`, `edit`, `fork`, `hold`, `release`, `learn`, `advance`, `say`, or an empty text (which goes to `think`). `examine` is the first stage and sends on: a request goes to `edit`, something to look up to `think`, plain chat to `say`.
+Each call is a list of 3 arguments.
+Argument 1, what to read: an entity id, like `Chat:main`, `Help:index` or `File:/etc/hosts`, or one property of an entity, like `Chat:main.waiting_now`. An entity id with no question gives you the names of what the entity holds, so that you can ask for one; a property gives you its value.
+Argument 2, what you want to know about the entity: a question in words, like `what is waiting for an answer?`. The answer comes back in words, made from what the entity holds. Write an empty text when you only want the names or the value.
+Argument 3, the stage that gets the result: one of `think`, `predict`, `edit`, `fork`, `hold`, `release`, `learn`, `advance`, `say`, or an empty text (which goes to `think`). `examine` is the first stage and sends on: a request goes to `edit`, something to look up to `think`, plain chat to `say`.
 
 Read everything you need in one answer.
 
-    [["Chat:main", ""], ["Help:index", "edit"]]
+    [["Chat:main", "what is waiting for an answer?", "edit"], ["Help:index", "", ""]]
 
 ## predict
 
