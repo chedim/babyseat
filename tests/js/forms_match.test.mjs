@@ -21,7 +21,7 @@ const byId = Object.fromEntries(forms.map((f) => [f.id, f]));
 for (const f of forms) assert.ok(f.parent === null || byId[f.parent], `${f.id}: its parent is a form`);
 assert.equal(forms.filter((f) => f.head).length, 6, 'six forms have a head today (the Legion characters)');
 // the head size of the generalist line (docs/face-forms.md section 2a): proposals, not approved; only the six forms of the two lines have a scale
-const SCALES = { bit: 0.1, byte: 0.18, kilobit: 0.3, kilobyte: 0.42, megabit: 0.62, megabyte: 0.85 };
+const SCALES = { bit: 0.32, byte: 0.42, kilobit: 0.52, kilobyte: 0.62, megabit: 0.8, megabyte: 1.0 };
 for (const f of forms) assert.equal(f.scale, SCALES[f.id], `${f.id}: its head scale (undefined = full size)`);
 assert.ok(SCALES.bit < SCALES.byte && SCALES.byte < SCALES.kilobit && SCALES.kilobit < SCALES.kilobyte && SCALES.kilobyte < SCALES.megabit && SCALES.megabit < SCALES.megabyte && SCALES.megabyte <= 1, 'the head grows along the ladder bit < byte < kilobit < kilobyte < megabit < megabyte and never past the box');
 const children = (id) => forms.filter((f) => f.parent === id).map((f) => f.id);
