@@ -157,14 +157,14 @@ Request.cl_start on-setter cliff-run:
 Request.cl_wrote getter: len(this.rx_full) > 0 or len(this.rx_pack) > 0
 Request.cl_head getter: 'ran the writes of the block'
 Request.cl_vtext getter:
-  WHEN this.cl_val == None and why(this.cl_val) != None and not startswith(str(why(this.cl_val)), 'absent: Request:'): 'null: ' + str(why(this.cl_val))
-  ELSE WHEN this.cl_val == None: 'null'
-  ELSE: str(this.cl_val)
+  WHEN this.cl_val == None and why(this.cl_val) != None and not startswith(str(why(this.cl_val)), 'absent: Request:'): ['null: ' + str(why(this.cl_val))]
+  ELSE WHEN this.cl_val == None: ['null']
+  ELSE: [str(this.cl_val)]
 Request.cl_out getter:
   WHEN not this.cl_on or this.reactions == None: None
   ELSE WHEN this.refused != None: {'text': join(concat(['Error: ' + str(this.refused)], this.rx_pack_lines, this.rx_lines), '\n'), 'err': True}
-  ELSE WHEN this.cl_wrote: {'text': join(concat([this.cl_vtext] if this.cl_val != None else [], [this.cl_head], this.rx_pack_lines, this.rx_lines), '\n') + '\nan effect it started has its receipt in a later round: read <entity>.<verb>_result', 'err': False}
-  ELSE: {'text': this.cl_vtext, 'err': False}
+  ELSE WHEN this.cl_wrote: {'text': join(concat([this.cl_vtext[0]] if this.cl_val != None else [], [this.cl_head], this.rx_pack_lines, this.rx_lines), '\n') + '\nan effect it started has its receipt in a later round: read <entity>.<verb>_result', 'err': False}
+  ELSE: {'text': this.cl_vtext[0], 'err': False}
 
 -- ---- THE CLIFFLET RUNNER FOR PEERS (#1143, operator 2026-11-19; docs/graph-link.md, "The clifflet runner"): `run_cliff`'s block, started by a peer's write instead of a door call -----------------------------------------------------
 -- A granted peer writes `membrane::Cliff:<ns>:<id>` property `code` (a clifflet text, `run_cliff`'s own semantics: `eval`); the seat runs it and writes back on the SAME node `result` (the result of the block; null is the text `null`) or

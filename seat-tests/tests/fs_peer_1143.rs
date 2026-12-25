@@ -114,3 +114,25 @@ fn an_append_and_a_move_go_through_the_fs_peers_graph() {
     call(run.port, "entity_write", json!({"spec": "fs::File:log.txt", "value": null}));
     until(30, "the move never finished", || root.join("moved/log.txt").exists() && !root.join("log.txt").exists());
 }
+
+/// the first read of a value of a peer's entity (one the seat has not asked for yet) is answered at once: `null: pending: ...`, and the next read has the value (docs: the first read says pending, ask again).
+/// A block whose value is a pending read once answered nothing at all (its reply waited for a value its one-shot setter never read again): the door call hung.
+#[test]
+fn the_first_read_of_a_peers_value_answers_pending_at_once() {
+    let (dir, root) = (tmp("seat-p"), tmp("root-p"));
+    let name = format!("g{}x{}", std::process::id() % 100000, common::unique().rsplit('-').next().unwrap());
+    let _names = Names(name.clone());
+    let run = seat(&dir, &root, &name);
+    until(60, "the fs peer never came up", || read(run.port, "Vm:fs", "link").contains("up"));
+    call(run.port, "entity_write", json!({"spec": "fs::File:p.txt", "prop": "content", "value": "there\n"}));
+    until(30, "the file was never written", || root.join("p.txt").exists());
+    let body = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "run_cliff", "arguments": {"code": "${'fs::File:p.txt'}['content']"}}}).to_string();
+    let t0 = Instant::now();
+    let mut s = TcpStream::connect(("127.0.0.1", run.port)).unwrap();
+    s.set_read_timeout(Some(Duration::from_secs(20))).unwrap();
+    s.write_all(format!("POST /mcp HTTP/1.1\r\nHost: t\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len()).as_bytes()).unwrap();
+    let mut out = vec![]; let _ = s.read_to_end(&mut out);
+    let text = String::from_utf8_lossy(&out).to_string();
+    assert!(text.contains("pending") || text.contains("there"), "the first read answered nothing in {:?}: {text}", t0.elapsed());
+    until(30, "the value never came", || read(run.port, "fs::File:p.txt", "content").contains("there"));
+}
