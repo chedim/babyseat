@@ -297,6 +297,36 @@ fn a_question_the_peer_never_took_is_asked_again_after_120_seconds_and_one_it_to
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the peer took it: it is waited for");
 }
 
+/// a worker whose model has no peer the seat runs (a `Peer:` made by a write, listed among the models, nothing answers for it): its question will not be taken, so the work ends and its note says which model did not take it; the chat reads the note and tells the person
+#[test]
+fn a_worker_whose_model_has_no_peer_the_seat_runs_ends_when_its_question_is_not_taken_in_120_seconds() {
+    let h = host();
+    staged(&h);
+    worker(&h);
+    assert_eq!(h.get("Reactor:2", "open"), json!("Reactor-2-1"));
+    assert_eq!(h.get("ForkReport:w", "text"), J::Null, "the worker is still working");
+    h.write("Reactor:2", "asked_at", json!(1.0), "person");
+    let note = h.get("ForkReport:w", "text");
+    let note = note.as_str().unwrap_or("");
+    assert!(note.contains("claude") && note.contains("did not take"), "the note names the model that did not take the question: {note:?}");
+    assert_ne!(h.get("Reactor:2", "open"), json!("Reactor-2-2"), "it is not asked again");
+}
+
+/// the same worker on a peer the seat runs (an `entry`, up): a question that waits in the peer's queue is asked again as before, and the work goes on
+#[test]
+fn a_worker_whose_model_peer_the_seat_runs_is_asked_again_when_its_question_is_not_taken_in_120_seconds() {
+    let h = host();
+    h.born("Peer:claude", "Peer", props(json!({"staged": true, "entry": {"name": "claude", "ns": "claude"}})), "person");
+    h.born("Vm:claude", "Vm", props(json!({"link": "up"})), "person");
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.pump();
+    worker(&h);
+    assert_eq!(h.get("Reactor:2", "open"), json!("Reactor-2-1"));
+    h.write("Reactor:2", "asked_at", json!(1.0), "person");
+    assert_eq!(h.get("Reactor:2", "open"), json!("Reactor-2-2"), "asked again");
+    assert_eq!(h.get("ForkReport:w", "text"), J::Null, "the work goes on");
+}
+
 #[test]
 fn an_answer_for_the_open_request_is_taken_even_when_no_stage_is_set() {
     let h = host();
