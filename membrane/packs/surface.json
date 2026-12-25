@@ -981,7 +981,8 @@
   },
   "llm_peer": {
     "imports": [
-      "boot"
+      "boot",
+      "peer"
     ],
     "classes": [
       "Boot",
@@ -989,7 +990,7 @@
       "LlmRequest",
       "LlmTool"
     ],
-    "members": 15,
+    "members": 18,
     "writes": [
       "*.retire"
     ],
@@ -1171,7 +1172,7 @@
       "Boot",
       "Peer"
     ],
-    "members": 2,
+    "members": 5,
     "writes": [
       "Peer:channel.name",
       "Peer:channel.summary"
@@ -1250,7 +1251,7 @@
       "Reactor",
       "Stage"
     ],
-    "members": 273,
+    "members": 277,
     "writes": [
       "*.[]",
       "*.acked",

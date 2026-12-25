@@ -13,7 +13,7 @@ fn the_log_of_an_edit_of_the_reactor_itself_leaves_out_the_reactors_own_record()
     let h = Host::open(o).unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     h.load_app(&root.join("membrane/packs/boot.c1f"), true).unwrap();
-    for n in ["cron", "fs", "llm_peer", "semtext", "fetch", "mentions", "link", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
+    for n in ["cron", "fs", "peer", "llm_peer", "semtext", "fetch", "mentions", "link", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
     h.rebuild();
     h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "visits": [["File:/x", "why", "VISITMARK", ""]], "stack": [{"t": "Reactor:1", "c": ""}],
         "slog": [{"s": "edit", "c": [["Reactor:1", "server", "\"claude\"", ""]], "r": "done", "n": []}]})), "person");
@@ -32,7 +32,7 @@ fn the_log_names_the_reactor_without_its_namespace_and_still_leaves_out_its_own_
     let h = Host::open(o).unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     h.load_app(&root.join("membrane/packs/boot.c1f"), true).unwrap();
-    for n in ["cron", "fs", "llm_peer", "semtext", "fetch", "mentions", "link", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
+    for n in ["cron", "fs", "peer", "llm_peer", "semtext", "fetch", "mentions", "link", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
     h.rebuild();
     h.born("membrane::Reactor:2", "Reactor", props(json!({"server": "claude", "visits": [["File:/x", "why", "VISITMARK", ""]], "stack": [{"t": "membrane::Reactor:2", "c": ""}],
         "slog": [{"s": "edit", "c": [["Reactor:2", "server", "\"claude\"", ""]], "r": "done", "n": []}]})), "person");

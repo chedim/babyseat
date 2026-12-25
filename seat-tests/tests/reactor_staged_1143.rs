@@ -13,7 +13,7 @@ fn host() -> Host {
     let h = Host::open(o).unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     h.load_app(&root.join("membrane/packs/boot.c1f"), true).unwrap();
-    for n in ["cron", "fs", "llm_peer", "semtext", "fetch", "mentions", "link", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
+    for n in ["cron", "fs", "peer", "llm_peer", "semtext", "fetch", "mentions", "link", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
     h.rebuild();
     cliffvm::host::boot_started(&h, &Map::new(), true);
     h.pump();
@@ -1741,4 +1741,59 @@ fn an_entity_with_no_question_names_its_getters_and_reads_one_as_entity_dot_gett
     let q = user(&h, "Reactor-1-2");
     assert!(q.contains("getters") && q.contains("Leaf:one.<name>") && q.contains("text"), "{q}");
     assert!(q.contains("the words of one.md"), "the getter's value is read: {q}");
+}
+
+// ---- a worker whose request does not fit its model ends with a note (docs/reactor.md, "The question fits the model") ----
+fn worker_over(staged_peer: bool) -> Host {
+    let h = host();
+    h.born("Peer:claude", "Peer", props(json!({"staged": staged_peer, "context": 10})), "person");
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Reactor:w", "Reactor", props(json!({"server": "claude", "returns": "text", "report_to": "ForkReport:w", "stack": [{"t": "Thing:a", "c": "do it", "x": "", "u": "", "k": "fork"}]})), "person");
+    h.pump();
+    h.pump();
+    h
+}
+fn assert_worker_ended_with_the_note(h: &Host) {
+    assert!(h.get("Reactor:w", "open").is_null(), "nothing is sent: {}", h.get("Reactor:w", "open"));
+    let t = h.get("ForkReport:w", "text");
+    let t = t.as_str().unwrap_or("");
+    assert!(t.contains("that model reads 10 tokens at most") && t.contains("name a model with a larger context"), "the note: {t}");
+    assert!(!h.exists("Reactor:w"), "the worker ends");
+}
+#[test]
+fn a_staged_worker_whose_question_does_not_fit_its_model_ends_with_a_note_and_sends_nothing() { assert_worker_ended_with_the_note(&worker_over(true)); }
+#[test]
+fn a_worker_of_the_eight_tool_loop_whose_request_does_not_fit_its_model_ends_with_a_note_and_sends_nothing() { assert_worker_ended_with_the_note(&worker_over(false)); }
+
+// ---- one size check for every request to a model peer (llm_peer.c1f, docs/reactor.md "The question fits the model") ----
+#[test]
+fn a_request_over_the_context_of_its_peer_is_answered_with_the_note_whoever_wrote_it() {
+    let h = host();
+    h.born("Peer:small", "Peer", props(json!({"context": 10})), "person");
+    h.born("membrane::LlmMsg:g-1:0", "LlmMsg", props(json!({"role": "user", "content": "x".repeat(400)})), "person");
+    h.born("membrane::LlmRequest:g-1", "LlmRequest", props(json!({"server": "small", "messages": ["membrane::LlmMsg:g-1:0"], "tools": []})), "person");
+    h.pump();
+    let a = h.get("membrane::LlmRequest:g-1", "answer");
+    assert_eq!(a["state"], json!("error"), "{a}");
+    let e = a["error"].as_str().unwrap_or("");
+    assert!(e.contains("that model reads 10 tokens at most; this request is 100") && e.contains("name a model with a larger context"), "{e}");
+}
+#[test]
+fn every_writer_of_a_model_request_is_one_whose_answer_goes_through_the_one_size_check() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../membrane/packs");
+    let mut writers: Vec<String> = vec![];
+    for e in std::fs::read_dir(&root).unwrap() {
+        let p = e.unwrap().path();
+        if p.extension().map(|x| x == "c1f").unwrap_or(false) {
+            let t = std::fs::read_to_string(&p).unwrap();
+            let n = t.matches("= LlmRequest(").count();
+            if n > 0 {
+                let name = p.file_stem().unwrap().to_string_lossy().to_string();
+                assert!(name == "llm_peer" || t.contains("IMPORT llm_peer 1"), "{name} writes a request without the pack that checks its size");
+                writers.push(format!("{name}:{n}"));
+            }
+        }
+    }
+    writers.sort();
+    assert_eq!(writers, vec!["grammar:1", "reactor:2", "voice_presence:1"], "a new writer of a model request: it goes through llm_peer's `answer`, and a worker or an ask that must send nothing reads `Peer.limit` first; add it here");
 }

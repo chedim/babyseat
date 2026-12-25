@@ -1,5 +1,6 @@
 PACK llm_peer 1
 IMPORT boot 1
+IMPORT peer 1
 -- A MODEL CALL SENT TO A CONNECTOR PEER (graphlink-claude, -anthropic, -openai; the reactor and the goals peer name one with `--connector-ns`). The caller writes one `LlmMsg:<rid>:<i>` (`role`, `content`) per message,
 -- one `LlmTool:<rid>:<i>` (`spec`, an OpenAI function spec) per tool and the `LlmRequest:<rid>` (`server`: the connector's namespace; `messages`, `tools`: id lists, written last). `rid` is `<turn>-<round>`.
 -- The connector answers on ITS namespace (`<ns>::Reply:<rid>`, `<ns>::Chunk:<rid>:<k>`) and the seat does not relay one peer's nodes to another, so the SEAT reads the answer (a foreign read is `pending` until the
@@ -21,8 +22,14 @@ LlmRequest.rfinish getter: ${this.reply_e}['finish'] if this.rstate == 'done' el
 LlmRequest.rcalls getter: ${this.reply_e}['tool_calls'] if this.rstate == 'done' and this.rfinish == 'tool_calls' else None
 LlmRequest.rerr getter: ${this.reply_e}['error'] if this.rstate == 'error' else None
 LlmRequest.whole getter: len([x for x in this.chunks_in if x == None]) == 0 and (this.rstate != 'done' or (this.rfinish != None and (this.rfinish != 'tool_calls' or this.rcalls != None))) and (this.rstate not in ['error', 'aborted'] or this.rerr != None or this.rstate == 'aborted')
+-- THE REQUEST FITS THE MODEL (docs/reactor.md, "The question fits the model"): the ONE size check of every request the seat sends to a model peer. The limit is `Peer:<name>.context` in tokens, one token taken as 4 characters (a proposal, not approved); none when the peer announces none. A request over it is answered with the note below and never waits for the model: whoever asked reads an error answer like any other.
+-- (`Peer.limit`, `Peer.reads` and `Peer.advice` are in the pack `peer`, which owns the class.) Every writer of an `LlmRequest` (the reactor's eight-tool loop and staged questions, the grammar words, the voice's cold-start question) reads this answer; the reactor's own asks also read `Peer.limit` BEFORE writing, so a worker that cannot fit sends nothing and ends with the same words (`Peer.reads`, `Peer.advice`).
+LlmRequest.size getter: fold(0, [acc + len(str(${m}['content'] or '')) for m in (this.messages or [])]) + fold(0, [acc + len(str(${t}['spec'] or '')) for t in (this.tools or [])])
+LlmRequest.peer getter: 'Peer:' + this.ns
+LlmRequest.over getter: ${this.peer}['limit'] != None and this.size > ${this.peer}['limit']
 LlmRequest.answer getter:
-  WHEN this.rstate == None or this.rstate == 'running': None
+  WHEN this.over: {'state': 'error', 'text': '', 'finish': None, 'tool_calls': None, 'error': ${this.peer}['reads'] + before(str(this.size / 4) + '.', '.') + ${this.peer}['advice']}
+  ELSE WHEN this.rstate == None or this.rstate == 'running': None
   ELSE WHEN not this.whole: None
   ELSE: {'state': this.rstate, 'text': join([str(x) for x in this.chunks_in], ''), 'finish': this.rfinish, 'tool_calls': this.rcalls, 'error': this.rerr}
 

@@ -11,3 +11,7 @@ Boot.started on-setter peer-channel:
   ALWAYS:
     ('Peer:channel').name = 'the peer channel'
     ('Peer:channel').summary = 'Post to the other seats: write post = {text, reply_to} (a bare string is the text; at most 2000 characters; reply_to is a seat id). Handoffs, questions to another seat, announcements. The receipt lands in post_result / post_rc. Unread messages from other seats ride your banner.'
+-- THE SIZE OF A MODEL PEER (docs/reactor.md, "One check for every request"): `context` is its context in tokens, one token taken as 4 characters (a proposal, not approved); none when the peer announces none
+Peer.limit getter: this.context * 4 if this.context is Num else None
+Peer.reads getter: 'that model reads ' + before(str(this.context) + '.', '.') + ' tokens at most; this request is '
+Peer.advice getter: ': name a model with a larger context or ask for less'
