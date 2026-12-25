@@ -518,6 +518,7 @@ Each is also described in its place above:
 - `vsum(vectors, weights)`: the sum of a list of vectors, each times its weight (the weights are optional);
 - `fold(start, [step for x in xs if keep])`: carries `acc` across a list;
 - `log(x)`: the natural log of a positive number;
+- `exp(x)`: the natural exponential (an Error when the result is too large for a number, from `exp(89)` up);
 - `vmean(ids)`: the mean of the unit vectors `v` of a list of entities (an id with no vector is skipped);
 - `group_by(rows, key, ['col'])`: the third argument totals each named column per group.
 
@@ -529,6 +530,7 @@ Each is also described in its place above:
 -- reads P:q.added = [2.0, 0.5]
 -- reads P:q.total = 6
 -- reads P:q.ln = 0.0
+-- reads P:q.e = 1.0
 -- reads P:q.dims = [2, 2]
 -- reads P:q.mid = [0.30000001192092896, 0.8999999761581421]
 -- reads P:q.per_key = [3, 5]
@@ -536,6 +538,7 @@ P.nearest getter: pluck(near([0.0, 1.0], 'Vector', 1), 'eid')
 P.added getter: vsum([[1, 0], [0, 1]], [2, 0.5])
 P.total getter: fold(0, [acc + x for x in [1, 2, 3]])
 P.ln getter: log(1)
+P.e getter: exp(0)
 P.dims getter: [${i}['dim'] for i in this.ids]
 P.mid getter: vmean(this.ids)
 P.per_key getter: pluck(group_by(this.rows, 'k', ['n']), 'n')

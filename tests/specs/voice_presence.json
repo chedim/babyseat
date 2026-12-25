@@ -1654,6 +1654,148 @@
   ]
  },
  {
+  "name": "the head's softmax is the exponential: a score of 4 for address and 0 for the rest makes address e^4 / (e^4 + 3), not a polynomial stand-in's share",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/banner.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/semtext.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/mentions.c1f",
+   "membrane/packs/chat.c1f",
+   "membrane/packs/llm_peer.c1f",
+   "membrane/packs/voice_presence.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {}
+   },
+   {
+    "eid": "membrane::VoiceRoom:main",
+    "class": "VoiceRoom",
+    "props": {
+     "nstr": 1,
+     "seat_name": "memo"
+    }
+   },
+   {
+    "eid": "membrane::VoiceHead:main",
+    "class": "VoiceHead",
+    "props": {
+     "n": 0,
+     "w": {
+      "silent": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "address": [
+       4.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "note": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ],
+      "raise": [
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     }
+    }
+   },
+   {
+    "eid": "membrane::Voiceprint:admin",
+    "class": "Voiceprint",
+    "props": {
+     "centroid": [
+      1.0,
+      0,
+      0,
+      0
+     ],
+     "n": 4,
+     "trust": "known",
+     "admin": true,
+     "name": "admin",
+     "seen": 1.0
+    }
+   },
+   {
+    "eid": "membrane::Heard:1",
+    "class": "Heard",
+    "props": {
+     "of": "legion-voice::Utterance:1",
+     "at": 1.0,
+     "text": "memo what time is it",
+     "speaker": "admin",
+     "novec": true,
+     "vec": []
+    }
+   },
+   {
+    "eid": "Word:lemma:memo",
+    "class": "Word",
+    "props": {
+     "mentioned_in": [
+      {
+       "text": "membrane::Heard:1:body",
+       "sentence": 0
+      }
+     ]
+    }
+   }
+  ],
+  "writes": [
+   {
+    "eid": "membrane::Heard:1",
+    "prop": "model_answer",
+    "value": "address"
+   }
+  ],
+  "expect": [
+   {
+    "eid": "membrane::Heard:1",
+    "prop": "plog.1.1",
+    "equals": 0.9479149923018126
+   }
+  ]
+ },
+ {
   "name": "the conversation window: the same voice right after an addressed utterance has it open, and the earlier one is labelled right",
   "packs": [
    "membrane/packs/boot.c1f",

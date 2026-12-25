@@ -72,6 +72,10 @@ called with arguments), and an explicit accumulator name (`fold(init, 'acc', [..
 `log(x)` (#1143, operator 2026-11-15: the move-log voter's rarity is log(N / the events holding a thing), `membrane/packs/movelog.c1f`) is the natural log of a positive number: the f64 log
 rounded to f32, so two devices whose math libraries differ in the last bits of an f64 give the same answer (`log(1)` is 0.0). An Error with its reason on 0, a negative number, or anything that is
 not an Int or a Float (`log('e')`, `log(True)`, `log([1])`); a null gives a null (as every call). One step. Typed `Float`. Tests: `cliffvm:tests/log_1143.rs`.
+`exp(x)` (#1143, operator 2026-12-24: the voice head's softmax, `membrane/packs/voice_presence.c1f`) is the natural exponential, next to `log`: the f64 exp rounded to f32 (two devices whose math libraries
+differ in the last bits of an f64 agree; `exp(0)` is 1.0). An Error with its reason on anything that is not an Int or a Float (`exp('e')`, `exp(True)`, `exp([1])`) and on a result that is not a
+finite f32 (`exp(89)` and above: "the result is too large"; the engine takes no inf and no NaN); a very negative x (`exp(-104)` and below) is 0.0; a null gives a null. One step. Typed `Float`.
+Tests: `cliffvm:tests/exp_1143.rs`.
 **Builtins over long lists** (#1143, operator 2026-11-15: the field's recall must scale; a comprehension pays steps per item, a builtin one step). Tests: `cliffvm:tests/props_vmean_1143.rs`;
 what they bought: `seat-tests/tests/recall_scale_1143.rs` and docs/semtext-and-legs.md ("Cost of the whole recall").
 - `props(ids, 'name')` is gone (operator 2026-11-24, with `prop(id, name)`): `[${i}['name'] for i in ids]` reads one property of every entity of a list, and a comprehension pays steps per item where `props` paid one. The recall getters that walk long lists are the cost to watch (`seat-tests/tests/recall_scale_1143.rs`).

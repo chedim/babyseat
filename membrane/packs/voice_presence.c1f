@@ -169,12 +169,9 @@ Heard.model_answer on-setter decide:
     z = this.zero10
     w = ${'membrane::VoiceHead:main'}['w'] or {'silent': z, 'address': z, 'note': z, 'raise': z}
     f = [1.0, 1.0 if this.seat_name != '' and len([e for e in (${'Word:lemma:' + this.seat_name}['mentioned_in'] or []) if e['text'] == this.eid + ':body']) > 0 else 0.0, 1.0 if this.window_open else 0.0, 1.0 if this.prev != None and not this.same_voice and this.gap <= this.k_room else 0.0, 1.0 if this.trust == 'known' else 0.0, min(1.0, this.gap / this.k_window) if this.window_open else 1.0, 1.0 if this.model_answer == 'silent' else 0.0, 1.0 if this.model_answer == 'address' else 0.0, 1.0 if this.model_answer == 'note' else 0.0, 1.0 if this.model_answer == 'raise' else 0.0]
-    r1 = [{'l': l, 'e': 1 + max(-6, min(6, dot(${w}[l], f))) / 8} for l in this.labels]
-    r2 = [{'l': r['l'], 'e': r['e'] * r['e']} for r in r1]
-    r3 = [{'l': r['l'], 'e': r['e'] * r['e']} for r in r2]
-    r4 = [{'l': r['l'], 'e': r['e'] * r['e']} for r in r3]
-    tot = dot([r['e'] for r in r4], [1.0, 1.0, 1.0, 1.0])
-    pp = [[r['l'], r['e'] / tot] for r in r4]
+    r1 = [{'l': l, 'e': exp(max(-6, min(6, dot(${w}[l], f))))} for l in this.labels]
+    tot = dot([r['e'] for r in r1], [1.0, 1.0, 1.0, 1.0])
+    pp = [[r['l'], r['e'] / tot] for r in r1]
     best = sort_by([{'l': q[0], 'rank': 0 - q[1], 'p': q[1]} for q in pp], 'rank')[0]
     -- the head's record against the model's, over the latest `held_out` labelled decisions (their guesses were stored before the head trained on the label): it leads when it is right
     -- more often and no worse on false `address` (read here, fresh: a getter over the heard rows would keep the list it first read)
