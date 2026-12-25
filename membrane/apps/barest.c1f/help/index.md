@@ -1,6 +1,6 @@
 # Help:index - the help topics
 
-Each topic is an entity, `Help:<topic>`: examine it to read its `text`. Read only the topic you need; the pages are long.
+Each topic is an entity, `Help:<topic>`: examine `Help:<topic>.text` to read it (`Help:<topic>` alone names what it holds). Read only the topic you need; the pages are long.
 
 The machine is reached through entities: a file is `File:<path>`, a folder `Dir:<path>`, a program `os::Process:<key>`. `Path:path:…` is only a note that a path was written in a message, never the file: read `File:<path>`. What you want to do, and the entity for it:
 
@@ -14,7 +14,7 @@ The machine is reached through entities: a file is `File:<path>`, a folder `Dir:
 | keep a fact | edit `Memory:<name>` and return its `text` |
 | find what was said or kept | `recall` |
 | make the face react (a finished task, an error, a question) | write one name to `Face:main.cue` (`Help:face`) |
-| read a help page | examine `Help:<topic>` |
+| read a help page | examine `Help:<topic>.text` |
 
 If what you want is not in this table, it is an entity of a pack: read `Help:packs`, or define it.
 

@@ -13,7 +13,7 @@ fn host() -> Host {
     let h = Host::open(o).unwrap();
     let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
     h.load_app(&root.join("membrane/packs/boot.c1f"), true).unwrap();
-    for n in ["cron", "fs", "llm_peer", "semtext", "fetch", "mentions", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
+    for n in ["cron", "fs", "llm_peer", "semtext", "fetch", "mentions", "link", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
     h.rebuild();
     cliffvm::host::boot_started(&h, &Map::new(), true);
     h.pump();
@@ -1452,12 +1452,12 @@ fn the_edit_question_says_how_an_entity_is_made_changed_and_removed() {
 fn a_peer_link_stored_up_is_not_listed_after_the_seat_starts_until_the_peer_says_hello() {
     let h = host();
     staged(&h);
-    h.born("Vm:os", "Vm", props(json!({"link": "up", "peer_name": "memo-os"})), "person");
+    h.born("Vm:os", "Vm", props(json!({"kind": "peer", "link": "up", "peer_name": "memo-os"})), "person");
     h.pump();
     assert!(h.get("Reactor:1", "sreach").as_str().unwrap().contains("os ("), "it is up now");
-    cliffvm::host::boot_started(&h, &Map::new(), true);
+    let mut facts = Map::new(); facts.insert("peers".into(), json!([{"name": "memo-os", "ns": "os"}]));
+    cliffvm::host::boot_started(&h, &facts, true);
     h.pump();
-    eprintln!("DBG refused={} started={}", h.get("Vm:os", "refused"), h.get("Boot:seat", "started"));
     assert_eq!(h.get("Vm:os", "link"), json!("gone"));
     assert!(h.get("Reactor:1", "sreach").as_str().unwrap().contains("No peer is linked"), "{}", h.get("Reactor:1", "sreach"));
     h.write("Vm:os", "link", json!("up"), "link:peer");
@@ -1679,7 +1679,7 @@ fn a_person_waits_and_the_model_peer_is_not_linked_one_note_says_so_once_per_out
     let h = host();
     chat(&h);
     h.born("Peer:claude", "Peer", props(json!({"staged": true, "entry": {"name": "claude", "ns": "claude"}})), "person");
-    h.born("Vm:claude", "Vm", props(json!({"link": "gone"})), "person");
+    h.born("Vm:claude", "Vm", props(json!({"kind": "peer", "link": "gone"})), "person");
     h.born("membrane::Chat:main", "Chat", props(json!({"name": "main", "server": "claude", "continuous": true, "parents": ["cls:error", "cls:Chat", "cls:reactor", ""]})), "person");
     h.pump();
     assert!(down_notes(&h).is_empty(), "nobody waits: nothing is said");
@@ -1722,4 +1722,23 @@ fn a_say_answer_that_is_only_the_name_of_a_stage_is_not_posted_and_the_next_ques
     assert_eq!(replies(&h).len(), before, "the bare stage name was not posted");
     let q = user(&h, open_of(&h).as_str().unwrap());
     assert!(q.contains("a stage call") && q.contains("examine"), "{q}");
+}
+
+// ---- a page of the help is read through its getter: the entity names its getters, `entity.getter` reads one (docs/reactor.md, "Examine") ----
+fn page_host() -> Host {
+    let h = host();
+    h.load_pack("pagex", "PACK pagex 1\nLeaf.file on-write x:\n  ALWAYS:\n    this.file = this.file\nLeaf.text getter: 'the words of ' + str(this.file)\n").unwrap();
+    h.rebuild();
+    staged(&h);
+    h.born("Leaf:one", "Leaf", props(json!({"file": "one.md"})), "person");
+    h.pump();
+    h
+}
+#[test]
+fn an_entity_with_no_question_names_its_getters_and_reads_one_as_entity_dot_getter() {
+    let h = page_host();
+    say(&h, "Reactor-1-1", json!([["Leaf:one", "", "edit"], ["Leaf:one.text", "", "edit"]]));
+    let q = user(&h, "Reactor-1-2");
+    assert!(q.contains("getters") && q.contains("Leaf:one.<name>") && q.contains("text"), "{q}");
+    assert!(q.contains("the words of one.md"), "the getter's value is read: {q}");
 }
