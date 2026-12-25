@@ -67,7 +67,7 @@ Chat.members on-setter chat-link:
     -- the chat's own slots (`last_reply_at`, `waiting`, `last`) and the links of the new messages are written ONCE for all of them, from the final values: a slot written
     -- once per message is a second write in the same round and is refused (the engine allows one write per property in a round)
     new = distinct([x for x in this.members if not (x in old)])
-    lk = [x for x in new if ${x}['link'] != False]
+    lk = [x for x in new if ${x}['link'] != False and ${x}['prev'] == None and ${x}['next'] == None and ${'membrane::Chat:' + cn}['last'] != x]   -- one the intake already linked (a person's message: it has a `prev` or a `next`, or is the chat's `last`) is not linked again
     top = fold(0, [max(acc, (${x}['at'] if ${x}['at'] != None else clock)) for x in new if ${x}['sent_by'] == 'reactor'])
     FOR r IN ([1] if top > 0 and (${'membrane::Chat:' + cn}['last_reply_at'] == None or top > ${'membrane::Chat:' + cn}['last_reply_at']) else []):
       ('membrane::Chat:' + cn).last_reply_at = top

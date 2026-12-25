@@ -69,3 +69,24 @@ fn two_messages_attached_in_one_write_are_chained_in_order_and_the_last_is_the_s
     assert_eq!(h.get(B, "next"), json!(C));
     assert_eq!(h.get("membrane::Chat:main", "refused"), J::Null, "no write of the setter is refused: {}", h.get("membrane::Chat:main", "refused"));
 }
+
+#[test]
+fn a_person_message_already_linked_by_the_intake_is_not_linked_again_when_the_model_lists_it() {
+    let h = host();
+    const P: &str = "membrane::Chat:main:message:150-00000075";
+    make(&h, A, "first", 10.0);
+    members(&h, &[A]);
+    // the intake of a person's message links it by itself: `prev` the chat's last, the chat's `last` it, and it is in no `members` list
+    h.born(P, "ChatMessage", props(json!({"text": "boop?", "at": 15.0, "via": "chat"})), "person");
+    h.write(P, "prev", json!(A), "person");
+    h.write(A, "next", json!(P), "person");
+    h.write("membrane::Chat:main", "last", json!(P), "person");
+    h.pump();
+    make(&h, B, "answer", 20.0);
+    // the model lists the ids already in the chat and the new one: the person's message is among them
+    members(&h, &[A, P, B]);
+    assert_eq!(h.get(P, "prev"), json!(A), "the person's message is not its own predecessor");
+    assert_eq!(h.get(P, "next"), json!(B), "the answer follows it");
+    assert_eq!(h.get(B, "prev"), json!(P));
+    assert_eq!(h.get("membrane::Chat:main", "last"), json!(B));
+}
