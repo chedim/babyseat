@@ -1893,6 +1893,7 @@
     "getters": {
       "Peer.advice": "Text",
       "Peer.limit": "Num?",
+      "Peer.phrase": "Text",
       "Peer.reads": "Text",
       "Peer.sent": "Bool?",
       "Peer.up": "Bool"
@@ -2232,10 +2233,14 @@
       "Reactor.was": "Any",
       "Reactor.wbig": "Bool",
       "Reactor.wbig_m": "Text",
+      "Reactor.wbounce": "List(Text?)?",
       "Reactor.who": "Text",
+      "Reactor.wline": "Text",
+      "Reactor.wlive": "List(Text)",
       "Reactor.writes": "Text",
       "Reactor.wrong": "Text?",
       "Reactor.wrote": "Bool",
+      "Reactor.wwhy": "Text?",
       "Stage.name": "Text"
     },
     "writes": {
@@ -2568,6 +2573,7 @@
       "VoiceHead.kind": "Text",
       "VoiceRoom.fresh": "List(Any)",
       "VoiceRoom.kind": "Text",
+      "VoiceRoom.listed": "List(Any)",
       "VoiceRoom.listening": "Bool",
       "VoiceRoom.ns": "Text",
       "Voiceprint.confirm_needed": "Bool",

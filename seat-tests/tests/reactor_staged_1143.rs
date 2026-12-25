@@ -1785,6 +1785,68 @@ fn a_staged_worker_whose_question_does_not_fit_its_model_ends_with_a_note_and_se
 #[test]
 fn a_worker_of_the_eight_tool_loop_whose_request_does_not_fit_its_model_ends_with_a_note_and_sends_nothing() { assert_worker_ended_with_the_note(&worker_over(false)); }
 
+// ---- a request that cannot be served comes back as one line (docs/reactor.md, "A request that cannot be served comes back") ----
+/// two model peers: `claude` (up, reads 8192 tokens) and `haiku` (a peer the seat runs, linked as `link`)
+fn two_peers(link: &str) -> Host {
+    let h = host();
+    h.born("Peer:claude", "Peer", props(json!({"staged": true, "context": 8192})), "person");
+    h.born("Peer:haiku", "Peer", props(json!({"staged": true, "context": 200000, "entry": {"name": "haiku", "ns": "haiku"}})), "person");
+    h.born("Vm:haiku", "Vm", props(json!({"link": link})), "person");
+    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.pump();
+    h
+}
+fn haiku_worker(h: &Host) {
+    h.born("Reactor:2", "Reactor", props(json!({"server": "haiku", "returns": "text", "report_to": "ForkReport:w", "stack": [{"t": "Thing:a", "c": "do it", "x": "", "u": "", "k": "fork"}]})), "person");
+    h.pump();
+}
+fn assert_bounced(h: &Host, why: &str) {
+    let t = h.get("ForkReport:w", "text");
+    let t = t.as_str().unwrap_or("");
+    assert!(t.contains("haiku") && t.contains(why), "the line names the peer and why: {t:?}");
+    assert!(t.contains("claude") && t.contains("8192"), "the line names the peer that is up and what it reads: {t:?}");
+    assert!(!t.contains("200000"), "the failed peer is not offered again: {t:?}");
+    assert!(!h.exists("Reactor:2"), "the worker ends");
+    assert!(h.exists("Bounce:haiku"), "the peer is marked as tried");
+}
+#[test]
+fn a_worker_whose_peer_is_not_linked_ends_with_one_line_naming_the_peers_that_are_up() {
+    let h = two_peers("gone");
+    haiku_worker(&h);
+    assert!(h.get("Reactor:2", "open").is_null(), "nothing is asked of a peer that is not there");
+    assert_bounced(&h, "not linked");
+}
+#[test]
+fn a_worker_whose_request_the_peer_answers_with_an_error_ends_with_one_line_and_does_not_ask_again() {
+    let h = two_peers("up");
+    haiku_worker(&h);
+    assert_eq!(h.get("Reactor:2", "open"), json!("Reactor-2-1"));
+    fail_ns(&h, "haiku", "Reactor-2-1", "you have hit your limit");
+    assert_bounced(&h, "hit your limit");
+}
+#[test]
+fn a_worker_started_on_a_peer_that_was_tried_in_the_round_asks_nothing_and_ends_with_the_line() {
+    let h = two_peers("up");
+    h.born("Bounce:haiku", "Bounce", props(json!({"why": "you have hit your limit"})), "person");
+    h.pump();
+    haiku_worker(&h);
+    assert!(h.get("Reactor:2", "open").is_null(), "the peer is not asked again in the round");
+    let t = h.get("ForkReport:w", "text");
+    assert!(t.as_str().unwrap_or("").contains("haiku") && t.as_str().unwrap_or("").contains("claude"), "{t}");
+    assert!(!h.exists("Reactor:2"));
+}
+#[test]
+fn the_tried_peers_are_forgotten_when_the_chats_round_ends() {
+    let h = host();
+    staged(&h);
+    h.born("Bounce:haiku", "Bounce", props(json!({"why": "x"})), "person");
+    to_edit(&h);
+    say(&h, "Reactor-1-4", json!([]));
+    say(&h, "Reactor-1-5", json!([]));
+    say(&h, "Reactor-1-6", json!([["nothing to do", "true"]]));
+    assert!(!h.exists("Bounce:haiku"), "a new request may try every peer again");
+}
+
 // ---- one size check for every request to a model peer (llm_peer.c1f, docs/reactor.md "The question fits the model") ----
 #[test]
 fn a_request_over_the_context_of_its_peer_is_answered_with_the_note_whoever_wrote_it() {

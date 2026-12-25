@@ -27,7 +27,7 @@ What it is for: looking before you act. Example: you were asked to run `uname`, 
 
 Each call is a list of 3 arguments.
 Argument 1, the topic: what to think about, in your own words. It is looked up in the memory of the graph (`(nothing found)` when there is nothing).
-Argument 2, the model: `Peer:<name>` to ask that model the topic once, beside you: its answer comes back later as a note, or an empty text to keep the topic as your note.
+Argument 2, the model: `Peer:<name>` to ask that model the topic once, beside you: its answer comes back later as a note, or an empty text to keep the topic as your note. A model that cannot be asked (not linked, or it answered with an error) comes back as one plain line: which model, why, and the models that are up with what each reads. Call again and name one of those as the model; the one that failed is not asked again in this round.
 Argument 3, the stage that gets the result: one of `predict`, `edit`, `fork`, `hold`, `release`, `learn`, `advance`, or an empty text. A stage you name is shown the result as its `Input:` line and the log of the turn does not carry it; an empty text puts it in the log that every later stage reads, as before.
 
 An empty list `[]` looks nothing up: the activation of this round ends there, and what the person asked, which was shown to you once, is not carried on.
@@ -101,7 +101,7 @@ What it is for: work that takes many steps. A worker is another reactor on a mod
 
 Each call is a list of 4 arguments.
 Argument 1, the job: what the worker is to do, in your own words.
-Argument 2, the model: `Peer:<name>` of the model that does it, or an empty text for the model the seat gives workers (yours when it gives none).
+Argument 2, the model: `Peer:<name>` of the model that does it, or an empty text for the model the seat gives workers (yours when it gives none). A model that cannot be asked (not linked, or it answered with an error) comes back as one plain line: which model, why, and the models that are up with what each reads. Call again and name one of those as the model; the one that failed is not asked again in this round.
 Argument 3, the entity: an entity the worker watches and works on, like a task or a process, or an empty text for none. An entity has one live fork.
 Argument 4, the stage that gets the result (that the worker was started): one of `hold`, `release`, `learn`, `advance`, or an empty text, as for `think`.
 

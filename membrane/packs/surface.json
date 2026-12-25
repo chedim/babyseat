@@ -1172,7 +1172,7 @@
       "Boot",
       "Peer"
     ],
-    "members": 6,
+    "members": 7,
     "writes": [
       "Peer:channel.name",
       "Peer:channel.summary"
@@ -1251,7 +1251,7 @@
       "Reactor",
       "Stage"
     ],
-    "members": 286,
+    "members": 290,
     "writes": [
       "*.[]",
       "*.acked",
@@ -1516,7 +1516,7 @@
       "VoiceRoom",
       "Voiceprint"
     ],
-    "members": 45,
+    "members": 46,
     "writes": [
       "*.outcome",
       "*.retire",
