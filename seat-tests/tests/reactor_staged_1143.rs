@@ -276,6 +276,8 @@ fn a_sleep_that_is_not_the_last_call_or_not_a_number_is_refused() {
     say(&h, "Reactor-1-5", json!([]));
     say(&h, "Reactor-1-6", json!([]));
     say(&h, "Reactor-1-7", json!([["refused", "false"]]));
+    h.write("Reactor:1", "unanswered", json!([{"eid": "m1", "text": "hi"}]), "person");
+    h.pump();
     to_edit_from(&h, 8);
     say(&h, "Reactor-1-11", json!([["Chat:main", "sleep", "soon", ""]]));
     assert!(!h.get("Reactor:1", "serr").as_str().unwrap_or("").is_empty(), "the answer is refused");
@@ -1403,4 +1405,21 @@ fn a_lookup_whose_child_is_gone_and_never_answered_is_dropped_when_the_seat_star
     cliffvm::host::boot_started(&h, &Map::new(), true);
     h.pump();
     assert!(h.get("Reactor:1", "sforks").as_array().map(|a| a.is_empty()).unwrap_or(true), "{}", h.get("Reactor:1", "sforks"));
+}
+
+// ---- a continuous reactor reacts to what changed: a round that ends with nothing to do does not start the next by itself (docs/reactor.md, "A continuous reactor waits only when it did nothing") ----
+#[test]
+fn a_round_that_ends_advance_false_with_nothing_to_do_does_not_start_the_next_one() {
+    let h = host();
+    continuous(&h);
+    h.born("membrane::Chat:main", "Thing", props(json!({"members": []})), "person");
+    to_edit_c(&h);
+    for i in 4..=5 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-6", json!([["nothing to do", "false"]]));
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "nothing changed: nothing is asked");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "and it stays so");
+    h.write("Reactor:1", "unanswered", json!([{"eid": "m1", "text": "hi"}]), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-7"), "one change starts one round");
 }

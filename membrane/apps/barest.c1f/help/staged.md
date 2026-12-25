@@ -149,7 +149,7 @@ A text that cannot be loaded changes nothing, the pack keeps the text it had, an
 
 `advance` ends the round with a note for the next one.
 
-What it is for: ending the round with a note to yourself. Write what was done, what is awaited and what comes next; the next round starts with only that note. `true` says the job is done (a worker's caller reads the note as the result), `false` says to go on. Example: `[["asked for uname; waiting for its output", "false"]]`.
+What it is for: ending the round with a note to yourself. Write what was done, what is awaited and what comes next; the next round starts with only that note. `true` says the job is done (a worker's caller reads the note as the result), `false` says there is more to do; when this round wrote nothing and nothing is out, the seat waits for what changes before it starts the next one. Example: `[["asked for uname; waiting for its output", "false"]]`.
 
 It is one call, a list of 2 arguments.
 Argument 1, the note: what to keep for the next round: what was done, what is awaited, what comes next. The log of this round is cleared and the next round starts with only this note.

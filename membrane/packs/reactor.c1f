@@ -546,7 +546,7 @@ Reactor.sact on-setter reactor-stage-got:
     FOR sf IN ([1] if (sl_name == 'say' and ${this.sact}['err'] != None and this.sserver != this.server) else []):
       this.say_failed = {'peer': this.sserver, 'error': str(${this.sact}['err']), 'n': this.n}
     sl_held = concat(this.hold_list, [{'t': c[0], 'c': c[1]} for c in (sl_list or []) if not (c[0] in [e['t'] for e in this.hold_list])]) if sl_name == 'hold' else ([e for e in this.hold_list if not (e['t'] in [c[0] for c in (sl_list or [])])] if sl_name == 'release' else this.hold_list)
-    sl_rest = sl_end and sl_name == 'advance' and this.continuous and this.report_to == None and len(this.sedit or []) == 0 and len(this.slearned or []) == 0 and len(sl_held) == 0 and len(this.spend or []) == 0 and len(this.sforks or []) == 0
+    sl_rest = sl_name == 'advance' and this.continuous and this.report_to == None and len(this.sedit or []) == 0 and len(this.slearned or []) == 0 and len(sl_held) == 0 and len(this.spend or []) == 0 and len([e for e in (this.sforks or []) if ${e['r']}['text'] == None]) == 0
     sl_sent = [c for c in (sl_list or []) if (str(c[len(c) - 1]) == '' if sl_name in keys(this.sexits) else True)]
     sl_fed = [x for x in concat(this.sfed or [], [r[0] for r in (this.sroutes if sl_ok else [])], [this.sdefaults[sl_name]] if ((len(sl_sent) > 0 or not sl_ok) and sl_name in keys(this.sdefaults)) else []) if x != sl_name]
     sl_spend = sl_pend if (sl_ok and sl_name == 'edit') else this.spend
@@ -554,7 +554,7 @@ Reactor.sact on-setter reactor-stage-got:
     sl_idx = 1 if sl_name == 'think' else (0 if sl_name == 'examine' else (2 if sl_name == 'predict' else (3 if sl_name == 'edit' else (4 if sl_name == 'fork' else (5 if sl_name == 'hold' else (6 if sl_name == 'release' else 7))))))
     sl_names = ['examine', 'think', 'predict', 'edit', 'fork', 'hold', 'release', 'learn', 'advance']
     sl_step = [i for i in [1, 2, 3, 4, 5, 6, 7, 8] if i > sl_idx and (sl_names[i] in sl_fed or (i == 5 and len(sl_spend or []) > 0) or (i == 6 and len(sl_held) > 0) or (i == 7 and sl_did) or i == 8)][0]
-    sl_next = None if (sl_end and (sl_name == 'edit' or not this.continuous or this.report_to != None or sl_rest)) else (this.sti if sl_name == 'say' else (0 if (sl_end or sl_name == 'advance') else sl_step))
+    sl_next = None if (sl_rest or (sl_end and (sl_name == 'edit' or not this.continuous or this.report_to != None))) else (this.sti if sl_name == 'say' else (0 if (sl_end or sl_name == 'advance') else sl_step))
     FOR mid IN (${'membrane::LlmRequest:' + str(sl_id)}['messages'] or []):
       (mid).retire = True
     FOR rq IN ['membrane::LlmRequest:' + str(sl_id)]:
