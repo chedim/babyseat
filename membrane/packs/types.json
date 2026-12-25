@@ -2153,6 +2153,7 @@
       "Reactor.sreach": "Text",
       "Reactor.sread": "Text",
       "Reactor.srecalling": "Bool",
+      "Reactor.srecipe": "Text",
       "Reactor.srest": "Text",
       "Reactor.srestfit": "Text",
       "Reactor.sroom": "Num?",

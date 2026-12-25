@@ -1492,3 +1492,43 @@ fn a_write_of_the_round_that_is_not_there_now_is_shown_to_say_as_not_done() {
     let t = h.get("Reactor:1", "swrotetext").as_str().unwrap_or("").to_string();
     assert!(t.contains("NOT THERE NOW") && t.contains("did not run"), "{t}");
 }
+
+// ---- how a program is run, taken from the page Help:os (docs/reactor.md, "Prompts") ----
+fn help_os(h: &Host) {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let text = std::fs::read_to_string(root.join("membrane/apps/barest.c1f/help/os.md")).unwrap();
+    h.born("Help:os", "Help", props(json!({"text": text})), "person");
+    h.pump();
+}
+#[test]
+fn the_edit_question_carries_both_steps_of_running_a_program_as_the_page_help_os_writes_them() {
+    let h = host();
+    staged(&h);
+    help_os(&h);
+    to_edit(&h);
+    let q = user(&h, "Reactor-1-4");
+    for w in ["`created`: described, not running", "os::Processes:running", "To run `uname -a`, when `edit` asks you:", "write `members` of `os::Processes:running`", "Read what happened on the same entity:"] {
+        assert!(q.contains(w), "{w}: {q}");
+    }
+}
+#[test]
+fn a_program_that_is_created_and_not_attached_is_shown_to_say_as_not_running() {
+    let h = host();
+    staged(&h);
+    h.born("os::Process:uname-a", "Thing", props(json!({"argv": ["uname", "-a"], "status": "created"})), "person");
+    h.write("Reactor:1", "sedit", json!(["os::Process:uname-a"]), "person");
+    h.pump();
+    let t = h.get("Reactor:1", "swrotetext").as_str().unwrap_or("").to_string();
+    assert!(t.contains("CREATED, NOT RUNNING"), "{t}");
+}
+#[test]
+fn a_question_about_a_process_of_the_os_peer_is_given_its_status_and_output() {
+    let h = host();
+    staged(&h);
+    h.born("os::Process:u1", "Thing", props(json!({"status": "exited", "output": "Linux legion 6.8", "rc": 0})), "person");
+    h.pump();
+    say(&h, "Reactor-1-1", json!([["os::Process:u1", "what did it print?", ""]]));
+    let rid = h.get("Reactor:think-Reactor-1-1-0", "open").as_str().unwrap().to_string();
+    let kq = user(&h, &rid);
+    assert!(kq.contains("status = exited") && kq.contains("output = Linux legion 6.8"), "{kq}");
+}
