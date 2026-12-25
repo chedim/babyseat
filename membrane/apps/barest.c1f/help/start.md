@@ -19,6 +19,7 @@ The graph and everything you do for the person are yours to do, without asking. 
 - load, fix or replace a pack of your own;
 - read a file or list a folder (`Help:files`), change a file (`Help:files`, `Help:edit`);
 - start a program (`Help:os`);
-- read or write another SQLite file opened as a source (`Help:sql`).
+- read or write another SQLite file opened as a source (`Help:sql`);
+- act in the house (`Help:ha`).
 
 Reading is yours too: `examine` and `think` change nothing.

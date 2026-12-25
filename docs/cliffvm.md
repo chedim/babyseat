@@ -1,10 +1,10 @@
 # cliffvm: the seat's program (developer and operator reference)
 
 Status: describes `cliffvm` 0.7.63 (the engine is the cliffvm repository, `cliffvm:` below; `membrane/packs/`, `membrane/apps/barest.c1f/`). Every claim was checked against the code or a test named next to it. The Python seat is gone (its source is the tag `python-seat-last`);
-Python is only the pip wrapper (`membrane/launcher.py`). The user-facing page is the README; auth is docs/auth.md. Items still in progress are marked with the branch that carries them.
+Python is only the pip wrapper (`membrane/launcher.py`) and the Home Assistant component. The user-facing page is the README; auth is docs/auth.md. Items still in progress are marked with the branch that carries them.
 
 `cliffvm` is the cliffhanger field VM as a process of its own: no Python, no pyo3. `cliffvm --version` prints `cliffvm 0.7.63`
-(the product's version is `pyproject.toml`'s: the dist folder's `VERSION` carries the same; the engine has its own, the `version` of `cliffvm:Cargo.toml`, stamped in the dist folder as `ENGINE`). `cliffvm --help` prints the usage;
+(the product's version is `pyproject.toml`'s: the Home Assistant manifest and the dist folder's `VERSION` carry the same; the engine has its own, the `version` of `cliffvm:Cargo.toml`, stamped in the dist folder as `ENGINE`). `cliffvm --help` prints the usage;
 `cliffvm serve --help` the launcher's options. The command name lives in ONE place, the `[[bin]] name` in `cliffvm:Cargo.toml`.
 
 **The door is strict and there are no users** (docs/auth.md). `cliffvm serve` makes a door secret and an admin token in the data folder; every route but the page's shell needs a verified token and every verified token is the
@@ -82,7 +82,7 @@ a request carries none of their getters, and the seat seeds no program entity.
 predecessors' whole state and the sizes doubled per request (a 100-row query reached megabytes and the engine stopped answering).
 
 **The help** (`membrane/apps/barest.c1f/help.c1f`, `help/c1f.md`, `help/packs.md`, `help/index.md`): `Help:<topic>` entities whose `text` is the topic's markdown file (a getter reading it; `Boot.started` seeds
-every topic of the app (`Help:index` lists them: `Help:start`, `Help:c1f`, `Help:packs`, `Help:semtext`, `Help:sql`, `Help:settings`, `Help:environment`, `Help:page`, `Help:edit`, `Help:peers`, `Help:os`, `Help:files`, `Help:chat`, `Help:staged`; the first of `app_dirs` is the folder). The model reads one by examining it (`Help:index` first); the pages are written for the reactor's five tools, and every fenced code block of them is run by `help_1143.rs`.
+every topic of the app (`Help:index` lists them: `Help:start`, `Help:c1f`, `Help:packs`, `Help:semtext`, `Help:sql`, `Help:ha`, `Help:settings`, `Help:environment`, `Help:page`, `Help:edit`, `Help:peers`, `Help:os`, `Help:files`, `Help:chat`, `Help:staged`; the first of `app_dirs` is the folder). The model reads one by examining it (`Help:index` first); the pages are written for the reactor's five tools, and every fenced code block of them is run by `help_1143.rs`.
 `c1f` is the syntax (getters, setters, blocks, entity literals, constructors, nulls with reasons, the operators c1f has: the default is `or`, there is no `??`), `packs` is writing a pack through `Pack:<name>.text`
 The value kind `Error` (a failure, distinct from null) and the `is` operator are built (#1143): `docs/c1f-error.md`, `Help:c1f`.
 (ownership, rule B, layers), `upgrade` is what changed since 0.7.53 plus a SQL / Vue / JavaScript lookup table. **Every code block is a test**: `seat-tests/tests/help_1143.rs` loads each ```c1f block through the
@@ -276,6 +276,10 @@ Tests: `seat-tests/tests/peers_1143.rs`, `peers_auth_1143.rs`, `peers_super_1143
 `Class.prop on-append name:` (`cliffvm:tests/on_append_1143.rs`) is the same for `+=`: it runs for appends only and `this.prop` is only what is added (the appends of one setter run arrive together); afterwards the getter is computed again. An append does not run `on-write` or `on-setter`; the getter's new value runs `on-setter`.
 
 `Class.prop[name] on-write n:` (`cliffvm:tests/keyed_write_1143.rs`) handles a write of ONE key of a map property (`x.prop['k'] = value`, `x.prop[k] = value`): `name` is the key, `this.prop[name]` the value, `None` meaning the key is removed. Each key written runs it once; the getter is computed again. A class without such a handler keeps the old meaning (`x.prop` names an entity).
+
+## A setter run is atomic (cliffvm 0.5.18)
+
+A setter run that fails or is refused (a write to a class its pack does not import, a property of the wrong type, the step budget) is undone whole: every value it stored goes back, the entities it made are gone, and what it queued does not start. Only the `refused` receipt stays, on the entity the setter ran for. So a flag the setter set (the door's `mc_done`) is undone with it: a pack that answers a call reads `refused` BEFORE its own `done` flag (`Request.mc_w_text` in `membrane/packs/door_tools.c1f` does).
 
 ## Appending: `+=`
 

@@ -9,7 +9,7 @@ use serde_json::Value as J;
 use std::path::PathBuf;
 
 fn repo() -> PathBuf { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap() }
-const TOPICS: [&str; 18] = ["start", "c1f", "packs", "semtext", "sql", "settings", "page", "environment", "edit", "peers", "os", "lsp", "files", "chat", "index", "staged", "face", "voice"];
+const TOPICS: [&str; 19] = ["start", "c1f", "packs", "semtext", "sql", "ha", "settings", "page", "environment", "edit", "peers", "os", "lsp", "files", "chat", "index", "staged", "face", "voice"];
 
 struct Block { topic: String, kind: String, body: String, line: usize }
 
@@ -37,7 +37,7 @@ fn host_with(o: Options) -> Host {
     for (i, n) in common::seat_packs(&r, &["context", "movelog"], &["mood"]).iter().enumerate() {
         h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap();
     }
-    for n in ["door_state"] { h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), false).unwrap(); }
+    for n in ["door_state", "ha"] { h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), false).unwrap(); }   // Help:ha's examples run on the pack that owns the calls (the full seat loads it; the barest list does not)
     h.load_app(&r.join("membrane/apps/barest.c1f"), false).unwrap();
     h.rebuild();
     h

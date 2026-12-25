@@ -1385,6 +1385,9 @@
     "members": 13,
     "writes": [
       "*.[]",
+      "*.retire",
+      "HaAllow:*.entities",
+      "HaAllow:*.services",
       "Router:seat.refresh",
       "Setting:*.[]"
     ],

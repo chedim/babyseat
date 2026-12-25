@@ -508,7 +508,7 @@ fn a_token_is_read_only_from_the_authorization_header_or_this_seats_cookie() {
 // 4/3. THE BYPASSES: paths, methods, proxies. A TOKENLESS request must change nothing.
 // =====================================================================================================================================================================================
 
-const PROTECTED: &[&str] = &["/mcp", "/membrane/options", "/membrane/models", "/membrane/seat/control", "/membrane/seat/pause", "/membrane/state", "/membrane/chat/message", "/membrane/chat/messages", "/ui/settings", "/ui/conf", "/global/health"];
+const PROTECTED: &[&str] = &["/mcp", "/membrane/ha/calls", "/membrane/ha/catalog", "/membrane/ha/metrics", "/membrane/options", "/membrane/models", "/membrane/seat/control", "/membrane/seat/pause", "/membrane/state", "/membrane/chat/message", "/membrane/chat/messages", "/ui/settings", "/ui/conf", "/global/health"];
 
 #[test]
 fn path_tricks_methods_and_headers_never_open_a_protected_route_to_a_caller_without_a_token() {
@@ -535,7 +535,7 @@ fn path_tricks_methods_and_headers_never_open_a_protected_route_to_a_caller_with
         }
     }
     // the property is the per-spelling 401 asserted in the loop above; these only keep the loop from shrinking to nothing
-    assert!(PROTECTED.len() >= 11, "the protected list lost routes: {PROTECTED:?}");
+    assert!(PROTECTED.len() >= 14, "the protected list lost routes: {PROTECTED:?}");
     assert!(checked >= PROTECTED.len() * 24 * 8, "every spelling of every protected route was tried with every method: {checked}");
     // a valid token's own calls still work through the prefix
     assert_eq!(raw("127.0.0.1", s.port, "GET", "/ui/serve/membrane/chat/messages", &[("Authorization", &format!("Bearer {own}"))], "").status, 200);

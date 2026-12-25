@@ -1,12 +1,12 @@
 # Help:settings - the settings of the seat
 
-Every setting a person may look at or change is an entity, `Setting:<group>.<key>`: `examine Setting:chat.name` shows its row. The groups are `model`, `chat`, `map`, `import`, `access` and `limits`; recall by meaning (`recall`) finds a setting you do not know the name of.
+Every setting a person may look at or change is an entity, `Setting:<group>.<key>`: `examine Setting:chat.name` shows its row. The groups are `model`, `chat`, `map`, `home`, `import`, `access` and `limits`; recall by meaning (`recall`) finds a setting you do not know the name of.
 A row is data you read: `label`, `help` (one sentence), `kind`, `live`, `order`, and for a number `min`, `max`, `whole` and `unit`; `default`; `how` (what a row that is only shown says about changing it).
 `current` is the value in force right now. It reads the one source of the value, so it never drifts: the value written to the row, else the launch fact the row names (`fact`), else `default`.
 
 ## kind and live
 
-- `text`, `number` and `list` rows are changed by an edit (below). `readonly` rows are shown, and say in `how` what changes them.
+- `text`, `number`, `list` and `allowlist` rows are changed by an edit (below). `readonly` rows are shown, and say in `how` what changes them.
 - `live` is `live` when a write is in force at once (the next message, the next read of the map) and `restart` when the value is fixed when the seat starts. A `restart` row is always `readonly`.
 
 ## Change a setting: edit it, return `set`
@@ -41,6 +41,7 @@ A whole number is asked for where it says `whole`, and a list holds names that a
 ## What is live
 
 - `model.chat`: the model that answers a message with no pick of its own. An empty name leaves the pick to the seat's fallback (`model.default`).
+- `home.allow`: the list of allowed actions, written as a whole: `[{name, services, entities}]`. An entry the new list leaves out is removed. With no entry nothing is allowed.
 
 ## What is shown only
 

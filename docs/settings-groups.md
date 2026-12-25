@@ -15,7 +15,7 @@ that writes settings is the first-run window (below), for the chat's model and t
 ## The rows (what `settings.c1f` declares)
 
 `Setting:<group>.<key>` is one RESIDENT entity per setting. A row is data (`group`, `key`, `label`, `help`, `kind`, `live`, `order`, `default`, `min`, `max`, `whole`, `unit`, `how`, `fact`, `owner` + `owner_prop`) and a getter `current`
-over the one place the value lives, so nothing drifts. `kind` is `text | model | number | list` (editable; `model` is the chat's model: a dropdown of the models the seat lists, `choices` in the feed) or `readonly` (shown, never written, `how` says what changes it); `live` is `live` (in force at once) or `restart`.
+over the one place the value lives, so nothing drifts. `kind` is `text | model | number | list | allowlist` (editable; `model` is the chat's model: a dropdown of the models the seat lists, `choices` in the feed) or `readonly` (shown, never written, `how` says what changes it); `live` is `live` (in force at once) or `restart`.
 
 | group | rows | where the value lives | change |
 |---|---|---|---|
@@ -24,12 +24,13 @@ over the one place the value lives, so nothing drifts. `kind` is `text | model |
 | Chat | `chat.name` (fact `seat_name`, default Bob: the doctrine's "Your name is ...", docs/doctrine-barest.md; one line of at most 120 characters) (`chat.max_steps` and `chat.timeout` are still rows, facts `chat_max_turns` and `chat_turn_timeout_s`; nothing reads them on `main`: the turn engine is gone) | the row's own `value` (journalled, survives a restart) | live |
 | Voice | `voice.speak` (text, live, default empty = the `audio` channel cannot deliver: nothing is spoken; a voice name of the speech peer, `memo`, `ljspeech` or `bit`, is the voice a reply is spoken in when the person last used the `audio` channel; docs/voice-presence.md 12c) | the row's own `value` | live |
 | Map | `map.hidden`, `map.hidden_prefix` (lists), `map.window` (default 150, 1 to 10000), `map.poll_ms` (default 2000, 200 to 600000); `map.fade_s` (read-only) | the row's own `value` | live; the Map rows are hidden in the feed while the field view is disabled |
+| Home | `home.allow` (one `HaAllow:<name>` entry per name: `services`, `entities`; default deny) | `HaAllow:<name>` | live |
 | Import | `import.sources` (`SqlSource:<name>`: `ro` or `rw`), `import.embeddings` ("Sentence vectors": `Embed:queue.line`, how many texts have their vectors or why the queue waits; fact `embed_model` names the model, default `mxbai-embed-large`; `packs/embed.c1f`) | the launch, `SqlSource`, `Embed:queue` | read-only, restart |
 | Access | `access.token_life` (fact `admin_token_ttl_s`, 30 days), `access.token_file` (path only), `access.mode` (tokens required / open), `access.port` | the launch | read-only, restart |
 | Limits | `limits.command_timeout_s` (120), `effect_workers` (4), `warm_rows` (1000), `memory_budget_mb`, `unload_soft`, `unload_hard`, `unload_batch`, `eval_stats` (on), `eval_stats_window_s` (10) | the launch | read-only, restart |
 
 `Setting` is in the default hidden classes of the map (Message, SemText, Span, Request, DomNode, View, Fetch, Setting). The settings pack is granted privilege in `boot.c1f` (as `door_tools` and `unload` are) because it writes
-`Minds`, a class of a pack the barest seat does not always load; the surface snapshot shows the grant.
+`Minds` and `HaAllow`, classes of packs the barest seat does not always load; the surface snapshot shows the grant.
 
 ## The one write door
 
