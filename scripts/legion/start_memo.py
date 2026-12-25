@@ -15,8 +15,8 @@ D = f"{H}/stage/data" if stage else f"{H}/data"; R = f"{H}/dist"; B = f"{R}/bin"
 host = os.environ.get("MEMO_PEER_HOST") or sys.exit("MEMO_PEER_HOST: the address the Legion's peers listen on")
 embed = os.environ.get("MEMO_EMBED_BACKEND") or sys.exit("MEMO_EMBED_BACKEND: the address of the Ollama the embeddings ask")
 os.makedirs(D, exist_ok=True)
+# v2 is declared only for a peer whose build speaks the engine protocol (graphlink 0.3.3). The local peers are the 0.1.30 family: v1 only, until they come from the pinned GRAPHLINK_VERSION (docs/memo-on-legion.md).
 V2 = {"queue_bytes": 1048576, "window": 64, "reassembly_bytes": 1099511627776, "stall_s": 600}
-v2args = ["--queue-bytes", "1048576", "--window", "64", "--stall-s", "600", "--reassembly-bytes", "1099511627776"]
 def peer(name, ns, slots, val, argv, v2=True, again=(5, 60)):   # again: the seconds between two starts and how many (the seat gives up after them)
     p = {"name": name, "ns": ns, "ring_bytes": 262144, "slots": slots, "key_cap": 128, "val_cap": val, "spins": 1000000, "depth": 32,
          "run": {"argv": argv, "restart_wait_s": again[0], "max_restarts": again[1], "reset_after_s": 60}}
@@ -28,7 +28,7 @@ def program(binary):   # the dist's own, else the one installed on the Legion (/
 def local(name, ns, binary, slots, val, extra=()):
     exe = program(binary)
     return exe and peer(name, ns, slots, val, [exe, "serve", "--peer", name, "--ns", ns, *extra, "--slots", str(slots), "--key-cap", "128", "--val-cap", str(val), "--epoch", "1", "--spins", "1000000",
-        "--depth", "32", "--nap-ms", "500", "--die-with-parent", "--token-file", tok(name)] + v2args)
+        "--depth", "32", "--nap-ms", "500", "--die-with-parent", "--token-file", tok(name)], v2=False)
 def bridge(ns, port_, val, addr=host, again=(5, 60)):   # the Legion's own services (membrama-4b/1b, graphlink-os/fs): the names and namespaces are the ones the seat had on the Mac; the address is the Legion's own
     name = f"memo-{ns}"
     return peer(name, ns, 8192, val, [f"{B}/graphlink-bridge", "connect", f"{addr}:{port_}", "--peer", name, "--slots", "8192", "--key-cap", "128", "--val-cap", str(val), "--epoch", "1", "--spins", "1000000",

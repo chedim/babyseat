@@ -121,6 +121,10 @@ The release has no peer programs attached, so the Linux x86_64 peers the seat ne
 4. `cutover` — waits until the Mac's seat is quiet, stops it by the pids of its own processes, takes the final snapshot, replaces the Legion's store with it (the staged one is kept as `data.pre-<time>`), starts `memo-seat.service` on port 4097, writes `Chat:main.server`, and runs the check.
 5. `update` — what every later deploy is: `build`, `push`, `systemctl restart memo-seat` after the check that no person's turn is busy.
 
+**What the launcher declares for the local peers.** `scripts/legion/start_memo.py` declares `v2` (and its flags `--queue-bytes --window --stall-s --reassembly-bytes`) only for a peer whose build speaks the engine's protocol. The engine is built on graphlink 0.3.3 and the Legion's local peers (`os`, `fs`, `cron`, `http`) are the 0.1.30 family, which work only over v1: version skew, so they carry no `v2` key and no v2 flags (the bridges are v1 too). This ends when the Legion's peers come from the pinned release (`GRAPHLINK_VERSION`).
+
+**Shared-memory names and logind.** The local peers' names under `/dev/shm` belong to the user's session: with `RemoveIPC=yes` (the default of logind) they are wiped when the last ssh session of the user ends, and the local peers are then dead. The fix is `RemoveIPC=no` in `/etc/systemd/logind.conf` or `loginctl enable-linger <user>`: the operator's call. The seat does not depend on it silently: a peer whose link is gone shows `Vm:<name>` as gone.
+
 The data folder of the Legion's seat is `~/memo/data` (`seat.sqlite`, `admin.token`, `door.secret`, `peers/`). The door secret is the same file as the Mac's (copied, mode 600, never printed or committed), so the page's sign-in cookie keeps working at the new address; the admin token is written new at every start of a seat (`docs/auth.md`), on the Legion in `~/memo/data/admin.token`, mode 600.
 
 ## Checking
