@@ -136,10 +136,20 @@ The store is one SQLite file (about 10 MB). `sqlite3 ~/memo/data/seat.sqlite ".b
 2. On the Mac: start the old seat from its backup, `dist/seat-head/restart.sh` (it uses `.membrane-i`, which the cutover did not change). Whatever Memo learned on the Legion after the cutover is in `~/memo/data/seat.sqlite`; copy it off before deciding.
 3. The face files are written by whichever seat runs: with the Mac's seat up again, `face_ns` still reaches the Legion's file peer.
 
+## The chat on Claude (design, 2026-12-25: not built, the Claude peer has no TCP listener)
+
+Operator: the chat stage answered by Claude through the CLI's own login on the Mac, the workers on local models, nothing that is a credential on the Legion. The chat stage's question (the person's messages, the recall, the graph slice it is shown) goes to Anthropic.
+
+- **What exists.** `graphlink-claude serve --auth login` (opt-in, never chosen silently, `docs/claude-peer.md` in graphlink) runs the `claude` CLI in print mode with its built-in tools off, as a model peer over shared memory. The CLI's `--model` takes an alias such as `fable`; whether the peer's `--model` takes the full id `claude-fable-5-2` is not verified, and nothing has run against the real CLI.
+- **What is missing.** `graphlink-claude` serves over shared memory only (`docs/tcp-peers.md` in graphlink names it among the peers that do not have `--listen`), and the Legion's seat reaches a peer on the Mac only through `graphlink-bridge connect` to a peer started with `--listen`. It needs the change `graphlink-os` and `graphlink-fs` have: `--listen`, `--tls-dir`, `--secret-file`, through `TcpOwner`, and, because it reads the seat's requests as `membrama` does, the three calls of "A program that also reads the seat" in that page; with its tests. Until then nothing of this runs.
+- **Then.** On the Mac, under the operator's own `claude` login (the operator logs in; the seat and the agents never do): `graphlink-claude serve --listen <the Mac's address>:7014 --ns claude --auth login ...`. On the Legion, a bridge `claude` like `mac-35b` and the peer line `staged` and `continuous` written before `Chat:main.server`, which is written last, by a step the operator runs.
+- **The workers.** A worker started with no model takes `Chat:main.work_server`, else its caller's model (`docs/reactor.md`). `work_server` is not a launch fact and is not set on the Legion (read 2026-12-25: `server` `legion-4b`, `work_server` none), so switching `Chat:main.server` alone sends the workers to Claude. The switch writes `work_server` first, a local model (`legion-4b`, or `mac-35b` once it is up), then `server`.
+- **Proposals, not approved:** port 7014, the namespace `claude`, the model alias, the peer's numbers (the CLI has no token limit option here).
+
 ## Owed
 
 - A reboot test of the whole chain (`systemd-analyze verify` and a `systemctl restart face-live` were run, not a reboot).
 - A model for Memo's chat that answers and fits: the design is "The 35B on the Mac" above (the chat on `legion-4b` with `membrama` of `be291b4` built for the Legion, the chat prompt measured to fit once, `max_new` lowered); the seat's own 4B peer instead of `membrama-4b` is not the plan.
-- The chat on Claude (the key comes from the seat's environment; see `docs/voice-presence.md` and the chat-stage design for what it needs).
+- The chat on Claude: "The chat on Claude" above; the peer needs `--listen` first.
 - The 35B as a remote peer of the Legion's Memo (`mac-35b`, a `graphlink-bridge` to a `membrama serve --listen` on the Mac): the design above, steps 1 to 7; nothing of it is built.
 - An embedder on the Legion (installing Ollama or serving embeddings from `membrama` is a download: it needs the operator's yes); today the embeddings ask the Mac's Ollama through the `http` peer, so they wait while the Mac is off.
