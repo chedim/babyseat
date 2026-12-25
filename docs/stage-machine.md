@@ -1,6 +1,6 @@
 # The data routes itself: stages as a table the model steers
 
-Status: design, not built; branch `main` (operator, 2026-12-26). What is built is the fixed order of docs/reactor.md: `think`, `examine`, `predict`, `edit`, `fork`, `learn`, `advance`, with `hold` and `release` between, and `say` as a jump-in when someone is owed an answer, after which the next stage is `think` and the person's message is carried into that `think` only. This page changes who decides where a result goes, not what a stage is.
+Status: design; **slice 1 is built** (`think` and `examine` carry the target; see "First build slice"), the rest is not built; branch `main` (operator, 2026-12-26). What is built is the fixed order of docs/reactor.md: `think`, `examine`, `predict`, `edit`, `fork`, `learn`, `advance`, with `hold` and `release` between, and `say` as a jump-in when someone is owed an answer, after which the next stage is `think` and the person's message is carried into that `think` only. This page changes who decides where a result goes, not what a stage is.
 
 ## The idea
 
@@ -53,9 +53,9 @@ Design, not built, and **not in the first slice**.
 
 What must be true first, for both: sequential routing is built, proven on the scripted model, and used on a live seat.
 
-## First build slice
+## First build slice (BUILT)
 
-Only `think` and `examine` carry a target, to a table with those two stages and their exits; the seat writes the routed result to `Stage:<target>.input`; the target's question shows `Input:` and clears it once answered; every other stage and every call without a target is as today. The scripted proof: a `think` call with the target `edit` makes `edit`'s question show the note under `Input:`, `examine` and `predict` do not, and after `edit` is answered the input is gone; a target outside the list is refused with the list; a call with no target is today's loop.
+Only `think` and `examine` carry a target: `think` (3 arguments: topic, model, target) may name `examine` or `edit`, `examine` (2 arguments: entity, target) `predict` or `edit`; the allowed targets and the default of each are the getter `Reactor.sexits` (the table as entities, `Stage:<name>`, is a later slice). A call with a target is **not** put in the log of the turn: the seat writes its result to the input of the target stage, which is a property of the reactor (`Reactor.sinput`, stage name to the list of entries; one reactor has its own, so a worker's input is not the chat's), the target's question shows it as `Input:` lines, and it is cleared when that stage has been answered (or when the round ends). A call with no target is as today (in the log every later stage reads). A target that is not in the list refuses the whole answer, naming the list. The result of a `think` call is `think <topic>` (and the model asked, when there is one); of an `examine` call the values of the entity at that moment (its entity is still watched, so its later changes arrive as `CHANGED` lines to every stage). The order of the stages is unchanged: the target only routes the data. `[]` as the answer of a `think` ends the activation and clears the carried message.
 
 ## Open decisions
 

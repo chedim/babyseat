@@ -863,7 +863,7 @@ fn arrives_at(k: usize) {
     assert_eq!(sname(&h), json!("think"), "stage {k}: after say the next stage is think");
     let q = user(&h, open_of(&h).as_str().unwrap());
     assert_eq!(q.matches(&format!("{ASKED}001-a")).count(), 1, "stage {k}: think is shown the message: {q}");
-    answer(&h, json!([["001-a was asked: run uname", ""]]));
+    answer(&h, json!([["001-a was asked: run uname", "", ""]]));
     assert_eq!(h.get("membrane::Chat:main", "srequest"), json!([]), "stage {k}: the message is gone once the think is answered");
     assert_eq!(sname(&h), json!("examine"));
     for _ in 0..8 {
@@ -897,7 +897,7 @@ fn two_messages_in_a_row_are_both_carried_into_the_same_think() {
     assert_eq!(sname(&h), json!("think"));
     let q = user(&h, open_of(&h).as_str().unwrap());
     assert!(q.contains(&format!("{ASKED}001-a")), "{q}");
-    answer(&h, json!([["001-a asked", ""]]));
+    answer(&h, json!([["001-a asked", "", ""]]));
     assert_eq!(sname(&h), json!("examine"));
     person_writes(&h, "002-b", now());
     answer(&h, json!([]));
@@ -907,4 +907,60 @@ fn two_messages_in_a_row_are_both_carried_into_the_same_think() {
     let q = user(&h, open_of(&h).as_str().unwrap());
     assert!(q.contains(&format!("{ASKED}002-b")) && !q.contains("001-a was") , "{q}");
     assert_eq!(replies(&h).len(), 2, "say fired once for each");
+}
+
+// ---- routing: a call may name the stage that gets its result (docs/stage-machine.md, slice 1) ----
+#[test]
+fn a_think_call_that_names_edit_is_the_input_of_edit_alone() {
+    let h = host();
+    staged(&h);
+    say(&h, "Reactor-1-1", json!([["the uname topic", "", "edit"]]));
+    let ex = user(&h, "Reactor-1-2");
+    assert!(!ex.contains("the uname topic"), "examine is not shown what was routed to edit: {ex}");
+    say(&h, "Reactor-1-2", json!([]));
+    assert!(!user(&h, "Reactor-1-3").contains("the uname topic"), "nor predict");
+    say(&h, "Reactor-1-3", json!([]));
+    let ed = user(&h, "Reactor-1-4");
+    assert!(ed.contains("Input:") && ed.contains("the uname topic"), "edit is shown it as its input: {ed}");
+    say(&h, "Reactor-1-4", json!([]));
+    assert!(!user(&h, "Reactor-1-5").contains("the uname topic"), "the input is gone once edit is answered");
+}
+#[test]
+fn a_target_that_is_not_in_the_list_is_refused_and_the_refusal_names_the_list() {
+    let h = host();
+    staged(&h);
+    say(&h, "Reactor-1-1", json!([["a topic", "", "predict"]]));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("examine"), "refused answers apply nothing and the cycle goes on");
+    assert!(mist(&h).contains("examine, edit"), "the list is told: {}", mist(&h));
+    assert!(!user(&h, "Reactor-1-2").contains("a topic"));
+}
+#[test]
+fn a_think_call_with_no_target_is_in_the_log_every_later_stage_reads() {
+    let h = host();
+    staged(&h);
+    say(&h, "Reactor-1-1", json!([["the plain topic", "", ""]]));
+    say(&h, "Reactor-1-2", json!([]));
+    let q = user(&h, "Reactor-1-3");
+    assert!(q.contains("the plain topic") && !q.contains("Input:"), "as today: {q}");
+}
+#[test]
+fn an_examine_call_that_names_edit_gives_edit_the_values_as_its_input() {
+    let h = host();
+    staged(&h);
+    say(&h, "Reactor-1-1", json!([]));
+    say(&h, "Reactor-1-2", json!([["Thing:a", "edit"]]));
+    say(&h, "Reactor-1-3", json!([]));
+    let ed = user(&h, "Reactor-1-4");
+    assert!(ed.contains("Input:") && ed.contains("Thing:a") && ed.contains("n = 1"), "{ed}");
+}
+#[test]
+fn a_think_answered_with_nothing_ends_the_activation_and_clears_the_carried_message() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    answer(&h, json!("let me do that now"));
+    assert_eq!(sname(&h), json!("think"));
+    assert_eq!(h.get("membrane::Chat:main", "srequest"), json!(["hello?"]));
+    answer(&h, json!([]));
+    assert_eq!(h.get("membrane::Chat:main", "srequest"), json!([]), "cleared");
+    assert_eq!(sname(&h), json!("examine"), "the later stages run");
 }

@@ -45,11 +45,11 @@ fn a_round_is_think_examine_edit_advance_and_a_false_advance_starts_the_next_rou
     staged(&h);
     let q = "membrane::LlmRequest:Reactor-1-1";
     assert_eq!(h.get("Reactor:1", "sname"), json!("think"));
-    assert_eq!(h.get(q, "settings")["schema"]["items"]["minItems"], json!(2), "a think call is a topic and a model");
-    say(&h, "Reactor-1-1", json!([["the person wants n to be 5", ""]]));
+    assert_eq!(h.get(q, "settings")["schema"]["items"]["minItems"], json!(3), "a think call is a topic, a model and the stage that gets the result");
+    say(&h, "Reactor-1-1", json!([["the person wants n to be 5", "", ""]]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("examine"));
     assert!(user(&h, "Reactor-1-2").contains("the person wants n to be 5"));
-    say(&h, "Reactor-1-2", json!([["Thing:a"]]));
+    say(&h, "Reactor-1-2", json!([["Thing:a", ""]]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("predict"));
     say(&h, "Reactor-1-3", json!([]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("edit"));
@@ -73,7 +73,7 @@ fn a_round_is_think_examine_edit_advance_and_a_false_advance_starts_the_next_rou
 fn a_topic_is_a_note_that_is_retired_when_the_turn_ends() {
     let h = host();
     staged(&h);
-    say(&h, "Reactor-1-1", json!([["green", ""]]));
+    say(&h, "Reactor-1-1", json!([["green", "", ""]]));
     assert_eq!(h.get("Memory:rq-Reactor-1-1-0", "text"), json!("green"));
     for (i, l) in [(2, json!([])), (3, json!([])), (4, json!([])), (5, json!([])), (6, json!([])), (7, json!([["done", "true"]]))] { say(&h, &format!("Reactor-1-{i}"), l); }
     assert_eq!(h.get("Reactor:1", "open"), J::Null, "advance true ends the turn of a reactor that is not asked all the time");
@@ -184,7 +184,7 @@ fn two(h: &Host) {
 fn a_think_call_with_a_model_starts_a_one_shot_child_and_its_answer_comes_back_later() {
     let h = host();
     two(&h);
-    say(&h, "Reactor-1-1", json!([["what is 2 and 2", "Peer:local"]]));
+    say(&h, "Reactor-1-1", json!([["what is 2 and 2", "Peer:local", ""]]));
     let kid = "Reactor:think-Reactor-1-1-0";
     assert_eq!(h.get(kid, "server"), json!("local"), "the child asks the model that was named");
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the caller is asked the next question at once");
@@ -208,7 +208,7 @@ fn a_think_call_with_a_model_starts_a_one_shot_child_and_its_answer_comes_back_l
 fn a_one_shot_child_cannot_start_another_job_and_a_false_answer_is_asked_again() {
     let h = host();
     two(&h);
-    say(&h, "Reactor-1-1", json!([["what is 2 and 2", "Peer:local"]]));
+    say(&h, "Reactor-1-1", json!([["what is 2 and 2", "Peer:local", ""]]));
     let kid = "Reactor:think-Reactor-1-1-0";
     // a small model that answers with the job it was given, or with a note that says it goes on: it is asked the same question again, and nothing else starts
     sayns(&h, "local", "Reactor-think-Reactor-1-1-0-1", json!([["what is 2 and 2", "false"]]));
@@ -225,7 +225,7 @@ fn a_one_shot_child_cannot_start_another_job_and_a_false_answer_is_asked_again()
 fn a_model_that_is_not_a_staged_peer_is_refused_in_words() {
     let h = host();
     two(&h);
-    say(&h, "Reactor-1-1", json!([["x", "nosuch"]]));
+    say(&h, "Reactor-1-1", json!([["x", "nosuch", ""]]));
     let e = h.get("Reactor:1", "serr");
     assert!(!e.as_str().unwrap_or("").is_empty(), "{e}");
 }
@@ -234,7 +234,7 @@ fn a_model_that_is_not_a_staged_peer_is_refused_in_words() {
 fn a_think_call_with_an_empty_model_is_the_note_itself_and_starts_nothing() {
     let h = host();
     two(&h);
-    say(&h, "Reactor-1-1", json!([["just a note", ""]]));
+    say(&h, "Reactor-1-1", json!([["just a note", "", ""]]));
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"));
 }
 

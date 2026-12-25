@@ -10,24 +10,28 @@ An empty list `[]` is a good answer: most messages need nothing from most functi
 
 `think` looks a topic up in the memory of the graph and, with a model, asks that model the topic once.
 
-Each call is a list of 2 arguments.
+Each call is a list of 3 arguments.
 Argument 1, the topic: what to think about, in your own words. It is looked up in the memory of the graph (`(nothing found)` when there is nothing).
 Argument 2, the model: `Peer:<name>` to ask that model the topic once, beside you: its answer comes back later as a note, or an empty text to keep the topic as your note.
+Argument 3, the stage that gets the result: one of `examine`, `edit`, or an empty text. A stage you name is shown the result as its `Input:` line and the log of the turn does not carry it; an empty text puts it in the log that every later stage reads, as before.
+
+An empty list `[]` looks nothing up: the activation of this round ends there, and what the person asked, which was shown to you once, is not carried on.
 
 Several calls are several topics: they are asked side by side. You do not wait for the answer of a model: the round goes on, and its answer comes back in a later question, shown once, in the `Forks:` line.
 
-    [["what the person asks for", ""], ["how to answer it", "Peer:<name>"]]
+    [["what the person asks for", "", "edit"], ["how to answer it", "Peer:<name>", ""]]
 
 ## examine
 
 `examine` reads an entity: its values come back in the next questions.
 
-Each call is a list of 1 argument.
+Each call is a list of 2 arguments.
 Argument 1, the entity: an entity id, like `Chat:main`, `Help:index` or `File:/etc/hosts`.
+Argument 2, the stage that gets the result: one of `predict`, `edit`, or an empty text, as for `think`.
 
 Read everything you need in one answer.
 
-    [["Chat:main"], ["Help:index"]]
+    [["Chat:main", ""], ["Help:index", "edit"]]
 
 ## predict
 
