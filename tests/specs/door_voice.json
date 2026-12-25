@@ -406,8 +406,8 @@
     "equals": 204
    },
    {
-    "eid": "fs::File:page-voice/Request-1",
-    "prop": "content",
+    "eid": "fs::File:page-voice.log:append:Request-1",
+    "prop": "text",
     "equals": "{\"t\":1,\"heard\":\"hey\"}\n"
    }
   ]

@@ -24,10 +24,12 @@
             }
           ],
           "seen": {
-            "t": "Note:1",
+            "t": [
+              "Note:1"
+            ],
             "v": [
               [
-                "body",
+                "Note:1.body",
                 "a"
               ]
             ]
@@ -86,10 +88,12 @@
             }
           ],
           "seen": {
-            "t": "Note:1",
+            "t": [
+              "Note:1"
+            ],
             "v": [
               [
-                "body",
+                "Note:1.body",
                 "x"
               ]
             ]
@@ -153,8 +157,11 @@
             {
               "name": "edit",
               "arguments": {
-                "target": "Note:2",
-                "why": "why"
+                "targets": [
+                  "Note:2"
+                ],
+                "why": "why",
+                "gate": "True"
               }
             }
           ]
@@ -571,8 +578,8 @@
     ],
     "expect": [
       {
-        "eid": "fs::File:reactor-model/1",
-        "prop": "content",
+        "eid": "fs::File:reactor-model.log:append:1",
+        "prop": "text",
         "contains": "\"messages\""
       }
     ]

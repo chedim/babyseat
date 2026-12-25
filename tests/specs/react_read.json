@@ -21,7 +21,7 @@
    },
    {
     "eid": "membrane::Chat:main:message:m1",
-    "class": "ChatMessage",
+    "class": "Chat",
     "props": {
      "text": "one",
      "at": 100,
@@ -30,7 +30,7 @@
    },
    {
     "eid": "membrane::Chat:main:message:m2",
-    "class": "ChatMessage",
+    "class": "Chat",
     "props": {
      "text": "two",
      "at": 200,
@@ -102,7 +102,7 @@
    },
    {
     "eid": "membrane::Chat:main:message:m1",
-    "class": "ChatMessage",
+    "class": "Chat",
     "props": {
      "text": "one",
      "at": 100,
@@ -111,7 +111,7 @@
    },
    {
     "eid": "membrane::Chat:main:message:m1-r1",
-    "class": "ChatMessage",
+    "class": "Chat",
     "props": {
      "text": "one, answered",
      "at": 100.001,
@@ -185,7 +185,7 @@
    },
    {
     "eid": "membrane::Chat:main:message:m1",
-    "class": "ChatMessage",
+    "class": "Chat",
     "props": {
      "text": "one",
      "at": 100,
@@ -194,7 +194,7 @@
    },
    {
     "eid": "membrane::Chat:main:message:m2",
-    "class": "ChatMessage",
+    "class": "Chat",
     "props": {
      "text": "two",
      "at": 200,
@@ -258,7 +258,7 @@
    },
    {
     "eid": "membrane::Chat:main:message:m1",
-    "class": "ChatMessage",
+    "class": "Chat",
     "props": {
      "text": "one",
      "at": 100,
@@ -267,7 +267,7 @@
    },
    {
     "eid": "membrane::Chat:main:message:m2",
-    "class": "ChatMessage",
+    "class": "Chat",
     "props": {
      "text": "two",
      "at": 200,
