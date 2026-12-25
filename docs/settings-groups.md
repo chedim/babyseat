@@ -6,7 +6,7 @@ that writes settings is the first-run window (below), for the chat's model and t
 
 ## Rules
 
-- Everyone who has access is the admin (no users in this release: docs/auth.md). The rows are the same for everyone: no admin-only variant, no per-person or per-device setting.
+- Everyone who has access is the admin (no users in this release: docs/auth.md). The rows are the same for everyone: no admin-only variant, no per-person or per-device setting. Who may do what, per person and group, is a design: docs/permissions.md (not built).
 - A write the seat refuses for its VALUE (a number out of its range, a bad name) is shown as text, with its reason, in place; nothing is hidden or clamped. A write with no verified token is a `401` and changes nothing.
 - No secret is ever shown. A key or token appears only by the NAME of its environment variable or as a path or a yes/no (`anthropic_key_set`).
 - A setting that nothing reads is not shown: `cortex`, `workers`, the sign-in picks of the minds, `think`, `self_cpu_share`, `code_runs_keep` (stored by `POST /membrane/options` and read by nothing), pause/loops controls, per-person voice,

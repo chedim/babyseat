@@ -237,3 +237,5 @@ Everything below must be checked (the licence of the exact file, its size, that 
 3. **Whether `note` exists in the first version** (it keeps text about people who did not talk to the seat; my pick: not in the first version, enrolled people only later).
 4. **Whether voiceprints are enrolled by a read-aloud phrase or by listening to normal speech** (my pick: a short phrase the person chooses to say, with the face showing "learning your voice").
 5. **How loud the seat may be at night,** and whether tier 1 may speak at any hour (my pick: yes for safety, quiet hours for the rest).
+
+Who may do what once voices are told apart (persons, groups, what a stranger may and may not do, the admin): docs/permissions.md (design, not built).
