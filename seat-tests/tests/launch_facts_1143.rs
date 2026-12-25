@@ -7,14 +7,14 @@ use serde_json::{json, Map, Value as J};
 fn repo() -> std::path::PathBuf { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap() }
 fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
 
-fn seat(facts: J) -> (Host, Vec<String>) {
+fn seat(list_file: &str, facts: J) -> (Host, Vec<String>) {
     cliffvm::expr::set_eval_time_ms(Some(10_000));
     let mut o = Options::new(None);
     o.effects = false;
     let h = Host::open(o).unwrap();
     let r = repo();
     let mut msgs = vec![];
-    let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
+    let list = list_file.split('+').map(|f| std::fs::read_to_string(r.join(format!("membrane/apps/{f}"))).unwrap()).collect::<Vec<_>>().join("\n");
     for (i, n) in list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).enumerate() {
         match h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0) { Ok(l) => msgs.extend(l.msgs), Err(e) => msgs.push(format!("{n}: {e}")) }
     }
@@ -26,8 +26,12 @@ fn seat(facts: J) -> (Host, Vec<String>) {
 
 #[test]
 fn launch_facts_stage_the_model_peers_and_make_the_chat_a_reactor_on_the_first_start() {
-    let (h, msgs) = seat(json!({"seat_default": "qwen4", "seat_name": "Memo", "staged_peers": ["legion-4b", "mac-35b"], "chat_server": "legion-4b", "chat_settings": {"max_new": 2048, "enable_thinking": false}}));
-    assert!(msgs.is_empty(), "every pack of the list loads: {msgs:?}");
+    launch_facts_on("barest.packs"); launch_facts_on("graph.packs+seat.packs");
+}
+
+fn launch_facts_on(list: &str) {
+    let (h, msgs) = seat(list, json!({"seat_default": "qwen4", "seat_name": "Memo", "staged_peers": ["legion-4b", "mac-35b"], "chat_server": "legion-4b", "chat_settings": {"max_new": 2048, "enable_thinking": false}}));
+    assert!(msgs.is_empty(), "{list}: every pack of the list loads: {msgs:?}");
     for ns in ["legion-4b", "mac-35b"] {
         assert_eq!(h.get(&format!("Peer:{ns}"), "staged"), json!(true), "Peer:{ns}.staged");
         assert_eq!(h.get(&format!("Peer:{ns}"), "continuous"), json!(true), "Peer:{ns}.continuous");
