@@ -688,3 +688,65 @@ fn a_learn_text_in_words_is_refused_in_one_line_that_names_the_memory_route_and_
     assert!(!m.contains("setter header"), "the loader was not asked: {m}");
     assert!(!h.exists("Pack:tonight-lessons"), "no pack was made");
 }
+
+// ---- the learn tap (docs/reactor.md, "The learn tap"): a round that did something starts ONE ordinary worker beside it ----
+fn taps(h: &Host) -> Vec<String> { (1..40).map(|i| format!("Reactor:learn-Reactor-1-{i}")).filter(|e| h.exists(e)).collect() }
+/// the round that writes an entity, answered up to the advance question
+fn round_that_wrote(h: &Host) { staged(h); to_learn(h); say(h, "Reactor-1-6", json!([])); assert_eq!(h.get("Reactor:1", "sname"), json!("advance")); }
+#[test]
+fn a_round_that_wrote_an_entity_starts_exactly_one_learn_worker_when_it_ends_and_the_chat_is_not_delayed() {
+    let h = host(); learner(&h); round_that_wrote(&h);
+    assert!(taps(&h).is_empty(), "nothing yet: the round has not ended");
+    say(&h, "Reactor-1-7", json!([["a note", "false"]]));
+    assert_eq!(taps(&h), vec!["Reactor:learn-Reactor-1-7".to_string()], "one worker");
+    assert_eq!(h.get("Reactor:1", "sname"), json!("examine"), "the chat goes on to its next round at once");
+    assert!(!h.get("Reactor:1", "open").is_null(), "and asks it");
+    let job = h.get("Reactor:learn-Reactor-1-7", "stack").to_string();
+    assert!(job.contains("keep what this round taught, as c1f, or say nothing") && job.contains("Thing:a"), "the job and the round's log: {job}");
+    say(&h, "Reactor-1-8", json!([["Thing:a", "", ""]]));
+    assert_eq!(taps(&h).len(), 1, "one tap for the round");
+}
+#[test]
+fn a_round_that_only_read_starts_no_learn_worker() {
+    let h = host(); learner(&h); staged(&h);
+    say(&h, "Reactor-1-1", json!([]));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("advance"), "{}", h.get("Reactor:1", "sname"));
+    say(&h, "Reactor-1-2", json!([["nothing happened", "false"]]));
+    assert!(taps(&h).is_empty());
+}
+#[test]
+fn a_worker_that_ends_its_round_starts_no_learn_worker() {
+    let h = host(); learner(&h); round_that_wrote(&h);
+    say(&h, "Reactor-1-7", json!([["a note", "false"]]));
+    let w = "Reactor:learn-Reactor-1-7";
+    let rid = |h: &Host| h.get(w, "open");
+    for _ in 0..12 {
+        if !h.exists(w) { break; }
+        let o = rid(&h); if o.is_null() { break; }
+        let st = h.get(w, "sname"); let ans = match st.as_str().unwrap_or("") { "advance" => json!([["nothing to keep", "true"]]), _ => json!([]) };
+        say(&h, o.as_str().unwrap(), ans);
+    }
+    assert!(!h.exists(w), "the worker ended");
+    assert!(h.exists("ForkReport:learn-Reactor-1-7"), "its note is the report");
+    assert!(!(1..60).any(|i| h.exists(&format!("Reactor:learn-Reactor:learn-Reactor-1-7-{i}")) || h.exists(&format!("Reactor:learn-Reactor-learn-Reactor-1-7-{i}"))), "no tap of a tap");
+    assert!(!h.exists("Pack:nothing") && h.get("ForkReport:learn-Reactor-1-7", "text").as_str().unwrap_or("").contains("nothing"), "'nothing' writes no pack");
+}
+#[test]
+fn a_learn_that_fails_in_the_worker_writes_only_its_own_slearnbad_and_leaves_the_chats_round_alone() {
+    let h = host(); learner(&h); round_that_wrote(&h);
+    say(&h, "Reactor-1-7", json!([["a note", "false"]]));
+    let w = "Reactor:learn-Reactor-1-7";
+    let chat_open = h.get("Reactor:1", "open");
+    let mut refused = false;
+    for _ in 0..12 {
+        if !h.exists(w) { break; }
+        let o = h.get(w, "open"); if o.is_null() { break; }
+        let st = h.get(w, "sname"); let st = st.as_str().unwrap_or("").to_string();
+        let ans = match st.as_str() { "learn" => { refused = true; json!([["bad", "1. words only and no code"]]) } "advance" => json!([["did not keep", "true"]]), "examine" => json!([["Thing:a", "", ""]]), _ => json!([]) };
+        say(&h, o.as_str().unwrap(), ans);
+    }
+    assert!(!h.exists("Pack:bad"), "no pack was made");
+    assert_eq!(h.get("Reactor:1", "open"), chat_open, "the chat's own question is the one it asked: its round went on");
+    assert!(h.get("Reactor:1", "slearnbad").is_null() || h.get("Reactor:1", "slearnbad") == json!([]), "the chat's slearnbad is not touched: {}", h.get("Reactor:1", "slearnbad"));
+    assert!(refused, "the worker reached learn and was refused");
+}

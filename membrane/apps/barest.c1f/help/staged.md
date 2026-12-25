@@ -133,7 +133,7 @@ Nothing is released for you: when you no longer need what you hold, release it.
 
 ## learn
 
-`learn` changes the structure of the graph: it writes a pack, the c1f that says what a class does. `edit` changes data, `learn` changes what a class does. A lesson in words is not a pack: write it as a `Memory:<name>` note (`think` does), and answer `learn` with c1f or `[]`; a text with no getter or setter in it is refused.
+`learn` changes the structure of the graph: it writes a pack, the c1f that says what a class does. `edit` changes data, `learn` changes what a class does. A lesson in words is not a pack: write it as a `Memory:<name>` note (`think` does), and answer `learn` with c1f or `[]`; a text with no getter or setter in it is refused. You do not have to remember to learn: when a round of yours did something (wrote, forked, was refused or settled a prediction), the seat hands a copy of its log to a worker that keeps what it taught, beside you, and you do not wait for it.
 
 What it is for: teaching the graph a new behaviour that lasts. A pack is a few lines that say what a class does; once written it is live. Example: `[["mine", "Thing.double getter: this.n * 2"]]`.
 

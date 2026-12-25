@@ -303,7 +303,7 @@ Boot.started on-setter seed-stages:
     Stage:release.purpose = 'lets go of a hold you no longer need'
     Stage:release.fed = 'held'
     Stage:learn.exits = []
-    Stage:learn.purpose = 'keeps what the round taught you, as a pack that changes what a class does'
+    Stage:learn.purpose = 'keeps what the round taught you, as a pack that changes what a class does (c1f, or nothing); the seat also hands every round that did something to a worker that does the same, beside you'
     Stage:learn.fed = 'round'
     Stage:advance.exits = []
     Stage:advance.purpose = 'ends the round with a note for the next one'
@@ -498,7 +498,7 @@ Reactor.sidok getter: [[r[0], r[1], len(words(r[1])) == 1 and words(r[1])[0] == 
 Reactor.sid_bad getter: ([r[0] + ' is not an entity id (got ' + head(r[1], this.sidcut) + ('...' if len(r[1]) > this.sidcut else '') + '): an id is one line shaped Class:key' for r in this.sidok if not r[2]] or [None])[0]
 Reactor.sfork_bad getter: None if len(this.sfork_in) == 0 else (('`' + str(this.sfork_models[0][1]) + '` is not a model you can fork on; the models are: ' + join(['Peer:' + m for m in this.smodels], ', ')) if len(this.sfork_models) > 0 else (('the entity ' + str(this.sfork_dups[0][2]) + ' is given to two forks in one answer: a target has one fork') if len(this.sfork_dups) > 0 else (('there is already one fork on ' + str(${this.sfork_live[0]}['fork_target']) + ': ' + replace(str(this.sfork_live[0]), 'membrane::', '')) if len(this.sfork_live) > 0 else None)))
 -- what the reactor shows of its forks: each with its job and model, `running` until its note is in; a note that is in is shown once
-Reactor.forkview getter: [[e['k'], e['j'], e['m'], ${e['r']}['text']] for e in (this.sforks or []) if not startswith(str(e['k']), 'Reactor:think-')]
+Reactor.forkview getter: [[e['k'], e['j'], e['m'], ${e['r']}['text']] for e in (this.sforks or []) if not (startswith(str(e['k']), 'Reactor:think-') or startswith(str(e['k']), 'Reactor:learn-'))]
 -- the lookups (`think` with a model) that named no stage: the question asked, the model, the answer once it is in (docs/reactor.md, "Think")
 Reactor.lookview getter: [[e['j'], e['m'], ${e['r']}['text']] for e in (this.sforks or []) if startswith(str(e['k']), 'Reactor:think-') and (e['t'] or '') == '']
 -- what the reactor shows of its predictions: the open ones and the ones that settled since the last question (`acked`)
@@ -574,6 +574,10 @@ Reactor.sact on-setter reactor-stage-got:
     sl_forks = ${this.sact}['forks']
     sl_kids = [[replace(ic[1][1], 'Peer:', ''), 'Reactor:think-' + str(sl_id) + '-' + str(ic[0]), 'ForkReport:think-' + str(sl_id) + '-' + str(ic[0]), ic[1][0], str(ic[1][2]), ic[1][0]] for ic in fold([], [concat(acc, [[len(acc), c]]) for c in (sl_list if (sl_name == 'think' and sl_list is List) else [])]) if ic[1][1] != '']
     sl_exkids = [[replace(str(this.server), 'Peer:', ''), 'Reactor:think-' + str(sl_id) + '-' + str(d[0]), 'ForkReport:think-' + str(sl_id) + '-' + str(d[0]), 'About ' + str(d[1][0]) + ', which holds: ' + str(d[1][3]) + '.\nQuestion: ' + str(d[1][1]), str(d[1][2]), str(d[1][0]) + ': ' + str(d[1][1])] for d in fold([], [concat(acc, [[len(acc), x]]) for x in (this.sexdata if (sl_name == 'examine' and sl_ok) else [])])]
+    -- THE LEARN TAP (docs/reactor.md): a round of the chat that did something (an entity written, a fork started, a refusal told, a prediction settled) hands a copy of its log to ONE ordinary worker when it ends; the worker answers with c1f for `learn` or says nothing, and the chat does not wait for it
+    sl_log = concat(this.slog or [], [{'s': sl_name, 'c': sl_list, 'r': (${this.sact}['wrote'] if sl_name == 'edit' else (${this.sact}['read'] if sl_name == 'examine' else '')), 'k': len(sl_list or [])}])
+    sl_did2 = len([e for e in sl_log if e['s'] in ['edit', 'fork'] and (e['k'] or 0) > 0 and (e['s'] == 'fork' or str(e['r']) != '' or len(e['c'] or []) > 0)]) > 0 or len(this.smistview) > 0 or len([r for r in this.predview if r[2] != 'open']) > 0
+    sl_tap = [['Reactor:learn-' + str(sl_id), 'ForkReport:learn-' + str(sl_id), 'keep what this round taught, as c1f, or say nothing.\nThe round:\n' + join([str(e['s']) + ': ' + str(e['c']) + (' -> ' + str(e['r']) if str(e['r']) != '' else '') for e in sl_log if (e['k'] or 0) > 0], '\n')]] if (sl_ok and sl_name == 'advance' and this.report_to == None and sl_did2) else []
     sl_entry = {'s': sl_name, 'c': ([c for c in sl_list if str(c[len(c) - 1]) == ''] if sl_name in keys(this.sexits) else sl_list), 'k': len(sl_list or []), 'r': (${this.sact}['wrote'] if sl_name == 'edit' else (${this.sact}['read'] if sl_name == 'examine' else '')), 'n': [q[0] for q in sl_notes]}
     sl_learns = ${this.sact}['learns']
     sl_say = strip(this.stext) if (sl_name == 'say' and sl_ok) else ''
@@ -603,12 +607,14 @@ Reactor.sact on-setter reactor-stage-got:
       (this.eid).retire = True
     FOR d IN (this.snotes if (sl_ok and sl_end) else []):
       (d).retire = True
+    FOR tp IN sl_tap:
+      (tp[0]) = Reactor(server: this.swork, settings: this.settings, report_to: tp[1], stack: [{'t': tp[0], 'c': tp[2], 'x': '', 'u': '', 'k': 'fork'}])
     FOR fk IN (sl_forks if sl_ok else []):
       (fk[0]) = Reactor(server: fk[2], settings: this.settings, report_to: fk[1], fork_target: fk[4], stack: [{'t': (fk[4] if fk[4] != '' else fk[0]), 'c': fk[3], 'x': '', 'u': '', 'k': 'fork'}])
     -- a report that was shown or routed is consumed: its owner takes it away (nothing is left of a finished lookup or fork)
     FOR sl_c IN ([e['r'] for e in (this.sforks or []) if ${e['r']}['text'] != None and (((e['t'] or '') != '' and (e['t'] == sl_name or sl_end or (sl_name == 'advance' and e['t'] == 'say'))) or ((e['t'] or '') == '' and e['k'] in (this.slooked or [])))] if sl_ok else []):
       (sl_c).retire = True
-    this.sforks = [e for e in concat(this.sforks or [], concat([{'k': fk[0], 'r': fk[1], 'j': fk[3], 'm': fk[2], 't': ''} for fk in sl_forks], [{'k': k[1], 'r': k[2], 'j': k[5], 'm': k[0], 't': k[4]} for k in concat(sl_kids, sl_exkids)])) if not (${e['r']}['text'] != None and (((e['t'] or '') != '' and (e['t'] == sl_name or sl_end or (sl_name == 'advance' and e['t'] == 'say'))) or ((e['t'] or '') == '' and e['k'] in (this.slooked or []))))] if sl_ok else this.sforks
+    this.sforks = [e for e in concat(this.sforks or [], concat([{'k': fk[0], 'r': fk[1], 'j': fk[3], 'm': fk[2], 't': ''} for fk in sl_forks], [{'k': k[1], 'r': k[2], 'j': k[5], 'm': k[0], 't': k[4]} for k in concat(sl_kids, sl_exkids)], [{'k': tp[0], 'r': tp[1], 'j': tp[2], 'm': this.swork, 't': 'advance'} for tp in sl_tap])) if not (${e['r']}['text'] != None and (((e['t'] or '') != '' and (e['t'] == sl_name or sl_end or (sl_name == 'advance' and e['t'] == 'say'))) or ((e['t'] or '') == '' and e['k'] in (this.slooked or []))))] if sl_ok else this.sforks
     FOR pr IN (sl_preds if sl_ok else []):
       (pr[0]) = Prediction(owner: this.eid, when: pr[1], by: clock + pr[2], if_true: pr[3], if_late: pr[4])
     -- the reply is the seat's: the model's words are the `report` of the chat, and the chat posts it (packs/chat.c1f, `Chat.report`: the one reply-post setter), stamped with the time of the question and chained by the chat
