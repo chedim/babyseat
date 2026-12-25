@@ -199,7 +199,7 @@ Heard.model_answer on-setter decide:
 Heard.decision on-setter act-address:
   WHEN this.decision == 'address':
     ('Request:vp-' + this.key) = Request(method: 'POST', path: '/membrane/chat/message', query: '', headers: {}, peer: 'voice', authed: True, sub: 'voice', claims: {'sub': 'voice'})
-    ('Request:vp-' + this.key).body = '{"text":"' + replace(replace(this.line, '"', "'"), '\n', ' ') + '","via":"voice"}'
+    ('Request:vp-' + this.key).body = str({'text': this.line, 'via': 'voice'})
 Heard.decision on-setter act-note:
   WHEN this.decision == 'note':
     ('membrane::Memory:heard-' + this.key) = Memory(text: this.line)

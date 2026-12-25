@@ -135,7 +135,8 @@ Request.cm_dup getter: True if (this.cm_voice and this.cm_last_voice_id != '' an
 Request.cm_at on-setter chat-message-sid:
   WHEN this.cm_at != None and this.cm_sid != '' and not this.cm_sid_bad:
     id = words(replace(str(this.cm_at * 1000), '.', ' '))[0] + '-' + tail('00000000' + replace(this.eid, 'Request:', ''), 8)
-    membrane::Chat:main = Chat(name: 'main')
+    FOR c IN ([1] if len([x for x in instances('Chat') if x.eid == 'membrane::Chat:main']) == 0 else []):
+      membrane::Chat:main = Chat(name: 'main')
     membrane::ChatView:main = ChatView(n: 20)
     membrane::Chat:session[this.cm_sid]:message[id] = ChatMessage(text: this.cm_text, at: this.cm_at, via: this.cm_via)
     membrane::Chat:session[this.cm_sid]:message[id]:body = SemText(text: this.cm_text)
