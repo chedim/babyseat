@@ -2136,6 +2136,7 @@
       "Reactor.sread": "Text",
       "Reactor.srecalling": "Bool",
       "Reactor.srequest": "Any",
+      "Reactor.srest": "Text",
       "Reactor.sroster": "Text",
       "Reactor.sroutes": "List(List(Text))",
       "Reactor.ssay": "Any",

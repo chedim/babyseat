@@ -4,7 +4,7 @@ The chat is `Chat:main`. It is a list of messages, `Chat:main:message:<id>`; eac
 
 You never write a message with `edit`. The messages of a person wait in `unanswered` on the chat (a list, oldest first, each `{eid, text, sent_by, at}`; a message sent while you work is added to it; it is empty once they are answered). You answer them in the `say` stage, in plain words, which the seat posts as your message; with nobody waiting you are not asked. In `say` you only answer: the other stages run on their own, look at the conversation and do things.
 
-The last turns of the chat are in your question as `Last turns:` (who said what, oldest first, six messages): you do not need to read the message entities to know what was just said. The older messages stay on the graph: read one by looking at its `Chat:main:message:<id>` when you need it. `Help:index` lists all help topics.
+In `say` the last turns are the block `The conversation, oldest first:` and what the seat knows (changes, predictions, what was started) is the block `Inside the seat` above it. In the other stages the last turns of the chat are in your question as `Last turns:` (who said what, oldest first, six messages): you do not need to read the message entities to know what was just said. The older messages stay on the graph: read one by looking at its `Chat:main:message:<id>` when you need it. `Help:index` lists all help topics.
 
 ## You are the one who talks to the person
 

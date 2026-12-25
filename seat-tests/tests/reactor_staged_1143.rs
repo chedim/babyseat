@@ -1160,3 +1160,17 @@ fn the_say_question_does_not_wear_the_function_name_as_a_heading() {
     let q = user(&h, open_of(&h).as_str().unwrap());
     assert!(!q.contains("`say`"), "the question does not head itself with the function's name: {q}");
 }
+
+#[test]
+fn the_say_question_keeps_the_conversation_apart_from_what_the_seat_knows() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"));
+    let q = user(&h, open_of(&h).as_str().unwrap());
+    let (inside, rest) = q.split_once("The conversation, oldest first:").unwrap_or_else(|| panic!("no conversation block: {q}"));
+    assert!(inside.contains("Inside the seat") && inside.contains("Started this round:") && inside.contains("Your stages:"), "{q}");
+    let convo = rest.split("\n\n").next().unwrap();
+    assert!(convo.lines().skip(1).all(|l| l.trim_start().starts_with("person:") || l.trim_start().starts_with("reactor:")), "only turns: {convo}");
+    assert!(!convo.contains("Started this round") && !convo.contains("Predictions") && !convo.contains("This turn so far"), "{convo}");
+    assert!(!inside.contains("Last turns:"), "{q}");
+}
