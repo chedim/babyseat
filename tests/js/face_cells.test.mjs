@@ -37,7 +37,7 @@ const rows = (n) => { const g = [], a = []; for (let j = 0; j < n; j++) { g.push
 const show = (H, pose) => {
   const [word, speaking, at] = how[pose];
   write('NowView:main', 'st', { mood_word: word, mood: null }); write('VoicePage:main', 'speaking', speaking);
-  tick(at); return rows(H);
+  tick(at - 0.1); tick(at); return rows(H);   // the page's clock ticks every tenth: a jump of the clock is a late tick, which slows the head (head_view.test.mjs, the pace)
 };
 write('VoicePage:main', 'running', true); write('HeadView:main', 'yaw', 0); write('HeadView:main', 'pitch', 0);   // front: the turn is face_turn.test.mjs
 let frames = 0;

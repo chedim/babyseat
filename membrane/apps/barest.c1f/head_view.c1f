@@ -31,7 +31,7 @@ HeadView.pose getter: this.poses[this.word] or this.poses['neutral']
 HeadView.ten getter: num(before(str(clock * 10), '.')) if this.voice else 0
 HeadView.ten_of getter: num(before(str(this.ten / 10), '.'))
 HeadView.hun_of getter: num(before(str(this.ten / 100), '.'))
-HeadView.digit getter: this.ten - 10 * this.ten_of
+HeadView.digit getter: this.ten - 10 * this.ten_of if this.allow else [1, 2, 8, 0][num(before(str(((this.ten - this.hs) / 5) - 4 * num(before(str(((this.ten - this.hs) / 5) / 4), '.'))), '.'))]
 HeadView.blink getter: this.ten - 100 * this.hun_of == 0
 HeadView.talk getter:
   WHEN this.digit in [0, 5]: 0.2
@@ -168,14 +168,23 @@ HeadView.swing getter:
   lsw = fold([lw, lw], [[acc[0] + acc[1] * (0 - lw * lw) / ((2 * n) * (2 * n + 1)), acc[1] * (0 - lw * lw) / ((2 * n) * (2 * n + 1))] for n in this.ns])[0]
   lsq = fold([lq, lq], [[acc[0] + acc[1] * (0 - lq * lq) / ((2 * n) * (2 * n + 1)), acc[1] * (0 - lq * lq) / ((2 * n) * (2 * n + 1))] for n in this.ns])[0]
   [num(before(str(14 * lsw + (0.5 if lsw >= 0 else -0.5)), '.')), num(before(str(6 * lsq + (0.5 if lsq >= 0 else -0.5)), '.'))]
-HeadView.ky getter: (this.yaw if this.yaw != None else (this.swing[0] if this.voice else 0))
-HeadView.kp getter: (this.pitch if this.pitch != None else (this.swing[1] if this.voice else 0))
+HeadView.ky getter: (this.yaw if this.yaw != None else (this.swing[0] if (this.voice and this.allow) else 0))
+HeadView.kp getter: (this.pitch if this.pitch != None else (this.swing[1] if (this.voice and this.allow) else 0))
 HeadView.tn getter: 1 if (this.ky != 0 or this.kp != 0) else 0
 HeadView.ns getter: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13]
 HeadView.trig getter:
   ly = this.ky * 0.017453292519943295
   lp = this.kp * 0.017453292519943295
   [fold([ly, ly], [[acc[0] + acc[1] * (0 - ly * ly) / ((2 * n) * (2 * n + 1)), acc[1] * (0 - ly * ly) / ((2 * n) * (2 * n + 1))] for n in this.ns])[0], fold([1.0, 1.0], [[acc[0] + acc[1] * (0 - ly * ly) / ((2 * n - 1) * (2 * n)), acc[1] * (0 - ly * ly) / ((2 * n - 1) * (2 * n))] for n in this.ns])[0], fold([lp, lp], [[acc[0] + acc[1] * (0 - lp * lp) / ((2 * n) * (2 * n + 1)), acc[1] * (0 - lp * lp) / ((2 * n) * (2 * n + 1))] for n in this.ns])[0], fold([1.0, 1.0], [[acc[0] + acc[1] * (0 - lp * lp) / ((2 * n - 1) * (2 * n)), acc[1] * (0 - lp * lp) / ((2 * n - 1) * (2 * n))] for n in this.ns])[0]]
+-- ---- the pace (docs/console-face.md 5g, "the head never degrades the page"): the clock ticks every tenth of a second, so a tick that comes more than two tenths after the one before, at the same grid, while the head is sweeping or speaking and the page is shown, says the engine was
+-- busy with the last frame; the grid is then marked slow (`slow` = its rows): the idle sweep stops (the flat face, the cheap path) and the mouth steps at most every half second. Not counted: the first two ticks of a grid (its texture is built then), a gap of more than ten seconds
+-- (a page that slept), a hidden page (the browser slows its timers). A new grid is tried again. CONSTANTS, PROPOSALS NOT APPROVED: two tenths, ten seconds, the half second step.
+HeadView.allow getter: this.slow != this.H
+HeadView.ten on-setter head-beat:
+  WHEN this.voice and this.H != None:
+    ('HeadView:main').slow = this.H if (this.mark != None and this.mark[1] == this.H and this.mark[2] >= 2 and this.ten - this.mark[0] > 2 and this.ten - this.mark[0] <= 100 and (this.speaking or (this.allow and this.yaw == None)) and ${'Conn:page'}['hidden'] != True) else this.slow
+    ('HeadView:main').mark = [this.ten, this.H, ((this.mark[2] + 1) if (this.mark != None and this.mark[1] == this.H) else 1)]
+
 -- the ray's constants of the turned head: [cos yaw, sin yaw, cos pitch, sin pitch, B = R^T (0, 0, 1) (3 numbers), and `al` of the quadric]
 HeadView.AN getter:
   WHEN this.K == None: None

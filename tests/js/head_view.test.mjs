@@ -118,11 +118,47 @@ assert.equal(cells().g, [...closed][0], 'silent again: the closed mouth is back'
  // the idle turn: with nobody writing a yaw the head sweeps by itself in whole degrees of the clock (a sine, 14 degrees of yaw, 6 of pitch, a step every half second), and the cells follow
 write('HeadView:main', 'yaw', null); write('HeadView:main', 'pitch', null);
 const turned = new Set(); const yaws = new Set();
-for (let i = 0; i < 24; i++) { tick(1100.0 + i * 0.5); turned.add(cells().g); yaws.add(get('HeadView:main').ky); }
+for (let i = 0; i < 120; i++) { tick(1100.0 + i * 0.1); if (i % 5 === 0) { turned.add(cells().g); yaws.add(get('HeadView:main').ky); } }   // the page's clock ticks every tenth of a second
 assert.ok(yaws.size >= 6, 'the idle sweep turns the head through several degrees: ' + [...yaws]);
 assert.ok(Math.max(...yaws) <= 14 && Math.min(...yaws) >= -14, 'and stays within 14 degrees of yaw');
 assert.ok(turned.size >= 6, 'and the cells follow the turn');
 tick(1100.0); const at0 = get('HeadView:main').ky; tick(1100.2); assert.equal(get('HeadView:main').ky, at0, 'a turn changes only on the half second');
+
+// THE PACE (docs/console-face.md 5g): the head never degrades the page. The page's clock ticks every tenth of a second and reads the time, so a tick that comes late says the engine was busy with
+// the last frame: a gap of more than two tenths between ticks of the same grid, while the head is turned (or speaking) and the page is shown, stops the idle sweep at that grid and slows the mouth.
+const hv = () => get('HeadView:main');
+assert.equal(hv().allow, true, 'a head that keeps up with the clock turns');
+assert.notEqual(hv().slow, hv().H, 'and no grid is marked slow');
+const untilTurned = () => { for (let i = 0; i < 400 && hv().tn !== 1; i++) tick(t + 0.1); assert.equal(hv().tn, 1, 'the head is turned'); };
+// a tick that comes more than ten seconds late is a page that was asleep: not counted
+untilTurned(); tick(t + 20);
+assert.equal(hv().allow, true, 'a page that slept is not a slow head');
+// the first late tick after a new grid is the texture being built: not counted
+write('DomNode:now:head', 'size', { w: 390, h: 390 }); tick(t + 1.5);
+assert.equal(hv().H, 27, 'a side of 390 px is 27 rows');
+assert.equal(hv().allow, true, 'the texture of a new grid is not a slow frame');
+// a hidden page's timers are slowed by the browser: not the head's doing
+untilTurned(); write('Conn:page', 'hidden', true); tick(t + 1.5);
+assert.equal(hv().allow, true, 'a hidden page is not a slow head');
+write('Conn:page', 'hidden', false); tick(t + 0.1);
+// the engine is busy: the next tick comes a second and a half late while the head is turned and the page is shown
+untilTurned(); tick(t + 1.5);
+assert.equal(hv().allow, false, 'a late tick marks the grid slow');
+assert.equal(hv().slow, hv().H);
+assert.equal(hv().tn, 0, 'the idle sweep stops');
+assert.equal(hv().ky, 0, 'the face is drawn flat');
+for (let i = 0; i < 12; i++) { tick(t + 0.5); assert.equal(hv().ky, 0, 'and stays flat'); }
+// the mouth steps at most every half second at a slow grid (it changes every tenth at a grid that keeps up)
+write('VoicePage:main', 'speaking', true);
+let same = 0, moved = 0, prev = cells().g; for (let i = 0; i < 10; i++) { tick(t + 0.1); const now = cells().g; if (now === prev) same++; else moved++; prev = now; }
+assert.ok(moved <= 3, 'a slow grid\'s mouth moves at most every half second: ' + moved + ' changes in a second');
+write('VoicePage:main', 'speaking', false);
+// a new grid (the window is resized) is tried again
+write('DomNode:now:head', 'size', { w: 420, h: 420 }); tick(t + 0.1);
+assert.equal(hv().H, 30);
+assert.equal(hv().allow, true, 'another grid is tried again');
+for (let i = 0; i < 20; i++) tick(t + 0.1);
+assert.equal(hv().allow, true, 'and a head that keeps up keeps turning');
 // the boop: a click on the head shows the character's next poke for three seconds, then it goes
 assert.equal(get('DomNode:now:head:line').hidden, true, 'no line before a boop');
 tick(1200.0); write('DomNode:now:head', 'clicked', 1200.0); tick(1200.1);
