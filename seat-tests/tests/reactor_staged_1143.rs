@@ -859,3 +859,60 @@ fn what_the_person_asked_stays_in_front_of_the_work_stages_after_the_say_and_end
     for _ in 0..12 { if h.get("membrane::Chat:main", "srequest") == json!([]) { break; } let s = sname(&h); let a = if s == json!("advance") { json!([["noted", "true"]]) } else { json!([]) }; answer(&h, a); }
     assert_eq!(h.get("membrane::Chat:main", "srequest"), json!([]), "the advance ended the round and its request");
 }
+
+const STAGES: [&str; 7] = ["think", "examine", "predict", "edit", "fork", "learn", "advance"];
+fn ans_for(h: &Host) -> J { if sname(h) == json!("advance") { json!([["noted", "true"]]) } else { json!([]) } }
+/// a message arrives while stage `k` is open; say answers it; then every stage has one chance to see it, wrapped around the end of the loop
+fn arrives_at(k: usize) {
+    let h = chat_reactor();
+    h.write("membrane::Chat:main", "last_reply_at", json!(1.0), "person");
+    h.write("membrane::Chat:main", "waiting", json!([]), "person");
+    h.pump();
+    for i in 0..k { assert_eq!(sname(&h), json!(STAGES[i])); answer(&h, ans_for(&h)); }
+    assert_eq!(sname(&h), json!(STAGES[k]));
+    person_writes(&h, "001-a", now());
+    answer(&h, ans_for(&h));
+    assert_eq!(sname(&h), json!("say"), "stage {k}: the next ask is the say");
+    answer(&h, json!("let me do that now"));
+    assert_eq!(replies(&h).len(), 1);
+    let mut seen: Vec<String> = vec![];
+    for _ in 0..16 {
+        if h.get("membrane::Chat:main", "srequest") == json!([]) { break; }
+        let n = sname(&h);
+        let q = user(&h, open_of(&h).as_str().unwrap());
+        assert_eq!(q.matches("still yours to do): 001-a").count(), 1, "stage {k}: {n} is shown the message once: {q}");
+        seen.push(n.as_str().unwrap().to_string());
+        answer(&h, ans_for(&h));
+    }
+    let want: Vec<String> = (0..7).map(|j| STAGES[(k + 1 + j) % 7].to_string()).collect();
+    assert_eq!(seen, want, "stage {k}: every stage has one chance, wrapped around the end of the loop");
+    assert_eq!(h.get("membrane::Chat:main", "srequest"), json!([]), "then it leaves");
+    assert_eq!(replies(&h).len(), 1, "say fired once");
+}
+#[test] fn a_message_arriving_at_think_is_seen_by_every_stage_once() { arrives_at(0); }
+#[test] fn a_message_arriving_at_examine_is_seen_by_every_stage_once() { arrives_at(1); }
+#[test] fn a_message_arriving_at_predict_is_seen_by_every_stage_once() { arrives_at(2); }
+#[test] fn a_message_arriving_at_edit_is_seen_by_every_stage_once() { arrives_at(3); }
+#[test] fn a_message_arriving_at_fork_is_seen_by_every_stage_once() { arrives_at(4); }
+#[test] fn a_message_arriving_at_learn_is_seen_by_every_stage_once() { arrives_at(5); }
+#[test] fn a_message_arriving_at_advance_is_seen_by_every_stage_once() { arrives_at(6); }
+#[test]
+fn two_messages_in_a_row_each_get_their_own_coverage() {
+    let h = chat_reactor();
+    h.write("membrane::Chat:main", "last_reply_at", json!(1.0), "person");
+    h.write("membrane::Chat:main", "waiting", json!([]), "person");
+    h.pump();
+    answer(&h, json!([]));
+    person_writes(&h, "001-a", now());
+    answer(&h, json!([]));
+    answer(&h, json!("one"));
+    answer(&h, json!([])); // predict
+    person_writes(&h, "002-b", now());
+    answer(&h, json!([])); // edit... say first
+    assert_eq!(sname(&h), json!("say"));
+    answer(&h, json!("two"));
+    assert_eq!(replies(&h).len(), 2);
+    for _ in 0..30 { if h.get("membrane::Chat:main", "srequest") == json!([]) { break; } answer(&h, ans_for(&h)); }
+    assert_eq!(h.get("membrane::Chat:main", "srequest"), json!([]), "both left");
+    assert_eq!(replies(&h).len(), 2, "say fired once for each");
+}
