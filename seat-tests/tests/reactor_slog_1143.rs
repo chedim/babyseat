@@ -15,8 +15,8 @@ fn the_log_of_an_edit_of_the_reactor_itself_leaves_out_the_reactors_own_record()
     h.load_app(&root.join("membrane/packs/boot.c1f"), true).unwrap();
     for n in ["cron", "fs", "llm_peer", "semtext", "fetch", "mentions", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
     h.rebuild();
-    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "visits": [["File:/x", "why", "VISITMARK"]], "stack": [{"t": "Reactor:1", "c": ""}],
-        "slog": [{"s": "edit", "c": [["Reactor:1", "server", "\"claude\""]], "r": "done", "n": []}]})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "visits": [["File:/x", "why", "VISITMARK", ""]], "stack": [{"t": "Reactor:1", "c": ""}],
+        "slog": [{"s": "edit", "c": [["Reactor:1", "server", "\"claude\"", ""]], "r": "done", "n": []}]})), "person");
     h.pump();
     let t = h.get("Reactor:1", "slogtext");
     let t = t.as_str().unwrap();
@@ -34,8 +34,8 @@ fn the_log_names_the_reactor_without_its_namespace_and_still_leaves_out_its_own_
     h.load_app(&root.join("membrane/packs/boot.c1f"), true).unwrap();
     for n in ["cron", "fs", "llm_peer", "semtext", "fetch", "mentions", "reactor"] { h.load_pack(n, &std::fs::read_to_string(root.join(format!("membrane/packs/{n}.c1f"))).unwrap()).unwrap(); }
     h.rebuild();
-    h.born("membrane::Reactor:2", "Reactor", props(json!({"server": "claude", "visits": [["File:/x", "why", "VISITMARK"]], "stack": [{"t": "membrane::Reactor:2", "c": ""}],
-        "slog": [{"s": "edit", "c": [["Reactor:2", "server", "\"claude\""]], "r": "done", "n": []}]})), "person");
+    h.born("membrane::Reactor:2", "Reactor", props(json!({"server": "claude", "visits": [["File:/x", "why", "VISITMARK", ""]], "stack": [{"t": "membrane::Reactor:2", "c": ""}],
+        "slog": [{"s": "edit", "c": [["Reactor:2", "server", "\"claude\"", ""]], "r": "done", "n": []}]})), "person");
     h.pump();
     let t = h.get("membrane::Reactor:2", "slogtext");
     let t = t.as_str().unwrap();

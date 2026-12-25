@@ -49,35 +49,37 @@ What the branch returns, or the error it raises, comes back to you in the next q
 
 `edit` writes one property of one entity.
 
-Each call is a list of 3 arguments.
+Each call is a list of 4 arguments.
 Argument 1, the entity: an entity id.
 Argument 2, the property: a property of that entity.
 Argument 3, the value: the new value. An object or a list is written as JSON text, and any other value as text.
+Argument 4, the stage that gets the result (what was written): one of `fork`, `hold`, `release`, `learn`, `advance`, `say`, or an empty text, as for `think`. What you route to `say` is what you tell the person.
 
-What changed is listed above the question, one line for each value: `entity.property: old -> new`. To write a value of `Thing:a.n`, the call is `["Thing:a", "n", "5"]`. Write every property you know in one answer.
+What changed is listed above the question, one line for each value: `entity.property: old -> new`. To write a value of `Thing:a.n`, the call is `["Thing:a", "n", "5", ""]`. Write every property you know in one answer.
 
-    [["Thing:a", "n", "5"], ["Thing:a", "m", "[1, 2]"]]
+    [["Thing:a", "n", "5", ""], ["Thing:a", "m", "[1, 2]", ""]]
 
 You never speak to the person with `edit`: when someone is owed an answer you are asked a separate question, `say`, and you answer it in plain words, which are posted as your message. What you started and what came of it is listed in that question; say only what it shows. Writing a `Chat:` entity here is refused (except `sleep` of `Chat:main`).
 
 To run a program, write `argv` of a new `os::Process:<key>`, where `<key>` is a name you choose, then write `members` of `os::Processes:running`: the keys it has, and the new key (the `<key>` of `os::Process:<key>`, as `uname1`: every build of the peer takes a key, an older one refuses the id `os::Process:uname1`). To run `uname -a`:
 
-    [["os::Process:uname1", "argv", "[\"uname\", \"-a\"]"], ["os::Processes:running", "members", "[\"uname1\"]"]]
+    [["os::Process:uname1", "argv", "[\"uname\", \"-a\"]", ""], ["os::Processes:running", "members", "[\"uname1\"]", ""]]
 
 To stop a program, write `members` of `os::Processes:running` without it. The entity is shown to you under HELD while it runs. Before the program has ended there is no output: hold it, and end the round with `advance` and `false`. You are asked again when it changes, and then HELD shows its `status`, `rc` and `output`: say what the output says, in the words it has, never what you expect it to say.
 
 To keep a fact, write `text` of `Memory:<name>`:
 
-    [["Memory:color", "text", "green"]]
+    [["Memory:color", "text", "green", ""]]
 
 ## fork
 
 `fork` hands a job to a worker that runs beside you on a model.
 
-Each call is a list of 3 arguments.
+Each call is a list of 4 arguments.
 Argument 1, the job: what the worker is to do, in your own words.
 Argument 2, the model: `Peer:<name>` of the model that does it, or an empty text for the model the seat gives workers (yours when it gives none).
 Argument 3, the entity: an entity the worker watches and works on, like a task or a process, or an empty text for none. An entity has one live fork.
+Argument 4, the stage that gets the result (that the worker was started): one of `hold`, `release`, `learn`, `advance`, or an empty text, as for `think`.
 
 The worker asks its own questions, as you do, and when it is done its note comes back to you as `ForkReport:<id>`, shown once in a later question. While it works the question lists it as `running`. You do not wait for it. A worker never speaks to the person: you read its note and tell the person what you want to, when you want to. An empty list forks nothing.
 
