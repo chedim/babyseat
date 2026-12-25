@@ -1,8 +1,8 @@
-"""A fake release for the seat runner's tests (#1143): a dist folder whose bin/cliffvm is a tiny Python script (never the real seat), packed the way
+"""A fake release for the seat runner's tests (#1143): a dist folder whose bin/cliffvm and bin/seat-launcher are a tiny Python script (never the real seat), packed the way
 scripts/dist/build.sh --archive packs one (one top folder, MANIFEST.sha256, a .sha256 sidecar), and a release server on 127.0.0.1 that serves the files
 of a folder and counts what it was asked.
 
-The fake `cliffvm serve` reads <data dir>/fake.json (what the test wants it to do) and appends one line per start to <data dir>/fake-runs.jsonl (its argv,
+The fake `seat-launcher` reads <data dir>/fake.json (what the test wants it to do) and appends one line per start to <data dir>/fake-runs.jsonl (its argv,
 its environment and its pid):
   {"mode": "ok"}                       writes admin.token, answers GET /global/health with that token (Basic or Bearer), 401 without; SIGTERM exits 0
   {"mode": "ok", "exit_after": S, "code": C}   the same, then exits C after S seconds
@@ -34,7 +34,6 @@ if a[:2] == ["token", "mint"]:
     open(f, "w").write(str(n))
     print(f"minted-{n}")
     sys.exit(0)
-assert a[0] == "serve", a
 data = opt("--data-dir")
 port = int(opt("--port"))
 bind = opt("--bind")
@@ -45,7 +44,7 @@ except OSError:
 with open(os.path.join(data, "fake-runs.jsonl"), "a") as f:
     f.write(json.dumps({"argv": sys.argv, "env": dict(os.environ), "pid": os.getpid(), "cwd": os.getcwd()}) + "\n")
 mode = want.get("mode", "ok")
-print("cliffvm serve: data " + data, flush=True)
+print("seat-launcher: data " + data, flush=True)
 sys.stderr.write("cliffvm: a token-shaped string eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiJ9.c2lnbmF0dXJl and a key sk-ant-SECRET-abcdef\n"); sys.stderr.flush()
 if mode == "exit":
     sys.stderr.write("cliffvm: the fake was told to fail\n"); sys.stderr.flush()
@@ -113,6 +112,8 @@ def make_dist(d: Path, version: str) -> Path:
     (d / "packs").mkdir(exist_ok=True)
     (d / "bin" / "cliffvm").write_text(fake_binary())
     (d / "bin" / "cliffvm").chmod(0o755)
+    (d / "bin" / "seat-launcher").write_text(fake_binary())   # the same script: `token mint` is the cliffvm's, a start is the seat-launcher's
+    (d / "bin" / "seat-launcher").chmod(0o755)
     (d / "packs" / "boot.c1f").write_text("PACK boot 1\n")
     (d / "VERSION").write_text(version + "\n")
     manifest(d)

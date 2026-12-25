@@ -198,7 +198,7 @@ def test_the_seat_starts_with_secrets_only_in_its_environment_and_stops_with_sig
     p, data, r, status, pid = run(go())
     assert status == 200 and p.url == f"http://127.0.0.1:{p.port}" and p.token == f"tok-{pid}"
     argv = r["argv"]
-    assert argv[1:8] == ["serve", "--port", str(p.port), "--bind", "127.0.0.1", "--data-dir", str(data)]
+    assert argv[1:7] == ["--port", str(p.port), "--bind", "127.0.0.1", "--data-dir", str(data)]
     assert all(CLAUDE_KEY not in a for a in argv), "a secret is never an argument"
     assert r["env"]["ANTHROPIC_API_KEY"] == CLAUDE_KEY
     assert "SUPERVISOR_TOKEN" not in r["env"] and "HASS_TOKEN_SOMETHING" not in r["env"]
@@ -206,7 +206,7 @@ def test_the_seat_starts_with_secrets_only_in_its_environment_and_stops_with_sig
     assert not alive(pid), "stopped"
     assert not (data / "seat.pid").exists()
     logged = "\n".join(rec.getMessage() for rec in caplog.records)
-    assert "cliffvm serve: data" in logged, "the seat's lines reach the logger"
+    assert "seat-launcher: data" in logged, "the seat's lines reach the logger"
     assert CLAUDE_KEY not in logged and "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiJ9" not in logged and p.token not in logged, "no secret is logged"
 
 
@@ -320,7 +320,7 @@ def test_an_orphan_seat_of_this_data_folder_is_stopped_before_a_start_and_anothe
     _fast(p, STOP_GRACE_S=1)            # the orphan here is this test's child: it stays a zombie until the test reaps it
     (data / "fake.json").write_text(json.dumps({"mode": "ok"}))
     port = sr.free_port(0)
-    orphan = subprocess.Popen([str(p.binary), "serve", "--port", str(port), "--bind", "127.0.0.1", "--data-dir", str(data)],
+    orphan = subprocess.Popen([str(p.binary.with_name("seat-launcher")), "--port", str(port), "--bind", "127.0.0.1", "--data-dir", str(data)],
                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     other = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"])
     try:

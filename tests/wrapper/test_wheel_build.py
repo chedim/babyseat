@@ -36,6 +36,9 @@ def make_dist(d: Path, version: str = __version__) -> Path:
     exe = d / "bin" / "cliffvm"
     exe.write_text('#!/bin/sh\necho "cliffvm ' + version + '"\n')
     exe.chmod(0o755)
+    seat = d / "bin" / "seat-launcher"
+    seat.write_text('#!/bin/sh\necho "seat-launcher $*"\n')
+    seat.chmod(0o755)
     (d / "packs" / "boot.c1f").write_text("PACK boot 1\n")
     (d / "apps" / "barest.packs").write_text("boot\n")
     (d / "apps" / "barest.c1f" / "app.c1f").write_text("x\n")

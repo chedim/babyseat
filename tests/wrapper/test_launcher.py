@@ -14,26 +14,26 @@ from membrane import __version__, launcher  # noqa: E402
 
 @pytest.fixture
 def exe(tmp_path, monkeypatch):
-    """a fake binary, named by $CLIFFVM; execv is recorded instead of run"""
-    p = tmp_path / "cliffvm"
+    """a fake seat-launcher beside the cliffvm that $CLIFFVM names; execv is recorded instead of run"""
+    p = tmp_path / "seat-launcher"
     p.write_text("#!/bin/sh\n")
     p.chmod(p.stat().st_mode | stat.S_IXUSR)
-    monkeypatch.setenv("CLIFFVM", str(p))
+    monkeypatch.setenv("CLIFFVM", str(tmp_path / "cliffvm"))
     calls = []
     monkeypatch.setattr(os, "execv", lambda path, argv: calls.append((path, argv)))
     return p, calls
 
 
-def test_the_arguments_are_forwarded_to_serve_untouched(exe):
+def test_the_arguments_are_forwarded_to_the_seat_untouched(exe):
     p, calls = exe
     launcher.main(["--port", "4311", "--fact", "operator=ann"])
-    assert calls == [(str(p), [str(p), "serve", "--port", "4311", "--fact", "operator=ann"])]
+    assert calls == [(str(p), [str(p), "--port", "4311", "--fact", "operator=ann"])]
 
 
-def test_no_arguments_is_just_serve(exe):
+def test_no_arguments_is_just_the_seat(exe):
     p, calls = exe
     launcher.main([])
-    assert calls == [(str(p), [str(p), "serve"])]
+    assert calls == [(str(p), [str(p)])]
 
 
 def test_the_wheels_binary_is_found_without_the_override(tmp_path, monkeypatch):
@@ -41,18 +41,18 @@ def test_the_wheels_binary_is_found_without_the_override(tmp_path, monkeypatch):
     here = tmp_path / "membrane"
     b = here / "dist" / "bin"
     b.mkdir(parents=True)
-    (b / "cliffvm").write_text("#!/bin/sh\n")
-    (b / "cliffvm").chmod(0o755)
+    (b / "seat-launcher").write_text("#!/bin/sh\n")
+    (b / "seat-launcher").chmod(0o755)
     monkeypatch.setattr(launcher, "HERE", here)
-    assert launcher.binary() == str(b / "cliffvm")
+    assert launcher.binary() == str(b / "seat-launcher")
 
 
 def test_the_override_beats_the_wheels_binary(exe, monkeypatch, tmp_path):
     p, _ = exe
     here = tmp_path / "membrane"
     (here / "dist" / "bin").mkdir(parents=True)
-    (here / "dist" / "bin" / "cliffvm").write_text("x")
-    (here / "dist" / "bin" / "cliffvm").chmod(0o755)
+    (here / "dist" / "bin" / "seat-launcher").write_text("x")
+    (here / "dist" / "bin" / "seat-launcher").chmod(0o755)
     monkeypatch.setattr(launcher, "HERE", here)
     assert launcher.binary() == str(p)
 
@@ -93,7 +93,7 @@ def test_a_flag_of_the_old_python_seat_names_the_flags_serve_takes_and_exits_2(a
     assert len(err.strip().splitlines()) <= 5
 
 
-def test_the_old_flags_are_a_short_list_of_exact_names_and_none_is_a_serve_flag():
+def test_the_old_flags_are_a_short_list_of_exact_names_and_none_is_a_seat_flag():
     assert 5 <= len(launcher.OLD_FLAGS) <= 30
     assert not {"--port", "--data-dir", "--bind", "--fact", "--store", "--root", "--legacy"} & set(launcher.OLD_FLAGS)
 
@@ -101,7 +101,7 @@ def test_the_old_flags_are_a_short_list_of_exact_names_and_none_is_a_serve_flag(
 def test_a_flag_that_only_starts_like_an_old_one_is_passed_through(exe):
     p, calls = exe
     launcher.main(["--fact", "model=--model", "--models-dir", "x"])          # values and unknown flags are cliffvm's to judge
-    assert calls == [(str(p), [str(p), "serve", "--fact", "model=--model", "--models-dir", "x"])]
+    assert calls == [(str(p), [str(p), "--fact", "model=--model", "--models-dir", "x"])]
 
 
 def test_version_prints_the_wheels_version_and_needs_no_binary(monkeypatch, capsys):
@@ -138,7 +138,7 @@ def _dist(tmp_path, monkeypatch, version, mode=0o755):
     monkeypatch.delenv("CLIFFVM", raising=False)
     here = tmp_path / "membrane"
     (here / "dist" / "bin").mkdir(parents=True)
-    exe = here / "dist" / "bin" / "cliffvm"
+    exe = here / "dist" / "bin" / "seat-launcher"
     exe.write_text("#!/bin/sh\n")
     exe.chmod(mode)
     if version is not None:
@@ -165,12 +165,12 @@ def test_a_dist_without_a_version_file_is_refused(tmp_path, monkeypatch):
     assert e.value.code == 1
 
 
-def test_the_matching_dist_runs_serve_with_the_arguments(tmp_path, monkeypatch):
+def test_the_matching_dist_runs_the_seat_with_the_arguments(tmp_path, monkeypatch):
     exe = _dist(tmp_path, monkeypatch, __version__)
     calls = []
     monkeypatch.setattr(os, "execv", lambda path, argv: calls.append((path, argv)))
     launcher.main(["--port", "0"])
-    assert calls == [(str(exe), [str(exe), "serve", "--port", "0"])]
+    assert calls == [(str(exe), [str(exe), "--port", "0"])]
 
 
 def test_a_lost_exec_bit_is_restored_not_fatal(tmp_path, monkeypatch):

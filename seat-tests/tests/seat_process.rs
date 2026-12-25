@@ -403,19 +403,19 @@ fn an_entity_carries_two_extra_classes_getters_setters_queries_and_a_restart() {
 fn the_seat_script_forwards_each_fact_to_cliffvm_run() {
     // a fake cliffvm (the CLIFFVM variable) writes the arguments it was given, one per line; no seat starts
     let dir = tmp("seatscript");
-    let fake = dir.join("fake-cliffvm");
+    let fake = dir.join("seat-launcher");
     std::fs::write(&fake, "#!/bin/sh\nfor a in \"$@\"; do echo \"$a\"; done > \"$ARGS_OUT\"\n").unwrap();
     { use std::os::unix::fs::PermissionsExt; std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap(); }
     let out = dir.join("args");
     let st = Command::new(repo().join("scripts/seat"))
         .args(["--store", dir.join("s.sqlite").to_str().unwrap(), "--port", "0", "--fact", "request_keep_s=0", "--fact", "chat_max_turns=5"])
-        .env("CLIFFVM", &fake).env("CLAUDE_BIN", "/bin/echo").env("ARGS_OUT", &out)
+        .env("CLIFFVM", dir.join("cliffvm")).env("CLAUDE_BIN", "/bin/echo").env("ARGS_OUT", &out)
         .stdout(Stdio::null()).status().unwrap();
     assert!(st.success());
     let args: Vec<String> = std::fs::read_to_string(&out).unwrap().lines().map(String::from).collect();
     let facts: Vec<&str> = args.windows(2).filter(|w| w[0] == "--fact").map(|w| w[1].as_str()).collect();
-    // the wrapper is `cliffvm serve` on this checkout's membrane/ folder (the finding of packs, the strict door and the defaults are serve's and launcher.c1f's: native/tests/serve_1143.rs); the operator's facts go on as given, in order
-    assert_eq!(args[0], "serve");
+    // the wrapper is `seat-launcher` on this checkout's membrane/ folder (the finding of packs, the strict door and the defaults are seat-launcher's and launcher.c1f's: seat-tests/tests/seat_start_1143.rs); the operator's facts go on as given, in order
+    assert_eq!(args[0], "--root", "the wrapper starts seat-launcher on the checkout's membrane/ folder");
     assert!(args.windows(2).any(|w| w[0] == "--root" && w[1].ends_with("/membrane")), "{args:?}");
     assert!(args.windows(2).any(|w| w[0] == "--store" && w[1] == dir.join("s.sqlite").to_str().unwrap()), "{args:?}");
     assert_eq!(facts, ["request_keep_s=0", "chat_max_turns=5"], "{args:?}");
@@ -427,14 +427,14 @@ fn the_seat_script_forwards_each_fact_to_cliffvm_run() {
 fn the_launch_scripts_switch_the_login_on_only_when_asked_and_otherwise_leave_the_api_key_default() {
     for script in ["scripts/seat"] {
         let dir = tmp("scripts-auth");
-        let fake = dir.join("fake-cliffvm");
+        let fake = dir.join("seat-launcher");
         std::fs::write(&fake, "#!/bin/sh\nfor a in \"$@\"; do echo \"$a\"; done > \"$ARGS_OUT\"\n").unwrap();
         { use std::os::unix::fs::PermissionsExt; std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).unwrap(); }
         let out = dir.join("args");
         let go = |login: bool| -> Vec<String> {
             let mut c = Command::new(repo().join(script));
             c.args(["--data-dir", dir.join("data").to_str().unwrap(), "--port", "0"]);
-            c.env("CLIFFVM", &fake).env("CLAUDE_BIN", "/bin/echo").env("ARGS_OUT", &out).env_remove("CLAUDE_AUTH").env_remove("ANTHROPIC_API_KEY");
+            c.env("CLIFFVM", dir.join("cliffvm")).env("CLAUDE_BIN", "/bin/echo").env("ARGS_OUT", &out).env_remove("CLAUDE_AUTH").env_remove("ANTHROPIC_API_KEY");
             if login { c.env("CLAUDE_AUTH", "login"); }
             assert!(c.stdout(Stdio::null()).stderr(Stdio::null()).status().unwrap().success(), "{script}");
             std::fs::read_to_string(&out).unwrap().lines().map(String::from).collect()

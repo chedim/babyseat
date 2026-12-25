@@ -154,7 +154,7 @@ fn the_boot_facts_packs_read_are_registered_and_the_wired_ones_are_written_by_th
     let facts = reg["facts"].as_object().expect("facts: {name: {wired, why}}");
     // the launcher is what tells the seat its facts: the `cliffvm run` command line and the boot (cli.rs, host.rs) and the release launcher's own `--fact` list (scripts/seat)
     let launcher = std::fs::read_to_string(common::engine_dir().join("src/cli.rs")).unwrap() + &std::fs::read_to_string(common::engine_dir().join("src/host.rs")).unwrap() + &std::fs::read_to_string(root().join("scripts/seat")).unwrap();
-    // and the defaults `cliffvm serve` tells through the pack packs/launcher.c1f (a setter on Boot.started writes `this.<fact> = ...` when none was told)
+    // and the defaults `seat-launcher` tells through the pack packs/launcher.c1f (a setter on Boot.started writes `this.<fact> = ...` when none was told)
     let launcher = launcher + &std::fs::read_to_string(root().join("membrane/packs/launcher.c1f")).unwrap();
     let mut bad = vec![];
     for id in &read {
@@ -343,7 +343,7 @@ fn the_inferred_types_of_every_pack_match_the_reviewed_snapshot() {
 
 #[test]
 fn the_packs_of_the_older_single_list_are_the_packs_of_the_graph_and_the_seat() {
-    // `seat-launcher` loads apps/graph.packs then apps/seat.packs; `cliffvm serve` and most tests load apps/barest.packs. A pack listed in one only is a pack Memo runs without (or tests never saw).
+    // `seat-launcher` loads apps/graph.packs then apps/seat.packs; `seat-launcher` and most tests load apps/barest.packs. A pack listed in one only is a pack Memo runs without (or tests never saw).
     let r = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap();
     let names = |f: &str| -> std::collections::BTreeSet<String> { std::fs::read_to_string(r.join(format!("membrane/apps/{f}.packs"))).unwrap().lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(String::from).collect() };
     let both: std::collections::BTreeSet<String> = names("graph").union(&names("seat")).cloned().collect();

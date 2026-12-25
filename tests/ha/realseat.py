@@ -162,8 +162,6 @@ class ReleaseSeat(RealSeat):
 
     def start(self) -> "ReleaseSeat":
         d = self.dir
-        if "unknown command" in subprocess.run([str(self.bin), "serve", "--help"], capture_output=True, text=True, timeout=30).stderr:
-            pytest.skip("this engine has no `cliffvm serve` (cliffvm 0.7.6 moved it to bin/seat-launcher), which scripts/seat and the launcher still call")
         env = dict(os.environ, ANTHROPIC_API_KEY="sk-ant-harness-default-0000", CLIFFVM=str(self.bin))
         self.child = subprocess.Popen(["sh", str(ROOT / "scripts" / "seat"), "--data-dir", str(d), "--port", "0", "--fact", "seat_default=claude"], cwd=ROOT, env=env, stdout=subprocess.PIPE,
                                       stderr=subprocess.DEVNULL, text=True)

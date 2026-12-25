@@ -22,7 +22,7 @@ def fake(d: Path, *names: str) -> Path:
 def test_the_bridge_beside_the_binary_goes_into_bin_and_the_manifest():
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
-        r = build(fake(t / "target", "cliffvm", "graphlink-bridge"), t / "dist")
+        r = build(fake(t / "target", "cliffvm", "seat-launcher", "graphlink-bridge"), t / "dist")
         assert r.returncode == 0, r.stderr
         b = t / "dist" / "bin" / "graphlink-bridge"
         assert b.is_file() and os.access(b, os.X_OK)
@@ -32,6 +32,6 @@ def test_the_bridge_beside_the_binary_goes_into_bin_and_the_manifest():
 def test_a_build_with_no_bridge_beside_the_binary_still_builds():
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)
-        r = build(fake(t / "target", "cliffvm"), t / "dist")
+        r = build(fake(t / "target", "cliffvm", "seat-launcher"), t / "dist")
         assert r.returncode == 0, r.stderr
         assert not (t / "dist" / "bin" / "graphlink-bridge").exists()

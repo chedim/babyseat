@@ -100,7 +100,7 @@ def test_the_image_is_small_not_root_and_has_no_claude_cli_python_or_rust():
 
 def test_the_entrypoint_execs_serve_on_4096_bound_for_the_bridge_with_the_data_volume():
     e = (ROOT / "docker" / "docker-entrypoint.sh").read_text()
-    assert "exec /opt/babyseat/bin/cliffvm serve --port 4096 --bind 0.0.0.0 --data-dir /data" in e
+    assert "exec /opt/babyseat/bin/seat-launcher --port 4096 --bind 0.0.0.0 --data-dir /data" in e
     assert "set -eu" in e
 
 

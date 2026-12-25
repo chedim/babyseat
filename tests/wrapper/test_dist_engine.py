@@ -14,6 +14,8 @@ def fake_bin(d: Path, says: str) -> Path:
     exe = d / "cliffvm"
     exe.write_text(f'#!/bin/sh\n[ "$1" = "--version" ] && echo "cliffvm {says}" && exit 0\nexit 1\n')
     exe.chmod(0o755)
+    (d / "seat-launcher").write_text("#!/bin/sh\nexit 0\n")
+    (d / "seat-launcher").chmod(0o755)
     return exe
 
 

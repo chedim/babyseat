@@ -1,5 +1,5 @@
 //! The dist folder (#1143, docs/packaging-plan.md): `scripts/dist/build.sh` assembles `dist/<version>/{bin/cliffvm, packs/, apps/, VERSION, MANIFEST.sha256}` from a release
-//! build, and `cliffvm serve` run from THAT folder (the repo is not named to it) comes up. Built here from the test binary (a release build is CI's step).
+//! build, and `seat-launcher` run from THAT folder (the repo is not named to it) comes up. Built here from the test binary (a release build is CI's step).
 #![cfg(feature = "bin")]
 mod common;
 
@@ -89,7 +89,7 @@ fn the_manifest_is_the_same_for_the_same_inputs() {
 }
 
 #[test]
-fn serve_from_the_built_folder_finds_its_packs_there_and_not_in_the_repo() {
+fn the_seat_launcher_of_the_built_folder_finds_its_packs_there_and_not_in_the_repo() {
     let t = tmp("c");
     let out = t.join("dist").join(version());
     assert!(build(&out, &[]).status.success());
@@ -100,7 +100,7 @@ fn serve_from_the_built_folder_finds_its_packs_there_and_not_in_the_repo() {
     let data = t.join("data");
     let fake = t.join("claude");
     std::fs::write(&fake, "#!/bin/sh\nexit 0\n").unwrap();
-    let mut child = Command::new(out.join("bin/cliffvm")).args(["serve", "--data-dir", data.to_str().unwrap()]).current_dir(&t)
+    let mut child = Command::new(out.join("bin/seat-launcher")).args(["--data-dir", data.to_str().unwrap()]).current_dir(&t)
         .env("CLAUDE_BIN", &fake).env_remove("ANTHROPIC_API_KEY").stdout(Stdio::piped()).stderr(Stdio::null()).spawn().unwrap();
     let mut lines = BufReader::new(child.stdout.take().unwrap()).lines();
     let mut port = 0u16;
@@ -112,6 +112,22 @@ fn serve_from_the_built_folder_finds_its_packs_there_and_not_in_the_repo() {
     let (h, b) = get(port, "/", "");
     assert!(h.starts_with("HTTP/1.1 200") && b.to_lowercase().contains("<html"), "the page comes from the dist's apps/: {h}");
     let _ = child.kill(); let _ = child.wait();
+    let _ = std::fs::remove_dir_all(&t);
+}
+
+#[test]
+fn the_built_folder_ships_the_seats_program_beside_the_engine_and_a_build_without_it_is_refused() {
+    let t = tmp("sl");
+    let out = t.join("dist").join(version());
+    assert!(build(&out, &[]).status.success());
+    assert!(out.join("bin/seat-launcher").is_file(), "the dist has the program a user starts");
+    assert!(std::fs::read_to_string(out.join("MANIFEST.sha256")).unwrap().contains("bin/seat-launcher"), "and its manifest lists it");
+    // an engine folder with no seat-launcher beside bin/cliffvm is refused, not shipped without the seat
+    let bare = t.join("bare/bin");
+    std::fs::create_dir_all(&bare).unwrap();
+    std::fs::copy(cliffvm_bin(), bare.join("cliffvm")).unwrap();
+    let o = Command::new("sh").arg(repo().join("scripts/dist/build.sh")).args(["--bin", bare.join("cliffvm").to_str().unwrap(), "--out", t.join("d2").to_str().unwrap()]).output().unwrap();
+    assert!(!o.status.success() && String::from_utf8_lossy(&o.stderr).contains("seat-launcher"), "{}", String::from_utf8_lossy(&o.stderr));
     let _ = std::fs::remove_dir_all(&t);
 }
 

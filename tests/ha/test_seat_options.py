@@ -21,7 +21,7 @@ def so():
 
 
 def facts(argv, binary="/app/bin/cliffvm"):
-    base = [binary, "serve", "--port", "4096", "--bind", "127.0.0.1", "--data-dir", "/config/membrane"]
+    base = [binary.replace("/cliffvm", "/seat-launcher"), "--port", "4096", "--bind", "127.0.0.1", "--data-dir", "/config/membrane"]
     assert argv[: len(base)] == base, argv
     rest = argv[len(base):]
     assert len(rest) % 2 == 0 and all(x == "--fact" for x in rest[::2]), rest

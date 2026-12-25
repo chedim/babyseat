@@ -26,9 +26,10 @@ def release(tmp_path, target=TARGET, tamper_inner=False, sidecar=True, bad_sidec
     import shutil
     shutil.rmtree(tmp_path / "stage", ignore_errors=True)
     d = make_dist(tmp_path / "stage" / VER, VER)
-    exe = d / "bin" / "cliffvm"
-    exe.write_text('#!/bin/sh\necho "cliffvm $*"\n')
-    exe.chmod(0o755)
+    for n in ("cliffvm", "seat-launcher"):
+        exe = d / "bin" / n
+        exe.write_text(f'#!/bin/sh\necho "{n} $*"\n')
+        exe.chmod(0o755)
     # re-stamp the manifest after the script edit
     lines = [f"{hashlib.sha256(f.read_bytes()).hexdigest()}  {f.relative_to(d).as_posix()}" for f in sorted(p for p in d.rglob("*") if p.is_file() and p.name != "MANIFEST.sha256")]
     (d / "MANIFEST.sha256").write_text("\n".join(lines) + "\n")
@@ -59,9 +60,9 @@ def test_installs_under_the_version_folder_and_links_babyseat(tmp_path):
     assert (root / VER / "VERSION").read_text().strip() == VER
     link = home / ".local" / "bin" / "babyseat"
     assert link.is_symlink()
-    # the command starts the seat: `cliffvm serve <args>` (the fake binary echoes them)
+    # the command starts the seat: `seat-launcher <args>` (the fake binary echoes them)
     o = subprocess.run([str(link), "--port", "0"], capture_output=True, text=True)
-    assert o.stdout.strip() == "cliffvm serve --port 0"
+    assert o.stdout.strip() == "seat-launcher --port 0"
     # it says how to start, and the macOS note
     assert "babyseat" in r.stdout and "4096" in r.stdout
     assert "xattr" in r.stdout or "quarantine" in r.stdout
@@ -110,7 +111,7 @@ def test_running_it_again_upgrades_in_place(tmp_path):
     assert run(tmp_path, rel)[0].returncode == 0
     r, home = run(tmp_path, rel)
     assert r.returncode == 0, r.stderr
-    assert subprocess.run([str(home / ".local" / "bin" / "babyseat"), "x"], capture_output=True, text=True).stdout.strip() == "cliffvm serve x"
+    assert subprocess.run([str(home / ".local" / "bin" / "babyseat"), "x"], capture_output=True, text=True).stdout.strip() == "seat-launcher x"
 
 
 def test_the_prefix_and_bin_dir_can_be_named(tmp_path):
@@ -152,6 +153,8 @@ def test_build_sh_archive_has_the_sha256_sidecar_install_sh_checks(tmp_path):
     fake = tmp_path / "cliffvm"
     fake.write_text('#!/bin/sh\necho "cliffvm $*"\n')
     fake.chmod(0o755)
+    (tmp_path / "seat-launcher").write_text('#!/bin/sh\necho "seat-launcher $*"\n')
+    (tmp_path / "seat-launcher").chmod(0o755)
     ver = (ROOT / "pyproject.toml").read_text().split('version = "')[1].split('"')[0]   # the product's version: the folder's VERSION
     tb = tmp_path / f"babyseat-{ver}-{TARGET}.tar.gz"
     subprocess.run(["sh", str(ROOT / "scripts" / "dist" / "build.sh"), "--bin", str(fake), "--out", str(tmp_path / "o" / ver), "--archive", str(tb)], check=True, capture_output=True)
