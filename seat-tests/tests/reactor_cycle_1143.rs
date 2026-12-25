@@ -19,7 +19,7 @@ fn host() -> Host {
 /// a reactor at the bottom whose model peer is `staged`, and a thing it may write
 fn staged(h: &Host) {
     h.born("Peer:claude", "Peer", props(json!({"staged": true})), "person");
-    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Thing:a", "Thing", props(json!({"n": 1, "m": 0})), "person");
     h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
     h.pump();
 }
@@ -36,6 +36,19 @@ fn mist(h: &Host) -> String { h.get("Reactor:1", "smist").as_array().map(|a| a.i
 fn user(h: &Host, rid: &str) -> String { h.get(&format!("membrane::LlmMsg:{rid}:0"), "content").as_str().unwrap_or("").to_string() }
 
 
+/// the answer that sends on to the next stage (no stage is forced, docs/stage-machine.md: a stage is asked only when something was sent to it): think to examine, examine to predict, predict to edit, edit to fork; the others make no call
+fn full(stage: &str) -> J {
+    match stage {
+        "think" => json!([["look", "", ""]]),
+        "examine" => json!([["Thing:a", ""]]),
+        "predict" => json!([["${'Thing:a'}['n'] == '99'", "600", "", ""]]),
+        "edit" => json!([["Thing:a", "m", "1"]]),
+        _ => json!([]),
+    }
+}
+/// the requests `from` to `to` of reactor 1, each answered with `full` of the stage it asks
+fn go(h: &Host, from: usize, to: usize) { for i in from..=to { let st = h.get("Reactor:1", "sname"); say(h, &format!("Reactor-1-{i}"), full(st.as_str().unwrap_or(""))); } }
+fn to_edit(h: &Host) { go(h, 1, 3); }
 fn pending(h: &Host) { h.born("Vm:os", "Vm", props(json!({"link": "up"})), "person"); h.set_linked("os", true); h.pump(); }
 const U: &str = "[\"uname\"]";
 
@@ -51,7 +64,7 @@ fn a_round_is_think_examine_edit_advance_and_a_false_advance_starts_the_next_rou
     assert!(user(&h, "Reactor-1-2").contains("the person wants n to be 5"));
     say(&h, "Reactor-1-2", json!([["Thing:a", ""]]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("predict"));
-    say(&h, "Reactor-1-3", json!([]));
+    say(&h, "Reactor-1-3", full("predict"));
     assert_eq!(h.get("Reactor:1", "sname"), json!("edit"));
     assert!(user(&h, "Reactor-1-4").contains("n = 1"));
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
@@ -75,7 +88,8 @@ fn a_topic_is_a_note_that_is_retired_when_the_turn_ends() {
     staged(&h);
     say(&h, "Reactor-1-1", json!([["green", "", ""]]));
     assert_eq!(h.get("Memory:rq-Reactor-1-1-0", "text"), json!("green"));
-    for (i, l) in [(2, json!([])), (3, json!([])), (4, json!([])), (5, json!([])), (6, json!([])), (7, json!([["done", "true"]]))] { say(&h, &format!("Reactor-1-{i}"), l); }
+    go(&h, 2, 6);
+    say(&h, "Reactor-1-7", json!([["done", "true"]]));
     assert_eq!(h.get("Reactor:1", "open"), J::Null, "advance true ends the turn of a reactor that is not asked all the time");
     assert_eq!(h.get("Memory:rq-Reactor-1-1-0", "text"), J::Null, "the note is gone");
 }
@@ -85,7 +99,7 @@ fn an_edit_that_left_something_pending_is_asked_to_hold_and_nothing_is_held_for_
     let h = host();
     staged(&h);
     pending(&h);
-    for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    to_edit(&h);
     say(&h, "Reactor-1-4", json!([["os::Process:u1", "argv", U]]));
     say(&h, "Reactor-1-5", json!([]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("hold"), "what the edit left pending is asked to be held");
@@ -100,7 +114,7 @@ fn a_release_lets_go_of_what_is_held_and_one_that_is_not_held_is_refused() {
     let h = host();
     staged(&h);
     pending(&h);
-    for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    to_edit(&h);
     say(&h, "Reactor-1-4", json!([["os::Process:u1", "argv", U]]));
     say(&h, "Reactor-1-5", json!([]));
     say(&h, "Reactor-1-6", json!([["os::Process:u1", "waiting"]]));
@@ -115,7 +129,7 @@ fn a_release_of_what_is_held_lets_it_go() {
     let h = host();
     staged(&h);
     pending(&h);
-    for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    to_edit(&h);
     say(&h, "Reactor-1-4", json!([["os::Process:u1", "argv", U]]));
     say(&h, "Reactor-1-5", json!([]));
     say(&h, "Reactor-1-6", json!([["os::Process:u1", "waiting"]]));
@@ -129,7 +143,7 @@ fn a_hold_of_something_with_nothing_pending_is_refused() {
     let h = host();
     staged(&h);
     pending(&h);
-    for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    to_edit(&h);
     say(&h, "Reactor-1-4", json!([["os::Process:u1", "argv", U]]));
     say(&h, "Reactor-1-5", json!([]));
     say(&h, "Reactor-1-6", json!([["Thing:a", "wait"]]));
@@ -141,12 +155,12 @@ fn a_hold_of_something_with_nothing_pending_is_refused() {
 fn an_advance_is_one_call_with_a_note_and_true_or_false() {
     let h = host();
     staged(&h);
-    for i in 1..=6 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-1", json!([]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("advance"));
-    say(&h, "Reactor-1-7", json!([]));
+    say(&h, "Reactor-1-2", json!([]));
     assert!(!h.get("Reactor:1", "serr").as_str().unwrap_or("").is_empty(), "the answer is refused");
-    for i in 8..=13 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
-    say(&h, "Reactor-1-14", json!([["a note", "maybe"]]));
+    say(&h, "Reactor-1-3", json!([]));
+    say(&h, "Reactor-1-4", json!([["a note", "maybe"]]));
     assert!(!h.get("Reactor:1", "serr").as_str().unwrap_or("").is_empty(), "the answer is refused");
     assert_eq!(h.get("Reactor:1", "sname"), json!("think"), "a refused advance is not asked again: the next round starts");
     assert!(mist(&h).contains("advance: "), "{}", mist(&h));
@@ -158,7 +172,7 @@ fn advance_true_ends_the_turn_and_a_reactor_asked_all_the_time_starts_the_next_a
     h.born("Peer:claude", "Peer", props(json!({"staged": true, "continuous": true})), "person");
     h.born("Reactor:1", "Reactor", props(json!({"server": "claude"})), "person");
     h.pump();
-    for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    to_edit(&h);
     say(&h, "Reactor-1-4", json!([["Chat:main", "sleep", "600"]]));
     for i in 4..=4 { say(&h, &format!("Reactor-1-{i}"), json!([["slept", "true"]])); }
     assert_eq!(h.get("Reactor:1", "open"), J::Null, "sleeping: no next turn is asked yet");
@@ -175,7 +189,7 @@ fn sayns(h: &Host, ns: &str, rid: &str, list: J) {
 fn two(h: &Host) {
     h.born("Peer:local", "Peer", props(json!({"staged": true})), "person");
     h.born("Peer:claude", "Peer", props(json!({"staged": true})), "person");
-    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Thing:a", "Thing", props(json!({"n": 1, "m": 0})), "person");
     h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text", "settings": {"max_new": 321}})), "person");
     h.pump();
 }
@@ -250,14 +264,12 @@ fn sayraw(h: &Host, rid: &str, text: &str) {
 fn the_schema_asks_for_at_least_one_call_only_where_an_empty_answer_is_not_taken() {
     let h = host();
     h.born("Peer:claude", "Peer", props(json!({"staged": true, "continuous": true})), "person");
-    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Thing:a", "Thing", props(json!({"n": 1, "m": 0})), "person");
     h.born("Reactor:1", "Reactor", props(json!({"server": "claude"})), "person");
     h.pump();
     let top = |rid: &str| h.get(&format!("membrane::LlmRequest:{rid}"), "settings")["schema"]["minItems"].clone();
     assert_eq!(top("Reactor-1-1"), J::Null, "think may answer with nothing");
-    say(&h, "Reactor-1-1", json!([]));
-    say(&h, "Reactor-1-2", json!([]));
-    say(&h, "Reactor-1-3", json!([]));
+    to_edit(&h);
     assert_eq!(top("Reactor-1-4"), J::Null, "the edit of a reactor asked all the time may answer with nothing");
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
     say(&h, "Reactor-1-5", json!([]));
@@ -269,7 +281,7 @@ fn the_schema_asks_for_at_least_one_call_only_where_an_empty_answer_is_not_taken
 fn a_refused_answer_is_not_asked_again_the_next_question_shows_why_and_a_refused_advance_starts_the_next_round() {
     let h = host();
     staged(&h);
-    for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    to_edit(&h);
     sayraw(&h, "Reactor-1-4", "this is not json");
     assert_eq!(h.get("Reactor:1", "sname"), json!("fork"), "the refused edit is not asked again");
     assert!(!h.get("Reactor:1", "serr").as_str().unwrap_or("").is_empty(), "the answer is refused");
@@ -282,7 +294,7 @@ fn a_refused_answer_is_not_asked_again_the_next_question_shows_why_and_a_refused
     assert_eq!(h.get("Reactor:1", "fin"), json!(7), "seven answers, no question asked twice");
 }
 
-fn to_predict(h: &Host) { for i in 1..=2 { say(h, &format!("Reactor-1-{i}"), json!([])); } }
+fn to_predict(h: &Host) { say(h, "Reactor-1-1", json!([["look", "", ""]])); say(h, "Reactor-1-2", json!([["Thing:a", ""]])); }
 
 #[test]
 fn predict_is_asked_after_examine_before_edit_and_nothing_expected_is_a_good_answer() {
@@ -292,7 +304,7 @@ fn predict_is_asked_after_examine_before_edit_and_nothing_expected_is_a_good_ans
     assert_eq!(h.get("Reactor:1", "sname"), json!("predict"));
     assert_eq!(h.get("membrane::LlmRequest:Reactor-1-3", "settings")["schema"]["items"]["minItems"], json!(4), "a prediction is a condition, seconds and two branches");
     say(&h, "Reactor-1-3", json!([]));
-    assert_eq!(h.get("Reactor:1", "sname"), json!("edit"));
+    assert_eq!(h.get("Reactor:1", "sname"), json!("learn"), "nothing expected sends nothing to edit");
     assert_eq!(h.get("Reactor:1", "serr"), J::Null);
 }
 
@@ -341,7 +353,7 @@ fn the_seconds_of_a_prediction_are_a_number_above_zero() {
 }
 
 
-fn to_fork(h: &Host) { for i in 1..=4 { say(h, &format!("Reactor-1-{i}"), json!([])); } }
+fn to_fork(h: &Host) { go(h, 1, 4); }
 
 #[test]
 fn fork_is_asked_after_edit_before_learn_and_forking_nothing_is_a_good_answer() {
@@ -368,15 +380,15 @@ fn a_fork_is_a_reactor_beside_the_caller_on_the_model_and_the_target_and_its_not
     let a = user(&h, "Reactor-1-6");
     assert!(a.contains("Reactor:fork-Reactor-1-5-0") && a.contains("watch n and say when it is 5") && a.contains("running"), "the question lists the fork: {a}");
     let krid = |n: usize| format!("Reactor-fork-Reactor-1-5-0-{n}");
-    for n in 1..=6 { sayns(&h, "local", &krid(n), json!([])); }
-    sayns(&h, "local", &krid(7), json!([["n is 5", "true"]]));
+    sayns(&h, "local", &krid(1), json!([]));
+    sayns(&h, "local", &krid(2), json!([["n is 5", "true"]]));
     assert_eq!(h.get("ForkReport:fork-Reactor-1-5-0", "text"), json!("n is 5"));
     assert_eq!(h.get(kid, "server"), J::Null, "the fork is retired");
     say(&h, "Reactor-1-6", json!([]));
     let t = user(&h, "Reactor-1-7");
     assert!(t.contains("n is 5"), "the note that came back is shown: {t}");
     say(&h, "Reactor-1-7", json!([["went on", "false"]]));
-    for i in 8..=13 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    go(&h, 8, 13);
     assert!(!user(&h, "Reactor-1-14").contains("n is 5"), "and only once: {}", user(&h, "Reactor-1-14"));
 }
 
@@ -390,12 +402,12 @@ fn a_target_has_one_live_fork_and_a_second_call_on_it_is_refused_naming_the_firs
     assert_eq!(h.get("Reactor:fork-Reactor-1-5-0", "server"), J::Null, "a refused answer starts nothing");
     say(&h, "Reactor-1-6", json!([]));
     say(&h, "Reactor-1-7", json!([["refused", "false"]]));
-    for i in 8..=11 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    go(&h, 8, 11);
     say(&h, "Reactor-1-12", json!([["one", "Peer:local", "Thing:a"]]));
     assert_eq!(h.get("Reactor:fork-Reactor-1-12-0", "server"), json!("local"));
     say(&h, "Reactor-1-13", json!([]));
     say(&h, "Reactor-1-14", json!([["refused", "false"]]));
-    for i in 15..=18 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    go(&h, 15, 18);
     say(&h, "Reactor-1-19", json!([["again", "Peer:local", "Thing:a"]]));
     let e = h.get("Reactor:1", "serr");
     assert!(!e.as_str().unwrap_or("").is_empty(), "the live fork is named: {e}");
@@ -410,7 +422,7 @@ fn a_fork_on_a_model_that_is_not_a_staged_peer_is_refused_and_a_bare_name_is_the
     assert!(!h.get("Reactor:1", "serr").as_str().unwrap_or("").is_empty(), "the answer is refused");
     say(&h, "Reactor-1-6", json!([]));
     say(&h, "Reactor-1-7", json!([["refused", "false"]]));
-    for i in 8..=11 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    go(&h, 8, 11);
     say(&h, "Reactor-1-12", json!([["job", "local", ""]]));
     assert_eq!(h.get("Reactor:fork-Reactor-1-12-0", "server"), json!("local"), "a bare name is taken");
     assert_eq!(h.get("Reactor:fork-Reactor-1-12-0", "fork_target").as_str().unwrap_or(""), "", "no target: the frame is the fork's own");
@@ -424,18 +436,16 @@ fn a_refusal_fades_after_the_rounds_the_owner_sets() {
     staged(&h);
     h.write("Reactor:1", "fade_rounds", json!(1), "person");
     h.pump();
-    for i in 1..=3 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    to_edit(&h);
     sayraw(&h, "Reactor-1-4", "this is not json");
     say(&h, "Reactor-1-5", json!([]));
     say(&h, "Reactor-1-6", json!([]));
     say(&h, "Reactor-1-7", json!([["a note", "false"]]));
-    for i in 8..=10 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    go(&h, 8, 10);
     assert!(!mist(&h).is_empty(), "one round later it is kept");
-    say(&h, "Reactor-1-11", json!([]));
-    say(&h, "Reactor-1-12", json!([]));
-    say(&h, "Reactor-1-13", json!([]));
+    go(&h, 11, 13);
     say(&h, "Reactor-1-14", json!([["a note", "false"]]));
-    for i in 15..=17 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    go(&h, 15, 17);
     assert_eq!(mist(&h), "", "and it is not kept");
 }
 
@@ -447,11 +457,11 @@ fn the_arguments_that_name_an_entity_a_property_or_a_model_get_the_values_the_gr
     let sug = |h: &Host| h.get("Reactor:1", "ssug");
     assert_eq!(h.get("Reactor:1", "sname"), json!("think"));
     assert_eq!(sug(&h), json!(["", "Peer:claude"]), "think: no suggestion for the topic, the staged peers for the model");
-    say(&h, "Reactor-1-1", json!([]));
+    say(&h, "Reactor-1-1", full("think"));
     assert_eq!(sug(&h), json!(["Reactor:1, Help:index"]), "examine: the entities the question shows, and the help index");
-    say(&h, "Reactor-1-2", json!([]));
+    say(&h, "Reactor-1-2", full("examine"));
     assert_eq!(sug(&h), json!(["", "", "", ""]), "predict: nothing is suggested, seconds included");
-    say(&h, "Reactor-1-3", json!([]));
+    say(&h, "Reactor-1-3", full("predict"));
     let e = sug(&h);
     assert_eq!(e.as_array().unwrap().len(), 3, "edit has three arguments");
     assert!(e[0].as_str().unwrap().contains("Reactor:1") && e[2] == json!(""), "edit: the entities shown, and no value: {e}");
@@ -464,7 +474,6 @@ fn the_arguments_that_name_an_entity_a_property_or_a_model_get_the_values_the_gr
     assert_eq!(sug(&h), json!(["", ""]), "advance: nothing is suggested, done included");
 }
 
-fn to_edit(h: &Host) { for i in 1..=3 { say(h, &format!("Reactor-1-{i}"), json!([])); } }
 fn collection(h: &Host) { h.born("Box:c", "Box", props(json!({"members": [], "tag": "a"})), "person"); h.pump(); }
 
 #[test]
@@ -491,7 +500,7 @@ fn learner(h: &Host) {
     cliffvm::host::boot_started(h, &Map::new(), true);
     h.pump();
 }
-fn to_learn(h: &Host) { for i in 1..=5 { say(h, &format!("Reactor-1-{i}"), json!([])); } }
+fn to_learn(h: &Host) { go(h, 1, 5); }
 
 #[test]
 fn learn_is_asked_every_round_after_fork_and_before_advance_and_an_empty_answer_changes_nothing() {
@@ -504,12 +513,12 @@ fn learn_is_asked_every_round_after_fork_and_before_advance_and_an_empty_answer_
     say(&h, "Reactor-1-6", json!([]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("advance"));
     say(&h, "Reactor-1-7", json!([["a note", "false"]]));
-    for i in 8..=12 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    go(&h, 8, 12);
     assert_eq!(h.get("Reactor:1", "sname"), json!("learn"), "and in the next round too");
 }
 
 /// the next round's learn question: the answer to advance and the stages before learn
-fn next_learn(h: &Host, first: usize) { say(h, &format!("Reactor-1-{first}"), json!([["a note", "false"]])); for i in first + 1..=first + 5 { say(h, &format!("Reactor-1-{i}"), json!([])); } }
+fn next_learn(h: &Host, first: usize) { say(h, &format!("Reactor-1-{first}"), json!([["a note", "false"]])); go(h, first + 1, first + 5); }
 
 #[test]
 fn a_pack_the_model_writes_defines_a_getter_and_writing_the_same_pack_again_replaces_its_whole_text() {
@@ -585,7 +594,7 @@ fn the_packs_suggested_to_learn_are_the_ones_the_model_made() {
 fn the_open_question_its_schema_and_its_settings_are_those_of_the_stage_the_reactor_is_at() {
     let h = host();
     h.born("Peer:claude", "Peer", props(json!({"staged": true})), "person");
-    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Thing:a", "Thing", props(json!({"n": 1, "m": 0})), "person");
     h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text", "continuous": true})), "person");
     h.pump();
     for i in 1..=20 {
@@ -597,7 +606,7 @@ fn the_open_question_its_schema_and_its_settings_are_those_of_the_stage_the_reac
         let settings = h.get(&format!("membrane::LlmRequest:{rid}"), "settings");
         assert_eq!(settings["schema"]["items"]["minItems"], h.get("Reactor:1", "sarity"), "{rid}: the schema is the arity of the stage");
         assert_eq!(settings, h.get("Reactor:1", "ssettings"), "{rid}: the request carries the settings of the stage");
-        let a = match name.as_str().unwrap_or("") { "edit" => json!([["Thing:a", "n", "3"]]), "advance" => json!([["a note", "false"]]), _ => json!([]) };
+        let a = match name.as_str().unwrap_or("") { "advance" => json!([["a note", "false"]]), st => full(st) };
         say(&h, &rid, a);
     }
 }
@@ -606,7 +615,7 @@ fn the_open_question_its_schema_and_its_settings_are_those_of_the_stage_the_reac
 fn no_write_of_the_stage_setters_is_refused_in_a_whole_round() {
     let h = host();
     h.born("Peer:claude", "Peer", props(json!({"staged": true})), "person");
-    h.born("Thing:a", "Thing", props(json!({"n": 1})), "person");
+    h.born("Thing:a", "Thing", props(json!({"n": 1, "m": 0})), "person");
     h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text", "continuous": true})), "person");
     h.pump();
     for i in 1..=12 {

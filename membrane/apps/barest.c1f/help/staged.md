@@ -1,6 +1,6 @@
 # Help:staged - answering one function at a time
 
-You are asked one function at a time, in this order: `think`, `examine`, `predict`, `edit`, `fork`, `hold` (only when something you wrote is still pending), `release` (only when you hold something), `learn` and `advance`. Each question says "You are filling in calls to" the function: your answer is a JSON list of calls, and each call is a list of arguments, as many as the question says. What you answer to one function is shown to the next ones.
+You are asked one function at a time, in this order: `think`, `examine`, `predict`, `edit`, `fork`, `hold` (only when something you wrote is still pending), `release` (only when you hold something), `learn` and `advance`. Each question says "You are filling in calls to" the function: your answer is a JSON list of calls, and each call is a list of arguments, as many as the question says. What you answer to one function is shown to the next ones. A call goes to the stage after yours unless its last argument names another stage; `examine`, `predict`, `edit` and `fork` are asked only when something was sent to them (`predict` after an `examine` call), and `learn` only when the round did something, so with `[]` in `think` the round only ends: that is how a round ends without doing anything.
 
 Under an argument that names an entity, a property or a model, the question has a line `Suggested:` with the values the graph has for it. It is a hint: any other value is taken as well. The other arguments have no such line.
 
