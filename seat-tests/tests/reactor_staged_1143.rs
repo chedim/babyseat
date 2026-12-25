@@ -1295,3 +1295,36 @@ fn the_data_given_for_a_question_is_cut_where_the_context_of_the_peer_ends() {
     let kq = user(&h, &rid);
     assert!(kq.len() < 3000 * 4, "{}", kq.len());
 }
+
+// ---- the question fits the peer (docs/reactor.md, "The question fits the model") ----
+#[test]
+fn a_question_longer_than_the_context_of_its_peer_even_without_its_input_is_not_sent_and_one_note_is_posted() {
+    let h = host();
+    chat(&h);
+    h.born("Peer:claude", "Peer", props(json!({"staged": true, "context": 10})), "person");
+    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main", "server": "claude", "continuous": true, "parents": ["cls:error", "cls:Chat", "cls:reactor", ""]})), "person");
+    h.pump();
+    assert!(open_of(&h).is_null(), "the question does not fit the peer: it is not sent");
+    let ms = h.get("membrane::Chat:main", "members");
+    let ms = ms.as_array().cloned().unwrap_or_default();
+    let notes: Vec<String> = ms.iter().filter(|m| h.get(m.as_str().unwrap(), "text").as_str().unwrap_or("").contains("too big")).map(|m| m.as_str().unwrap().to_string()).collect();
+    assert_eq!(notes.len(), 1, "one note: {ms:?}");
+    assert_eq!(h.get(&notes[0], "via"), json!("account"), "it answers nobody");
+    h.pump();
+    let again = h.get("membrane::Chat:main", "members").as_array().cloned().unwrap_or_default().len();
+    assert_eq!(again, ms.len(), "once");
+}
+#[test]
+fn a_question_over_the_context_of_its_peer_is_made_shorter_by_leaving_out_its_input_and_is_sent() {
+    let small = { let h = host(); staged(&h); say(&h, "Reactor-1-1", json!([["Thing:a.n", "", "edit"]])); user(&h, "Reactor-1-2").len() };
+    let h = host();
+    h.born("Peer:claude", "Peer", props(json!({"staged": true, "context": (small + 2000) / 4})), "person");
+    h.born("Thing:a", "Thing", props(json!({"n": "x".repeat(20000)})), "person");
+    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "returns": "text"})), "person");
+    h.pump();
+    say(&h, "Reactor-1-1", json!([["Thing:a.n", "", "edit"]]));
+    let o = h.get("Reactor:1", "open");
+    assert!(!o.is_null(), "the next question is sent");
+    let q = user(&h, o.as_str().unwrap());
+    assert!(!q.contains("xxxxxxxx") && q.len() < small + 2000, "the input was left out to fit: {}", q.len());
+}
