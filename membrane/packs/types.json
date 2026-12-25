@@ -1888,6 +1888,19 @@
       "Peer"
     ]
   },
+  "people": {
+    "getters": {
+      "Group.name": "Text",
+      "Person.name": "Text",
+      "Person.perms": "List(Any)",
+      "Person.reach": "Dict",
+      "Person.shut": "Dict"
+    },
+    "writes": {
+      "Group.allow": "(Text|List(Dict))?"
+    },
+    "findings": []
+  },
   "placement": {
     "getters": {
       "Pack.fits": "List(Any)",
@@ -2417,6 +2430,78 @@
     "writes": {},
     "findings": []
   },
+  "voice_presence": {
+    "getters": {
+      "Heard.ask": "Bool?",
+      "Heard.gap": "Num?",
+      "Heard.go": "Bool?",
+      "Heard.k_conf": "Num?",
+      "Heard.k_confirm": "Bool",
+      "Heard.k_days_s": "Num?",
+      "Heard.k_held": "Num?",
+      "Heard.k_keep_s": "Num?",
+      "Heard.k_lr": "Num?",
+      "Heard.k_match": "Num?",
+      "Heard.k_min": "Num?",
+      "Heard.k_overlap": "Num?",
+      "Heard.k_repeat": "Num?",
+      "Heard.k_room": "Num?",
+      "Heard.k_same": "Num?",
+      "Heard.k_window": "Num?",
+      "Heard.key": "Text",
+      "Heard.kind": "Text",
+      "Heard.labels": "List(Text)",
+      "Heard.line": "Text",
+      "Heard.prev": "Any",
+      "Heard.reply": "Any",
+      "Heard.same_voice": "Bool",
+      "Heard.seat_name": "Text",
+      "Heard.server": "Text",
+      "Heard.sname": "Text",
+      "Heard.trust": "Text",
+      "Heard.window_open": "Bool",
+      "Heard.zero10": "List(Float)",
+      "VoiceHead.kind": "Text",
+      "VoiceRoom.fresh": "List(Any)",
+      "VoiceRoom.kind": "Text",
+      "VoiceRoom.listening": "Bool",
+      "VoiceRoom.ns": "Text",
+      "Voiceprint.confirm_needed": "Bool",
+      "Voiceprint.kind": "Text",
+      "Voiceprint.label": "Text",
+      "Voiceprint.powers": "Bool",
+      "Voiceprint.vkey": "Text"
+    },
+    "writes": {
+      "*.mention": "Bool",
+      "*.outcome": "Text",
+      "*.retire": "Bool",
+      "*.speaker": "Text",
+      "Heard.decided_by": "Text",
+      "Heard.decision": "Any",
+      "Heard.earned": "Bool",
+      "Heard.flog": "List(Float?)",
+      "Heard.head_guess": "Any",
+      "Heard.model_answer": "Text?",
+      "Heard.model_guess": "Any",
+      "Heard.open": "Text",
+      "Heard.plog": "List(List(Any))",
+      "Heard.speaker": "Any",
+      "Heard.trained": "Bool",
+      "Heard.truth": "Any",
+      "Request.body": "Text",
+      "VoiceHead.n": "Num?",
+      "VoiceHead.w": "Dict",
+      "VoiceRoom.nstr": "Num?",
+      "VoiceRoom.refused": "Text?",
+      "Voiceprint.name": "Text",
+      "membrane.centroid": "List(Float)",
+      "membrane.n": "Num?",
+      "membrane.retire": "Bool",
+      "membrane.seen": "Any"
+    },
+    "findings": []
+  },
   "voice_room": {
     "getters": {
       "Request.vr_client": "Text",
@@ -2514,19 +2599,6 @@
       "membrane.parents": "List(Text)",
       "membrane.server": "Any",
       "membrane.settings": "Any"
-    },
-    "findings": []
-  },
-  "people": {
-    "getters": {
-      "Group.name": "Text",
-      "Person.name": "Text",
-      "Person.perms": "List(Any)",
-      "Person.reach": "Dict",
-      "Person.shut": "Dict"
-    },
-    "writes": {
-      "Group.allow": "(Text|List(Dict))?"
     },
     "findings": []
   }

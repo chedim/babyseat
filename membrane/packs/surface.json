@@ -1179,6 +1179,23 @@
       "Peer"
     ]
   },
+  "people": {
+    "imports": [
+      "boot",
+      "door_auth"
+    ],
+    "classes": [
+      "Boot",
+      "Group",
+      "Person"
+    ],
+    "members": 6,
+    "writes": [
+      "Group:*.allow"
+    ],
+    "claims": [],
+    "boot_facts": []
+  },
   "placement": {
     "imports": [
       "boot",
@@ -1431,6 +1448,46 @@
     "claims": [],
     "boot_facts": []
   },
+  "voice_presence": {
+    "imports": [
+      "boot",
+      "chat",
+      "semtext",
+      "door",
+      "mentions",
+      "llm_peer"
+    ],
+    "classes": [
+      "Boot",
+      "Heard",
+      "VoiceHead",
+      "VoiceRoom",
+      "Voiceprint"
+    ],
+    "members": 45,
+    "writes": [
+      "*.outcome",
+      "*.retire",
+      "*.speaker",
+      "Request:*.body",
+      "membrane:*.centroid",
+      "membrane:*.mention",
+      "membrane:*.n",
+      "membrane:*.retire",
+      "membrane:*.seen",
+      "membrane::VoiceHead:main.n",
+      "membrane::VoiceHead:main.w",
+      "membrane::VoiceHead:main=VoiceHead()",
+      "membrane::VoiceRoom:main.nstr",
+      "membrane::VoiceRoom:main=VoiceRoom()",
+      "membrane::Voiceprint:admin.name"
+    ],
+    "claims": [],
+    "boot_facts": [
+      "started",
+      "voice_ns"
+    ]
+  },
   "voice_room": {
     "imports": [
       "door"
@@ -1545,22 +1602,5 @@
       "staged_peers",
       "started"
     ]
-  },
-  "people": {
-    "imports": [
-      "boot",
-      "door_auth"
-    ],
-    "classes": [
-      "Boot",
-      "Group",
-      "Person"
-    ],
-    "members": 6,
-    "writes": [
-      "Group:*.allow"
-    ],
-    "claims": [],
-    "boot_facts": []
   }
 }

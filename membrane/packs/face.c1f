@@ -42,7 +42,7 @@ Face.weights getter:
   WHEN ${'Mood:main'}['rows'] == None or (${'Mood:main'}['total'] or 0) <= 0: {}
   ELSE: dict([[r['w'], r['s'] / ${'Mood:main'}['total']] for r in ${'Mood:main'}['rows'] if r['s'] > 0])
 Face.mood_file getter: str({'word': ${'Mood:main'}['word'], 'weights': this.weights, 'dials': ${'Mood:main'}['dials'], 'at': this.beat})
-Face.status_file getter: 'memo: ' + this.state + (' ' + this.stage if this.state in ['thinking', 'writing'] and this.stage != '' else '') + (' ' + str(this.waiting) if this.state == 'waiting' else '')
+Face.status_file getter: 'memo: ' + this.state + (' ' + this.stage if this.state in ['thinking', 'writing'] and this.stage != '' else '') + (' ' + str(this.waiting) if this.state == 'waiting' else '') + (' · listening' if ${'membrane::VoiceRoom:main'}['listening'] == True else '')
 -- ---- the age: the journal's rows on a log scale; it never falls ---------------------------------------------------------------------------------------------------
 -- `rows` is the newest row of the journal (`c_journal` only grows: it is Memo's whole history), asked again at every beat. `age_top` is a stored property: the highest `age_now` has been; the setter raises it.
 Face.age_from getter: 1000
