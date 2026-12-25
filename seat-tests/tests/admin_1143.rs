@@ -204,3 +204,15 @@ fn token_mint_refuses_what_it_cannot_sign_and_has_no_default_ttl() {
     }
     assert!(!std::path::Path::new("/nonexistent").exists());
 }
+
+/// A block whose value is an Error (`run_cliff {code: "Error('boom')"}`) is answered: the value is never stored, so the call is a refusal and the reply says so; it never waits for ever.
+#[test]
+fn a_block_that_ends_in_an_error_value_is_answered_with_it() {
+    let dir = tmp("cliff-error");
+    let (_run, port) = launch(&dir, true, &[]);
+    let adm = admin_token(&dir);
+    let (st, b) = call(port, &adm, "run_cliff", json!({"code": "Error('boom')"}));
+    assert_eq!(st, 200, "{b}");
+    assert!(text_of(&b).contains("boom"), "the reply says what failed: {b}");
+    assert_eq!(b["result"]["isError"], json!(true), "{b}");
+}

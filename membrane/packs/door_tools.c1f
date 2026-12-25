@@ -162,8 +162,10 @@ Request.cl_vtext getter:
   ELSE WHEN this.cl_val == None: ['null']
   ELSE: [str(this.cl_val)]
 Request.cl_out getter:
-  WHEN not this.cl_on or this.reactions == None: None
+  WHEN not this.cl_on: None
+  -- a block that failed, or whose value is an Error (which is never stored), is a `refused` receipt and the setter run is undone whole: no reactions are told for it, so the refusal is read before them
   ELSE WHEN this.refused != None: {'text': join(concat(['Error: ' + str(this.refused)], this.rx_pack_lines, this.rx_lines), '\n'), 'err': True}
+  ELSE WHEN this.reactions == None: None
   ELSE WHEN this.cl_wrote: {'text': join(concat([this.cl_vtext[0]] if this.cl_val != None else [], [this.cl_head], this.rx_pack_lines, this.rx_lines), '\n') + '\nan effect it started has its receipt in a later round: read <entity>.<verb>_result', 'err': False}
   ELSE: {'text': this.cl_vtext[0], 'err': False}
 
