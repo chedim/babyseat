@@ -31,9 +31,11 @@ def local(name, ns, binary, slots, val, extra=(), nap=True):   # nap False: the 
     exe = program(binary)
     return exe and peer(name, ns, slots, val, [exe, "serve", "--peer", name, "--ns", ns, *extra, "--slots", str(slots), "--key-cap", "128", "--val-cap", str(val), "--epoch", "1", "--spins", "1000000",
         "--depth", "32", *(["--nap-ms", "500"] if nap else []), "--die-with-parent", "--token-file", tok(name)] + v2args)
-def owned(name, ns, binary, slots, val):   # the voice and the speech peers: a local peer with its own defaults, plus the machine's flags when <data>/peers/<ns>.flags exists (the device, the models...)
+def owned(name, ns, binary, slots, val):   # the voice and the speech peers: a local peer with its own defaults, plus the machine's flags when <data>/peers/<ns>.flags exists (the device, the models...); only the DIST's program (graphlink 0.3.x): the one installed on the Legion (/opt/graphlink) is the old family, which listens and takes no --peer
     f = f"{D}/peers/{ns}.flags"
-    return local(name, ns, binary, slots, val, shlex.split(open(f).read()) if os.path.exists(f) else [], nap=False)
+    return os.path.exists(f"{B}/{binary}") and local(name, ns, binary, slots, val, shlex.split(open(f).read()) if os.path.exists(f) else [], nap=False)
+def old_link(ns, binary, env):   # until the dist has the 0.3.x program of that peer, the bridge to the old one the Legion runs on its own port keeps the link
+    return [bridge(ns, int(os.environ[env]), 65536)] if os.environ.get(env) and not os.path.exists(f"{B}/{binary}") else []
 def bridge(ns, port_, val, addr=host, again=(5, 60)):   # the Legion's own services (membrama-4b/1b, graphlink-os/fs): the names and namespaces are the ones the seat had on the Mac; the address is the Legion's own
     name = f"memo-{ns}"
     return peer(name, ns, 8192, val, [f"{B}/graphlink-bridge", "connect", f"{addr}:{port_}", "--peer", name, "--slots", "8192", "--key-cap", "128", "--val-cap", str(val), "--epoch", "1", "--spins", "1000000",
@@ -44,6 +46,7 @@ peers = [local("memo-os", "os", "graphlink-os", 8192, 4096, ("--out-cap", "1500"
          *([bridge("mac-35b", 7013, 65536, addr=os.environ["MEMO_MAC_HOST"], again=(30, 2880))] if os.environ.get("MEMO_MAC_HOST") else []),
          *([bridge("mac-claude", int(os.environ["MEMO_MAC_CLAUDE_PORT"]), 65536, addr=os.environ["MEMO_MAC_HOST"], again=(30, 2880))] if os.environ.get("MEMO_MAC_HOST") and os.environ.get("MEMO_MAC_CLAUDE_PORT") else []),   # the Mac's `graphlink-claude` behind a `graphlink-bridge own` (docs/memo-on-legion.md "The chat on Claude"); the chat is moved to it only by scripts/legion/switch_chat.sh
          *([bridge("mac-claude-haiku", int(os.environ["MEMO_MAC_HAIKU_PORT"]), 65536, addr=os.environ["MEMO_MAC_HOST"], again=(30, 2880))] if os.environ.get("MEMO_MAC_HOST") and os.environ.get("MEMO_MAC_HAIKU_PORT") else []),   # the Mac's Haiku `graphlink-claude` (docs/memo-on-legion.md "The chat on Claude"); its context is 200000 tokens (peer_contexts; the coordinator's pick under the operator's delegation)
+         *old_link("legion-speech", "graphlink-speech", "MEMO_SPEECH_PORT"), *old_link("legion-voice", "graphlink-voice", "MEMO_VOICE_PORT"),
          owned("memo-legion-speech", "legion-speech", "graphlink-speech", 512, 65536),   # the speech peer, local on the Legion (docs/voice-presence.md 12c, docs/memo-on-legion.md "The speech peer")
          owned("memo-legion-voice", "legion-voice", "graphlink-voice", 512, 65536),   # the listening peer, local; the microphone starts muted (docs/voice-presence.md 4c)
          local("memo-cron", "cron", "graphlink-cron", 256, 4096), local("memo-http", "http", "graphlink-http", 256, 65536)]
