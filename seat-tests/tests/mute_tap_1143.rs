@@ -75,3 +75,10 @@ fn the_file_the_button_shows_is_muted_unless_the_peer_says_it_listens() {
     let h2 = host(json!({"face_ns": "membrane"}));
     assert!(f(&h2).contains("true"), "no voice_ns: muted");
 }
+
+#[test]
+fn a_fresh_seat_is_born_as_bit() {
+    // docs/console-face.md 5g, docs/face-forms.md: no `face.character` setting means Bit, the root of the tree
+    let h = host(both());
+    assert_eq!(h.get("membrane::Face:main", "character"), json!("bit"));
+}

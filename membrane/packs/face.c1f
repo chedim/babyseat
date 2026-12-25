@@ -18,8 +18,8 @@ Face.kind getter: 'face'
 Face.dir getter: 'face'
 Face.beat_s getter: 5
 Face.ns getter: str(([b.face_ns for b in instances('Boot') if b.face_ns != None] or [''])[0])
--- the character the page draws as Memo's head (docs/console-face.md 5g): the setting `face.character` (a name of the characters of the page's data, face_chars.c1f), `baby` when there is none or the page has no such character
-Face.character getter: str(${'Setting:face.character'}['current'] or 'baby')
+-- the character the page draws as Memo's head (docs/console-face.md 5g): the setting `face.character` (a name of the characters of the page's data, face_chars.c1f), `bit` (the root of the tree, docs/face-forms.md) when there is none or the page has no such character
+Face.character getter: str(${'Setting:face.character'}['current'] or 'bit')
 Face.beat getter: num(words(replace(str(clock / this.beat_s), '.', ' '))[0]) * this.beat_s
 
 Boot.started on-setter face-start:
