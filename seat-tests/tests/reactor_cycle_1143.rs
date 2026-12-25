@@ -182,6 +182,14 @@ fn advance_true_ends_the_turn_and_a_reactor_asked_all_the_time_starts_the_next_a
     assert_eq!(h.get("Reactor:1", "open"), J::Null, "sleeping: no next turn is asked yet");
 }
 
+/// the words of a model that is asked in words (a think child, say): the text is the whole answer, as it is
+fn sayplain(h: &Host, ns: &str, rid: &str, text: &str) {
+    let mut reply = Map::new();
+    reply.insert("state".into(), json!("done")); reply.insert("chunks".into(), json!(1)); reply.insert("finish".into(), json!("stop"));
+    h.feed_val(&format!("{ns}::Reply:{rid}"), LinkVal::Props(reply), 1.0);
+    h.feed_val(&format!("{ns}::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": text}))), 1.0);
+    h.pump();
+}
 fn sayns(h: &Host, ns: &str, rid: &str, list: J) {
     let mut reply = Map::new();
     reply.insert("state".into(), json!("done")); reply.insert("chunks".into(), json!(1)); reply.insert("finish".into(), json!("stop"));
@@ -213,7 +221,7 @@ fn a_think_call_with_a_model_starts_a_one_shot_child_and_its_answer_comes_back_l
     assert_eq!(h.get(kid, "sname"), json!("advance"), "the child's only function is the answer");
     assert_eq!(h.get(&format!("membrane::LlmRequest:{krid}"), "settings")["max_new"], json!(321), "a child asks with the settings of its parent");
     assert!(user(&h, krid).contains("what is 2 and 2"), "{}", user(&h, krid));
-    sayns(&h, "local", krid, json!([["four"]]));
+    sayplain(&h, "local", krid, "four");
     assert_eq!(h.get("ForkReport:think-Reactor-1-2-0", "text"), json!("four"), "the child's first answer is what it hands back");
     assert_eq!(h.get(kid, "server"), J::Null, "the child is retired");
     say(&h, "Reactor-1-3", json!([]));
@@ -230,9 +238,11 @@ fn a_one_shot_child_is_asked_once_and_its_first_answer_is_taken() {
     say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
     say(&h, "Reactor-1-2", json!([["what is 2 and 2", "Peer:local", ""]]));
     let kid = "Reactor:think-Reactor-1-2-0";
-    assert_eq!(h.get("membrane::LlmRequest:Reactor-think-Reactor-1-2-0-1", "settings")["schema"]["items"]["minItems"], json!(1), "the child's function has one argument: the answer, there is no done");
-    sayns(&h, "local", "Reactor-think-Reactor-1-2-0-1", json!([["I need to start a process with argv uname"]]));
-    assert_eq!(h.get("ForkReport:think-Reactor-1-2-0", "text"), json!("I need to start a process with argv uname"), "the first answer is the answer, as it is");
+    assert!(h.get("membrane::LlmRequest:Reactor-think-Reactor-1-2-0-1", "settings").get("schema").is_none(), "the child is asked for words: no JSON schema");
+    assert!(!user(&h, "Reactor-think-Reactor-1-2-0-1").contains("JSON"), "no list is asked for: {}", user(&h, "Reactor-think-Reactor-1-2-0-1"));
+    sayplain(&h, "local", "Reactor-think-Reactor-1-2-0-1", "I need to start a process with argv [\"uname\", \"-a\"], and that is all");
+    assert_eq!(h.get("ForkReport:think-Reactor-1-2-0", "text"), json!("I need to start a process with argv [\"uname\", \"-a\"], and that is all"), "the whole text of the first answer is the answer, as it is");
+    assert_eq!(h.get("membrane::LlmRequest:Reactor-think-Reactor-1-2-0-1", "server"), J::Null, "the finished request is retired");
     assert_eq!(h.get(kid, "server"), J::Null, "the child is retired: it is never asked again");
     assert_eq!(h.get(kid, "open"), J::Null, "no second question is open");
     assert_eq!(h.get(kid, "n"), J::Null, "the child is gone, with no count of asks");
@@ -636,6 +646,7 @@ fn the_think_question_carries_the_purpose_of_think_and_the_way_to_act() {
     say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
     let q = user(&h, "Reactor-1-2");
     assert!(q.contains("looks things up") && q.contains("write an entity when `edit` asks"), "{q}");
+    assert!(q.contains("JSON list of argument lists"), "an argument stage asks for a list: {q}");
 }
 #[test]
 fn the_answer_of_a_think_child_is_the_input_of_the_stage_the_call_named_and_not_a_lookup_or_a_fork() {
@@ -643,7 +654,7 @@ fn the_answer_of_a_think_child_is_the_input_of_the_stage_the_call_named_and_not_
     two(&h);
     say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
     say(&h, "Reactor-1-2", json!([["what is two and two", "Peer:local", "advance"]]));
-    sayns(&h, "local", "Reactor-think-Reactor-1-2-0-1", json!([["four"]]));
+    sayplain(&h, "local", "Reactor-think-Reactor-1-2-0-1", "four");
     say(&h, "Reactor-1-3", json!([]));
     let q = user(&h, "Reactor-1-4");
     assert_eq!(h.get("Reactor:1", "sname"), json!("advance"));
@@ -656,7 +667,7 @@ fn a_lookup_that_named_no_stage_is_shown_under_lookups_and_not_under_forks() {
     two(&h);
     say(&h, "Reactor-1-1", json!([["Thing:a", ""]]));
     say(&h, "Reactor-1-2", json!([["what is two and two", "Peer:local", ""]]));
-    sayns(&h, "local", "Reactor-think-Reactor-1-2-0-1", json!([["four"]]));
+    sayplain(&h, "local", "Reactor-think-Reactor-1-2-0-1", "four");
     let q = user(&h, "Reactor-1-3");
     assert!(q.contains("Lookups: what is two and two"), "{q}");
     assert!(!q.contains("Forks:"), "a think child is not a fork: {q}");

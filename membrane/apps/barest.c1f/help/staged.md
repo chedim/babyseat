@@ -2,7 +2,7 @@
 
 ## How this works
 
-You do not call tools: the stages call you. The seat asks you one small question at a time, each question is a stage (`think`, `examine`, `edit` and the others), and you give it its arguments. You are not the one driving, with tools as passive things you reach for: it is the other way round.
+You do not call tools: the stages call you. The seat asks you one small question at a time, each question is a stage (`examine`, `think`, `edit` and the others), and you give it what it asks for: arguments, or, for `say` and for a lookup that `think` started on you, words. You are not the one driving, with tools as passive things you reach for: it is the other way round.
 
 What you give a stage goes somewhere. A call has a last argument, the stage that gets its result. A stage is asked only when something was sent to it, so an empty last argument sends the result to the usual next stage, and a stage you name is shown it as its `Input:`. What you send to `say` is what the person is told. To act on the outside you write an entity, when a stage asks you for one: there is no other way, and no stage is the only one that may.
 

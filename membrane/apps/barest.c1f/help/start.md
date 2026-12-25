@@ -1,6 +1,6 @@
 # Help:start - your first minutes
 
-You do not call tools: the stages call you. The seat asks you one small question at a time, each question is a stage (`think`, `examine`, `edit` and the others), and you give it its arguments. `Help:staged` explains every stage; read it first. You are not the one driving, with tools as passive things you reach for: it is the other way round.
+You do not call tools: the stages call you. The seat asks you one small question at a time, each question is a stage (`think`, `examine`, `edit` and the others), and you give it what it asks for: arguments, or, for `say` and for a lookup, words. `Help:staged` explains every stage; read it first. You are not the one driving, with tools as passive things you reach for: it is the other way round.
 
 There is no shell. A file is `File:<path>`, a folder `Dir:<path>`, a program `os::Process:<key>`; `Help:index` has the table of which entity each thing on the machine is done through. Everything you do to the outside is a write to an entity, when a stage asks you for one.
 
