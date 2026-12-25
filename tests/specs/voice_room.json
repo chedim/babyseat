@@ -3,8 +3,10 @@
   "name": "the voice room: a web client reports its microphone and output, and the lease answers what it may do",
   "packs": [
    "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
    "membrane/packs/door.c1f",
-   "membrane/packs/voice_room.c1f"
+   "membrane/packs/voice_room.c1f",
+   "membrane/packs/door_voice.c1f"
   ],
   "given": [
    {
@@ -83,8 +85,10 @@
   "name": "the voice room: the phone wins the microphone over a Mac client using the headset mic, while the Mac still speaks",
   "packs": [
    "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
    "membrane/packs/door.c1f",
-   "membrane/packs/voice_room.c1f"
+   "membrane/packs/voice_room.c1f",
+   "membrane/packs/door_voice.c1f"
   ],
   "given": [
    {
@@ -159,8 +163,10 @@
   "name": "the voice room: the policy is data a model can change, not a constant in the client",
   "packs": [
    "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
    "membrane/packs/door.c1f",
-   "membrane/packs/voice_room.c1f"
+   "membrane/packs/voice_room.c1f",
+   "membrane/packs/door_voice.c1f"
   ],
   "given": [
    {

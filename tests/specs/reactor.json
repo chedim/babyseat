@@ -4,10 +4,12 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
+      "membrane/packs/peer.c1f",
       "membrane/packs/llm_peer.c1f",
       "membrane/packs/semtext.c1f",
       "membrane/packs/fetch.c1f",
       "membrane/packs/mentions.c1f",
+      "membrane/packs/link.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -64,10 +66,12 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
+      "membrane/packs/peer.c1f",
       "membrane/packs/llm_peer.c1f",
       "membrane/packs/semtext.c1f",
       "membrane/packs/fetch.c1f",
       "membrane/packs/mentions.c1f",
+      "membrane/packs/link.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -114,10 +118,12 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
+      "membrane/packs/peer.c1f",
       "membrane/packs/llm_peer.c1f",
       "membrane/packs/semtext.c1f",
       "membrane/packs/fetch.c1f",
       "membrane/packs/mentions.c1f",
+      "membrane/packs/link.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -173,10 +179,12 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
+      "membrane/packs/peer.c1f",
       "membrane/packs/llm_peer.c1f",
       "membrane/packs/semtext.c1f",
       "membrane/packs/fetch.c1f",
       "membrane/packs/mentions.c1f",
+      "membrane/packs/link.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -246,10 +254,12 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
+      "membrane/packs/peer.c1f",
       "membrane/packs/llm_peer.c1f",
       "membrane/packs/semtext.c1f",
       "membrane/packs/fetch.c1f",
       "membrane/packs/mentions.c1f",
+      "membrane/packs/link.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -316,10 +326,12 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
+      "membrane/packs/peer.c1f",
       "membrane/packs/llm_peer.c1f",
       "membrane/packs/semtext.c1f",
       "membrane/packs/fetch.c1f",
       "membrane/packs/mentions.c1f",
+      "membrane/packs/link.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -385,10 +397,12 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
+      "membrane/packs/peer.c1f",
       "membrane/packs/llm_peer.c1f",
       "membrane/packs/semtext.c1f",
       "membrane/packs/fetch.c1f",
       "membrane/packs/mentions.c1f",
+      "membrane/packs/link.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [
@@ -456,10 +470,12 @@
     "packs": [
       "membrane/packs/boot.c1f",
       "membrane/packs/fs.c1f",
+      "membrane/packs/peer.c1f",
       "membrane/packs/llm_peer.c1f",
       "membrane/packs/semtext.c1f",
       "membrane/packs/fetch.c1f",
       "membrane/packs/mentions.c1f",
+      "membrane/packs/link.c1f",
       "membrane/packs/reactor.c1f"
     ],
     "given": [

@@ -1494,7 +1494,7 @@
   ]
  },
  {
-  "name": "a quote in the words does not break the message",
+  "name": "a quote in the words does not break the message and arrives as it was said",
   "packs": [
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
@@ -1569,7 +1569,7 @@
    {
     "eid": "membrane::Chat:main:message:2000-0000vp-1",
     "prop": "text",
-    "equals": "admin: say 'hi' to him"
+    "equals": "admin: say \"hi\" to him"
    }
   ]
  },

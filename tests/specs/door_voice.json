@@ -5,6 +5,7 @@
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
    "membrane/packs/door.c1f",
+   "membrane/packs/voice_room.c1f",
    "membrane/packs/door_voice.c1f"
   ],
   "given": [
@@ -53,6 +54,7 @@
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
    "membrane/packs/door.c1f",
+   "membrane/packs/voice_room.c1f",
    "membrane/packs/door_voice.c1f"
   ],
   "given": [
@@ -99,6 +101,7 @@
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
    "membrane/packs/door.c1f",
+   "membrane/packs/voice_room.c1f",
    "membrane/packs/door_voice.c1f"
   ],
   "given": [
@@ -145,6 +148,7 @@
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
    "membrane/packs/door.c1f",
+   "membrane/packs/voice_room.c1f",
    "membrane/packs/door_voice.c1f"
   ],
   "given": [
@@ -188,6 +192,7 @@
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
    "membrane/packs/door.c1f",
+   "membrane/packs/voice_room.c1f",
    "membrane/packs/door_voice.c1f"
   ],
   "given": [
@@ -242,6 +247,7 @@
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
    "membrane/packs/door.c1f",
+   "membrane/packs/voice_room.c1f",
    "membrane/packs/door_voice.c1f"
   ],
   "given": [
@@ -297,6 +303,7 @@
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
    "membrane/packs/door.c1f",
+   "membrane/packs/voice_room.c1f",
    "membrane/packs/door_voice.c1f"
   ],
   "given": [
@@ -345,6 +352,7 @@
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
    "membrane/packs/door.c1f",
+   "membrane/packs/voice_room.c1f",
    "membrane/packs/door_voice.c1f"
   ],
   "given": [
@@ -410,6 +418,7 @@
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
    "membrane/packs/door.c1f",
+   "membrane/packs/voice_room.c1f",
    "membrane/packs/door_voice.c1f"
   ],
   "given": [
@@ -463,6 +472,7 @@
    "membrane/packs/boot.c1f",
    "membrane/packs/fs.c1f",
    "membrane/packs/door.c1f",
+   "membrane/packs/voice_room.c1f",
    "membrane/packs/door_voice.c1f"
   ],
   "given": [
