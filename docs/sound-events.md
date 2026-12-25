@@ -13,7 +13,18 @@ activated when the audio is classified as speech.
 3. **Two gates, two jobs.** The classifier says whether speech is present in the window; the voice-activity detector keeps its job of saying exactly where the speech starts and stops.
 4. **No audio kept**, as for speech: only the label, its confidence and the time are written.
 
-## 2. The data (the shape, wire names to be fixed when built)
+## 1b. With several microphones: where the sound is, and the bat thing (operator, 2026-12-24)
+
+A later requirement on top of section 1, needing a microphone array (two or more mics at known distances; the Legion has one today).
+
+1. **Direction and distance.** From the time difference of one sound reaching each mic, the peer gives each `Sound` (and each `Utterance`) a bearing, and a distance where the array allows it. The seat can then
+   turn the face toward a voice, tell two speakers apart by where they are, and know that the bark came from the door.
+2. **The bat thing, active sensing.** The seat plays a short chirp from its speaker and listens for the echoes: from the delays it reads how far the walls and objects are, and whether something moved
+   since the last chirp. It is a sense the seat uses on its own (a room map; "someone came in"), written as data like the rest, and it needs a speaker and mics that can carry a chirp (ultrasound needs
+   hardware that does; audible chirps are possible but heard by people, so when it may chirp is the operator's setting, off by default).
+3. **Not decided:** the array geometry, the chirp (band, length, how often), the accuracy that is good enough, and what the face does with a bearing. Each is measured on the real hardware before it is a number here.
+
+## 2. The data (the shape, wire names to be fixed when built; with an array, also `bearing` and `distance`)
 
 An entity `Sound:<n>` per event, written by the voice peer into its namespace: `label`, `confidence`, `at`, `duration_ms`, `level`. A run of the same label is one event that grows, not one per window.
 The seat reads them like `Utterance`: a getter, never a poll; the face may react to them (a bark, a doorbell), and the addressee decision of `voice-presence.md` section 4 may use them as features.
