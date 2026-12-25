@@ -1,31 +1,74 @@
-# The stages as a state machine the model steers
+# The data routes itself: stages as a table the model steers
 
-Status: design, not built (branch `reactor-doc`; operator, 2026-12-26). What is built is the fixed order of docs/reactor.md: `think`, `examine`, `predict`, `edit`, `fork`, `learn`, `advance`, with `hold` and `release` between, and `say` as a jump-in when someone is owed an answer, followed by `think`. This page changes who picks the next stage, not what a stage is.
+Status: design, not built; branch `main` (operator, 2026-12-26). What is built is the fixed order of docs/reactor.md: `think`, `examine`, `predict`, `edit`, `fork`, `learn`, `advance`, with `hold` and `release` between, and `say` as a jump-in when someone is owed an answer, after which the next stage is `think` and the person's message is carried into that `think` only. This page changes who decides where a result goes, not what a stage is.
 
 ## The idea
 
-Each stage **offers the model only its allowed exits**, and the model names one of them at the end of its answer. The seat enforces the list: an answer that names a stage that is not offered is refused, with the list in the refusal. The table of stages and exits is plain data, entities the model can read.
+Every call a stage makes has **one more argument, its last: the stage that receives its result**. The stages keep looping as they do; the data says where it goes.
 
-- **A stage entity.** `Stage:<name>` has `exits` (the stages that may follow it, in order) and `default` (the first of them: today's successor). The table that reproduces today's order: `think` exits `[examine]`, `examine` `[predict]`, `predict` `[edit]`, `edit` `[fork]`, `fork` `[hold, learn]`, `hold` `[release, learn]`, `release` `[learn]`, `learn` `[advance]`, `advance` `[think]`. With this table nothing changes.
-- **The question lists the exits.** The last line of a stage's question is `Next stage (one of: <exits>; empty is <default>):`. It is the model's only choice, so a small model has one short list, and a table with one exit shows no line at all.
-- **The answer carries one small field.** The answer of a stage is the list of calls as now plus one optional text after it, the next stage's name; empty (or absent) is the default. The seat reads it after it has taken the calls.
-- **The seat enforces.** A name that is not in `exits` of the stage is a refused answer: nothing of it is applied, and the refusal says `the next stage is one of: <exits>`. This is the same kind of refusal as a malformed answer (docs/reactor.md, "A refused answer is not asked again"): it is told in the next question of that stage, kept in `smist`.
-- **Restricting is the safety.** Because a stage only ever offers a few exits, `predict` before `edit` stays when `edit` is not an exit of `think` or `examine`: the model cannot skip the stage that says what it expects before it acts. Which stages may be skipped is a property of the table, not a rule in the code.
-- **`say` stays a jump-in.** When someone is owed an answer the next stage is `say` whatever the table says, and after it `think` (docs/reactor.md, "A person who writes is answered at the next stage"): the person is never made to wait for a model that chose a long path. `say` has no exits of its own.
-- **Loop safety is a rule about the table.** A stage already visited in the loop is not offered again unless the table lists it as an exit of the stage that is current (a repeat, like `examine` after `examine`, is therefore a table entry and not a model whim). The loop ends at `advance`, as now.
-- **What changes for a small model.** Nothing: it leaves the field empty, the default is today's order, and a table with one exit per stage asks it nothing more. A larger model may use the exits it is offered: `think` to `edit` where the table allows it, `examine` again where it allows it.
+- **The argument line.** The question of a stage lists the allowed targets of the calls it makes, as the model's only choices, and says what empty means. The exact wording, for `think`:
+  `Argument 3, the stage that gets the result: one of examine, edit. Empty is examine.`
+  and the worked answer shows it: `["<the topic>", "<a model>", "examine"]`. For `edit` (which has three arguments now): `Argument 4, the stage that gets the result: one of fork, learn. Empty is fork.` The word is one of a short list the question prints; nothing else is accepted.
+- **No target is the default.** An empty last argument is the default of the stage that is calling, which is the next stage in today's order. A model that never writes the argument makes today's loop exactly, so a small model keeps it.
+- **The seat routes.** When a stage is answered the seat writes each call's result onto the target stage's input, an entity operation (`Stage:<name>.input` takes the entry: which stage and call it came from, and the result: the entry the turn log already makes for it, `wrote`, `read`, the note of a think, the prediction id, the fork's note when it comes). The question of the target shows its input as `Input:` lines and the input is consumed (cleared) when that stage has been answered. A stage is shown its input, not the whole log of the turn: the data goes where it was sent.
+- **The seat enforces.** A target that is not in the list of the calling stage refuses the whole answer, nothing of it is applied, and the refusal says `the stage that gets the result is one of: <list>`; it is kept in `smist` like any refused answer (docs/reactor.md, "A refused answer is not asked again").
+- **The table is plain data.** `Stage:<name>` has `exits` (the stages a result of its calls may go to), `default` (one of them: today's successor) and `always` (whether the stage is asked even with nothing routed to it). The table that reproduces today's order: `think` exits `[examine, edit]` default `examine`; `examine` `[predict, edit]` default `predict`; `predict` `[edit]`; `edit` `[fork, learn]` default `fork`; `fork` `[hold, learn]`; `hold` `[release, learn]`; `release` `[learn]`; `learn` `[advance]`; `advance` `[end]`. With every target empty, nothing changes.
+- **No self-targets, no repeats.** A stage does not name itself, and a stage already visited in this loop is not offered again, unless the table lists it in the `exits` of the stage that is calling. Cycle safety is a rule about the table, with no counter. (Operator: "no looping here".)
 
-## What is data and what is code
+## What happens to the stage loop
 
-The table is entities (`Stage:<name>`), read by the question and by the refusal; the loader of the next stage is a getter over them (`Reactor.snext`: the named exit when it is offered, else the default). Reprogramming the table (the model writing `exits` of a stage) is **later and flagged**: it is the same power as editing the loop itself, and it would go through the same write path as any entity, with its own refusal (a table with a stage that has no way to `advance` is refused).
+It stays, as the **default path**: the defaults of the table are today's order, and a round that routes nothing is today's round. What routing adds is a way to send a result past the next stage (`think` to `edit`) and to feed a stage that is not next.
+
+## A stage nobody sends to (the "unpopular kids")
+
+Under pure exit lists a stage that is rarely chosen starves: a model that never names `learn` never learns. Routing makes the rule explicit:
+
+- **A stage with nothing routed to it is skipped**, unless the table marks it `always`.
+- **`always` stages are fed by the end of the loop**: `predict` and `learn` are `always` in the first table, so they are asked every loop, with empty input when nothing was sent, exactly as today. This is data (a field of the entity), not a code rule.
+- **The table must feed every stage.** A table in which a stage has no incoming default (no stage lists it as a `default`, and it is not `always`) is refused when it is loaded or written: nobody could ever reach it. This is the check for the day the model can edit the table.
+
+## `end` and `advance`
+
+`end` is a target that finishes the loop with the routed result as the loop's note. Only the stages whose `exits` list it may name it. In the first table that is `advance` alone, so `advance` stays what it is now, the stage that writes the note and says whether the job is done (a worker's caller reads exactly that), and is reached by routing like any other; what changes is that `end` is the word for "leave", not a separate mechanism. Merging `advance` into the stage that routes to `end` is possible later and is decision 11.
+
+## Several targets for one result (fan-out)
+
+The pick for the first build: **one target per call**. To send a result to two stages, make two calls (one per target). The list form, `["examine", "edit"]` as the last argument, is allowed later; the operator's word is that a list wrap is fine if the models take it. The risk of fan-out is double work (two stages acting on the same result, two writes of one property in one round, which the engine refuses) and starvation of ordering, so it waits.
+
+## `say` and the carried message
+
+`say` is outside the table: when someone is owed an answer the next stage is `say` whatever the table says, and its words are posted by the seat. The person's message it answered routes to `think` as input (the seat writes it to `Stage:think.input`, the same operation as any routed result), is shown in that `think` question, and is cleared when the `think` is answered: this is the carried message of docs/reactor.md, as data. After `say` the next stage is `think`, as built.
+
+## What a small model sees
+
+The extra argument is one word from a short list printed in the question, and empty is allowed everywhere. A stage with only one allowed target prints no argument line (decision 2). A model that ignores the argument runs the loop it runs today.
+
+## Later: stages that are ready run in parallel, and on other machines
+
+Design, not built, and **not in the first slice**.
+
+**In parallel.** "Like hyperthreading": when the data says several stages have input waiting, the seat may ask them on different model peers at once, the peers being execution units (`say` on its own peer needs no jump then: it is just a stage that is ready). Hazards: (1) the one write per property per round rule bites more, since two stages answered in the same round may write the same property; (2) an ordering such as `predict` before `edit` must be a table rule (a stage that must wait for another lists it), not luck; (3) capacity is the peer's slots (`membrama --slots`), so the seat must not ask more stages at once than the peers can hold.
+
+**On other machines.** A routed stage's input is an entity (`Stage:<name>.input`), so a stage can be run by another machine that sees that entity. A worker is already this in part (`fork` with `work_server` on another machine's peer); but today only the **model calls** are remote, and the seat, the graph and the stage logic stay on one seat. Running a stage elsewhere needs: (a) a shared view of the routed input entities across seats, which is the graph link (docs/graph-link.md): the other machine is a VM with its own namespace (`<ns>::`), follows the entities the seat allows by prefix (`LinkAllow:<name>` entities, for instance `Stage:`), holds replicas that are not authoritative, and writes its result in its own namespace, which the seat reads as a foreign entity (`pending` until the owner answers); (b) one authoritative owner for each entity: the seat for the chat, the messages, the table and the inputs, the other machine for what it writes in its own namespace; a stage's result is a write of the machine that ran it and the seat routes it from there; (c) the one-write-per-property-per-round rule held on the seat for what it owns, and a stage run elsewhere answering through a value of its own namespace; (d) the table says which stage runs where (a field of the stage entity, like a model slot). It **stays one seat plus remote model peers** until routing is built and proven, sequentially and then in parallel.
+
+What must be true first, for both: sequential routing is built, proven on the scripted model, and used on a live seat.
+
+## First build slice
+
+Only `think` and `examine` carry a target, to a table with those two stages and their exits; the seat writes the routed result to `Stage:<target>.input`; the target's question shows `Input:` and clears it once answered; every other stage and every call without a target is as today. The scripted proof: a `think` call with the target `edit` makes `edit`'s question show the note under `Input:`, `examine` and `predict` do not, and after `edit` is answered the input is gone; a target outside the list is refused with the list; a call with no target is today's loop.
 
 ## Open decisions
 
-1. **Where does the answer name the next stage?** The pick: one extra text after the list of calls, in the same JSON answer, `[[calls...], "<stage>"]`. The other way is a call of its own (`["next", "<stage>"]`) in the list; it is easier for the model and harder to refuse separately. The pick keeps the calls untouched.
-2. **What is offered when the table has one exit?** The pick: nothing (no line), so a small model's question does not grow.
-3. **May a stage exit to itself?** The pick: no by default (a repeat is a table entry that names the stage in its own `exits`, off in the first table), so a model cannot hold the loop on one stage.
-4. **Do `hold` and `release` stay conditional?** The pick: yes, as now: they are exits of `fork` that the seat offers only when something is pending or held (the table lists them; the seat filters by the condition it already has), so the table stays the same for every seat.
-5. **Does `advance` stay the only way to end the loop?** The pick: yes. `advance` with `true` ends it as now; no other stage lists an exit to the end.
-6. **Who may rewrite the table?** The pick: nobody in the first build (read-only to the model); reprogramming is a later step with the check named above.
-7. **A refused exit: does the round continue with the default?** The pick: no. The answer is refused as a whole and the stage is asked again once with the refusal, like any refused answer; one wrong name does not silently become the default.
-8. **Does the person's message follow the table?** The pick: the carried message is shown to the `think` after `say` as now (docs/reactor.md), whatever the table says of `say`; `say` is outside the table.
+Numbers are stable: 1 and 5 of the first version are dead (the answer no longer names the next stage in one field; `advance` is no longer the only way to leave, see 11).
+
+2. **When a stage has only one allowed target, is the argument shown?** Example: `learn` can only go to `advance`. Pick: no argument line and no argument (the call keeps its arity), so the question of a small model does not grow.
+3. **May a stage target itself?** Example: `examine` naming `examine` to read once more. Pick: no, by default; a table entry may allow it (operator: "no looping here").
+4. **Do `hold` and `release` stay conditional?** Example: nothing is held, so `hold` is not asked. Pick: yes, as now: they are exits of `fork` that the seat offers only when something is pending or held (it already knows), so the table is the same for every seat.
+6. **Who may rewrite the table?** Example: the model writes `exits` of `edit` to add `examine`. Pick: nobody in the first build (read-only to the model); later through the same write path as any entity, with the check "every stage has an incoming default".
+7. **A refused target: does the round go on with the default?** Example: the model names `predict` from `edit`. Pick: no. The answer is refused as a whole, the stage is asked again once with the list, like any refused answer; one wrong word does not silently become the default.
+8. **Does the person's message follow the table?** Example: "run uname" answered by `say`. Pick: it is routed to `think` as input and shown only there (as built), whatever the table says of `say`; `say` is outside the table.
+9. **What exactly is "the result" of a call that the target receives?** Example: `think` routes to `edit`; `edit` should get the note, not the log. Pick: the entry the turn log already makes for that call (`wrote`, `read`, the think's note, the prediction id, a fork's note when it comes); no new format.
+10. **Is a stage with nothing routed to it skipped?** Example: nobody sent anything to `fork` this loop. Pick: yes, unless `always`; `predict` and `learn` are `always` in the first table, `fork` is not.
+11. **What does `advance` become?** Example: a worker ends its job with the note and `true`. Pick: it stays a stage whose only exit is `end`, so its note and `done` are what they are; merging it into the stage that routes to `end` is later and needs the note's `done` to move with it.
+12. **Fan-out: one result to several stages?** Example: a `think` note wanted by both `edit` and `learn`. Pick: one target per call in the first build (two calls make two sends); the list form later, if the models take it.
+13. **Is a table where a stage can never be reached refused?** Example: the model removes `learn` from every `exits`. Pick: yes, when the table is written or loaded: every stage must be a `default` of some stage or `always`, or the write is refused naming the stage.
