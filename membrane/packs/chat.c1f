@@ -49,6 +49,7 @@ Chat.page_view getter: this.flat
 --           list after the chat's `last` (unless its `link` is False, a lane's isolated message) and becomes `last`; a message of the reactor moves `last_reply_at` and leaves the waiting list what it answers;
 --   detach: its time row goes, its neighbours join, `last` moves back when it was last; the message stays an entity.
 -- `delivered` is what the last write of `members` was; the difference between it and the new `members` is what is attached or detached.
+-- Several ids attached in one write are chained in the order of the list (each one's `prev` is the one before it, the first's is the chat's `last`) and the last of them is the chat's `last`; the chat's `last`, `last_reply_at` and `waiting` are each written once for the whole write.
 Chat.members on-setter chat-link:
   WHEN this.members != None:
     cn = after(this.eid, 'membrane::Chat:')
@@ -63,14 +64,20 @@ Chat.members on-setter chat-link:
       FOR r IN ([1] if ${m}['lane'] == None else []):
         membrane::Chat[cn]:message[id]:body.mention = True
       membrane::Chat[cn]:time[id]:main = ChatLine(chat: cn)
-      FOR r IN ([1] if ${m}['sent_by'] == 'reactor' and (${'membrane::Chat:' + cn}['last_reply_at'] == None or when > ${'membrane::Chat:' + cn}['last_reply_at']) else []):
-        ('membrane::Chat:' + cn).last_reply_at = when
-        ('membrane::Chat:' + cn).waiting = [w for w in (${'membrane::Chat:' + cn}['waiting'] or []) if ${w}['at'] > when]
-      FOR x IN ([1] if ${m}['link'] != False else []):
-        FOR q IN [y for y in [${'membrane::Chat:' + cn}['last']] if y != None]:
-          membrane::Chat[cn]:message[id].prev = q
-          (q).next = m
-        ('membrane::Chat:' + cn).last = m
+    -- the chat's own slots (`last_reply_at`, `waiting`, `last`) and the links of the new messages are written ONCE for all of them, from the final values: a slot written
+    -- once per message is a second write in the same round and is refused (the engine allows one write per property in a round)
+    new = distinct([x for x in this.members if not (x in old)])
+    lk = [x for x in new if ${x}['link'] != False]
+    top = fold(0, [max(acc, (${x}['at'] if ${x}['at'] != None else clock)) for x in new if ${x}['sent_by'] == 'reactor'])
+    FOR r IN ([1] if top > 0 and (${'membrane::Chat:' + cn}['last_reply_at'] == None or top > ${'membrane::Chat:' + cn}['last_reply_at']) else []):
+      ('membrane::Chat:' + cn).last_reply_at = top
+      ('membrane::Chat:' + cn).waiting = [w for w in (${'membrane::Chat:' + cn}['waiting'] or []) if ${w}['at'] > top]
+    FOR e IN fold([], [concat(acc, [[len(acc), c]]) for c in lk]):
+      FOR q IN [y for y in [(lk[e[0] - 1] if e[0] > 0 else ${'membrane::Chat:' + cn}['last'])] if y != None]:
+        (e[1]).prev = q
+        (q).next = e[1]
+    FOR x IN ([1] if len(lk) > 0 else []):
+      ('membrane::Chat:' + cn).last = lk[len(lk) - 1]
     FOR m IN distinct([x for x in old if not (x in this.members)]):
       id = after(m, ':message:')
       FOR q IN [y for y in [${m}['prev']] if y != None]:

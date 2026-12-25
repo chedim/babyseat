@@ -52,3 +52,20 @@ fn a_message_attached_twice_is_delivered_once() {
     assert_eq!(h.get("membrane::Chat:main", "last"), json!(A));
     assert_eq!(h.get(A, "prev"), J::Null, "it is not its own predecessor");
 }
+
+#[test]
+fn two_messages_attached_in_one_write_are_chained_in_order_and_the_last_is_the_second() {
+    let h = host();
+    const C: &str = "membrane::Chat:main:message:300-r3";
+    make(&h, A, "first", 10.0);
+    make(&h, B, "second", 20.0);
+    make(&h, C, "third", 30.0);
+    members(&h, &[A]);
+    members(&h, &[A, B, C]);
+    assert_eq!(h.get("membrane::Chat:main", "last"), json!(C), "the last of the new ids is the chat's last");
+    assert_eq!(h.get(B, "prev"), json!(A));
+    assert_eq!(h.get(A, "next"), json!(B));
+    assert_eq!(h.get(C, "prev"), json!(B));
+    assert_eq!(h.get(B, "next"), json!(C));
+    assert_eq!(h.get("membrane::Chat:main", "refused"), J::Null, "no write of the setter is refused: {}", h.get("membrane::Chat:main", "refused"));
+}
