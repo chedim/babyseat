@@ -96,20 +96,21 @@ quiet_old() {   # the old seat's journal does not move for 8 s (a person's turn 
   echo "cutover: the old seat is busy for 10 minutes; nothing was stopped" >&2; return 1
 }
 
-cutover() {
+cutover() {   # Memo starts on the Legion from an EMPTY store (the operator's decision: no snapshot); the Mac's store is left as it was, with a dated copy
   quiet_old
+  mkdir -p "$out"; sqlite3 "$OLD_DATA/seat.sqlite" ".backup $out/mac-store-$now.sqlite"
   r 'sudo systemctl stop memo-stage 2>/dev/null || true'
   # stop the old seat by the pids of ITS OWN processes (the launcher, then what is left of its peers); nothing else is touched
   P=$(cat "$OLD_DATA/seat.pid"); kill -TERM "$P"; for i in $(seq 1 60); do kill -0 "$P" 2>/dev/null || break; sleep 1; done
-  left=$(ps -axo pid=,command= | awk -v d="$OLD_SEAT/bin/" 'index($0, d) > 0 && $1 != '$$' {print $1}')
+  left=$(ps -axo pid=,command= | awk -v d="$OLD_SEAT/bin/" -v me="$$" 'index($2, d) == 1 && $1 != me {print $1}')
   [ -z "$left" ] || { echo "$left" | xargs kill -TERM; sleep 3; }
-  [ -z "$(ps -axo pid=,command= | awk -v d="$OLD_SEAT/bin/" 'index($0, d) > 0 {print $1}')" ] || { echo "cutover: the old seat's processes are still there" >&2; exit 1; }
-  r "umask 077 && mkdir -p ~/memo/data && { [ -f ~/memo/data/seat.sqlite ] && mv ~/memo/data/seat.sqlite ~/memo/data/seat.sqlite.pre-$now || true; } && rm -f ~/memo/data/seat.sqlite-wal ~/memo/data/seat.sqlite-shm"
-  ship_data "$rhome/memo/data"; snapshot "memo/data/seat.sqlite"
+  [ -z "$(ps -axo pid=,command= | awk -v d="$OLD_SEAT/bin/" 'index($2, d) == 1 {print $1}')" ] || { echo "cutover: the old seat's processes are still there" >&2; exit 1; }
+  r "umask 077 && { [ -d ~/memo/data ] && mv ~/memo/data ~/memo/data.pre-$now || true; } && mkdir -p ~/memo/data/peers"
+  (cd "$OLD_DATA" && tar -c peers/*.remote.token peers/*.cert.pem) | r "cd ~/memo/data && tar -x"   # the peers' client credentials only: no store, no packs, no door secret
   sed -e "s|@USER@|$ruser|" -e "s|@HOME@|$rhome|g" "$root/scripts/legion/memo-seat.service" | r 'sudo tee /etc/systemd/system/memo-seat.service >/dev/null'
   r 'sudo mkdir -p /etc/systemd/system/face-live.service.d && sudo tee /etc/systemd/system/face-live.service.d/10-memo-seat.conf >/dev/null && sudo systemctl daemon-reload && sudo systemctl enable --now memo-seat' < "$root/scripts/legion/face-live-memo.conf"
   sleep 30
-  r "MEMO_ROUNDTRIP=membrama MEMO_DOOR_HOST=$MEMO_PEER_HOST sh -s 4097" < "$root/scripts/legion/check_memo.sh"
+  r "MEMO_ROUNDTRIP=legion-4b MEMO_DOOR_HOST=$MEMO_PEER_HOST sh -s 4097" < "$root/scripts/legion/check_memo.sh"
 }
 
 rows() { r "python3 -I -c \"import sqlite3,os; print(sqlite3.connect('file:'+os.path.expanduser('~/memo/data/seat.sqlite')+'?mode=ro', uri=True).execute('select max(rowid) from c_journal').fetchone()[0])\""; }
