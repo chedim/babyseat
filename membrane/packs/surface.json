@@ -1245,15 +1245,14 @@
       "Prediction",
       "Reactor"
     ],
-    "members": 233,
+    "members": 226,
     "writes": [
       "*.[]",
       "*.acked",
       "*.made_for",
       "*.retire",
       "Pack:*.text",
-      "fs:*.text",
-      "membrane:*=ChatMessage()"
+      "fs:*.text"
     ],
     "claims": [],
     "boot_facts": [],

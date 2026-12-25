@@ -44,7 +44,7 @@ fn say(h: &Host, rid: &str, list: J) {
     let mut reply = Map::new();
     reply.insert("state".into(), json!("done")); reply.insert("chunks".into(), json!(1)); reply.insert("finish".into(), json!("stop"));
     h.feed_val(&format!("claude::Reply:{rid}"), LinkVal::Props(reply), 1.0);
-    h.feed_val(&format!("claude::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": list.to_string()}))), 1.0);
+    h.feed_val(&format!("claude::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": list.as_str().map(|t| t.to_string()).unwrap_or_else(|| list.to_string())}))), 1.0);
     h.pump();
 }
 /// the refusals the reactor keeps (the stage and the words), as one text
@@ -102,122 +102,6 @@ fn a_value_that_is_a_json_object_or_list_is_written_as_that_and_any_other_value_
 }
 
 #[test]
-fn the_chat_takes_only_the_text_of_a_new_message_from_the_edit_stage_whatever_way_it_is_written() {
-    for (e, p) in [("Chat:main", "waiting"), ("membrane::Chat:main", "report"), ("Chat:main:message:1-1", "at")] {
-        let h = host();
-        chat(&h);
-        staged(&h);
-        to_edit(&h);
-        say(&h, "Reactor-1-4", json!([[e, p, "x"]]));
-        assert!(!mist(&h).is_empty(), "{e}.{p}");
-    }
-}
-
-#[test]
-fn a_message_is_made_by_an_edit_stamped_as_the_reactors_and_joins_the_chat_by_the_members_of_the_chat() {
-    let h = host();
-    chat(&h);
-    staged(&h);
-    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
-    h.pump();
-    person_waits(&h);
-    to_edit(&h);
-    say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Hello there."]]));
-    assert_eq!(h.get("Reactor:1", "sname"), json!("fork"));
-    assert_eq!(h.get("membrane::Chat:main", "members"), json!(["membrane::Chat:main:message:000-w"]), "a message that is only made is not delivered");
-    let m = "membrane::Chat:main:message:1-r1";
-    for i in 5..=6 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
-    say(&h, "Reactor-1-7", json!([["made it", "false"]]));
-    for i in 8..=10 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
-    say(&h, "Reactor-1-11", json!([["Chat:main", "members", format!("[\"{m}\"]")]]));
-    assert_eq!(h.get("membrane::Chat:main", "members"), json!([m]));
-    assert_eq!(h.get(m, "text"), json!("Hello there."));
-    assert_eq!(h.get(m, "sent_by"), json!("reactor"));
-    assert_eq!(h.get(m, "via"), json!("reactor"));
-    assert!(h.get(m, "at").as_f64().is_some(), "the reply is stamped with the start of its round");
-}
-
-#[test]
-fn the_members_of_the_chat_that_are_not_a_json_list_are_refused_and_the_chat_keeps_its_list() {
-    let h = host();
-    chat(&h);
-    staged(&h);
-    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
-    h.pump();
-    person_waits(&h);
-    to_edit(&h);
-    let m = "membrane::Chat:main:message:1-r1";
-    // the model's answer has a bracket too many: it is not a list, and it must not be stored as a text that every getter of the chat then trips over
-    say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Hello there."], ["Chat:main", "members", format!("[\"{m}\"]]")]]));
-    assert!(!h.get("membrane::Chat:main", "members").is_string(), "a text is never stored as the members: {}", h.get("membrane::Chat:main", "members"));
-    assert!(mist(&h).contains("not a JSON list"), "the model is told why: {}", mist(&h));
-}
-
-#[test]
-fn a_message_made_and_put_in_the_chat_in_one_answer_is_delivered_and_stamped_with_the_start_of_its_round() {
-    let h = host();
-    chat(&h);
-    staged(&h);
-    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
-    h.pump();
-    person_waits(&h);
-    to_edit(&h);
-    let m = "membrane::Chat:main:message:1-r1";
-    say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Hello there."], ["Chat:main", "members", format!("[\"{m}\"]")]]));
-    assert_eq!(h.get("membrane::Chat:main", "members"), json!([m]), "{}", mist(&h));
-    assert_eq!(h.get(m, "text"), json!("Hello there."));
-    assert_eq!(h.get(m, "sent_by"), json!("reactor"));
-    assert_eq!(h.get(m, "at"), h.get("Reactor:1", "sturn_at"), "the reply is stamped with the start of its round");
-    assert!(h.exists("membrane::Chat:main:time:1-r1:main"), "it has its place in the history");
-}
-
-#[test]
-fn a_message_the_edit_made_is_there_at_once_so_nothing_is_held_for_it() {
-    let h = host();
-    chat(&h);
-    staged(&h);
-    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
-    h.pump();
-    person_waits(&h);
-    to_edit(&h);
-    say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Hello there."]]));
-    say(&h, "Reactor-1-5", json!([["Chat:main:message:1-r1", "Chat:main"]]));
-    say(&h, "Reactor-1-6", json!([]));
-    assert_ne!(h.get("Reactor:1", "sname"), json!("hold"), "a message is not on its way: it is made");
-}
-
-#[test]
-fn a_message_that_exists_is_not_written_and_a_chat_takes_only_a_new_message_with_its_text() {
-    let h = host();
-    chat(&h);
-    staged(&h);
-    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
-    h.born("membrane::Chat:main:message:0-p", "Thing", props(json!({"text": "from the person"})), "person");
-    h.pump();
-    to_edit(&h);
-    say(&h, "Reactor-1-4", json!([["Chat:main:message:0-p", "text", "changed"]]));
-    assert_eq!(h.get("membrane::Chat:main:message:0-p", "text"), json!("from the person"), "an existing message is not written");
-    assert!(!mist(&h).is_empty(), "the answer is refused");
-    say(&h, "Reactor-1-5", json!([]));
-    say(&h, "Reactor-1-6", json!([["refused", "false"]]));
-    to_edit_from(&h, 7);
-    say(&h, "Reactor-1-10", json!([["Chat:main", "name", "x"]]));
-    assert_eq!(h.get("membrane::Chat:main", "name"), json!("main"), "the chat itself is not written");
-}
-
-#[test]
-fn an_empty_edit_while_a_person_waits_and_nothing_is_pending_is_refused_in_words_in_the_next_question() {
-    let h = host();
-    h.born("Peer:claude", "Peer", props(json!({"staged": true})), "person");
-    h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "unanswered": [{"eid": "m1", "text": "hi"}]})), "person");
-    h.pump();
-    to_edit(&h);
-    say(&h, "Reactor-1-4", json!([]));
-    let t = mist(&h);
-    assert!(t.contains("edit: "), "{t}");
-}
-
-#[test]
 fn a_reactor_that_is_not_continuous_waits_for_a_change_after_its_turn() {
     let h = host();
     staged(&h);
@@ -236,24 +120,6 @@ fn continuous(h: &Host) {
 }
 
 #[test]
-fn the_members_of_the_chat_written_in_the_answer_that_starts_something_in_a_peer_are_refused_until_its_result_is_seen() {
-    let h = host();
-    chat(&h);
-    staged(&h);
-    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
-    h.born("Vm:os", "Vm", props(json!({"link": "up"})), "person");
-    h.set_linked("os", true);
-    h.feed_val("os::Processes:running", LinkVal::Props(props(json!({"members": []}))), 1.0);
-    h.pump();
-    to_edit(&h);
-    let m = "membrane::Chat:main:message:1-r1";
-    say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Darwin"], ["os::Process:u1", "argv", "[\"uname\"]"], ["Chat:main", "members", format!("[\"{m}\"]")]]));
-    assert!(h.get("membrane::Chat:main", "members").as_array().map_or(true, |a| a.is_empty()), "nothing was written");
-    assert_eq!(h.get(m, "text"), J::Null, "nothing was written");
-    assert!(!mist(&h).is_empty(), "{}", mist(&h));
-}
-
-#[test]
 fn the_log_shows_what_an_edit_wrote_as_the_entity_is_now_and_not_as_it_was_written() {
     let h = host();
     staged(&h);
@@ -263,27 +129,6 @@ fn the_log_shows_what_an_edit_wrote_as_the_entity_is_now_and_not_as_it_was_writt
     say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
     let t = user(&h, "Reactor-1-5");
     assert!(t.contains("n = 5") && !t.contains("n = 6"), "the log of the round shows the entity as it is, with what was written: {t}");
-}
-
-#[test]
-fn an_entity_that_was_shown_there_and_is_gone_no_longer_holds_the_turn_and_a_message_is_taken() {
-    let h = host();
-    chat(&h);
-    staged(&h);
-    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
-    h.pump();
-    person_waits(&h);
-    to_edit(&h);
-    say(&h, "Reactor-1-4", json!([["Thing:a", "n", "5"]]));
-    say(&h, "Reactor-1-5", json!([]));
-    say(&h, "Reactor-1-6", json!([]));
-    say(&h, "Reactor-1-7", json!([["wrote n", "false"]]));
-    for i in 8..=10 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
-    h.write("Thing:a", "retire", json!(true), "person");
-    h.pump();
-    let m = "membrane::Chat:main:message:1-r1";
-    say(&h, "Reactor-1-11", json!([["Chat:main:message:1-r1", "text", "Done."], ["Chat:main", "members", format!("[\"{m}\"]")]]));
-    assert_eq!(h.get("membrane::Chat:main", "members"), json!([m]), "gone is settled, not pending: {}", user(&h, "Reactor-1-12"));
 }
 
 #[test]
@@ -366,24 +211,6 @@ fn an_answer_for_the_open_request_is_taken_even_when_no_stage_is_set() {
 }
 
 #[test]
-fn a_message_is_stamped_with_the_time_its_round_began_so_a_later_message_is_not_answered_by_it() {
-    let h = host();
-    chat(&h);
-    staged(&h);
-    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
-    h.pump();
-    person_waits(&h);
-    let began = h.get("Reactor:1", "sturn_at");
-    assert!(began.as_f64().is_some(), "the turn has a start: {began}");
-    to_edit(&h);
-    say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Hi."], ["Chat:main", "members", "[\"membrane::Chat:main:message:1-r1\"]"]]));
-    assert_eq!(h.get("membrane::Chat:main:message:1-r1", "at"), began, "the reply is stamped with the start of its round");
-    for i in 5..=6 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
-    say(&h, "Reactor-1-7", json!([["said", "false"]]));
-    assert!(h.get("Reactor:1", "sturn_at").as_f64().unwrap() > began.as_f64().unwrap(), "the next round has a later start: a message that came in between is covered by its message");
-}
-
-#[test]
 fn an_entity_the_edit_stage_wrote_that_is_already_settled_is_not_held() {
     let h = host();
     staged(&h);
@@ -437,44 +264,6 @@ fn a_sleep_that_is_not_the_last_call_or_not_a_number_is_refused() {
 }
 
 #[test]
-fn a_chat_that_has_answered_is_offered_no_new_message_and_takes_none_until_a_person_or_a_job_asks_for_one() {
-    let h = chat_reactor();
-    let m = "membrane::Chat:main:message:9-r4";
-    let mut all: Vec<String> = vec!["membrane::Chat:main:message:000-w".to_string()];
-    all.push(m.to_string());
-    chat_to_edit(&h);
-    assert!(user(&h, open_of(&h).as_str().unwrap()).contains("To answer the person"), "a person waits: the reply is offered");
-    answer(&h, json!([["Chat:main:message:9-r4", "text", "Got it."], ["Chat:main", "members", serde_json::to_string(&all).unwrap()]]));
-    // nobody waits now: the round goes on where it was (examine, predict) down to its edit
-    for _ in 0..2 { answer(&h, json!([])); }
-    assert_eq!(h.get("membrane::Chat:main", "sname"), json!("edit"));
-    let open = h.get("membrane::Chat:main", "open").as_str().unwrap().to_string();
-    let q = user(&h, &open);
-    assert!(!q.contains("To answer the person") && !q.contains("message:<id>") && !q.contains("Suggested: membrane::Chat:main:message:"), "nothing is waiting: no reply is offered: {q}");
-    assert!(!q.contains("Chat:main has members"), "the members are not offered either: {q}");
-    all.push("membrane::Chat:main:message:10-r5".to_string());
-    say(&h, &open, json!([["Chat:main:message:10-r5", "text", "Got it."], ["Chat:main", "members", serde_json::to_string(&all).unwrap()]]));
-    assert!(!h.exists("membrane::Chat:main:message:10-r5"), "the second reply is not made");
-    let next = format!("{} || {}", user(&h, h.get("membrane::Chat:main", "open").as_str().unwrap()), h.get("membrane::Chat:main", "smist"));
-    assert!(next.contains("nobody is waiting"), "the model is told why in the next question: {next}");
-}
-
-#[test]
-fn a_chat_is_offered_a_new_message_when_what_it_started_has_come_back_though_nobody_waits() {
-    let h = chat_reactor();
-    h.born("membrane::Chat:main:message:000-w", "Chat", props(json!({"text": "hello?", "at": 0.5, "via": "chat"})), "person");
-    h.write("membrane::Chat:main", "last_reply_at", json!(1.0), "person");
-    h.write("membrane::Chat:main", "waiting", json!([]), "person");
-    h.pump();
-    assert!(h.get("membrane::Chat:main", "unanswered").is_null(), "nobody waits");
-    assert_eq!(h.get("membrane::Chat:main", "soffer"), json!(false));
-    h.born("Thing:job", "Thing", props(json!({"n": 1})), "person");
-    h.write("membrane::Chat:main", "held", json!([{"t": "Thing:job", "c": "the job I started"}]), "person");
-    h.pump();
-    assert_eq!(h.get("membrane::Chat:main", "soffer"), json!(true), "a job the chat started and waits on is a reason to speak when it changes");
-}
-
-#[test]
 fn every_message_of_the_person_that_has_no_answer_is_unanswered_oldest_first_even_while_the_ask_waits_to_be_retried() {
     let h = chat_reactor();
     for (id, at) in [("001-a", 5.0), ("002-b", 6.0)] {
@@ -503,105 +292,6 @@ fn the_machinery_getters_of_the_reactor_are_never_listed_to_the_model_as_what_ch
             assert!(!q.contains(&format!("Reactor:1.{name}")), "{name} is the reactor's own machinery, not a change in the world: {q}");
         }
     }
-}
-
-#[test]
-fn a_members_list_with_an_id_that_is_no_message_is_refused_and_says_which() {
-    let h = chat_reactor();
-    chat_to_edit(&h);
-    let made = "membrane::Chat:main:message:1-r1";
-    let ghost = "membrane::Chat:main:message:2-ghost";
-    answer(&h, json!([["Chat:main:message:1-r1", "text", "Hi."], ["Chat:main", "members", format!("[\"membrane::Chat:main:message:000-w\", \"{made}\", \"{ghost}\"]")]]));
-    let members = h.get("membrane::Chat:main", "members").to_string();
-    assert!(!members.contains("ghost"), "an id that is no message never joins the chat: {members}");
-    let text = format!("{} || {}", user(&h, h.get("membrane::Chat:main", "open").as_str().unwrap_or("")), h.get("membrane::Chat:main", "smist"));
-    assert!(text.contains("2-ghost") && text.contains("is no message"), "the model is told which id and why: {text}");
-}
-
-fn sname(h: &Host) -> J { h.get("membrane::Chat:main", "sname") }
-fn open_of(h: &Host) -> J { h.get("membrane::Chat:main", "open") }
-/// answer the open question of the chat with `list`
-fn answer(h: &Host, list: J) -> J { let o = open_of(h); say(h, o.as_str().unwrap(), list); o }
-
-fn now() -> f64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs_f64() }
-/// a person's message arrives in the chat
-fn person_writes(h: &Host, id: &str, at: f64) {
-    let m = format!("membrane::Chat:main:message:{id}");
-    h.born(&m, "Chat", props(json!({"text": id, "at": at, "via": "chat"})), "person");
-    h.write("membrane::Chat:main", "waiting", json!([m]), "person");
-    h.write("membrane::Chat:main", "last_person", json!(m), "person");
-    h.pump();
-}
-fn reply(h: &Host, id: &str, members: &[&str]) {
-    let m = format!("membrane::Chat:main:message:{id}");
-    let mut all: Vec<String> = members.iter().map(|x| x.to_string()).collect();
-    all.push(m);
-    answer(h, json!([[format!("Chat:main:message:{id}"), "text", "Answer."], ["Chat:main", "members", serde_json::to_string(&all).unwrap()]]));
-}
-
-#[test]
-fn a_message_that_arrives_mid_round_makes_the_chat_stage_the_next_ask_and_the_round_goes_on_after_it() {
-    let h = chat_reactor();
-    nobody_waits(&h);
-    assert_eq!(sname(&h), json!("think"));
-    answer(&h, json!([]));
-    assert_eq!(sname(&h), json!("examine"));
-    // a message arrives while the examine question is out: that call is not cut
-    person_writes(&h, "001-a", now() - 1.0);
-    assert_eq!(sname(&h), json!("examine"), "the question in flight stays");
-    answer(&h, json!([]));
-    assert_eq!(sname(&h), json!("edit"), "the next ask is the chat stage, not predict");
-    reply(&h, "10-r1", &["membrane::Chat:main:message:001-a"]);
-    assert_eq!(sname(&h), json!("predict"), "the round goes on where it was: the stage it would have run");
-}
-
-#[test]
-fn two_messages_in_a_row_each_make_the_chat_stage_the_next_ask() {
-    let h = chat_reactor();
-    nobody_waits(&h);
-    answer(&h, json!([]));
-    person_writes(&h, "001-a", now() - 1.0);
-    answer(&h, json!([]));
-    assert_eq!(sname(&h), json!("edit"));
-    reply(&h, "10-r1", &["membrane::Chat:main:message:001-a"]);
-    assert_eq!(sname(&h), json!("predict"));
-    person_writes(&h, "002-b", now() - 0.5);
-    answer(&h, json!([]));
-    assert_eq!(sname(&h), json!("edit"), "the second message is answered at the next stage too");
-    reply(&h, "11-r2", &["membrane::Chat:main:message:001-a", "membrane::Chat:main:message:10-r1", "membrane::Chat:main:message:002-b"]);
-    assert_eq!(sname(&h), json!("fork"), "predict's successor is the edit stage itself: the reply was made there and the round goes on after it");
-}
-
-#[test]
-fn a_message_that_waits_when_a_round_is_at_its_first_stage_is_answered_next_and_the_round_goes_on_at_examine() {
-    let h = chat_reactor();
-    answer(&h, json!([]));
-    assert_eq!(sname(&h), json!("edit"), "a person waits: the next ask is the chat stage");
-    reply(&h, "10-r1", &["membrane::Chat:main:message:000-w"]);
-    assert_eq!(sname(&h), json!("examine"), "then the round goes on where it was");
-}
-
-#[test]
-fn a_job_the_round_started_does_not_stop_the_chat_stage_and_the_reply_that_says_so_is_taken() {
-    let h = chat_reactor();
-    h.born("Vm:os", "Vm", props(json!({"link": "up"})), "person");
-    h.set_linked("os", true);
-    h.feed_val("os::Processes:running", LinkVal::Props(props(json!({"members": []}))), 1.0);
-    nobody_waiting_round_to_fork(&h);
-    person_writes(&h, "001-a", now() - 1.0);
-    answer(&h, json!([]));
-    assert_eq!(sname(&h), json!("edit"), "the person is answered at the next stage though a job is out");
-    let m = "membrane::Chat:main:message:10-r1";
-    answer(&h, json!([["Chat:main:message:10-r1", "text", "Started it, I will tell you what comes of it."], ["Chat:main", "members", format!("[\"membrane::Chat:main:message:001-a\", \"{m}\"]")]]));
-    assert_eq!(h.get(m, "text"), json!("Started it, I will tell you what comes of it."), "the reply is not refused: the job is only started, not pending in a way that hides its result");
-}
-
-fn nobody_waiting_round_to_fork(h: &Host) {
-    nobody_waits(h);
-    for _ in 0..3 { answer(h, json!([])); }
-    assert_eq!(sname(h), json!("edit"));
-    answer(h, json!([["os::Process:u1", "argv", "[\"uname\"]"]]));
-    assert_eq!(sname(h), json!("fork"), "the job is started");
 }
 
 #[test]
@@ -698,67 +388,6 @@ fn a_turn_that_wrote_something_starts_the_next_at_once() {
 }
 
 #[test]
-fn an_empty_edit_is_still_refused_while_a_message_of_the_person_waits() {
-    let h = host();
-    continuous(&h);
-    h.born("membrane::Chat:main", "Thing", props(json!({"members": []})), "person");
-    h.write("Reactor:1", "unanswered", json!([{"eid": "m1", "text": "hi"}]), "person");
-    h.pump();
-    to_edit_c(&h);
-    say(&h, "Reactor-1-4", json!([]));
-    assert!(mist(&h).contains("edit: "), "{}", mist(&h));
-}
-
-
-/// the chat as the reactor at the bottom: its model peer is staged and a person's message waits
-fn chat_reactor() -> Host {
-    let h = host();
-    chat(&h);
-    h.born("Peer:claude", "Peer", props(json!({"staged": true})), "person");
-    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main", "server": "claude", "continuous": true, "parents": ["cls:error", "cls:Chat", "cls:reactor"]})), "person");
-    h.pump();
-    person_waits(&h);
-    h
-}
-const CHAT: &str = "membrane--Chat-main";
-fn chat_to_edit(h: &Host) { for _ in 0..4 { if h.get("membrane::Chat:main", "sname") == json!("edit") { break; } answer(h, json!([])); } }
-fn nobody_waits(h: &Host) {
-    h.write("membrane::Chat:main", "last_reply_at", json!(5.0), "person");
-    h.write("membrane::Chat:main", "waiting", json!([]), "person");
-    h.pump();
-}
-fn chat_mist(h: &Host) -> usize { h.get("membrane::Chat:main", "smist").as_array().map_or(0, |a| a.len()) }
-
-#[test]
-fn a_chat_reactor_is_offered_the_id_of_a_new_message_first_and_no_row_of_the_chat_but_the_chat() {
-    let h = chat_reactor();
-    chat_to_edit(&h);
-    assert_eq!(h.get("membrane::Chat:main", "sname"), json!("edit"));
-    let sug = h.get("membrane::Chat:main", "ssug");
-    let ids: Vec<String> = sug[0].as_str().unwrap().split(", ").map(|s| s.to_string()).collect();
-    assert!(ids[0].starts_with("membrane::Chat:main:message:"), "the new message comes first: {ids:?}");
-    for e in &ids[1..] { assert!(!e.replace("membrane::", "").starts_with("Chat:") || e.replace("membrane::", "") == "Chat:main", "a row of the chat that no write takes is offered: {e}"); }
-    let props = sug[1].as_str().unwrap();
-    assert!(props.contains("members") && props.contains("sleep"), "the chat is offered with what is written there: {props}");
-    assert!(!props.contains("boots") && !props.contains("last_person"), "what no write takes is not offered: {props}");
-    assert!(props.contains("text"), "the new message is offered with its text: {props}");
-}
-
-#[test]
-fn every_value_a_chat_reactors_edit_offers_is_taken_by_the_seat() {
-    for (e, p, v) in [("MSG", "text", "hello"), ("membrane::Chat:main", "members", "[]"), ("Chat:main", "sleep", "60")] {
-        let h = chat_reactor();
-        chat_to_edit(&h);
-        let sug = h.get("membrane::Chat:main", "ssug");
-        let ids = sug[0].as_str().unwrap().to_string();
-        let e = if e == "MSG" { ids.split(", ").next().unwrap().to_string() } else { e.to_string() };
-        assert!(ids.split(", ").any(|x| x.replace("membrane::", "") == e.replace("membrane::", "")), "{e} is offered: {ids}");
-        answer(&h, json!([[e, p, v]]));
-        assert_eq!(chat_mist(&h), 0, "{e}.{p} is offered and was refused: {}", h.get("membrane::Chat:main", "smist"));
-    }
-}
-
-#[test]
 fn a_fork_is_offered_only_entities_that_have_no_fork() {
     let h = host();
     staged(&h);
@@ -803,24 +432,6 @@ fn a_value_that_several_properties_hold_is_listed_once_by_the_first_that_holds_i
     assert_eq!(lines.iter().filter(|l| l.contains("[\"a\",\"b\"]")).count(), 1, "the same list is one line: {lines:?}");
     assert!(!lines.iter().any(|l| l.starts_with("Reactor:1.last_person")), "a member of a listed list is not listed again: {lines:?}");
     assert!(lines.iter().any(|l| l.starts_with("Reactor:1.boots")), "a value no other line holds stays: {lines:?}");
-}
-
-#[test]
-fn the_worked_reply_the_edit_question_shows_is_an_answer_the_seat_takes_and_delivers() {
-    let h = host();
-    chat(&h);
-    staged(&h);
-    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
-    h.pump();
-    person_waits(&h);
-    to_edit(&h);
-    let ex = h.get("Reactor:1", "stages")[3][3].as_str().unwrap().replace("<id>", "1-r1");
-    let calls: J = serde_json::from_str(&format!("[{ex}]")).expect("the example is a list of calls");
-    say(&h, "Reactor-1-4", calls);
-    let m = "membrane::Chat:main:message:1-r1";
-    assert_eq!(mist(&h), "", "the example the question shows is taken");
-    assert_eq!(h.get("membrane::Chat:main", "members"), json!([m]), "the example writes the message and joins it to the chat");
-    assert!(!h.get(m, "text").as_str().unwrap_or("").is_empty());
 }
 
 #[test]
@@ -875,35 +486,6 @@ fn a_worker_never_writes_to_the_chat_its_note_is_what_it_has_to_say() {
         assert!(m.contains("only the chat"), "{e}.{p} by a worker is refused in words: {m}");
         assert!(h.get("membrane::Chat:main", "members").as_array().map_or(true, |a| a.is_empty()), "nothing reached the chat");
     }
-}
-
-#[test]
-fn a_worker_is_not_offered_the_chat_to_write_and_a_chat_reactor_still_is() {
-    let h = host();
-    chat(&h);
-    staged(&h);
-    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
-    worker(&h);
-    for i in 1..=3 { say(&h, &format!("Reactor-2-{i}"), json!([])); }
-    let sug = h.get("Reactor:2", "ssug");
-    assert!(!sug[0].as_str().unwrap().contains("Chat:"), "the worker is offered no chat entity: {sug}");
-    let c = chat_reactor();
-    chat_to_edit(&c);
-    assert!(c.get("membrane::Chat:main", "ssug")[0].as_str().unwrap().contains("membrane::Chat:main:message:"), "the chat reactor is offered its new message");
-}
-
-/// the messages of a chat as the chat holds them: oldest first, a person's and the reactor's
-fn talk(h: &Host, n: usize) -> Vec<String> {
-    let ids: Vec<String> = (1..=n).map(|i| format!("membrane::Chat:main:message:{:03}", i)).collect();
-    for (i, id) in ids.iter().enumerate() {
-        let mine = i % 2 == 1;
-        let mut p = json!({"text": format!("turn {}", i + 1), "at": (i + 1) as f64, "refused": "loop: a long old refusal that must not ride in the question"});
-        if mine { p["sent_by"] = json!("reactor"); }
-        h.born(id, "Chat", props(p), "person");
-    }
-    h.write("membrane::Chat:main", "members", json!(ids.clone()), "person");
-    h.pump();
-    ids
 }
 
 #[test]
@@ -981,4 +563,111 @@ fn the_chat_that_writes_the_same_refused_edit_again_is_told_so_and_not_asked_to_
     say(&h, &format!("Reactor-1-{rid}"), json!([["os::Processes:running", "members", "[\"os::Process:u1\"]"]]));
     let m = mist(&h);
     assert!(m.contains("the same again") && m.contains(why), "the repeat is a refused answer that says so: {m}");
+}
+
+// ---- helpers of the chat tests ----
+const CHAT: &str = "membrane--Chat-main";
+fn chat_reactor() -> Host {
+    let h = host();
+    chat(&h);
+    h.born("Peer:claude", "Peer", props(json!({"staged": true})), "person");
+    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main", "server": "claude", "continuous": true, "parents": ["cls:error", "cls:Chat", "cls:reactor"]})), "person");
+    h.pump();
+    person_waits(&h);
+    h
+}
+fn chat_mist(h: &Host) -> usize { h.get("membrane::Chat:main", "smist").as_array().map_or(0, |a| a.len()) }
+fn talk(h: &Host, n: usize) -> Vec<String> {
+    let ids: Vec<String> = (1..=n).map(|i| format!("membrane::Chat:main:message:{:03}", i)).collect();
+    for (i, id) in ids.iter().enumerate() {
+        let mine = i % 2 == 1;
+        let mut p = json!({"text": format!("turn {}", i + 1), "at": (i + 1) as f64, "refused": "loop: a long old refusal that must not ride in the question"});
+        if mine { p["sent_by"] = json!("reactor"); }
+        h.born(id, "Chat", props(p), "person");
+    }
+    h.write("membrane::Chat:main", "members", json!(ids.clone()), "person");
+    h.pump();
+    ids
+}
+fn sname(h: &Host) -> J { h.get("membrane::Chat:main", "sname") }
+fn open_of(h: &Host) -> J { h.get("membrane::Chat:main", "open") }
+/// answer the open question of the chat with `list` (a text is the plain words of `say`)
+fn answer(h: &Host, list: J) -> J { let o = open_of(h); say(h, o.as_str().unwrap(), list); o }
+fn now() -> f64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs_f64() }
+/// a person's message arrives in the chat
+fn person_writes(h: &Host, id: &str, at: f64) {
+    let m = format!("membrane::Chat:main:message:{id}");
+    h.born(&m, "Chat", props(json!({"text": id, "at": at, "via": "chat"})), "person");
+    h.write("membrane::Chat:main", "waiting", json!([m]), "person");
+    h.write("membrane::Chat:main", "last_person", json!(m), "person");
+    h.pump();
+}
+fn nobody_waits(h: &Host) {
+    h.write("membrane::Chat:main", "last_reply_at", json!(1.0e12), "person");
+    h.write("membrane::Chat:main", "waiting", json!([]), "person");
+    h.pump();
+}
+/// the chat is asked until its edit stage, answering the say question first when a person waits
+fn chat_to_edit(h: &Host) { for _ in 0..8 { if sname(h) == json!("edit") { break; } answer(h, if sname(h) == json!("say") { json!("Hello.") } else { json!([]) }); } }
+
+// ---- the chat stage speaks in plain words (docs/reactor.md, "The chat stage") ----
+fn replies(h: &Host) -> Vec<String> {
+    h.get("membrane::Chat:main", "members").as_array().map(|a| a.iter().map(|x| x.as_str().unwrap_or("").to_string()).filter(|x| x.contains("-r")).collect()).unwrap_or_default()
+}
+#[test]
+fn a_person_waiting_makes_the_say_question_the_next_ask_and_the_round_goes_on_after_it() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"), "a person waits: the next ask is the chat stage");
+    answer(&h, json!("Hello, I am here."));
+    assert_eq!(replies(&h).len(), 1, "one reply, made by the seat: {:?}", h.get("membrane::Chat:main", "members"));
+    let r = replies(&h)[0].clone();
+    assert_eq!(h.get(&r, "text"), json!("Hello, I am here."), "the words are posted as they are");
+    assert_eq!(h.get(&r, "sent_by"), json!("reactor"));
+    assert_eq!(h.get("membrane::Chat:main", "unanswered"), J::Null, "the person is answered");
+    assert_eq!(sname(&h), json!("examine"), "then the round goes on where it was");
+}
+#[test]
+fn the_say_question_is_answered_in_text_and_names_what_the_round_started() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    let q = user(&h, &open_of(&h).as_str().unwrap().to_string());
+    assert!(q.contains("Started this round: []"), "no job: an empty list: {q}");
+    assert!(!q.contains("JSON list of argument lists"), "no list is asked for: {q}");
+    assert!(h.get("membrane::Chat:main", "ssettings").get("schema").is_none(), "no schema for plain words");
+}
+#[test]
+fn an_empty_say_is_refused_and_posts_nothing() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    answer(&h, json!("  "));
+    assert_eq!(replies(&h).len(), 0, "nothing posted");
+    assert_eq!(sname(&h), json!("say"), "the person still waits");
+    assert!(chat_mist(&h) > 0);
+}
+#[test]
+fn two_messages_in_a_row_are_each_answered_by_one_say_and_the_replies_are_chained() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    answer(&h, json!("one"));
+    person_writes(&h, "002-b", now() - 0.0001);
+    answer(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"), "the second message is answered at the next question too");
+    answer(&h, json!("two"));
+    let rs = replies(&h);
+    assert_eq!(rs.len(), 2, "{rs:?}");
+    assert_eq!(h.get(&rs[0], "text"), json!("one"));
+    assert_eq!(h.get(&rs[1], "text"), json!("two"));
+    assert_eq!(h.get(&rs[0], "next"), json!(rs[1]), "the chain follows the replies");
+}
+#[test]
+fn the_edit_stage_cannot_write_the_chat_and_says_the_say_question_is_how_to_speak() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    answer(&h, json!("hi"));
+    chat_to_edit(&h);
+    let m = "membrane::Chat:main:message:9-r9";
+    answer(&h, json!([[m, "text", "hello"], ["Chat:main", "members", format!("[\"{m}\"]")]]));
+    assert_eq!(h.get(m, "text"), J::Null, "nothing was written");
+    assert!(mist(&h).contains("say") || chat_mist(&h) > 0, "refused in words");
 }

@@ -248,9 +248,10 @@ Chat.unanswered getter: this.waiting_now if len(this.waiting_now) > 0 else None
 Chat.newest_unanswered getter: (this.waiting_now[len(this.waiting_now) - 1]) if len(this.waiting_now) > 0 else None
 -- THE REACTOR'S REPORT IS THE CHAT'S WORDS (docs/reactor.md, "What the model answers"): the final `return` of the main chat's reactor writes `report` {id, text, since}; its text is made into the reactor's message and attached to the chat while a person is waiting (`unanswered`) and their message was there when the model was asked (`since`: the time of that ask) or the model was shown something it holds (`sent`'s `h`), never otherwise. The id makes two equal texts two reports, and it is the id of the message posted.
 Chat.report on-setter chat-report:
-  WHEN this.report != None and this.eid == 'membrane::Chat:main' and ((this.unanswered != None and ${this.report}['since'] != None and ${this.newest_unanswered}['at'] <= ${this.report}['since']) or len((${this.sent}['h'] if this.sent != None else []) or []) > 0):
+  WHEN this.report != None and this.eid == 'membrane::Chat:main' and ((this.unanswered != None and ${this.report}['since'] != None and ${this.newest_unanswered}['at'] <= ${this.report}['since']) or len((${this.sent}['h'] if this.sent != None else []) or []) > 0 or ${this.report}['back'] == True):
     rid = str(${this.report}['id'])
-    membrane::Chat:main:message[rid] = ChatMessage(text: ${this.report}['text'], at: clock, sent_by: 'reactor', via: 'reactor')
+    -- the reply is stamped with the time of the question it answers: a message that came after the question was composed stays unanswered
+    membrane::Chat:main:message[rid] = ChatMessage(text: ${this.report}['text'], at: (${this.report}['since'] or clock), sent_by: 'reactor', via: 'reactor')
     this.members = concat(this.members or [], ['membrane::Chat:main:message:' + rid])
 
 -- THE CHAT'S PART OF THE REACTOR'S SYSTEM PROMPT (docs/reactor.md, "The prompt"): how this class works; the general text comes first

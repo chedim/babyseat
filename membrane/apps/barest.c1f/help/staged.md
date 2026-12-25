@@ -54,11 +54,7 @@ What changed is listed above the question, one line for each value: `entity.prop
 
     [["Thing:a", "n", "5"], ["Thing:a", "m", "[1, 2]"]]
 
-To answer the person (only the chat does: a worker you started does not, its note is what it has to say), make a message: write the `text` of a new `Chat:main:message:<id>`, with the id the question suggests, then write `members` of `Chat:main`: the ids it has, and the new one, as a list written as JSON text. A message of the person that waits needs an answer, unless what you started is still running: then hold it, and you are asked again when it changes. The question offers a new message only while a person waits or something you started has come back; at any other time it does not offer one, and a message you make then is refused.
-
-    [["Chat:main:message:<id>", "text", "Hello! How can I help?"], ["Chat:main", "members", "[\"Chat:main:message:<id>\"]"]]
-
-The list is the whole new list: the ids it has now (the question shows them) and the new one. The list without an id takes that message out of the chat.
+You never speak to the person with `edit`: when someone is owed an answer you are asked a separate question, `say`, and you answer it in plain words, which are posted as your message. What you started and what came of it is listed in that question; say only what it shows. Writing a `Chat:` entity here is refused (except `sleep` of `Chat:main`).
 
 To run a program, write `argv` of a new `os::Process:<key>`, where `<key>` is a name you choose, then write `members` of `os::Processes:running`: the keys it has, and the new key (the `<key>` of `os::Process:<key>`, as `uname1`: every build of the peer takes a key, an older one refuses the id `os::Process:uname1`). To run `uname -a`:
 
