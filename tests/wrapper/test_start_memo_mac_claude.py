@@ -54,4 +54,6 @@ def test_the_haiku_peer_of_the_mac_is_a_second_bridge_only_when_its_port_is_name
     assert "memo-mac-claude-haiku" not in runs(MEMO_MAC_HOST="m", MEMO_MAC_CLAUDE_PORT="7014")
     assert "memo-mac-claude-haiku" not in runs(MEMO_MAC_HAIKU_PORT="7015")
     facts = facts_of(MEMO_MAC_HOST="m", MEMO_MAC_HAIKU_PORT="7015")
-    assert "claude-haiku" not in facts["staged_peers"] and "claude-haiku" not in facts["peer_contexts"], "no context number until the operator gives one"
+    assert "claude-haiku" not in facts["staged_peers"]
+    assert json.loads(facts["peer_contexts"])["mac-claude-haiku"] == 200000, "the Haiku context: the coordinator's pick under the operator's delegation"
+    assert "mac-claude-haiku" not in json.loads(facts_of(MEMO_MAC_HOST="m", MEMO_MAC_CLAUDE_PORT="7014")["peer_contexts"]), "declared only where the Haiku bridge is"

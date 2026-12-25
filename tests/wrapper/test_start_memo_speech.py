@@ -1,5 +1,5 @@
 """`scripts/legion/start_memo.py` starts the speech peer as a LOCAL shared-memory peer of the seat (graphlink 0.3.4; docs/voice-presence.md 12c, docs/memo-on-legion.md "The speech peer") only when its program is in the dist's `bin/`
-AND the owner's flags file `<data>/peers/legion-speech.flags` exists: the peer `memo-legion-speech` in the namespace `legion-speech` on the version 2 link with the owner's flags, and the boot fact `speech_ns`; otherwise the seat has neither."""
+(the peers have defaults for every flag but their name; the owner's flags file `<data>/peers/legion-speech.flags`, when it exists, adds the machine's own flags, such as the device): the peer `memo-legion-speech` in the namespace `legion-speech` on the version 2 link with the owner's flags, and the boot fact `speech_ns`; otherwise the seat has neither."""
 import json
 import os
 import stat
@@ -40,7 +40,13 @@ def test_with_the_program_and_the_flags_the_seat_runs_the_speech_peer_over_v2_an
     assert facts["speech_ns"] == "legion-speech"
 
 
-def test_without_the_flags_file_or_without_the_program_there_is_no_speech_peer_and_no_namespace_fact():
-    for program, flags in ((True, False), (False, True)):
-        facts, peers = run_with(program, flags)
-        assert "memo-legion-speech" not in peers and "speech_ns" not in facts
+def test_without_the_flags_file_the_peer_starts_with_its_defaults():
+    facts, peers = run_with(True, False)
+    argv = peers["memo-legion-speech"]["run"]["argv"]
+    assert "--device" not in argv and "--nap-ms" not in argv, "the peer's own defaults stand"
+    assert facts["speech_ns"] == "legion-speech"
+
+
+def test_without_the_program_there_is_no_speech_peer_and_no_namespace_fact():
+    facts, peers = run_with(False, True)
+    assert "memo-legion-speech" not in peers and "speech_ns" not in facts
