@@ -36,6 +36,7 @@ logview
 placement
 voice_room
 reactor
+peer
 wizard
 face
 voice_presence
