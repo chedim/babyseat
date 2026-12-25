@@ -72,3 +72,16 @@ fn turning_the_row_off_again_stops_new_says() {
     members(&h, &[A]);
     assert!(!h.exists("membrane::Say:100-r1"));
 }
+
+#[test]
+fn a_reply_the_seat_posts_from_the_chat_stages_report_is_spoken_once() {
+    let h = host();
+    turn_on(&h, "memo");
+    make(&h, P, "boop?", 15.0, "");
+    members(&h, &[P]);
+    h.write("membrane::Chat:main", "report", json!({"id": "300-r3", "text": "boop back", "since": 16.0, "back": true}), "person");
+    h.pump();
+    assert!(h.exists("membrane::Chat:main:message:300-r3"), "the report is posted as the reactor's message");
+    assert_eq!(h.get("membrane::Say:300-r3", "text"), json!("boop back"));
+    assert_eq!(h.get("membrane::Say:300-r3", "voice"), json!("memo"));
+}
