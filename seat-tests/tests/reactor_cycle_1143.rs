@@ -34,7 +34,7 @@ fn say(h: &Host, rid: &str, list: J) {
     h.pump();
 }
 /// the refusals the reactor keeps (the stage and the words), as one text
-fn mist(h: &Host) -> String { h.get("Reactor:1", "smist").as_array().map(|a| a.iter().map(|m| format!("{}: {}", m["s"].as_str().unwrap_or(""), m["x"].as_str().unwrap_or(""))).collect::<Vec<_>>().join(" | ")).unwrap_or_default() }
+fn mist(h: &Host) -> String { [h.get("Reactor:1", "smist"), h.get("Reactor:1", "slearnbad")].iter().filter_map(|v| v.as_array()).map(|a| a.iter().map(|m| format!("{}: {}", m["s"].as_str().unwrap_or(""), m["x"].as_str().unwrap_or(""))).collect::<Vec<_>>().join(" | ")).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" | ") }
 fn user(h: &Host, rid: &str) -> String { h.get(&format!("membrane::LlmMsg:{rid}:0"), "content").as_str().unwrap_or("").to_string() }
 
 

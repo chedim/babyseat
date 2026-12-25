@@ -51,7 +51,7 @@ fn say_ns(h: &Host, ns: &str, rid: &str, list: J) {
     h.pump();
 }
 /// the refusals the reactor keeps (the stage and the words), as one text
-fn mist(h: &Host) -> String { h.get("Reactor:1", "smist").as_array().map(|a| a.iter().map(|m| format!("{}: {}", m["s"].as_str().unwrap_or(""), m["x"].as_str().unwrap_or(""))).collect::<Vec<_>>().join(" | ")).unwrap_or_default() }
+fn mist(h: &Host) -> String { [h.get("Reactor:1", "smist"), h.get("Reactor:1", "slearnbad")].iter().filter_map(|v| v.as_array()).map(|a| a.iter().map(|m| format!("{}: {}", m["s"].as_str().unwrap_or(""), m["x"].as_str().unwrap_or(""))).collect::<Vec<_>>().join(" | ")).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(" | ") }
 fn user(h: &Host, rid: &str) -> String { h.get(&format!("membrane::LlmMsg:{rid}:0"), "content").as_str().unwrap_or("").to_string() }
 
 #[test]
@@ -1602,13 +1602,18 @@ fn pack_writes(setter: &str) -> std::collections::BTreeSet<String> {
         .filter_map(|l| l.trim_start().strip_prefix("this.").and_then(|r| r.split_once(" = ")).map(|(p, _)| p.to_string())).collect()
 }
 #[test]
-fn the_ask_and_the_answer_write_no_property_in_common_so_a_round_that_does_both_has_no_refused_write() {
-    let (ask, got) = (pack_writes("reactor-stage-ask"), pack_writes("reactor-stage-got"));
-    let both: Vec<_> = ask.intersection(&got).collect();
-    assert!(both.is_empty(), "written by the ask and by the answer (the engine allows one write per property in a round): {both:?}");
-    let boot = pack_writes("reactor-lost-requests");
-    let b2: Vec<_> = boot.intersection(&ask).collect();
-    assert!(b2.is_empty(), "{b2:?}");
+fn no_two_setters_of_the_ask_and_answer_path_write_the_same_property_of_the_reactor() {
+    // the engine allows one write per property in a round, and a refused write ends the whole step: each property of the reactor has ONE writer among these
+    let setters = ["reactor-stage-ask", "reactor-stage-got", "reactor-lost-requests", "reactor-learn-err", "reactor-account-note", "reactor-worker-gone"];
+    let w: Vec<_> = setters.iter().map(|n| (n, pack_writes(n))).collect();
+    let mut shared = vec![];
+    for (i, (a, wa)) in w.iter().enumerate() { for (b, wb) in &w[i + 1..] {
+        let both: Vec<_> = wa.intersection(wb).cloned().collect();
+        if !both.is_empty() { shared.push(format!("{a} and {b}: {both:?}")); }
+    } }
+    // `report` is the one property the answer of `say` and an account note both write: the note is only written when no question can be asked (flagged in docs/reactor.md, "One write per property")
+    shared.retain(|l| !(l.contains("reactor-stage-got and reactor-account-note") && l.contains("[\"report\"]")));
+    assert!(shared.is_empty(), "{shared:#?}");
 }
 #[test]
 fn a_chat_round_through_every_stage_leaves_no_refused_write() {
