@@ -27,7 +27,8 @@ def _state(seat, cid):
 
 
 def _response(seat, cid):
-    return seat.read(f"HaCall:{cid}", "response")
+    # an error receipt's `response` is an Error value, and `run_cliff` of an Error value never answers on this seat (found 2026-12-25, reported); `why_text` is the same reason as text
+    return seat.read(f"HaCall:{cid}", "why_text" if _state(seat, cid) == "error" else "response")
 
 
 async def _house(pkg, hass, seat, token=None):

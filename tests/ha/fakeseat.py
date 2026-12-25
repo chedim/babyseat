@@ -1,5 +1,5 @@
 """A fake seat on 127.0.0.1 for the component's tests: the routes the component calls, with the door's own 401 (the same words and
-header cliffvm sends) for a token it does not hold. The chat is the flat messenger (docs/messenger.md): a message is answered at once by a reactor message `<id>-r1`. Only ever listens on loopback."""
+header cliffvm sends) for a token it does not hold. The chat is the flat messenger (docs/messenger.md): a message is answered at once by a reactor message of its own id (`<ms>-r<n>`) that comes after it. Only ever listens on loopback."""
 from __future__ import annotations
 
 import base64
@@ -48,8 +48,9 @@ class FakeSeat:
     async def _send(self, req):
         text = (req[BODY] or {}).get("text") or ""
         mid = f"{1000 + len(self.messages):013d}-00000001"
-        self.messages.append({"id": mid, "text": text, "response": None, "sent_by": None, "delivered": True})
-        self.messages.append({"id": mid + "-r1", "text": "", "response": self.reply(text), "sent_by": "reactor", "delivered": True})
+        at = 1000.0 + len(self.messages)
+        self.messages.append({"id": mid, "text": text, "response": None, "sent_by": None, "delivered": True, "at": at})
+        self.messages.append({"id": f"{int(at * 1000) + 7}-rone", "text": "", "response": self.reply(text), "sent_by": "reactor", "delivered": True, "at": at + 0.007})
         return web.json_response({"id": mid})
 
     async def _history(self, req):

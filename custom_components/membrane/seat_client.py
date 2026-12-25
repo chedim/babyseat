@@ -75,16 +75,20 @@ class SeatClient:
         return str(body["id"])
 
     async def message(self, text: str, speaker: str = "") -> str:
-        """Send, then wait for the reactor's answer: the first message of the flat history whose id is `<ours>-r<n>`; its text. The wait is `TURN_TIMEOUT_S`."""
+        """Send, then wait for the reactor's answer: the first message of the flat history that the reactor sent and that comes after ours (its `at` is later; the reactor's
+        message carries its own id, `<ms>-r<n>`, not ours); its text. The wait is `TURN_TIMEOUT_S`."""
         mid = await self.send(text, speaker)
         loop = asyncio.get_event_loop()
         end = loop.time() + TURN_TIMEOUT_S
         while True:
             status, body = await self._call("GET", "/membrane/chat/messages?limit=50", SESSION_TIMEOUT_S)
             if status == 200 and isinstance(body, dict):
-                for m in body.get("messages") or []:
-                    if isinstance(m, dict) and str(m.get("id", "")).startswith(mid + "-r") and m.get("sent_by") == "reactor":
-                        return str(m.get("response") or "").strip()
+                rows = [m for m in body.get("messages") or [] if isinstance(m, dict)]
+                ours = next((m for m in rows if m.get("id") == mid), None)
+                if ours is not None:
+                    for m in rows:
+                        if m.get("sent_by") == "reactor" and float(m.get("at") or 0) >= float(ours.get("at") or 0):
+                            return str(m.get("response") or m.get("text") or "").strip()
             if loop.time() >= end:
                 raise SeatError("the seat did not answer in time")
             await asyncio.sleep(ANSWER_POLL_S)

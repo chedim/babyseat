@@ -1,5 +1,5 @@
 """The client's chat calls (#1143): the seat's chat is one flat list (docs/messenger.md). `message` posts to `/membrane/chat/message` (the speaker as a first line) and
-waits for the reactor's message `<id>-r<n>`; `prompt` only posts. No `/session` route is called. A fake seat on loopback."""
+waits for the reactor's message after it; `prompt` only posts. No `/session` route is called. A fake seat on loopback."""
 import importlib
 
 import aiohttp
@@ -20,7 +20,7 @@ def test_a_message_goes_to_the_one_chat_with_the_speaker_line_and_the_reactors_a
     answer, calls, rows = run(go())
     assert answer == "Done: [HA user: Dima]\nis the door locked?"
     assert ("POST", "/membrane/chat/message") in calls and not any(p.startswith("/session") for _m, p in calls)
-    assert [r["sent_by"] for r in rows] == [None, "reactor"] and rows[1]["id"] == rows[0]["id"] + "-r1"
+    assert [r["sent_by"] for r in rows] == [None, "reactor"] and rows[1]["id"].endswith("-rone")
 
 
 def test_prompt_only_posts_and_no_speaker_means_no_speaker_line(ha, run):

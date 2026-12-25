@@ -59,7 +59,9 @@ def test_every_call_writes_to_the_one_chat_whatever_its_session_name_and_the_def
             await s.close()
     first, rows = asyncio.run(go())
     assert first["session"] == "service"
-    assert [m["text"] or m["response"] for m in rows] == ["one", "Done: one", "two", "Done: two"]
+    assert first["answer"] == "Done: one", "each call got the reactor's answer"
+    # the history shows the last two runs of the chat (docs/messenger.md): what is left of it is the last pair
+    assert [m["text"] or m["response"] for m in rows][-2:] == ["two", "Done: two"]
 
 
 def test_send_message_returns_at_once_and_the_reactor_answers_in_its_own_time(ha, real_seat):

@@ -13,7 +13,6 @@ use std::sync::mpsc::{channel, Receiver};
 use std::time::{Duration, Instant};
 
 fn cliffvm_bin() -> &'static str { common::bin("cliffvm") }
-const PACKS: &[&str] = &["boot.c1f", "entity.c1f", "fs.c1f", "proc.c1f", "fetch.c1f", "sql.c1f", "store.c1f", "door.c1f", "door_tools.c1f", "semtext.c1f", "mentions.c1f", "chat.c1f", "door_auth.c1f", "router.c1f", "door_models.c1f", "door_state.c1f", "ha.c1f"];
 const FACTS: [&str; 4] = [
     r#"cloud_models=[{"name":"claude","backend":"claude-agent"},{"name":"claude-agent:sonnet","backend":"claude-agent"}]"#,
     "router_on=false", "seat_backend=http://127.0.0.1:1",
@@ -41,7 +40,8 @@ fn setup(tag: &str) -> Dir {
     let pd = d.join("packs");
     std::fs::create_dir_all(&pd).unwrap();
     let src = format!("{}/../membrane/packs", env!("CARGO_MANIFEST_DIR"));
-    for n in PACKS { std::fs::write(pd.join(n), std::fs::read_to_string(format!("{src}/{n}")).unwrap_or_else(|e| panic!("{n}: {e}"))).unwrap(); }
+    // the seat's own list of packs (membrane/apps/barest.packs), as every seat test loads them
+    for n in common::seat_packs(std::path::Path::new(&format!("{}/..", env!("CARGO_MANIFEST_DIR"))), &[], &[]).iter().map(|p| format!("{p}.c1f")) { std::fs::write(pd.join(&n), std::fs::read_to_string(format!("{src}/{n}")).unwrap_or_else(|e| panic!("{n}: {e}"))).unwrap(); }
     std::fs::copy(format!("{}/../membrane/apps/barest.c1f/default_banner.c1f", env!("CARGO_MANIFEST_DIR")), pd.join("default_banner.c1f")).unwrap();
     let bin = d.join("fake-claude");
     std::fs::write(&bin, FAKE).unwrap();

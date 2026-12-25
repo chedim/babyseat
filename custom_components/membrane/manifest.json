@@ -8,10 +8,10 @@
   "dependencies": [
     "conversation"
   ],
-  "documentation": "https://github.com/chedim/membrane/blob/main/docs/home-assistant.md",
+  "documentation": "https://github.com/chedim/babyseat/blob/main/docs/home-assistant.md",
   "integration_type": "service",
   "iot_class": "local_polling",
-  "issue_tracker": "https://github.com/chedim/membrane/issues",
+  "issue_tracker": "https://github.com/chedim/babyseat/issues",
   "requirements": [],
   "version": "0.7.63"
 }

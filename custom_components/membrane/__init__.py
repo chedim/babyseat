@@ -2,7 +2,7 @@
 
 The component runs a seat inside Home Assistant (operator 2026-11-15, the default: seat_runner.py downloads the seat of the component's own release,
 checks it, starts `cliffvm serve` on 127.0.0.1 and keeps it running; an entry with `mode: inside`), or connects to a seat the user runs (cliffvm:
-https://github.com/chedim/membrane) with its URL and a token. Either way it polls the seat's health and talks to it for Assist; it installs no pip package. Slice 2:
+https://github.com/chedim/babyseat) with its URL and a token. Either way it polls the seat's health and talks to it for Assist; it installs no pip package. Slice 2:
 the seat's calls into the house (house.py: the component PULLS the calls the model wrote and runs them with Home Assistant's own
 services), a few sensors and a select for the seat's model, and two services (`membrane.send_message`, `membrane.ask`). What the old
 component also did (the seat as HA's child process, panels, the relay, the zoo) is later; see docs/home-assistant.md and docs/hass-plan.md.

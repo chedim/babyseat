@@ -99,7 +99,7 @@ is read from the seat's environment (`OPENAI_API_KEY`) and never stored. Anthrop
 
 ## Home Assistant
 
-1. HACS, three dots, *Custom repositories*, `https://github.com/chedim/membrane`, category *Integration*; install **babyseat (membrane)** and restart Home Assistant.
+1. HACS, three dots, *Custom repositories*, `https://github.com/chedim/babyseat`, category *Integration*; install **babyseat (membrane)** and restart Home Assistant.
 2. *Settings, Devices & services, Add integration, babyseat (membrane)*, then one of:
    - **Run a seat inside Home Assistant** (the default): pick the provider (Anthropic with an API key, an OpenAI-compatible endpoint, or Ollama: Home Assistant's own Ollama server and model are filled in) and submit.
      The integration downloads the seat of its own release for this machine (Linux x86_64/aarch64: the static musl build; macOS), checks its sha256 and every file, keeps its data in `<config>/membrane/` and runs it on 127.0.0.1;

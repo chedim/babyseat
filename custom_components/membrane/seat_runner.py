@@ -39,7 +39,7 @@ from .seat_options import launch
 
 _LOGGER = logging.getLogger(__name__)
 
-RELEASE_BASE = "https://github.com/chedim/membrane/releases/download/v{version}"   # install.sh's and addon/install-dist.sh's
+RELEASE_BASE = "https://github.com/chedim/babyseat/releases/download/v{version}"   # install.sh's and addon/install-dist.sh's
 APP_DIR = "app"                       # <config>/membrane/app/<version>/: the dist folders
 PID_FILE = "seat.pid"                 # <data>/seat.pid: the seat this component started (an orphan of a crashed Home Assistant is stopped at the next start)
 DEFAULT_SERVE_PORT = 4096             # `cliffvm serve`'s own default port

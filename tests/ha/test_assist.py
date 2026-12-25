@@ -60,15 +60,15 @@ def test_every_conversation_writes_to_the_one_chat_and_each_message_is_answered_
     async def go():
         s, entry, ent = await _loaded(pkg, hass, real_seat, tok)
         try:
-            for text, conv in (("one", "conv-A"), ("two", "conv-A"), ("three", "conv-B")):
-                await _say(ent, text, conv=conv)
+            said = [await _say(ent, text, conv=conv) for text, conv in (("one", "conv-A"), ("two", "conv-A"), ("three", "conv-B"))]
             async with s.get(real_seat.url + "/membrane/chat/messages?limit=50", headers=entry.runtime_data.client._headers) as r:
-                return (await r.json())["messages"]
+                return said, (await r.json())["messages"]
         finally:
             await s.close()
-    rows = asyncio.run(go())
-    assert [(m["sent_by"], m["text"] or m["response"]) for m in rows] == [
-        (None, "one"), ("reactor", "Done: one"), (None, "two"), ("reactor", "Done: two"), (None, "three"), ("reactor", "Done: three")]
+    said, rows = asyncio.run(go())
+    # every message got the reactor's answer, whatever the conversation; the history shows the last two runs of the chat (docs/messenger.md), so the last pair is what is left of it
+    assert said == ["Done: one", "Done: two", "Done: three"]
+    assert [(m["sent_by"], m["text"] or m["response"]) for m in rows][-2:] == [(None, "three"), ("reactor", "Done: three")]
     assert all(m["delivered"] for m in rows)
 
 

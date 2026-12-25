@@ -1,9 +1,9 @@
 # babyseat in Home Assistant
 
-Status: describes the component in `custom_components/membrane/` as it ships in this release (its version in `manifest.json` is the package's; the domain stays `membrane`). Tests: `pytest tests/ha` (a fake Home Assistant and a fake seat binary; the tests that ran a real private seat with a fake `claude` need a rewrite),
+Status: describes the component in `custom_components/membrane/` as it ships in this release (its version in `manifest.json` is the package's; the domain stays `membrane`). Tests: `pytest tests/ha` (a fake Home Assistant, a fake seat and a real seat with a stand-in reactor: a linked peer `kitchen` that answers each message of a person with one program, as `graphlink-react` does),
 `seat-tests/tests/ha_1143.rs` (the routes the component calls), and `scripts/ha_core_smoke.py` (a real Home Assistant Core, by hand).
 
-**On branch `turn-cut` (not released):** the seat's chat is one flat list (docs/messenger.md), so the component has no seat sessions: `seat_client.py` posts `POST /membrane/chat/message` (the speaker as a first line `[HA user: <name>]`) and, for Assist and `membrane.ask`, reads `GET /membrane/chat/messages` once a second until the reactor's message `<id>-r<n>` appears (`ANSWER_POLL_S`, a number for the operator; the wait is `TURN_TIMEOUT_S`). Without a reactor running on the seat nothing answers and the wait ends in an error. The three turn rows of the sensors (turns today, last answer, last error) have no turns to read and show nothing. Tests: `tests/ha/test_chat_client.py` and, against a real seat with a stand-in reactor, `test_assist.py`, `test_services.py`. The rows below describe the released component where they still mention sessions.
+**On `main` (not released):** the seat's chat is one flat list (docs/messenger.md), so the component has no seat sessions: `seat_client.py` posts `POST /membrane/chat/message` (the speaker as a first line `[HA user: <name>]`) and, for Assist and `membrane.ask`, reads `GET /membrane/chat/messages` once a second until a message of the reactor that comes after ours appears (its own id, `<ms>-r<n>`) (`ANSWER_POLL_S`, a number for the operator; the wait is `TURN_TIMEOUT_S`). Without a reactor running on the seat nothing answers and the wait ends in an error. The three turn rows of the sensors (turns today, last answer, last error) have no turns to read and show nothing. Tests: `tests/ha/test_chat_client.py` and, against a real seat with a stand-in reactor, `test_assist.py`, `test_services.py`. The rows below describe the released component where they still mention sessions.
 
 The **babyseat (membrane)** integration (HACS) gives Home Assistant a seat. By default it **runs the seat itself, inside Home Assistant** (operator 2026-11-15): it downloads the seat of its own release, checks it, starts it on
 this machine and keeps it running. Or it **connects to a seat you run** elsewhere, with its address and a token. Either way Home Assistant gets three things: the seat as an **Assist conversation agent**, a few **entities and services** for the seat,
@@ -17,14 +17,14 @@ and the seat's **use of the house** (the model reads states and calls services t
 | Setup, the other way: *Connect to a seat I run*: the seat URL + token, or the add-on's discovery; a health check at setup; a token that ran out asks for a new one (reauth) | works |
 | Assist: the seat answers Home Assistant's conversations (every conversation writes to the seat's one chat; the speaker's name goes as a first line `[HA user: <name>]`) | works with a reactor on the seat |
 | The seat uses the house: the model reads an entity's state and calls services through Home Assistant (`HaCall`), under an allow-list (default deny) and what the person exposed to Assist | works |
-| Entities: the seat reachable, the model; a select of the seat's model (the sensors for a running turn, turns today, last answer and last error read nothing on branch `turn-cut`: the chat has no turns) | works, partly |
+| Entities: the seat reachable, the model; a select of the seat's model (the sensors for a running turn, turns today, last answer and last error read nothing on `main`: the chat has no turns) | works, partly |
 | Services: `membrane.send_message`, `membrane.ask` | works |
 
 One entry per Home Assistant: one seat.
 
 ## Install
 
-1. HACS -> the three dots -> *Custom repositories* -> `https://github.com/chedim/membrane`, category *Integration*. Install **babyseat (membrane)** and restart Home Assistant.
+1. HACS -> the three dots -> *Custom repositories* -> `https://github.com/chedim/babyseat`, category *Integration*. Install **babyseat (membrane)** and restart Home Assistant.
 2. *Settings -> Devices & services -> Add integration -> babyseat (membrane)*. The first step asks where the seat runs:
    - **Run a seat inside Home Assistant** (the default, next section): pick the provider, give its key, model or URL, *Submit*. Done.
    - **Connect to a seat I run** (*Connect to a seat I run*, below): the seat's URL and its token.
@@ -47,7 +47,7 @@ A key is never on the seat's command line (any process of the host can read that
 the seat in its environment. The seat's environment is its own: `PATH`, `LANG`, `LC_ALL`, `TZ`, `SSL_CERT_FILE`, `SSL_CERT_DIR`, `HOME=<config>/membrane/home` and the key; never Home Assistant's (Home Assistant OS gives Home Assistant a `SUPERVISOR_TOKEN`; the seat runs model-written commands and must not hold it).
 The add-on's `claude_cli` provider is not offered: there is no `claude` CLI inside Home Assistant.
 
-**What it downloads, from where, what it checks.** The tarball of the component's OWN version (`manifest.json`) for this machine: `babyseat-<version>-<target>.tar.gz` and its `.sha256` from `https://github.com/chedim/membrane/releases/download/v<version>/`, the files `scripts/dist/build.sh --archive` makes and the release workflow publishes. The target:
+**What it downloads, from where, what it checks.** The tarball of the component's OWN version (`manifest.json`) for this machine: `babyseat-<version>-<target>.tar.gz` and its `.sha256` from `https://github.com/chedim/babyseat/releases/download/v<version>/`, the files `scripts/dist/build.sh --archive` makes and the release workflow publishes. The target:
 
 | Host | Target |
 |---|---|
@@ -76,6 +76,8 @@ The seat is `cliffvm serve` (docs/cliffvm.md; the README has the install and the
 
 **The seat listens on 127.0.0.1 by default.** Home Assistant on the same machine reaches it as it is. A seat on another machine must be started with `--bind <address>` (for example `cliffvm serve --bind 0.0.0.0` on a network you trust:
 every route still needs a token, but the port is open to the network). `scripts/seat` (the dev wrapper) passes every `cliffvm serve` option through, `--bind` included.
+
+**The seat's door is plain HTTP, and the component does not open the page.** The component talks to the door with the token (`Authorization: Basic`, below); it makes no sidebar panel and no relay for the seat's page (README, "Not in this release"). A browser lets a page use the microphone only in a secure context (https, or localhost), so a person who opens the seat's page from another machine by `http://<address>:4096` has no microphone there. The seat's door has no TLS of its own (`tls` in `docs/cliffvm.md` is https for `Fetch`, and `graphlink-bridge` has TLS for its own link, not for the door); the page's cookie is `Secure` behind https and is handed out for the names in the fact `host_names` (README, "Reaching the seat from another machine"). Opening the page through Home Assistant's own https address is NOT built: nothing in this repository does it, and it is not tested.
 
 A Supervisor add-on that runs the seat (`addon/`) exists in the repository; it is not supported, and its discovery (below) is the only part of it the component knows.
 
@@ -141,7 +143,7 @@ The model writes `HaCall:<id>.request = {domain, service, data, target}` (a serv
 
 ## Entities
 
-Made from what the seat really knows (`GET /membrane/ha/metrics`, rows built by the seat's `ha` pack from its own turns (the turn rows are empty on branch `turn-cut`: no turns); `GET /membrane/options`): `binary_sensor` *Reachable* (the seat answers its health), *Busy* (a turn is running); `sensor` *Model*, *Turns today*, *Last answer* (a time), *Last error* (the cause of the last failed turn, with the time of it as an attribute; a state is cut at Home Assistant's own 255 characters); `select` *Model*: the models the seat lists, the one it runs on, and choosing one writes `POST /membrane/options {loops: <model>}` (the seat's pick for the chat, the page's own post). The old component's 17 metric entities and its seat select are removed from the entity registry when an entry is upgraded (`async_migrate_entry`, 1.4): 13 of them read the efield, the thinker and the loops, which cliffvm does not have, and none continues. The list of rows is the seat's, so it changes with the seat, not with this component; a row added later appears after a reload of the integration.
+Made from what the seat really knows (`GET /membrane/ha/metrics`, rows built by the seat's `ha` pack from its own turns (the turn rows are empty on `main`: no turns); `GET /membrane/options`): `binary_sensor` *Reachable* (the seat answers its health), *Busy* (a turn is running); `sensor` *Model*, *Turns today*, *Last answer* (a time), *Last error* (the cause of the last failed turn, with the time of it as an attribute; a state is cut at Home Assistant's own 255 characters); `select` *Model*: the models the seat lists, the one it runs on, and choosing one writes `POST /membrane/options {loops: <model>}` (the seat's pick for the chat, the page's own post). The old component's 17 metric entities and its seat select are removed from the entity registry when an entry is upgraded (`async_migrate_entry`, 1.4): 13 of them read the efield, the thinker and the loops, which cliffvm does not have, and none continues. The list of rows is the seat's, so it changes with the seat, not with this component; a row added later appears after a reload of the integration.
 
 ## Services
 

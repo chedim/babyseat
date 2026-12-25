@@ -59,7 +59,7 @@ class RealSeat:
              # the models the seat-model select lists
              "--fact", 'cloud_models=[{"name":"claude","backend":"claude-agent"},{"name":"claude-agent:sonnet","backend":"claude-agent"}]',
              "--fact", "router_on=false", "--fact", "seat_backend=http://127.0.0.1:1",
-             "--fact", 'minds={"loops":"claude","cortex":"claude","workers":"claude","seat_default":"claude"}'],
+             "--fact", 'minds={"loops":"claude","cortex":"claude","workers":"claude","seat_default":"claude","chat":"kitchen"}'],
             cwd=d, env=env, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
         line = self.child.stdout.readline()          # "...:<port>"
         self.port = int(line.rsplit(":", 1)[1].strip())
@@ -72,21 +72,36 @@ class RealSeat:
         return self
 
     def start_reactor(self) -> None:
-        """The stand-in reactor (docs/messenger.md): every message of a person that is not delivered gets a reactor message `<id>-r1` and its `delivered` mark."""
+        """The stand-in reactor (docs/messenger.md): the seat's chat peer is `kitchen`, linked up here by a write; every message of a person gets ONE program, `Cliff:kitchen:<letters>.code`,
+        whose value is the answer, and the seat builds the reactor's message from it (the way graphlink-react answers)."""
         import json, urllib.request
+        answered: set = set()
 
         def loop():
+            try:
+                self.tool("entity_write", spec="Vm:kitchen", prop="link", value="up")
+            except Exception:                           # noqa: BLE001 (the seat is going down)
+                return
+            n = 0
+            asked: set = set()
             while not self._quit.is_set():
                 try:
+                    # the model list the options route waits for: the http peer is not here, and the backend lists no model
+                    said = self.read("Fetch:tags", "send")
+                    send = json.loads(said) if said.startswith("{") else None
+                    if send and send.get("id") not in asked:
+                        asked.add(send["id"])
+                        self.tool("entity_write", spec="Fetch:tags", prop="request_result", value={"id": send["id"], "status": 200, "body": '{"models":[]}'})
                     req = urllib.request.Request(self.url + "/membrane/chat/messages?limit=50", headers={"Authorization": "Bearer " + self.admin_token()})
                     with urllib.request.urlopen(req, timeout=10) as r:
                         rows = json.loads(r.read()).get("messages") or []
                     for m in rows:
-                        if m.get("sent_by") in (None, "") and not m.get("delivered"):
-                            rid = f"membrane::Chat:main:message:{m['id']}-r1"
-                            self.tool("entity_write", spec=rid, prop="text", value=stand_in_answer(m.get("text") or ""))
-                            self.tool("entity_write", spec=rid, prop="sent_by", value="reactor")
-                            self.tool("entity_write", spec=f"membrane::Chat:main:message:{m['id']}", prop="delivered", value=True)
+                        if m.get("sent_by") in (None, "") and m["id"] not in answered:
+                            answered.add(m["id"])
+                            n += 1
+                            cid = "".join(chr(97 + int(d)) for d in str(n))      # a Cliff id is letters
+                            code = "'" + stand_in_answer(m.get("text") or "").replace("\\", "\\\\").replace("'", "\\'").replace("\n", "\\n") + "'"
+                            self.tool("entity_write", spec=f"membrane::Cliff:kitchen:{cid}", prop="code", value=code)
                 except Exception:                       # noqa: BLE001 (the seat is not up yet, or is going down)
                     pass
                 self._quit.wait(0.1)
@@ -147,6 +162,8 @@ class ReleaseSeat(RealSeat):
 
     def start(self) -> "ReleaseSeat":
         d = self.dir
+        if "unknown command" in subprocess.run([str(self.bin), "serve", "--help"], capture_output=True, text=True, timeout=30).stderr:
+            pytest.skip("this engine has no `cliffvm serve` (cliffvm 0.7.6 moved it to bin/seat-launcher), which scripts/seat and the launcher still call")
         env = dict(os.environ, ANTHROPIC_API_KEY="sk-ant-harness-default-0000", CLIFFVM=str(self.bin))
         self.child = subprocess.Popen(["sh", str(ROOT / "scripts" / "seat"), "--data-dir", str(d), "--port", "0", "--fact", "seat_default=claude"], cwd=ROOT, env=env, stdout=subprocess.PIPE,
                                       stderr=subprocess.DEVNULL, text=True)
