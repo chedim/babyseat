@@ -317,6 +317,7 @@ Boot.started on-setter reactor-lost-requests:
       r.sent = None
       r.sti = None
       r.boots = (r.boots or 0) + 1
+      r.sforks = [e for e in (r.sforks or []) if ${e['r']}['text'] != None or not startswith(str(why(meta(e['k']))), 'absent')]
 Reactor.rid getter: replace(this.eid, ':', '-') + '-' + str(this.n)
 Reactor.open getter: this.rid if (this.n != None and this.fin != this.n) else None
 -- what the model is shown changed since the last ask; the told-line of an unusable answer going away is not a change
@@ -569,7 +570,7 @@ Reactor.sact on-setter reactor-stage-got:
       (d).retire = True
     FOR fk IN (sl_forks if sl_ok else []):
       (fk[0]) = Reactor(server: fk[2], settings: this.settings, report_to: fk[1], fork_target: fk[4], stack: [{'t': (fk[4] if fk[4] != '' else fk[0]), 'c': fk[3], 'x': '', 'u': '', 'k': 'fork'}])
-    this.sforks = [e for e in concat(this.sforks or [], concat([{'k': fk[0], 'r': fk[1], 'j': fk[3], 'm': fk[2], 't': ''} for fk in sl_forks], [{'k': k[1], 'r': k[2], 'j': k[5], 'm': k[0], 't': k[4]} for k in concat(sl_kids, sl_exkids)])) if not (${e['r']}['text'] != None and (e['t'] or '') != '' and (e['t'] == sl_name or sl_end))] if sl_ok else this.sforks
+    this.sforks = [e for e in concat(this.sforks or [], concat([{'k': fk[0], 'r': fk[1], 'j': fk[3], 'm': fk[2], 't': ''} for fk in sl_forks], [{'k': k[1], 'r': k[2], 'j': k[5], 'm': k[0], 't': k[4]} for k in concat(sl_kids, sl_exkids)])) if not (${e['r']}['text'] != None and (e['t'] or '') != '' and (e['t'] == sl_name or sl_end or (sl_name == 'advance' and e['t'] == 'say')))] if sl_ok else this.sforks
     FOR pr IN (sl_preds if sl_ok else []):
       (pr[0]) = Prediction(owner: this.eid, when: pr[1], by: clock + pr[2], if_true: pr[3], if_late: pr[4])
     -- the reply is the seat's: the model's words are the `report` of the chat, and the chat posts it (packs/chat.c1f, `Chat.report`: the one reply-post setter), stamped with the time of the question and chained by the chat
@@ -596,7 +597,7 @@ Reactor.sact on-setter reactor-stage-got:
     sl_in0 = this.sinput or {}
     sl_routes = this.sroutes if sl_ok else []
     this.sfed = ([] if (sl_end or sl_name == 'advance') else [x for x in sl_fed if x != sl_name]) if (sl_taken and sl_name != 'say') else this.sfed
-    this.sinput = ({} if sl_end else dict([[k, concat((sl_in0[k] if (k != sl_name and k in keys(sl_in0)) else []), [r[1] for r in sl_routes if r[0] == k])] for k in distinct(concat(keys(sl_in0), [r[0] for r in sl_routes]))])) if (sl_taken and sl_name != 'say') else (dict([[k, sl_in0[k]] for k in keys(sl_in0) if k != 'say']) if (sl_taken and sl_ok) else this.sinput)
+    this.sinput = ({} if sl_end else dict([[k, concat((sl_in0[k] if (k != sl_name and not (sl_name == 'advance' and k == 'say') and k in keys(sl_in0)) else []), [r[1] for r in sl_routes if r[0] == k])] for k in distinct(concat(keys(sl_in0), [r[0] for r in sl_routes]))])) if (sl_taken and sl_name != 'say') else (dict([[k, sl_in0[k]] for k in keys(sl_in0) if k != 'say']) if (sl_taken and sl_ok) else this.sinput)
     this.serr = sl_bad
     this.sheard = (concat(this.sheard or [], this.sseenq or []) if sl_name == 'examine' else [m['eid'] for m in (${this.eid}['unanswered'] or []) if m['eid'] in (this.sheard or [])]) if (sl_taken and sl_name != 'say') else this.sheard
     this.fin = this.n

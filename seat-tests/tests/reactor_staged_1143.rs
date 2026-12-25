@@ -1374,3 +1374,33 @@ fn the_last_line_of_the_say_question_is_the_message_of_the_person_as_it_was_writ
     let q = user(&h, open_of(&h).as_str().unwrap());
     assert_eq!(q.lines().last().unwrap(), "The person wrote: hello?", "{q}");
 }
+
+// ---- no leftovers: what was routed to say and not taken when the round's stages are done is dropped; a lookup whose child is gone is dropped at the start ----
+#[test]
+fn what_was_routed_to_say_and_nobody_waited_for_is_dropped_when_the_round_advances() {
+    let h = host();
+    staged(&h);
+    say(&h, "Reactor-1-1", json!([["Thing:a", "what is n?", "say"]]));
+    let rid = h.get("Reactor:think-Reactor-1-1-0", "open").as_str().unwrap().to_string();
+    say(&h, &rid, json!("n is one"));
+    for _ in 0..6 {
+        let o = h.get("Reactor:1", "open");
+        if o.is_null() { break; }
+        let st = h.get("Reactor:1", "sname");
+        say(&h, o.as_str().unwrap(), if st == json!("advance") { json!([["keep going", "false"]]) } else { json!([]) });
+        if st == json!("advance") { break; }
+    }
+    let inp = h.get("Reactor:1", "sinput");
+    assert!(inp.get("say").and_then(|v| v.as_array()).map(|a| a.is_empty()).unwrap_or(true), "nothing stays routed to say: {inp}");
+    assert!(h.get("Reactor:1", "sforks").as_array().map(|a| a.is_empty()).unwrap_or(true), "no answered lookup stays");
+}
+#[test]
+fn a_lookup_whose_child_is_gone_and_never_answered_is_dropped_when_the_seat_starts() {
+    let h = host();
+    staged(&h);
+    h.write("Reactor:1", "sforks", json!([{"k": "Reactor:think-gone-0", "r": "ForkReport:think-gone-0", "j": "x: y", "m": "claude", "t": "say"}]), "person");
+    h.pump();
+    cliffvm::host::boot_started(&h, &Map::new(), true);
+    h.pump();
+    assert!(h.get("Reactor:1", "sforks").as_array().map(|a| a.is_empty()).unwrap_or(true), "{}", h.get("Reactor:1", "sforks"));
+}
