@@ -13,6 +13,7 @@
 // speaker, so a reply to the phone's words is still spoken on the Mac, and never twice.
 
 const KEY = 'graphlink.voice.client';
+const ON = 'graphlink.voice.on';   // the browser's own preference: `1` when voice was on the last time (docs/console-face.md, "Voice starts only when it was on")
 const LINE = { off: 'Voice is off', listening: 'Listening', phone: 'The phone is listening', follower: 'The phone has the microphone', noSr: 'This browser has no speech recognition', noMic: 'Click Start voice to allow the microphone' };
 
 let host = null;
@@ -327,23 +328,37 @@ function clientName() {
   return id;
 }
 
-/** Boot calls this once the host is ready. It does not start the microphone (that needs a click). */
+/** Whether voice was on the last time this browser used the page. Absent (a first load) or anything else is off. */
+function remembered() {
+  try { return localStorage.getItem(ON) === '1'; } catch (_) { return false; }
+}
+
+/** The person turned voice on or off: keep it for the next load. A start that fails does not call this. */
+function remember(on) {
+  try { localStorage.setItem(ON, on ? '1' : '0'); } catch (_) {}
+}
+
+/** Boot calls this once the host is ready. It starts the microphone by itself only when voice was on the last time. */
 export function startVoice(h) {
   host = h;
   feed();
   if (!heartbeatTimer) heartbeatTimer = setInterval(() => { if (running) heartbeat(); }, 2000);
   if (!pollTimer) pollTimer = setInterval(() => { if (running) pollChat(); }, 2000);
   globalThis.GraphLinkVoice = {
-    start, stop,
-    toggle() { if (running) stop(); else start(); },
+    start() { remember(true); return start(); },
+    stop() { remember(false); stop(); },
+    toggle() { if (running) { remember(false); stop(); } else { remember(true); start(); } },
     state() { return { running, listen, speak, listening, speaking, mic, out, room, heard, transcript, error }; },
     speak: (text) => speakNow(text),
   };
-  // Start by itself: the page asks for the microphone as soon as it is ready. A browser that requires a
-  // gesture for the permission keeps the button, and its error says to click it.
-  setTimeout(() => { if (!running) start().catch(() => {}); }, 250);
-  const kick = () => { if (!running) start().catch(() => {}); };
-  addEventListener('pointerdown', kick, { once: true, capture: true });
-  addEventListener('keydown', kick, { once: true, capture: true });
+  // Voice was on the last time: start by itself once ready. A browser that requires a gesture for the
+  // permission keeps the button, and the first click or key anywhere starts it. When it was off (or this is the
+  // first load) nothing here asks for the microphone: only the mic button does.
+  if (remembered()) {
+    setTimeout(() => { if (!running) start().catch(() => {}); }, 250);
+    const kick = () => { if (!running && remembered()) start().catch(() => {}); };
+    addEventListener('pointerdown', kick, { once: true, capture: true });
+    addEventListener('keydown', kick, { once: true, capture: true });
+  }
   return globalThis.GraphLinkVoice;
 }
