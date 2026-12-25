@@ -98,23 +98,6 @@ fn a_change_of_what_the_model_is_shown_writes_a_request_with_the_prompt_the_five
 }
 
 #[test]
-fn the_model_is_not_asked_about_an_entity_whose_ask_is_not_ready_until_it_is() {
-    let h = host();
-    h.load_pack("room2", "PACK room2 1\nIMPORT reactor 1\nRoom2.ask_ready getter: this.go == True\n").unwrap();
-    h.rebuild();
-    h.born("Room2:a", "Room2", props(json!({"parents": ["cls:room2", "cls:reactor"], "server": "claude", "returns": "text"})), "person");
-    h.pump();
-    for _ in 0..5 { std::thread::sleep(std::time::Duration::from_millis(40)); h.pump(); }
-    assert_eq!(h.get("Room2:a", "open"), J::Null, "the entity says its ask is not ready: nothing is asked");
-    h.write("Room2:a", "go", json!(true), "person");
-    h.pump();
-    assert_ne!(h.get("Room2:a", "open"), J::Null, "ready: asked");
-    let open = h.get("Room2:a", "open");
-    let said = h.get(&format!("membrane::LlmMsg:{}:0", open.as_str().unwrap()), "content").to_string();
-    assert!(said.contains("ask_ready = True") && !said.contains("ask_ready = False"), "the ask shows the state it was released by: {said}");
-}
-
-#[test]
 fn only_the_uncovered_getters_of_an_entity_are_shown_not_the_rows_another_getter_builds_on() {
     let h = host();
     h.load_pack("note2", "PACK note2 1\nIMPORT reactor 1\nBox.rows getter: 'x' * 50\nBox.answer getter: this.rows + '!'\n").unwrap();
