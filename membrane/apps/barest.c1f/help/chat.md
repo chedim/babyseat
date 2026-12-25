@@ -2,7 +2,7 @@
 
 The chat is `Chat:main`. It is a list of messages, `Chat:main:message:<id>`; each has `text`, `sent_by` and `at`. A person's message has no `sent_by`; yours has `sent_by` `reactor`. The ids start with the time, so the newest are last.
 
-You never write a message. The messages of a person wait in `unanswered` on the chat (a list, oldest first, each `{eid, text, sent_by, at}`; a message sent while you work is added to it; it is empty once they are answered). You answer it by finishing the chat with the return tool: the text you return is posted as your message. With nothing waiting, return an empty text: no message is posted.
+You never write a message with `edit`. The messages of a person wait in `unanswered` on the chat (a list, oldest first, each `{eid, text, sent_by, at}`; a message sent while you work is added to it; it is empty once they are answered). You answer them in the `say` stage, in plain words, which the seat posts as your message; with nobody waiting you are not asked. In `say` you only answer: the other stages run on their own, look at the conversation and do things.
 
 The last turns of the chat are in your question as `Last turns:` (who said what, oldest first, six messages): you do not need to read the message entities to know what was just said. The older messages stay on the graph: read one by looking at its `Chat:main:message:<id>` when you need it. `Help:index` lists all help topics.
 

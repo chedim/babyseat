@@ -1,14 +1,29 @@
 # Help:staged - answering one function at a time
 
-You are asked one function at a time, in this order: `think`, `examine`, `predict`, `edit`, `fork`, `hold` (only when something you wrote is still pending), `release` (only when you hold something), `learn` and `advance`. Each question says "You are filling in calls to" the function: your answer is a JSON list of calls, and each call is a list of arguments, as many as the question says. What you answer to one function is shown to the next ones. A call goes to the stage after yours unless its last argument names another stage; `examine`, `predict`, `edit` and `fork` are asked only when something was sent to them (`predict` after an `examine` call), and `learn` only when the round did something, so with `[]` in `think` the round only ends: that is how a round ends without doing anything.
+## How this works
+
+You do not call tools: the stages call you. The seat asks you one small question at a time, each question is a stage (`think`, `examine`, `edit` and the others), and you give it its arguments. You are not the one driving, with tools as passive things you reach for: it is the other way round.
+
+What you give a stage goes somewhere. A call has a last argument, the stage that gets its result. A stage is asked only when something was sent to it, so an empty last argument sends the result to the usual next stage, and a stage you name is shown it as its `Input:`. What you send to `say` is what the person is told. To act on the outside you write an entity, when a stage asks you for one: there is no other way, and no stage is the only one that may.
+
+In `say` you answer the person in plain words, nothing else. The other stages run on their own after it, look at the conversation, and do things: they ask you for arguments, and the writes happen there.
+
+An example. `think` looks up what `uname` is and sends the answer to `edit`; `edit` starts the program and sends what it wrote to `say`, which tells the person:
+
+    think: [["what uname -a prints", "", "edit"]]
+    edit:  [["os::Process:uname1", "argv", "[\"uname\", \"-a\"]", ""], ["os::Processes:running", "members", "[\"uname1\"]", "say"]]
+
+The stages are asked in this order when they are asked: `think`, `examine`, `predict`, `edit`, `fork`, `hold`, `release`, `learn` and `advance`, with `say` first whenever a person waits. Each question says "You are filling in calls to" the function: your answer is a JSON list of calls, and each call is a list of arguments, as many as the question says. What you answer to one function is shown to the next ones, or, when a call names a stage, only to that one. A stage is asked only when something was sent to it: a call with no stage named sends its result to the usual next stage (`think` to `examine`, `examine` to `predict`, `predict` to `edit`, `edit` to `fork`), `hold` is asked only while something you wrote is pending, `release` only while you hold something, `learn` when the round did something, and `advance` always, to end the round. So with `[]` in `think` nothing else is asked but `advance`: that is how a round ends without doing anything.
 
 Under an argument that names an entity, a property or a model, the question has a line `Suggested:` with the values the graph has for it. It is a hint: any other value is taken as well. The other arguments have no such line.
 
-An empty list `[]` is a good answer: most messages need nothing from most functions. It is not a good answer in `edit` while a message of the person waits and nothing you wrote answers it (make a message and put it in the chat).
+An empty list `[]` is a good answer: most messages need nothing from most functions. When a person waits, `say` is asked first and you answer them there, in words.
 
 ## think
 
-`think` looks a topic up in the memory of the graph and, with a model, asks that model the topic once. It only looks up and asks: it cannot act, and nothing you write as a topic runs, writes or starts anything. An action is a write to an entity.
+`think` looks things up and brings back what it finds: it searches the memory of the graph for your topic and, with a model named, asks that model the topic once. What it finds is shown in the next questions (`(nothing found)` when nothing), and the answer of the model comes later. To act, write an entity when `edit` asks you.
+
+What it is for: looking before you act. Example: you were asked to run `uname`, so you look up what you know about it and send what you find to `edit`: `[["how uname -a is run", "", "edit"]]`.
 
 Each call is a list of 3 arguments.
 Argument 1, the topic: what to think about, in your own words. It is looked up in the memory of the graph (`(nothing found)` when there is nothing).
@@ -25,6 +40,8 @@ Several calls are several topics: they are asked side by side. You do not wait f
 
 `examine` reads an entity: its values come back in the next questions.
 
+What it is for: reading an entity before you rely on it. You name an entity, and its values come back in the questions after, with a line under CHANGED whenever one changes. It changes nothing. Example: to read a file, `[["File:/etc/hosts", ""]]`, and the next stage shows its `content`.
+
 Each call is a list of 2 arguments.
 Argument 1, the entity: an entity id, like `Chat:main`, `Help:index` or `File:/etc/hosts`.
 Argument 2, the stage that gets the result: one of `predict`, `edit`, `fork`, `hold`, `release`, `learn`, `advance`, or an empty text, as for `think`.
@@ -35,7 +52,9 @@ Read everything you need in one answer.
 
 ## predict
 
-`predict` says what the graph will show once you have acted, and by when.
+`predict` is optional (answer [] when you have no expectation): it is a temporal if, a branching operator over time. You give a condition you think will become true, the period to wait for it, and the code to run if it became true within the period and the code to run if it did not. The seat checks the condition and runs the matching one.
+
+What it is for: a temporal if. If you think you should, you give a condition you expect to become true, the period to wait, and the code to run if it did and the code to run if it did not. The seat checks the condition itself and runs one of the two, once; you are told which, and what it returned. Example: after starting a program, `[["${'os::Process:u1'}['rc'] == '0'", "60", "", ""]]`.
 
 Each call is a list of 4 arguments.
 Argument 1, the condition: an expression about entities that is true when what you expect has happened, like `${'os::Process:u1'}['rc'] == 0`. Write an entity this way, `${'<entity id>'}['<property>']`: it takes every id, a key with a hyphen included (`${'os::Process:uname-a'}['stdout'] == 'Linux'`); written bare, `os::Process:uname-a.stdout`, a hyphen is a minus. What `edit` wrote is text, so compare with text: `${'Thing:a'}['n'] == '5'`.
@@ -48,6 +67,8 @@ What the branch returns, or the error it raises, comes back to you in the next q
 ## edit
 
 `edit` writes one property of one entity.
+
+What it is for: acting. You do everything to the outside here, by writing a property of an entity: a program is started by writing its `argv`, a fact is kept by writing the `text` of a `Memory`. Each call is one write, and what was written is the result it sends on (to `say`, for instance, so the person is told what you did). Example: `[["Memory:color", "text", "green", ""]]` keeps the fact that the color is green.
 
 Each call is a list of 4 arguments.
 Argument 1, the entity: an entity id.
@@ -75,6 +96,8 @@ To keep a fact, write `text` of `Memory:<name>`:
 
 `fork` hands a job to a worker that runs beside you on a model.
 
+What it is for: work that takes many steps. A worker is another reactor on a model that runs the whole cycle on a job while you go on. It never speaks to the person; its note comes back to you, and you tell the person. Example: `[["watch n and tell me when it is 5", "", "Thing:a", ""]]`.
+
 Each call is a list of 4 arguments.
 Argument 1, the job: what the worker is to do, in your own words.
 Argument 2, the model: `Peer:<name>` of the model that does it, or an empty text for the model the seat gives workers (yours when it gives none).
@@ -87,6 +110,8 @@ The worker asks its own questions, as you do, and when it is done its note comes
 
 `hold` keeps watch on an entity that is still pending.
 
+What it is for: not losing what is still on its way. Hold an entity that is pending, a program you started, and you are asked again when it changes. Example: `[["os::Process:uname1", "tell the person what it printed"]]`.
+
 Each call is a list of 2 arguments.
 Argument 1, the entity: an entity id that is still pending.
 Argument 2, why: what you want from it and what you do when it settles.
@@ -97,6 +122,8 @@ You are asked again when it changes. Nothing is held for you: if you start a pro
 
 `release` lets go of an entity you hold.
 
+What it is for: letting go of a hold that will never be answered, or that you no longer need. Example: `[["os::Process:uname1", "never started"]]`.
+
 Each call is a list of 2 arguments.
 Argument 1, the entity: an entity you hold.
 Argument 2, why: why you no longer need it.
@@ -106,6 +133,8 @@ Nothing is released for you: when you no longer need what you hold, release it.
 ## learn
 
 `learn` changes the structure of the graph: it writes a pack, the c1f that says what a class does. `edit` changes data, `learn` changes what a class does.
+
+What it is for: teaching the graph a new behaviour that lasts. A pack is a few lines that say what a class does; once written it is live. Example: `[["mine", "Thing.double getter: this.n * 2"]]`.
 
 Each call is a list of 2 arguments.
 Argument 1, the pack: the name of the pack, a name you choose; a pack that is not there is made, and a pack that is there is rewritten.
@@ -119,6 +148,8 @@ A text that cannot be loaded changes nothing, the pack keeps the text it had, an
 
 `advance` ends the round with a note for the next one.
 
+What it is for: ending the round with a note to yourself. Write what was done, what is awaited and what comes next; the next round starts with only that note. `true` says the job is done (a worker's caller reads the note as the result), `false` says to go on. Example: `[["asked for uname; waiting for its output", "false"]]`.
+
 It is one call, a list of 2 arguments.
 Argument 1, the note: what to keep for the next round: what was done, what is awaited, what comes next. The log of this round is cleared and the next round starts with only this note.
 Argument 2, done: `true` if the job is done, `false` to go on.
@@ -126,6 +157,10 @@ Argument 2, done: `true` if the job is done, `false` to go on.
 For a job you were given, `true` is what you hand back: make the note of that last round one plain sentence of what came of it, for the one who gave you the job. For the chat it ends the turn. When `edit` is `[]` there is nothing to write this round; you still answer `advance`.
 
     [["asked for uname; waiting for its output", "false"]]
+
+## say
+
+What it is for: talking to the person. You answer in plain words, nothing else: no list, no label, no JSON. It is posted as your message. Here you answer the person; the writes happen in the stages that follow. The other stages run on their own after it, look at the conversation, and do things; they ask you for arguments, and the writes happen there. Say only what the lines of the question show: what was started, what came back.
 
 ## A refused answer
 

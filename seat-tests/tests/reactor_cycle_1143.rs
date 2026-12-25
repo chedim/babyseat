@@ -624,13 +624,13 @@ fn no_write_of_the_stage_setters_is_refused_in_a_whole_round() {
     }
 }
 
-// ---- a think child can only answer in words: it ends honestly (docs/reactor.md, "Think") ----
+// ---- every stage question carries its own description, from the stage entity (docs/reactor.md, "Prompts") ----
 #[test]
-fn the_think_question_says_it_cannot_act_and_that_an_action_is_a_write() {
+fn the_think_question_carries_the_purpose_of_think_and_the_way_to_act() {
     let h = host();
     two(&h);
     let q = user(&h, "Reactor-1-1");
-    assert!(q.contains("it cannot act") && q.contains("An action is a write to an entity"), "{q}");
+    assert!(q.contains("looks things up") && q.contains("write an entity when `edit` asks"), "{q}");
 }
 #[test]
 fn the_answer_of_a_think_child_is_the_input_of_the_stage_the_call_named_and_not_a_lookup_or_a_fork() {

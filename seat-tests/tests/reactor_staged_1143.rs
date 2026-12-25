@@ -1065,10 +1065,27 @@ fn a_default_that_is_not_one_of_the_exits_is_refused() {
     assert!(h.get("Reactor:1", "stable_bad").as_str().unwrap_or("").contains("`say`"), "{}", h.get("Reactor:1", "stable_bad"));
 }
 #[test]
-fn the_question_prints_the_exits_of_the_table() {
+fn the_question_prints_the_exits_of_the_table_with_their_purposes_and_a_changed_purpose_changes_every_place() {
     let h = host();
     staged(&h);
-    assert!(user(&h, "Reactor-1-1").contains("one of examine, predict, edit, fork, hold, release, learn, advance"), "{}", user(&h, "Reactor-1-1"));
+    let exits = h.get("Stage:think", "exits");
+    let line = |h: &Host| user(h, "Reactor-1-1");
+    for x in exits.as_array().unwrap() {
+        let n = x.as_str().unwrap();
+        let p = h.get(&format!("Stage:{n}"), "purpose");
+        assert!(line(&h).contains(&format!("{n} ({})", p.as_str().unwrap())), "exit {n} with its purpose: {}", line(&h));
+    }
+    let h = host();
+    h.write("Stage:predict", "purpose", json!("a purpose written by the test"), "person");
+    h.pump();
+    staged(&h);
+    assert!(line(&h).contains("predict (a purpose written by the test)"), "the routing argument");
+    assert!(h.get("Reactor:1", "ssystem").as_str().unwrap().contains("predict: a purpose written by the test"), "the standing prompt");
+    let c = chat_reactor();
+    c.write("Stage:say", "purpose", json!("a say purpose written by the test"), "person");
+    c.pump();
+    answer(&c, json!([]));
+    assert!(user(&c, open_of(&c).as_str().unwrap()).contains("say: a say purpose written by the test"), "the say question carries the list");
 }
 
 // ---- routing: a call may name any later stage (the first slice's short lists were scaffolding) ----
@@ -1132,4 +1149,14 @@ fn a_worker_that_names_say_is_refused() {
     let o = h.get("Reactor:w", "open");
     say(&h, o.as_str().unwrap(), json!([["look", "", "say"]]));
     assert!(h.get("Reactor:w", "smist").to_string().contains("never names `say`"), "{}", h.get("Reactor:w", "smist"));
+}
+
+// ---- the say question does not wear the function's name, so the answer does not begin with it ----
+#[test]
+fn the_say_question_does_not_wear_the_function_name_as_a_heading() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"), "a person waits: say is asked");
+    let q = user(&h, open_of(&h).as_str().unwrap());
+    assert!(!q.contains("`say`"), "the question does not head itself with the function's name: {q}");
 }
