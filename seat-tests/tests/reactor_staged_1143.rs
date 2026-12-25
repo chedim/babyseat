@@ -1436,7 +1436,7 @@ fn the_system_text_names_the_peers_that_are_linked_now_and_where_a_request_to_do
     h.pump();
     let sys = h.get("Reactor:1", "ssystem").as_str().unwrap().to_string();
     assert!(sys.contains("Linked to you now: os ("), "only the peers that are up: {sys}");
-    assert!(sys.contains("os::Process:<key>") && sys.contains("a request to do something goes to `edit`"), "{sys}");
+    assert!(sys.contains("a request to do something goes to `edit`") && !sys.contains("argv"), "{sys}");
 }
 #[test]
 fn the_edit_question_says_how_an_entity_is_made_changed_and_removed() {
@@ -1549,4 +1549,26 @@ fn an_examine_that_asks_two_questions_one_for_the_next_stage_does_not_refuse_the
     say(&h, o.as_str().unwrap(), json!([]));
     assert_eq!(h.get("Reactor:1", "refused"), J::Null, "{}", h.get("Reactor:1", "refused"));
     assert!(!h.get("Reactor:1", "open").is_null(), "the round goes on");
+}
+
+// ---- say answers in sentences; the stages make the calls (docs/reactor.md, "The chat stage") ----
+#[test]
+fn a_say_answer_that_writes_a_stage_call_as_markup_is_not_posted_and_the_next_question_says_what_to_give() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"));
+    let before = replies(&h).len();
+    answer(&h, json!("I'll run it now. <edit> os::Process:u1.argv = [\"uname\"] </edit>"));
+    assert_eq!(replies(&h).len(), before, "nothing was posted to the person");
+    let q = user(&h, open_of(&h).as_str().unwrap());
+    assert!(q.contains("has a stage call in it") && q.contains("<edit>"), "{q}");
+}
+#[test]
+fn the_say_question_gives_no_recipe_for_running_programs_and_says_what_say_has() {
+    let h = chat_reactor();
+    answer(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"));
+    let q = user(&h, open_of(&h).as_str().unwrap());
+    assert!(!q.contains("argv") && !q.contains("members"), "the how-to of acting is the acting stages' only: {q}");
+    assert!(q.contains("in sentences") && q.contains("make the calls"), "{q}");
 }

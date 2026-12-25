@@ -161,7 +161,7 @@ For a job you were given, `true` is what you hand back: make the note of that la
 
 ## say
 
-What it is for: talking to the person. You answer in plain words, nothing else: no list, no label, no JSON. It is posted as your message. Here you answer the person; the writes happen in the stages that follow. The other stages run on their own after it, look at the conversation, and do things; they ask you for arguments, and the writes happen there. Say only what the lines of the question show: what was started, what came back.
+What it is for: talking to the person. You answer in plain words, nothing else: no list, no label, no JSON. It is posted as your message. Here you answer the person in sentences: you tell them what you are going to do and what the data shows; the stages that follow make the calls and do the writes by themselves. Words that carry a stage's call as markup (`<edit> ... </edit>`) are not posted: the next question asks for your words again. The other stages run on their own after it, look at the conversation, and do things; they ask you for arguments, and the writes happen there. Say only what the lines of the question show: what was started, what came back.
 
 ## A refused answer
 
