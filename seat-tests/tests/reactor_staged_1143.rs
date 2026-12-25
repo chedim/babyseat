@@ -130,6 +130,21 @@ fn a_message_is_made_by_an_edit_stamped_as_the_reactors_and_joins_the_chat_by_th
 }
 
 #[test]
+fn the_members_of_the_chat_that_are_not_a_json_list_are_refused_and_the_chat_keeps_its_list() {
+    let h = host();
+    chat(&h);
+    staged(&h);
+    h.born("membrane::Chat:main", "Chat", props(json!({"name": "main"})), "person");
+    h.pump();
+    to_edit(&h);
+    let m = "membrane::Chat:main:message:1-r1";
+    // the model's answer has a bracket too many: it is not a list, and it must not be stored as a text that every getter of the chat then trips over
+    say(&h, "Reactor-1-4", json!([["Chat:main:message:1-r1", "text", "Hello there."], ["Chat:main", "members", format!("[\"{m}\"]]")]]));
+    assert!(!h.get("membrane::Chat:main", "members").is_string(), "a text is never stored as the members: {}", h.get("membrane::Chat:main", "members"));
+    assert!(mist(&h).contains("not a JSON list"), "the model is told why: {}", mist(&h));
+}
+
+#[test]
 fn a_message_made_and_put_in_the_chat_in_one_answer_is_delivered_and_stamped_with_the_start_of_its_round() {
     let h = host();
     chat(&h);
