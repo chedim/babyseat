@@ -132,6 +132,32 @@ fn nothing_is_sent_before_the_http_peers_link_is_up_and_the_request_goes_out_whe
 }
 
 #[test]
+fn a_send_refused_in_the_instant_the_link_comes_up_is_a_failed_request_that_the_next_event_sends_again() {
+    // the live seat's state: the peer's hello is written to `Vm:http.link` a moment before the namespace opens for writes, so the send the link opened is refused ("http is not connected") and gets no receipt: the queue must take the refusal as the failure it is
+    cliffvm::expr::set_eval_time_ms(Some(10_000));
+    let dir = tmp("refused-send");
+    let h = open(Some(dir.join("seat.sqlite").to_str().unwrap()), true);
+    h.set_linked("http", false);
+    load(&h, "");
+    start(&h, &[]);
+    h.write("Vm:http", "link", json!("gone"), "person");
+    h.pump();
+    box_(&h);
+    say(&h, "m1", "Dogs chase cats.", true);
+    h.write("Vm:http", "link", json!("up"), "person");   // the link says up, the namespace is not open yet: the send is refused
+    h.pump();
+    assert_eq!(state(&h), json!("stuck"), "the refused send is a failure the queue shows: {}", h.get(Q, "line"));
+    assert!(h.get(Q, "reason").as_str().unwrap_or("").contains("not connected"), "{}", h.get(Q, "reason"));
+    assert_eq!(request(&h), J::Null, "nothing is in flight for ever");
+    // the namespace opens; the next event (a chat message) is the next quiet moment
+    h.set_linked("http", true);
+    h.born("Doorbell:chat", "Doorbell", props(json!({"at": 1796000000.5})), "person");
+    h.pump();
+    assert_eq!(inputs(&h), ["Dogs chase cats."], "the request goes out again");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
 fn the_start_can_set_a_link_the_last_run_stored_up_to_gone_so_the_first_send_waits_for_the_hello() {
     // the live seat's state at a restart: `Vm:http.link` is `up` in the store; the start sets it `gone` (the reactor pack's start setter, which needs IMPORT link to write a Vm), so the queue's link gate is shut until the peer says hello
     cliffvm::expr::set_eval_time_ms(Some(10_000));

@@ -149,6 +149,14 @@ Fetch.em_why on-setter embed-failed:
     membrane::Embed:queue.hold = ${'membrane::Embed:queue'}['sig']
     membrane::Embed:queue.landed = ${this.em_job}['id']
 
+-- a send the engine refused ("http is not connected": the peer's hello is written to `Vm:http.link` a moment before the namespace opens for writes) gets no receipt: the refusal is the failure, taken as any other (`fail`, `hold`, `landed`), and the next event sends again
+Fetch.em_refused getter: this.refused if endswith(this.eid, 'Fetch:embed') and ${${'membrane::Embed:queue'}['inflight']}['run'] == ${'membrane::Embed:queue'}['run'] else None
+Fetch.em_refused on-setter embed-refused:
+  WHEN this.em_refused != None:
+    membrane::Embed:queue.fail = 'the request was refused: ' + str(this.em_refused)
+    membrane::Embed:queue.hold = ${'membrane::Embed:queue'}['sig']
+    membrane::Embed:queue.landed = ${'membrane::Embed:queue'}['inflight']['id']
+
 Fetch.em_ok on-setter embed-landed:
   WHEN this.em_ok != None:
     FOR it IN this.em_job['unc']:
