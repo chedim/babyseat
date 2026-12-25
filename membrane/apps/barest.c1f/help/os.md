@@ -1,6 +1,6 @@
 # Help:os - the os peer: Process entities
 
-The os peer (namespace `os`) shows the machine as entities and runs programs for you. A program is a `Process` entity: `os::Process:<key>`, where `<key>` is a name you choose. There is no shell: a program is started by its argument list (argv), so there are no pipes, globs or variables, and `~` stands for the home folder.
+The os peer (namespace `os`) shows the machine as entities and runs programs for you. A program is a `Process` entity: `os::Process:<key>`, where `<key>` is a name you choose. A program is started by its argument list (argv): the program and each argument are separate texts, and `~` stands for the home folder.
 
 A Process is made, then attached to the running processes, and it runs while it is attached. Creating it only describes the program: write its slots one at a time (or all at once):
 

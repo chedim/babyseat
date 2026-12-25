@@ -1423,3 +1423,26 @@ fn a_round_that_ends_advance_false_with_nothing_to_do_does_not_start_the_next_on
     h.pump();
     assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-7"), "one change starts one round");
 }
+
+// ---- the model is told what the seat reaches, from the peers that are linked now (docs/reactor.md, "Prompts") ----
+#[test]
+fn the_system_text_names_the_peers_that_are_linked_now_and_where_a_request_to_do_something_goes() {
+    let h = host();
+    staged(&h);
+    let none = h.get("Reactor:1", "ssystem").as_str().unwrap().to_string();
+    assert!(none.contains("No peer is linked"), "{none}");
+    h.born("Vm:os", "Vm", props(json!({"link": "up"})), "person");
+    h.born("Vm:fs", "Vm", props(json!({"link": "gone"})), "person");
+    h.pump();
+    let sys = h.get("Reactor:1", "ssystem").as_str().unwrap().to_string();
+    assert!(sys.contains("Linked to you now: os ("), "only the peers that are up: {sys}");
+    assert!(sys.contains("os::Process:<key>") && sys.contains("a request to do something goes to `edit`"), "{sys}");
+}
+#[test]
+fn the_edit_question_says_how_an_entity_is_made_changed_and_removed() {
+    let h = host();
+    staged(&h);
+    to_edit(&h);
+    let q = user(&h, "Reactor-1-4");
+    assert!(q.contains("`retire` to `true`") && q.contains("os::Process:<key>"), "{q}");
+}
