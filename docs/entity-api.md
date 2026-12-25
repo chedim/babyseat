@@ -49,7 +49,7 @@ The seat's c1f handles over them (`Fetch:<x>.send`, `SqlQuery:<x>.send`, `Cron:<
 
 ## What is built
 
-- The os, fs, cron, http and sql peers (graphlink 0.3.3, cliffvm 0.7.4) serve the graphs above; the wizard makes `Peer:os`, `Peer:fs`, `Peer:cron`, `Peer:http` and, with the fact `sql_db`, `Peer:sql`; `scripts/dist/fetch_cliffvm.sh` puts the five programs beside the engine.
+- The os, fs, cron, http and sql peers (graphlink 0.3.4, cliffvm 0.7.6) serve the graphs above; the wizard makes `Peer:os`, `Peer:fs`, `Peer:cron`, `Peer:http` and, with the fact `sql_db`, `Peer:sql`; `scripts/dist/fetch_cliffvm.sh` puts these five and `graphlink-claude` beside the engine (`voice` and `speech` when `GRAPHLINK_PEERS` names them).
 - The door holds a write until its owner has answered (rule 8, `outbox`), and a read of another graph's entity waits for its owner (a getter that reads a pending value reads null until it arrives; `pending_s` is an opt-in fact): `entity_read` no longer answers `pending ... ask again`.
 - The engine's verbs for these effects are removed in cliffvm; the packs no longer depend on them.
 - The door sends a write to another graph's entity to its owner as it is spelled: an id with a namespace (`<ns>::<Class>:<key>`) is used as written, and only a bare id is looked up (its `membrane::` twin), so a write to an entity its owner does not hold yet (a file, a process) is carried at once and returns when the owner answers; it never waits for the owner to say the entity exists, which an owner does not (a subscription to an id that is not there stays silent, docs/events-v2.md). This holds for `entity_write` and `entity_create`, `entity_update`, `entity_delete`.

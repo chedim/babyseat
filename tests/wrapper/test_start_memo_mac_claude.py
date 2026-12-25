@@ -18,7 +18,7 @@ def facts_of(**env_extra) -> dict:
         fake.write_text(f"#!/bin/sh\nfor a in \"$@\"; do echo \"$a\"; done > '{out}'\n")
         fake.chmod(fake.stat().st_mode | stat.S_IEXEC)
         env = {**os.environ, "MEMO_HOME": str(t), "MEMO_PEER_HOST": "h", "MEMO_EMBED_BACKEND": "b", "PYTHONSAFEPATH": "1"}
-        for k in ("MEMO_MAC_HOST", "MEMO_MAC_CLAUDE_PORT"): env.pop(k, None)
+        for k in ("MEMO_MAC_HOST", "MEMO_MAC_CLAUDE_PORT", "MEMO_MAC_HAIKU_PORT"): env.pop(k, None)
         env.update(env_extra)
         r = subprocess.run(["python3", "-I", str(ROOT / "scripts" / "legion" / "start_memo.py")], capture_output=True, text=True, env=env)
         assert r.returncode == 0, r.stderr
@@ -45,3 +45,13 @@ def test_without_the_port_or_the_host_the_seat_has_no_such_peer():
 def test_the_launcher_does_not_make_it_the_chats_peer():
     facts = facts_of(MEMO_MAC_HOST="m", MEMO_MAC_CLAUDE_PORT="7014")
     assert "mac-claude" not in facts["staged_peers"] and facts["chat_server"] == "legion-4b"
+
+
+def test_the_haiku_peer_of_the_mac_is_a_second_bridge_only_when_its_port_is_named():
+    run = runs(MEMO_MAC_HOST="m", MEMO_MAC_HAIKU_PORT="7015")["memo-mac-claude-haiku"]
+    argv = run["argv"] if "argv" in run else run["cmd"]
+    assert argv[1:3] == ["connect", "m:7015"] and run["restart_wait_s"] == 30 and run["max_restarts"] == 2880
+    assert "memo-mac-claude-haiku" not in runs(MEMO_MAC_HOST="m", MEMO_MAC_CLAUDE_PORT="7014")
+    assert "memo-mac-claude-haiku" not in runs(MEMO_MAC_HAIKU_PORT="7015")
+    facts = facts_of(MEMO_MAC_HOST="m", MEMO_MAC_HAIKU_PORT="7015")
+    assert "claude-haiku" not in facts["staged_peers"] and "claude-haiku" not in facts["peer_contexts"], "no context number until the operator gives one"

@@ -108,6 +108,21 @@ def test_the_peer_programs_are_built_by_cargo_install_at_the_pinned_version_into
         assert log.count("--version " + want) == 5 and "install graphlink-sql " in log, log
 
 
+def test_the_default_peers_include_claude_and_the_speech_peer_is_built_with_its_engines():
+    with tempfile.TemporaryDirectory() as t:
+        t = Path(t)
+        release(t / "rel")
+        c = t / "cargo"
+        c.write_text('#!/bin/sh\necho "$@" >> "' + str(t) + '/cargo.log"\nroot=""\nwhile [ $# -gt 0 ]; do [ "$1" = "--root" ] && root=$2; [ "$1" = install ] && crate=$2; shift; done\nmkdir -p "$root/bin"; echo peer > "$root/bin/$crate"\n')
+        c.chmod(0o755)
+        assert "GRAPHLINK_PEERS-fs os cron http sql claude}" in FETCH.read_text(), "claude is a default peer: the voice and speech peers (whisper, onnx) are named, not built by default"
+        t2 = t / "two"; t2.mkdir(); release(t2 / "rel")
+        r = run(t2 / "rel", t2 / "engine", env={"GRAPHLINK_PEERS": "voice speech", "CARGO": str(c)})
+        assert r.returncode == 0, r.stderr
+        lines = (t / "cargo.log").read_text().splitlines()
+        assert [l for l in lines if "install graphlink-speech " in l and "--features engines" in l] and not [l for l in lines if "install graphlink-voice " in l and "--features" in l], lines
+
+
 def test_a_peer_that_cannot_be_built_leaves_nothing():
     with tempfile.TemporaryDirectory() as t:
         t = Path(t)

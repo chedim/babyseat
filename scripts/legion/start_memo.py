@@ -4,10 +4,12 @@ usage (memo-seat.service runs it): MEMO_PEER_HOST=<the Legion's own address> MEM
   (the real seat's door listens on MEMO_PEER_HOST, the Legion's LAN address: the page is opened from another machine; the staged one stays on 127.0.0.1)
   MEMO_MAC_HOST  the Mac's LAN address, where its `membrama serve --listen` (ns mac-35b, port 7013) answers the heavy work: a bridge `mac-35b` to it; unset, the seat has no such peer
   MEMO_MAC_CLAUDE_PORT  with MEMO_MAC_HOST: the port of the Mac's `graphlink-bridge own` for `graphlink-claude` (ns mac-claude): a bridge `mac-claude` to it; unset, no such peer
+  MEMO_MAC_HAIKU_PORT  with MEMO_MAC_HOST: the port of the Mac's second `graphlink-claude` (the Haiku one, ns mac-claude-haiku): a bridge `mac-claude-haiku` to it; unset, no such peer (it is not in the Legion's own start line)
+  <data>/peers/legion-voice.flags, legion-speech.flags  the owner's flags of `graphlink-voice` and `graphlink-speech` (none has a default): with the file AND the program the peer is a local peer of the seat (the launcher adds the name, the regions and the v2 numbers)
   MEMO_MODEL  the gguf the chat is answered by (a model peer of the seat: ns membrama), MEMO_CTX its context (default 8192)
   MEMO_STAGE  1: the staged copy (docs/memo-on-legion.md "stage"): the folder MEMO_HOME/stage, the door MEMO_PORT (4098), the face files go to a scratch folder by a file peer of the seat's own,
               and the OS peer of the machine is not reached (a copy of the store must not act on the machine)."""
-import json, os, subprocess, sys
+import json, os, shlex, subprocess, sys
 H = os.environ.get("MEMO_HOME") or os.path.expanduser("~/memo")
 stage = os.environ.get("MEMO_STAGE") == "1"
 port = os.environ.get("MEMO_PORT") or ("4098" if stage else "4097")
@@ -25,10 +27,13 @@ def peer(name, ns, slots, val, argv, v2=True, again=(5, 60)):   # again: the sec
 tok = lambda n: f"{D}/peers/{n}.token"
 def program(binary):   # the dist's own, else the one installed on the Legion (/opt/graphlink); a peer with no program is not started (docs/memo-on-legion.md "Owed")
     return next((p for p in (f"{B}/{binary}", f"/opt/graphlink/{binary}") if os.path.exists(p)), None)
-def local(name, ns, binary, slots, val, extra=()):
+def local(name, ns, binary, slots, val, extra=(), nap=True):   # nap False: the owner's flags carry `--nap-ms`
     exe = program(binary)
     return exe and peer(name, ns, slots, val, [exe, "serve", "--peer", name, "--ns", ns, *extra, "--slots", str(slots), "--key-cap", "128", "--val-cap", str(val), "--epoch", "1", "--spins", "1000000",
-        "--depth", "32", "--nap-ms", "500", "--die-with-parent", "--token-file", tok(name)] + v2args)
+        "--depth", "32", *(["--nap-ms", "500"] if nap else []), "--die-with-parent", "--token-file", tok(name)] + v2args)
+def owned(name, ns, binary, slots, val):   # the voice and the speech peers: a local peer with the owner's flags (<data>/peers/<ns>.flags); no file, no peer
+    f = f"{D}/peers/{ns}.flags"
+    return os.path.exists(f) and local(name, ns, binary, slots, val, shlex.split(open(f).read()), nap=False) or None
 def bridge(ns, port_, val, addr=host, again=(5, 60)):   # the Legion's own services (membrama-4b/1b, graphlink-os/fs): the names and namespaces are the ones the seat had on the Mac; the address is the Legion's own
     name = f"memo-{ns}"
     return peer(name, ns, 8192, val, [f"{B}/graphlink-bridge", "connect", f"{addr}:{port_}", "--peer", name, "--slots", "8192", "--key-cap", "128", "--val-cap", str(val), "--epoch", "1", "--spins", "1000000",
@@ -38,8 +43,9 @@ peers = [local("memo-os", "os", "graphlink-os", 8192, 4096, ("--out-cap", "1500"
          bridge("legion-4b", 7011, 65536), bridge("legion-1b", 7012, 65536),
          *([bridge("mac-35b", 7013, 65536, addr=os.environ["MEMO_MAC_HOST"], again=(30, 2880))] if os.environ.get("MEMO_MAC_HOST") else []),
          *([bridge("mac-claude", int(os.environ["MEMO_MAC_CLAUDE_PORT"]), 65536, addr=os.environ["MEMO_MAC_HOST"], again=(30, 2880))] if os.environ.get("MEMO_MAC_HOST") and os.environ.get("MEMO_MAC_CLAUDE_PORT") else []),   # the Mac's `graphlink-claude` behind a `graphlink-bridge own` (docs/memo-on-legion.md "The chat on Claude"); the chat is moved to it only by scripts/legion/switch_chat.sh
-         *([bridge("legion-speech", int(os.environ["MEMO_SPEECH_PORT"]), 65536)] if os.environ.get("MEMO_SPEECH_PORT") else []),   # the speech peer of the Legion (its unit is installed disabled; docs/voice-presence.md 12c)
-         *([bridge("legion-voice", int(os.environ["MEMO_VOICE_PORT"]), 65536)] if os.environ.get("MEMO_VOICE_PORT") else []),   # the listening peer of the Legion (its unit is installed disabled; the microphone starts muted; docs/voice-presence.md 4c)
+         *([bridge("mac-claude-haiku", int(os.environ["MEMO_MAC_HAIKU_PORT"]), 65536, addr=os.environ["MEMO_MAC_HOST"], again=(30, 2880))] if os.environ.get("MEMO_MAC_HOST") and os.environ.get("MEMO_MAC_HAIKU_PORT") else []),   # the Mac's Haiku `graphlink-claude` (docs/memo-on-legion.md "The chat on Claude"); no context number is declared for it: that is the operator's
+         owned("memo-legion-speech", "legion-speech", "graphlink-speech", 512, 65536),   # the speech peer, local on the Legion (docs/voice-presence.md 12c, docs/memo-on-legion.md "The speech peer")
+         owned("memo-legion-voice", "legion-voice", "graphlink-voice", 512, 65536),   # the listening peer, local; the microphone starts muted (docs/voice-presence.md 4c)
          local("memo-cron", "cron", "graphlink-cron", 256, 4096), local("memo-http", "http", "graphlink-http", 256, 65536)]
 model = os.environ.get("MEMO_MODEL")   # the chat's model: a peer of the seat's own, `membrama` as on the Mac (the namespace Chat:main.server names); the program is the one installed on the Legion
 if model: peers.append(peer("memo-membrama", "membrama", 8192, 65536, ["/opt/membrama/membrama", "serve", "--peer", "memo-membrama", "--ns", "membrama", "--model", model, "--n-ctx", os.environ.get("MEMO_CTX") or "8192",
@@ -49,7 +55,7 @@ if not stage: peers.insert(2, bridge("legion-os", 7001, 4096))
 cloud = [{"name": "qwen4", "backend": "llamacpp", "base_url": "http://127.0.0.1:8089", "reasoning": {"enabled": False}}]
 facts = {"seat_backend": embed, "embed_model": "mxbai-embed-large", "seat_name": "Memo", "fs_root": H, "ledger": "operator-ledger.jsonl", "seat_default": "qwen4", "field_derivation": "false",
          "memory_budget_mb": "3072", "unload_batch": "50", "face_ns": "legion-fs", "cloud_models": json.dumps(cloud, separators=(",", ":")), "peers": json.dumps(peers, separators=(",", ":")),
-         "staged_peers": json.dumps(["legion-4b"] + (["mac-35b"] if os.environ.get("MEMO_MAC_HOST") else [])), "peer_contexts": json.dumps({"legion-4b": int(os.environ.get("MEMO_CTX") or 8192)}), "chat_server": "legion-4b", "chat_settings": json.dumps({"max_new": 2048, "enable_thinking": False}), **({"speech_ns": "legion-speech"} if os.environ.get("MEMO_SPEECH_PORT") else {}), **({"voice_ns": "legion-voice"} if os.environ.get("MEMO_VOICE_PORT") else {})}   # the model peers are `staged` and the chat is a reactor on the 4B from the first start (membrane/packs/wizard.c1f): written after the start, the chat's read of the peer waited for ever
+         "staged_peers": json.dumps(["legion-4b"] + (["mac-35b"] if os.environ.get("MEMO_MAC_HOST") else [])), "peer_contexts": json.dumps({"legion-4b": int(os.environ.get("MEMO_CTX") or 8192)}), "chat_server": "legion-4b", "chat_settings": json.dumps({"max_new": 2048, "enable_thinking": False}), **{k: ns for k, ns in (("speech_ns", "legion-speech"), ("voice_ns", "legion-voice")) if any(p["ns"] == ns for p in peers)}}   # the model peers are `staged` and the chat is a reactor on the 4B from the first start (membrane/packs/wizard.c1f): written after the start, the chat's read of the peer waited for ever
 argv = [f"{B}/seat-launcher", "--port", port, *([] if stage else ["--bind", host]), "--data-dir", D, "--root", R] + [x for k, v in facts.items() for x in ("--fact", f"{k}={v}")]
 env = {k: v for k, v in os.environ.items() if not (k.startswith("CLAUDE") or k in ("AI_AGENT", "CLAUDECODE", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"))}
 sys.exit(subprocess.call(argv, cwd=H, env=env))   # the service stays up while the seat does (KillMode control-group takes the peers with it)

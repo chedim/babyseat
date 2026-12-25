@@ -52,7 +52,7 @@ macOS and Linux (x86_64 and arm64); there is no Windows build. The macOS binarie
 
 ```
 git clone https://github.com/chedim/membrane && cd membrane
-scripts/dist/fetch_cliffvm.sh "$(cat CLIFFVM_VERSION)" <target> ./engine   # the pinned engine release (aarch64-apple-darwin, x86_64-unknown-linux-gnu, ...) and the peer programs graphlink-fs/-os/-cron/-http/-sql (built with `cargo install` at GRAPHLINK_VERSION into ./engine/bin)
+scripts/dist/fetch_cliffvm.sh "$(cat CLIFFVM_VERSION)" <target> ./engine   # the pinned engine release (aarch64-apple-darwin, x86_64-unknown-linux-gnu, ...) and the peer programs graphlink-fs/-os/-cron/-http/-sql/-claude (`GRAPHLINK_PEERS` adds `voice` and `speech`) (built with `cargo install` at GRAPHLINK_VERSION into ./engine/bin)
 scripts/dist/build.sh --bin ./engine/bin/cliffvm --engine-version "$(cat CLIFFVM_VERSION)" --out ./dist/0.7.63   # assembles the dist folder
 ollama pull <a chat model> && ollama pull mxbai-embed-large   # the model that makes the memory's vectors
 ./dist/0.7.63/bin/cliffvm serve                 # then pick the model in the window the page opens
