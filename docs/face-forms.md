@@ -94,6 +94,175 @@ The six are new characters of the face renderer, named (proposal, not approved) 
 
 The Atom line (Atom, Gas cloud, Star, Crystal, Gem) is drawn later as bodies or fields by the cell renderer, not as an egg head, and the Amoeba as a soft cell-like body; none has a head today and none is a promise of one.
 
+## 2b. Easter eggs and needs: each form behaves like itself (design, not built)
+
+Operator, 2026-12-24: "it's a tamagotchi, it's supposed to make sounds and have funny behaviours", and "personality, voice, yes, those should be defined by the character that the user steered their Bob toward". So the head does more than answer cues: it has small needs and moods, it does things by itself now and then, and every one of those has a sound or a voice of its own. Everything on this page is a proposal, not approved; a number followed by `[p]` is a proposal; nothing is built.
+
+**Personality and voice belong to the form** (section 1: the seat grows into the form its way of living is closest to, and the choice locks). They are not a setting and there is no voice picker: a seat that grew into Bit is robotic, one that became the Star is warm. Both live in the form's character record, next to its `cues`: a `gags` list (this section) and a `voice` (docs/console-face.md 5u). The tamagotchi's care is the way the user lives with the seat, which is what steers the form in the first place.
+
+**The signals a gag may use, all read today** (the face already reads them for the status bar, the cues, Butters and Bit's flip): the battery level and the plug (`battery.read_battery`), the Wi-Fi link (`operstate`/`carrier`), the load average, the clock (`HH:MM`), a touch, boop or poke, the roll (a fall of the screen), the seat's cues (`Face:main.cue`: startup, notify, done, error, question, thinking, plugged, unplugged, low_battery, idle), the mood and age feeds (`mood.json`, `age.json`), and the time since the last touch (a timer the player can keep in memory). A gag fires like Bit's flip: only when nothing else owns the face (a poke, a roll or a cue goes first), at most once per its cooldown, never while `face/mute` exists. The needs are read from those signals, not stored: **hungry** (the battery is low; the plug feeds it), **sleepy** (the night hours, or nobody has touched it for a long time), **bored** (untouched for a while), **happy** (touched several times in a short while), **lonely** (the Wi-Fi is down), **scared** (rolled or shaken or poked hard).
+
+Each line: the gag, its trigger, what is seen (an animation of the existing set: nod, shake, tilt, bounce, blink, squash, spin-eyes, shiver, pop; and the subtitle line) and what is heard (the existing synth kinds: beep, chirp, noise, tone, formant, seq).
+
+**Blurp (`baby`)**
+- *Peekaboo* (bored, then touched): the first touch after 30 min `[p]` untouched: a long blink, then a pop and "Peekaboo!"; two rising chirps and a little giggle (high `i-a-i` formants).
+- *Birthday* (happy): the seat's age passes a whole day `[p]` (`age.json`): bounce twice, "I am N days old!", three notes up.
+- *Hiccup* (sleepy): 22:00 to 06:00, every 10 to 20 min `[p]`: a tiny pop, "hic!", one short blip.
+
+**Amoeba (`amoeba`)**
+- *Split* (bored): every 8 to 20 min `[p]`: squash twice, "Bloop-bloop. (There were two of me.)"; two low bloopy glides.
+- *Absorb* (hungry, fed): the Wi-Fi returns after a drop: a squash, "Mm. Signal.", a falling gulp.
+- *Jelly* (scared): after a roll: three squashes, "Jelly jelly jelly.", a wobbling tone.
+
+**Atom (`atom`)**
+- *Chime* (the clock): on the hour: spin-eyes for 3 s, "Tick. It is N o'clock.", N soft ticks (at most 12).
+- *Half-life* (hungry): under 20 % `[p]`, every 5 to 10 min: a shiver, "Half-life: not much.", a falling tone.
+- *Excited state* (happy): 3 touches in 10 s `[p]`: pop and shiver, "Excited state!", a rising tone.
+
+**Peep (`babytux`, the chick)**
+- *Dawn peeps* (sleepy, awake): the first idle moment from 06:00: three bounces, "Peep peep peep!", three tiny high chirps.
+- *Warm* (fed): plugged in at 100 %: a slow blink, "Warm.", a soft low hum.
+- *Lost* (lonely): the Wi-Fi down for 2 min `[p]`: a tilt, "Peep? Peep?" again every 20 s while it is down, a rising chirp each time.
+
+**Bit (`bit`)** (it already has the bit-flip, 5m)
+- *Powers of two* (the battery): the charge crosses 1, 2, 4, 8, 16, 32 or 64 % `[p]`: the flip, and the level in binary as the line, "0b10000"; the sound is the bits themselves (a high beep for 1, a low one for 0).
+- *Tick* (alive): every full minute while untouched for 10 min `[p]`: the dot mouth blinks once, "(tick)", one click.
+- *Segfault* (scared): after a roll: the flip three times fast, "segfault (core dumped)", a noise burst.
+
+**Kilobit (`kilobit`)**
+- *Nag* (bored): untouched for 30 min `[p]`: a tilt, "Still here. Any work?", a polite ping.
+- *Batch* (happy): the load average above 1 `[p]` and a `done` cue: three bounces, "Batch done. Another?", three quick pings.
+- *Triple ping*: on a `notify` cue: three blinks, "ping ping ping.", three rising pings.
+
+**Megabit (`megabit`)**
+- *Traffic* (busy): the load average above 2 `[p]`: spin-eyes, "Routing. Many requests.", rapid blips.
+- *Rollover* (the clock): at 00:00: a nod, "New day. Queue cleared.", one long sweeping tone.
+- *All lines open* (fed): the Wi-Fi returns: a pop, "All lines open.", a rising sweep.
+
+**Byte (`byte`)**
+- *Nibble* (hungry): every 10 min `[p]`: a squash, "nom. (A bit is missing.)", a crunch (noise).
+- *Eight!* (happy): 8 touches in a minute `[p]`: eight quick blinks, "1 byte! 8 bits!", eight blips.
+- *Parity* (the clock): at 00:00: a nod, "Even parity. All good.", two matching notes.
+
+**Kilobyte (`kilobyte`)**
+- *Archive* (the clock): at midnight: a nod, "Archiving the day.", a tape-drive whirr (a noise glide).
+- *Defrag* (bored): untouched for 1 h `[p]`: three squashes, "Defragmenting...", ticking clicks.
+- *Bigger bite*: a boop: "nom. (Bigger bite.)" and a deeper crunch.
+
+**Megabyte (`megabyte`)**
+- *Heavy load* (busy): the load average above 4 `[p]`: a shiver, "Heavy load. Still standing.", a low straining tone.
+- *Loading* (touched): a boop: a squash and "Loading... 99%..." then "100%." ten seconds later (two lines); a rising beep ladder. (Needs a two-line sequence, below.)
+- *Vault* (the clock): at 04:00: a slow nod, "Backups verified.", a deep note.
+
+**Axolotl (`axolotl`)**
+- *Regrow* (scared): after a roll: "Lost a gill.", ten seconds later "Regrown. Better." with a squash; a sad blip, then a happy one.
+- *Smile* (happy): 5 touches in 2 min `[p]`: a pop, "(: ", a happy trill.
+- *Regrown link* (lonely, fed): the Wi-Fi returns: a nod, "Regrew the link.", a soft rising bubble.
+
+**Hedgehog (`hedgehog`)**
+- *Ball* (scared): 3 pokes in 10 s `[p]`: a deep squash, eyes shut, "Not today." for 20 s, then "...is it over?"; a rustle (noise). (Two lines.)
+- *Night rustle* (sleepy): 02:00 to 04:00, every 15 min `[p]`: a tilt, "rustle rustle.", a low rustle.
+- *Beetles?* (hungry): under 30 % `[p]`: a bounce, "Beetles?", a hopeful two-note sniff.
+
+**Bux (`tux`, the penguin)**
+- *Waddle* (bored): every 30 min `[p]` while untouched: the tilt, left and right four times, "Waddle waddle.", alternating footstep blips.
+- *Fish!* (fed): the plug goes in under 50 % `[p]`: a pop, "FISH!", a honking `o` glide.
+- *Brr* (hungry): unplugged under 30 %: a shiver, "Brr. Warm flipper?", a shivering chirp.
+
+**Dolphin (`dolphin`)**
+- *Clicks* (bored): every 5 to 15 min `[p]`: a bounce, "click-click-click.", three fast noise clicks.
+- *Splash* (happy): a burst of activity (the activity feed): a bounce, "Splash!", a noise whoosh.
+- *Dusk song*: at 18:00: a tilt, "wheee-ooo", a rising then falling whistle (formant glide).
+
+**Dog (`dog`)**
+- *Wag* (fed): while it charges: a small bounce every 3 s `[p]`, "Good charge! Good charge!", a pant (noise). (A held loop, below.)
+- *Sit* (bored): untouched for 20 min `[p]`: a squash, "Waiting. Good dog?", a soft whine (a falling `ou`).
+- *Zoomies* (happy): 3 touches in 10 s `[p]`: bounce and shake, "Pet pet pet!", three yips.
+
+**Parrot (`parrot`)**
+- *Echo* (mimic): 20 to 60 s `[p]` after another cue's line, the parrot says it again, higher: "Done! ...Done!"; a squawk, then the line's own sound. (Remembers one line.)
+- *Who's there?* (bored, night): a boop at night: a tilt, "Who's there? Who's there?", two questioning squawks.
+- *Tune the hour*: at 12:00 and 18:00: a bounce, "Tweedle!", a five-note tune (a `seq` of beeps).
+
+**Sage (`vulcan`)**
+- *Chapter* (bored): untouched for 1 h `[p]`: a slow blink, "Chapter 7.", a soft page-turn (a short noise).
+- *Breathing* (sleepy): at 04:00: three slow blinks, "In. ...Out.", a low hum that rises and falls.
+- *Noted* (touched): a boop: a tilt, "Noted.", one low, considered note.
+
+**Whale (`whale`)**
+- *Surface* (bored): untouched for 1 h `[p]`: a slow bounce, "Pffshh.", a spout (noise) and a deep tone.
+- *Dusk song*: at 18:00: a long tilt, "(whale song)", a 5 s deep glide.
+- *Dive* (sleepy): at 23:00: a slow squash, "Going down...", a falling deep glide.
+
+**Kozak (`cossack`)**
+- *Hopak* (happy): one `done` cue in ten `[p]`: three bounces, "Hop! Hop!", a drum triplet (low beeps).
+- *Moustache* (bored): untouched for 15 min `[p]`: a tilt, "Ahem.", a gruff throat clear (noise and a low note).
+- *Who goes there?* (scared): after a roll: a shake, "Who goes there?!", a challenging fanfare of two notes.
+
+**Octopus (`octopus`)**
+- *Ink* (scared): a poke: a shiver, "Ink!", a noise burst, the colour darkening for 2 s `[p]` (the mood face's colour glide).
+- *Camouflage* (bored): every 20 min `[p]`: the colour glides to the background and back, "You didn't see me.", soft bubble blips.
+- *Eight arms*: at 08:00 and 20:00: a bounce, "All eight arms on deck.", eight quick blips.
+
+**Butters (`butters`)** (he already has the battery act and his cat voice, 5i and 5t)
+- *Loaf* (bored): untouched for 30 min `[p]`: a squash, "Loaf mode.", the soft purr of 5t.
+- *Zoomies* (sleepy): 03:00 to 03:10, once `[p]`: bounce and shake in turn, "ZOOMIES!!", escalating mrrows.
+- *I meant to do that* (naughty): every 20 to 40 min `[p]`: a tilt, a short clack, "I meant to do that.", a smug low "mrp".
+
+**Crow (`crow`)**
+- *Shiny* (fed): the battery reaches 100 %: spin-eyes, "Shiny! Mine.", a coin ding (two beeps).
+- *Gift* (happy): the first boop of the day: a pop, "Brought you a thing.", a caw and a ding.
+- *Caw at dawn*: the first idle moment from 06:00: a bounce, "CAW.", one raspy caw.
+
+**Owl (`owl`)**
+- *Night watch* (awake): 22:00 to 05:00: the idle head sweep widens `[p]`, "Hoo goes there?", two low hoots. (Needs a data key for the night limits, below.)
+- *Hour hoots* (the clock): on the hour at night: a slow blink, "Hoo. Hoo.", the hoots counted to the hour (at most 3).
+- *Afternoon nap* (sleepy): 12:00 to 15:00, untouched: eyes half shut, "zzz.", a slow, soft snore.
+
+**Star (`star`)**
+- *Night light* (sleepy): 22:00 to 06:00: the cues are softer and the subtitle reads "Night light."; the colours dim. (Needs a local override of the mood's brightness, below.)
+- *Flare* (bored): every hour `[p]`: a bounce and a shake, "Flare!", a crackle (noise).
+- *Sunrise* (the clock): at 06:00: a pop, "Good morning.", a warm three-note chord.
+
+**Gas cloud (`gascloud`)**
+- *Drift* (bored): every 10 min `[p]`: a slow tilt, "Drifting thin.", a soft wind (noise).
+- *Condense* (growth): the age passes a whole day `[p]`: a squash, "I am a bit denser.", a low swell.
+- *Puff* (touched): a boop: a squash, "Puff!", an airy noise burst.
+
+**Crystal (`crystal`)**
+- *Facet* (growth): one more day of age `[p]`: a pop, "N facets.", a high sparkle and a bell.
+- *Ring* (touched): a boop: a pop, "Clear.", a pure bell with a decaying echo (repeated beeps, each softer).
+- *Resonance* (happy): 3 touches in 10 s `[p]`: spin-eyes, "In tune.", two bells a fifth apart.
+
+**Gem (`gem`)**
+- *Glint* (bored): every 3 to 7 min `[p]`: a bright flash of the eyes (pop), "glint.", a tiny ping.
+- *Flawless* (happy): a `done` cue at 100 %: a nod, "Flawless.", a clear chime.
+- *Rainbow* (scared): after a roll: spin-eyes, "Rainbow!", a rising arpeggio.
+
+**Alien (`alien`)**
+- *Transmission* (bored): every 10 min `[p]`: a tilt, "blorp-zee-ah?" (made-up words, always the same set), odd intervals of chirps.
+- *Phone home* (lonely): the Wi-Fi down for 2 min `[p]`: "Phoning home... no signal.", beeps and static; when it returns: "Contact!" and a happy warble.
+- *Abduction* (scared): picked up or shaken: a shiver, "Put me down! (Wait, put me up.)" (needs the motion sensor, below).
+
+**What each gag needs that does not exist yet** (a gag needing none of these is built with what is there; each item is a mechanism and is the operator's to approve):
+1. **A shared gag runner.** Today each gag is its own module (`flip.py` for Bit, `battery.py` for Butters). One runner that reads the form's `gags` list (trigger, odds or timer, cooldown, animation, line, sound) would serve all 28 forms instead of 28 modules. Every gag above needs either this or a module of its own.
+2. **A small in-memory state per run:** time since the last touch, touches in a window (3 in 10 s, 8 in a minute), the last line shown (Parrot), the number of `done` cues (Kozak's one in ten). It is lost at a restart; it is no store.
+3. **A state that survives restarts** (Crystal's facets, Gas cloud's density, Blurp's birthday if it should not repeat): the face has no store of its own; the age feed (`age.json`) is the one thing that persists, so day counts can be derived from it, and anything else needs a place to live.
+4. **Two-line sequences** (Axolotl, Hedgehog, Megabyte): a second line some seconds after the first.
+5. **A held loop for a state** (Dog's wag while it charges): Butters' battery act has one of its own, but there is no general one.
+6. **Night limits as data** (Owl's wider sweep) and a **local override of the mood's brightness** (Star's night light).
+7. **The sensors of 5b and 5e that are designed and not read:** motion (Alien's abduction), and the light, heat and uptime a gag could use later.
+8. **A text-to-sound function for the voiced lines** (docs/console-face.md 5u).
+
+**Open decisions for the operator** (each pick is a proposal):
+1. Which gags to build, per head. [proposal: start with the ones that need nothing new (no item above): Blurp's peekaboo, Butters' loaf, Crow's shiny, Bit's powers of two, Amoeba's absorb, Atom's chime, Kozak's hopak, Whale's surface, Gem's glint; then the runner (1), then the rest]
+2. One shared gag runner (1) or a module per gag. [the runner; a module per gag does not scale to 28 forms]
+3. Whether the needs persist (3). [no: in memory only, at first; the form is the lasting thing, chosen by how the seat is lived with]
+4. Quiet hours: gags at night play at a lower gain or in silence, and Butters' zoomies and the Dog's yips are the loudest. [night gain at half `[p]`; the `face/mute` file stays the switch]
+5. How often a gag may fire at most, over all gags together. [one every 3 min `[p]`, so the head is lively and not busy]
+6. **Does the seat's own manner of talking to the user follow the form too?** The face is one thing; the chat's tone (the model's replies) is another. If it did, it would touch the chat's own description (`Chat.about` in `reactor.c1f`, which the model reads each round), the tone of the model-facing help pages (`membrane/apps/barest.c1f/help/`), and the wizard's launch facts (its name, set by the user and kept as the user's). There is no persona text today: a grep of the packs, the help and the docs finds none. [open: not assumed]
+7. **Where a form's personality text would live.** [in the form's own entity, as its `about` (the `Entity.about` getter exists since 5760325d: a line any writer can set, a class line beats it), with the gags and the voice in the character record; it fits for a one-line description, and a longer personality needs more than one line: then a second getter]
+
 ## 3. The descriptions
 
 The text that is embedded is the `description` of each row of `membrane/packs/face-forms.json`, written in our own words and in terms of behaviour (what he does, how often, with whom), not plot. A form's historic, literary or real name is only its `label`; its source is in section 8. Real people and animals are honoured respectfully and drawn as our own heads, never as portraits.

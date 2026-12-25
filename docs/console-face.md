@@ -658,6 +658,45 @@ Operator, hearing the cues on the Lenovo: they "all sound almost the same" (ever
 
 **Decision for the operator:** do the battery act's sounds move into recipes too? [proposal: yes, later, one at a time: the meow at a level as a `formant` recipe with a pitch and a length taken from the level, so there is no `builtin` meow left]
 
+## 5u. Voiced lines: the head talks in its own voice (design, not built; operator, 2026-12-24)
+
+Operator: "your labels at the bottom should be sounds, not just text labels", and earlier "those should be voiced later". Today a cue's subtitle ("Psst.", "Done!", "Brr.") is text on the subtitle row; only the cue's own `sound` is heard. The wish: the line is spoken, in the voice of the head. The voice is part of the form (docs/face-forms.md 2b: the form the seat grew into decides its personality and its voice), so it lives in the form's character record as a `voice`, next to `cues` and `gags`, and there is no setting a user picks. Every number here is a proposal, not approved.
+
+**What exists to build on** (read on the Legion, 2026-12-24): the synth `voice.py` renders a recipe (`beep`, `chirp`, `noise`, `tone`, `formant`, `seq`, `builtin`) to samples at 16,000 Hz, capped at a peak of 0.7, and plays it through `aplay` on the analog device, one sound at a time. It has vowel formants for `m e o w a i u`. A cue holds one `sound`, a `line` and an animation; its line shows for at least 2 s (`MIN_LINE_S`) and a cue closer than 2 s to the last is dropped (`CUE_GAP_S`). **Measured** on the Legion at an idle load of 0.75: rendering a cue's sound costs 1 to 33 ms for 0.3 to 1 s of audio (Bit's startup 1.1 ms for 300 ms; Butters' error 32.8 ms for 955 ms), about 30 ms per second of audio at most.
+
+**Three ways, compared** (the first two need no download):
+
+**(a) A sound recipe per line, by hand.** Each line (all the cues, the roll lines, the flip lines, the battery act's, and the gags of 2b) is given its own recipe, as Butters' cues were in 5t.
+- *Needs:* nothing new: the recipes are data; the check of 5t (distinct, valid, within the peak) extends to them.
+- *CPU:* negligible (measured above).
+- *Sounds like:* the cue sounds today: expressive and made by hand, but not speech; hundreds of lines mean hundreds of recipes.
+- *Effort:* high, and every new line needs its sound written.
+
+**(b) Babble from the text, in the head's voice** (the sound of a character talking, as in a game where each character blips its lines).
+- *Needs:* one function from a line to a recipe (a `seq` of `formant` and `noise` pieces): one syllable per vowel of the text (`a e i o u` pick the formant), a consonant is a short noise click or a nasal `m`, the pitch follows the punctuation (a question rises, an exclamation jumps up and falls, a full stop falls), the length of the whole babble is the length of the line's display. The same line always gives the same sound (the text and the voice are the only inputs: no randomness) and different lines differ. The `voice` of the form sets: the base pitch, the speed, the vowel set, the wave (square for Bit, sine for the Star, triangle for the chick), the glide (the cat's slides, the Amoeba's bloops), the breath (noise under the tone, the Gas cloud's air). Bit is robotic, the Star warm, Butters mrrowy, the Amoeba bloopy.
+- *CPU:* the same synth, so the same cost: about 30 ms per second of audio at most, a 2 s line well under 100 ms.
+- *Sounds like:* a voice with a character and no words: you hear the tone of the sentence, not the sentence (the text stays on the screen).
+- *Effort:* medium: the function and a `voice` for each of the 28 forms (they come in about ten kinds, below); the checks are functional (the same text gives the same samples; two different texts of the same head differ; every output is valid and within the peak).
+
+**(c) A real speech engine** (a small, permissively licensed text-to-speech program as a peer).
+- *Needs:* a download (a program and a voice model: the operator's yes with its name, source and size first, and its licence read first), a peer, and a way to give each form its own voice (one model per voice, or pitch and speed changes on one model). It is the same peer the seat's own speech will use (docs/voice-presence.md, sections 10 and 12), so the head and the seat would speak with one engine.
+- *CPU:* not measured: it is the largest of the three, a neural model on the Legion's CPU next to the speech-to-text; it is measured on the box before it is switched on.
+- *Sounds like:* real words, in a voice that is a person's or a machine's more than a character's.
+- *Effort:* the largest; and the voices of 28 forms are 28 voices to find or to shape.
+
+**Recommendation for the first version: (b).** It needs no download, it keeps each head's character (the whole point of 2b: a head that talks like a person loses the Bit and the Amoeba), it costs next to nothing, and it is deterministic and testable. (a) stays for what is not a spoken line (the cues' own sounds, the cat's meows, the chomp). (c) comes later for the seat's own words, and a head may use it for a line the operator wants understood.
+
+**How a line and a cue's sound fit together** (proposal, not approved): the cue's own sound plays first (the "ping" of a notify), and the babble of its line follows it; a cue with no sound and a line is voiced by the line alone. One thing speaks at a time: the player's speaker already plays one sound at a time; a line that would start while another is still playing is dropped after 2 s `[p]`, as a cue under `CUE_GAP_S` is. The `face/mute` file silences the voice with the rest.
+
+**The kinds of voice** (a first set for the form's `voice`, all proposals; each of the 28 forms takes one and bends it): *robotic* (Bit, Kilobit, Megabit, Byte, Kilobyte, Megabyte: a square wave, a steady pitch, short blips; the byteline lower and slower), *warm* (the Star: a low sine, slow, a soft attack), *mrrowy* (Butters: the cat's vowel glides of 5t), *bloopy* (the Amoeba: sine glides, a low and wet pitch), *chirpy* (Peep, Parrot, Crow, Bux: a high triangle, fast; the Crow raspy, the Parrot mimicking), *deep* (the Whale and the Sage: a very low pitch, slow, long vowels), *airy* (the Gas cloud: a tone under a breath of noise), *glassy* (the Crystal and the Gem: bell-like beeps, a clear decay), *barky* and *playful* (the Dog, the Dolphin: short rising yips, clicks), *odd* (the Alien: intervals that do not fit a scale).
+
+**Open decisions for the operator:**
+1. Which way for the first version: (b), then (c) for the seat. [proposal: (b)]
+2. Whether the cue's sound plays before the babble, in place of it, or never together. [before it, the babble after]
+3. The set of voice kinds above and which form takes which. [the first set above; the operator hears each before it is fixed]
+4. Whether a line that is dropped (the speaker busy) is lost or queued. [dropped after 2 s: a lively head must not lag behind]
+5. Whether the voice also carries the seat's own chat replies later (read aloud in the head's voice). [open: not assumed; it needs (c)]
+
 ## 6. Open decisions for the operator
 
 Nothing here is chosen silently; each line has my recommendation in brackets.
