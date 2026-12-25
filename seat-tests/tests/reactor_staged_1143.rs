@@ -479,6 +479,23 @@ fn a_chat_is_offered_a_new_message_when_what_it_started_has_come_back_though_nob
 }
 
 #[test]
+fn every_message_of_the_person_that_has_no_answer_is_unanswered_oldest_first_even_while_the_ask_waits_to_be_retried() {
+    let h = chat_reactor();
+    for (id, at) in [("001-a", 5.0), ("002-b", 6.0)] {
+        h.born(&format!("membrane::Chat:main:message:{id}"), "Chat", props(json!({"text": id, "at": at, "via": "chat"})), "person");
+    }
+    h.write("membrane::Chat:main", "waiting", json!(["membrane::Chat:main:message:001-a", "membrane::Chat:main:message:002-b"]), "person");
+    h.write("membrane::Chat:main", "last_person", json!("membrane::Chat:main:message:002-b"), "person");
+    h.pump();
+    let ids = |h: &Host| h.get("membrane::Chat:main", "unanswered").as_array().map(|a| a.iter().map(|m| m["text"].as_str().unwrap_or("").to_string()).collect::<Vec<_>>()).unwrap_or_default();
+    assert!(ids(&h).contains(&"001-a".to_string()) && ids(&h).contains(&"002-b".to_string()), "both are unanswered: {:?}", ids(&h));
+    assert_eq!(ids(&h).iter().position(|t| t == "001-a") < ids(&h).iter().position(|t| t == "002-b"), true, "oldest first");
+    h.write("membrane::Chat:main", "retry_at", json!(1.0e18), "person");
+    h.pump();
+    assert!(ids(&h).len() >= 2, "a retry wait does not turn the list into an error: {}", h.get("membrane::Chat:main", "unanswered"));
+}
+
+#[test]
 fn a_message_of_the_person_wakes_a_sleeping_reactor() {
     let h = host();
     continuous(&h);
