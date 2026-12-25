@@ -20,7 +20,7 @@ IMPORT shell_view 1
 -- ---- the exchange ----
 -- THE FLAT CHAT (docs/messenger.md): the rows come oldest first. The person's row has no `sent_by` and no `response`; the ANSWER is a row of its own, `sent_by: 'reactor'` with an empty `text` and the answer in `response`.
 -- A row the seat or a goal worker sent (`sent_by` 'seat') is neither: it is chatter, folded with the history.
-NowView.msgs getter: fold([], [concat(acc, [{'i': len(acc), 'text': str(${m}['text'] or ''), 'state': str(${m}['state'] or 'queued'), 'resp': str(${m}['response'] or ''), 'by': str(${m}['sent_by'] or ''), 'id': str(${m}['id'] or ''), 'at': ${m}['at']}]) for m in (this.chat or [])])
+NowView.msgs getter: fold([], [concat(acc, [{'i': len(acc), 'text': str(${m}['text'] or ''), 'state': str(${m}['state'] or 'queued'), 'resp': str(${m}['response'] or ''), 'by': str(${m}['sent_by'] or ''), 'id': str(${m}['id'] or ''), 'at': ${m}['at'], 'mood': str(${m}['mood'] or '')}]) for m in (this.chat or [])])
 NowView.busy getter: len([m for m in (${this.sv}['minds'] or []) if str(${m}['id']) in ['Vm:react', 'Vm:head'] and str(${m}['doing']) != 'idle']) > 0
 NowView.people getter: [x for x in (this.msgs or []) if ${x}['by'] == '']
 NowView.replies getter: [x for x in (this.msgs or []) if ${x}['by'] == 'reactor']
@@ -70,10 +70,11 @@ NowView.ans_base getter: ('Answered at ' + this.ans_clock + ' in ' + ('0' + str(
 NowView.lines_wait getter:
   last = [x for x in (this.waiting or []) if ${x}['i'] == this.last_row]
   concat([{'c': 'nv-me', 't': join([${x}['text'] for x in (this.waiting or [])], '\n')}], [{'c': 'nv-st ' + ('queued' if ${x}['state'] == 'queued' else ('running' if ${x}['state'] == 'running' or this.busy else '')), 't': 'Queued' if ${x}['state'] == 'queued' else (this.work_text if ${x}['state'] == 'running' or this.busy else 'No reply yet')} for x in last])
+-- the portrait of a reply (docs/messenger.md): its face is the head view's (`HeadView.said_faces`); the page without the head view has none
 NowView.lines_pair getter:
   failed = len([x for x in (this.answers or []) if ${x}['state'] == 'error']) > 0
   me = [{'c': 'nv-me', 't': join([${x}['text'] for x in (this.answered or [])], '\n')}] if len(this.answered or []) > 0 else []
-  say = fold([], [concat(acc, concat(([{'c': 'nv-sep', 't': None}] if len(acc) > 0 else []), [{'c': 'nv-seat', 't': ${x}['resp'] if ${x}['resp'] != '' else ${x}['text']}])) for x in (this.said or [])])
+  say = fold([], [concat(acc, concat(([{'c': 'nv-sep', 't': None}] if len(acc) > 0 else []), [{'c': 'nv-seat', 't': ${x}['resp'] if ${x}['resp'] != '' else ${x}['text'], 'g': ([${y}['g'] for y in (${'HeadView:main'}['said_faces'] or []) if ${y}['i'] == ${x}['i']] or [None])[0]}])) for x in (this.said or [])])
   verdict = [{'c': 'nv-st' + (' error' if failed else ''), 't': 'Failed' if failed else (this.ans_text if len(this.said or []) > 0 else 'The turn finished with no reply')}] if len(this.answered or []) > 0 else []
   concat(concat(me, say), verdict)
 NowView.lines_ex getter: this.lines_wait if len(this.waiting or []) > 0 else (this.lines_pair if len(this.lines_pair or []) > 0 else [{'c': 'nv-sum', 't': 'No messages in this run yet. Type below to start.'}])
@@ -146,7 +147,8 @@ NowView.scene3d getter: {'peers': [{'id': ${p}['ns'], 'title': join([str(${o}['t
 NowView.items getter:
   a = this.lines_ask or []
   b = this.lines_ex or []
-  concat(fold([], [concat(acc, [{'n': len(acc), 'p': 'DomNode:now:asks', 'c': ${x}['c'], 't': ${x}['t']}]) for x in a]), fold([], [concat(acc, [{'n': len(a) + len(acc), 'p': 'DomNode:now:ex', 'c': ${x}['c'], 't': ${x}['t']}]) for x in b]))
+  b2 = fold([], [concat(acc, concat(([{'c': 'nv-face', 't': ${x}['g']}] if ${x}['g'] != None else []), [x])) for x in b])
+  concat(fold([], [concat(acc, [{'n': len(acc), 'p': 'DomNode:now:asks', 'c': ${x}['c'], 't': ${x}['t']}]) for x in a]), fold([], [concat(acc, [{'n': len(a) + len(acc), 'p': 'DomNode:now:ex', 'c': ${x}['c'], 't': ${x}['t']}]) for x in b2]))
 -- ---- THE FLAG PANEL: a click on a peer's flag puts the peer's own panel in place of the chat panel (what is wrong; what to do about it; a close button) ----
 -- The words and the buttons are the PEER's: its `Issue` entities (peer, title, text, actions: each {label, write: {spec, prop, value}} or {label, decide: {card, value}}). The page draws them and makes the one call a button names:
 -- a `write` is one POST /mcp entity_write, a `decide` is one POST /membrane/decision/answer (the door that lets only the person decide). Stuck steps the peer owns are listed from the state read; a peer that said nothing more says so.

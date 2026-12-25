@@ -39,14 +39,14 @@ ChatLine.kind getter: 'line'
 Chat.participant getter: ${'membrane::Voiceprint:' + str(this.sent_by)}['name'] != None if (this.sent_by != None and this.sent_by != '') else False
 Chat.speaker getter: str(${'membrane::Voiceprint:' + str(this.sent_by)}['name']) if this.participant else (str(this.sent_by) if (this.sent_by != None and this.sent_by != '') else 'person')
 Chat.person getter: this.sent_by == None or this.sent_by == '' or this.participant
-Chat.flat getter: {'id': after(this.eid, ':message:'), 'text': (this.text if this.person else ''), 'state': 'done', 'response': (None if this.person else this.text), 'tools': [], 'turn': None, 'sent_by': this.sent_by, 'name': (this.speaker if this.participant else None), 'via': this.via, 'agent': this.agent, 'interrupted': None, 'kept': None, 'tool_calls': [], 'delivered': True, 'at': this.at}
+Chat.flat getter: {'id': after(this.eid, ':message:'), 'text': (this.text if this.person else ''), 'state': 'done', 'response': (None if this.person else this.text), 'tools': [], 'turn': None, 'sent_by': this.sent_by, 'name': (this.speaker if this.participant else None), 'via': this.via, 'agent': this.agent, 'interrupted': None, 'kept': None, 'tool_calls': [], 'delivered': True, 'at': this.at, 'mood': this.mood}
 Chat.view getter: this.flat
 Chat.stream_view getter: this.flat
 Chat.history_view getter: this.flat
 Chat.page_view getter: this.flat
 
 -- THE CHAT IS THE COLLECTION OF ITS MESSAGES (docs/entity-api.md, rule 12): `Chat.members` holds the ids of the chat's delivered messages. A message
--- (`membrane::Chat:<cn>:message:<id>`, class ChatMessage) is made with its `text`, `at`, `sent_by`, `via` (and `link`, `queued`, `pick`, `lane`, `role` when it has them) and does nothing else; ATTACHING it
+-- (`membrane::Chat:<cn>:message:<id>`, class ChatMessage) is made with its `text`, `at`, `sent_by`, `via` (and `link`, `queued`, `pick`, `lane`, `role`, `mood` when it has them) and does nothing else; ATTACHING it
 -- (adding its id to `members`) is the delivery, DETACHING it takes it out. The caller never repeats the birth: the person's door, the reactor's reply, a goal's tell and the model's `link` all attach.
 --   attach: the message's words are ALSO a SemText `<message>:body` (`mention` asks the mention rules unless the message is a lane's), it has its TIME ROW `Chat:<cn>:time:<id>:main`, it joins the two-way
 --           list after the chat's `last` (unless its `link` is False, a lane's isolated message) and becomes `last`; a message of the reactor moves `last_reply_at` and leaves the waiting list what it answers;
@@ -256,7 +256,7 @@ Chat.report on-setter chat-report:
   WHEN this.report != None and this.eid == 'membrane::Chat:main' and ((this.unanswered != None and ${this.report}['since'] != None and ${this.newest_unanswered}['at'] <= ${this.report}['since']) or len((${this.sent}['h'] if this.sent != None else []) or []) > 0 or ${this.report}['back'] == True):
     rid = str(${this.report}['id'])
     -- the reply is stamped with the time of the question it answers: a message that came after the question was composed stays unanswered
-    membrane::Chat:main:message[rid] = ChatMessage(text: ${this.report}['text'], at: (${this.report}['since'] or clock), sent_by: 'reactor', via: ('account' if ${this.report}['back'] == True else 'reactor'))
+    membrane::Chat:main:message[rid] = ChatMessage(text: ${this.report}['text'], at: (${this.report}['since'] or clock), sent_by: 'reactor', via: ('account' if ${this.report}['back'] == True else 'reactor'), mood: ${'Mood:main'}['word'])
     this.members = concat(this.members or [], ['membrane::Chat:main:message:' + rid])
 
 -- THE CHAT'S PART OF THE REACTOR'S SYSTEM PROMPT (docs/reactor.md, "The prompt"): how this class works; the general text comes first

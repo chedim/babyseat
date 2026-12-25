@@ -191,6 +191,7 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .fflagt.ask { fill: var(--note-ink); font-weight: 650; }
 .nv-asks:empty, .nv-exchange:empty { display: none; }
 .nv-me { align-self: flex-end; max-width: 90%; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: var(--accent); color: var(--accent-ink); font: 15px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; }
+.nv-face { align-self: flex-start; font: 13px/1 var(--mono, monospace); color: var(--ink); opacity: .7; padding: 0 4px; }
 .nv-seat { align-self: flex-start; max-width: 94%; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: var(--seat); font: 15px/1.55 var(--sans); white-space: pre-wrap; word-break: break-word; }
 .nv-st { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px; border-radius: 999px; background: var(--seat); color: var(--mute); font: 600 11px var(--sans); letter-spacing: .02em; }
 .nv-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
