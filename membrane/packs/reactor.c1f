@@ -289,7 +289,9 @@ Reactor.idle getter: this.report_to != None and not this.stack
 -- an answer in the state `error` is asked again later (docs/reactor.md, "Where it runs"): `fails` of them in a row, the next ask not before `retry_at`; what the model is shown changing ends the wait
 Reactor.pause getter: [1, 2, 4, 8, 16, 32, 64, 128, 256][this.fails or 0] if (this.fails or 0) < 9 else 900
 Reactor.waiting getter: this.retry_at != None and this.same_view and clock < this.retry_at
-Reactor.want getter: this.shown if (this.server != None and this.open == None and ${'membrane::Pause:main'}['paused'] != True and this.moved and not this.waiting and not (this.idle and len(this.frames) == 1) and not this.searching and not this.unread and not this.wrote and len(this.jobs) == 0 and not this.staged) else None
+-- what a peer has to say about an entity of its own is still on its way (its names, or, for one it does not have, its About text: `help`): the model is asked once it is in, never with a prompt that lacks it. A peer that is not up has nothing coming, so it is not waited for
+Reactor.helping getter: len([c for c in this.curs if ('::' in c and before(c, '::') != 'membrane' and ${'Vm:' + before(c, '::')}['link'] == 'up' and (startswith(str(why(meta(c))), 'pending') or (startswith(str(why(meta(c))), 'absent') and startswith(str(why(${before(c, '::') + '::About:main'}['text'])), 'pending'))))]) > 0
+Reactor.want getter: this.shown if (this.server != None and this.open == None and ${'membrane::Pause:main'}['paused'] != True and this.moved and not this.waiting and not (this.idle and len(this.frames) == 1) and not this.searching and not this.unread and this.helping == False and not this.wrote and len(this.jobs) == 0 and not this.staged) else None
 Reactor.want on-setter reactor-ask:
   WHEN this.want != None:
     ('membrane::LlmMsg:' + this.nextrid + ':s') = LlmMsg(role: 'system', content: this.system)

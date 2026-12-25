@@ -1972,6 +1972,7 @@
       "Reactor.heldlines": "Any",
       "Reactor.heldview": "List(List(Any))",
       "Reactor.help": "Text",
+      "Reactor.helping": "Bool",
       "Reactor.here": "Text",
       "Reactor.hold_list": "Any",
       "Reactor.hold_seen": "List(Any)",

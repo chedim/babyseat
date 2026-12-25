@@ -937,6 +937,27 @@ fn an_absent_entity_of_a_peer_is_shown_with_what_the_peer_says_about_itself() {
 }
 
 #[test]
+fn the_model_is_asked_only_once_the_whole_prompt_is_there_so_a_peers_about_text_still_on_its_way_never_leaves_the_request_without_its_message() {
+    let h = host();
+    h.set_linked("os", true);
+    reactor_at_bottom(&h);
+    h.born("Vm:os", "Vm", props(json!({"kind": "peer", "link": "up"})), "person");
+    h.pump();
+    call(&h, "Reactor-1-1", "edit", json!({"targets": ["os::Process:k"], "why": "run it"}));
+    h.feed_val("os::#meta:Process:k", LinkVal::Gone, 1.0);   // the peer says it has no such entity; its About text has not come yet
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "no ask is open while the prompt waits for the peer's text: {}", h.get("Reactor:1", "prompt"));
+    let msg = h.get("membrane::LlmMsg:Reactor-1-2:0", "content");
+    assert!(msg == J::Null || msg.as_str().map_or(false, |m| m.contains("Editing os::Process:k")), "a message that is there is whole, never empty: {msg}");
+    h.feed_val("os::About:main", LinkVal::Props(props(json!({"text": "write os::Process:<key>.argv = [..]"}))), 1.0);
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-2"), "the ask is made when the text is in");
+    let msg = h.get("membrane::LlmMsg:Reactor-1-2:0", "content");
+    let msg = msg.as_str().unwrap_or("");
+    assert!(msg.contains("Editing os::Process:k") && msg.contains("HELP write os::Process:<key>.argv"), "the message holds the whole prompt: {msg}");
+}
+
+#[test]
 fn a_name_an_existing_entity_does_not_have_is_an_explicit_error_and_nothing_is_applied() {
     let h = host();
     two_frames(&h);
@@ -1195,6 +1216,8 @@ fn an_edit_frame_on_a_file_of_the_fs_peer_returns_its_content_and_the_peer_is_as
     call(&h, "Reactor-1-1", "edit", json!({"targets": ["fs::File:notes/v.txt"], "why": "write it"}));
     h.feed_val("fs::#meta:File:notes/v.txt", LinkVal::Gone, 1.0);   // the file is not in the peer's graph yet: the frame takes any slot
     h.pump();
+    h.feed_val("fs::About:main", LinkVal::Gone, 1.0);   // the peer has no About text to give: the ask is made
+    h.pump();
     ret_slots(&h, "Reactor-1-2", json!({"content": "hello\n"}));
     h.pump();
     let out = h.take_forwarded(&|ns| ns == "fs");
@@ -1355,6 +1378,7 @@ fn an_edit_that_writes_to_a_peer_returns_only_when_the_peer_has_answered_its_wri
     h.pump();
     call(&h, "Reactor-1-1", "edit", json!({"targets": ["os::Process:k"], "why": "run it", "gate": "True"}));
     h.feed_val("os::#meta:Process:k", LinkVal::Gone, 1.0);
+    h.feed_val("os::About:main", LinkVal::Gone, 1.0);   // the peer has no About text to give: the ask is made
     h.pump();
     assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a", "os::Process:k"], "the edit opened its frame: {}", h.get("Reactor:1", "flaw"));
     ret_slots(&h, "Reactor-1-2", json!({"spawn": {"id": "u1", "argv": ["uname"]}}));
@@ -1374,6 +1398,7 @@ fn an_edit_whose_write_a_peer_refused_has_not_returned_and_the_model_is_told_in_
     h.pump();
     call(&h, "Reactor-1-1", "edit", json!({"targets": ["os::Process:k"], "why": "run it", "gate": "True"}));
     h.feed_val("os::#meta:Process:k", LinkVal::Gone, 1.0);
+    h.feed_val("os::About:main", LinkVal::Gone, 1.0);   // the peer has no About text to give: the ask is made
     h.pump();
     assert_eq!(tops(&h), vec!["Reactor:1", "Thing:a", "os::Process:k"], "the edit opened its frame: {}", h.get("Reactor:1", "flaw"));
     ret_slots(&h, "Reactor-1-2", json!({"argv": ["uname"]}));
