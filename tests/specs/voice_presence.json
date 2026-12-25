@@ -10,6 +10,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -69,6 +70,98 @@
   ]
  },
  {
+  "name": "a real peer: the seat finds the utterances through the list `Mic:main.utterances` (its rows are no local class), the new ones become Heard rows and the ones already heard do not",
+  "packs": [
+   "membrane/packs/boot.c1f",
+   "membrane/packs/fs.c1f",
+   "membrane/packs/banner.c1f",
+   "membrane/packs/door.c1f",
+   "membrane/packs/semtext.c1f",
+   "membrane/packs/fetch.c1f",
+   "membrane/packs/mentions.c1f",
+   "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
+   "membrane/packs/llm_peer.c1f",
+   "membrane/packs/voice_presence.c1f"
+  ],
+  "given": [
+   {
+    "eid": "Boot:seat",
+    "class": "Boot",
+    "props": {
+     "voice_ns": "legion-voice"
+    }
+   },
+   {
+    "eid": "legion-voice::Mic:main",
+    "class": "Mic",
+    "props": {
+     "muted": false,
+     "utterances": [
+      "legion-voice::Utterance:1",
+      "legion-voice::Utterance:2"
+     ]
+    }
+   },
+   {
+    "eid": "legion-voice::Utterance:1",
+    "class": "Row",
+    "props": {
+     "vec": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "at": 1.0,
+     "text": "first words"
+    }
+   },
+   {
+    "eid": "legion-voice::Utterance:2",
+    "class": "Row",
+    "props": {
+     "vec": [
+      1.0,
+      0.0,
+      0.0,
+      0.0
+     ],
+     "at": 2.0
+    }
+   },
+   {
+    "eid": "membrane::VoiceRoom:main",
+    "class": "VoiceRoom",
+    "props": {}
+   }
+  ],
+  "writes": [
+   {
+    "eid": "legion-voice::Utterance:2",
+    "prop": "text",
+    "value": "second words"
+   }
+  ],
+  "expect": [
+   {
+    "eid": "membrane::Heard:1",
+    "prop": "text",
+    "equals": "first words"
+   },
+   {
+    "eid": "membrane::Heard:2",
+    "prop": "text",
+    "equals": "second words"
+   },
+   {
+    "eid": "membrane::VoiceRoom:main",
+    "prop": "fresh",
+    "equals": []
+   }
+  ]
+ },
+ {
   "name": "the same voice again is the same person; a new voice is stranger 1, untrusted",
   "packs": [
    "membrane/packs/boot.c1f",
@@ -79,6 +172,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -184,6 +278,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -237,6 +332,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -370,6 +466,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -483,6 +580,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -596,6 +694,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -732,6 +831,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -794,6 +894,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -913,6 +1014,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -1015,6 +1117,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -1125,6 +1228,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -1214,6 +1318,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -1298,6 +1403,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -1398,6 +1504,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -1477,6 +1584,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -1572,6 +1680,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -1664,6 +1773,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -1806,6 +1916,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -1937,6 +2048,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -2051,6 +2163,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -2187,6 +2300,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -2278,6 +2392,7 @@
    "membrane/packs/mood.c1f",
    "membrane/packs/fs.c1f",
    "membrane/packs/face.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -2339,6 +2454,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -2420,6 +2536,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -2753,6 +2870,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],
@@ -3086,6 +3204,7 @@
    "membrane/packs/fetch.c1f",
    "membrane/packs/mentions.c1f",
    "membrane/packs/chat.c1f",
+   "membrane/packs/peer.c1f",
    "membrane/packs/llm_peer.c1f",
    "membrane/packs/voice_presence.c1f"
   ],

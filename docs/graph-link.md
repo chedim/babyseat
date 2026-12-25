@@ -62,6 +62,7 @@ when the id is stored but not loaded; the host loads it between rounds, `host.rs
 - **Lists and queries cannot be replicas.** `instances('Setting')` over foreign ids is not a thing: `instances` lists only LOADED entities of a lazy class even today (docs/cliffvm.md:160). A remote list is a QUERY, like the sql peer's `sql::Query` entity (one made, its rows read from it): `LinkQuery:<id>.run = {peer, prefix | class, after, limit}`,
   receipt `{id, status, rows: [{id, cls}...], next, total}` (the rows are read from the query's entity, as the sql peer's are). Paged (`after` is a key, so it is the `(cls, k)` index range of `door_fieldvm.c1f` `fe_kids`, no body read), bounded (`limit` is clamped by the owner, D9),
   never "sync the class". A page that wants a live list holds the query result as an entity and re-asks when a small DOORBELL value it subscribes to changes (the owner's `updated`-style counter of the range, D10). Rows then become subscriptions only for the ids the view actually reads.
+- **A peer's list is a list property of an entity the seat already subscribes to.** The seat subscribes by exact id (`instances('X')` over a foreign namespace finds nothing), so a peer that has rows the seat must find names them in a property: `os::Processes:running.members` (the processes), `voice::Mic:main.utterances` (the kept `Utterance` ids of the voice peer, full ids `<ns>::Utterance:<n>`, oldest first). The pack reads the list, then each id (`VoiceRoom.fresh` in `membrane/packs/voice_presence.c1f`).
 - **Chat bodies never replicate by default.** The owner's policy (section 7) is an ALLOW-list of prefixes, default empty besides the explicit rows of slice 1-2; `Chat:` stays out until the operator allows it (D11).
 
 ## 4. The protocol (point 4)
@@ -392,7 +393,7 @@ The first effect to leave the engine (docs/entity-api.md, rule 9). The peer EXPO
 - **Reads** of `File:<path>` and `Dir:<path>` (`fs.c1f`) stay on the engine's `read`, `stat` and `listdir`, read-only, until the peer lists a folder.
 - **Needs.** A `graphlink-fs` release, a cliffvm release without the File verbs, and the dist that ships both (`scripts/dist/fetch_cliffvm.sh`); the pins move to them.
 
-## 18d. The timers, http and sql peers: `graphlink-cron`, `graphlink-http`, `graphlink-sql` (graphlink 0.3.3; operator 2026-12-23)
+## 18d. The timers, http and sql peers: `graphlink-cron`, `graphlink-http`, `graphlink-sql` (graphlink 0.3.4; operator 2026-12-23)
 
 The other effects that left the engine (docs/entity-api.md). Each peer EXPOSES a graph, the seat EDITS it, the peer makes the world match; cliffvm has no driver for `Cron.arm`, `Fetch.request` or `SqlQuery.run`. The three are joined like `Peer:fs` and `Peer:os`: the wizard (`membrane/packs/wizard.c1f`) makes `Peer:cron`, `Peer:http` and, with the boot fact `sql_db`, `Peer:sql` (mode: the fact `sql_mode`, `ro` unless told), on the version 2 link with the same `queue_bytes`, `window`, `stall_s`, `reassembly_bytes`; a seat whose owner declares the `peers` fact lists them there (a second database is a second `graphlink-sql` peer with its own `--ns`). `scripts/dist/fetch_cliffvm.sh` puts the programs in the dist's `bin/` (`cargo install graphlink-<peer> --version "$(cat GRAPHLINK_VERSION)"`).
 

@@ -46,7 +46,9 @@ Boot.started on-setter voice-room-made:
   WHEN this.started != None:
     membrane::VoiceRoom:main = VoiceRoom(nstr: 0)
     membrane::VoiceHead:main = VoiceHead(n: 0)
-VoiceRoom.fresh getter: [u.eid for u in instances('Utterance') if u.text != None and strip(str(u.text)) != '' and u.at != None and ${'membrane::Heard:' + after(u.eid, 'Utterance:')}['of'] == None]
+-- the rows are found through the peer's list (`Mic:main.utterances`: ids `<ns>::Utterance:<n>`; a seat reads only the ids it knows, docs/graph-link.md), and through the local `Utterance` entities (a seat that holds them itself)
+VoiceRoom.listed getter: distinct(${this.ns + '::Mic:main'}['utterances'] or []) if this.ns != '' else []
+VoiceRoom.fresh getter: [u for u in distinct(concat(this.listed, [x.eid for x in instances('Utterance')])) if ${u}['text'] != None and strip(str(${u}['text'])) != '' and ${u}['at'] != None and ${'membrane::Heard:' + after(u, 'Utterance:')}['of'] == None]
 VoiceRoom.fresh on-setter make-heard:
   WHEN len(this.fresh) > 0:
     FOR u IN this.fresh:
