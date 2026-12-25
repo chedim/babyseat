@@ -4,7 +4,7 @@
 # LEGION            the ssh host (an alias of ~/.ssh/config)                                 MEMO_PEER_HOST      the address the Legion's own peer services listen on
 # MEMO_MAC_HOST    the Mac's LAN address, where `membrama serve --listen` (ns mac-35b, port 7013) answers the heavy work (unset: no such peer)
 # MEMO_EMBED_BACKEND  the Ollama the embeddings ask (the Mac's)                               OLD_SEAT / OLD_DATA  the old seat's program and data folders on this machine
-# GRAPHLINK_SRC     a graphlink checkout with commit BRIDGE_MIN (default 265188e, a proposal): `build` builds the bridge from it, `push` refuses a dist whose BRIDGE record is older
+# GRAPHLINK_SRC     a graphlink checkout with commit BRIDGE_MIN (default 265188e, a proposal): `build` builds the bridge from it ON THE LEGION, `push` refuses a dist whose BRIDGE record is older
 # DEPLOY_CACHE      where `build` leaves its output (default ~/.cache/memo-legion)                ZIG   the zig binary the peers' C code is built with (docs/memo-on-legion.md)
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -29,12 +29,18 @@ BRIDGE_MIN=${BRIDGE_MIN:-265188e}   # the graphlink commit whose relay the bridg
 bridge_ok() {   # <commit>: it has BRIDGE_MIN in its history, in the checkout GRAPHLINK_SRC
   git -C "${GRAPHLINK_SRC:?GRAPHLINK_SRC: a graphlink checkout}" merge-base --is-ancestor "$BRIDGE_MIN" "$1" 2>/dev/null
 }
-bridge_linux() {   # graphlink-bridge for x86_64 Linux from GRAPHLINK_SRC (no published graphlink has the relay fix), static like the peers; BRIDGE records the commit
+bridge_linux() {   # graphlink-bridge for x86_64 Linux from GRAPHLINK_SRC (no published graphlink has the relay fix), built ON the Legion (`ring` needs a C compiler for the target: the Mac has none), from the committed files only; BRIDGE records the commit
   head=$(git -C "${GRAPHLINK_SRC:?GRAPHLINK_SRC: a graphlink checkout}" rev-parse HEAD)
   bridge_ok "$head" || { echo "build: $GRAPHLINK_SRC is older than graphlink $BRIDGE_MIN: its bridge relays too slowly for a model peer" >&2; exit 1; }
-  nice -n 15 "$(rustup which --toolchain stable cargo)" build --release -p graphlink-bridge --target x86_64-unknown-linux-musl --manifest-path "$GRAPHLINK_SRC/Cargo.toml" >&2
-  cp "$GRAPHLINK_SRC/target/x86_64-unknown-linux-musl/release/graphlink-bridge" "$out/dist/bin/graphlink-bridge"
-  echo "graphlink $head" > "$out/dist/BRIDGE"
+  tmp=$(mktemp -d); git -C "$GRAPHLINK_SRC" archive HEAD | tar -x -C "$tmp"
+  keep=$(sed -n 's/^members *= *\[\(.*\)\].*/\1/p' "$tmp/Cargo.toml" | tr -d '" ' | tr ',' '\n' | while read -r d; do if [ -f "$tmp/$d/Cargo.toml" ]; then printf '"%s", ' "$d"; fi; done)   # the workspace names crates that are not in the tree (not committed): only the others are built
+  sed "s|^members *=.*|members = [${keep%, }]|" "$tmp/Cargo.toml" > "$tmp/Cargo.new" && mv "$tmp/Cargo.new" "$tmp/Cargo.toml"
+  r 'rm -rf ~/bridge-build'
+  rsync -a "$tmp/" "$LEGION:bridge-build/"
+  r 'cd ~/bridge-build && nice -n 15 ~/.cargo/bin/cargo build --release --offline -j2 -p graphlink-bridge' >&2
+  mkdir -p "$out/dist/bin"
+  rsync -a "$LEGION:bridge-build/target/release/graphlink-bridge" "$out/dist/bin/graphlink-bridge"
+  echo "graphlink $head" > "$out/dist/BRIDGE"; rm -rf "$tmp"
 }
 
 build() {
@@ -118,4 +124,4 @@ update() {
   r "MEMO_DOOR_HOST=$MEMO_PEER_HOST sh -s 4097" < "$root/scripts/legion/check_memo.sh"
 }
 
-case ${1:-} in build) build;; push) push;; stage) stage;; cutover) cutover;; update) update;; *) echo "usage: scripts/deploy_legion.sh build|push|stage|cutover|update" >&2; exit 2;; esac
+case ${1:-} in build) build;; bridge) bridge_linux;; push) push;; stage) stage;; cutover) cutover;; update) update;; *) echo "usage: scripts/deploy_legion.sh build|bridge|push|stage|cutover|update" >&2; exit 2;; esac
