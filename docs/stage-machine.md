@@ -37,7 +37,13 @@ The pick for the first build: **one target per call**. To send a result to two s
 
 ## `say` and the carried message
 
-`say` is outside the table: when someone is owed an answer the next stage is `say` whatever the table says, and its words are posted by the seat. The person's message it answered routes to `think` as input (the seat writes it to `Stage:think.input`, the same operation as any routed result), is shown in that `think` question, and is cleared when the `think` is answered: this is the carried message of docs/reactor.md, as data. After `say` the next stage is `think`, as built.
+Design, not built (branch `main`, operator 2026-12-26): **`say` is a routing target.** Today `say` is outside the table: when someone is owed an answer the next stage is `say` whatever the table says, and the check `Reactor.sdue` (a person's message is waiting, or `scame`: what the chat started has come back and was not said) decides it. Routed, it works like every other stage:
+
+- **A result routed to `say` is its input**: "tell the person this" (the seat writes it to `Reactor.sinput['say']`, shown as `Input:` lines in the `say` question). Only `edit` and `advance` list `say` among their `exits`, so those are the stages that may name it as the target of a call. A result that came back (a settled held entity, the note of a fork) is routed to `say` by the seat itself, the same operation, so the `scame` check goes: nothing is "not said yet" by a special rule, it is input that was sent and not answered.
+- **A worker can never target `say`.** The note of a worker goes to its caller (`report_to`); the caller may route that note to `say` like any result. A worker's table has no `say` in any `exits`, and the seat refuses a worker's answer that names it.
+- **`say` stays a jump-in when a person waits.** A person's message is owed an answer whatever the loop is doing, so while `Chat.unanswered` is not empty the next stage is `say` first (as built), and the message is its input. After `say` the next stage is `think`, as built, and the person's message is carried into that `think` only.
+- **What changes about `Chat.report`**: nothing in the chat pack. It stays the one reply-post setter (the seat writes `report` from the words of `say`; the setter stamps it with the time of the question and chains it). What changes is who may cause a `say`: input routed to it, not the `scame` getter.
+
 
 ## What a small model sees
 
@@ -70,7 +76,7 @@ Numbers are stable: 1 and 5 of the first version are dead (the answer no longer 
 4. **Do `hold` and `release` stay conditional?** Example: nothing is held, so `hold` is not asked. Pick: yes, as now: they are exits of `fork` that the seat offers only when something is pending or held (it already knows), so the table is the same for every seat.
 6. **Who may rewrite the table?** Example: the model writes `exits` of `edit` to add `examine`. Pick: nobody in the first build (read-only to the model); later through the same write path as any entity, with the check "every stage has an incoming default".
 7. **A refused target: does the round go on with the default?** Example: the model names `predict` from `edit`. Pick: no. The answer is refused as a whole, the stage is asked again once with the list, like any refused answer; one wrong word does not silently become the default.
-8. **Does the person's message follow the table?** Example: "run uname" answered by `say`. Pick: it is routed to `think` as input and shown only there (as built), whatever the table says of `say`; `say` is outside the table.
+8. **Does the person's message follow the table?** Example: "run uname" answered by `say`. Pick: it is routed to `think` as input and shown only there (as built), and a person who waits makes `say` the next stage whatever the table says; but `say` is a routing target (design, not built): input routed to it, from `edit` or `advance` only, is what it tells the person.
 9. **What exactly is "the result" of a call that the target receives?** Example: `think` routes to `edit`; `edit` should get the note, not the log. Pick: the entry the turn log already makes for that call (`wrote`, `read`, the think's note, the prediction id, a fork's note when it comes); no new format.
 10. **Is a stage with nothing routed to it skipped?** Operator: yes, nothing is forced; `predict` is fed by `examine`, `learn` by the end of a round that did something, `think` starts and `advance` ends the loop.
 11. **What does `advance` become?** Example: a worker ends its job with the note and `true`. Pick: it stays a stage whose only exit is `end`, so its note and `done` are what they are; merging it into the stage that routes to `end` is later and needs the note's `done` to move with it.
