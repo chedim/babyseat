@@ -19,7 +19,10 @@ A later requirement on top of section 1, needing a microphone array (two or more
 
 1. **Direction and approximate distance of every sound.** From the time and level differences of one sound reaching each mic, the peer gives each `Sound` (and each `Utterance`) a bearing and an
    approximate distance. The seat can then turn the face toward a voice, tell two speakers apart by where they are, and know that the bark came from the door.
-2. **Not decided:** the array geometry, the accuracy that is good enough, and what the face does with a bearing. Each is measured on the real hardware before it is a number here.
+2. **Echolocation as well** (operator, 2026-12-24): the seat may play a short chirp from its speaker and read the echoes at the mics: from the delays, how far the walls and objects are, and whether
+   something moved since the last chirp. It is written as data like the rest. It needs a speaker and mics that can carry the chirp; an audible chirp is heard by people, so when it may chirp is the
+   operator's setting (off until set).
+3. **Not decided:** the array geometry, the chirp (band, length, how often), the accuracy that is good enough, and what the face does with a bearing. Each is measured on the real hardware before it is a number here.
 
 ## 2. The data (the shape, wire names to be fixed when built; with an array, also `bearing` and `distance`)
 
