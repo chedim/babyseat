@@ -35,16 +35,33 @@ try {
   assert.equal(r.error, undefined, r.error);
   assert.deepEqual(r.errors, {});
   const shots = process.env.SHOTS || '';
-  const rects = await ev(`JSON.stringify({ faces: [...document.querySelectorAll('.nv-face')].map((n) => ({ t: n.textContent, r: n.getBoundingClientRect().toJSON() })), seats: [...document.querySelectorAll('.nv-seat')].map((n) => n.getBoundingClientRect().toJSON()) })`);
+  for (let i = 0; i < 100 && (await ev("[...document.querySelectorAll('.nv-face:not([hidden])')].filter((n) => n.querySelectorAll('text').length === 32).length")) < 3; i++) await sleep(100);
+  const rects = await ev(`JSON.stringify({ faces: [...document.querySelectorAll('.nv-face:not([hidden])')].map((n) => ({ t: n.querySelectorAll('text').length, r: n.getBoundingClientRect().toJSON() })), seats: [...document.querySelectorAll('.nv-seat')].map((n) => n.getBoundingClientRect().toJSON()) })`);
   const g = JSON.parse(rects);
   if (shots) { const png = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(shots, 'portrait.png'), Buffer.from(png.result.data, 'base64')); }
   assert.equal(g.faces.length, 3); assert.equal(g.seats.length, 3);
-  assert.deepEqual(g.faces.map((f) => f.t), ['ono', '-_-', 'ouo']);
-  g.faces.forEach((f, i) => {
+    g.faces.forEach((f, i) => {
+    assert.equal(f.t, 32, `face ${i}: sixteen rows of two layers of text`);
     const s = g.seats[i];
     assert.ok(f.r.x + f.r.width <= s.x + 1, `face ${i} is left of its bubble`);
     assert.ok(f.r.y < s.y + s.height && f.r.y + f.r.height > s.y, `face ${i} is level with its bubble`);
-    assert.ok(f.r.width >= 24 && f.r.height >= 16, `face ${i} is big enough to read`);
+    assert.ok(f.r.width >= 48 && f.r.height >= 48, `face ${i} is big enough to read`);
   });
+  // THE COST, measured: 20 replies of five moods; the time from the write to the last portrait painted, the DOM it holds, and the main thread's long tasks over three idle seconds
+  const longs = async (ms) => ev(`new Promise((res) => { let sum = 0, n = 0; const o = new PerformanceObserver((l) => { for (const e of l.getEntries()) { sum += e.duration; n++; } }); o.observe({ entryTypes: ['longtask'] }); setTimeout(() => { o.disconnect(); res(JSON.stringify({ sum, n })); }, ${ms}); })`).then(JSON.parse);
+  const idle3 = await longs(3000);
+  const words = ['neutral', 'happy', 'worried', 'curious', 'excited'];
+  const rows = [{ id: 'b-0', text: 'hello', sent_by: '', at: 1797922000 }, ...Array.from({ length: 20 }, (_, i) => ({ id: 'b-' + (i + 1), text: '', response: 'Answer number ' + (i + 1), sent_by: 'reactor', at: 1797922001 + i, mood: words[i % 5] }))];
+  await ev(`window.__t = performance.now(); api.chat(${JSON.stringify(rows)}); 0`);
+  let t0 = -1;
+  for (let i = 0; i < 300 && t0 < 0; i++) { await sleep(50); const done = await ev("document.querySelectorAll('.nv-face:not([hidden])').length >= 20 && [...document.querySelectorAll('.nv-face:not([hidden])')].every((n) => n.querySelectorAll('text').length === 32 && [...n.querySelectorAll('text')].some((x) => x.textContent.trim() !== ''))"); if (done) t0 = await ev('performance.now() - window.__t'); }
+  assert.ok(t0 >= 0, '20 portraits were not drawn in 15 s: ' + await ev("[...document.querySelectorAll('.nv-face:not([hidden])')].map((n) => n.dataset.key.slice(14) + ':' + n.querySelectorAll('text').length + ':' + [...n.querySelectorAll('text')].filter((x) => x.textContent.trim() !== '').length).join(' ')"));
+  const dom = await ev("document.querySelectorAll('*').length");
+  const faceNodes = await ev("document.querySelectorAll('.nv-face:not([hidden]), .nv-face:not([hidden]) *').length");
+  const idle20 = await longs(3000);
+  const t1 = await ev(`(async () => { const t = performance.now(); api.mood('surprised'); await new Promise((r) => setTimeout(r, 0)); while (![...document.querySelectorAll('.nv-face:not([hidden])')].pop().querySelector('text').getAttribute('data-x') && false) break; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return performance.now() - t; })()`);
+  if (shots) { const png = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(shots, 'portrait-head-20.png'), Buffer.from(png.result.data, 'base64')); }
+  console.log(`portrait cost: 20 replies drawn in ${Math.round(t0)} ms; DOM ${dom} nodes (${faceNodes} in the portraits); long tasks over 3 idle s: ${JSON.stringify(idle3)} with 3 replies, ${JSON.stringify(idle20)} with 20; a new mood of the newest ${Math.round(t1)} ms`);
+  assert.ok(idle20.sum <= idle3.sum + 100, 'the idle chat does not cost more with 20 portraits than with 3');
   console.log('ok portrait_page');
 } finally { br.kill(); srv.kill(); await sleep(300); rmSync(prof, { recursive: true, force: true }); }

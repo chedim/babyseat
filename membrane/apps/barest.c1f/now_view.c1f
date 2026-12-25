@@ -70,11 +70,12 @@ NowView.ans_base getter: ('Answered at ' + this.ans_clock + ' in ' + ('0' + str(
 NowView.lines_wait getter:
   last = [x for x in (this.waiting or []) if ${x}['i'] == this.last_row]
   concat([{'c': 'nv-me', 't': join([${x}['text'] for x in (this.waiting or [])], '\n')}], [{'c': 'nv-st ' + ('queued' if ${x}['state'] == 'queued' else ('running' if ${x}['state'] == 'running' or this.busy else '')), 't': 'Queued' if ${x}['state'] == 'queued' else (this.work_text if ${x}['state'] == 'running' or this.busy else 'No reply yet')} for x in last])
--- the portrait of a reply (docs/messenger.md): its face is the head view's (`HeadView.said_faces`); the page without the head view has none
+-- the portrait of a reply (docs/messenger.md): its mood word is the head view's (`HeadView.said_faces`); the page without the head view has none. `face_words` are the words in use: the head view makes a still head of each
+NowView.face_words getter: distinct([${y}['w'] for y in (${'HeadView:main'}['said_faces'] or [])])
 NowView.lines_pair getter:
   failed = len([x for x in (this.answers or []) if ${x}['state'] == 'error']) > 0
   me = [{'c': 'nv-me', 't': join([${x}['text'] for x in (this.answered or [])], '\n')}] if len(this.answered or []) > 0 else []
-  say = fold([], [concat(acc, concat(([{'c': 'nv-sep', 't': None}] if len(acc) > 0 else []), [{'c': 'nv-seat', 't': ${x}['resp'] if ${x}['resp'] != '' else ${x}['text'], 'g': ([${y}['g'] for y in (${'HeadView:main'}['said_faces'] or []) if ${y}['i'] == ${x}['i']] or [None])[0]}])) for x in (this.said or [])])
+  say = fold([], [concat(acc, concat(([{'c': 'nv-sep', 't': None}] if len(acc) > 0 else []), [{'c': 'nv-seat', 't': ${x}['resp'] if ${x}['resp'] != '' else ${x}['text'], 'w': ([${y}['w'] for y in (${'HeadView:main'}['said_faces'] or []) if ${y}['i'] == ${x}['i']] or [None])[0]}])) for x in (this.said or [])])
   verdict = [{'c': 'nv-st' + (' error' if failed else ''), 't': 'Failed' if failed else (this.ans_text if len(this.said or []) > 0 else 'The turn finished with no reply')}] if len(this.answered or []) > 0 else []
   concat(concat(me, say), verdict)
 NowView.lines_ex getter: this.lines_wait if len(this.waiting or []) > 0 else (this.lines_pair if len(this.lines_pair or []) > 0 else [{'c': 'nv-sum', 't': 'No messages in this run yet. Type below to start.'}])
@@ -147,8 +148,7 @@ NowView.scene3d getter: {'peers': [{'id': ${p}['ns'], 'title': join([str(${o}['t
 NowView.items getter:
   a = this.lines_ask or []
   b = this.lines_ex or []
-  b2 = fold([], [concat(acc, concat(([{'c': 'nv-face', 't': ${x}['g']}] if ${x}['g'] != None else []), [x])) for x in b])
-  concat(fold([], [concat(acc, [{'n': len(acc), 'p': 'DomNode:now:asks', 'c': ${x}['c'], 't': ${x}['t']}]) for x in a]), fold([], [concat(acc, [{'n': len(a) + len(acc), 'p': 'DomNode:now:ex', 'c': ${x}['c'], 't': ${x}['t']}]) for x in b2]))
+  concat(fold([], [concat(acc, [{'n': len(acc), 'p': 'DomNode:now:asks', 'c': ${x}['c'], 't': ${x}['t'], 'f': None}]) for x in a]), fold([], [concat(acc, [{'n': len(a) + len(acc), 'p': 'DomNode:now:ex', 'c': ${x}['c'], 't': ${x}['t'], 'f': ({'g': [${'FaceRow:still:' + str(${x}['w']) + ':' + str(j)}['line'] for j in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]], 'a': [${'FaceRow:still:' + str(${x}['w']) + ':' + str(j)}['aline'] for j in [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]]} if ${x}['w'] != None else None)}]) for x in b]))
 -- ---- THE FLAG PANEL: a click on a peer's flag puts the peer's own panel in place of the chat panel (what is wrong; what to do about it; a close button) ----
 -- The words and the buttons are the PEER's: its `Issue` entities (peer, title, text, actions: each {label, write: {spec, prop, value}} or {label, decide: {card, value}}). The page draws them and makes the one call a button names:
 -- a `write` is one POST /mcp entity_write, a `decide` is one POST /membrane/decision/answer (the door that lets only the person decide). Stuck steps the peer owns are listed from the state read; a peer that said nothing more says so.
@@ -323,6 +323,36 @@ Nav.active on-setter now-view-draw:
     ('NowView:main').on = True
 
 -- everything on the page is drawn from `paint`: the note, the folded line, the numbered lines (the ones that are no longer needed are retired)
+-- ---- THE PORTRAIT OF A REPLY (docs/messenger.md): `NowFace:<n>` is the node `DomNode:now:f:<n>` before the item `DomNode:now:i:<n>`: its two layers of text (the rows of a still head, head_view.c1f), drawn when `f` changes, hidden when the item is no portrait. A node of its own (a text written to an item clears what it holds) and a setter of its own (one drawing is a setter's work, twenty are not) ----
+NowFace.f on-setter now-face-paint:
+  WHEN this.k != None:
+    this.k.parent = this.p
+    this.k.tag = 'div'
+    this.k.class = 'nv-face'
+    this.k.hidden = this.f == None
+    this.k.before = this.before
+    (this.k + ':cells').parent = this.k
+    (this.k + ':cells').tag = 'svg'
+    (this.k + ':cells').viewBox = '0 24 192 144'
+    (this.k + ':cells').class = 'nv-pcells'
+    FOR j IN ([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] if this.f != None else []):
+      (this.k + ':g:' + str(j)).parent = this.k + ':cells'
+      (this.k + ':g:' + str(j)).tag = 'text'
+      (this.k + ':g:' + str(j)).class = 'nv-hg'
+      (this.k + ':g:' + str(j)).x = 0
+      (this.k + ':g:' + str(j)).y = 12 * j + 9
+      (this.k + ':g:' + str(j)).textLength = 192
+      (this.k + ':g:' + str(j)).lengthAdjust = 'spacing'
+      (this.k + ':g:' + str(j)).text = ${this.f}['g'][j]
+      (this.k + ':a:' + str(j)).parent = this.k + ':cells'
+      (this.k + ':a:' + str(j)).tag = 'text'
+      (this.k + ':a:' + str(j)).class = 'nv-ha'
+      (this.k + ':a:' + str(j)).x = 0
+      (this.k + ':a:' + str(j)).y = 12 * j + 9
+      (this.k + ':a:' + str(j)).textLength = 192
+      (this.k + ':a:' + str(j)).lengthAdjust = 'spacing'
+      (this.k + ':a:' + str(j)).text = ${this.f}['a'][j]
+
 NowView.paint on-setter now-view-paint:
   WHEN ${this.paint}['on'] == True:
     ('DomNode:now:note').text = ${this.paint}['note']
@@ -332,6 +362,11 @@ NowView.paint on-setter now-view-paint:
       ('DomNode:now:i:' + str(${i}['n'])).tag = 'div'
       ('DomNode:now:i:' + str(${i}['n'])).class = ${i}['c']
       ('DomNode:now:i:' + str(${i}['n'])).text = ${i}['t']
+    FOR i IN ${this.paint}['items']:
+      ('NowFace:' + str(${i}['n'])).p = ${i}['p']
+      ('NowFace:' + str(${i}['n'])).k = 'DomNode:now:f:' + str(${i}['n'])
+      ('NowFace:' + str(${i}['n'])).before = 'DomNode:now:i:' + str(${i}['n'])
+      ('NowFace:' + str(${i}['n'])).f = ${i}['f']
     FOR t IN ${this.paint}['panels']:
       (${t}['k']).parent = ${t}['p']
       (${t}['k']).tag = ${t}['tag']

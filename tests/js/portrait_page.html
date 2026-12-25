@@ -29,6 +29,7 @@ try {
     { id: 'a-4', text: '', response: 'And this one, the newest, follows my face now.', sent_by: 'reactor', at: 1797921030, mood: 'sad' },
   ]);
   for (let i = 0; i < 100 && document.querySelectorAll('.nv-face').length < 3; i++) await new Promise(r => setTimeout(r, 50));
+  window.api = { chat: (rows) => pack('NowView:main', 'chat', rows), mood: (w) => pack('NowView:main', 'st', { mood_word: w }) };
   res.ready = true; res.errors = host.errors;
 } catch (e) { res.error = String(e && e.stack || e); }
 res.done = true; document.getElementById('result').textContent = JSON.stringify(res);

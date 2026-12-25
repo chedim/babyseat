@@ -191,7 +191,9 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .fflagt.ask { fill: var(--note-ink); font-weight: 650; }
 .nv-asks:empty, .nv-exchange:empty { display: none; }
 .nv-me { align-self: flex-end; max-width: 90%; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: var(--accent); color: var(--accent-ink); font: 15px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; }
-.nv-face { align-self: start; justify-self: center; font: 15px/1.65 var(--mono, monospace); color: var(--ink); opacity: .75; white-space: nowrap; }
+.nv-face { align-self: start; justify-self: center; width: 8em; aspect-ratio: 4 / 3; }
+.nv-pcells .nv-hg, .nv-pcells .nv-ha { font-weight: 700; }
+.nv-pcells { display: block; width: 100%; height: 100%; fill: var(--accent); user-select: none; -webkit-user-select: none; pointer-events: none; }
 .nv-seat { align-self: flex-start; max-width: 94%; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: var(--seat); font: 15px/1.55 var(--sans); white-space: pre-wrap; word-break: break-word; }
 .nv-st { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px; border-radius: 999px; background: var(--seat); color: var(--mute); font: 600 11px var(--sans); letter-spacing: .02em; }
 .nv-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
@@ -247,10 +249,11 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 /* a long answer scrolls in its own area, with a scrollbar that is always there (the system's overlay bars hide until you scroll) */
 .nv-exchange { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; overscroll-behavior: contain; padding-right: 6px; }
 .nv-exchange::-webkit-scrollbar { width: 8px; } .nv-exchange::-webkit-scrollbar-track { background: transparent; } .nv-exchange::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 8px; }
-.nv-exchange:has(.nv-face) { display: grid; grid-template-columns: 3.6em 1fr; column-gap: 8px; row-gap: 10px; align-content: start; }
-.nv-exchange:has(.nv-face) > * { grid-column: 1 / -1; }
-.nv-exchange > .nv-face { grid-column: 1; }
-.nv-exchange > .nv-face + .nv-seat { grid-column: 2; }
+.nv-exchange:has(.nv-face:not([hidden])) { display: grid; grid-template-columns: 8.4em 1fr; column-gap: 8px; row-gap: 10px; align-content: start; }
+.nv-exchange:has(.nv-face:not([hidden])) > * { grid-column: 1 / -1; }
+.nv-exchange:has(.nv-face:not([hidden])) > .nv-face { grid-column: 1; }
+.nv-face[hidden] { display: none; }
+.nv-exchange:has(.nv-face:not([hidden])) > .nv-face:not([hidden]) + .nv-seat { grid-column: 2; }
 .nv-exchange { font-size: 16.5px; line-height: 1.65; min-height: 0; flex: 1 1 auto; overflow-y: auto; }
 /* the person's words quiet, Memo's answer large: no bubbles, no boxes; the panel's one border is the only one */
 .nv-me { align-self: stretch; max-width: none; padding: 0; border-radius: 0; background: none; color: var(--mute); font: 14px/1.5 var(--sans); }

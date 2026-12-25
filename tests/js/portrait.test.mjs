@@ -1,10 +1,9 @@
-// The portrait of a reply (docs/messenger.md, "The portrait of the reply"): each reply of the reactor on the Now page has a small face beside it;
-// the newest follows the head's mood now, an older one keeps the mood its message holds, none (an old message) is the neutral face; the person's message has none.
+// The portrait of a reply (docs/messenger.md, "The portrait of the reply"): each reply of the reactor on the Now page has the real head, small, beside it, drawn once per mood word
+// in use (`HeadView:still:<word>`); the newest follows the head's mood now, an older one keeps the mood its message holds, none (an old message) the neutral head; the person's message has none.
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
 import { initSync, Field } from '../../membrane/apps/barest.c1f/ui/fieldvm_core.js';
-
 
 const ui = new URL('../../membrane/apps/barest.c1f/ui/', import.meta.url);
 initSync({ module: readFileSync(fileURLToPath(new URL('fieldvm_core_bg.wasm', ui))) });
@@ -25,29 +24,40 @@ let t = 1000;
 const get = (e) => JSON.parse(f.get(e)) || {};
 const write = (e, p, v) => { f.write(e, p, JSON.stringify(v ?? null), t); return JSON.parse(f.drain()).writes; };
 const tick = (to) => { t = to; f.tick(t); f.drain(); };
-f.load('Nav:now', 'Nav', '{}'); f.load('NowView:main', 'NowView', '{}'); f.load('VoicePage:main', 'VoicePage', '{}');
-f.load('Fetch:now:chat', 'Fetch', '{}'); f.load('Fetch:now:send', 'Fetch', '{}');
-write('Nav:now', 'active', true); write('HeadView:main', 'on', true);
+const golden = JSON.parse(readFileSync(fileURLToPath(new URL('../fixtures/face/golden.json', import.meta.url)), 'utf8')).frames.baby;
 f.load('NowView:main', 'NowView', '{}'); f.load('Nav:now', 'Nav', '{}');
 write('Nav:now', 'active', true); write('HeadView:main', 'on', true);
 tick(1000.0);
 write('NowView:main', 'st', { mood_word: 'happy' });
 write('NowView:main', 'chat', [
   { id: 'a-1', text: 'hi', sent_by: '', at: 1797921000 },
-  { id: 'a-2', text: '', response: 'one', sent_by: 'reactor', at: 1797921010, mood: 'worried' },
+  { id: 'a-2', text: '', response: 'one', sent_by: 'reactor', at: 1797921010, mood: 'neutral' },
   { id: 'a-3', text: '', response: 'two', sent_by: 'reactor', at: 1797921020 },
-  { id: 'a-4', text: '', response: 'three', sent_by: 'reactor', at: 1797921030, mood: 'worried' },
+  { id: 'a-4', text: '', response: 'three', sent_by: 'reactor', at: 1797921030, mood: 'neutral' },
 ]);
 tick(1001.0); tick(1002.0);
-const seat = get('NowView:main').lines_pair.filter((l) => l.c === 'nv-seat');
-assert.equal(seat.length, 3);
-const face = (w) => get('HeadView:main').glyphs.find((q) => q.w === w).g;
-const glyphs = { happy: face('happy'), worried: face('worried'), neutral: face('neutral') };
-assert.deepEqual([glyphs.happy, glyphs.worried, glyphs.neutral], ['ouo', 'ono', '-_-']);
-assert.equal(seat[0].g, glyphs.worried, 'an older reply keeps the mood its message holds');
-assert.equal(seat[1].g, glyphs.neutral, 'a message without a mood is the neutral face');
-assert.equal(seat[2].g, glyphs.happy, 'the newest reply follows the head now');
-assert.equal(get('NowView:main').lines_pair.filter((l) => l.c === 'nv-me').every((l) => l.g == null), true, 'the person has no portrait');
-const faces = get('NowView:main').items.filter((i) => i.c === 'nv-face');
-assert.deepEqual(faces.map((i) => i.t), ['ono', '-_-', 'ouo']);
+// the lines of the exchange: a portrait before each of the three replies, the person's has none
+const lines = get('NowView:main').lines_pair;
+assert.deepEqual(lines.filter((l) => l.c === 'nv-seat').map((l) => l.w), ['neutral', 'neutral', 'happy'], 'older ones keep their word (none: neutral), the newest follows the head');
+assert.ok(lines.filter((l) => l.c === 'nv-me').every((l) => l.w == null), 'the person has no portrait');
+const faces = get('NowView:main').items.filter((i) => i.f != null);
+assert.equal(faces.length, 3);
+// the heads are drawn once per word in use: two words, 16 rows each, the console's own cells
+const rows = (w, k) => [...Array(16).keys()].map((j) => get('FaceRow:still:' + w + ':' + j)[k]);
+for (const [w, pose] of [['neutral', 'neutral'], ['happy', 'happy']]) {
+  assert.equal(get('HeadView:still:' + w).H, 16, w + ': sixteen rows');
+  const want = golden['16:' + pose];
+  assert.deepEqual({ g: rows(w, 'line'), a: rows(w, 'aline') }, { g: want.g, a: want.a }, w + ': the cells are the console\'s at 16 rows');
+}
+assert.notDeepEqual(rows('neutral', 'line'), rows('happy', 'line'), 'a mood is another face');
+assert.equal(get('FaceRow:still:calm:0').line, undefined, 'a word nobody shows is not drawn');
+// the nodes of a portrait: the svg of two layers of text, with the rows of its word
+const k = 'DomNode:now:f:' + faces[0].n;
+assert.equal(get(k + ':g:5').text, golden['16:neutral'].g[5], 'the portrait shows its word\'s rows');
+// a new mood of the newest reply draws only that word, the others stay
+write('NowView:main', 'st', { mood_word: 'surprised' }); tick(1003.0); tick(1004.0);
+assert.equal(get('HeadView:still:surprised').H, 16);
+const shown = (n) => [...Array(16).keys()].map((j) => get('DomNode:now:f:' + n + ':g:' + j).text).join('\n');
+assert.notEqual(shown(faces[2].n), shown(faces[0].n), 'the newest follows the live mood, the older ones stay');
+assert.equal(shown(faces[0].n), shown(faces[1].n), 'two replies of one word show one head');
 console.log('ok portrait');

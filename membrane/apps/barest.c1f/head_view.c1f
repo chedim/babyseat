@@ -10,6 +10,7 @@ IMPORT face_cells 1
 --   HeadView:main   {on}: set when the Now page is drawn; its getters are the grid (`H` rows of `W` = 2 `H` cells from the measured `size` of `DomNode:now:head`), the character's constants (`K`) and the pose (`P`)
 -- The mood is the nearest word of `Mood:main` as the Now page's state read gives it (`NowView.sv.mood_word`) with the colour of its dials (`mood`); the character is `NowView.sv.character` (`Face:main.character`);
 -- the blink is the shell's clock; the mouth opens while `VoicePage:main.speaking` in a fixed pattern of the clock (a boolean is all the client reports: it is not in step with the audio). Nothing is computed while voice mode is off.
+-- STILL HEADS: the same renderer draws one small head per mood word the chat shows (`HeadView:still:<word>`, `fixed` rows, no turn/blink/mouth), for the portraits of the replies (docs/messenger.md); the rows of a head are told their head and node prefix (`hv`, `rk`, `dk`, face_cells.c1f).
 -- NOT BUILT (docs/console-face.md 5g): the other characters, aging, easing between poses, gaze following a pointer, irregular blinks, the mouth following a speech level.
 -- CONSTANTS TRIED, NOT DECIDED: 14 px a row and the limits 16 and 80 rows, the pose table copied from the console's POSES, the blink every 10 s for one tick, the four mouth openings.
 
@@ -17,26 +18,23 @@ HeadView.kind getter: 'headview'
 
 -- ---- what the person asked for: voice mode, the mood, the speech ----
 HeadView.voice getter: ${'VoicePage:main'}['running'] == True
-HeadView.speaking getter: ${'VoicePage:main'}['speaking'] == True
+HeadView.speaking getter: ${'VoicePage:main'}['speaking'] == True and this.fixed == None
 HeadView.sv getter: ${'NowView:main'}['sv']
-HeadView.word getter: str(${this.sv}['mood_word'] or 'neutral')
+-- a still head (the portrait of a reply) has its own word (`fword`); the page's head takes the mood now
+HeadView.word getter: this.fword if this.fixed != None else str(${this.sv}['mood_word'] or 'neutral')
 HeadView.dials getter: ${this.sv}['mood']
 HeadView.ch getter: 'Character:' + str(this.character or 'baby')
 
 -- the pose of a mood word: eyes open 0..1, brow raise -1..1, brow tilt -1 (angry) .. 1 (worried), mouth curve -1 (frown) .. 1 (smile), mouth open 0..1 (the console's POSES, faceparam of the Legion's face)
 HeadView.poses getter: {'neutral': [0.55, 0, 0, 0.1, 0], 'calm': [0.55, 0, 0, 0.25, 0], 'focused': [0.75, -0.3, -0.2, 0, 0], 'stuck': [0.8, -0.1, 0.5, -0.4, 0], 'curious': [1.0, 0.6, 0.2, 0.1, 0.2], 'playful': [0.9, 0.4, -0.1, 0.8, 0.4], 'bored': [0.4, 0, 0, -0.15, 0], 'happy': [0.8, 0.3, 0, 1.0, 0.3], 'excited': [1.0, 0.8, 0, 0.9, 0.7], 'tired': [0.25, -0.2, 0.3, -0.1, 0.1], 'worried': [0.9, 0.3, 0.9, -0.5, 0], 'frustrated': [0.7, -0.5, -0.7, -0.7, 0.1], 'confused': [0.9, 0.3, 0.6, -0.15, 0.1], 'proud': [0.6, 0.2, -0.1, 0.6, 0], 'sad': [0.5, 0, 1.0, -0.8, 0], 'angry': [0.75, -0.7, -1.0, -0.9, 0.15], 'lonely': [0.55, 0.1, 0.6, -0.5, 0], 'grateful': [0.5, 0.3, 0.3, 0.7, 0], 'hopeful': [0.95, 0.5, 0.5, 0.4, 0], 'surprised': [1.0, 1.0, 0, 0, 0.9], 'determined': [0.8, -0.4, -0.5, 0.1, 0], 'relaxed': [0.4, 0, 0, 0.5, 0], 'overwhelmed': [1.0, 0.6, 0.8, -0.3, 0.4], 'embarrassed': [0.6, 0.1, 0.6, 0.3, 0], 'amused': [0.65, 0.3, -0.2, 0.9, 0.35]}
--- the small face of each mood word (docs/messenger.md, the portrait of a reply): eye, mouth, eye. Eyes `o` at an opening of 0.6 and more, else `-`; the mouth `u` above a curve of 0.5, `_` from 0, else `n` (proposals, not approved)
-HeadView.glyphs getter: [{'w': w, 'g': ('o' if this.poses[w][0] >= 0.6 else '-') + ('u' if this.poses[w][3] > 0.5 else ('_' if this.poses[w][3] >= 0 else 'n')) + ('o' if this.poses[w][0] >= 0.6 else '-')} for w in ['neutral', 'calm', 'focused', 'stuck', 'curious', 'playful', 'bored', 'happy', 'excited', 'tired', 'worried', 'frustrated', 'confused', 'proud', 'sad', 'angry', 'lonely', 'grateful', 'hopeful', 'surprised', 'determined', 'relaxed', 'overwhelmed', 'embarrassed', 'amused']]
--- the portrait of each reply the Now page says: the face of the mood word the message holds, of the head's own word for the newest reply, the neutral face for a message that holds none
-HeadView.said_faces getter: [{'i': ${x}['i'], 'g': join([${q}['g'] for q in this.glyphs if ${q}['w'] == (this.word if ${x}['i'] == ${${'NowView:main'}['said'][-1]}['i'] else (${x}['mood'] or 'neutral'))] or [${q}['g'] for q in this.glyphs if ${q}['w'] == 'neutral'], '')} for x in (${'NowView:main'}['said'] or [])]
 HeadView.pose getter: this.poses[this.word] or this.poses['neutral']
 
 -- ---- the clock (read only in voice mode: the value stays 0 otherwise, so nothing below it wakes): a tenth of a second is a tick of the page's clock; the blink is one tick in a hundred (every 10 s), the mouth's opening is the last digit of the tenth ----
-HeadView.ten getter: num(before(str(clock * 10), '.')) if this.voice else 0
+HeadView.ten getter: num(before(str(clock * 10), '.')) if (this.voice and this.fixed == None) else 0
 HeadView.ten_of getter: num(before(str(this.ten / 10), '.'))
 HeadView.hun_of getter: num(before(str(this.ten / 100), '.'))
 HeadView.digit getter: this.ten - 10 * this.ten_of if this.allow else [1, 2, 8, 0][num(before(str(((this.ten - this.hs) / 5) - 4 * num(before(str(((this.ten - this.hs) / 5) / 4), '.'))), '.'))]
-HeadView.blink getter: this.ten - 100 * this.hun_of == 0
+HeadView.blink getter: this.fixed == None and this.ten - 100 * this.hun_of == 0
 HeadView.talk getter:
   WHEN this.digit in [0, 5]: 0.2
   ELSE WHEN this.digit in [1, 4, 8]: 0.7
@@ -46,7 +44,7 @@ HeadView.talk getter:
 -- ---- the grid: as many cells as the voice column holds (the page measures `DomNode:now:head`: `size` {w, h}); a cell is twice as tall as wide, the box is square, W = 2 H ----
 HeadView.size getter: ${'DomNode:now:head'}['size']
 HeadView.side getter: min(this.size['w'], this.size['h']) if this.size != None else 0
-HeadView.H getter: max(16, min(80, len([t for t in ${'FaceConst:main'}['ks'] if t >= 1 and t * 14 <= this.side]))) if (this.voice and this.side > 0) else None
+HeadView.H getter: this.fixed if this.fixed != None else (max(16, min(80, len([t for t in ${'FaceConst:main'}['ks'] if t >= 1 and t * 14 <= this.side]))) if (this.voice and this.side > 0) else None)
 HeadView.W getter: 2 * this.H if this.H != None else None
 HeadView.cols getter: [i for i in ${'FaceConst:main'}['ks'] if i < this.W] if this.W != None else []
 HeadView.cname getter: str(${this.sv}['character'] or 'baby') if str(${this.sv}['character'] or 'baby') in ${'FaceData:main'}['chars'] else 'baby'
@@ -111,6 +109,9 @@ NowView.on on-setter head-draw:
     ('DomNode:now:head:cells').viewBox = '0 0 12 12'
     ('DomNode:now:head:cells').class = 'nv-headcells'
     FOR j IN [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79]:
+      ('FaceRow:' + str(j)).hv = 'HeadView:main'
+      ('FaceRow:' + str(j)).rk = 'FaceRow:'
+      ('FaceRow:' + str(j)).dk = 'DomNode:now:head:'
       ('FaceRow:' + str(j)).j = j
       ('DomNode:now:head:g:' + str(j)).parent = 'DomNode:now:head:cells'
       ('DomNode:now:head:g:' + str(j)).tag = 'text'
@@ -130,6 +131,21 @@ NowView.on on-setter head-draw:
     ('DomNode:now:head:line').hidden = True
     ('HeadView:main').on = True
 
+-- ---- the still heads of the portraits (docs/messenger.md): one `HeadView:still:<word>` per mood word the Now page shows (`NowView.face_words`), 16 rows (PROPOSAL, NOT APPROVED: the least grid), made when a reply first shows its word ----
+HeadView.want getter: [this.on == True, ${'NowView:main'}['face_words']] if this.eid == 'HeadView:main' else None
+HeadView.want on-setter head-stills:
+  WHEN this.want != None and this.want[0] and this.want[1] != None:
+    FOR w IN [x for x in this.want[1] if ${'HeadView:still:' + x}['fixed'] == None]:
+      ('HeadView:still:' + w).fword = w
+      ('HeadView:still:' + w).fixed = 16
+      FOR j IN [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]:
+        ('FaceRow:still:' + w + ':' + str(j)).hv = 'HeadView:still:' + w
+        ('FaceRow:still:' + w + ':' + str(j)).rk = 'FaceRow:still:' + w + ':'
+        ('FaceRow:still:' + w + ':' + str(j)).j = j
+
+-- the portrait of each reply the Now page says: its word (the head's own for the newest reply, the message's for an older one, neutral for a message that holds none), and the rows of that word's still head
+HeadView.said_faces getter: [{'i': ${x}['i'], 'w': (this.word if ${x}['i'] == ${${'NowView:main'}['said'][-1]}['i'] else (${x}['mood'] or 'neutral'))} for x in (${'NowView:main'}['said'] or [])]
+
 -- ---- the boop: a click or a touch on the head shows one of the character's pokes (the Legion's `boops`) for three seconds under it, and the count steps to the next ----
 DomNode.clicked on-setter head-boop:
   WHEN this.eid == 'DomNode:now:head' and this.clicked != None:
@@ -137,12 +153,12 @@ DomNode.clicked on-setter head-boop:
     ('HeadView:main').bt = ${'HeadView:main'}['ten']
 HeadView.line getter: ${'FaceData:main'}['boops'][this.cname if this.cname in ${'FaceData:main'}['boops'] else 'baby'][num(before(str(((this.boops or 1) - 1) - 10 * num(before(str(((this.boops or 1) - 1) / 10), '.'))), '.'))] if (this.boops or 0) > 0 and this.ten - (this.bt or 0) < 30 else ''
 HeadView.line on-setter head-line:
-  WHEN this.on == True:
+  WHEN this.on == True and this.fixed == None:
     ('DomNode:now:head:line').text = this.line
     ('DomNode:now:head:line').hidden = this.line == ''
 
 -- ---- voice mode on and off: what is shown, and the layout classes (CSS `nv-voice`, ui/app.css) ----
-HeadView.layout getter: [this.on == True, this.voice]
+HeadView.layout getter: [this.on == True and this.fixed == None, this.voice]
 HeadView.layout on-setter head-layout:
   WHEN this.layout[0]:
     ('DomNode:now:head').hidden = not this.layout[1]
@@ -152,7 +168,7 @@ HeadView.layout on-setter head-layout:
     ('DomNode:now:form').class = 'composer nv-composer nv-voice' if this.layout[1] else 'composer nv-composer'
 
 -- the colour and the box of the cells follow the mood and the grid
-HeadView.tint getter: [this.on == True, this.fill, this.vb]
+HeadView.tint getter: [this.on == True and this.fixed == None, this.fill, this.vb]
 HeadView.tint on-setter head-tint:
   WHEN this.tint[0]:
     ('DomNode:now:head:cells').fill = this.tint[1]

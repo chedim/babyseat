@@ -31,7 +31,7 @@ try {
   // one person message and ONE long answer: the exchange fills the column up to its max-height, the geometry a full conversation gives
   const long = Array.from({ length: 80 }, (_, i) => 'Line ' + i + ' of a long answer that makes the conversation fill the column.').join('\n');
   pack('NowView:main', 'chat', [{ id: '1797921000000-00000001', text: 'hello', sent_by: '', at: 1797921000 }, { id: 'membrane--Chat-main-7', text: '', response: long, sent_by: 'reactor', at: 1797921083 }]);
-  for (let i = 0; i < 100 && !(el('DomNode:now:head') && el('DomNode:now:head:cells') && document.querySelectorAll('.nv-hg').length === 80); i++) await new Promise(r => setTimeout(r, 50));
+  for (let i = 0; i < 100 && !(el('DomNode:now:head') && el('DomNode:now:head:cells') && document.querySelectorAll('[data-key="DomNode:now:head"] .nv-hg').length === 80); i++) await new Promise(r => setTimeout(r, 50));
   await frame(); await frame();
   const snap = () => ({
     mic: rect('DomNode:now:mic'), main: rect('DomNode:now:main'), box: rect('DomNode:now:box'),
@@ -42,17 +42,17 @@ try {
   // what the face is made of, as the browser has it: the rows of the two text layers, the box of the cells, and every style that could be a frame
   const frameStyle = (k) => { const c = getComputedStyle(el(k)); return { borderTopColor: c.borderTopColor, borderTopStyle: c.borderTopStyle, backgroundColor: c.backgroundColor, backgroundImage: c.backgroundImage, boxShadow: c.boxShadow, backdropFilter: c.backdropFilter, outlineStyle: c.outlineStyle }; };
   const face = () => {
-    const rows = (k) => [...document.querySelectorAll('.' + k)].filter((n) => n.textContent.length > 0).map((n) => n.textContent);
+    const rows = (k) => [...document.querySelectorAll('[data-key="DomNode:now:head"] .' + k)].filter((n) => n.textContent.length > 0).map((n) => n.textContent);
     const svg = el('DomNode:now:head:cells');
-    const g = [...document.querySelectorAll('.nv-hg')].map((n) => n.textContent), a = [...document.querySelectorAll('.nv-ha')].map((n) => n.textContent);
+    const g = [...document.querySelectorAll('[data-key="DomNode:now:head"] .nv-hg')].map((n) => n.textContent), a = [...document.querySelectorAll('[data-key="DomNode:now:head"] .nv-ha')].map((n) => n.textContent);
     const H = g.findIndex((t) => t === ''), n = H < 0 ? g.length : H;
     return { H: n, W: n ? g[0].length : 0, g: g.slice(0, n), a: a.slice(0, n), viewBox: svg.getAttribute('viewBox'), svg: svg.getBoundingClientRect().toJSON(), cellsRect: (() => { const r = el('DomNode:now:head:cells').getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; })(),
-      gFill: getComputedStyle(document.querySelector('.nv-hg')).fill, aFill: getComputedStyle(document.querySelector('.nv-ha')).fill,
+      gFill: getComputedStyle(document.querySelector('[data-key="DomNode:now:head"] .nv-hg')).fill, aFill: getComputedStyle(document.querySelector('.nv-ha')).fill,
       head: frameStyle('DomNode:now:head'), main: frameStyle('DomNode:now:main'), cells: frameStyle('DomNode:now:head:cells'), box: frameStyle('DomNode:now:box'), form: frameStyle('DomNode:now:form'),
-      ns: svg.namespaceURI, text_ns: document.querySelector('.nv-hg').namespaceURI,
+      ns: svg.namespaceURI, text_ns: document.querySelector('[data-key="DomNode:now:head"] .nv-hg').namespaceURI,
       // THE ART TAKES NO INPUT AND CANNOT BE SELECTED (docs/console-face.md 5g): computed style, what select-all copies, what is under the middle of the head
       input: (() => {
-        const c = getComputedStyle(svg), t = getComputedStyle(document.querySelector('.nv-hg')), r = svg.getBoundingClientRect();
+        const c = getComputedStyle(svg), t = getComputedStyle(document.querySelector('[data-key="DomNode:now:head"] .nv-hg')), r = svg.getBoundingClientRect();
         const hit = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
         const row = g.map((x) => x.trim()).filter((x) => x.length >= 8).sort((x, y) => y.length - x.length)[0] || '';
         const s = getSelection(); s.removeAllRanges(); document.execCommand('selectAll'); const sel = s.toString(); s.removeAllRanges();

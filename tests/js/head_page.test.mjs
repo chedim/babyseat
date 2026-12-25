@@ -54,7 +54,7 @@ try {
     const voice = await call('api.snap()'); const face = await call('api.face()');
     const tag = `${w}x${h}`;
     // chat mode: the conversation fills the column, the text box shows, no head
-    assert.equal(chat.ex, 'flex', tag + ': chat mode shows the exchange');
+    assert.ok(['flex', 'grid'].includes(chat.ex), tag + ': chat mode shows the exchange (a grid while a portrait is in it)');
     assert.equal(chat.head, 'none', tag + ': chat mode has no head');
     assert.equal(chat.ta, 'visible'); assert.equal(chat.send, 'visible');
     // voice mode: the conversation and the text box are gone, the head takes the place
@@ -109,7 +109,7 @@ try {
     }
     // voice mode off: the page is as it was
     await call('api.voice(false)'); const back = await call('api.snap()');
-    assert.equal(back.ex, 'flex'); assert.equal(back.head, 'none'); assert.equal(back.ta, 'visible');
+    assert.ok(['flex', 'grid'].includes(back.ex)); assert.equal(back.head, 'none'); assert.equal(back.ta, 'visible');
     near(back.mic.x, chat.mic.x, tag + ' the mic x after'); near(back.mic.y, chat.mic.y, tag + ' the mic y after');
   }
   assert.equal(r.buttons, 1, 'one mic control');
