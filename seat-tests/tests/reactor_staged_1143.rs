@@ -1619,3 +1619,31 @@ fn a_chat_round_through_every_stage_leaves_no_refused_write() {
         assert_eq!(h.get("membrane::Chat:main", "refused"), J::Null, "after {}", sname(&h));
     }
 }
+
+// ---- the start of the seat and the first ask share no write; a refused step asks again (docs/reactor.md, "One write per property in a round") ----
+#[test]
+fn a_seat_that_starts_with_a_person_waiting_asks_at_once_and_nothing_is_refused() {
+    let h = chat_reactor();
+    let before = h.get("membrane::Chat:main", "n").as_i64().unwrap();
+    cliffvm::host::boot_started(&h, &Map::new(), true);
+    h.pump();
+    assert_eq!(h.get("membrane::Chat:main", "refused"), J::Null, "no write was refused");
+    assert!(h.get("membrane::Chat:main", "n").as_i64().unwrap() > before, "the question of the lost turn is asked again");
+    assert!(!open_of(&h).is_null());
+}
+#[test]
+fn the_note_of_a_refused_step_is_cleared_by_the_ask_that_follows_it() {
+    let h = host();
+    continuous(&h);
+    h.born("membrane::Chat:main", "Thing", props(json!({"members": []})), "person");
+    to_edit_c(&h);
+    for i in 4..=5 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-6", json!([["nothing to do", "true"]]));
+    assert_eq!(h.get("Reactor:1", "open"), J::Null);
+    // a step was refused (the engine's note) and what the reactor is shown changed: the ask is made and takes the note away
+    h.write("Reactor:1", "refused", json!("loop: (Reactor:1, sent) already written this round by the field; refused x by reactor-stage-ask."), "person");
+    h.write("Reactor:1", "unanswered", json!([{"eid": "m1", "text": "hi"}]), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-7"));
+    assert!(h.get("Reactor:1", "refused").is_null(), "{}", h.get("Reactor:1", "refused"));
+}
