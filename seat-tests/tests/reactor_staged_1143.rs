@@ -626,7 +626,7 @@ fn a_person_waiting_makes_the_say_question_the_next_ask_and_the_round_goes_on_af
     assert_eq!(h.get(&r, "text"), json!("Hello, I am here."), "the words are posted as they are");
     assert_eq!(h.get(&r, "sent_by"), json!("reactor"));
     assert_eq!(h.get("membrane::Chat:main", "unanswered"), J::Null, "the person is answered");
-    assert_eq!(sname(&h), json!("examine"), "then the round goes on where it was");
+    assert_eq!(sname(&h), json!("think"), "after say the next stage is think");
 }
 #[test]
 fn the_say_question_is_answered_in_text_and_names_what_the_round_started() {
@@ -686,7 +686,7 @@ fn only_the_say_question_goes_to_the_say_server_and_the_round_resumes_on_the_ser
     assert_eq!(sname(&h), json!("say"));
     assert_eq!(asked_of(&h), "haiku", "the person's words are asked of the say server");
     answer_ns(&h, json!("Hello from haiku."));
-    assert_eq!(sname(&h), json!("examine"), "the round goes on where it was");
+    assert_eq!(sname(&h), json!("think"), "after say the next stage is think");
     assert_eq!(asked_of(&h), "claude", "the interrupted stage resumes on the server");
     assert_eq!(replies(&h).len(), 1);
 }
@@ -844,25 +844,10 @@ fn a_say_asked_of_a_peer_that_is_no_longer_the_say_peer_is_asked_again_of_the_cu
     assert_eq!(asked_of(&h), "claude", "and asked again of the current slot, without waiting 120 seconds");
 }
 
-#[test]
-fn what_the_person_asked_stays_in_front_of_the_work_stages_after_the_say_and_ends_with_the_round() {
-    let h = chat_reactor();
-    answer(&h, json!([]));
-    assert_eq!(sname(&h), json!("say"));
-    assert_eq!(h.get("membrane::Chat:main", "srequest"), json!([]), "nothing answered yet");
-    answer(&h, json!("let me do that now"));
-    assert_eq!(sname(&h), json!("examine"), "the round goes on");
-    assert_eq!(h.get("membrane::Chat:main", "srequest"), json!(["hello?"]), "the request is kept");
-    let q = user(&h, open_of(&h).as_str().unwrap());
-    assert!(q.contains("hello?") && q.contains("still yours to do"), "the work stage is shown it: {q}");
-    // the round runs to its advance: the request ends with it
-    for _ in 0..12 { if h.get("membrane::Chat:main", "srequest") == json!([]) { break; } let s = sname(&h); let a = if s == json!("advance") { json!([["noted", "true"]]) } else { json!([]) }; answer(&h, a); }
-    assert_eq!(h.get("membrane::Chat:main", "srequest"), json!([]), "the advance ended the round and its request");
-}
-
 const STAGES: [&str; 7] = ["think", "examine", "predict", "edit", "fork", "learn", "advance"];
 fn ans_for(h: &Host) -> J { if sname(h) == json!("advance") { json!([["noted", "true"]]) } else { json!([]) } }
-/// a message arrives while stage `k` is open; say answers it; then every stage has one chance to see it, wrapped around the end of the loop
+const ASKED: &str = "The person asked (answered in words): ";
+/// a message arrives while stage `k` is open; say answers it; the next ask is `think`, which is shown it and nothing after it is
 fn arrives_at(k: usize) {
     let h = chat_reactor();
     h.write("membrane::Chat:main", "last_reply_at", json!(1.0), "person");
@@ -875,29 +860,31 @@ fn arrives_at(k: usize) {
     assert_eq!(sname(&h), json!("say"), "stage {k}: the next ask is the say");
     answer(&h, json!("let me do that now"));
     assert_eq!(replies(&h).len(), 1);
-    let mut seen: Vec<String> = vec![];
-    for _ in 0..16 {
-        if h.get("membrane::Chat:main", "srequest") == json!([]) { break; }
+    assert_eq!(sname(&h), json!("think"), "stage {k}: after say the next stage is think");
+    let q = user(&h, open_of(&h).as_str().unwrap());
+    assert_eq!(q.matches(&format!("{ASKED}001-a")).count(), 1, "stage {k}: think is shown the message: {q}");
+    answer(&h, json!([["001-a was asked: run uname", ""]]));
+    assert_eq!(h.get("membrane::Chat:main", "srequest"), json!([]), "stage {k}: the message is gone once the think is answered");
+    assert_eq!(sname(&h), json!("examine"));
+    for _ in 0..8 {
         let n = sname(&h);
         let q = user(&h, open_of(&h).as_str().unwrap());
-        assert_eq!(q.matches("still yours to do): 001-a").count(), 1, "stage {k}: {n} is shown the message once: {q}");
-        seen.push(n.as_str().unwrap().to_string());
+        assert!(!q.contains("The person asked"), "stage {k}: {n} is not shown the message: {q}");
+        if n != json!("advance") { assert!(q.contains("001-a was asked: run uname"), "stage {k}: {n} sees the request through the think: {q}"); }
+        if n == json!("advance") { break; }
         answer(&h, ans_for(&h));
     }
-    let want: Vec<String> = (0..7).map(|j| STAGES[(k + 1 + j) % 7].to_string()).collect();
-    assert_eq!(seen, want, "stage {k}: every stage has one chance, wrapped around the end of the loop");
-    assert_eq!(h.get("membrane::Chat:main", "srequest"), json!([]), "then it leaves");
     assert_eq!(replies(&h).len(), 1, "say fired once");
 }
-#[test] fn a_message_arriving_at_think_is_seen_by_every_stage_once() { arrives_at(0); }
-#[test] fn a_message_arriving_at_examine_is_seen_by_every_stage_once() { arrives_at(1); }
-#[test] fn a_message_arriving_at_predict_is_seen_by_every_stage_once() { arrives_at(2); }
-#[test] fn a_message_arriving_at_edit_is_seen_by_every_stage_once() { arrives_at(3); }
-#[test] fn a_message_arriving_at_fork_is_seen_by_every_stage_once() { arrives_at(4); }
-#[test] fn a_message_arriving_at_learn_is_seen_by_every_stage_once() { arrives_at(5); }
-#[test] fn a_message_arriving_at_advance_is_seen_by_every_stage_once() { arrives_at(6); }
+#[test] fn a_message_arriving_at_think_is_carried_into_the_next_think() { arrives_at(0); }
+#[test] fn a_message_arriving_at_examine_is_carried_into_the_next_think() { arrives_at(1); }
+#[test] fn a_message_arriving_at_predict_is_carried_into_the_next_think() { arrives_at(2); }
+#[test] fn a_message_arriving_at_edit_is_carried_into_the_next_think() { arrives_at(3); }
+#[test] fn a_message_arriving_at_fork_is_carried_into_the_next_think() { arrives_at(4); }
+#[test] fn a_message_arriving_at_learn_is_carried_into_the_next_think() { arrives_at(5); }
+#[test] fn a_message_arriving_at_advance_is_carried_into_the_next_think() { arrives_at(6); }
 #[test]
-fn two_messages_in_a_row_each_get_their_own_coverage() {
+fn two_messages_in_a_row_are_both_carried_into_the_same_think() {
     let h = chat_reactor();
     h.write("membrane::Chat:main", "last_reply_at", json!(1.0), "person");
     h.write("membrane::Chat:main", "waiting", json!([]), "person");
@@ -905,14 +892,19 @@ fn two_messages_in_a_row_each_get_their_own_coverage() {
     answer(&h, json!([]));
     person_writes(&h, "001-a", now());
     answer(&h, json!([]));
+    assert_eq!(sname(&h), json!("say"));
     answer(&h, json!("one"));
-    answer(&h, json!([])); // predict
+    assert_eq!(sname(&h), json!("think"));
+    let q = user(&h, open_of(&h).as_str().unwrap());
+    assert!(q.contains(&format!("{ASKED}001-a")), "{q}");
+    answer(&h, json!([["001-a asked", ""]]));
+    assert_eq!(sname(&h), json!("examine"));
     person_writes(&h, "002-b", now());
-    answer(&h, json!([])); // edit... say first
+    answer(&h, json!([]));
     assert_eq!(sname(&h), json!("say"));
     answer(&h, json!("two"));
-    assert_eq!(replies(&h).len(), 2);
-    for _ in 0..30 { if h.get("membrane::Chat:main", "srequest") == json!([]) { break; } answer(&h, ans_for(&h)); }
-    assert_eq!(h.get("membrane::Chat:main", "srequest"), json!([]), "both left");
+    assert_eq!(sname(&h), json!("think"));
+    let q = user(&h, open_of(&h).as_str().unwrap());
+    assert!(q.contains(&format!("{ASKED}002-b")) && !q.contains("001-a was") , "{q}");
     assert_eq!(replies(&h).len(), 2, "say fired once for each");
 }
