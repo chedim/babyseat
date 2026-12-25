@@ -109,7 +109,7 @@ EmbedQueue.line getter:
   ELSE WHEN this.state == 'working': this.progress + '; the rest are being made in the background'
   ELSE: this.progress
 
--- ---- send: one request, none in flight, and not held ------------------------------------------------------------------------
+-- ---- send: one request, none in flight, not held, and the http peer's link up (a send made before it is refused, gets no receipt, and would stay in flight for the run) ------------------------------------------------------------------------
 EmbedQueue.ctexts getter: [c[0] for c in (this.cache or [])]
 EmbedQueue.unc getter: [x for x in this.todo if not (x['text'] in this.ctexts)]
 EmbedQueue.job getter:
@@ -117,7 +117,7 @@ EmbedQueue.job getter:
   ELSE: {'eid': this.cur, 'upto': (${this.cur}['emb_n'] or 0) + len(this.todo), 'url': str(this.backend) + '/api/embed', 'model': this.model, 'n': len(this.todo), 'hit': [{'eid': x['eid'], 'start': x['start'], 'veid': x['veid'], 'src': [c[1] for c in this.cache if c[0] == x['text']][0]} for x in this.todo if x['text'] in this.ctexts], 'unc': [{'eid': x['eid'], 'start': x['start'], 'veid': x['veid'], 'text': x['text'], 'r': len([y for y in this.unc if y['o'] < x['o']])} for x in this.unc]}
 -- a request is in flight from the send until its receipt is taken: the queue never clears `inflight` (a property is written once in a cascade, and the receipt's cascade goes on to the next send); `landed` names the last request whose receipt was taken
 EmbedQueue.flying getter: this.inflight != None and ${this.inflight}['run'] == this.run and this.landed != ${this.inflight}['id']
-EmbedQueue.ready getter: not this.flying and this.backend != None and this.model != None and this.hold != this.sig
+EmbedQueue.ready getter: not this.flying and this.backend != None and this.model != None and this.hold != this.sig and ${'Vm:http'}['link'] == 'up'
 EmbedQueue.go getter: this.job if this.ready and this.job != None else None
 EmbedQueue.go on-setter embed-send:
   WHEN this.go != None:

@@ -55,6 +55,7 @@ fn start(h: &Host, facts: &[(&str, &str)]) {
     f.insert("seat_backend".into(), json!(BACKEND));
     for (k, v) in facts { f.insert((*k).into(), json!(v)); }
     boot_started(h, &f, true);
+    h.born("Vm:http", "Vm", props(json!({"kind": "peer", "link": "up"})), "person");
     h.pump();
 }
 fn box_(h: &Host) { h.born("Box:a", "Box", props(json!({})), "person"); }
@@ -105,6 +106,29 @@ fn an_ask_makes_one_request_for_the_sentences_with_the_default_model() {
     assert_eq!(r["body"]["model"], json!("mxbai-embed-large"), "the launcher's default model");
     assert_eq!(inputs(&h), ["Dogs chase cats.", "Cats climb trees."]);
     assert_eq!(state(&h), json!("working"));
+}
+
+#[test]
+fn nothing_is_sent_before_the_http_peers_link_is_up_and_the_request_goes_out_when_it_is() {
+    // the seat starts before the http peer says hello: a send made then is refused ("http is not connected"), gets no receipt, and the queue would stay in flight for the run
+    cliffvm::expr::set_eval_time_ms(Some(10_000));
+    let dir = tmp("late-link");
+    let h = open(Some(dir.join("seat.sqlite").to_str().unwrap()), true);
+    h.set_linked("http", false);
+    load(&h, "");
+    start(&h, &[]);
+    h.write("Vm:http", "link", json!("gone"), "person");
+    h.pump();
+    box_(&h);
+    say(&h, "m1", "Dogs chase cats.", true);
+    assert_eq!(h.get("Fetch:embed", "refused"), J::Null, "no send was made, so none was refused: {}", h.get("Fetch:embed", "refused"));
+    assert_eq!(request(&h), J::Null, "nothing is in flight while the link is down");
+    // the peer says hello: the driver opens the namespace and writes the link
+    h.set_linked("http", true);
+    h.write("Vm:http", "link", json!("up"), "person");
+    h.pump();
+    assert_eq!(inputs(&h), ["Dogs chase cats."], "the request went out when the link came up");
+    let _ = std::fs::remove_dir_all(dir);
 }
 
 #[test]
@@ -332,6 +356,7 @@ fn through_the_fetch_driver_the_request_is_the_ollama_call_and_the_vectors_arriv
     let mut f = Map::new();
     f.insert("seat_backend".into(), json!(format!("http://127.0.0.1:{}", srv.port)));
     boot_started(&h, &f, true);
+    h.born("Vm:http", "Vm", props(json!({"kind": "peer", "link": "up"})), "person");
     h.pump();
     box_(&h);
     say(&h, "m1", "Dogs chase cats. Cats climb trees.", true);
