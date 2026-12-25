@@ -41,34 +41,34 @@ def run(args, srv=None):
         return subprocess.run(["sh", str(SCRIPT), *args], capture_output=True, text=True, env=env)
 
 
-def test_dry_run_prints_the_writes_in_order_and_writes_nothing():
-    r = run(["--dry-run", "mac-claude", "legion-4b"])
+def test_dry_run_prints_the_writes_with_the_say_server_last_and_writes_nothing():
+    r = run(["--dry-run", "mac-35b", "mac-35b", "mac-claude"])
     assert r.returncode == 0, r.stderr
-    lines = [l for l in r.stdout.splitlines() if "=" in l]
-    assert [l.split("=")[0].strip() for l in lines][-2:] == ["Chat:main.work_server", "Chat:main.server"]
-    assert lines[-2].split("=")[1].strip() == "legion-4b" and lines[-1].split("=")[1].strip() == "mac-claude"
+    names = [l.split("=")[0].strip() for l in r.stdout.splitlines() if l.startswith("Chat:main.")]
+    assert names == ["Chat:main.work_server", "Chat:main.server", "Chat:main.say_server"]
 
 
-def test_the_workers_model_is_written_before_the_chats_and_a_new_peer_gets_staged_and_not_continuous():
+def test_the_peers_are_checked_then_their_settings_then_the_work_server_the_server_and_the_say_server_last():
     srv, writes = door("up", "None")
-    r = run(["mac-claude", "legion-4b"], srv)
+    r = run(["mac-35b", "mac-35b", "mac-claude"], srv)
     assert r.returncode == 0, r.stderr
-    assert writes == [("Peer:mac-claude", "staged", True), ("Peer:mac-claude", "continuous", False),
-                      ("Chat:main", "work_server", "legion-4b"), ("Chat:main", "server", "mac-claude")]
+    assert writes == [("Peer:mac-35b", "staged", True), ("Peer:mac-35b", "continuous", True),
+                      ("Peer:mac-claude", "staged", True), ("Peer:mac-claude", "continuous", False),
+                      ("Chat:main", "work_server", "mac-35b"), ("Chat:main", "server", "mac-35b"), ("Chat:main", "say_server", "mac-claude")]
     assert "test-token" not in r.stdout + r.stderr
 
 
-def test_a_peer_that_already_has_staged_keeps_its_settings_so_the_way_back_leaves_the_4b_as_it_was():
+def test_a_peer_that_already_has_staged_keeps_its_settings_and_the_way_back_empties_the_say_server():
     srv, writes = door("up", "True")
-    assert run(["legion-4b", "legion-4b"], srv).returncode == 0
-    assert writes == [("Chat:main", "work_server", "legion-4b"), ("Chat:main", "server", "legion-4b")]
+    assert run(["legion-4b", "legion-4b", ""], srv).returncode == 0
+    assert writes == [("Chat:main", "work_server", "legion-4b"), ("Chat:main", "server", "legion-4b"), ("Chat:main", "say_server", "")]
 
 
-def test_a_peer_that_is_not_up_is_refused_and_nothing_is_written():
+def test_one_peer_that_is_not_up_refuses_everything_and_nothing_is_written():
     srv, writes = door("gone", "None")
-    r = run(["mac-claude", "legion-4b"], srv)
-    assert r.returncode != 0 and "mac-claude" in r.stderr and writes == []
+    r = run(["mac-35b", "mac-35b", "mac-claude"], srv)
+    assert r.returncode != 0 and "mac-35b" in r.stderr and writes == []
 
 
-def test_two_names_are_required():
-    assert run(["mac-claude"]).returncode == 2
+def test_three_servers_are_required():
+    assert run(["mac-35b", "mac-35b"]).returncode == 2

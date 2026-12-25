@@ -1,22 +1,21 @@
 #!/bin/sh
-# Moves the chat to a model peer (docs/memo-on-legion.md "The chat on Claude"): runs ON the Legion, asks the door with the token file as check_memo.sh does.
-#   scripts/legion/switch_chat.sh [--dry-run] <server> <work server>      MEMO_HOME (default ~/memo), MEMO_PORT (default 4097), MEMO_DOOR_HOST (default 127.0.0.1)
-# Refuses a <server> whose `Vm:<server>` is not up. Writes, in this order: `Peer:<server>.staged` true and `.continuous` false (only when the peer has no `staged` yet:
-# the 4B keeps its own), `Chat:main.work_server` (the model a worker with no model takes: written first so no worker is ever sent to <server> by the next write), `Chat:main.server`.
-# Back: scripts/legion/switch_chat.sh legion-4b legion-4b. --dry-run prints the writes and writes nothing.
+# Sets the three model slots of the chat (docs/memo-on-legion.md "The chat on Claude"): runs ON the Legion, asks the door with the token file as check_memo.sh does.
+#   scripts/legion/switch_chat.sh [--dry-run] <server> <work server> <say server>       say server '' = the chat's own model says it
+#   now:  switch_chat.sh mac-35b mac-35b mac-claude          back:  switch_chat.sh legion-4b legion-4b ''
+# Refuses (writes nothing) when any named peer's `Vm:<peer>` is not up. Then, for each peer that has no `staged` yet: `staged` true and `continuous` false for the say server, true for the others
+# (as the launcher does for legion-4b); then `Chat:main.work_server`, `Chat:main.server`, and last `Chat:main.say_server`. --dry-run prints the writes and writes nothing.
 set -u
 dry=; [ "${1:-}" = --dry-run ] && { dry=1; shift; }
-[ $# -eq 2 ] || { echo "usage: switch_chat.sh [--dry-run] <server> <work server>" >&2; exit 2; }
-server=$1; work=$2
+[ $# -eq 3 ] || { echo "usage: switch_chat.sh [--dry-run] <server> <work server> <say server ('' for none)>" >&2; exit 2; }
 if [ -n "$dry" ]; then
-  printf 'Peer:%s.staged = true, Peer:%s.continuous = false   (only when the peer has no staged yet)\nChat:main.work_server = %s\nChat:main.server = %s\n' "$server" "$server" "$work" "$server"
+  printf 'Peer:<each of %s %s %s that has no staged yet>.staged = true, .continuous = true (false for %s)\nChat:main.work_server = %s\nChat:main.server = %s\nChat:main.say_server = %s\n' "$1" "$2" "${3:-none}" "${3:-none}" "$2" "$1" "$3"
   exit 0
 fi
 H=${MEMO_HOME:-$HOME/memo}
 export MEMO_TOKEN_FILE=$H/data/admin.token MEMO_PORT=${MEMO_PORT:-4097}
-python3 -I - "$server" "$work" <<'P'
+python3 -I - "$1" "$2" "$3" <<'P'
 import json, os, sys, urllib.request
-server, work = sys.argv[1:3]
+server, work, say = sys.argv[1:4]
 tok = open(os.environ["MEMO_TOKEN_FILE"]).read().strip()
 def call(name, args):
     req = urllib.request.Request("http://%s:%s/mcp" % (os.environ.get("MEMO_DOOR_HOST", "127.0.0.1"), os.environ["MEMO_PORT"]),
@@ -24,11 +23,15 @@ def call(name, args):
         headers={"Authorization": "Bearer " + tok, "Content-Type": "application/json"})
     return json.load(urllib.request.urlopen(req, timeout=60))["result"]["content"][0]["text"].splitlines()[0]
 def write(spec, prop, value): call("entity_write", {"spec": spec, "prop": prop, "value": value})
-link = call("run_cliff", {"code": "str(${'Vm:%s'}['link'])" % server})
-if link != "up": sys.exit("switch_chat: the peer %s is not up (its link reads %s): nothing was written" % (server, link))
-if call("run_cliff", {"code": "str(${'Peer:%s'}['staged'])" % server}) == "None":
-    write("Peer:" + server, "staged", True); write("Peer:" + server, "continuous", False)
+peers = list(dict.fromkeys(p for p in (server, work, say) if p))
+for p in peers:
+    link = call("run_cliff", {"code": "str(${'Vm:%s'}['link'])" % p})
+    if link != "up": sys.exit("switch_chat: the peer %s is not up (its link reads %s): nothing was written" % (p, link))
+for p in peers:
+    if call("run_cliff", {"code": "str(${'Peer:%s'}['staged'])" % p}) == "None":
+        write("Peer:" + p, "staged", True); write("Peer:" + p, "continuous", p != say)
 write("Chat:main", "work_server", work)
 write("Chat:main", "server", server)
-print("switch_chat: the chat is answered by %s, the workers by %s" % (server, work))
+write("Chat:main", "say_server", say)
+print("switch_chat: the chat stage is answered by %s, the workers by %s, the say stage by %s" % (server, work, say or "the chat's own model"))
 P
