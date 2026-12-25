@@ -5,7 +5,7 @@ IMPORT llm_peer 1
 Grammar.rows getter: sql("select substr(k, 12) as w from c_field where cls = 'Word' and json_extract(body, '$.props.grammar') is null order by k") if this.go != None else None
 Grammar.unlabelled getter: [r['w'] for r in this.rows] if this.rows != None and len(this.rows) > 0 else None
 Grammar.unlabelled on-setter ask-grammar:
-  WHEN this.unlabelled != None and this.open == None:
+  WHEN this.unlabelled != None and this.open == None and ${'Peer:' + str(${'membrane::Chat:main'}['server'])}['up'] != False:
     rid = 'grammar-' + str(this.go)
     ('membrane::LlmMsg:' + rid + ':s') = LlmMsg(role: 'system', content: 'You are given words, one per line. Answer with only those that are grammar words: determiners, prepositions, conjunctions, pronouns, auxiliaries and particles, in any language. One per line, spelled as given, and nothing else. A word that names a thing, an act or a quality is not one.')
     ('membrane::LlmMsg:' + rid + ':0') = LlmMsg(role: 'user', content: join(this.unlabelled, '\n'))
@@ -13,10 +13,11 @@ Grammar.unlabelled on-setter ask-grammar:
     this.asked = this.unlabelled
     this.open = rid
 Grammar.reply getter: ${'membrane::LlmRequest:' + str(this.open)}['answer'] if this.open != None else None
+-- an answer that is an error (the model failed, or the request did not fit: docs/reactor.md "One check for every request") labels nothing and leaves nothing of its request; the words are asked again when `go` is written again (a getter that is unchanged does not fire the asking)
 Grammar.reply on-setter label-words:
-  WHEN this.reply != None and ${this.reply}['state'] == 'done':
+  WHEN this.reply != None:
     said = [strip(lower(l)) for l in split(str(${this.reply}['text'] or ''), '\n')]
-    FOR w IN this.asked:
+    FOR w IN (this.asked if ${this.reply}['state'] == 'done' else []):
       ('Word:lemma:' + w).grammar = w in said
     FOR m IN ['membrane::LlmMsg:' + this.open + ':s', 'membrane::LlmMsg:' + this.open + ':0', 'membrane::LlmRequest:' + this.open]:
       (m).retire = True

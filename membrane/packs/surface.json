@@ -1172,7 +1172,7 @@
       "Boot",
       "Peer"
     ],
-    "members": 5,
+    "members": 6,
     "writes": [
       "Peer:channel.name",
       "Peer:channel.summary"

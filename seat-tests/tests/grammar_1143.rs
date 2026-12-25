@@ -49,3 +49,18 @@ fn the_model_labels_the_words_once_and_a_grammar_word_wires_no_edge() {
     assert_eq!(h.get("Word:lemma:the", "edge_rows"), json!(""), "a grammar word wires nothing");
     assert!(h.get("Word:lemma:quokka", "edge_rows").as_str().unwrap().contains("Memory:a"));
 }
+
+#[test]
+fn an_error_answer_leaves_no_cell_of_the_request_and_the_words_are_not_asked_again_at_once() {
+    let h = host();
+    h.born("membrane::Chat:main", "Chat", props(json!({"server": "claude"})), "person");
+    h.born("Word:lemma:quokka", "Word", props(json!({"lemma": "quokka", "mentioned_in": [{"text": "Memory:a", "sentence": 0}]})), "person");
+    h.pump();
+    h.born("Grammar:main", "Grammar", props(json!({"go": 1})), "person");
+    for _ in 0..200 { h.pump(); if h.exists("membrane::LlmRequest:grammar-1") { break; } std::thread::sleep(std::time::Duration::from_millis(10)); }
+    feed(&h, "grammar-1", "error", "", "", None);
+    for c in ["membrane::LlmRequest:grammar-1", "membrane::LlmMsg:grammar-1:s", "membrane::LlmMsg:grammar-1:0"] { assert!(!h.exists(c), "{c} is gone"); }
+    h.pump();
+    assert!(h.get("Word:lemma:quokka", "grammar").is_null(), "nothing was labelled");
+    assert!(!h.exists("membrane::LlmRequest:grammar-2") && !h.exists("membrane::LlmRequest:grammar-1"), "no second request on its own");
+}

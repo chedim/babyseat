@@ -148,7 +148,7 @@ Heard.same_voice getter: this.prev != None and ${this.prev}['speaker'] == this.s
 Heard.window_open getter: this.same_voice and ${this.prev}['decision'] == 'address' and this.gap <= this.k_window
 
 -- THE COLD-START QUESTION: one `LlmRequest` (the way `Grammar:main` asks), its first word is the answer. No server: the answer is `none` (no question is asked), and the decision is `silent` unless the head has earned the lead.
-Heard.ask getter: True if this.speaker != None and this.text != None and this.model_answer == None and this.open == None and this.server != '' else None
+Heard.ask getter: True if this.speaker != None and this.text != None and this.model_answer == None and this.open == None and this.server != '' and ${'Peer:' + this.server}['up'] != False else None
 Heard.ask on-setter ask-model:
   WHEN this.ask == True:
     rid = 'heard-' + this.key

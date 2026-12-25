@@ -1894,7 +1894,8 @@
       "Peer.advice": "Text",
       "Peer.limit": "Num?",
       "Peer.reads": "Text",
-      "Peer.sent": "Bool?"
+      "Peer.sent": "Bool?",
+      "Peer.up": "Bool"
     },
     "writes": {
       "Peer.name": "Text",

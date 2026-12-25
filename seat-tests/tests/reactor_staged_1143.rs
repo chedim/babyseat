@@ -1810,6 +1810,10 @@ fn every_writer_of_a_model_request_is_one_whose_answer_goes_through_the_one_size
             if n > 0 {
                 let name = p.file_stem().unwrap().to_string_lossy().to_string();
                 assert!(name == "llm_peer" || t.contains("IMPORT llm_peer 1"), "{name} writes a request without the pack that checks its size");
+                if name != "llm_peer" {
+                    assert!(t.contains("LlmRequest:") && t.contains(").retire = True"), "{name} writes a request and never retires its cells: a cell nobody retires is a slot of the peer's bridge for ever");
+                    assert!(t.contains("['up'] != False"), "{name} writes a request to a peer without asking `Peer.up`: a peer that is gone never takes it and never acks it");
+                }
                 writers.push(format!("{name}:{n}"));
             }
         }

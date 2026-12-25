@@ -15,3 +15,5 @@ Boot.started on-setter peer-channel:
 Peer.limit getter: this.context * 4 if this.context is Num else None
 Peer.reads getter: 'that model reads ' + before(str(this.context) + '.', '.') + ' tokens at most; this request is '
 Peer.advice getter: ': name a model with a larger context or ask for less'
+-- IS THE PEER THERE (docs/reactor.md, "One check for every request"): a model peer the seat runs (an `entry`) is asked only while its link is `up`; a peer with no entry is not a link of this seat and is asked as before. A request written to a peer that is gone is never taken and never acked, so its cells (and the bridge's slots for them) stay for ever: nothing is written to it
+Peer.up getter: this.entry == None or ${'Vm:' + str(${this.entry}['ns'] or replace(this.eid, 'Peer:', ''))}['link'] == 'up'
