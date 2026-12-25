@@ -1,6 +1,6 @@
 #!/bin/sh
 # The smoke test of a built dist folder (CI runs it on every platform; run it by hand the same way): the folder is intact, `cliffvm --version` names the engine's stamped version (ENGINE, else VERSION),
-# `cliffvm serve --port 0` comes up from the folder alone (cwd elsewhere), /global/health answers 200 with the admin token and 401 without, and the seat is stopped.
+# `seat-launcher --port 0` comes up from the folder alone (cwd elsewhere), /global/health answers 200 with the admin token and 401 without, and the seat is stopped.
 #   scripts/dist/smoke.sh <dist folder>
 # Needs curl. No claude CLI and no API key are used: no chat turn runs.
 set -eu
@@ -17,11 +17,11 @@ pid=''
 cleanup() { [ -n "$pid" ] && kill "$pid" 2>/dev/null || true; [ -n "$pid" ] && wait "$pid" 2>/dev/null || true; rm -rf "$work"; }
 trap cleanup EXIT INT TERM
 cd "$work"
-# SMOKE_LAUNCH names the user-facing command instead (scripts/dist/smoke_wheel.sh: the wheel's `babyseat`, which runs `cliffvm serve` itself)
+# SMOKE_LAUNCH names the user-facing command instead (scripts/dist/smoke_wheel.sh: the wheel's `babyseat`, which runs `seat-launcher` itself)
 if [ -n "${SMOKE_LAUNCH:-}" ]; then
   env -u ANTHROPIC_API_KEY CLAUDE_BIN=/bin/sh "$SMOKE_LAUNCH" --port 0 --data-dir "$work/data" > "$log" 2>&1 &
 else
-  env -u ANTHROPIC_API_KEY CLAUDE_BIN=/bin/sh "$d/bin/cliffvm" serve --port 0 --data-dir "$work/data" > "$log" 2>&1 &
+  env -u ANTHROPIC_API_KEY CLAUDE_BIN=/bin/sh "$d/bin/seat-launcher" --port 0 --data-dir "$work/data" > "$log" 2>&1 &
 fi
 pid=$!
 port=''

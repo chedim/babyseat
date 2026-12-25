@@ -1,6 +1,6 @@
 PACK launcher 1
 IMPORT boot 1
--- THE LAUNCHER'S DEFAULTS (docs/packaging-plan.md, decided 2026-11-14: "the defaults live in c1f"). `cliffvm serve` only finds files (the dist folder, the data
+-- THE LAUNCHER'S DEFAULTS (docs/packaging-plan.md, decided 2026-11-14: "the defaults live in c1f"). `seat-launcher` only finds files (the dist folder, the data
 -- folder, the claude CLI) and tells their paths as facts; what the seat DOES by default is here, as setters on `Boot.started` that fill a fact only when the launcher
 -- or the operator (`--fact name=value`) did not tell it, so a fact always wins. Edit a default here, in the dist's packs/ folder: no binary changes.
 --   default_port     4096 (the door listens there unless `--port` named another; `--port 0` = any free port)

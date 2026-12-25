@@ -1,4 +1,4 @@
-# babyseat: the Rust seat (`cliffvm serve`) in a small image (#1143, docs/packaging-plan.md). NO Rust, Python or torch in it: the image is the release's dist tarball on debian-slim.
+# babyseat: the Rust seat (`seat-launcher`) in a small image (#1143, docs/packaging-plan.md). NO Rust, Python or torch in it: the image is the release's dist tarball on debian-slim.
 #
 # The build context holds the release tarballs release-binaries.yml makes (the glibc ones: the dist folder inside is babyseat-<version>-<triple>/<version>/):
 #   docker-dist/babyseat-<version>-x86_64-unknown-linux-gnu.tar.gz   docker-dist/babyseat-<version>-aarch64-unknown-linux-gnu.tar.gz

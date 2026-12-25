@@ -6,8 +6,8 @@
 #
 # It downloads the release tarball of your platform (macOS arm64/x86_64, Linux x86_64/aarch64 on glibc or musl), CHECKS its sha256 against the release's .sha256 file BEFORE extracting,
 # extracts it into a staging folder, checks every file against the folder's own MANIFEST.sha256, and only then moves it to
-#   ~/.local/share/membrane-app/<version>/        (the dist folder: bin/cliffvm packs/ apps/ ...)
-#   ~/.local/share/membrane-app/babyseat          (a two-line launcher: `cliffvm serve "$@"` of the CURRENT version)
+#   ~/.local/share/membrane-app/<version>/        (the dist folder: bin/cliffvm bin/seat-launcher packs/ apps/ ...)
+#   ~/.local/share/membrane-app/babyseat          (a two-line launcher: `seat-launcher "$@"` of the CURRENT version)
 #   ~/.local/share/membrane-app/current           (a link to the installed version)
 #   ~/.local/bin/babyseat                     (a link to the launcher)
 # Never uses sudo; nothing outside those two folders is touched. A failed run leaves the previous install as it was. Run it again to upgrade.
@@ -109,7 +109,7 @@ tar -xzf "$work/$asset" -C "$stage"
 n=$(ls "$stage" | wc -l | tr -d ' ')
 [ "$n" = 1 ] || die "the tarball should hold one folder, it holds $n: nothing installed"
 dist=$stage/$(ls "$stage")
-[ -f "$dist/MANIFEST.sha256" ] && [ -x "$dist/bin/cliffvm" ] || die "the tarball is not a dist folder (no MANIFEST.sha256 or bin/cliffvm): nothing installed"
+[ -f "$dist/MANIFEST.sha256" ] && [ -x "$dist/bin/cliffvm" ] && [ -x "$dist/bin/seat-launcher" ] || die "the tarball is not a dist folder (no MANIFEST.sha256, bin/cliffvm or bin/seat-launcher): nothing installed"
 bad=0
 while IFS= read -r line; do
   w=${line%%  *}; f=${line#*  }
@@ -126,7 +126,7 @@ cat > "$prefix/.babyseat.$$" <<EOF
 #!/bin/sh
 # babyseat: the seat of the current install ($prefix/current). Written by install.sh.
 case "\${1:-}" in --version|-V) exec "$prefix/current/bin/cliffvm" --version ;; esac
-exec "$prefix/current/bin/cliffvm" serve "\$@"
+exec "$prefix/current/bin/seat-launcher" "\$@"
 EOF
 chmod 755 "$prefix/.babyseat.$$"
 mv "$prefix/.babyseat.$$" "$prefix/babyseat"

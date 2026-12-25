@@ -11,6 +11,7 @@ The add-on's `claude_cli` is not offered: Home Assistant has no claude CLI to ru
 """
 from __future__ import annotations
 
+from pathlib import Path
 import json
 from urllib.parse import urlsplit
 
@@ -79,9 +80,9 @@ def seat_facts(settings: dict) -> tuple[list[tuple[str, object]], dict]:
 
 
 def launch(binary: str, port: int, data_dir: str, settings: dict) -> tuple[list[str], dict]:
-    """-> (argv of `cliffvm serve` on 127.0.0.1, the secrets for its environment)."""
+    """-> (argv of `seat-launcher` on 127.0.0.1, the secrets for its environment)."""
     facts, env = seat_facts(settings)
-    argv = [str(binary), "serve", "--port", str(int(port)), "--bind", "127.0.0.1", "--data-dir", str(data_dir)]
+    argv = [str(Path(binary).with_name("seat-launcher")), "--port", str(int(port)), "--bind", "127.0.0.1", "--data-dir", str(data_dir)]
     for name, value in facts:
         argv += ["--fact", f"{name}={json.dumps(value, separators=(',', ':'))}"]
     return argv, env

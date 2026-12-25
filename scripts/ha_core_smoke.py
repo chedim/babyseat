@@ -709,7 +709,7 @@ async def drive_inside(work: Path, cliffvm: str, ha_port: int, s) -> None:
               "inside: the entry is loaded, its seat on 127.0.0.1", f"{time.time() - t0:.1f} s; port {port}; state {json.dumps(es)[:200]}")
         cmd = argv_of(pid1)
         check(pid_alive(pid1) and "serve" in cmd and f"--port {port}" in cmd and "--bind 127.0.0.1" in cmd and SMOKE_KEY not in cmd,
-              "inside: the seat process runs `cliffvm serve` with no key on its command line", cmd[:300])
+              "inside: the seat process runs `seat-launcher` with no key on its command line", cmd[:300])
         async with s.get(f"http://127.0.0.1:{port}/global/health") as r:
             check(r.status == 401, "inside: the seat's door wants a token", str(r.status))
 

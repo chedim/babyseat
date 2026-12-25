@@ -16,7 +16,7 @@ ver=$("$work/venv/bin/python" -c "import membrane; print(membrane.__version__)")
 for cmd in babyseat membrane; do
   [ "$("$work/venv/bin/$cmd" --version)" = "babyseat $ver" ] || { echo "smoke_wheel: $cmd --version is not 'babyseat $ver'" >&2; exit 1; }
 done
-"$work/venv/bin/babyseat" --help | grep -q 'cliffvm serve' || { echo "smoke_wheel: babyseat --help is not the seat's usage" >&2; exit 1; }
+"$work/venv/bin/babyseat" --help | grep -q 'seat-launcher' || { echo "smoke_wheel: babyseat --help is not the seat's usage" >&2; exit 1; }
 dist=$("$work/venv/bin/python" -c "import membrane, pathlib; print(pathlib.Path(membrane.__file__).parent / 'dist')")
 SMOKE_LAUNCH="$work/venv/bin/babyseat" sh "$here/smoke.sh" "$dist"
 echo "smoke_wheel: ok ($(basename "$whl"))"

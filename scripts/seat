@@ -1,7 +1,7 @@
 #!/bin/sh
-# The dev wrapper of `cliffvm serve` (the users' launcher, docs/packaging-plan.md): the same seat on THIS checkout's membrane/ folder (packs/, apps/, ui/ have the dist's shape), the data in ./.cliffvm.
-# Builds nothing: download the pinned engine once (scripts/dist/fetch_cliffvm.sh "$(cat CLIFFVM_VERSION)" <target> <folder>) and name bin/cliffvm of it in CLIFFVM.
-#   scripts/seat [--open] [--data-dir <dir>] [--store <sqlite>] [--port <n>] [--fact name=value ...]     (every option of `cliffvm serve --help` passes through)
+# The dev wrapper of `seat-launcher` (the users' launcher, docs/packaging-plan.md): the same seat on THIS checkout's membrane/ folder (packs/, apps/, ui/ have the dist's shape), the data in ./.cliffvm.
+# Builds nothing: download the pinned engine once (scripts/dist/fetch_cliffvm.sh "$(cat CLIFFVM_VERSION)" <target> <folder>) and name bin/cliffvm of it in CLIFFVM (bin/seat-launcher beside it is what runs).
+#   scripts/seat [--open] [--data-dir <dir>] [--store <sqlite>] [--port <n>] [--fact name=value ...]     (every option of `seat-launcher --help` passes through)
 # Every default lives in membrane/packs/launcher.c1f; the door is strict (the secret and the admin token are in the data folder).
 # CLIFFVM names the binary, CLAUDE_BIN the claude CLI (else the one on PATH). CLAUDE_AUTH=login passes --fact chat_auth=login (the claude CLI's login instead of ANTHROPIC_API_KEY).
 # --open (this wrapper's own) opens the page once the seat says its URL.
@@ -15,6 +15,8 @@ if [ -z "$bin" ]; then
   echo "and point CLIFFVM at <folder>/bin/cliffvm (or put cliffvm on the PATH)." >&2
   exit 1
 fi
+launcher=$(dirname "$bin")/seat-launcher
+[ -x "$launcher" ] || { echo "scripts/seat: no seat-launcher beside $bin" >&2; exit 1; }
 open_page=0
 have_data=0
 n=$#
@@ -33,10 +35,10 @@ case "${CLAUDE_AUTH:-}" in
   *) echo "scripts/seat: CLAUDE_AUTH=${CLAUDE_AUTH} is not known (it is: login)." >&2; exit 2 ;;
 esac
 if [ "$open_page" = 1 ]; then
-  "$bin" serve --root "$root/membrane" "$@" | while IFS= read -r line; do
+  "$launcher" --root "$root/membrane" "$@" | while IFS= read -r line; do
     echo "$line"
-    case "$line" in "cliffvm serve: open "*) u=${line#cliffvm serve: open }; if [ "$(uname)" = Darwin ]; then open "$u"; else xdg-open "$u" >/dev/null 2>&1 || true; fi ;; esac
+    case "$line" in "seat-launcher: open "*) u=${line#seat-launcher: open }; if [ "$(uname)" = Darwin ]; then open "$u"; else xdg-open "$u" >/dev/null 2>&1 || true; fi ;; esac
   done
   exit 0
 fi
-exec "$bin" serve --root "$root/membrane" "$@"
+exec "$launcher" --root "$root/membrane" "$@"

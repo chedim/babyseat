@@ -1,6 +1,6 @@
 name: docker
 
-# THE IMAGE LANE (#1143, #202): the image is the release's dist tarball on debian-slim (Dockerfile): the Rust seat `cliffvm serve`, no Rust, Python or torch, non-root (uid 10001), port 4096, data in the /data volume,
+# THE IMAGE LANE (#1143, #202): the image is the release's dist tarball on debian-slim (Dockerfile): the Rust seat `seat-launcher`, no Rust, Python or torch, non-root (uid 10001), port 4096, data in the /data volume,
 # NO claude CLI (the Dockerfile says how to supply it). Two ways in, and NEITHER pushes by itself:
 #   pull request touching the image: builds it from a linux x86_64 dist made right here, runs it, and checks it (health 401/200, non-root, no runtime state in it). Build only.
 #   workflow_dispatch (the operator's `!` line): builds the image from the tag's PUBLISHED release tarballs (publish.yml with github_release; each checked against its .sha256) and pushes ONLY when `push` is

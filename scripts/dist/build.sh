@@ -5,7 +5,7 @@
 # --engine-version  the version of the engine binary (the cliffvm release it came from, scripts/dist/fetch_cliffvm.sh): stamped as the file ENGINE, and the smoke test checks `cliffvm --version` against it
 # --out      the folder to make (default: <repo>/dist/<version>; <version> is the PRODUCT's version, pyproject.toml's, which is VERSION in the folder). An existing folder is replaced only if it is empty or a dist (it has a VERSION file).
 # --archive  also pack the folder as <file.tar.gz> (the one top folder is the out folder's name) and write <file.tar.gz>.sha256 next to it
-# The tree (what `cliffvm serve` finds by itself, relative to bin/cliffvm; the repo's membrane/ folder has the same shape, so `cliffvm serve --root membrane` is the dev run):
+# The tree (what `seat-launcher` finds by itself, relative to bin/cliffvm; the repo's membrane/ folder has the same shape, so `seat-launcher --root membrane` is the dev run):
 #   bin/cliffvm  packs/*.c1f + boot.json ...  apps/barest.packs apps/barest.c1f/  LICENSE  VERSION  MANIFEST.sha256
 # MANIFEST.sha256 is `<sha256>  <path>` per file but itself, sorted by path (bytes): the same inputs give the same manifest; scripts/dist/verify.sh checks a folder against it.
 set -eu
@@ -43,6 +43,10 @@ rm -rf "$tmp"
 mkdir -p "$tmp/bin" "$tmp/packs" "$tmp/apps"
 cp "$bin" "$tmp/bin/cliffvm"
 chmod 755 "$tmp/bin/cliffvm"
+# the seat's assembler (`seat-launcher`, the program a user starts) is built by the same cargo build and goes beside it: a dist without it cannot start
+launcher=$(dirname "$bin")/seat-launcher
+[ -f "$launcher" ] || { echo "dist/build.sh: no seat-launcher beside $bin (the engine release has bin/cliffvm and bin/seat-launcher)" >&2; exit 1; }
+cp "$launcher" "$tmp/bin/seat-launcher"; chmod 755 "$tmp/bin/seat-launcher"
 # the bridge program the seat's peers run (graphlink-bridge, built by the same cargo build) goes beside it when there is one
 bridge=$(dirname "$bin")/graphlink-bridge
 if [ -f "$bridge" ]; then cp "$bridge" "$tmp/bin/graphlink-bridge"; chmod 755 "$tmp/bin/graphlink-bridge"; fi
@@ -51,7 +55,7 @@ for peer in fs os cron http sql; do
   f=$(dirname "$bin")/graphlink-$peer
   if [ -f "$f" ]; then cp "$f" "$tmp/bin/graphlink-$peer"; chmod 755 "$tmp/bin/graphlink-$peer"; fi
 done
-# ONLY what the barest seat loads: the packs apps/barest.packs lists, the launcher pack (`cliffvm serve` reads its defaults), and boot.json (the one data file read at run time).
+# ONLY what the barest seat loads: the packs apps/barest.packs lists, the launcher pack (`seat-launcher` reads its defaults), and boot.json (the one data file read at run time).
 # The Python-era packs of membrane/packs/ and membrane/help/*.md (nothing loads them) stay out.
 grep -v '^[[:space:]]*#' "$mem/apps/barest.packs" | grep -v '^[[:space:]]*$' | while IFS= read -r n; do
   [ -f "$mem/packs/$n.c1f" ] || { echo "dist/build.sh: apps/barest.packs lists $n but membrane/packs/$n.c1f does not exist" >&2; exit 1; }

@@ -1,5 +1,5 @@
 """THE SEAT, RUN BY HOME ASSISTANT (#1143, operator 2026-11-15: "run a seat inside Home Assistant" is the default path again, on every Home Assistant flavour).
-The 0.7.53 component ran the Python seat as Home Assistant's child process; this runs the native seat (`cliffvm serve`) the same way. No Home Assistant
+The 0.7.53 component ran the Python seat as Home Assistant's child process; this runs the native seat (`seat-launcher`) the same way. No Home Assistant
 import: the component's setup (__init__.py) hands it Home Assistant's executor and HTTP session.
 
   (a) PLATFORM   the host -> the release target: Linux x86_64/aarch64 -> the STATIC MUSL builds (they run on glibc and musl alike: Home Assistant OS,
@@ -8,7 +8,7 @@ import: the component's setup (__init__.py) hands it Home Assistant's executor a
                  addon/install-dist.sh fetch it: the tarball's sha256 is checked BEFORE it is unpacked, then every file against the folder's MANIFEST.sha256 and
                  the VERSION; only a folder that passed is moved to <config>/membrane/app/<version>/ (a failure leaves nothing). A verified folder is checked again
                  at each start (no download) and fetched again only when it no longer matches its manifest.
-  (c) THE PROCESS `<dist>/bin/cliffvm serve --port <port> --bind 127.0.0.1 --data-dir <config>/membrane --fact ...` (seat_options.py), the secrets in its
+  (c) THE PROCESS `<dist>/bin/seat-launcher --port <port> --bind 127.0.0.1 --data-dir <config>/membrane --fact ...` (seat_options.py), the secrets in its
                  environment (never argv), an environment of its own (never Home Assistant's: HA OS gives HA a SUPERVISOR_TOKEN). Ready when GET /global/health
                  answers with the admin token the seat writes at its start (<data>/admin.token); restarted when it exits, with a doubling backoff; given up after
                  MAX_QUICK_FAILURES exits in a row that each came before STABLE_RUN_S (the caller shows a repair); SIGTERM, then a kill, at a stop.
@@ -42,7 +42,7 @@ _LOGGER = logging.getLogger(__name__)
 RELEASE_BASE = "https://github.com/chedim/babyseat/releases/download/v{version}"   # install.sh's and addon/install-dist.sh's
 APP_DIR = "app"                       # <config>/membrane/app/<version>/: the dist folders
 PID_FILE = "seat.pid"                 # <data>/seat.pid: the seat this component started (an orphan of a crashed Home Assistant is stopped at the next start)
-DEFAULT_SERVE_PORT = 4096             # `cliffvm serve`'s own default port
+DEFAULT_SERVE_PORT = 4096             # `seat-launcher`'s own default port
 
 # THE CONSTANTS (flagged for the operator's approval; the 0.7.53 supervisor's where it had one)
 DOWNLOAD_TIMEOUT_S = 600              # one asset's download (a slow link on a Pi)
@@ -114,8 +114,8 @@ def _sha(path: Path) -> str:
 def verify_dist(d: Path, version: str) -> None:
     """The folder is the dist of `version`: VERSION, bin/cliffvm, and every file of MANIFEST.sha256 present with its sha256. Raises DistError."""
     man = d / "MANIFEST.sha256"
-    if not man.is_file() or not (d / "bin" / "cliffvm").is_file():
-        raise DistError(f"{d.name} is not a dist folder (no MANIFEST.sha256 or bin/cliffvm)")
+    if not man.is_file() or not (d / "bin" / "cliffvm").is_file() or not (d / "bin" / "seat-launcher").is_file():
+        raise DistError(f"{d.name} is not a dist folder (no MANIFEST.sha256, bin/cliffvm or bin/seat-launcher)")
     try:
         have = (d / "VERSION").read_text().strip()
     except OSError:
@@ -156,7 +156,7 @@ def install_dist(tarball: bytes, sidecar: str, asset: str, version: str, app_dir
             verify_dist(tops[0], version)
         except DistError as e:
             raise DistError(f"{asset}: {e}: nothing installed") from e
-        (tops[0] / "bin" / "cliffvm").chmod(0o755)
+        [(tops[0] / "bin" / n).chmod(0o755) for n in ("cliffvm", "seat-launcher")]
         dest = app_dir / version
         if dest.exists():
             shutil.rmtree(dest)
@@ -344,7 +344,7 @@ class SeatProcess:
             f.unlink(missing_ok=True)
             return None
         cmd = _cmdline(pid) if pid > 1 and pid != os.getpid() else ""
-        if str(self.binary.parent.parent.parent) in cmd and " serve " in f" {cmd} " and str(self.data_dir) in cmd:
+        if str(self.binary.parent.parent.parent) in cmd and "seat-launcher" in cmd and str(self.data_dir) in cmd:
             return pid
         f.unlink(missing_ok=True)                     # another process has that pid now: never touched
         return None
