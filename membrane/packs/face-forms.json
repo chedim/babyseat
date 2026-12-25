@@ -3,24 +3,11 @@
  "version": 1,
  "entities": [
   {
-   "eid": "FaceForm:blurp",
-   "cls": "FaceForm",
-   "properties": {
-    "id": "blurp",
-    "parent": null,
-    "label": "the puppet who becomes real",
-    "character": "baby",
-    "head": true,
-    "taken_by": "match",
-    "description": "Has only just started and has done little of anything yet. Tries a bit of everything, asks plenty of questions, and has no habits or leanings of its own."
-   }
-  },
-  {
    "eid": "FaceForm:amoeba",
    "cls": "FaceForm",
    "properties": {
     "id": "amoeba",
-    "parent": "blurp",
+    "parent": "bit",
     "label": "the single cell that moves toward food",
     "character": "amoeba",
     "head": true,
@@ -29,11 +16,24 @@
    }
   },
   {
+   "eid": "FaceForm:baby",
+   "cls": "FaceForm",
+   "properties": {
+    "id": "baby",
+    "parent": "amoeba",
+    "label": "the child",
+    "character": "baby",
+    "head": true,
+    "taken_by": "match",
+    "description": "Is learning to be a person. Does a little of everything: some chatting, some reading, some writing of files, some commands, with no kind of work ahead of the others, and asks plenty of questions; it has begun to turn toward people and speech, and has no habits or leanings of its own yet."
+   }
+  },
+  {
    "eid": "FaceForm:atom",
    "cls": "FaceForm",
    "properties": {
     "id": "atom",
-    "parent": "blurp",
+    "parent": "bit",
     "label": "the piece that cannot be cut",
     "character": "atom",
     "head": true,
@@ -59,12 +59,12 @@
    "cls": "FaceForm",
    "properties": {
     "id": "bit",
-    "parent": "blurp",
+    "parent": null,
     "label": "the tinkerer",
     "character": "bit",
     "head": true,
     "taken_by": "match",
-    "description": "Does its work in small exact units, one command, one file, one step at a time, the same way each time, with files, commands and tools. Takes on many different kinds of work, a little of each: some talking, some reading, some writing, some commands. No single kind of activity leads, and the mix keeps changing from week to week.",
+    "description": "Has only just started and has done little yet. Does what it is given in small exact units, one command, one file, one step at a time, the same way each time, with files, commands and tools; tries a little of everything, asks plenty of questions, and has no habits or leanings of its own.",
     "scale": 0.32
    }
   },
@@ -221,7 +221,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "sage",
-    "parent": "amoeba",
+    "parent": "baby",
     "label": "the wandering philosopher",
     "character": "vulcan",
     "head": true,
@@ -234,7 +234,7 @@
    "cls": "FaceForm",
    "properties": {
     "id": "kozak",
-    "parent": "amoeba",
+    "parent": "baby",
     "label": "the steppe warrior",
     "character": "cossack",
     "head": true,

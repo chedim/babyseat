@@ -4,7 +4,7 @@ Design, a data file and a check (#1143). Built: the forms' data (`membrane/packs
 
 ## 1. What it is
 
-The heads of the console face (docs/console-face.md) are the nodes of a development tree. Memo is born as the root and grows into one of its children when his behaviour is clearly closer to that child than to the others; the choice locks, and from then on the face is the form he grew into. Two seats that live differently end up with different faces from the same code.
+The heads of the console face (docs/console-face.md) are the nodes of a development tree. Memo is born as the root, Bit, and grows into one of its children when his behaviour is clearly closer to that child than to the others; the choice locks, and from then on the face is the form he grew into. Two seats that live differently end up with different faces from the same code.
 
 A form is a character of the face renderer (a set of numbers, `characters.json` of the face; the faces are drawn by the renderer itself, never converted from pictures) and a description of a way of behaving, in plain words. The description is what is compared; the head is only what it looks like.
 
@@ -12,45 +12,47 @@ There are 28 forms, and every one has a head: a character of the console face on
 
 ## 2. The tree
 
-Blurp has three children, the three roots (operator, 2026-12-24): **Bit**, the machines (the two robot lines); **Amoeba**, everything alive (people, animals and the specialists); and **Atom**, the elementals (gas, crystal and what they grow into). Alien is outside the tree.
+**One root, Bit** (operator, 2026-12-25: "Bit should be the root of the evolutionary tree", "baby is a step on the way towards humanoid characters"). A fresh seat is born as Bit and grows into one of its children: the two robot lines (**Kilobit**, **Byte**), **Amoeba**, everything alive, and **Atom**, the elementals (gas, crystal and what they grow into). Under Amoeba the animals and the people-facing Peep, and **Baby**, the step toward the humanoids: **Sage** and **Kozak**. Alien is outside the tree. **Blurp is not a form**: it is the name the operator gave the seat's SELF (#277), whatever form the seat has grown into.
 
 ```
-Blurp (baby) ─┬─ Bit (bubblehead) ─┬─ Kilobit ── Megabit            (the bitline: the doer, grown)
-              │                    └─ Byte ── Kilobyte ── Megabyte  (the byteline: the keeper, grown)
-              │
-              ├─ Amoeba ─┬─ Peep (chick) ─┬─ Bux (penguin)
-              │          │                ├─ Dolphin
-              │          │                ├─ Dog
-              │          │                └─ Parrot
-              │          ├─ Sage (sage) ── Whale
-              │          ├─ Kozak (cossack)
-              │          ├─ Octopus
-              │          ├─ Butters (cat)
-              │          ├─ Crow
-              │          ├─ Owl
-              │          ├─ Axolotl
-              │          └─ Hedgehog
-              │
-              └─ Atom ─┬─ Gas cloud ── Star    (the sun)
-                       └─ Crystal ── Gem       (Gem: proposal, not approved)
+Bit (bit) ─┬─ Kilobit ── Megabit            (the bitline: the doer, grown)
+           ├─ Byte ── Kilobyte ── Megabyte  (the byteline: the keeper, grown)
+           │
+           ├─ Amoeba ─┬─ Baby ─┬─ Sage (sage) ── Whale   (the humanoids)
+           │          │        └─ Kozak (cossack)
+           │          ├─ Peep (chick) ─┬─ Bux (penguin)
+           │          │                ├─ Dolphin
+           │          │                ├─ Dog
+           │          │                └─ Parrot
+           │          ├─ Octopus
+           │          ├─ Butters (cat)
+           │          ├─ Crow
+           │          ├─ Owl
+           │          ├─ Axolotl
+           │          └─ Hedgehog
+           │
+           └─ Atom ─┬─ Gas cloud ── Star    (the sun)
+                    └─ Crystal ── Gem       (Gem: proposal, not approved)
 Alien: not a child of any form (section 4)
 ```
 
+**Which forms are humanoid** (my pick, by looking at each head; proposal, not approved): the **Baby** (`baby`: a round child's head with a human face and one curl), **Sage** (`vulcan`: a human head with pointed ears and the upswept brows) and **Kozak** (`cossack`: a human head with a long moustache and the lock of hair). They are the only heads with a human face. The others are not: the chick, penguin, dolphin, dog, parrot, axolotl, hedgehog, octopus, cat, crow, owl and whale are animals, the robots are machines, the roots and elements are not creatures, and the Alien is outside the tree. Whale stays under Sage as it was.
+
 | form | grows from | head | what he does | why there |
 |---|---|---|---|---|
-| Blurp | root | `baby` | has done little yet | the start |
-| Amoeba | Blurp | `amoeba` (docs/console-face.md 5n) | reacts to what is around it: moves toward whatever feeds it, draws back from what does not, no fixed routine, lives among others | the living root: everything alive grows through it (proposal, not approved) |
-| Atom | Blurp | `atom` (docs/console-face.md 5n) | the smallest unit: a few simple states, almost no structure, does nothing until something touches it | the elementals' root: the non-living forms grow through it (proposal, not approved) |
+| Amoeba | Bit | `amoeba` (docs/console-face.md 5n) | reacts to what is around it: moves toward whatever feeds it, draws back from what does not, no fixed routine, lives among others | the living root: everything alive grows through it (proposal, not approved) |
+| Atom | Bit | `atom` (docs/console-face.md 5n) | the smallest unit: a few simple states, almost no structure, does nothing until something touches it | the elementals' root: the non-living forms grow through it (proposal, not approved) |
+| Baby | Amoeba | `baby` (the child) | a step toward people: tries a bit of everything, asks plenty of questions, reads, writes and talks in turn, no kind of work in the lead yet | the way to the humanoids: Amoeba, Baby, then Sage or Kozak (proposal, not approved) |
 | Peep | Amoeba | `babytux` (the chick) | lives among people | people-facing forms start here |
-| Bit | Blurp | `bit` (docs/console-face.md 5m: a tiny robot head, scale 0.32) | small exact units of work with files, commands and tools, in fixed routines; many kinds, none in the lead | the machines' root, the generalist both robot lines start from; Bit alone also flips now and then, an idle bit-flip gag (built, docs/console-face.md 5m) |
+| Bit | root | `bit` (docs/console-face.md 5m: a tiny robot head, scale 0.32) | has only just started and has done little yet: small exact units of work with files, commands and tools, one step at a time, tries a bit of everything, asks plenty of questions, no habits or leanings of its own | the root: a fresh seat is a Bit; the generalist the whole tree grows from, and the machines' root; Bit alone also flips now and then, an idle bit-flip gag (built, docs/console-face.md 5m) |
 | Axolotl | Amoeba | `axolotl` (docs/console-face.md 5k) | recovers from every fault, stays young | a trait of a whole life, not of one kind of work |
 | Hedgehog | Amoeba | `hedgehog` (docs/console-face.md 5k) | shy, draws back when refused | the same: a temper, shown from the first weeks |
 | Bux | Peep | `tux` (the penguin) | a steady rhythm, the same things in the same order | the keeper of a household |
 | Dolphin | Peep | `dolphin` (docs/console-face.md 5k) | quick playful exchanges, learns by trying | the talk is many and short |
 | Dog | Peep | `dog` (docs/console-face.md 5k) | does what is asked at once and comes back | loyal to a person |
 | Parrot | Peep | `parrot` (docs/console-face.md 5k) | repeats and learns phrases | talks all the time, mimics |
-| Sage | Amoeba | `vulcan` (the sage) | reads and thinks far more than he writes |  |
-| Kozak | Amoeba | `cossack` | acts: files, commands, repairs |  |
+| Sage | Baby | `vulcan` (the sage) | reads and thinks far more than he writes |  |
+| Kozak | Baby | `cossack` | acts: files, commands, repairs |  |
 | Octopus | Amoeba | `octopus` (the first drawing; the redraw `octopus6`, docs/console-face.md 5o, is not the live octopus until the operator has seen it) | many things in parallel, hands parts to tools and peers |  |
 | Butters (cat) | Amoeba | `butters` (docs/console-face.md 5i) | acts on his own schedule, explores when idle | an independent explorer |
 | Crow | Amoeba | `crow` (docs/console-face.md 5q) | solves puzzles with tools, remembers faces and places |  |
@@ -67,14 +69,14 @@ Alien: not a child of any form (section 4)
 | Gem | Crystal | `gem` (docs/console-face.md 5n) | the crystal's exactness cut and polished over a very long life: flawless at the one thing it does, and sought out for it | proposal, not approved: the far end of the atoms' line |
 | Alien | (none) | `alien` (docs/console-face.md 5n) | fits no form | section 4 |
 
-**The far ends moved with the three roots.** Star is the gas cloud's own later form: what was spread thin gathers into one centre that gives steadily to the seats around it. Gem is the crystal's (proposal, not approved). Fire, water and wind are not forms (not chosen). Kozak, Octopus and Sage no longer have a far end below them (Star, Gas cloud and Crystal left for Atom): theirs are open, and nothing is built for them. Peep, the people-facing form, moved under Amoeba with the other living forms (my pick; the operator did not object).
+**The far ends moved with the roots.** Star is the gas cloud's own later form: what was spread thin gathers into one centre that gives steadily to the seats around it. Gem is the crystal's (proposal, not approved). Fire, water and wind are not forms (not chosen). Kozak, Octopus and Sage no longer have a far end below them (Star, Gas cloud and Crystal left for Atom): theirs are open, and nothing is built for them. Peep, the people-facing form, moved under Amoeba with the other living forms (my pick; the operator did not object). Sage and Kozak moved from Amoeba under Baby (operator, 2026-12-25), and Bit became the root with Amoeba and Atom under it.
 
 **Siblings that compete for the same statistics** (they are told apart by the rest of the summary, so these are the pairs the check watches):
 
-- under Blurp: Bit (the machine: small exact units of work in fixed routines, with files, commands and tools), Amoeba (alive: reacts to what is around it, no fixed routine, among others) and Atom (almost nothing: a few simple states, acts only when touched) are told apart by routine against reaction against stillness;
-- under Amoeba: Peep (people) against the specialists; Axolotl and Hedgehog are told apart by what follows a fault (starts again cleanly, or goes quiet); Sage and Kozak split reading from doing; Octopus and Crow both solve problems, the difference is many things at once with helpers (Octopus) against one thing worked out with what is at hand (Crow); Butters (cat) is the one that does not do what he is asked;
+- under Bit: Amoeba (alive: reacts to what is around it, no fixed routine, among others), Atom (almost nothing: a few simple states, acts only when touched), and the two robot lines below are told apart by reaction against stillness against routine;
+- under Amoeba: Baby (many things tried, questions asked, nothing in the lead) against Peep (people) against the animals; under Baby: Sage and Kozak split reading from doing; Axolotl and Hedgehog are told apart by what follows a fault (starts again cleanly, or goes quiet); Octopus and Crow both solve problems, the difference is many things at once with helpers (Octopus) against one thing worked out with what is at hand (Crow); Butters (cat) is the one that does not do what he is asked;
 - under Peep: Bux, Dolphin, Dog and Parrot all talk; the difference is the rhythm (Bux), the shortness and speed (Dolphin), doing what was asked (Dog), repeating what was heard (Parrot);
-- under Bit: Kilobit and Byte are Bit's own later forms, the two lines of the robots: Kilobit is the doer (varied work in quick mixed runs, now even and kept up for a long life) and Byte is the keeper (writes notes and records, files, tidies and links, answers from its own store first): told apart by doing against keeping, never by one kind of work. A seat leaving Bit takes exactly ONE branch (Kilobit or Byte), forward-only like every lock;
+- under Bit: Kilobit and Byte are, with Amoeba and Atom, Bit's children; Kilobit and Byte are Bit's own later forms, the two lines of the robots: Kilobit is the doer (varied work in quick mixed runs, now even and kept up for a long life) and Byte is the keeper (writes notes and records, files, tidies and links, answers from its own store first): told apart by doing against keeping, never by one kind of work. A seat leaving Bit takes exactly ONE branch (Kilobit or Byte), forward-only like every lock;
 - under Kilobit: Megabit is the same doer at the largest scale (the whole range, around the clock, for years, with many people and peers); under Byte: Kilobyte is the same keeper years older (the same even round, a large well-ordered store); under Kilobyte: Megabyte is the same keeper at the largest scale (a vast store, around the clock, many people and programs);
 - under Sage: Whale only (memory and slowness); under Atom: Gas cloud (spread thin, no centre) against Crystal (still, exact, fixed rules); under Gas cloud: Star (gathered to one centre, giving a great deal); under Crystal: Gem (the same exactness, sought out).
 
@@ -106,7 +108,7 @@ Operator, 2026-12-24: "it's a tamagotchi, it's supposed to make sounds and have 
 
 Each line: the gag, its trigger, what is seen (an animation of the existing set: nod, shake, tilt, bounce, blink, squash, spin-eyes, shiver, pop; and the subtitle line) and what is heard (the existing synth kinds: beep, chirp, noise, tone, formant, seq; the subtitle line itself is spoken, 5u).
 
-**Blurp (`baby`)**
+**Baby (`baby`)**
 - *Peekaboo*: the first touch after 30 min `[p]` untouched: a long blink, then a pop and "Peekaboo!"; two rising chirps and a little giggle (high `i-a-i` formants).
 - *Birthday*: the seat's age passes a whole day `[p]` (`age.json`): bounce twice, "I am N days old!", three notes up.
 - *Dropped:* Hiccup (a sleepy state, forced).
@@ -246,7 +248,7 @@ Each line: the gag, its trigger, what is seen (an animation of the existing set:
 
 **What each chosen gag needs that does not exist yet** (a gag needing none of these is built with what is there; each item is a mechanism and is the operator's to approve):
 1. **A shared gag runner.** Today each gag is its own module (`flip.py` for Bit, `battery.py` for Butters). One runner that reads the form's `gags` list (trigger, odds or timer, cooldown, animation, line, sound) would serve all 28 forms instead of 28 modules. Every gag above needs either this or a module of its own.
-2. **A small in-memory state per run:** time since the last touch, touches in a window (3 in 10 s, 8 in a minute), the last line shown (Parrot), the number of `done` cues (Kozak's one in ten), the last day announced (Blurp's birthday, Gas cloud's condensing, Crystal's facets: the day count is derived from the age feed, which persists; after a restart the same day may be announced once more). It is lost at a restart; it is no store.
+2. **A small in-memory state per run:** time since the last touch, touches in a window (3 in 10 s, 8 in a minute), the last line shown (Parrot), the number of `done` cues (Kozak's one in ten), the last day announced (Baby's birthday, Gas cloud's condensing, Crystal's facets: the day count is derived from the age feed, which persists; after a restart the same day may be announced once more). It is lost at a restart; it is no store.
 3. **Two-line sequences** (Axolotl's regrow, Hedgehog's ball, Megabyte's loading): a second line some seconds after the first.
 4. **Night limits as data** (Owl's wider sweep) and **a local override of the mood's brightness** (Star's night light).
 5. **A sensor of 5b and 5e that is designed and not read:** motion (Alien's abduction).
@@ -255,7 +257,7 @@ Each line: the gag, its trigger, what is seen (an animation of the existing set:
 **No state that survives a restart is needed** by any chosen gag (the dropped gags that wanted one are gone, and the day counts come from the age feed), so there is no per-head store to build.
 
 **Open decisions for the operator** (each pick is a proposal):
-1. Which of the 64 chosen gags to build first. [proposal: the ones that need nothing new (no item above): Blurp's peekaboo, Butters' loaf, Atom's chime, Kozak's hopak, Whale's surface, Gem's glint; then the runner (1), then the rest]
+1. Which of the 64 chosen gags to build first. [proposal: the ones that need nothing new (no item above): Baby's peekaboo, Butters' loaf, Atom's chime, Kozak's hopak, Whale's surface, Gem's glint; then the runner (1), then the rest]
 2. One shared gag runner (1) or a module per gag. [the runner; a module per gag does not scale to 28 forms]
 3. Quiet hours: gags at night play at a lower gain or in silence, and Butters' zoomies and the Dog's yips are the loudest. [night gain at half `[p]`; the `face/mute` file stays the switch]
 4. How often a gag may fire at most, over all gags together. [one every 3 min `[p]`, so the head is lively and not busy]
@@ -268,7 +270,7 @@ Operator: the seat's own manner of talking follows the form it grew into, as its
 
 **The smallest design** (a proposal; each name is proposed):
 - **One entity per form**, `FaceForm:<key>` (28), written from `face-forms.json` when the seat starts, carrying its one-line **tone** as its `about` (the `Entity.about` getter of 5760325d: a line any writer can set; no class line is declared for `FaceForm`, so the entity's own line shows). Not named `Form`: the wizard already has a class `Form`.
-- **One value**, `Face:main.form`: the key of the form the seat grew into, written once when the choice locks (forward-only, section 5), with `Face:main.form_reason`, the reason in plain words. Unset, the seat is the root, Blurp.
+- **One value**, `Face:main.form`: the key of the form the seat grew into, written once when the choice locks (forward-only, section 5), with `Face:main.form_reason`, the reason in plain words. Unset, the seat is the root, Bit.
 - **One getter**, `Chat.tone`: the `about` of the `FaceForm` that `Face:main.form` names, or empty when none. `Chat.about` ends with it (`+ (' ' + this.tone if this.tone != '' else '')`), so the model reads its manner with the description of the chat. Nothing else changes: not the help pages, not the wizard's facts, and the seat's name stays the user's.
 - **The tone line is about manner only** (brief and exact, or warm and unhurried, or playful), never about a subject: the doctrine of the prompts is domain-neutral, so no tone line mentions any kind of work.
 - **A longer personality than one line** would need a second getter (a form's `about` is one line by design); not needed at first.
@@ -293,14 +295,14 @@ At a fork the candidates are the current form and its children (a form without a
 
 ## 5. What the check found
 
-The check runs 37 invented summaries (34 asserted, 3 only printed) against the descriptions through `mxbai-embed-large`. **The numbers below were measured on the tree before the three roots; the restructure is not measured yet.** The check needs `mxbai-embed-large` in Ollama, which was not loaded on the Mac when the tree was changed, so it was not run (the shape of the tree is asserted without it). Not measured: the descriptions of Amoeba, Atom and Gem; Bit's rewritten description (it now says small exact units, and Bit and Kilobit were only 0.037 apart); the three new Blurp cases (machine, reacts, touched); the Gem case; and the cases that moved (the specialists now fork at Amoeba, the rule keeper and the sprawl at Atom, the producer at Gas cloud). What it found, in the order it found it, before that change:
+The check runs 37 invented summaries (34 asserted, 3 only printed) against the descriptions through `mxbai-embed-large`. **The numbers below were measured on the tree before the three roots; the restructures (the three roots, then Bit as the one root and Baby before Sage and Kozak, 2026-12-25) are not measured yet.** The structure of the tree is asserted without the embedder (one root Bit, every chain ends at Bit, no cycles, Baby under Amoeba, Sage and Kozak under Baby); the descriptions of Bit (now a fresh seat's) and Baby, and the cases that moved to Bit and Baby, were run once on 2026-12-25 (the embedder was up): every asserted case lands as meant except `sought out` (Crystal to Gem, Gem 0.694 against Crystal 0.743: it failed before the change too, Gem being a proposal); Bit's fresh-seat description now separates Bit from Kilobit (the settled worker, which stayed at Bit on the old tree, goes to Kilobit), and Baby's description keeps a balanced seat at Baby (lead 0.033 over Kozak, near the 0.03 margin, so fragile). The old numbers below are still the old tree's. The check needs `mxbai-embed-large` in Ollama, which was not loaded on the Mac when the tree was changed, so it was not run (the shape of the tree is asserted without it). Not measured: the descriptions of Amoeba, Atom and Gem; Bit's rewritten description (it now says small exact units, and Bit and Kilobit were only 0.037 apart); the three new Blurp cases (machine, reacts, touched); the Gem case; and the cases that moved (the specialists now fork at Amoeba, the rule keeper and the sprawl at Atom, the producer at Gas cloud). What it found, in the order it found it, before that change:
 
-- **The descriptions separate where the behaviours differ.** Every real fit lands on its form with a lead of 0.037 or more (the smallest: a long-settled worker at Bit, Kilobit 0.746 against Bit 0.708; next, the self-healer at Blurp, Axolotl 0.643 against staying 0.595, lead 0.048, which is also the weakest real fit overall, 0.643); the evenly mixed summaries stay.
+- **The descriptions separate where the behaviours differ.** Every real fit lands on its form with a lead of 0.037 or more (the smallest: a long-settled worker at Bit, Kilobit 0.746 against Bit 0.708; next, the self-healer at the old root, Blurp, Axolotl 0.643 against staying 0.595, lead 0.048, which is also the weakest real fit overall, 0.643); the evenly mixed summaries stay.
 - **The margin alone cannot refuse a weak match.** A nonsense summary forked to Peep with a lead above the margin (its best cosine 0.37). That is why the floor exists (section 4). A second invented outlier (the moon tides) has its best at 0.38; the weakest real fit is 0.64, so the floor of 0.45 sits in a wide gap. **Not caught:** an odd behaviour told in the vocabulary of the summaries (silence, one enormous message, deleting it) still sits near a form (Bit 0.547): the floor takes only what is far from every form, and a real summary is always built from the seat's own words, so the Alien will be rare. It is printed, not asserted.
 - **Octopus and Kozak overlapped.** Their first descriptions both talked of tools and commands: the doer summary was 0.735 to Kozak and 0.723 to Octopus (a lead of 0.012, "stay"), and the evenly mixed one went to Octopus. The Octopus description was rewritten to be about parallelism and handing parts to helpers (our own words, no change to the margin): the doer now leads Octopus by 0.156 and the mixed summary stays (lead 0.002, the closest call in the table).
 - **The two robot lines separate, Bit and Kilobit only just.** The first descriptions of the generalist's later form and of its largest scale listed kinds of work, so specialists' summaries leaked into it (the doer at Bit led it by 0.035, the reader and doer split only by 0.010) and the vast-load summary stayed (lead 0.022, under the margin); both were rewritten in our own words about duration, evenness and scale instead of a list of tasks (the margin is unchanged). The second line was added the same way (doing against keeping): the keeper at Bit goes to Byte (0.676, lead 0.057 over Sage 0.619); the settled worker at Bit goes to Kilobit (0.746, lead 0.037 over Bit; Byte is far behind at 0.600); a long-settled keeper at Byte goes to Kilobyte (lead 0.051) and a vast one at Kilobyte to Megabyte (lead 0.053; the first descriptions of the two led by only 0.026, under the margin, and were rewritten about scale: a few people rely on the one, hundreds of people and constant arrivals for the other); a slow reader at Bit still goes to Sage (0.698, lead 0.091, Byte 0.600) and so does a quiet, rarely-speaking holder of memory (0.674, Byte 0.542; printed, not asserted). **Byte against Sage is the closest pair in the table:** the reader summary at Bit leads Sage over Byte by only 0.052, and the Whale is not at that fork (it is Sage's child: an old, quiet, rarely-speaking Sage goes to the Whale by 0.064 as before). The thinnest step is Bit to Kilobit (0.037, over the margin by 0.007), so the first real summaries decide whether the step is clear; Byte and Kilobyte at Byte are close (0.720 against 0.696, so a keeper stays at Byte until it is long settled).
 - **Peep and Dolphin are close.** "Still chatty" is Peep 0.668 against Dolphin 0.660 (stays, lead 0.008). Peep's description is about people and talk, Dolphin's about shortness and speed; the first real summaries will say if the margin is enough.
-- **A routine-keeper at Blurp goes to Bit, not toward Bux** (Bit 0.654, Blurp 0.594, lead 0.060; Bux itself is 0.708 but is not a candidate at Blurp). Bux is under Peep, which is people-facing, and a routine is not about people: a seat that keeps a routine and talks to few people cannot reach him. A placement under Blurp would fix it; that is the operator's to decide (section 9).
+- **A routine-keeper at the old root (Blurp) went to Bit, not toward Bux; Bit is the root now, so the routine-keeper stays at Bit (measured on the old tree)** (Bit 0.654, Blurp 0.594, lead 0.060; Bux itself is 0.708 but is not a candidate at Blurp). Bux is under Peep, which is people-facing, and a routine is not about people: a seat that keeps a routine and talks to few people cannot reach him. A placement under Blurp would fix it; that is the operator's to decide (section 9).
 
 ## 6. What feeds the summary
 
@@ -317,7 +319,7 @@ The summary is one short paragraph of plain sentences built from those counts (a
 
 ## 7. The check, and what is not built
 
-`tests/js/forms_match.test.mjs` embeds every description and invented behaviour summaries written in different words from the descriptions, through the seat's embedder in one request, and asserts each lands on the intended form, on "stay" or on the Alien by the rules of section 4. It prints the table of cosines. It skips, not fails, when the embedder is not reachable. It is the rule's reference, not its implementation. Three rows (a routine-keeper and an odd behaviour, both at Blurp, and a quiet store-holder at Amoeba) are printed and not asserted: they record findings of section 5.
+`tests/js/forms_match.test.mjs` embeds every description and invented behaviour summaries written in different words from the descriptions, through the seat's embedder in one request, and asserts each lands on the intended form, on "stay" or on the Alien by the rules of section 4. It prints the table of cosines. It skips, not fails, when the embedder is not reachable. It is the rule's reference, not its implementation. Three rows (a routine-keeper and an odd behaviour, both at Bit, and a quiet store-holder at Baby) are printed and not asserted: they record findings of section 5.
 
 Not built: the getter that writes the summary from the journal, the embedding and the match in c1f, `Face:main.line` (the locked forms with their reasons), the age gate, the operator's reset, the heads of the 22 forms that have none.
 
@@ -325,7 +327,7 @@ Not built: the getter that writes the summary from the journal, the embedding an
 
 Labels and the stories behind them (public domain, history or real animals and places; inspiration only, never likenesses):
 
-- Blurp: the name the project gave the seat's self (#277), the root of the tree; its story seed is the puppet who becomes real (Collodi, *Pinocchio*, 1883).
+- Blurp: the name the project gave the seat's self (#277), not a form of the tree; its story seed is the puppet who becomes real (Collodi, *Pinocchio*, 1883).
 - Bit, Byte, Kilobit, Kilobyte, Megabit, Megabyte: the units of information, a bit, a byte of eight bits, and the thousands and millions of each; no individual (the tree's joke: the doer grows as a count of bits does, the keeper as a count of bytes).
 - Bux: Joshua Slocum, the first to sail round the world alone.
 - Dolphin: Pelorus Jack, the dolphin that guided ships through a New Zealand strait from 1888 to 1912; the old tale of Arion.
