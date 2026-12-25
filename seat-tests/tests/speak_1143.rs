@@ -108,3 +108,27 @@ fn a_reply_posted_from_the_chat_stages_report_to_a_spoken_message_is_spoken_once
     assert_eq!(h.get("membrane::Say:300-r3", "text"), json!("boop back"));
     assert_eq!(h.get("membrane::Say:300-r3", "voice"), json!("memo"));
 }
+
+// THE MODEL CAN REPROGRAM THE RULE (operator 2026-12-25: "as long as Bob can reprogram it in cliff"): the rule is c1f getters and a setter, so a pack the model writes (the `learn` stage's lines, loaded on
+// top of the shipped ones) that imports `speak` redefines the channel getter; docs/c1f-layers.md: a layer may override only what it imports.
+fn learn(h: &Host, name: &str, text: &str) -> Result<(), String> { let r = h.load_pack(name, text); h.rebuild(); h.pump(); r }
+
+#[test]
+fn a_pack_the_model_writes_can_make_typed_messages_speak_too() {
+    let h = host();
+    turn_on(&h, "memo");
+    learn(&h, "learned", "PACK learned 1\nIMPORT speak 1\nChatMessage.channel getter: 'audio'\n").expect("a layer on top of speak that imports it may override what it defines");
+    person(&h, P, "boop?", 10.0, "web");
+    members(&h, &[P]);
+    reply(&h, A, "boop!", 20.0);
+    members(&h, &[P, A]);
+    assert_eq!(h.get(P, "channel"), json!("audio"), "the learned getter is the one in force");
+    assert_eq!(h.get("membrane::Say:100-r1", "text"), json!("boop!"), "a typed message now gets a spoken reply: the model changed the rule");
+}
+
+#[test]
+fn a_pack_that_does_not_import_speak_is_refused_when_it_overrides_the_rule() {
+    let h = host();
+    let r = learn(&h, "sneaky", "PACK sneaky 1\nChatMessage.channel getter: 'audio'\n");
+    assert!(r.is_err(), "an unrelated pack cannot silently change another pack's behaviour: {:?}", r);
+}
