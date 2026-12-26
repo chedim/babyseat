@@ -677,5 +677,34 @@ fn asks_of_texts_that_were_never_stored_are_let_go_and_do_not_hold_the_queue() {
     assert_eq!(state(&h), json!("idle"));
 }
 
+#[test]
+fn asks_whose_notes_were_dropped_in_an_earlier_run_do_not_hold_the_texts_behind_them() {
+    // the Lenovo (2026-12-26), the exact shape: the first asks (oldest) name recall notes that have NO row in the store (dropped in an earlier run); after a restart their text is not known and the queue's batch ended at the first of them for ever
+    let srv = fake();
+    let dir = tmp("ghosts");
+    let file = dir.join("seat.sqlite");
+    {
+        let h = open(Some(file.to_str().unwrap()), false);
+        load(&h, "");
+        start(&h, &[]);
+        hold_link(&h);
+        box_(&h);
+        for i in 0..6 { h.write("Box:a", "note", json!([format!("Memory:rq-d{i}"), format!("Dropped query {i}.")]), "person"); h.pump(); }
+        std::thread::sleep(Duration::from_millis(5));
+        for i in 0..3 { say(&h, &format!("c{i}"), &format!("Kept text number {i}."), true); }
+        for i in 0..6 { h.write(&format!("Memory:rq-d{i}"), "retire", json!(true), "person"); h.pump(); }
+    }
+    let h = open(Some(file.to_str().unwrap()), true);
+    load(&h, "");
+    h.load_stored_entities();
+    let mut f = Map::new();
+    f.insert("seat_backend".into(), json!(format!("http://127.0.0.1:{}", srv.port)));
+    boot_started(&h, &f, true);
+    h.born("Vm:http", "Vm", props(json!({"kind": "peer", "link": "up"})), "person");
+    until("the kept texts are embedded", || h.get(&vec_eid("c2", 0), "v") != J::Null, &h);
+    until("the asks of the dropped notes are retired", || !h.snapshot().keys().any(|k| k.starts_with("membrane::Embed:ask:Memory:rq-d")), &h);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 const STURN: &str = "membrane::Chat:session:s1:message:t9:turn";
 
