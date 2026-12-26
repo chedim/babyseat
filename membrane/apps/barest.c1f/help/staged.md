@@ -152,13 +152,18 @@ A text that cannot be loaded changes nothing, the pack keeps the text it had, an
 
 What it is for: ending the round with a note to yourself. Write what was done, what is awaited and what comes next; the next round starts with only that note. `true` says the job is done (a worker's caller reads the note as the result), `false` says there is more to do; when this round wrote nothing and nothing is out, the seat waits for what changes before it starts the next one. Example: `[["asked for uname; waiting for its output", "false"]]`.
 
-It is one call, a list of 2 arguments.
+It is one call, a list of 2 arguments, or 3 when you want to rest.
 Argument 1, the note: what to keep for the next round: what was done, what is awaited, what comes next. The log of this round is cleared and the next round starts with only this note.
 Argument 2, done: `true` if the job is done, `false` to go on.
+Argument 3, optional, the seconds to rest: when you have nothing to do, a number above zero that you choose, and the next round does not start before that long has passed. A message of the person (typed or spoken) ends the rest at once. Leave it out to go on as before; a value that is not a number above zero is refused.
 
 For a job you were given, `true` is what you hand back: make the note of that last round one plain sentence of what came of it, for the one who gave you the job. For the chat it ends the turn. When `edit` is `[]` there is nothing to write this round; you still answer `advance`.
 
     [["asked for uname; waiting for its output", "false"]]
+
+To rest for ten minutes when there is nothing to do:
+
+    [["nothing to do; the person has not written", "false", "600"]]
 
 ## say
 

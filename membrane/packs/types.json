@@ -2159,6 +2159,7 @@
       "Reactor.rid": "Text",
       "Reactor.rsize": "Num?",
       "Reactor.sact": "Dict?",
+      "Reactor.sadv": "Text",
       "Reactor.said": "Any",
       "Reactor.same_view": "Bool",
       "Reactor.sarity": "(Int|Text)?",

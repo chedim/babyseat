@@ -400,6 +400,87 @@ fn a_message_of_the_person_wakes_a_sleeping_reactor() {
 }
 
 #[test]
+fn advance_with_seconds_puts_the_reactor_to_sleep_by_the_same_write_as_the_edit_sleep() {
+    let h = host();
+    continuous(&h);
+    h.born("membrane::Chat:main", "Thing", props(json!({"members": []})), "person");
+    to_edit_c(&h);
+    for i in 4..=5 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-6", json!([["nothing to do", "false", "3600"]]));
+    assert_eq!(mist(&h), "", "three arguments are an advance");
+    assert_eq!(h.get("Reactor:1", "open"), J::Null, "asleep: no next turn is asked");
+    assert_eq!(h.get("Reactor:1", "sleep_for"), json!(3600), "the same sleep_for the edit call writes");
+    h.write("Reactor:1", "sleep_at", json!(1.0), "person");
+    h.pump();
+    assert_eq!(h.get("Reactor:1", "open"), json!("Reactor-1-7"), "when the seconds have passed the next turn starts");
+}
+
+#[test]
+fn advance_of_two_arguments_rests_with_no_seconds_as_before() {
+    let h = host();
+    continuous(&h);
+    h.born("membrane::Chat:main", "Thing", props(json!({"members": []})), "person");
+    to_edit_c(&h);
+    for i in 4..=5 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+    say(&h, "Reactor-1-6", json!([["nothing to do", "false"]]));
+    assert_eq!(h.get("Reactor:1", "open"), J::Null);
+    assert_eq!(h.get("Reactor:1", "sleep_for"), J::Null, "no seconds: it rests until what it is shown changes");
+}
+
+#[test]
+fn the_seconds_of_an_advance_are_a_number_above_zero() {
+    for bad in ["soon", "0", "-5"] {
+        let h = host();
+        continuous(&h);
+        h.born("membrane::Chat:main", "Thing", props(json!({"members": []})), "person");
+        to_edit_c(&h);
+        for i in 4..=5 { say(&h, &format!("Reactor-1-{i}"), json!([])); }
+        say(&h, "Reactor-1-6", json!([["nothing to do", "false", bad]]));
+        assert!(mist(&h).contains("number above zero"), "{bad}: {}", mist(&h));
+        assert_eq!(h.get("Reactor:1", "sleep_for"), J::Null, "{bad}: a refused answer sleeps nothing");
+    }
+}
+
+fn chat_to_rest(h: &Host) {
+    for _ in 0..20 {
+        if open_of(h).is_null() { return; }
+        let st = sname(h);
+        let a = match st.as_str().unwrap_or("") { "advance" => json!([["nothing to do", "false", "3600"]]), "say" => json!("ok"), _ => json!([]) };
+        answer(h, a);
+    }
+    panic!("the chat did not come to rest: {}", sname(h));
+}
+fn person_writes_via(h: &Host, id: &str, via: &str) {
+    let m = format!("membrane::Chat:main:message:{id}");
+    h.born(&m, "Chat", props(json!({"text": id, "at": now(), "via": via})), "person");
+    h.write("membrane::Chat:main", "waiting", json!([m]), "person");
+    h.write("membrane::Chat:main", "last_person", json!(m), "person");
+    h.pump();
+}
+
+#[test]
+fn a_person_message_of_any_via_ends_a_sleep_of_an_hour_at_once_and_a_voice_is_one() {
+    for via in ["chat", "voice", "web-voice"] {
+        let h = chat_reactor();
+        chat_to_rest(&h);
+        assert_eq!(h.get("membrane::Chat:main", "sleep_for"), json!(3600), "{via}: asleep for an hour");
+        assert!(open_of(&h).is_null(), "{via}: nothing is asked while it sleeps");
+        person_writes_via(&h, "900-v", via);
+        assert!(!open_of(&h).is_null(), "{via}: the message of the person starts the next turn within one tick");
+    }
+}
+
+#[test]
+fn the_reactors_own_post_does_not_end_a_sleep() {
+    let h = chat_reactor();
+    chat_to_rest(&h);
+    let m = "membrane::Chat:main:message:901-own";
+    h.born(m, "Chat", props(json!({"text": "a recap", "at": now(), "via": "reactor", "sent_by": "reactor"})), "person");
+    h.pump();
+    assert!(open_of(&h).is_null(), "its own post is not a person's message: it keeps sleeping");
+}
+
+#[test]
 fn an_empty_edit_of_a_reactor_asked_all_the_time_is_taken() {
     let h = host();
     continuous(&h);

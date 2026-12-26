@@ -30,7 +30,7 @@ No stage is forced. A stage is asked only when data was routed to it; what feeds
 
 ## `end` and `advance`
 
-`end` is a target that finishes the loop with the routed result as the loop's note. Only the stages whose `exits` list it may name it. In the first table that is `advance` alone, so `advance` stays what it is now, the stage that writes the note and says whether the job is done (a worker's caller reads exactly that), and is reached by routing like any other; what changes is that `end` is the word for "leave", not a separate mechanism. Merging `advance` into the stage that routes to `end` is possible later and is decision 11.
+`end` is a target that finishes the loop with the routed result as the loop's note. Only the stages whose `exits` list it may name it. In the first table that is `advance` alone, so `advance` stays what it is now, the stage that writes the note and says whether the job is done (a worker's caller reads exactly that), and is reached by routing like any other; what changes is that `end` is the word for "leave", not a separate mechanism. Merging `advance` into the stage that routes to `end` is possible later and is decision 11. **`advance` may rest (in progress, `main`, not deployed; operator 2026-12-25):** its call has an optional third argument, the seconds to rest, written by the same sleep as the `edit` call's (docs/reactor.md, "Sleep"); with two arguments it is as before. Its question says the model may rest there when it has nothing to do.
 
 ## Several targets for one result (fan-out)
 
