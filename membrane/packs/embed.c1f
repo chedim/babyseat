@@ -46,6 +46,9 @@ SemText.vec_todo getter: [{'eid': this.eid, 'skey': this.skey, 'start': s['start
 Boot.started on-setter embed-seed:
   ALWAYS:
     membrane::Embed:queue = EmbedQueue(name: 'sentence vectors')
+    -- the asks of texts that are gone, let go at once, once, at the start: `gone` is already non-empty when the queue is made from the store, a getter that is already true when its entity is made never changes, so the setter on it (`embed-gone`) would never fire
+    FOR a IN ${'membrane::Embed:queue'}['gone']:
+      (a).retire = True
 
 -- ---- the facts -------------------------------------------------------------------------------------------------------------------------
 EmbedQueue.backend getter: ([b.seat_backend for b in instances('Boot') if b.seat_backend != None] or [None])[0]
