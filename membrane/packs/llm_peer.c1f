@@ -36,6 +36,14 @@ LlmRequest.answer getter:
 -- THE START-UP SWEEP. A round whose caller died before it retired its nodes would otherwise stay for ever (and be sent to the connector again). `Boot.started` is written once, after the engine is up.
 Boot.old_llm getter: sql('SELECT k FROM c_field WHERE json_extract(body, \'$.cls\') IN (\'LlmMsg\', \'LlmTool\', \'LlmRequest\')') if this.started != None else None
 
+-- THE SWEEP WHILE THE SEAT RUNS (docs/reactor.md, "A request never outlives its owner"): a row of a question whose reactor is no longer there is retired, by whatever path the reactor left. The list is read again when a Reactor is born or retired (no period, no timer): the retire of an owner is what makes its rows orphans.
+Boot.orphan_llm getter: [x for x in concat(instances('LlmRequest'), instances('LlmMsg'), instances('LlmTool')) if startswith(str(x.born_by), 'Reactor:') and startswith(str(why(meta(x.born_by))), 'absent')] if (this.started != None and len(instances('Reactor')) >= 0) else None
+
+Boot.orphan_llm on-setter sweep-orphan-llm:
+  WHEN this.orphan_llm != None:
+    FOR r IN this.orphan_llm:
+      (r).retire = True
+
 Boot.old_llm on-setter sweep-old-llm:
   WHEN this.old_llm != None and this.llm_swept != True:
     this.llm_swept = True
