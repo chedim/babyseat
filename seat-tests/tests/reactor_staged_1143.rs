@@ -697,6 +697,40 @@ fn the_chat_that_writes_the_same_refused_edit_again_is_told_so_and_not_asked_to_
     assert!(m.contains("the same again") && m.contains(why), "the repeat is a refused answer that says so: {m}");
 }
 
+/// the repeat guard compares the target too: a refusal about one entity does not make a write to another entity "the same again"; and a repeat of the one-shot refusal says the way forward
+#[test]
+fn a_write_to_another_entity_is_not_the_same_again_and_a_one_shot_repeat_names_the_way_forward() {
+    let h = host();
+    staged(&h);
+    h.born("Vm:os", "Vm", props(json!({"link": "up"})), "person");
+    h.set_linked("os", true);
+    h.feed_val("os::Processes:running", LinkVal::Props(props(json!({"members": []}))), 1.0);
+    h.pump();
+    to_edit(&h);
+    let why = "refused: Process pwd1 has started: a Process is one-shot, its props are written before it runs";
+    let a = json!([["os::Process:pwd1", "argv", "[\"pwd\"]", ""]]);
+    let b = json!([["os::Process:pwd2", "argv", "[\"pwd\"]", ""]]);
+    say(&h, "Reactor-1-4", a.clone());
+    h.refuse("Reactor:1", why.to_string());
+    h.pump();
+    let mut rid = 5;
+    while h.get("Reactor:1", "sname") != json!("edit") && rid < 40 { say(&h, &format!("Reactor-1-{rid}"), route(&stage_of(&h, "Reactor:1"))); rid += 1; }
+    say(&h, &format!("Reactor-1-{rid}"), b.clone());
+    rid += 1;
+    while h.get("Reactor:1", "sname") != json!("edit") && rid < 40 { say(&h, &format!("Reactor-1-{rid}"), route(&stage_of(&h, "Reactor:1"))); rid += 1; }
+    say(&h, &format!("Reactor-1-{rid}"), b.clone());
+    let m = mist(&h);
+    assert!(!m.contains("the same again"), "another entity is not the same again: {m}");
+    // the write to the other entity is refused, with the words of that entity, and written again: the way forward is told
+    h.refuse("Reactor:1", why.replace("pwd1", "pwd2"));
+    h.pump();
+    rid += 1;
+    while h.get("Reactor:1", "sname") != json!("edit") && rid < 60 { say(&h, &format!("Reactor-1-{rid}"), route(&stage_of(&h, "Reactor:1"))); rid += 1; }
+    say(&h, &format!("Reactor-1-{rid}"), b);
+    let m = mist(&h);
+    assert!(m.contains("the same again") && m.contains("a NEW key, all its props in one edit"), "the one-shot repeat names the way forward: {m}");
+}
+
 // ---- helpers of the chat tests ----
 const CHAT: &str = "membrane--Chat-main";
 fn chat_reactor() -> Host {
@@ -2008,6 +2042,7 @@ fn two_peers(link: &str) -> Host {
 fn haiku_worker(h: &Host) {
     h.born("Reactor:2", "Reactor", props(json!({"server": "haiku", "returns": "text", "report_to": "ForkReport:w", "stack": [{"t": "Thing:a", "c": "do it", "x": "", "u": "", "k": "fork"}]})), "person");
     h.pump();
+    if h.get("Reactor:2", "open").is_null() { let snap = h.snapshot(); eprintln!("DUMP {:?} ", std::thread::current().name()); eprintln!("DUMP now={} ", h.now()); for l in h.journal().iter() { let j = l.to_json().to_string(); if j.contains("Vm:haiku") || j.contains("\"started\"") { eprintln!("DUMP J {}", j.chars().take(400).collect::<String>()); } } for (k, v) in snap.iter() { if k.starts_with("Reactor:2") || k.starts_with("Peer:") || k.starts_with("Vm:") || k.starts_with("membrane::Llm") || k.starts_with("LlmRe") { eprintln!("DUMP {k} {}", v.to_string().chars().take(900).collect::<String>()); } } for p in ["flaw","n","fin","rid","staged","sserver","sns","up","sasked","spend","sti","sname","schat","stage_name","stagedone"] { eprintln!("DUMP prop {p} {}", h.get("Reactor:2", p)); } }
 }
 fn assert_bounced(h: &Host, why: &str) {
     let t = h.get("ForkReport:w", "text");
