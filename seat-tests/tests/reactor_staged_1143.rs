@@ -912,13 +912,50 @@ fn the_note_of_a_think_child_is_not_a_reason_to_speak_to_nobody() {
     assert_eq!(replies(&h).len(), 0, "nothing was posted");
 }
 #[test]
-fn the_result_of_a_fork_the_chat_started_is_said_though_nobody_waits() {
+fn the_result_of_a_fork_the_chat_started_does_not_ask_the_chat_stage_by_itself() {
     let h = chat_reactor();
     nobody_waits(&h);
     answer(&h, json!([]));
     child_result(&h, "Reactor:fork-1");
-    answer(&h, json!([]));
-    assert_eq!(sname(&h), json!("chat"), "a started job has come back: the person is told");
+    for _ in 0..4 { if open_of(&h).is_null() { break; } assert_ne!(sname(&h), json!("chat"), "nobody waits and the model routed nothing to chat: no report is demanded"); answer(&h, if sname(&h) == json!("advance") { json!([["noted", "true"]]) } else { json!([]) }); }
+    assert!(replies(&h).is_empty(), "nothing was posted: {:?}", replies(&h));
+}
+#[test]
+fn a_round_that_wrote_something_with_nobody_waiting_and_nothing_routed_to_chat_does_not_ask_it() {
+    let h = chat_reactor();
+    nobody_waits(&h);
+    answer(&h, json!([["Thing:a", "", "edit"]]));
+    answer(&h, json!([["Thing:a", "n", "5", ""]]));
+    for _ in 0..8 { if open_of(&h).is_null() { break; } assert_ne!(sname(&h), json!("chat"), "the seat does not demand an account of a round"); answer(&h, if sname(&h) == json!("advance") { json!([["noted", "true"]]) } else { json!([]) }); }
+    assert!(replies(&h).is_empty(), "nothing was posted: {:?}", replies(&h));
+}
+#[test]
+fn what_the_model_routes_to_chat_with_nobody_waiting_is_asked_and_posted() {
+    let h = chat_reactor();
+    nobody_waits(&h);
+    answer(&h, json!([["Thing:a", "", "chat"]]));
+    assert_eq!(sname(&h), json!("chat"), "the model chose to speak");
+    answer(&h, json!("Thing a is there."));
+    assert_eq!(replies(&h).len(), 1, "its words are posted: {:?}", replies(&h));
+}
+#[test]
+fn an_empty_chat_answer_with_nobody_waiting_is_accepted_posts_nothing_and_is_not_asked_again() {
+    let h = chat_reactor();
+    nobody_waits(&h);
+    answer(&h, json!([["Thing:a", "", "chat"]]));
+    assert_eq!(sname(&h), json!("chat"));
+    answer(&h, json!(""));
+    assert_eq!(chat_mist(&h), 0, "an empty answer is not refused: {}", h.get("membrane::Chat:main", "smist"));
+    assert!(replies(&h).is_empty(), "nothing was posted");
+    assert_ne!(sname(&h), json!("chat"), "and it is not asked again");
+}
+#[test]
+fn an_empty_chat_answer_with_a_person_waiting_is_refused_as_before() {
+    let h = chat_reactor();
+    for _ in 0..6 { if sname(&h) == json!("chat") { break; } answer(&h, json!([])); }
+    assert_eq!(sname(&h), json!("chat"), "a person waits: an answer is owed");
+    answer(&h, json!(""));
+    assert!(chat_mist(&h) > 0, "refused: {}", h.get("membrane::Chat:main", "smist"));
 }
 
 // ---- the predict question teaches the form that works (docs/reactor.md, "Predict") ----
@@ -1333,7 +1370,7 @@ fn a_continuous_round_with_nobody_waiting_and_nothing_written_posts_no_account()
     for _ in 0..3 {
         for _ in 0..12 {
             if open_of(&h).is_null() { break; }
-            assert_ne!(sname(&h), json!("chat"), "nobody waits and nothing was written or came back: say is not asked");
+            if sname(&h) == json!("chat") { answer(&h, json!("")); continue; }
             let a = if sname(&h) == json!("examine") { json!([["Thing:a", "", "chat"]]) } else if sname(&h) == json!("advance") { json!([["noted", "true"]]) } else { route(sname(&h).as_str().unwrap_or("")) };
             answer(&h, a);
             if sname(&h) == json!("examine") && h.get("membrane::Chat:main", "sround").as_i64().unwrap_or(0) > 0 { break; }
