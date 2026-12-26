@@ -1,0 +1,87 @@
+PACK pm 1
+RESIDENT Project
+RESIDENT PmTask
+RESIDENT Milestone
+RESIDENT Sprint
+-- THE PROJECT MANAGER'S ENTITIES (docs/pm.md, #1143): `Project:<p>`, `PmTask:<p>:<key>`, `Milestone:<p>:<key>`, `Sprint:<p>:<key>`. Plain properties are written by whoever plans (Memo, the person, the sync of the pm_github pack); the getters
+-- below read the graph; the one write door of a task's status is `PmTask.to`. The task class is `PmTask`, not `Task`: `Task` is the goal graph's (built into the engine), and its setters would fire on a project's tasks.
+-- An id is compared without the seat's own `membrane::` prefix, so a link written either way finds its entity.
+
+Project.id getter: replace(this.eid, 'membrane::', '')
+PmTask.id getter: replace(this.eid, 'membrane::', '')
+Milestone.id getter: replace(this.eid, 'membrane::', '')
+Sprint.id getter: replace(this.eid, 'membrane::', '')
+PmTask.pid getter: replace(str(this.project or ''), 'membrane::', '')
+PmTask.mid getter: replace(str(this.milestone or ''), 'membrane::', '')
+PmTask.sid getter: replace(str(this.sprint or ''), 'membrane::', '')
+PmTask.parent_id getter: replace(str(this.parent or ''), 'membrane::', '')
+Project.state getter: this.status or 'planned'
+PmTask.state getter: this.status or 'todo'
+
+-- ---- a task: what it waits on, what waits on it ----
+PmTask.blockers getter: [b for b in (this.blocked_by or []) if ${b}['state'] != 'done']
+PmTask.blocks getter: [x.id for x in instances('PmTask') if this.id in [replace(str(y), 'membrane::', '') for y in (x.blocked_by or [])]]
+-- every unfinished task this one waits on, through the others, each once (a cycle lists its members and stops: the chain is a set, it stops growing)
+PmTask.chain getter: distinct(concat(this.blockers, fold([], [concat(acc, ${b}['chain'] or []) for b in this.blockers])))
+PmTask.ready getter: this.state != 'done' and len(this.blockers) == 0
+PmTask.subtasks getter: [x.id for x in instances('PmTask') if x.parent_id == this.id]
+PmTask.overdue getter: this.state != 'done' and this.due != None and this.due < clock
+
+-- ---- the one write door of a status ----
+-- A good move writes `status` (and `finished`, from the clock, when it is done) and clears `refused`; a refused one writes `refused` and nothing else. `to` is cleared at the end so that the same word can be written again.
+PmTask.to on-setter pm-move:
+  WHEN this.to != None and not (this.to in ['todo', 'doing', 'blocked', 'done']):
+    this.refused = 'a status is one of todo doing blocked done, not ' + str(this.to)
+    this.to = None
+  ELSE WHEN this.to == this.state:
+    this.refused = 'the task is already ' + str(this.to)
+    this.to = None
+  ELSE WHEN this.to in ['doing', 'done'] and len(this.blockers) > 0:
+    this.refused = 'blocked by ' + join(this.blockers, ', ')
+    this.to = None
+  ELSE WHEN this.to == 'blocked' and len(this.blockers) == 0 and strip(str(this.reason or '')) == '':
+    this.refused = 'a blocked task needs a blocker: an unfinished task in blocked_by, or a reason'
+    this.to = None
+  ELSE WHEN this.to != None:
+    this.status = this.to
+    this.finished = clock if this.to == 'done' else None
+    this.refused = None
+    this.to = None
+
+-- ---- a project ----
+Project.rows getter: [x for x in instances('PmTask') if x.pid == this.id]
+Project.tasks getter: [x.id for x in this.rows]
+Project.total getter: len(this.rows)
+Project.done_count getter: len([x for x in this.rows if x.state == 'done'])
+Project.open_count getter: this.total - this.done_count
+Project.progress getter: this.done_count / this.total if this.total > 0 else 0.0
+Project.overdue getter: [x.id for x in this.rows if x.overdue]
+-- the task to take next: of those that are todo and ready, the earliest due (none last), ties by id
+Project.next_task getter:
+  c = sort_by(sort_by([{'id': x.id, 'o': (x.due if x.due != None else 1e18)} for x in this.rows if x.state == 'todo' and x.ready], 'id'), 'o')
+  ${c[0]}['id'] if len(c) > 0 else None
+
+-- ---- a milestone ----
+Milestone.rows getter: [x for x in instances('PmTask') if x.mid == this.id]
+Milestone.tasks getter: [x.id for x in this.rows]
+Milestone.total getter: len(this.rows)
+Milestone.done_count getter: len([x for x in this.rows if x.state == 'done'])
+Milestone.progress getter: this.done_count / this.total if this.total > 0 else 0.0
+Milestone.state getter: 'done' if (this.total > 0 and this.done_count == this.total) else 'open'
+Milestone.late getter: this.state != 'done' and this.due != None and this.due < clock
+
+-- ---- a sprint ----
+Sprint.rows getter: [x for x in instances('PmTask') if x.sid == this.id]
+Sprint.tasks getter: [x.id for x in this.rows]
+Sprint.total getter: fold(0, [acc + num(x.estimate or 0) for x in this.rows])
+Sprint.remaining getter: fold(0, [acc + num(x.estimate or 0) for x in this.rows if x.state != 'done'])
+Sprint.done_est getter: this.total - this.remaining
+-- the burndown: a point at the start, one at each finish inside the sprint, one at the end; `ideal` is the straight line from the total to 0
+Sprint.burndown getter:
+  WHEN this.start == None or this.end == None or this.end <= this.start: []
+  ELSE:
+    span = this.end - this.start
+    pre = fold(0, [acc + num(x.estimate or 0) for x in this.rows if x.state == 'done' and x.finished != None and x.finished < this.start])
+    fin = sort_by([{'t': x.finished, 'e': num(x.estimate or 0)} for x in this.rows if x.state == 'done' and x.finished != None and x.finished >= this.start and x.finished <= this.end], 't')
+    run = fold([], [concat(acc, [{'t': ${f}['t'], 'left': (acc[-1]['left'] if len(acc) > 0 else this.total - pre) - ${f}['e']}]) for f in fin])
+    concat(concat([{'t': this.start, 'ideal': this.total, 'actual': this.total - pre}], [{'t': ${p}['t'], 'ideal': this.total * (1 - (${p}['t'] - this.start) / span), 'actual': ${p}['left']} for p in run]), [{'t': this.end, 'ideal': 0, 'actual': this.remaining}])
