@@ -1,0 +1,32 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- The backdrop head keeps clear of the newest group (docs/messenger.md, "The head keeps clear of the newest group"): the real page host and stylesheet, the clock stubbed (api.at), the stylesheet's transitions off so a position is the target. Run by head_roam_page.test.mjs in headless Chrome. -->
+<link rel="stylesheet" href="/membrane/apps/barest.c1f/ui/app.css">
+<style>.nv-head { transition: none !important; } html, body { margin: 0; height: 100%; } #mount, [data-key="DomNode:shell:slot:now"] { position: fixed; inset: 0; }</style>
+<body>
+<div id="mount"></div>
+<pre id="result" style="display:none">pending</pre>
+<script type="module">
+import { start } from '/membrane/apps/barest.c1f/ui/fieldvm.js';
+const res = {};
+const txt = async (p) => (await fetch(p)).text();
+try {
+  const packs = {};
+  for (const [n, p] of [['fetch', '/membrane/packs/fetch.c1f'], ['shell_view', '/membrane/apps/barest.c1f/shell_view.c1f'], ['now_view', '/membrane/apps/barest.c1f/now_view.c1f'],
+    ['voice_view', '/membrane/apps/barest.c1f/voice_view.c1f'], ['face_chars', '/membrane/apps/barest.c1f/face_chars.c1f'], ['face_cells', '/membrane/apps/barest.c1f/face_cells.c1f'], ['head_view', '/membrane/apps/barest.c1f/head_view.c1f']]) packs[n] = await txt(p);
+  const host = await start(document.getElementById('mount'), { packs });
+  let T = 1800000000; host.now = () => T;   // the page's clock: every write and tick uses it
+  const pack = (eid, prop, v) => { host.f.write(eid, prop, JSON.stringify(v), T); host.pending.push({ eid, prop, new: v }); host.flush(); };
+  const load = (eid, cls) => { if (host.f.get(eid) === 'null') host.f.load(eid, cls, '{}'); };
+  host.schedule = (fn) => setTimeout(fn, 0);
+  pack('DomNode:shell:slot:now', 'tag', 'div');
+  for (const [e, c] of [['Nav:now', 'Nav'], ['NowView:main', 'NowView'], ['VoicePage:main', 'VoicePage'], ['Fetch:now:chat', 'Fetch'], ['Fetch:now:send', 'Fetch']]) load(e, c);
+  pack('Nav:now', 'active', true); await new Promise(r => setTimeout(r, 100));
+  pack('NowView:main', 'st', { mood_word: 'happy' });
+  pack('NowView:main', 'chat', []);
+  for (let i = 0; i < 100 && document.querySelectorAll('.nv-head text').length < 1; i++) await new Promise(r => setTimeout(r, 50));
+  window.api = { get: (e) => host.f.get(e), at: (t) => { T = 1800000000 + t; host.f.tick(T); host.flush(); }, chat: (rows) => pack('NowView:main', 'chat', rows), mood: (w) => pack('NowView:main', 'st', { mood_word: w }), pause: (on) => pack('NowView:main', 'st', { mood_word: 'happy', paused: on }) };
+  res.ready = true; res.errors = host.errors;
+} catch (e) { res.error = String(e && e.stack || e); }
+res.done = true; document.getElementById('result').textContent = JSON.stringify(res);
+</script>

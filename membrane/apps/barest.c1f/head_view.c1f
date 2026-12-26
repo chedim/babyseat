@@ -49,6 +49,38 @@ HeadView.side getter: min(this.size['w'], this.size['h']) if this.size != None e
 HeadView.Hb getter: max(16, min(80, len([t for t in ${'FaceConst:main'}['ks'] if t >= 1 and t * 14 <= this.side]))) if (this.live and this.side > 0) else None
 HeadView.H getter: None if (this.Hb == None or this.K == None) else (this.Hb if this.K['SCALE'] == 1.0 else max(4, len([t for t in ${'FaceConst:main'}['ks'] if t >= 1 and t <= this.Hb * this.K['SCALE'] + 0.5])))
 HeadView.W getter: None if (this.Hb == None or this.K == None) else (2 * this.Hb if this.K['SCALE'] == 1.0 else max(8, len([t for t in ${'FaceConst:main'}['ks'] if t >= 1 and t <= 2 * this.Hb * this.K['SCALE'] + 0.5])))
+-- ---- THE HEAD KEEPS CLEAR OF THE NEWEST GROUP (docs/messenger.md, "The head keeps clear of the newest group"): a horizontal anchor, written as the head's `style` (the stylesheet eases it) once per group and once on the way home ----
+-- CONSTANTS, PROPOSALS (not approved): the reach 25% of the screen, the ease-out 1.2 s, the return 3 s, the quiet time 20 s; `roam_pad` is the chat's padding (app.css `.nv-main`, 23 px)
+HeadView.roam_reach getter: 0.25
+HeadView.roam_ease getter: 1.2
+HeadView.roam_home getter: 3
+HeadView.roam_quiet getter: 20
+HeadView.roam_pad getter: 23
+HeadView.gnew getter: ${'NowView:main'}['win_new'] if this.live else None
+HeadView.gkey getter: [len(${'NowView:main'}['groups'] or []), len(${this.gnew}['rows'])] if this.gnew != None else None
+-- a group arrived (or one grew): the time, and the page measures the two slots and the screen (`size`)
+HeadView.gkey on-setter head-arrived:
+  WHEN this.gkey != None:
+    this.arrived = clock
+    ('DomNode:now:g:seat').measure = True
+    ('DomNode:now:g:me').measure = True
+    ('DomNode:now:world').measure = True
+HeadView.away getter: this.live and this.arrived != None and clock - this.arrived < this.roam_quiet
+HeadView.gsize getter: ${'DomNode:now:g:' + str(${this.gnew}['who'])}['size'] if this.gnew != None else None
+HeadView.sw getter: ${'DomNode:now:world'}['size']['w'] if ${'DomNode:now:world'}['size'] != None else None
+-- how far (px) from the centre: the empty side next to the newest group (Memo's is on the left: the head goes right; the person's on the right: left), clear of its widest bubble, at least the reach
+HeadView.dx getter:
+  WHEN not this.away or this.voice or this.gsize == None or this.sw == None or this.size == None:
+    0
+  ELSE:
+    lreq = this.roam_pad + this.gsize['w'] + this.side / 2 - this.size['w'] / 2
+    lmag = max(this.roam_reach * this.sw, lreq)
+    lmag if ${this.gnew}['who'] == 'seat' else 0 - lmag
+HeadView.roam getter: 'transform: translateX(' + str(this.dx) + 'px); transition: transform ' + str(this.roam_ease if this.away else this.roam_home) + 's ease-out' if this.live else None
+HeadView.roam on-setter head-roam:
+  WHEN this.roam != None:
+    ('DomNode:now:head').style = this.roam
+
 -- ---- THE ARMS (`faceparam.hair_cells`: Bit's antenna; the octopus's arms): a Catmull-Rom stroke through the character's points, set on the head's surface (the ellipsoid's depth under each point plus `ARM_LIFT`; free of it by the point's `m`, at `ARM_HANG_Z`), 90 samples
 -- a stroke, each a disc of width `ARM_W` (root to tip), the last `ARM_TIP` of the stroke in the accent colour. The head is not turned here, so a sample's place is its (u, v) and the cell takes the covering sample of the greatest depth (the first on a tie).
 -- NOT BUILT: the arms' own wave and swing (the console moves an end by 0.008 of the half width: under a cell at this size) and the stroke of a turned head. Per arm, per sample: a0 [the segment, the position along the path], a1 [the four control points, the position in the segment, t], a2 [u, v, m, t], a3 + jaw, a4 + depth term, a5 [u, v, width, depth, brightness, accent].

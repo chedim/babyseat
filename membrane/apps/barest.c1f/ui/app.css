@@ -239,7 +239,7 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 @keyframes nv-breathe { 50% { opacity: .45; } }
 /* the conversation: in the middle of the scene (the scene keeps clear of it); the answer is the thing read most */
 .nv-main { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; width: min(700px, 88vw); height: 68vh; max-height: 68vh; display: flex; flex-direction: column; gap: 12px; padding: 21px 23px;
-  border: 0; background: none; box-shadow: none; overflow: hidden; }   /* no frame, no card, no glow: the chat stands on the head (docs/messenger.md) */
+  border: 0; background: none; box-shadow: none; overflow: visible; }   /* no frame, no card, no glow: the chat stands on the head (docs/messenger.md); the head may move out of the column (it keeps clear of the newest group) */
 .nv-asks, .nv-exchange { display: flex; flex-direction: column; gap: 10px; padding: 0; border: 0; background: none; box-shadow: none; }
 .nv-asks:empty, .nv-exchange:empty { display: none; }
 .nv-asks { color: var(--warn); }
@@ -251,11 +251,12 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .nv-exchange { gap: 14px; overflow: hidden; padding-right: 0; justify-content: flex-end; }
 .nv-g { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 0 1 auto; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; overscroll-behavior: contain; }
 .nv-g[hidden] { display: none; }
-.nv-gseat { align-items: flex-start; } .nv-gme { align-items: flex-end; }
+.nv-gseat { align-items: flex-start; align-self: flex-start; } .nv-gme { align-items: flex-end; align-self: flex-end; }
+.nv-g { width: fit-content; max-width: 86%; }   /* a group is as wide as its widest bubble: the page measures it (the head keeps clear of it) */
 .nv-old { order: 0; } .nv-new { order: 1; }
 .nv-exchange > .nv-st, .nv-exchange > .nv-sum { order: 2; }
 .nv-who { font: 700 11px var(--sans); letter-spacing: .12em; color: var(--mute); }
-.nv-me, .nv-seat { max-width: 86%; padding: 9px 14px; border-radius: 16px; font: 15px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; color: var(--ink); text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+.nv-me, .nv-seat { max-width: 100%; padding: 9px 14px; border-radius: 16px; font: 15px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; color: var(--ink); text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
 .nv-seat { align-self: flex-start; background: color-mix(in srgb, var(--glow) 9%, transparent); border: 1px solid color-mix(in srgb, var(--glow) 45%, transparent); border-bottom-left-radius: 4px; }
 .nv-me { align-self: flex-end; background: color-mix(in srgb, var(--ink) 7%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-bottom-right-radius: 4px; }
 .nv-st { background: none; padding: 0; color: var(--mute); }
