@@ -1940,6 +1940,20 @@ fn a_person_waits_and_the_model_peer_is_not_linked_one_note_says_so_once_per_out
     assert_eq!(down_notes(&h).len(), 2, "a second outage is told again");
 }
 
+#[test]
+fn the_start_sweep_retires_the_roots_of_the_last_run_and_never_one_born_after_the_start() {
+    let h = host();
+    h.born("Vm:late", "Vm", props(json!({"link": "up"})), "person");   // this run's: a peer that said hello
+    for _ in 0..5 { h.pump(); }
+    // the sweep reads the store when `started` is set; a read that answers late sees the row of this run's root, which a sweep of the last run's must not take
+    let st = h.get("Boot:seat", "started").as_f64().unwrap();
+    h.write("Boot:seat", "started", json!(st - 0.001), "person");
+    for _ in 0..5 { h.pump(); }
+    let old = h.get("Boot:seat", "old_vms");
+    assert!(!old.to_string().contains("Vm:late"), "a root written since the start is not swept: {old}");
+    assert!(h.exists("Vm:late"), "it is still there");
+}
+
 // ---- nothing is left of a finished lookup (docs/reactor.md, "No leftovers") ----
 #[test]
 fn the_report_of_a_lookup_the_stage_answer_has_taken_is_retired_with_it() {
