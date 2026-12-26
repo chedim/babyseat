@@ -1,0 +1,108 @@
+PACK ide 1
+IMPORT boot 1
+IMPORT fs 1
+RESIDENT IdeModule
+RESIDENT IdeCommit
+RESIDENT IdeWorker
+RESIDENT IdeRepo
+RESIDENT IdeBoard
+-- BABYIDE, THE MAP OF THE PROJECT (docs/babyide.md, #1143): `IdeModule:<name>` is one part of the ship (a pack, an app, a peer, the engine), `IdeCommit:<hash>` a commit of the repository's log, `IdeWorker:<key>` somebody working on a module.
+-- Nothing is a tracker: the modules and the edges are READ from the repository (`Dir:`/`File:` of the fs pack: the `IMPORT` lines), the commits from the text of `git log` and `git status` that the os peer's Process prints,
+-- and what a person or an agent WRITES on a module (`status`, `note`, `branch`, `since`) wins over what was derived. Every number is a PROPOSAL (docs/babyide.md, "Proposals").
+--   IdeRepo:main   {root}: the repository's folder; `refresh` (any value) asks for `git log` and `git status`; `log_text`/`status_text` may be written instead of asked (a test, a copy).
+--   IdeModule      {kind, path, status?, note?, branch?, since?}; getters: state, layer, imports, used_by, worked_by, commits, doc
+--   IdeWorker      {name, on?}: `on` is the module the worker is at (written by the worker).
+
+IdeModule.name getter: after(replace(this.eid, 'membrane::', ''), 'IdeModule:')
+IdeCommit.hash getter: after(replace(this.eid, 'membrane::', ''), 'IdeCommit:')
+IdeWorker.key getter: after(replace(this.eid, 'membrane::', ''), 'IdeWorker:')
+IdeWorker.at getter: replace(str(this.on or ''), 'membrane::', '')
+
+-- ---- what the repository holds: the modules ----
+IdeRepo.pk getter: ${'Dir:' + this.root + '/membrane/packs'}['names'] or []
+IdeRepo.ap getter: ${'Dir:' + this.root + '/membrane/apps'}['listed'] or []
+-- the parts that are not folders of this repository: the engine and the peers (AGENTS.md); their edges are the ones the packs and apps write toward `cliffvm`
+IdeRepo.parts getter: concat([{'name': 'cliffvm', 'kind': 'engine', 'path': ''}, {'name': 'membrama', 'kind': 'engine', 'path': ''}], [{'name': 'graphlink-' + p, 'kind': 'peer', 'path': ''} for p in ['fs', 'os', 'cron', 'http', 'sql', 'claude']])
+IdeRepo.discovered getter:
+  WHEN this.root == None: []
+  ELSE: concat(concat(this.parts, [{'name': (split(n, '.'))[0], 'kind': 'pack', 'path': 'membrane/packs/' + n} for n in this.pk if endswith(n, '.c1f')]), [{'name': (split(e['name'], '.'))[0], 'kind': 'app', 'path': 'membrane/apps/' + e['name']} for e in this.ap if e['kind'] == 'dir' and endswith(e['name'], '.c1f')])
+-- a folder or a file is read once its entity exists: the first look is the write of `seen` (docs/babyslurp.md does the same)
+IdeRepo.root on-setter ide-root:
+  WHEN this.root != None:
+    ('Dir:' + this.root + '/membrane/packs').seen = 1
+    ('Dir:' + this.root + '/membrane/apps').seen = 1
+IdeModule.names on-setter ide-files:
+  WHEN len(this.names) > 0:
+    FOR n IN this.names:
+      ('File:' + this.root + '/' + this.path + '/' + n).seen = 1
+IdeRepo.known getter: [x.name for x in instances('IdeModule')]
+-- a module is made once; what was written on it stays
+IdeRepo.discovered on-setter ide-discover:
+  WHEN len(this.discovered) > 0:
+    FOR d IN [d for d in this.discovered if not (d['name'] in this.known)]:
+      ('IdeModule:' + ${d}['name']) = IdeModule(kind: ${d}['kind'], path: ${d}['path'])
+    FOR d IN [d for d in this.discovered if d['path'] != '']:
+      (('File:' if d['kind'] == 'pack' else 'Dir:') + this.root + '/' + ${d}['path']).seen = 1
+      ('File:' + this.root + '/docs/' + ${d}['name'] + '.md').seen = 1
+
+-- ---- the log and the status ----
+IdeRepo.log_raw getter: str(this.log_text or ${'os::Process:ide-log-' + str(this.run)}['output'] or '')
+IdeRepo.st_raw getter: str(this.status_text or ${'os::Process:ide-st-' + str(this.run)}['output'] or '')
+-- a block of the log: the first line `<hash>|<epoch>|<subject>`, then the files of that commit
+IdeRepo.blocks getter: [lines(strip(b)) for b in split(this.log_raw, '@@@') if strip(b) != '']
+IdeRepo.commits getter: [{'h': before(l[0], '|'), 'at': num(before(after(l[0], '|'), '|')), 's': after(after(l[0], '|'), '|'), 'files': [f for f in l if f != l[0] and f != '']} for l in this.blocks]
+IdeRepo.commits on-setter ide-commits:
+  WHEN len(this.commits) > 0:
+    FOR c IN this.commits:
+      ('IdeCommit:' + ${c}['h']) = IdeCommit(at: ${c}['at'], subject: ${c}['s'], files: ${c}['files'])
+-- the module a path belongs to (`membrane/packs/x.c1f` is x, `membrane/apps/x.c1f/y.c1f` is x); a path of another place belongs to none
+IdeCommit.mods getter: distinct([nm for nm in [((split(after(f, 'membrane/packs/'), '.'))[0] if startswith(f, 'membrane/packs/') else ((split(after(f, 'membrane/apps/'), '.'))[0] if startswith(f, 'membrane/apps/') else '')) for f in (this.files or [])] if nm != ''])
+-- the modules that have a change not committed (`git status --porcelain`: two letters, a space, the path)
+IdeRepo.dirty getter: distinct([nm for nm in [((split(after(f, 'membrane/packs/'), '.'))[0] if startswith(f, 'membrane/packs/') else ((split(after(f, 'membrane/apps/'), '.'))[0] if startswith(f, 'membrane/apps/') else '')) for f in [tail(l, len(l) - 3) for l in lines(this.st_raw) if len(l) > 3]] if nm != ''])
+
+IdeRepo.refresh on-setter ide-refresh:
+  WHEN this.refresh != None and this.root != None:
+    k = str(this.refresh)
+    ('os::Process:ide-log-' + k).argv = ['git', 'log', '--name-only', '-n', '300', '--format=@@@%h|%at|%s']
+    ('os::Process:ide-log-' + k).cwd = this.root
+    ('os::Process:ide-st-' + k).argv = ['git', 'status', '--porcelain']
+    ('os::Process:ide-st-' + k).cwd = this.root
+    ('os::Processes:running').members = concat(${'os::Processes:running'}['members'] or [], ['ide-log-' + k, 'ide-st-' + k])
+    this.run = k
+
+-- ---- a module ----
+IdeModule.repo getter: 'IdeRepo:main'
+IdeModule.layer getter: 0 if this.kind in ['engine', 'peer'] else (1 if this.kind == 'pack' else 2)
+-- the text of the module: a pack is one file, an app is every .c1f file of its folder
+IdeModule.root getter: ${'IdeRepo:main'}['root']
+IdeModule.names getter: [n for n in (${'Dir:' + this.root + '/' + this.path}['names'] or []) if endswith(n, '.c1f')] if (this.kind == 'app' and this.root != None) else []
+IdeModule.texts getter: [str(${'File:' + this.root + '/' + this.path}['content'] or '')] if (this.kind == 'pack' and this.root != None) else [str(${'File:' + this.root + '/' + this.path + '/' + n}['content'] or '') for n in this.names]
+IdeModule.wrote getter: distinct(fold([], [concat(acc, [(words(after(l, 'IMPORT ')))[0] for l in lines(t) if startswith(l, 'IMPORT ') and len(strip(after(l, 'IMPORT '))) > 0]) for t in this.texts]))
+-- a name no module holds and no file of the app's own is a pack the engine builds in: the edge goes to `cliffvm`
+IdeModule.own getter: [(split(n, '.'))[0] for n in this.names]
+IdeModule.imports getter: distinct([(m if m in ${'IdeRepo:main'}['known'] else 'cliffvm') for m in this.wrote if not (m in this.own) and m != this.name])
+IdeModule.used_by getter: [x.name for x in instances('IdeModule') if this.name in x.imports]
+IdeModule.worked_by getter: [w.name for w in instances('IdeWorker') if w.at == this.eid or w.at == replace(this.eid, 'membrane::', '')]
+IdeModule.commits getter: sort_by([{'h': c.hash, 'at': c.at, 's': c.subject, 'k': 0 - c.at} for c in instances('IdeCommit') if this.name in c.mods], 'k')
+IdeModule.last getter: head(this.commits, 5)
+IdeModule.dirty getter: this.name in ${'IdeRepo:main'}['dirty']
+-- the state: what was written wins (`status`: stable, under construction, being rebuilt, parked), else a change not committed says under construction
+IdeModule.auto getter: 'under construction' if this.dirty else 'stable'
+IdeModule.state getter: this.status or this.auto
+IdeModule.first getter: this.commits[len(this.commits) - 1]['at'] if len(this.commits) > 0 else None
+IdeModule.born getter: this.since if this.since != None else this.first
+IdeModule.doc getter: ('docs/' + this.name + '.md') if ${'File:' + str(this.root) + '/docs/' + this.name + '.md'}['info']['exists'] == True else None
+
+-- ---- the one that works here: Claude Code, shown as babyclaude (the voiceprint `claude-code` is the one the chat knows) ----
+Boot.started on-setter ide-worker-born:
+  WHEN this.started != None and len([w for w in instances('IdeWorker') if w.key == 'claude-code']) == 0:
+    ('IdeWorker:claude-code').name = 'babyclaude'
+    ('IdeWorker:claude-code').voice = 'Voiceprint:claude-code'
+Boot.started on-setter ide-board-born:
+  WHEN this.started != None:
+    ('IdeRepo:main').seq = 0
+    ('IdeBoard:main').seq = 0
+
+-- ---- what the page reads ----
+IdeBoard.rows getter: [{'id': m.name, 'name': m.name, 'kind': m.kind, 'layer': m.layer, 'state': m.state, 'note': str(m.note or ''), 'branch': str(m.branch or ''), 'since': m.born, 'imports': m.imports, 'used_by': m.used_by, 'worked_by': m.worked_by, 'doc': m.doc, 'dirty': m.dirty, 'commits': m.last} for m in instances('IdeModule')]
+IdeBoard.data getter: {'modules': sort_by(this.rows, 'name'), 'workers': [{'name': str(w.name or w.key), 'on': w.at} for w in instances('IdeWorker')], 'states': ['stable', 'under construction', 'being rebuilt', 'parked']}

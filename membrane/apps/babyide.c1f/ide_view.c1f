@@ -1,0 +1,99 @@
+PACK ide_view 1
+IMPORT dom 1
+IMPORT shell_view 1
+IMPORT ide_data 1
+-- THE MAP, A VIEW PACK (docs/babyide.md, "The page"): the modules of the project as nodes on three decks (the apps on top, the packs, the engine and the peers below), coloured by state, babyclaude beside the module it is at. It follows the view-pack contract of
+-- shell_view.c1f: it registers `Nav:ide` (order 32), draws into `DomNode:shell:slot:ide` when first shown and reads `IdeData:main` (ide_data.c1f). It only reads, and it draws when the data or a pick changes: nothing runs between.
+--   IdeView:main    {pick, sel, on}: `pick` is the state the buttons filter by (none: all), `sel` the module whose card is open.
+-- A node is `DomNode:ide:node:<module>`; a deck is `DomNode:ide:deck:<layer>` with its heading `DomNode:ide:deckh:<layer>`; a state button is `DomNode:ide:chip:<state | all>`.
+
+Shell.open on-setter ide-register:
+  WHEN this.open:
+    ('Nav:ide').title = 'Map'
+    ('Nav:ide').order = 32
+
+IdeView.d getter: ${'IdeData:main'}['dict']
+IdeView.states getter: ${this.d}['states'] or []
+IdeView.mods getter: ${this.d}['modules'] or []
+IdeView.workers getter: ${this.d}['workers'] or []
+IdeView.tz getter: ${'IdeData:main'}['tz']
+IdeView.shown getter: [m for m in this.mods if this.pick == None or ${m}['state'] == this.pick]
+IdeView.decks getter: [{'l': 2, 't': 'Bridge · apps'}, {'l': 1, 't': 'Decks · packs'}, {'l': 0, 't': 'Engine room · engine and peers'}]
+IdeView.selrow getter: ([m for m in this.mods if ${m}['name'] == this.sel] or [None])[0]
+IdeView.paint getter:
+  WHEN not this.on: {'on': False}
+  ELSE:
+    chips = concat([{'k': 'DomNode:ide:chip:all', 'c': 'ide-chip' + (' on' if this.pick == None else ''), 't': 'All · ' + str(len(this.mods))}], [{'k': 'DomNode:ide:chip:' + str(s), 'c': 'ide-chip' + (' on' if this.pick == s else ''), 't': str(s) + ' · ' + str(len([m for m in this.mods if ${m}['state'] == s]))} for s in this.states])
+    heads = [{'k': 'DomNode:ide:deckh:' + str(${x}['l']), 'p': 'DomNode:ide:deck:' + str(${x}['l']), 't': str(${x}['t']) + ' · ' + str(len([m for m in this.shown if ${m}['layer'] == ${x}['l']]))} for x in this.decks]
+    nodes = [{'k': 'DomNode:ide:node:' + str(${m}['name']), 'p': 'DomNode:ide:row:' + str(${m}['layer']), 'c': 'ide-n ' + replace(str(${m}['state']), ' ', '-') + (' sel' if ${m}['name'] == this.sel else '') + (' imp' if (this.selrow != None and ${m}['name'] in ${this.selrow}['imports']) else '') + (' usedby' if (this.selrow != None and ${m}['name'] in ${this.selrow}['used_by']) else ''), 't': str(${m}['name']) + ('  ◆ ' + join(${m}['worked_by'], ' ') if len(${m}['worked_by'] or []) > 0 else '')} for m in this.shown]
+    {'on': True, 'chips': chips, 'heads': heads, 'nodes': nodes, 'note': str(${'IdeData:main'}['note'] or '')}
+
+Nav.active on-setter ide-draw:
+  WHEN this.eid == 'Nav:ide' and this.active == True and not ${'IdeView:main'}['on']:
+    ('DomNode:ide:root').tag = 'div'
+    ('DomNode:ide:root').class = 'ide'
+    ('DomNode:ide:root').parent = 'DomNode:shell:slot:ide'
+    ('DomNode:ide:css').parent = 'DomNode:ide:root'
+    ('DomNode:ide:css').tag = 'style'
+    ('DomNode:ide:css').text = ${'IdeData:main'}['css']
+    ('DomNode:ide:note').parent = 'DomNode:ide:root'
+    ('DomNode:ide:note').tag = 'div'
+    ('DomNode:ide:note').class = 'ide-note'
+    ('DomNode:ide:note').role = 'alert'
+    ('DomNode:ide:note').hidden = True
+    ('DomNode:ide:bar').parent = 'DomNode:ide:root'
+    ('DomNode:ide:bar').tag = 'div'
+    ('DomNode:ide:bar').class = 'ide-bar'
+    ('DomNode:ide:leg').parent = 'DomNode:ide:root'
+    ('DomNode:ide:leg').tag = 'div'
+    ('DomNode:ide:leg').class = 'ide-leg'
+    ('DomNode:ide:leg').text = 'border: solid = stable, thick = under construction, double red = being rebuilt, dashed = parked · green outline = what the open module imports, dotted = what imports it · ◆ = who is working there'
+    FOR l IN [2, 1, 0]:
+      ('DomNode:ide:deck:' + str(l)).parent = 'DomNode:ide:root'
+      ('DomNode:ide:deck:' + str(l)).tag = 'div'
+      ('DomNode:ide:deck:' + str(l)).class = 'ide-deck'
+      ('DomNode:ide:row:' + str(l)).parent = 'DomNode:ide:deck:' + str(l)
+      ('DomNode:ide:row:' + str(l)).tag = 'div'
+      ('DomNode:ide:row:' + str(l)).class = 'ide-row'
+    ('Nav:ide').filled = True
+    ('IdeView:main').on = True
+
+IdeView.paint on-setter ide-paint:
+  WHEN ${this.paint}['on'] == True:
+    ('DomNode:ide:note').text = ${this.paint}['note']
+    ('DomNode:ide:note').hidden = ${this.paint}['note'] == ''
+    FOR c IN ${this.paint}['chips']:
+      (${c}['k']).parent = 'DomNode:ide:bar'
+      (${c}['k']).tag = 'button'
+      (${c}['k']).type = 'button'
+      (${c}['k']).class = ${c}['c']
+      (${c}['k']).text = ${c}['t']
+    FOR h IN ${this.paint}['heads']:
+      (${h}['k']).parent = ${h}['p']
+      (${h}['k']).tag = 'div'
+      (${h}['k']).class = 'ide-deckh'
+      (${h}['k']).text = ${h}['t']
+    FOR c IN ${this.paint}['nodes']:
+      (${c}['k']).parent = ${c}['p']
+      (${c}['k']).tag = 'button'
+      (${c}['k']).type = 'button'
+      (${c}['k']).class = ${c}['c']
+      (${c}['k']).text = ${c}['t']
+    FOR j IN [j for j in instances('DomNode') if startswith(j.eid, 'DomNode:ide:node:') and not (j.eid in [${x}['k'] for x in ${this.paint}['nodes']])]:
+      (j.eid).retire = True
+    FOR j IN [j for j in instances('DomNode') if startswith(j.eid, 'DomNode:ide:chip:') and not (j.eid in [${x}['k'] for x in ${this.paint}['chips']])]:
+      (j.eid).retire = True
+
+-- a state button filters (all: none), a node opens the module's card in the shell's detail panel and marks what it imports and what imports it
+DomNode.clicked on-setter ide-click:
+  WHEN startswith(this.eid, 'DomNode:ide:chip:') and this.clicked != None:
+    ('IdeView:main').pick = None if this.eid == 'DomNode:ide:chip:all' else after(this.eid, 'DomNode:ide:chip:')
+  ELSE WHEN startswith(this.eid, 'DomNode:ide:node:') and this.clicked != None:
+    row = ([m for m in ${'IdeView:main'}['mods'] if ${m}['name'] == after(this.eid, 'DomNode:ide:node:')] or [{}])[0]
+    ('IdeView:main').sel = after(this.eid, 'DomNode:ide:node:')
+    ('Panel:detail').owner = 'ide'
+    ('Panel:detail').title = str(${row}['name'])
+    ('Panel:detail').sub = str(${row}['kind'])
+    ('Panel:detail').note = ''
+    ('Panel:detail').rows = [{'key': 'k0', 'label': 'State', 'text': str(${row}['state'])}, {'key': 'k1', 'label': 'Note', 'text': str(${row}['note'] or '-')}, {'key': 'k2', 'label': 'Branch', 'text': str(${row}['branch'] or '-')}, {'key': 'k3', 'label': 'Since', 'text': (str(localtime(${row}['since'] + ${'IdeView:main'}['tz'])['date']) if ${row}['since'] != None else '-')}, {'key': 'k4', 'label': 'Imports', 'text': join(${row}['imports'] or [], ' ') or '-'}, {'key': 'k5', 'label': 'Imported by', 'text': join(${row}['used_by'] or [], ' ') or '-'}, {'key': 'k6', 'label': 'Docs', 'text': str(${row}['doc'] or '-')}, {'key': 'k7', 'label': 'Working here', 'text': join(${row}['worked_by'] or [], ' ') or '-'}, {'key': 'k8', 'label': 'Last commits', 'text': join([str(${c}['h']) + ' ' + str(${c}['s']) for c in (${row}['commits'] or [])], ' · ') or '-'}]
+    ('Panel:detail').open = True

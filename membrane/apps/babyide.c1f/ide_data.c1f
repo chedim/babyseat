@@ -1,0 +1,45 @@
+PACK ide_data 1
+IMPORT dom 1
+IMPORT fetch 1
+IMPORT shell_view 1
+-- THE MAP'S READ, A PAGE PACK (docs/babyide.md, "The page"): the one call the Map tab makes. It runs in the PAGE's engine (it imports `dom`; the door sends it with `GET /ui/fieldvm`).
+--   IdeData:main    {data, note, wait, last, seq}: `data` is the seat's `IdeBoard:main.data` ({modules, workers, states}), `note` the reason the last read failed (empty when it did not).
+-- While the Map tab (`Nav:ide`) is in front, on the shell's tick, ONE `run_cliff` of the door reads the value (a call out is asked again after 30 s, the next one is `status_ms` after the last). Nothing else reads, nothing is written to the seat.
+
+Shell.open on-setter ide-data-born:
+  WHEN this.open:
+    ('IdeData:main').seq = 0
+
+IdeData.code getter: "${'IdeBoard:main'}['data']"
+IdeData.want getter: ${'Nav:ide'}['active'] == True
+IdeData.dict getter: this.data if this.data is Dict else {}
+
+Shell.tick on-setter ide-data-ask:
+  WHEN this.open and ${'IdeData:main'}['want'] and (not ${'IdeData:main'}['wait'] or this.tick - (${'IdeData:main'}['last'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'IdeData:main'}['last'] or 0) >= this.status_ms / 1000:
+    n = (${'IdeData:main'}['seq'] or 0) + 1
+    ('IdeData:main').seq = n
+    ('IdeData:main').wait = True
+    ('IdeData:main').last = this.tick
+    ('Fetch:ide:data').request = {'timeout_s': 20, 'id': 'ide-d-' + str(n), 'url': '/mcp', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': str({'jsonrpc': '2.0', 'id': n, 'method': 'tools/call', 'params': {'name': 'run_cliff', 'arguments': {'code': ${'IdeData:main'}['code']}}})}
+
+Fetch.ideq getter:
+  rq = this.request_result
+  bd = json(str(${rq}['body'] or ''))
+  jd = bd if bd is Dict else {}
+  hs = ${rq}['http_status']
+  cs = ${${jd}['result']}['content'] or []
+  er = ${jd}['error']
+  {'rid': ${rq}['id'], 'ok': ${rq}['status'] == 'ok' and hs != None and hs >= 200 and hs < 300 and not er and not ${${jd}['result']}['isError'], 'text': ${cs[0]}['text'] if len(cs) > 0 else None, 'why': (str(${rq}['head'] or 'the request failed') if ${rq}['status'] != 'ok' else ((str(${er}['message']) if er is Dict else str(er)) if er else 'the seat answered ' + str(hs)))} if rq != None else None
+Fetch.ideq on-setter ide-data-got:
+  WHEN this.eid == 'Fetch:ide:data' and this.ideq != None and not ${this.ideq}['ok']:
+    ('IdeData:main').note = 'the seat did not answer: ' + str(${this.ideq}['why'])
+    ('IdeData:main').wait = False
+  ELSE WHEN this.eid == 'Fetch:ide:data' and this.ideq != None:
+    rs = json(str(${this.ideq}['text'] or ''))
+    ('IdeData:main').data = rs if rs is Dict else ${'IdeData:main'}['data']
+    ('IdeData:main').note = '' if rs is Dict else 'the seat answered with something that is not the map'
+    ('IdeData:main').wait = False
+
+IdeData.tz getter: num(${'Shell:main'}['tz'] or 0)
+-- the look: the Now page's palette (a state is never colour alone: the node's border says it in a second way, and the card says it in words)
+IdeData.css getter: ".ide{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px;overflow:auto;font:14px/1.45 var(--sans)}.ide-note{padding:8px 12px;border-radius:8px;background:var(--note);color:var(--note-ink)}.ide-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.ide-chip{border-radius:999px;font-size:12px}.ide-chip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.ide-deck{display:flex;flex-direction:column;gap:6px;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px}.ide-deckh{font-weight:650;color:var(--mute);font-size:11px;letter-spacing:.08em;text-transform:uppercase}.ide-row{display:flex;flex-wrap:wrap;gap:6px}.ide-n{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:13px}.ide-n.under-construction{border-color:var(--accent);border-width:2px}.ide-n.being-rebuilt{border-color:var(--bad);border-width:2px;border-style:double}.ide-n.parked{border-style:dashed;opacity:.65}.ide-n.imp{outline:2px solid var(--ok)}.ide-n.usedby{outline:2px dotted var(--note-ink)}.ide-n.sel{background:var(--accent);color:var(--accent-ink)}.ide-w{font-weight:650;color:var(--accent)}.ide-leg{font-size:12px;color:var(--mute)}"

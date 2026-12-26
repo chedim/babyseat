@@ -1,0 +1,126 @@
+// The map's page packs (membrane/apps/babyide.c1f: ide_data, ide_view; docs/babyide.md) on the wasm engine in Node, with the shell. The test plays the HOST: a `Fetch:<x>.request` is answered by a write of `request_result`
+// and the CLOCK is `tick`. Asserted: the tab registers, nothing is read while it is not in front, the read is the door's `run_cliff` of `IdeBoard:main.data`, the nodes on their decks coloured by state, babyclaude beside its module,
+// the state filter, the click that opens the card and marks the edges, a failed read, and that nothing is drawn between data changes.
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+import { initSync, Field } from '../../membrane/apps/barest.c1f/ui/fieldvm_core.js';
+
+const ui = new URL('../../membrane/apps/barest.c1f/ui/', import.meta.url);
+initSync({ module: readFileSync(fileURLToPath(new URL('fieldvm_core_bg.wasm', ui))) });
+const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
+const app = (n) => read('../../membrane/apps/babyide.c1f/' + n + '.c1f');
+
+const T0 = 1_800_000_000;           // 2027-01-15 08:00:00 UTC
+const DAY = 86400;
+function world() {
+  const f = new Field();
+  f.set_pack('dom', "PACK dom 1\nDomNode.tag getter: this.tag or 'div'\n");
+  f.set_pack('fetch', read('../../membrane/packs/fetch.c1f'));
+  f.set_pack('shell_view', read('../../membrane/apps/barest.c1f/shell_view.c1f'));
+  for (const n of ['ide_data', 'ide_view']) f.set_pack(n, app(n));
+  assert.deepEqual(JSON.parse(f.pack_errors()), {}, 'the packs load');
+  const w = { f, t: T0, log: [] };
+  w.flush = () => { for (;;) { const o = JSON.parse(f.drain()); w.log.push(...o.writes); const gone = o.writes.filter((x) => x.prop === 'retire' && x.new === true); for (const x of gone) f.remove(x.eid, w.t); if (!gone.length) return; } };
+  w.get = (e) => JSON.parse(f.get(e));
+  w.write = (e, p, v) => { f.write(e, p, JSON.stringify(v ?? null), w.t); w.flush(); };
+  w.tick = (dt = 4) => { w.t += dt; f.tick(w.t); w.flush(); };
+  w.n = (k) => w.get(k) || {};
+  w.asked = () => (w.get('Fetch:ide:data') || {}).request;
+  w.reqs = () => w.log.filter((e) => e.eid === 'Fetch:ide:data' && e.prop === 'request' && !e.born).length;
+  w.reply = (body) => w.write('Fetch:ide:data', 'request_result', { id: w.asked().id, status: 'ok', rc: 0, head: '200', http_status: 200, headers: {}, body: JSON.stringify({ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: JSON.stringify(body) }] } }), started: w.t, finished: w.t, ms: 1 });
+  w.fail = (why) => w.write('Fetch:ide:data', 'request_result', { id: w.asked().id, status: 'error', rc: 1, head: why, started: w.t, finished: w.t, ms: 1 });
+  w.open = () => { f.load('Shell:main', 'Shell', '{}'); f.load('Conn:page', 'Conn', '{}'); w.write('Conn:page', 'hidden', false); w.write('Shell:main', 'open', true); };
+  w.show = (name) => { w.write('Nav:' + name, 'active', true); };
+  w.hide = (name) => { w.write('Nav:' + name, 'active', false); };
+  return w;
+}
+const mod = (name, o) => ({ id: name, name, kind: 'pack', layer: 1, state: 'stable', note: '', branch: '', since: T0 - 30 * DAY, imports: [], used_by: [], worked_by: [], doc: null, dirty: false, commits: [], ...o });
+const DATA = {
+  states: ['stable', 'under construction', 'being rebuilt', 'parked'],
+  workers: [{ name: 'babyclaude', on: 'IdeModule:b' }],
+  modules: [
+    mod('cliffvm', { kind: 'engine', layer: 0, used_by: ['a', 'b', 'x'] }),
+    mod('graphlink-os', { kind: 'peer', layer: 0, state: 'parked', note: 'later' }),
+    mod('a', { imports: ['cliffvm'], used_by: ['b', 'x'], doc: 'docs/a.md', since: T0 - 3 * DAY, commits: [{ h: 'c2', at: T0 - DAY, s: 'x gets a view' }, { h: 'c1', at: T0 - 3 * DAY, s: 'first a' }] }),
+    mod('b', { imports: ['a', 'cliffvm'], used_by: ['x'], state: 'being rebuilt', note: 'new door', branch: 'main', worked_by: ['babyclaude'], dirty: true }),
+    mod('x', { kind: 'app', layer: 2, state: 'under construction', imports: ['a', 'b'], dirty: true }),
+  ],
+};
+
+let n = 0;
+const scenario = (name, fn) => { fn(); n++; console.log('  ok', name); };
+const node = (w, m) => w.n('DomNode:ide:node:' + m);
+
+scenario('the shell registers the Map tab', () => {
+  const w = world(); w.open();
+  assert.equal(w.n('Nav:ide').title, 'Map'); assert.ok(w.n('Nav:ide').order > 10);
+});
+
+scenario('nothing is read while the tab is not in front; one read when it is, the door run_cliff of IdeBoard:main.data', () => {
+  const w = world(); w.open(); w.tick(); w.tick();
+  assert.equal(w.reqs(), 0, 'no tab, no read');
+  w.show('ide'); w.tick();
+  const rq = w.asked();
+  assert.equal(rq.url, '/mcp'); assert.equal(rq.method, 'POST');
+  const body = JSON.parse(rq.body);
+  assert.equal(body.params.name, 'run_cliff'); assert.match(body.params.arguments.code, /IdeBoard:main/); assert.match(body.params.arguments.code, /data/);
+  const before = w.reqs(); w.tick(1); assert.equal(w.reqs(), before, 'a call still out is not asked again');
+  w.reply(DATA); w.hide('ide'); const k = w.reqs(); w.tick(); w.tick(); assert.equal(w.reqs(), k, 'a hidden tab does not read');
+});
+
+scenario('every module is a node on the deck of its layer, with its state in the class and in the legend counts', () => {
+  const w = world(); w.open(); w.show('ide'); w.tick(); w.reply(DATA); w.tick(0.1);
+  assert.equal(node(w, 'x').parent, 'DomNode:ide:row:2'); assert.equal(node(w, 'a').parent, 'DomNode:ide:row:1'); assert.equal(node(w, 'cliffvm').parent, 'DomNode:ide:row:0'); assert.equal(node(w, 'graphlink-os').parent, 'DomNode:ide:row:0');
+  assert.equal(w.n('DomNode:ide:row:1').parent, 'DomNode:ide:deck:1');
+  assert.match(node(w, 'x').class, /under-construction/); assert.match(node(w, 'b').class, /being-rebuilt/); assert.match(node(w, 'graphlink-os').class, /parked/); assert.match(node(w, 'a').class, /stable/);
+  assert.match(w.n('DomNode:ide:deckh:0').text, /2/); assert.match(w.n('DomNode:ide:deckh:2').text, /1/);
+  assert.equal(w.n('DomNode:ide:chip:all').text, 'All · 5'); assert.equal(w.n('DomNode:ide:chip:parked').text, 'parked · 1'); assert.equal(w.n('DomNode:ide:chip:stable').text, 'stable · 2');
+  assert.match(w.n('DomNode:ide:leg').text, /dashed = parked/, 'the legend says what the borders mean');
+});
+
+scenario('babyclaude is shown beside the module it is at, and only there', () => {
+  const w = world(); w.open(); w.show('ide'); w.tick(); w.reply(DATA); w.tick(0.1);
+  assert.match(node(w, 'b').text, /babyclaude/); assert.ok(!/babyclaude/.test(node(w, 'a').text));
+});
+
+scenario('a state button filters the nodes; a node that left the data or the filter leaves the page; All brings them back', () => {
+  const w = world(); w.open(); w.show('ide'); w.tick(); w.reply(DATA); w.tick(0.1);
+  w.write('DomNode:ide:chip:parked', 'clicked', w.t + 1);
+  assert.equal(w.get('DomNode:ide:node:a'), null); assert.ok(w.get('DomNode:ide:node:graphlink-os'));
+  assert.match(w.n('DomNode:ide:chip:parked').class, /on/);
+  w.write('DomNode:ide:chip:all', 'clicked', w.t + 2);
+  assert.ok(w.get('DomNode:ide:node:a'));
+  w.tick(); w.reply({ ...DATA, modules: DATA.modules.filter((m) => m.name !== 'x') }); w.tick(0.1);
+  assert.equal(w.get('DomNode:ide:node:x'), null);
+});
+
+scenario('a click on a node opens the card (state, note, branch, edges, docs, who works there, last commits) and marks the edges', () => {
+  const w = world(); w.open(); w.show('ide'); w.tick(); w.reply(DATA); w.tick(0.1);
+  w.write('DomNode:ide:node:a', 'clicked', w.t + 1);
+  const p = w.n('Panel:detail');
+  assert.equal(p.owner, 'ide'); assert.equal(p.open, true); assert.equal(p.title, 'a'); assert.equal(p.sub, 'pack');
+  const rows = Object.fromEntries(p.rows.map((r) => [r.label, r.text]));
+  assert.equal(rows['State'], 'stable'); assert.equal(rows['Imports'], 'cliffvm'); assert.equal(rows['Imported by'], 'b x'); assert.equal(rows['Docs'], 'docs/a.md');
+  assert.match(rows['Last commits'], /c2 x gets a view · c1 first a/); assert.match(rows['Since'], /^2027-01-12$/);
+  assert.match(node(w, 'a').class, /sel/); assert.match(node(w, 'cliffvm').class, /imp/); assert.match(node(w, 'b').class, /usedby/); assert.match(node(w, 'x').class, /usedby/); assert.ok(!/imp|usedby/.test(node(w, 'graphlink-os').class));
+  w.write('DomNode:ide:node:b', 'clicked', w.t + 2);
+  const r2 = Object.fromEntries(w.n('Panel:detail').rows.map((r) => [r.label, r.text]));
+  assert.equal(r2['State'], 'being rebuilt'); assert.equal(r2['Note'], 'new door'); assert.equal(r2['Branch'], 'main'); assert.equal(r2['Working here'], 'babyclaude');
+});
+
+scenario('a failed read is a note on the page and the last nodes stay', () => {
+  const w = world(); w.open(); w.show('ide'); w.tick(); w.reply(DATA); w.tick(); w.fail('connection refused'); w.tick(0.1);
+  assert.equal(w.n('DomNode:ide:note').hidden, false); assert.match(w.n('DomNode:ide:note').text, /connection refused/);
+  assert.ok(w.get('DomNode:ide:node:a'));
+  w.tick(); w.reply(DATA); w.tick(0.1); assert.equal(w.n('DomNode:ide:note').hidden, true, 'the next good read clears it');
+});
+
+scenario('the same data again draws nothing again (no work between changes)', () => {
+  const w = world(); w.open(); w.show('ide'); w.tick(); w.reply(DATA); w.tick(0.1);
+  const k = w.log.length; w.tick(); w.reply(DATA); w.tick(0.1);
+  const again = w.log.filter((e, i) => i >= k && e.eid.startsWith('DomNode:ide:') && e.prop !== 'request');
+  assert.equal(again.length, 0, 'no DomNode written: ' + JSON.stringify(again.slice(0, 3)));
+});
+
+console.log(n + ' scenarios passed');
