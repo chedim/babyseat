@@ -27,7 +27,8 @@ write('Nav:now', 'active', true); tick(1000);
 
 // ONE data source: the character data is characters.json (the canonical copy of graphlink-face, 32 characters) and the base is the vulcan; the page's pack is GENERATED from them (tests/js/gen_face_chars.mjs) and has the characters its cells draw
 const data = get('FaceData:main');
-assert.deepEqual(Object.keys(data.chars), ['baby'], 'the characters built are those of the data (the other 31 are data on the seat\'s graph until their parts are built)');
+assert.deepEqual(Object.keys(data.chars), ['baby', 'bit'], 'the characters built are those of the data (the other 30 are data on the seat\'s graph until their parts are built)');
+assert.deepEqual(data.chars.bit, chars.bit, 'the bit of the page is the file\'s bit, key for key');
 assert.deepEqual(data.chars.baby, chars.baby, 'the baby of the page is the file\'s baby, key for key');
 assert.deepEqual(data.base, base, 'the vulcan of the pack is the file\'s, constant for constant');
 assert.equal(Object.keys(chars).length, 32, 'the file has the 32 characters');
@@ -35,9 +36,10 @@ assert.equal(Object.keys(chars).length, 32, 'the file has the 32 characters');
 // the clock decides the blink (tick x.0: one in ten seconds) and the mouth's opening (the last digit of the tenth); the words of the console's POSES give the other poses
 const how = { neutral: ['neutral', false, 1000.5], happy: ['happy', false, 1000.5], blink: ['neutral', false, 1000.0], open: ['neutral', true, 1000.3], sad: ['sad', false, 1000.5], surprised: ['surprised', false, 1000.5] };
 const rows = (n) => { const g = [], a = []; for (let j = 0; j < n; j++) { g.push(get('DomNode:now:head:g:' + j).text); a.push(get('DomNode:now:head:a:' + j).text); } return { g, a }; };
+let character = 'baby';      // the setting the page reads (`Face:main.character`): `st.character`
 const show = (H, pose) => {
   const [word, speaking, at] = how[pose];
-  write('NowView:main', 'st', { mood_word: word, mood: null }); write('VoicePage:main', 'speaking', speaking);
+  write('NowView:main', 'st', { mood_word: word, mood: null, character }); write('VoicePage:main', 'speaking', speaking);
   tick(at - 0.1); tick(at); return rows(H);   // the page's clock ticks every tenth: a jump of the clock is a late tick, which slows the head (head_view.test.mjs, the pace)
 };
 write('VoicePage:main', 'running', true); write('HeadView:main', 'yaw', 0); write('HeadView:main', 'pitch', 0);   // front: the turn is face_turn.test.mjs
@@ -54,6 +56,29 @@ for (const H of [...new Set(Object.keys(golden.frames.baby).map((k) => +k.split(
 }
 assert.ok(frames >= 40, 'every golden frame was compared: ' + frames);
 assert.ok(Object.keys(golden.frames.baby).includes('60:neutral') && Object.keys(golden.frames.baby).includes('80:happy'), 'the console\'s own sizes 120 x 60 and 160 x 80 are among them');
+
+// BIT, the seat's default character (docs/console-face.md 5g): the squared head (SQUARENESS), square eyes, the arch and droop of the mood; it is drawn SCALE (0.32) of the box on a grid of that share of the
+// box (the console's scaled.py: W = 2 H x 0.32, H x 0.32, each at least 8 and 4), centred in the box, and does not turn. The golden frames are the console's own, for every grid and pose in the file.
+character = 'bit';
+let bitFrames = 0;
+for (const Hb of [...new Set(Object.keys(golden.frames.bit).map((k) => +k.split(':')[0]))].sort((x, y) => x - y)) {
+  write('DomNode:now:head', 'size', { w: 14 * Hb + 30, h: 14 * Hb });
+  const w = Math.max(8, Math.round(2 * Hb * 0.32)), h = Math.max(4, Math.round(Hb * 0.32));
+  for (const pose of Object.keys(how)) {
+    const want = golden.frames.bit[`${Hb}:${pose}`]; if (!want) continue;
+    const got = show(h, pose);
+    const v = get('HeadView:main');
+    assert.deepEqual([v.W, v.H], [w, h], `bit: a box of ${Hb} rows is drawn on ${w} x ${h}`);
+    assert.equal(v.tn, 0, 'a squared head does not turn');
+    for (let j = 0; j < h; j++) { assert.equal(got.g[j], want.g[j], `bit ${Hb} rows, ${pose}: the head's row ${j} is the console's`); assert.equal(got.a[j], want.a[j], `bit ${Hb} rows, ${pose}: the accent row ${j} is the console's`); }
+    bitFrames++;
+  }
+}
+assert.ok(bitFrames >= 40, 'every golden frame of bit was compared: ' + bitFrames);
+// the small grid sits in the middle of the box: the box is the full one (40 rows = 480 units a side), the grid's origin moves to the centre (27 columns and 13.5 rows in, whole cells)
+write('DomNode:now:head', 'size', { w: 14 * 40, h: 14 * 40 });
+assert.equal(get('HeadView:main').vb, `${-Math.floor((80 - 26) / 2) * 6} ${-Math.floor((40 - 13) / 2) * 12} 480 480`, 'bit: the box of 40 rows, its 26 x 13 cells centred');
+character = 'baby'; write('NowView:main', 'st', { mood_word: 'neutral', mood: null, character });
 
 // the grid follows the space: about 14 px per row, W = 2 H, between 16 and 80 rows; a wider box does not widen the grid (the box of cells is square)
 const gridOf = (w, h) => { write('DomNode:now:head', 'size', { w, h }); tick(t + 0.1); const v = get('HeadView:main'); return [v.W, v.H]; };

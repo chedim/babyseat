@@ -11,12 +11,14 @@ def layers(rows):
     g = [''.join(' ' if ord(c) >= F.ACC0 else c for c in r) for r in rows]
     a = [''.join(F.RAMP[ord(c) - F.ACC0] if ord(c) >= F.ACC0 else ' ' for c in r) for r in rows]
     return g, a
-out = {}
+here = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'golden.json')
+out = json.load(open(here))['frames'] if os.path.exists(here) else {}      # a character named on the command line is made again, the others stay
 for name in sys.argv[1:] or ['baby']:
     F.set_character(name); out[name] = {}
-    for h, (w, hh) in GRIDS.items():
+    for h, (w, hh) in GRIDS.items():      # a frame is named by the box's rows `h`; a character with a SCALE below 1 is drawn on a grid of that share of the box (the console's scaled.py), the grid the page's HeadView.W and .H say
+        if F.SCALE != 1.0: w, hh = max(8, int(round(w * F.SCALE))), max(4, int(round(hh * F.SCALE)))
         fr = F.FaceR(w, hh); poses = POSES if h == 28 else {k: POSES[k] for k in (('neutral', 'happy', 'blink', 'open') if h <= 50 else ('neutral', 'happy'))}
         for pn, p in poses.items():
             g, a = layers(fr.render(p)); out[name]['%d:%s' % (h, pn)] = {'g': g, 'a': a}
-json.dump({'ramp': F.RAMP, 'poses': POSES, 'frames': out}, open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'golden.json'), 'w'), separators=(',', ':'))
+json.dump({'ramp': F.RAMP, 'poses': POSES, 'frames': out}, open(here, 'w'), separators=(',', ':'))
 print('ok', {n: len(f) for n, f in out.items()})

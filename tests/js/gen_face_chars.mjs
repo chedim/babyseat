@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const FIXTURES = root + 'tests/fixtures/face/';
 const APP = root + 'membrane/apps/barest.c1f/';
-export const BUILT = ['baby'];   // the characters the page's cells draw (face_cells.c1f): the others are data on the graph until their parts are built (docs/console-face.md 5g)
+export const BUILT = ['baby', 'bit'];   // the characters the page's cells draw (face_cells.c1f): the others are data on the graph until their parts are built (docs/console-face.md 5g)
 
 const PAGE_HEAD = `PACK face_chars 1
 IMPORT dom 1

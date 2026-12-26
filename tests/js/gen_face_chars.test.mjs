@@ -34,7 +34,7 @@ const readBack = (path, extra = '') => {
 const seat = readBack(SEAT), page = readBack(PAGE);
 assert.equal(Object.keys(chars).length, 32);
 assert.deepEqual(JSON.parse(seat).chars, chars, 'the seat has the 32 records as the file has them'); assert.deepEqual(JSON.parse(seat).base, base);
-assert.deepEqual(Object.keys(JSON.parse(page).chars), ['baby']); assert.deepEqual(JSON.parse(page).chars.baby, chars.baby); assert.deepEqual(JSON.parse(page).base, base);
+assert.deepEqual(Object.keys(JSON.parse(page).chars), ['baby', 'bit']); assert.deepEqual(JSON.parse(page).chars.baby, chars.baby); assert.deepEqual(JSON.parse(page).chars.bit, chars.bit); assert.deepEqual(JSON.parse(page).base, base);
 // a float stays a float and an integer an integer: the floats written with .0 in the two files come back from the engine with .0, kind by kind and number by number
 const count = (t) => { const m = {}; for (const x of t.match(/-?\d+\.0(?![0-9])/g) || []) m[x] = (m[x] || 0) + 1; return m; };
 const baseText = readFileSync(here('../fixtures/face/base.json'), 'utf8');
