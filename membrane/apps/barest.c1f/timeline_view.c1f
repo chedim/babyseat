@@ -1,0 +1,312 @@
+PACK timeline_view 1
+IMPORT dom 1
+IMPORT fetch 1
+IMPORT shell_view 1
+-- THE TIMELINE, A VIEW PACK (#1143, operator 2026-12-26: "show me the think graph of Memo: which stages ran, the relationships between them ... beautiful and useless: can't explore the timeline"; docs/reactor.md, "The record of the rounds"):
+-- every round a reactor's stage answered, on a time axis. It runs in the PAGE's field engine (it imports `dom`) and follows the view-pack contract of shell_view.c1f: it registers `Nav:timeline` (order 30), draws into `DomNode:shell:slot:timeline`
+-- when first shown and does no work while it is not in front or the tab is hidden.
+--   TimelineView:main  {rows, now, span, back, filter, selected, note}: the rows the seat gave, the seat's clock, the width of the window (seconds), how far back its right edge is from now (0 = live), the stage filter, the round whose card is open
+--   TlLane:<reactor>   one lane per reactor: the chat on top, a reactor another one started under its parent, a line from the parent's round that started it to the child's first round
+--   TlRow:<round key>  one round: a dot (blue = a working stage, orange = the round that ended the turn, a red ring = the answer was refused); a click opens its card in the shell's slide-over panel
+--   TlStage:<stage>    the filter button of a stage and its count in the window;  TlAx:<i>  one of the five time labels
+-- THE READ: ONE `run_cliff` of the door that only reads (the Now page's way: the seat gives {now, rows}, the last 24 h, the newest 600), on the shell's tick, `poll_s` after the last answer, only while the view is in front and the tab is not hidden.
+-- NOTHING MOVES BY ITSELF: the dots are placed by getters of the window, so they are written only when the rows or the window change (a button, the wheel, an answer with new rows).
+-- THE CONSTANTS, PROPOSALS NOT APPROVED: the window starts at 6 h (21600 s) and goes from 5 min to 24 h, the poll is 10 s, at most 600 rounds are asked.
+
+-- the seat's read: a constant expression, no state (seat-tests/tests/round_rows_1143.rs runs this very text)
+TimelineView.code getter: "{'now': clock, 'rows': tail(sort_by([{'k': r.eid, 'r': r.reactor, 'n': r.n, 'p': r.parent, 's': r.stage, 'at': r.at, 'took': r.took, 'x': r.exit, 'e': r.ends, 'ed': r.edits, 'f': r.refused, 'note': r.note} for r in instances('Round') if clock - num(r.at or 0) <= 86400], 'at'), 600)}"
+TimelineView.stages getter: ['examine', 'think', 'predict', 'edit', 'fork', 'hold', 'release', 'learn', 'advance', 'chat']
+
+Shell.open on-setter timeline-register:
+  WHEN this.open:
+    ('Nav:timeline').title = 'Timeline'
+    ('Nav:timeline').order = 30
+Nav.active on-setter timeline-activate:
+  WHEN this.eid == 'Nav:timeline' and this.active == True and not ${'TimelineView:main'}['open']:
+    ('TimelineView:main').open = True
+
+-- ---- the window ----
+TimelineView.tr getter: (this.now or 0) - (this.back or 0)
+TimelineView.t0 getter: this.tr - this.span
+TimelineView.kx getter: 850.0 / this.span
+TimelineView.inwin getter: [x for x in (this.rows or []) if x['at'] >= this.t0 and x['at'] <= this.tr]
+TimelineView.count_text getter: None if not this.open else str(len(this.inwin)) + ' rounds in view of ' + str(len(this.rows or [])) + ' kept' + ('' if this.filter == None else ' (only ' + str(this.filter) + ' is drawn)')
+
+-- ---- the lanes: one per reactor, a child under the root it came from ----
+TimelineView.lanes getter:
+  rs = this.rows or []
+  ids = distinct([x['r'] for x in rs])
+  info = [{'id': i, 'first': ([x['at'] for x in rs if x['r'] == i])[0], 'p': (([x['p'] for x in rs if x['r'] == i])[0] if (([x['p'] for x in rs if x['r'] == i])[0] in ids) else '')} for i in ids]
+  s1 = [{'id': q['id'], 'first': q['first'], 'p': q['p'], 't': (q['p'] or q['id'])} for q in info]
+  s2 = [{'id': q['id'], 'first': q['first'], 'p': q['p'], 't': (([z['t'] for z in s1 if z['id'] == q['t']] or [q['t']])[0])} for q in s1]
+  s3 = [{'id': q['id'], 'first': q['first'], 'p': q['p'], 't': (([z['t'] for z in s2 if z['id'] == q['t']] or [q['t']])[0])} for q in s2]
+  roots = sort_by([{'id': q['id'], 'k': (0 if startswith(replace(str(q['id']), 'membrane::', ''), 'Chat:') else 1) * 10000000000.0 + q['first']} for q in s3 if q['p'] == ''], 'k')
+  [{'id': q['id'], 'p': q['p'], 'first': q['first'], 'o': len([z for z in roots if z['id'] != q['t'] and z['k'] < ([w['k'] for w in roots if w['id'] == q['t']] or [0])[0]]) * 1000000.0 + (0 if q['p'] == '' else (q['first'] - ([z['first'] for z in s3 if z['id'] == q['t']] or [0])[0] + 1)), 'from': (fold(None, [x['at'] if (acc == None or x['at'] > acc) else acc for x in rs if x['r'] == q['p'] and x['at'] <= q['first']]) if q['p'] != '' else None)} for q in s3]
+TimelineView.height getter: None if not this.open else max(120, 44 + 28 * len(this.lanes or []))
+TimelineView.height on-setter timeline-height:
+  WHEN this.height != None:
+    ('DomNode:tl:svg').viewBox = '0 0 1000 ' + str(this.height)
+TimelineView.lanes on-setter timeline-lanes:
+  WHEN this.lanes != None:
+    ids = [x['id'] for x in this.lanes]
+    gone = [d for d in instances('TlLane') if not (d.lid in ids)]
+    FOR l IN [x for x in this.lanes if ${'TlLane:' + str(${x}['id'])}['raw'] != x]:
+      ('TlLane:' + ${l}['id']).raw = l
+    FOR d IN gone:
+      (d.eid).leave = True
+TlLane.lid getter: str(${this.raw}['id'])
+TlLane.idx getter: len([x for x in (${'TimelineView:main'}['lanes'] or []) if x['o'] < ${this.raw}['o']])
+TlLane.y getter: 44.0 + 28.0 * this.idx
+TlLane.label getter: head(replace(replace(this.lid, 'membrane::', ''), 'Reactor:', ''), 18)
+TlLane.link getter:
+  WHEN ${this.raw}['p'] == '' or ${this.raw}['p'] == None or ${this.raw}['from'] == None: None
+  ELSE: {'x1': 130.0 + (${this.raw}['from'] - ${'TimelineView:main'}['t0']) * ${'TimelineView:main'}['kx'], 'y1': ${'TlLane:' + str(${this.raw}['p'])}['y'], 'x2': 130.0 + (${this.raw}['first'] - ${'TimelineView:main'}['t0']) * ${'TimelineView:main'}['kx'], 'y2': this.y}
+TlLane.raw on-setter timeline-lane-draw:
+  WHEN this.raw != None:
+    ('DomNode:tl:ln:' + str(${this.raw}['id'])).parent = 'DomNode:tl:axis'
+    ('DomNode:tl:ln:' + str(${this.raw}['id'])).tag = 'text'
+    ('DomNode:tl:ln:' + str(${this.raw}['id'])).class = 'tl-lane'
+    ('DomNode:tl:ln:' + str(${this.raw}['id'])).x = 4
+    ('DomNode:tl:rule:' + str(${this.raw}['id'])).parent = 'DomNode:tl:axis'
+    ('DomNode:tl:rule:' + str(${this.raw}['id'])).tag = 'line'
+    ('DomNode:tl:rule:' + str(${this.raw}['id'])).class = 'tl-rule'
+    ('DomNode:tl:rule:' + str(${this.raw}['id'])).x1 = 130
+    ('DomNode:tl:rule:' + str(${this.raw}['id'])).x2 = 980
+    ('DomNode:tl:link:' + str(${this.raw}['id'])).parent = 'DomNode:tl:lines'
+    ('DomNode:tl:link:' + str(${this.raw}['id'])).tag = 'line'
+    ('DomNode:tl:link:' + str(${this.raw}['id'])).class = 'tl-link'
+TlLane.label on-setter timeline-lane-label:
+  WHEN this.raw != None and this.label != None:
+    ('DomNode:tl:ln:' + this.lid).text = this.label
+TlLane.y on-setter timeline-lane-y:
+  WHEN this.y != None and this.raw != None:
+    ('DomNode:tl:ln:' + this.lid).y = this.y + 4
+    ('DomNode:tl:rule:' + this.lid).y1 = this.y
+    ('DomNode:tl:rule:' + this.lid).y2 = this.y
+TlLane.link on-setter timeline-lane-link:
+  WHEN this.raw != None:
+    ('DomNode:tl:link:' + this.lid).x1 = ${this.link}['x1']
+    ('DomNode:tl:link:' + this.lid).y1 = ${this.link}['y1']
+    ('DomNode:tl:link:' + this.lid).x2 = ${this.link}['x2']
+    ('DomNode:tl:link:' + this.lid).y2 = ${this.link}['y2']
+    ('DomNode:tl:link:' + this.lid).visibility = None if this.link != None else 'hidden'
+TlLane.leave on-setter timeline-lane-leave:
+  WHEN this.leave:
+    ('DomNode:tl:ln:' + this.lid).retire = True
+    ('DomNode:tl:rule:' + this.lid).retire = True
+    ('DomNode:tl:link:' + this.lid).retire = True
+    (this.eid).retire = True
+
+-- ---- the rounds: a dot each ----
+TimelineView.rows on-setter timeline-rows:
+  WHEN this.rows != None:
+    ks = [x['k'] for x in this.rows]
+    gone = [d for d in instances('TlRow') if not (d.rk in ks)]
+    FOR r IN [x for x in this.rows if ${'TlRow:' + str(${x}['k'])}['raw'] != x]:
+      ('TlRow:' + ${r}['k']).raw = r
+    FOR d IN gone:
+      (d.eid).leave = True
+TlRow.rk getter: str(${this.raw}['k'])
+TlRow.cx getter: 130.0 + (${this.raw}['at'] - ${'TimelineView:main'}['t0']) * ${'TimelineView:main'}['kx']
+TlRow.cy getter: ${'TlLane:' + str(${this.raw}['r'])}['y']
+TlRow.look getter: None if this.raw == None else 'tl-ref' if (${this.raw}['f'] or '') != '' else ('tl-end' if ${this.raw}['e'] == True else 'tl-work')
+TlRow.shown getter: None if this.raw == None else this.cx >= 126 and this.cx <= 984 and (${'TimelineView:main'}['filter'] == None or ${'TimelineView:main'}['filter'] == ${this.raw}['s'])
+TlRow.raw on-setter timeline-dot:
+  WHEN this.raw != None:
+    ('DomNode:tl:c:' + str(${this.raw}['k'])).parent = 'DomNode:tl:dots'
+    ('DomNode:tl:c:' + str(${this.raw}['k'])).tag = 'circle'
+    ('DomNode:tl:c:' + str(${this.raw}['k'])).r = 4.5
+TlRow.look on-setter timeline-dot-class:
+  WHEN this.raw != None:
+    ('DomNode:tl:c:' + this.rk).class = this.look
+TlRow.cx on-setter timeline-dot-x:
+  WHEN this.raw != None and this.cx != None:
+    ('DomNode:tl:c:' + this.rk).cx = this.cx
+TlRow.cy on-setter timeline-dot-y:
+  WHEN this.raw != None and this.cy != None:
+    ('DomNode:tl:c:' + this.rk).cy = this.cy
+TlRow.shown on-setter timeline-dot-shown:
+  WHEN this.raw != None and this.shown != None:
+    ('DomNode:tl:c:' + this.rk).visibility = None if this.shown else 'hidden'
+TlRow.leave on-setter timeline-dot-leave:
+  WHEN this.leave:
+    ('DomNode:tl:c:' + this.rk).retire = True
+    (this.eid).retire = True
+
+-- ---- the stage filter with a count each, and the five time labels ----
+TlStage.n getter: len([x for x in ${'TimelineView:main'}['inwin'] if x['s'] == this.k])
+TlStage.label getter: str(this.k) + ' ' + str(this.n)
+TlStage.on getter: ${'TimelineView:main'}['filter'] == this.k
+TlStage.label on-setter timeline-stage-label:
+  WHEN this.label != None:
+    ('DomNode:tl:st:' + this.k).text = this.label
+TlStage.on on-setter timeline-stage-on:
+  WHEN this.on != None:
+    ('DomNode:tl:st:' + this.k).class = 'tl-stage tl-on' if this.on else 'tl-stage'
+TlAx.sec getter: ${'TimelineView:main'}['back'] + ${'TimelineView:main'}['span'] * (4 - this.i) / 4
+TlAx.h getter: num(before(str(this.sec / 3600) + '.', '.'))
+TlAx.m getter: num(before(str((this.sec - this.h * 3600) / 60) + '.', '.'))
+TlAx.text getter: 'now' if this.sec < 1 else ((str(this.h) + ' h ' if this.h > 0 else '') + (str(this.m) + ' min' if (this.m > 0 or this.h == 0) else '') + ' ago')
+TlAx.text on-setter timeline-axis-text:
+  WHEN this.text != None:
+    ('DomNode:tl:ax:' + str(this.i)).text = this.text
+TimelineView.count_text on-setter timeline-count:
+  WHEN this.count_text != None:
+    ('DomNode:tl:count').text = this.count_text
+TimelineView.empty getter: None if not this.open else len(this.rows or []) == 0
+TimelineView.empty on-setter timeline-empty:
+  WHEN this.empty != None:
+    ('DomNode:tl:empty').hidden = not this.empty
+TimelineView.note on-setter timeline-note:
+  WHEN this.open:
+    ('DomNode:tl:note').text = str(this.note or '')
+    ('DomNode:tl:note').hidden = str(this.note or '') == ''
+
+-- ---- the page ----
+TimelineView.open on-setter timeline-draw:
+  WHEN this.open:
+    ('DomNode:tl:root').tag = 'div'
+    ('DomNode:tl:root').parent = 'DomNode:shell:slot:timeline'
+    ('DomNode:tl:root').class = 'tlview'
+    ('DomNode:tl:head').parent = 'DomNode:tl:root'
+    ('DomNode:tl:head').tag = 'div'
+    ('DomNode:tl:head').class = 'tlhead'
+    ('DomNode:tl:count').parent = 'DomNode:tl:head'
+    ('DomNode:tl:count').tag = 'span'
+    ('DomNode:tl:count').class = 'tlcount'
+    ('DomNode:tl:count').role = 'status'
+    ('DomNode:tl:early').parent = 'DomNode:tl:head'
+    ('DomNode:tl:early').tag = 'button'
+    ('DomNode:tl:early').type = 'button'
+    ('DomNode:tl:early').text = 'Earlier'
+    ('DomNode:tl:late').parent = 'DomNode:tl:head'
+    ('DomNode:tl:late').tag = 'button'
+    ('DomNode:tl:late').type = 'button'
+    ('DomNode:tl:late').text = 'Later'
+    ('DomNode:tl:zin').parent = 'DomNode:tl:head'
+    ('DomNode:tl:zin').tag = 'button'
+    ('DomNode:tl:zin').type = 'button'
+    ('DomNode:tl:zin').text = 'Zoom in'
+    ('DomNode:tl:zout').parent = 'DomNode:tl:head'
+    ('DomNode:tl:zout').tag = 'button'
+    ('DomNode:tl:zout').type = 'button'
+    ('DomNode:tl:zout').text = 'Zoom out'
+    ('DomNode:tl:stages').parent = 'DomNode:tl:root'
+    ('DomNode:tl:stages').tag = 'div'
+    ('DomNode:tl:stages').class = 'tlstages'
+    ('DomNode:tl:stages').role = 'group'
+    ('DomNode:tl:stages').aria-label = 'Show one stage only'
+    ('DomNode:tl:note').parent = 'DomNode:tl:root'
+    ('DomNode:tl:note').tag = 'div'
+    ('DomNode:tl:note').class = 'tlnote'
+    ('DomNode:tl:note').hidden = True
+    ('DomNode:tl:empty').parent = 'DomNode:tl:root'
+    ('DomNode:tl:empty').tag = 'div'
+    ('DomNode:tl:empty').class = 'tlnote'
+    ('DomNode:tl:empty').text = 'No round has been recorded yet: the rounds are written as the stages answer, and kept for a day.'
+    ('DomNode:tl:body').parent = 'DomNode:tl:root'
+    ('DomNode:tl:body').tag = 'div'
+    ('DomNode:tl:body').class = 'tlbody'
+    ('DomNode:tl:svg').parent = 'DomNode:tl:body'
+    ('DomNode:tl:svg').tag = 'svg'
+    ('DomNode:tl:svg').class = 'tlsvg'
+    ('DomNode:tl:svg').viewBox = '0 0 1000 120'
+    ('DomNode:tl:svg').role = 'img'
+    ('DomNode:tl:svg').aria-label = 'The rounds of each reactor on a time axis. A dot is one stage that was answered; a line joins a reactor to the one that started it.'
+    ('DomNode:tl:axis').parent = 'DomNode:tl:svg'
+    ('DomNode:tl:axis').tag = 'g'
+    ('DomNode:tl:lines').parent = 'DomNode:tl:svg'
+    ('DomNode:tl:lines').tag = 'g'
+    ('DomNode:tl:dots').parent = 'DomNode:tl:svg'
+    ('DomNode:tl:dots').tag = 'g'
+    FOR s IN this.stages:
+      ('DomNode:tl:st:' + s).parent = 'DomNode:tl:stages'
+      ('DomNode:tl:st:' + s).tag = 'button'
+      ('DomNode:tl:st:' + s).type = 'button'
+      ('DomNode:tl:st:' + s).class = 'tl-stage'
+      ('TlStage:' + s).k = s
+    FOR i IN [0, 1, 2, 3, 4]:
+      ('DomNode:tl:ax:' + str(i)).parent = 'DomNode:tl:axis'
+      ('DomNode:tl:ax:' + str(i)).tag = 'text'
+      ('DomNode:tl:ax:' + str(i)).class = 'tl-ax'
+      ('DomNode:tl:ax:' + str(i)).x = 130 + 212.5 * i
+      ('DomNode:tl:ax:' + str(i)).y = 12
+      ('DomNode:tl:ax:' + str(i)).text-anchor = 'start' if i == 0 else ('end' if i == 4 else 'middle')
+      ('TlAx:' + str(i)).i = i
+    ('Nav:timeline').filled = True
+    this.span = 21600
+    this.back = 0
+    this.polling = True
+    this.seq = 1
+    this.last = clock
+    ('Fetch:tl:rows').request = {'timeout_s': 20, 'id': 'tl-1', 'url': '/mcp', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': str({'jsonrpc': '2.0', 'id': 1, 'method': 'tools/call', 'params': {'name': 'run_cliff', 'arguments': {'code': this.code}}})}
+
+-- ---- the read: poll_s after the last answer, one at a time, only in front and not hidden ----
+TimelineView.poll_s getter: 10
+Shell.tick on-setter timeline-poll:
+  WHEN this.open and ${'TimelineView:main'}['open'] and ${'Nav:timeline'}['active'] == True and not ${'Conn:page'}['hidden'] and (not ${'TimelineView:main'}['polling'] or this.tick - (${'TimelineView:main'}['last'] or 0) >= 30) and this.tick - (${'TimelineView:main'}['last'] or 0) >= ${'TimelineView:main'}['poll_s']:
+    n = (${'TimelineView:main'}['seq'] or 0) + 1
+    ('TimelineView:main').seq = n
+    ('TimelineView:main').polling = True
+    ('TimelineView:main').last = this.tick
+    ('Fetch:tl:rows').request = {'timeout_s': 20, 'id': 'tl-' + str(n), 'url': '/mcp', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': str({'jsonrpc': '2.0', 'id': n, 'method': 'tools/call', 'params': {'name': 'run_cliff', 'arguments': {'code': ${'TimelineView:main'}['code']}}})}
+Fetch.tlq getter:
+  rq = this.request_result
+  bd = json(str(${rq}['body'] or ''))
+  jd = bd if bd is Dict else {}
+  hs = ${rq}['http_status']
+  cs = ${${jd}['result']}['content'] or []
+  er = ${jd}['error']
+  {'ok': ${rq}['status'] == 'ok' and hs != None and hs >= 200 and hs < 300 and not er and not ${${jd}['result']}['isError'], 'text': ${cs[0]}['text'] if len(cs) > 0 else None, 'why': (str(${rq}['head'] or 'the request failed') if ${rq}['status'] != 'ok' else ('the seat answered ' + str(hs)))} if rq != None else None
+Fetch.tlq on-setter timeline-got:
+  WHEN this.eid == 'Fetch:tl:rows' and this.tlq != None:
+    rs = json(str(${this.tlq}['text'] or 'null'))
+    good = ${this.tlq}['ok'] and rs is Dict and ${rs}['rows'] is List
+    ('TimelineView:main').polling = False
+    ('TimelineView:main').note = '' if good else 'The seat did not give the rounds: ' + str(${this.tlq}['why']) + '. The view keeps what it has and asks again.'
+    FOR z IN ([1] if good else []):
+      ('TimelineView:main').now = ${rs}['now']
+      ('TimelineView:main').rows = ${rs}['rows']
+
+-- ---- the controls: the buttons and the wheel change the window, a stage button filters, a dot opens its card ----
+DomNode.clicked on-setter timeline-click:
+  WHEN this.eid == 'DomNode:tl:zin':
+    ('TimelineView:main').span = max(300, ${'TimelineView:main'}['span'] / 2)
+  ELSE WHEN this.eid == 'DomNode:tl:zout':
+    ('TimelineView:main').span = min(86400, ${'TimelineView:main'}['span'] * 2)
+  ELSE WHEN this.eid == 'DomNode:tl:early':
+    ('TimelineView:main').back = min(86400, ${'TimelineView:main'}['back'] + ${'TimelineView:main'}['span'] / 2)
+  ELSE WHEN this.eid == 'DomNode:tl:late':
+    ('TimelineView:main').back = max(0, ${'TimelineView:main'}['back'] - ${'TimelineView:main'}['span'] / 2)
+  ELSE WHEN startswith(this.eid, 'DomNode:tl:st:'):
+    ('TimelineView:main').filter = None if ${'TimelineView:main'}['filter'] == after(this.eid, 'DomNode:tl:st:') else after(this.eid, 'DomNode:tl:st:')
+  ELSE WHEN startswith(this.eid, 'DomNode:tl:c:'):
+    ('TimelineView:main').selected = after(this.eid, 'DomNode:tl:c:')
+DomNode.wheel on-setter timeline-wheel:
+  WHEN this.eid == 'DomNode:tl:svg':
+    ('TimelineView:main').span = max(300, min(86400, ${'TimelineView:main'}['span'] * (1.0 + ${this.wheel}['dy'] * 0.001)))
+
+-- ---- the card of a round (the shell's slide-over panel) ----
+TimelineView.card getter:
+  WHEN this.selected == None or ${'TlRow:' + str(this.selected)}['raw'] == None: None
+  ELSE:
+    r = ${'TlRow:' + str(this.selected)}['raw']
+    {'title': str(r['s']) + (' (ended the turn)' if r['e'] == True else ''), 'sub': str(r['r']) + (' · started by ' + str(r['p']) if (r['p'] or '') != '' else ''), 'note': ('Refused: ' + str(r['f'])) if (r['f'] or '') != '' else '', 'rows': concat([{'key': 'a1', 'label': 'Stage', 'text': str(r['s'])}, {'key': 'a2', 'label': 'Went to', 'text': str(r['x']) if (r['x'] or '') != '' else 'the turn ended'}, {'key': 'a3', 'label': 'Took', 'text': (str(r['took']) + ' s') if r['took'] != None else 'not known'}], ([{'key': 'a4', 'label': 'It said', 'text': str(r['note'])}] if (r['note'] or '') != '' else []), [{'key': 'b' + str(q[0]), 'label': 'Wrote', 'text': str(q[1]), 'target': str(q[1])} for q in fold([], [concat(acc, [[len(acc), x]]) for x in (r['ed'] or [])])])}
+TimelineView.card on-setter timeline-panel:
+  WHEN this.card != None:
+    ('Panel:detail').owner = 'timeline'
+    ('Panel:detail').title = ${this.card}['title']
+    ('Panel:detail').sub = ${this.card}['sub']
+    ('Panel:detail').note = ${this.card}['note']
+    ('Panel:detail').rows = ${this.card}['rows']
+    ('Panel:detail').open = True
+  ELSE WHEN ${'Panel:detail'}['owner'] == 'timeline' and ${'Panel:detail'}['open']:
+    ('Panel:detail').open = False
+Panel.open on-setter timeline-panel-closed:
+  WHEN this.owner == 'timeline' and this.open == False and ${'TimelineView:main'}['selected'] != None:
+    ('TimelineView:main').selected = None
+-- a written entity opens in the Field view when the page has one
+Panel.picked on-setter timeline-panel-pick:
+  WHEN this.owner == 'timeline' and this.picked != None and ${'Nav:field'}['title'] != None:
+    ('Scene:field').selected = this.picked
+    ('Shell:main').view = 'field'

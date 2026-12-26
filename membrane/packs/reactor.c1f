@@ -646,6 +646,9 @@ Reactor.sact on-setter reactor-stage-got:
     sl_routes = this.sroutes if sl_ok else []
     this.sfed = ([] if (sl_end or sl_name == 'advance') else [x for x in sl_fed if x != sl_name]) if (sl_taken and sl_name != 'chat') else this.sfed
     this.sinput = ({} if sl_end else dict([[k, concat((sl_in0[k] if (k != sl_name and not (sl_name == 'advance' and k == 'chat') and k in keys(sl_in0)) else []), [r[1] for r in sl_routes if r[0] == k])] for k in distinct(concat(keys(sl_in0), [r[0] for r in sl_routes]))])) if (sl_taken and sl_name != 'chat') else (dict([[k, sl_in0[k]] for k in keys(sl_in0) if k != 'chat']) if (sl_taken and sl_ok) else this.sinput)
+    -- THE RECORD OF THE ROUND (docs/reactor.md, "The record of the rounds"): ONE row, written once by the answer and never changed (no cascade per beat); the class is not exported; `Boot.old_rounds` retires old rows
+    FOR rr IN (['Round:' + this.eid + ':' + str(this.n)] if sl_taken else []):
+      (rr) = Round(reactor: this.eid, n: this.n, parent: (str(this.born_by) if startswith(replace(str(this.born_by), 'membrane::', ''), 'Reactor:') else ''), stage: sl_name, at: clock, took: (clock - this.asked_at if this.asked_at != None else None), exit: (sl_names[sl_next] if sl_next != None else ''), ends: sl_end == True, edits: (head(distinct([p[0] for p in sl_pairs]), 8) if (sl_ok and sl_name == 'edit') else []), refused: (head(str(sl_bad), 120) if sl_bad != None else ''), note: (head(str(sl_list[0][0]), 120) if (sl_ok and sl_name in ['think', 'advance'] and len(sl_list or []) > 0) else ''))
     this.serr = sl_bad
     this.sheard = (concat(this.sheard or [], this.sseenq or []) if sl_name == 'examine' else [m['eid'] for m in (${this.eid}['unanswered'] or []) if m['eid'] in (this.sheard or [])]) if (sl_taken and sl_name != 'chat') else this.sheard
     this.fin = this.n
@@ -742,3 +745,13 @@ Reactor.swant on-setter reactor-stage-ask:
     FOR old IN (['membrane::LlmRequest:' + sl_old] if sl_lost else []):
       (old).retire = True
     this.n = (this.n or 0) + 1
+
+-- THE ROUND ROWS (docs/reactor.md, "The record of the rounds"): `Round:<reactor>:<n>` {reactor, n, parent, stage, at, took, exit, ends, edits, refused, note}, written by the answer of a stage (`reactor-stage-got`). Not exported to peers (no EXPORT).
+Round.kind getter: 'round'
+-- RETENTION: rows older than `round_keep` seconds (24 h: A PROPOSAL, NOT APPROVED) are retired by the sweep; the list is read again when a Round or a Reactor is born or retired (as `Boot.orphan_llm`: no period, no timer)
+Boot.round_keep getter: 86400
+Boot.old_rounds getter: [x for x in instances('Round') if clock - num(x.at or 0) > this.round_keep] if (this.started != None and len(instances('Reactor')) >= 0) else None
+Boot.old_rounds on-setter sweep-old-rounds:
+  WHEN this.old_rounds != None:
+    FOR r IN this.old_rounds:
+      (r).retire = True

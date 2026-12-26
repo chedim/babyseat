@@ -90,6 +90,23 @@ html, body { height: 100%; }
 .flegend .fdot { width: 10px; height: 10px; }
 .fnote { padding: 6px 10px; background: var(--note); color: var(--note-ink); font-size: 12px; }
 
+/* the timeline as a view pack (membrane/apps/barest.c1f/timeline_view.c1f): the rounds of each reactor on a time axis, an SVG drawn by DomNode entities */
+.tlview { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.tlhead, .tlstages { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-bottom: 1px solid var(--line); }
+.tlcount { margin-right: auto; color: var(--mute); font-size: 12px; }
+.tl-stage { font-size: 12px; }
+.tl-stage.tl-on { background: var(--accent); color: var(--accent-ink); }
+.tlbody { flex: 1; min-height: 0; overflow: auto; }
+.tlnote { padding: 6px 10px; background: var(--note); color: var(--note-ink); font-size: 12px; }
+.tlsvg { width: 100%; display: block; touch-action: pan-y; color: var(--ink); }
+.tlsvg text { font: 11px var(--mono); fill: var(--mute); pointer-events: none; }
+.tlsvg .tl-rule { stroke: var(--line); stroke-width: 1; }
+.tlsvg .tl-link { stroke: var(--edge); stroke-width: 1; stroke-dasharray: 3 3; }
+.tlsvg circle { cursor: pointer; stroke: var(--panel); stroke-width: 1; }
+.tlsvg .tl-work { fill: #2f7fd6; }
+.tlsvg .tl-end { fill: #e08a1e; }
+.tlsvg .tl-ref { fill: #2f7fd6; stroke: #c43b2e; stroke-width: 2; }
+
 @media (max-width: 800px) {
   .shell-body { flex-direction: column; padding: 8px 16px 76px; }
   .conn { margin-left: 0; }
