@@ -639,5 +639,43 @@ fn a_queue_the_last_run_left_with_a_landed_request_and_a_hold_goes_on_after_a_re
     let _ = std::fs::remove_dir_all(dir);
 }
 
+#[test]
+fn a_thousand_waiting_asks_do_not_stop_the_queue_the_line_is_read_in_a_bounded_number_of_steps() {
+    // the Lenovo (2026-12-26): 1006 asks waiting (recall notes, field terms, notes): `ask_rows` read them all in ONE evaluation and went past the step budget (100,000 steps: an Error), so the queue knew no text and sent nothing for a day
+    let h = seat();
+    hold_link(&h);
+    box_(&h);
+    for i in 0..1100 {
+        let (key, of) = if i % 3 == 0 { (format!("FieldTerm:g{i}"), format!("FieldTerm:g{i}")) } else { (format!("Memory:rq-g{i}"), format!("Memory:rq-g{i}")) };
+        h.born(&format!("membrane::Embed:ask:{key}"), "EmbedAsk", props(json!({"of": of, "state": "pending", "at": 1.0 + i as f64, "parents": ["cls:embed", "cls:embedask"]})), "person");
+    }
+    h.pump();
+    say(&h, "m1", "A real message.", true);
+    open_link(&h);
+    assert_eq!(inputs(&h), ["A real message."], "{}", h.get(Q, "ask_rows").to_string().chars().take(200).collect::<String>());
+    answer(&h);
+    assert_eq!(h.get(&body("m1"), "embedded"), json!(true));
+}
+
+#[test]
+fn asks_of_texts_that_were_never_stored_are_let_go_and_do_not_hold_the_queue() {
+    // the Lenovo (2026-12-26): 779 asks named recall notes `Memory:rq-...` that have no row at all (not retired: never there after a restart); the oldest of them was "not known" for ever and the queue waited for it
+    let h = seat();
+    hold_link(&h);
+    box_(&h);
+    for i in 0..5 {
+        h.born(&format!("membrane::Embed:ask:Memory:rq-ghost{i}"), "EmbedAsk", props(json!({"of": format!("Memory:rq-ghost{i}"), "state": "pending", "at": 1.0 + i as f64, "parents": ["cls:embed", "cls:embedask"]})), "person");
+        h.born(&format!("membrane::Embed:ask:FieldTerm:ghost{i}"), "EmbedAsk", props(json!({"of": format!("FieldTerm:ghost{i}"), "state": "pending", "at": 10.0 + i as f64, "parents": ["cls:embed", "cls:embedask"]})), "person");
+    }
+    h.pump();
+    say(&h, "m1", "A real message.", true);
+    open_link(&h);
+    assert_eq!(inputs(&h), ["A real message."], "the asks of texts that are not there do not hold the text that is");
+    answer(&h);
+    assert_eq!(h.get(&body("m1"), "embedded"), json!(true));
+    assert!(!h.snapshot().keys().any(|k| k.starts_with("membrane::Embed:ask:")), "the asks of the missing texts are retired: {:?}", h.snapshot().keys().filter(|k| k.contains("Embed:ask")).count());
+    assert_eq!(state(&h), json!("idle"));
+}
+
 const STURN: &str = "membrane::Chat:session:s1:message:t9:turn";
 
