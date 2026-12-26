@@ -18,6 +18,7 @@ function world() {
   f.set_pack('dom', "PACK dom 1\nDomNode.tag getter: this.tag or 'div'\n");
   f.set_pack('fetch', read('../../membrane/packs/fetch.c1f'));
   f.set_pack('shell_view', read('../../membrane/apps/barest.c1f/shell_view.c1f'));
+  f.set_pack('now_view', read('../../membrane/apps/barest.c1f/now_view.c1f'));
   for (const n of ['ide_data', 'ide_view']) f.set_pack(n, app(n));
   assert.deepEqual(JSON.parse(f.pack_errors()), {}, 'the packs load');
   const w = { f, t: T0, log: [] };
@@ -55,10 +56,11 @@ const node = (w, m) => w.n('DomNode:ide:node:' + m);
 scenario('the shell registers the Map tab', () => {
   const w = world(); w.open();
   assert.equal(w.n('Nav:ide').title, 'Map'); assert.ok(w.n('Nav:ide').order > 10);
+  assert.equal(w.n('Nav:ship').title, 'Ship'); assert.ok(w.n('Nav:ship').order < w.n('Nav:now').order, 'the ship is before the Now page');
 });
 
 scenario('nothing is read while the tab is not in front; one read when it is, the door run_cliff of IdeBoard:main.data', () => {
-  const w = world(); w.open(); w.tick(); w.tick();
+  const w = world(); w.open(); w.write('Shell:main', 'view', 'now'); w.tick(); w.tick();
   assert.equal(w.reqs(), 0, 'no tab, no read');
   w.show('ide'); w.tick();
   const rq = w.asked();
@@ -121,6 +123,55 @@ scenario('the same data again draws nothing again (no work between changes)', ()
   const k = w.log.length; w.tick(); w.reply(DATA); w.tick(0.1);
   const again = w.log.filter((e, i) => i >= k && e.eid.startsWith('DomNode:ide:') && e.prop !== 'request');
   assert.equal(again.length, 0, 'no DomNode written: ' + JSON.stringify(again.slice(0, 3)));
+});
+
+const SHIP = 'DomNode:ide:ship';
+const home = () => { const w = world(); w.open(); w.tick(); w.reply(DATA); w.tick(0.1); return w; };
+scenario('the ship is the home of the page: it is shown at once, draws a canvas, and hands the canvas ONE value', () => {
+  const w = home(); const sh = w.n('Shell:main');
+  assert.equal(sh.view, 'ship'); assert.equal(w.n('Nav:ship').active, true); assert.equal(w.n('Nav:now').active, false);
+  assert.equal(w.n(SHIP).tag, 'canvas'); assert.equal(w.n(SHIP).parent, 'DomNode:ide:sroot'); assert.equal(w.n('DomNode:ide:sroot').parent, 'DomNode:shell:slot:ship');
+  const v = w.n(SHIP).ship; assert.equal(v.mods.length, 5); assert.equal(v.sel, null); assert.equal(v.pick, null);
+  const b = v.mods.find((m) => m.n === 'b'); assert.deepEqual([b.l, b.s, b.w, b.i, b.u], [1, 'being rebuilt', true, ['a', 'cliffvm'], ['x']]);
+  assert.equal(v.mods.find((m) => m.n === 'cliffvm').l, 0); assert.equal(v.mods.find((m) => m.n === 'x').l, 2);
+  assert.equal(w.n('DomNode:ide:sc:parked').text, 'parked · 1'); assert.equal(w.n('DomNode:ide:sl:a').parent, 'DomNode:ide:slrow', 'the parts are also a list of buttons (keyboard)');
+  const k = w.log.length; w.tick(); w.reply(DATA); w.tick(0.1);
+  assert.equal(w.log.slice(k).filter((e) => e.eid.startsWith('DomNode:ide:') && e.prop !== 'request').length, 0, 'the same data writes nothing to the canvas');
+});
+scenario('the filter of the ship dims the others through the value', () => {
+  const w = home(); w.write('DomNode:ide:sc:parked', 'clicked', w.t + 1);
+  assert.equal(w.n(SHIP).ship.pick, 'parked'); assert.ok(w.n(SHIP).ship.mods.length === 5);
+  w.write('DomNode:ide:sc:all', 'clicked', w.t + 2); assert.equal(w.n(SHIP).ship.pick, null);
+});
+scenario('a click on a part pushes the Now page with the module as its topic: the card above the chat, the reference in the draft', () => {
+  const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 });
+  const sh = w.n('Shell:main'); assert.equal(sh.view, 'now'); assert.deepEqual(sh.stack, [{ view: 'now', topic: 'IdeModule:a' }]); assert.equal(sh.topic, 'IdeModule:a');
+  assert.equal(w.n('Nav:now').active, true);
+  assert.equal(w.n(SHIP).ship.sel, 'a', 'the ship keeps the selection');
+  const t = w.n('DomNode:ide:topic'); assert.equal(t.parent, 'DomNode:now:main'); assert.equal(t.hidden, false); assert.match(w.n('DomNode:ide:topic:head').text, /^a\b/);
+  const rows = ['k0', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7'].map((k) => w.n('DomNode:ide:topic:r:' + k).text);
+  assert.equal(rows[0], 'State: stable'); assert.equal(rows[3], 'Imports: cliffvm'); assert.equal(rows[4], 'Imported by: b x'); assert.equal(rows[5], 'Docs: docs/a.md'); assert.match(rows[7], /c2 x gets a view · c1 first a/);
+  assert.equal(w.n('DomNode:now:input').value, 'IdeModule:a '); assert.equal(w.n('NowComposer:main').draft, 'IdeModule:a ');
+  w.write(SHIP, 'picked', { id: 'b', time: w.t + 2 });
+  assert.equal(w.n('Shell:main').stack.length, 2); assert.equal(w.n('DomNode:now:input').value, 'IdeModule:b ');
+});
+scenario('Back (and the card\'s Close) pops to the ship and takes the reference out of the draft; the person\'s own words stay', () => {
+  const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 });
+  w.write('DomNode:shell:back', 'clicked', w.t + 2);
+  assert.equal(w.n('Shell:main').view, 'ship'); assert.equal(w.n('Nav:ship').active, true); assert.equal(w.n('DomNode:ide:topic').hidden, true);
+  assert.equal(w.n('DomNode:now:input').value, ''); assert.equal(w.n(SHIP).ship.sel, 'a', 'the part stays selected on the ship');
+  w.write(SHIP, 'picked', { id: 'a', time: w.t + 3 }); w.write('DomNode:now:input', 'value', 'IdeModule:a why is it rebuilt?'); w.write('DomNode:ide:topic:x', 'clicked', w.t + 4);
+  assert.equal(w.n('Shell:main').view, 'ship'); assert.equal(w.n('DomNode:now:input').value, 'IdeModule:a why is it rebuilt?', 'a draft the person wrote is not erased');
+});
+scenario('a click on empty space clears the selection and pushes nothing; the list of parts opens a part too; the Now tab is the plain chat', () => {
+  const w = home(); w.write('DomNode:ide:sl:b', 'clicked', w.t + 1); assert.equal(w.n('Shell:main').topic, 'IdeModule:b'); w.write('DomNode:shell:back', 'clicked', w.t + 2);
+  assert.equal(w.n(SHIP).ship.sel, 'b'); w.write(SHIP, 'picked', { id: null, time: w.t + 3 }); assert.equal(w.n(SHIP).ship.sel, null); assert.equal(w.n('Shell:main').view, 'ship');
+  w.write(SHIP, 'picked', { id: 'a', time: w.t + 4 }); w.write('DomNode:shell:nav:now', 'clicked', w.t + 5);
+  assert.equal(w.n('Shell:main').view, 'now'); assert.deepEqual(w.n('Shell:main').stack, []); assert.equal(w.n('DomNode:ide:topic').hidden, true, 'no topic: the chat as it is');
+});
+scenario('a canvas that cannot draw falls back to the Now page (the deck view stays in the Map tab)', () => {
+  const w = home(); w.write(SHIP, 'picked', { id: null, error: 'no 2d context', time: w.t + 1 });
+  assert.equal(w.n('Shell:main').view, 'now'); w.write('DomNode:shell:nav:ide', 'clicked', w.t + 2); assert.equal(w.n('Nav:ide').active, true);
 });
 
 console.log(n + ' scenarios passed');

@@ -1,0 +1,36 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- The ship as the home of the page, on the real host with the real stylesheet (docs/babyide.md, "The ship"): run by ship_page.test.mjs in headless Chrome. -->
+<link rel="stylesheet" href="/membrane/apps/barest.c1f/ui/app.css">
+<style>html, body { margin: 0; height: 100%; } #mount { position: fixed; inset: 0; }</style>
+<body>
+<div id="mount"></div>
+<pre id="result" style="display:none">pending</pre>
+<script type="module">
+import { start } from '/membrane/apps/barest.c1f/ui/fieldvm.js';
+const frame = () => new Promise(r => setTimeout(r, 60));
+const res = {};
+const txt = async (p) => (await fetch(p)).text();
+try {
+  const packs = {};
+  for (const [n, p] of [['fetch', '/membrane/packs/fetch.c1f'], ['shell_view', '/membrane/apps/barest.c1f/shell_view.c1f'], ['now_view', '/membrane/apps/barest.c1f/now_view.c1f'],
+    ['ide_data', '/membrane/apps/babyide.c1f/ide_data.c1f'], ['ide_view', '/membrane/apps/babyide.c1f/ide_view.c1f']]) packs[n] = await txt(p);
+  const host = await start(document.getElementById('mount'), { packs });
+  window.__host = host; res.errors = host.errors; host.schedule = (fn) => setTimeout(fn, 0);
+  const pack = (eid, prop, v) => { host.f.write(eid, prop, JSON.stringify(v), 1); host.pending.push({ eid, prop, new: v }); host.flush(); };
+  host.feed('Shell:main', 'Shell', { tz: 0 }, true);
+  host.feed('Conn:page', 'Conn', { hidden: false }, true);
+  pack('Shell:main', 'open', true);
+  await frame();
+  window.api = {
+    frame, pack,
+    state: () => { const s = JSON.parse(host.f.get('Shell:main')); return { view: s.view, stack: s.stack || [], topic: s.topic ?? null, back: !host.nodes.get('DomNode:shell:back').hidden }; },
+    feed: async (data) => { pack('IdeData:main', 'data', data); await frame(); await frame(); },
+    ship: () => host.ships && host.ships.get('DomNode:ide:ship'),
+    topic: () => { const t = host.nodes.get('DomNode:ide:topic'); const i = host.nodes.get('DomNode:now:input'); return t ? { hidden: t.hidden, text: t.textContent, draft: i ? i.value : null } : null; },
+    mount: () => document.getElementById('mount'),
+  };
+  res.ready = true; res.done = true;
+} catch (e) { res.error = String(e && e.stack || e); res.done = true; }
+document.getElementById('result').textContent = JSON.stringify(res);
+</script>

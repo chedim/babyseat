@@ -167,7 +167,7 @@ Shell.top getter: this.stack[len(this.stack) - 1] if len(this.stack or []) > 0 e
 Shell.topic getter: ${this.top}['topic'] if this.top != None else None
 Shell.open on-setter shell-home-open:
   WHEN this.open and this.view == None:
-    this.view = this.home
+    this.view = ([${h}['view'] for h in sort_by([{'view': x.view, 'rank': 0 - num(x.rank or 0)} for x in instances('Home') if x.view != None], 'rank')] or ['now'])[0]
 Home.view on-setter shell-home-arrives:
   WHEN ${'Shell:main'}['open'] and this.view != None and len(${'Shell:main'}['stack'] or []) == 0:
     ('Shell:main').view = ([${h}['view'] for h in sort_by([{'view': x.view, 'rank': 0 - num(x.rank or 0)} for x in instances('Home') if x.view != None], 'rank')] or ['now'])[0]

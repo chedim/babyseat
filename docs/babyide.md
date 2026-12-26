@@ -35,13 +35,28 @@ Loaded as the pm app is (docs/pm.md): `cliffvm run <the packs of apps/barest.pac
 - **Docs.** `doc` is `docs/<name>.md` when that file exists.
 - **babyclaude.** A node shows `◆ babyclaude` beside the module `IdeWorker:claude-code.on` names.
 
-## The page: the Map tab
+## The page: the ship (home), the component page, the Map tab
 
-`Nav:ide` ("Map", order 32 (proposal)); page packs that `IMPORT dom` (the door sends them to the page with the barest app's own). On the shell's tick, while the tab is in front, one `run_cliff` of the door reads `IdeBoard:main.data` (`{modules, workers, states}`); nothing else reads and nothing is written to the seat. The page draws when the data or a pick changes: there is no animation loop, and a read that brings the same data writes nothing.
+babyide is a custom UI: its HOME (docs/shell-activities.md) is the ship. The app writes `Home:ide` (view `ship`, rank 10) and registers `Nav:ship` ("Ship", order 3), so the page opens on the ship; the barest seat loads no such entity and keeps the chat as its home. Page packs `IMPORT dom` (the door sends them to the page with the barest app's own). While the ship or the Map tab is in front, on the shell's tick, one `run_cliff` of the door reads `IdeBoard:main.data` (`{modules, workers, states}`); nothing else reads and nothing is written to the seat.
 
-- Three decks (`Bridge · apps`, `Decks · packs`, `Engine room · engine and peers`), a node per module, coloured by state: solid border stable, thick `--accent` border under construction, thick double `--bad` border being rebuilt, dashed and faded parked (a state is never colour alone: the legend says it, and the card says it in words).
-- The buttons above the decks are the filter by state (with the counts) and the legend.
-- A click on a node opens the shell's detail panel with the card: State, Note, Branch, Since, Imports, Imported by, Docs, Working here, Last commits; the node is marked, what it imports gets a green outline and what imports it a dotted one. (Edges are shown by this marking and not by drawn lines: a line per edge needs a canvas, and the page was just made light.)
+### The ship
+
+`ide_view.c1f` writes ONE value, `ship` `{mods, sel, pick}`, to a canvas (`DomNode:ide:ship`); `ui/ship_canvas.js` draws it and nothing else (the host hook `ship` of `ui/fieldvm.js` mirrors `head`: a press that is not a drag comes back as `picked` `{id, time}`, `id` none for empty space). It is real 3D on a plain 2D canvas: a perspective projection, faces sorted far to near, flat shading, no library and no WebGL. There is no loop at rest: a frame is drawn when the value changes and one frame per change of the view (a drag, the wheel, a change of the part under the pointer); a hidden page draws nothing and draws once when shown again.
+
+- **Parts, generated, no model.** Every module is a part made from its own data: the shape from a hash of its name (engines: cylinders and tanks, compartments: boxes, stacks, tanks and masts, bridge: boxes with a dome, masts, stacks), the proportions from the same hash, the size from how connected it is (`imports + importers`; `d`, the lines of its files, when the data has it: the data has none yet), the kind from its layer (the stern is the engine room: engine and peers, the middle the packs, the bow the apps).
+- **Place.** A stable grid per section, a cell from the hash of the name (a module keeps its place when others come, unless two collide; past the last cell a second deck is stacked).
+- **State on the hull.** stable: lit windows; under construction: scaffolding, a crane and an orange lamp; being rebuilt: open panels (a dark recess edged in red, two flaps); parked: a dark hull with no light. The state's colour is the accent (never colour alone: the legend and the card say it in words).
+- **Pipes.** Every import is a faint line over the ship; with a part selected its imports are lit green and its importers blue, the rest dims.
+- **babyclaude** is a small cyan pod hovering over the module it works on.
+- **Use.** Drag to turn, wheel to zoom, arrow keys and `+` `-` on the focused canvas; the part under the pointer is lit and named (a redraw only when the part changes); the buttons above are the filter by state (the others dim); below, `The parts as a list (keyboard)` is the same parts as buttons. A canvas that cannot draw sends the page to the Now page (the deck view stays in the Map tab).
+
+### The component page
+
+A click that is not a drag on a part (or on its button in the list) PUSHES an activity: `Shell:main.push = {view: 'now', topic: 'IdeModule:<name>'}`. The centre then is the Now page, the chat, with the module as its topic: its card (State, Note, Branch, Imports, Imported by, Docs, Working here, Last commits) above the chat, and the draft holding the module's reference (`IdeModule:<name>`, the way a person names an entity in a message; the mention rules read it, no new message type). Back (the bar's, or the card's Close) pops to the ship, the card goes and the reference leaves the draft unless the person wrote more; the part stays selected on the ship. A click on empty space clears the selection. The Now tab is the plain chat (the stack is reset).
+
+### The Map tab (the deck view)
+
+The older view stays as the fallback: three decks (`Bridge · apps`, `Decks · packs`, `Engine room · engine and peers`), a node per module, coloured by state: solid border stable, thick `--accent` border under construction, thick double `--bad` border being rebuilt, dashed and faded parked. The buttons above the decks are the filter by state (with the counts) and the legend. A click on a node opens the shell's detail panel with the card, marks the node, what it imports (green outline) and what imports it (dotted).
 
 ### What is missing: the chat box
 
@@ -50,9 +65,12 @@ The page has no chat box that posts as babyclaude. A message is the named partic
 ## Tests
 
 - `seat-tests/tests/ide_1143.rs`: a fixture tree (modules, edges, the built-in rule, states, the written status winning, history by module, docs, babyclaude's `on`, the board's `data`) and this repository (`pm` is an app that imports `boot`).
-- `tests/js/ide_view.test.mjs`: the page packs on the wasm engine (the tab, the read, decks and colours, babyclaude, the filter, the card and the marks, a failed read, no redraw for the same data).
+- `tests/js/ide_view.test.mjs`: the page packs on the wasm engine (the tabs, the read, decks and colours, babyclaude, the filter, the card and the marks, a failed read, no redraw for the same data; the ship as home, its one value, a click that pushes the component page with the topic and the draft, Back, empty space, the list, the canvas that cannot draw).
+- `tests/js/ship_canvas.test.mjs`: the ship's parts (deterministic, from the data; the layout keeps a place; the state on the hull), picking in a fixed camera, hover, a drag that is not a click, a hidden page, no timer, a frame's time.
+- `tests/js/ship_page.test.mjs`: headless Chrome on the real host and stylesheet, this repository's own modules: the ship on a real canvas (a frame about 4 ms), a real click opens the component page, Back, a drag orbits, no long task over 50 ms at rest. `SHOTS=<folder>` saves PNGs.
+- `tests/js/shell_stack.test.mjs`: the activity stack (docs/shell-activities.md).
 
-Not run: the os peer's Process really printing the log (the test writes `log_text`/`status_text`), the app started by `cliffvm run` with a door, a real browser.
+Not run: the os peer's Process really printing the log (the test writes `log_text`/`status_text`), the app started by `cliffvm run` with a door; the real page is tested with the data written to `IdeData:main` (not read through a seat).
 
 ## The proposals (none is approved)
 
@@ -61,7 +79,8 @@ Not run: the os peer's Process really printing the log (the test writes `log_tex
 | the log's window | 300 commits |
 | the tab | `Map`, order 32 |
 | the states | `stable`, `under construction`, `being rebuilt`, `parked`; a change not committed is `under construction` |
-| the look | the borders above; `--accent` for under construction, `--bad` for being rebuilt, green and dotted outlines for the edges |
+| the look (deck view) | the borders above; `--accent` for under construction, `--bad` for being rebuilt, green and dotted outlines for the edges |
+| the ship | cell 2.4 units, sections stern 4x6, middle 8x7, bow 3x4 cells; the hash buckets (shape = hash mod the shapes of the layer, proportions from three bytes of it); size from the number of imports and importers (0.55 to 1.0 of a cell); the accents `#6ee7a0` stable, `#f2b45a` under construction, `#ff7a70` being rebuilt, `#8a97a8` parked; the hull greys; the camera (distance 50, field of view 0.8 rad, wheel 14 to 120); a drag counts from 4 px; the tab `Ship`, order 3; home rank 10 |
 | the deck names | `Bridge`, `Decks`, `Engine room` |
 | the card's five last commits | 5 |
 | the engine and peer list | the ones named in AGENTS.md and `membrama` |

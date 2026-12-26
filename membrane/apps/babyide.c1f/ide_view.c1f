@@ -2,7 +2,7 @@ PACK ide_view 1
 IMPORT dom 1
 IMPORT shell_view 1
 IMPORT ide_data 1
--- THE MAP, A VIEW PACK (docs/babyide.md, "The page"): the modules of the project as nodes on three decks (the apps on top, the packs, the engine and the peers below), coloured by state, babyclaude beside the module it is at. It follows the view-pack contract of
+-- THE MAP, A VIEW PACK (docs/babyide.md, "The page"): the SHIP is babyide's home (`Home:ide`, docs/shell-activities.md): the modules as parts of a 3D ship drawn on a canvas (ui/ship_canvas.js); a click on a part pushes the Now page (the chat) with the module as its TOPIC and its card above the chat; Back returns to the ship. The deck view below (the Map tab) is the older one: the modules of the project as nodes on three decks (the apps on top, the packs, the engine and the peers below), coloured by state, babyclaude beside the module it is at. It follows the view-pack contract of
 -- shell_view.c1f: it registers `Nav:ide` (order 32), draws into `DomNode:shell:slot:ide` when first shown and reads `IdeData:main` (ide_data.c1f). It only reads, and it draws when the data or a pick changes: nothing runs between.
 --   IdeView:main    {pick, sel, on}: `pick` is the state the buttons filter by (none: all), `sel` the module whose card is open.
 -- A node is `DomNode:ide:node:<module>`; a deck is `DomNode:ide:deck:<layer>` with its heading `DomNode:ide:deckh:<layer>`; a state button is `DomNode:ide:chip:<state | all>`.
@@ -11,6 +11,10 @@ Shell.open on-setter ide-register:
   WHEN this.open:
     ('Nav:ide').title = 'Map'
     ('Nav:ide').order = 32
+    ('Nav:ship').title = 'Ship'
+    ('Nav:ship').order = 3
+    ('Home:ide').rank = 10
+    ('Home:ide').view = 'ship'
 
 IdeView.d getter: ${'IdeData:main'}['dict']
 IdeView.states getter: ${this.d}['states'] or []
@@ -97,3 +101,136 @@ DomNode.clicked on-setter ide-click:
     ('Panel:detail').note = ''
     ('Panel:detail').rows = [{'key': 'k0', 'label': 'State', 'text': str(${row}['state'])}, {'key': 'k1', 'label': 'Note', 'text': str(${row}['note'] or '-')}, {'key': 'k2', 'label': 'Branch', 'text': str(${row}['branch'] or '-')}, {'key': 'k3', 'label': 'Since', 'text': (str(localtime(${row}['since'] + ${'IdeView:main'}['tz'])['date']) if ${row}['since'] != None else '-')}, {'key': 'k4', 'label': 'Imports', 'text': join(${row}['imports'] or [], ' ') or '-'}, {'key': 'k5', 'label': 'Imported by', 'text': join(${row}['used_by'] or [], ' ') or '-'}, {'key': 'k6', 'label': 'Docs', 'text': str(${row}['doc'] or '-')}, {'key': 'k7', 'label': 'Working here', 'text': join(${row}['worked_by'] or [], ' ') or '-'}, {'key': 'k8', 'label': 'Last commits', 'text': join([str(${c}['h']) + ' ' + str(${c}['s']) for c in (${row}['commits'] or [])], ' · ') or '-'}]
     ('Panel:detail').open = True
+
+
+-- ---- THE SHIP: babyide's home. A canvas draws the parts (ui/ship_canvas.js); this pack writes ONE value, `ship` {mods, sel, pick}, when the data, the selection or the filter change ----
+IdeView.shipv getter:
+  WHEN not this.son: None
+  ELSE: {'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0} for m in this.mods], 'sel': this.sel, 'pick': this.pick}
+IdeView.shipv on-setter ide-ship-value:
+  WHEN this.son:
+    ('DomNode:ide:ship').ship = this.shipv
+IdeView.shipui getter:
+  WHEN not this.son: {'on': False}
+  ELSE: {'on': True, 'chips': concat([{'k': 'DomNode:ide:sc:all', 'c': 'ide-chip' + (' on' if this.pick == None else ''), 't': 'All · ' + str(len(this.mods))}], [{'k': 'DomNode:ide:sc:' + str(s), 'c': 'ide-chip' + (' on' if this.pick == s else ''), 't': str(s) + ' · ' + str(len([m for m in this.mods if ${m}['state'] == s]))} for s in this.states]), 'list': [{'k': 'DomNode:ide:sl:' + str(${m}['name']), 'c': 'ide-chip' + (' on' if ${m}['name'] == this.sel else ''), 't': str(${m}['name']) + ' · ' + str(${m}['state'])} for m in this.mods], 'note': str(${'IdeData:main'}['note'] or '')}
+IdeView.shipui on-setter ide-ship-ui:
+  WHEN ${this.shipui}['on'] == True:
+    ('DomNode:ide:snote').text = ${this.shipui}['note']
+    ('DomNode:ide:snote').hidden = ${this.shipui}['note'] == ''
+    FOR c IN ${this.shipui}['chips']:
+      (${c}['k']).parent = 'DomNode:ide:sbar'
+      (${c}['k']).tag = 'button'
+      (${c}['k']).type = 'button'
+      (${c}['k']).class = ${c}['c']
+      (${c}['k']).text = ${c}['t']
+    FOR c IN ${this.shipui}['list']:
+      (${c}['k']).parent = 'DomNode:ide:slrow'
+      (${c}['k']).tag = 'button'
+      (${c}['k']).type = 'button'
+      (${c}['k']).class = ${c}['c']
+      (${c}['k']).text = ${c}['t']
+    FOR j IN [j for j in instances('DomNode') if startswith(j.eid, 'DomNode:ide:sl:') and not (j.eid in [${x}['k'] for x in ${this.shipui}['list']])]:
+      (j.eid).retire = True
+    FOR j IN [j for j in instances('DomNode') if startswith(j.eid, 'DomNode:ide:sc:') and not (j.eid in [${x}['k'] for x in ${this.shipui}['chips']])]:
+      (j.eid).retire = True
+
+Nav.active on-setter ship-draw:
+  WHEN this.eid == 'Nav:ship' and this.active == True and not ${'IdeView:main'}['son']:
+    ('DomNode:ide:sroot').tag = 'div'
+    ('DomNode:ide:sroot').class = 'ide-ship'
+    ('DomNode:ide:sroot').parent = 'DomNode:shell:slot:ship'
+    ('DomNode:ide:scss').parent = 'DomNode:ide:sroot'
+    ('DomNode:ide:scss').tag = 'style'
+    ('DomNode:ide:scss').text = ${'IdeData:main'}['css']
+    ('DomNode:ide:snote').parent = 'DomNode:ide:sroot'
+    ('DomNode:ide:snote').tag = 'div'
+    ('DomNode:ide:snote').class = 'ide-note'
+    ('DomNode:ide:snote').role = 'alert'
+    ('DomNode:ide:snote').hidden = True
+    ('DomNode:ide:sbar').parent = 'DomNode:ide:sroot'
+    ('DomNode:ide:sbar').tag = 'div'
+    ('DomNode:ide:sbar').class = 'ide-bar'
+    ('DomNode:ide:ship').parent = 'DomNode:ide:sroot'
+    ('DomNode:ide:ship').tag = 'canvas'
+    ('DomNode:ide:ship').class = 'ide-cv'
+    ('DomNode:ide:ship').tabindex = '0'
+    ('DomNode:ide:ship').aria-label = 'The project as a ship: drag to turn it, wheel to zoom, click a part to open it, arrow keys turn it; the list of parts below is the same'
+    ('DomNode:ide:sleg').parent = 'DomNode:ide:sroot'
+    ('DomNode:ide:sleg').tag = 'div'
+    ('DomNode:ide:sleg').class = 'ide-leg'
+    ('DomNode:ide:sleg').text = 'stern = engine and peers, middle = packs, bow = apps · lit windows = stable, scaffolding and a crane = under construction, open hull = being rebuilt, dark = parked · cyan pod = who is working there · drag turns, wheel zooms, a click opens the part and its chat'
+    ('DomNode:ide:sl').parent = 'DomNode:ide:sroot'
+    ('DomNode:ide:sl').tag = 'details'
+    ('DomNode:ide:sl').class = 'ide-list'
+    ('DomNode:ide:slsum').parent = 'DomNode:ide:sl'
+    ('DomNode:ide:slsum').tag = 'summary'
+    ('DomNode:ide:slsum').text = 'The parts as a list (keyboard)'
+    ('DomNode:ide:slrow').parent = 'DomNode:ide:sl'
+    ('DomNode:ide:slrow').tag = 'div'
+    ('DomNode:ide:slrow').class = 'ide-row'
+    ('Nav:ship').filled = True
+    ('IdeView:main').son = True
+
+-- a press on a part (or on empty space: id none) is written back by the canvas as `picked`; a canvas that cannot draw says so and the page goes to the Now page
+DomNode.picked on-setter ide-ship-pick:
+  WHEN this.eid == 'DomNode:ide:ship' and this.picked != None and ${this.picked}['error'] != None:
+    ('Home:ide').view = None
+    ('Shell:main').view = 'now'
+  ELSE WHEN this.eid == 'DomNode:ide:ship' and this.picked != None:
+    ('IdeView:main').hit = {'n': ${this.picked}['id'], 't': ${this.picked}['time']}
+
+-- a part, opened from the ship or from its list of parts: it is the topic of an activity pushed on the shell's stack (the Now page, the chat); empty space clears the selection
+IdeView.hit on-setter ide-hit:
+  WHEN this.hit != None and ${this.hit}['n'] == None:
+    this.sel = None
+  ELSE WHEN this.hit != None:
+    this.sel = ${this.hit}['n']
+    ('Shell:main').push = {'view': 'now', 'topic': 'IdeModule:' + str(${this.hit}['n']), 'at': ${this.hit}['t']}
+
+DomNode.clicked on-setter ide-ship-click:
+  WHEN startswith(this.eid, 'DomNode:ide:sc:') and this.clicked != None:
+    ('IdeView:main').pick = None if this.eid == 'DomNode:ide:sc:all' else after(this.eid, 'DomNode:ide:sc:')
+  ELSE WHEN startswith(this.eid, 'DomNode:ide:sl:') and this.clicked != None:
+    ('IdeView:main').hit = {'n': after(this.eid, 'DomNode:ide:sl:'), 't': this.clicked}
+
+-- ---- THE COMPONENT'S PAGE: the Now page (the chat) with the module as its topic: the card above the chat, and the module's reference in the draft, so the next message names it (the mention rules read it, docs/semtext-and-legs.md) ----
+IdeView.tmod getter: after(str(${'Shell:main'}['topic']), 'IdeModule:') if startswith(str(${'Shell:main'}['topic'] or ''), 'IdeModule:') else None
+IdeView.trow getter: ([m for m in this.mods if ${m}['name'] == this.tmod] or [None])[0]
+IdeView.tp getter:
+  WHEN ${'NowView:main'}['on'] != True: {'on': False}
+  ELSE WHEN this.trow == None: {'on': True, 'mod': None}
+  ELSE: {'on': True, 'mod': this.tmod, 'title': str(${this.trow}['name']), 'sub': str(${this.trow}['kind']), 'rows': [{'k': 'DomNode:ide:topic:r:k0', 't': 'State: ' + str(${this.trow}['state'])}, {'k': 'DomNode:ide:topic:r:k1', 't': 'Note: ' + str(${this.trow}['note'] or '-')}, {'k': 'DomNode:ide:topic:r:k2', 't': 'Branch: ' + str(${this.trow}['branch'] or '-')}, {'k': 'DomNode:ide:topic:r:k3', 't': 'Imports: ' + (join(${this.trow}['imports'] or [], ' ') or '-')}, {'k': 'DomNode:ide:topic:r:k4', 't': 'Imported by: ' + (join(${this.trow}['used_by'] or [], ' ') or '-')}, {'k': 'DomNode:ide:topic:r:k5', 't': 'Docs: ' + str(${this.trow}['doc'] or '-')}, {'k': 'DomNode:ide:topic:r:k6', 't': 'Working here: ' + (join(${this.trow}['worked_by'] or [], ' ') or '-')}, {'k': 'DomNode:ide:topic:r:k7', 't': 'Last commits: ' + (join([str(${c}['h']) + ' ' + str(${c}['s']) for c in (${this.trow}['commits'] or [])], ' · ') or '-')}]}
+IdeView.tp on-setter ide-topic:
+  WHEN ${this.tp}['on'] == True:
+    ('DomNode:ide:topic').parent = 'DomNode:now:main'
+    ('DomNode:ide:topic').before = 'DomNode:now:note'
+    ('DomNode:ide:topic').tag = 'section'
+    ('DomNode:ide:topic').class = 'ide-topic'
+    ('DomNode:ide:topic').hidden = ${this.tp}['mod'] == None
+    ('DomNode:ide:topic:head').parent = 'DomNode:ide:topic'
+    ('DomNode:ide:topic:head').tag = 'h2'
+    ('DomNode:ide:topic:head').text = str(${this.tp}['title'] or '') + '  ·  ' + str(${this.tp}['sub'] or '')
+    ('DomNode:ide:topic:x').parent = 'DomNode:ide:topic'
+    ('DomNode:ide:topic:x').tag = 'button'
+    ('DomNode:ide:topic:x').type = 'button'
+    ('DomNode:ide:topic:x').class = 'ide-chip'
+    ('DomNode:ide:topic:x').text = 'Close'
+    ('DomNode:ide:topic:x').aria-label = 'Close the component page and go back'
+    FOR r IN ${this.tp}['rows'] or []:
+      (${r}['k']).parent = 'DomNode:ide:topic'
+      (${r}['k']).tag = 'div'
+      (${r}['k']).text = ${r}['t']
+    FOR j IN [j for j in instances('DomNode') if startswith(j.eid, 'DomNode:ide:topic:r:') and not (j.eid in [${x}['k'] for x in (${this.tp}['rows'] or [])])]:
+      (j.eid).retire = True
+IdeView.tp on-setter ide-topic-draft:
+  WHEN ${this.tp}['on'] == True and ${this.tp}['mod'] != None:
+    ('DomNode:now:input').value = 'IdeModule:' + str(${this.tp}['mod']) + ' '
+    ('NowComposer:main').draft = 'IdeModule:' + str(${this.tp}['mod']) + ' '
+    this.tok = 'IdeModule:' + str(${this.tp}['mod'])
+  ELSE WHEN ${this.tp}['on'] == True and this.tok != None and strip(str(${'NowComposer:main'}['draft'] or '')) == this.tok:
+    ('DomNode:now:input').value = ''
+    ('NowComposer:main').draft = ''
+    this.tok = None
+DomNode.clicked on-setter ide-topic-close:
+  WHEN this.eid == 'DomNode:ide:topic:x' and this.clicked != None:
+    ('Shell:main').pop = (${'Shell:main'}['pop'] or 0) + 1
