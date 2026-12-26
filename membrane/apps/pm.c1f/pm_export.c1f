@@ -1,0 +1,60 @@
+PACK pm_export 1
+IMPORT pm 1
+IMPORT fs 1
+-- THE EXPORT OF A PROJECT (docs/pm.md, "Export"): its board and timeline as Markdown, its due dates and milestones as an iCalendar. All of it is getters: they produce the text and write nothing. A file is written by writing a PATH
+-- (`Project.export_md`, `Project.export_ics`): the setter writes the text as the `content` of `fs::File:<path>`, the entity of the graphlink-fs peer (docs/graph-link.md 18b), and clears the path so the same one can be written again.
+-- A date is the seat's own calendar day (`localtime`).
+
+Project.ms getter: [m for m in instances('Milestone') if m.pid == this.id]
+
+-- ---- Markdown ----
+PmTask.date getter: str(localtime(this.due)['date']) if this.due != None else ''
+Milestone.date getter: str(localtime(this.due)['date']) if this.due != None else ''
+PmTask.parts getter: join([x for x in [str(this.owner or ''), ('due ' + this.date if this.due != None else ''), ('est ' + str(this.estimate) if this.estimate != None else ''), join(this.labels or [], ', ')] if x != ''], ', ')
+PmTask.line getter: ('- [x] ' if this.state == 'done' else '- [ ] ') + str(this.title or this.id) + (' (' + this.parts + ')' if this.parts != '' else '')
+-- the tasks of a project, by earliest due (none last), then by title
+Project.ordered getter: sort_by(sort_by([{'title': str(x.title or x.id), 'o': (x.due if x.due != None else 1e18), 's': x.state, 'line': x.line} for x in this.rows], 'title'), 'o')
+Project.board_md getter: join(concat(['## Board'], fold([], [concat(acc, concat(['', '### ' + c[1]], [${x}['line'] for x in this.ordered if ${x}['s'] == c[0]])) for c in [['todo', 'To do'], ['doing', 'Doing'], ['blocked', 'Blocked'], ['done', 'Done']]])), '\n')
+-- the timeline: the milestones and the tasks that have a due, oldest first
+Project.events getter: sort_by(sort_by(concat([{'at': m.due, 'title': str(m.title or m.id), 'line': '- ' + m.date + ' · milestone · ' + str(m.title or m.id) + (' · late' if m.late else '') + ' · ' + str(m.done_count) + ' of ' + str(m.total) + ' done'} for m in this.ms if m.due != None], [{'at': x.due, 'title': str(x.title or x.id), 'line': '- ' + x.date + ' · task · ' + str(x.title or x.id) + (' · overdue' if x.overdue else (' · done' if x.state == 'done' else ''))} for x in this.rows if x.due != None]), 'title'), 'at')
+Project.timeline_md getter: join(concat(['## Timeline', ''], [${e}['line'] for e in this.events]), '\n')
+Project.markdown getter: '# ' + str(this.title or this.id) + '\n\n' + this.state + ' · ' + str(this.done_count) + ' of ' + str(this.total) + ' done\n\n' + this.board_md + '\n\n' + this.timeline_md + '\n'
+
+-- ---- iCalendar (RFC 5545) ----
+-- the stamp: the latest change of the project's entities, as UTC (days since 1970 to a civil date by Howard Hinnant's algorithm), not the clock, so the text only changes when the plan does
+Project.stamp_t getter: fold(0, [max(acc, num(e.updated or 0)) for e in concat(concat([this], this.rows), this.ms)])
+Project.stamp getter:
+  t = this.stamp_t
+  dn = num(before(str(t / 86400), '.'))
+  sec = t - dn * 86400
+  hh = num(before(str(sec / 3600), '.'))
+  mi = num(before(str((sec - hh * 3600) / 60), '.'))
+  ss = num(before(str(sec - hh * 3600 - mi * 60), '.'))
+  z = dn + 719468
+  era = num(before(str(z / 146097), '.'))
+  doe = z - era * 146097
+  yoe = num(before(str((doe - num(before(str(doe / 1460), '.')) + num(before(str(doe / 36524), '.')) - num(before(str(doe / 146096), '.'))) / 365), '.'))
+  doy = doe - (365 * yoe + num(before(str(yoe / 4), '.')) - num(before(str(yoe / 100), '.')))
+  mp = num(before(str((5 * doy + 2) / 153), '.'))
+  dd = doy - num(before(str((153 * mp + 2) / 5), '.')) + 1
+  mo = mp + 3 if mp < 10 else mp - 9
+  yy = yoe + era * 400 + (1 if mo <= 2 else 0)
+  str(yy) + ('0' + str(mo) if mo < 10 else str(mo)) + ('0' + str(dd) if dd < 10 else str(dd)) + 'T' + ('0' + str(hh) if hh < 10 else str(hh)) + ('0' + str(mi) if mi < 10 else str(mi)) + ('0' + str(ss) if ss < 10 else str(ss)) + 'Z'
+-- a text value: backslash, semicolon, comma and line break escaped
+PmTask.esc_title getter: replace(replace(replace(replace(str(this.title or this.id), '\\', '\\\\'), ';', '\\;'), ',', '\\,'), '\n', '\\n')
+Milestone.esc_title getter: replace(replace(replace(replace(str(this.title or this.id), '\\', '\\\\'), ';', '\\;'), ',', '\\,'), '\n', '\\n')
+PmTask.ics_status getter: 'COMPLETED' if this.state == 'done' else ('IN-PROCESS' if this.state == 'doing' else 'NEEDS-ACTION')
+PmTask.ics_date getter: replace(this.date, '-', '')
+Milestone.ics_date getter: replace(this.date, '-', '')
+Project.ics_lines getter: concat(concat(concat(['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//babyseat//pm//EN'], fold([], [concat(acc, ['BEGIN:VEVENT', 'UID:' + m.id + '@babyseat', 'DTSTAMP:' + this.stamp, 'DTSTART;VALUE=DATE:' + m.ics_date, 'SUMMARY:Milestone: ' + m.esc_title, 'END:VEVENT']) for m in this.ms if m.due != None])), fold([], [concat(acc, ['BEGIN:VTODO', 'UID:' + x.id + '@babyseat', 'DTSTAMP:' + this.stamp, 'DUE;VALUE=DATE:' + x.ics_date, 'SUMMARY:' + x.esc_title, 'STATUS:' + x.ics_status, 'END:VTODO']) for x in this.rows if x.due != None])), ['END:VCALENDAR'])
+Project.ics getter: join(this.ics_lines, '\r\n') + '\r\n'
+
+-- ---- writing a file: a write of a path ----
+Project.export_md on-setter pm-export-md:
+  WHEN this.export_md != None:
+    ('fs::File:' + str(this.export_md)).content = this.markdown
+    this.export_md = None
+Project.export_ics on-setter pm-export-ics:
+  WHEN this.export_ics != None:
+    ('fs::File:' + str(this.export_ics)).content = this.ics
+    this.export_ics = None

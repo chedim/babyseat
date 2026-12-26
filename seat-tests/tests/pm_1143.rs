@@ -10,6 +10,9 @@ use std::sync::Arc;
 fn repo() -> std::path::PathBuf { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap() }
 fn text(p: &str) -> String { std::fs::read_to_string(repo().join(p)).unwrap_or_else(|e| panic!("{p}: {e}")) }
 
+extern "C" { fn tzset(); }
+/// UTC for the whole process, so a calendar day is the same on every machine
+fn zone() { static ONCE: std::sync::Once = std::sync::Once::new(); ONCE.call_once(|| { std::env::set_var("TZ", "UTC"); unsafe { tzset(); } }); }
 const DAY: f64 = 86400.0;
 const T0: f64 = 1_800_000_000.0;
 
@@ -22,11 +25,12 @@ impl Clock {
 fn seat() -> (Host, Clock) { let (h, c) = unbooted(); boot(&h); (h, c) }
 /// the same host before the seat has started (a test makes what the seat already holds, then boots)
 fn unbooted() -> (Host, Clock) {
+    zone();
     let c = Clock(Arc::new(AtomicU64::new(0)));
     c.set(T0);
     let cc = c.0.clone();
     let h = Host::open({ let mut o = Options::new(None); o.effects = false; o.clock = Box::new(move || f64::from_bits(cc.load(Ordering::SeqCst))); o }).unwrap();
-    for (n, p) in [("entity", "membrane/packs/entity.c1f"), ("boot", "membrane/packs/boot.c1f"), ("pm", "membrane/apps/pm.c1f/pm.c1f")] {
+    for (n, p) in [("entity", "membrane/packs/entity.c1f"), ("boot", "membrane/packs/boot.c1f"), ("fs", "membrane/packs/fs.c1f"), ("pm", "membrane/apps/pm.c1f/pm.c1f"), ("pm_export", "membrane/apps/pm.c1f/pm_export.c1f")] {
         h.load_pack(n, &text(p)).unwrap_or_else(|e| panic!("pack {n}: {e}"));
     }
     h.rebuild();
@@ -301,4 +305,107 @@ fn a_second_start_changes_nothing_the_person_edited() {
     assert_eq!(get(&h, "PmTask:memo:ship", "title"), json!("Ship it for real"));
     assert_eq!(get(&h, "Project:memo", "state"), json!("paused"));
     assert!(get(&h, "PmTask:memo:new", "title").is_null(), "the seed ran once: a goal made later is not copied");
+}
+
+// ---- the export ----
+fn lines(v: J) -> Vec<String> { v.as_str().unwrap_or("").lines().map(|l| l.to_string()).collect() }
+fn export_world() -> (Host, Clock) {
+    let (h, c) = seat();
+    put(&h, "Project:demo", "Project", json!({"title": "Demo", "status": "active"}));
+    let d = "Project:demo";
+    task(&h, "a", json!({"title": "Write docs", "project": d, "owner": "ann", "due": T0 + 3.0 * DAY, "estimate": 5, "labels": ["doc"]}));
+    task(&h, "b", json!({"title": "Late, thing; with \\ chars", "project": d, "due": T0 - 2.0 * DAY}));
+    task(&h, "c", json!({"title": "Build", "project": d, "status": "doing"}));
+    task(&h, "e", json!({"title": "Shipped", "project": d, "due": T0 - 5.0 * DAY}));
+    mv(&h, "e", "done");
+    task(&h, "x", json!({"title": "Elsewhere", "project": "Project:other", "due": T0}));
+    put(&h, "Milestone:demo:beta", "Milestone", json!({"title": "Beta", "project": d, "due": T0 + 7.0 * DAY}));
+    put(&h, "Milestone:demo:nodue", "Milestone", json!({"title": "Someday", "project": d}));
+    put(&h, "Milestone:other:m", "Milestone", json!({"title": "Not ours", "project": "Project:other", "due": T0}));
+    (h, c)
+}
+
+#[test]
+fn the_markdown_has_the_board_by_status_and_the_timeline_by_date() {
+    let (h, _c) = export_world();
+    let md = lines(get(&h, "Project:demo", "markdown"));
+    assert_eq!(md[0], "# Demo");
+    let at = |s: &str| md.iter().position(|l| l == s).unwrap_or_else(|| panic!("no line {s:?} in {md:?}"));
+    assert!(at("## Board") < at("### To do") && at("### To do") < at("### Doing") && at("### Doing") < at("### Blocked") && at("### Blocked") < at("### Done") && at("### Done") < at("## Timeline"));
+    let under = |head: &str, next: &str| -> Vec<String> { md[at(head) + 1..at(next)].iter().filter(|l| l.starts_with("- ")).cloned().collect() };
+    let todo = under("### To do", "### Doing");
+    assert_eq!(todo.len(), 2, "{todo:?}");
+    assert!(todo[0].starts_with("- [ ] Late, thing") && todo[0].contains("due 2027-01-13"), "the earlier due first: {todo:?}");
+    assert_eq!(todo[1], "- [ ] Write docs (ann, due 2027-01-18, est 5, doc)");
+    assert_eq!(under("### Doing", "### Blocked"), vec!["- [ ] Build".to_string()]);
+    assert!(under("### Blocked", "### Done").is_empty());
+    assert_eq!(under("### Done", "## Timeline"), vec!["- [x] Shipped (due 2027-01-10)".to_string()]);
+    let tl: Vec<&String> = md[at("## Timeline") + 1..].iter().filter(|l| l.starts_with("- ")).collect();
+    let dates: Vec<&str> = tl.iter().map(|l| &l[2..12]).collect();
+    assert_eq!(dates, vec!["2027-01-10", "2027-01-13", "2027-01-18", "2027-01-22"], "{tl:?}");
+    assert!(tl[3].contains("milestone") && tl[3].contains("Beta") && tl[2].contains("task") && tl[1].contains("overdue"), "{tl:?}");
+    assert!(!md.iter().any(|l| l.contains("Elsewhere") || l.contains("Not ours") || l.contains("Someday")), "only this project's dated things: {md:?}");
+}
+
+/// a small reader of the iCalendar text: unfolded lines (CRLF) into components of properties
+fn ics(v: J) -> Vec<(String, Vec<(String, String)>)> {
+    let s = v.as_str().expect("ics text").to_string();
+    assert!(s.ends_with("\r\n") && !s.replace("\r\n", "").contains('\n'), "CRLF line ends");
+    let mut out = vec![]; let mut cur: Option<(String, Vec<(String, String)>)> = None; let mut depth = vec![];
+    for l in s.split("\r\n").filter(|l| !l.is_empty()) {
+        let (k, v) = l.split_once(':').unwrap_or_else(|| panic!("a property line has a colon: {l:?}"));
+        match k {
+            "BEGIN" => { depth.push(v.to_string()); if v != "VCALENDAR" { cur = Some((v.to_string(), vec![])); } }
+            "END" => { assert_eq!(depth.pop().as_deref(), Some(v)); if let Some(c) = cur.take() { out.push(c); } }
+            _ => { if let Some(c) = cur.as_mut() { c.1.push((k.to_string(), v.to_string())); } else { assert!(["VERSION", "PRODID"].contains(&k), "{l}"); } }
+        }
+    }
+    assert!(depth.is_empty(), "every BEGIN is closed");
+    out
+}
+fn prop<'a>(c: &'a (String, Vec<(String, String)>), k: &str) -> &'a str { c.1.iter().find(|(n, _)| n == k).map(|(_, v)| v.as_str()).unwrap_or_else(|| panic!("{k} in {c:?}")) }
+
+#[test]
+fn the_ics_has_a_vevent_per_dated_milestone_and_a_vtodo_per_dated_task_of_the_project() {
+    let (h, _c) = export_world();
+    let cs = ics(get(&h, "Project:demo", "ics"));
+    let events: Vec<_> = cs.iter().filter(|c| c.0 == "VEVENT").collect();
+    let todos: Vec<_> = cs.iter().filter(|c| c.0 == "VTODO").collect();
+    assert_eq!((events.len(), todos.len()), (1, 3), "{cs:?}");
+    assert_eq!((prop(events[0], "DTSTART;VALUE=DATE"), prop(events[0], "SUMMARY"), prop(events[0], "UID")), ("20270122", "Milestone: Beta", "Milestone:demo:beta@babyseat"));
+    let by = |uid: &str| todos.iter().find(|c| prop(c, "UID") == uid).unwrap_or_else(|| panic!("{uid} in {todos:?}"));
+    let a = by("PmTask:memo:a@babyseat");
+    assert_eq!((prop(a, "DUE;VALUE=DATE"), prop(a, "SUMMARY"), prop(a, "STATUS")), ("20270118", "Write docs", "NEEDS-ACTION"));
+    assert_eq!(prop(by("PmTask:memo:e@babyseat"), "STATUS"), "COMPLETED");
+    assert_eq!(prop(by("PmTask:memo:b@babyseat"), "SUMMARY"), "Late\\, thing\\; with \\\\ chars", "text is escaped: , ; and a backslash");
+    for c in cs.iter() {
+        let st = prop(c, "DTSTAMP");
+        assert_eq!(st, "20270115T080000Z", "the stamp is the time of the latest change (the fake clock), in UTC");
+        assert!(st.len() == 16 && st.ends_with('Z') && st.as_bytes()[8] == b'T' && st[..8].bytes().all(|b| b.is_ascii_digit()) && st[9..15].bytes().all(|b| b.is_ascii_digit()), "a UTC stamp: {st}");
+    }
+}
+
+#[test]
+fn the_ics_text_does_not_change_when_only_the_clock_does() {
+    let (h, c) = export_world();
+    let before = get(&h, "Project:demo", "ics");
+    go(&h, &c, T0 + 40.0 * DAY);
+    assert_eq!(get(&h, "Project:demo", "ics"), before);
+}
+
+#[test]
+fn writing_a_path_writes_the_file_entity_of_the_fs_peer_and_clears_the_path() {
+    let (h, _c) = export_world();
+    h.set_linked("fs", true);
+    let sent = |h: &Host| -> Vec<(String, String, J)> { h.take_forwarded(&|ns| ns == "fs").into_iter().map(|(e, p, v, _)| (e, p, v)).collect() };
+    w(&h, "Project:demo", "export_md", json!("exports/demo.md"));
+    assert_eq!(sent(&h), vec![("fs::File:exports/demo.md".to_string(), "content".to_string(), get(&h, "Project:demo", "markdown"))]);
+    assert!(get(&h, "Project:demo", "export_md").is_null(), "the path is consumed");
+    w(&h, "Project:demo", "export_ics", json!("exports/demo.ics"));
+    assert_eq!(sent(&h), vec![("fs::File:exports/demo.ics".to_string(), "content".to_string(), get(&h, "Project:demo", "ics"))]);
+    task(&h, "n", json!({"title": "Brand new", "project": "Project:demo"}));
+    w(&h, "Project:demo", "export_md", json!("exports/demo.md"));
+    let again = sent(&h);
+    assert_eq!(again.len(), 1);
+    assert!(again[0].2.as_str().unwrap().contains("Brand new"), "the same path again is a fresh export");
 }

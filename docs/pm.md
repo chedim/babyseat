@@ -43,6 +43,16 @@ Not built: a refusal of a `blocked_by` that makes a cycle (the `chain` of a cycl
 
 When the seat starts and `Project:memo` does not exist, the app makes it (`title` Memo, `status` active) and one task for each `Goal` the seat holds (the goal graph's class, docs/goalgraph.md): `PmTask:memo:<goal key>` with the goal's `text` as `title`, `project` `Project:memo`, `status` `done` when the goal is `closed`, label `parked` when it is `parked`, and `notes` naming the goal. A seat with no goals gets the empty project. The seed runs once: when `Project:memo` is there it does nothing, so nothing a person edited is overwritten and a goal made later is not copied (a later copy is not built). Memo plans in the project like in any other.
 
+## Export: Markdown and iCalendar
+
+Three getters of a `Project` produce the text; nothing is written until a path is.
+
+- `Project.markdown`: `# <title>`, a status line (`<status> · <done> of <total> done`), `## Board` with one `###` heading per status (`To do`, `Doing`, `Blocked`, `Done`) and a list item per task (`- [ ] title (owner, due 2027-01-18, est 5, labels)`, `- [x]` for done; empty parts are left out), by earliest due then title; then `## Timeline`, one list item per milestone and per task that has a `due`, oldest first (`- 2027-01-18 · task · title · overdue`). `Project.board_md` and `Project.timeline_md` are the two parts. A date is the seat's own calendar day.
+- `Project.ics`: an iCalendar (RFC 5545) text with CRLF line ends: a `VEVENT` per milestone of the project that has a `due` (an all-day `DTSTART`, `SUMMARY` `Milestone: <title>`) and a `VTODO` per task that has a `due` (`DUE` as an all-day date, `STATUS` `NEEDS-ACTION`, `IN-PROCESS` or `COMPLETED`). `UID` is the entity id plus `@babyseat`; `DTSTAMP` is the time of the latest change of the project's entities (UTC), not the clock, so the text does not change by itself. Text is escaped as RFC 5545 says (`\`, `;`, `,`, a line break). Not built: the folding of lines past 75 octets.
+- **Writing a file is a write of a path:** `Project.export_md = '<path>'` (or `export_ics`) writes the text as the `content` of `fs::File:<path>`, the entity of the graphlink-fs peer (the path is relative to the peer's root, the boot fact `fs_root`; docs/graph-link.md 18b). Nothing else writes a file and the app starts no peer: with no fs peer joined the write waits for one like any write to a peer's entity. The text is the one the getter holds when the path is written, and the path is cleared once written, so the same path can be written again for a fresh export.
+
+(pack: `pm_export.c1f`; tests: `pm_1143.rs`, the text parsed back and the file entity read.)
+
 ## The page: Board and Timeline
 
 Two tabs the app adds to the page (the view-pack contract of `shell_view.c1f`, docs/ui-rebuild-plan.md): `Nav:board` ("Board", order 30) and `Nav:timeline` ("Timeline", order 31). They are page packs of the app folder (they `IMPORT dom`, so the door's `GET /ui/fieldvm` sends them to the page with the barest app's own, and they run in the page's engine): `pm_data.c1f` (the one read both tabs share), `board_view.c1f`, `timeline_view.c1f`. They only read: nothing on the page writes a task (Memo and the person do, through the entities).
