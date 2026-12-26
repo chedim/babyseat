@@ -75,6 +75,8 @@ Frame {
 | the frame format | the sound output (Lenovo speakers; the browser's audio): section 8 |
 | the cue list and each character's cue pack (data) | the layout: the console's whole screen, the page's box in voice mode |
 
+**The characters are entities of the graph (operator, 2026-12-25: "I think the character should be an entity on the graph"; in progress: local commits on `main`).** `Character:<name>` for each of the 32 records of `characters.json` and `FaceData:main.base` for the vulcan: one source for the three surfaces (the Lenovo console, the page, babydroid), which until now each had their own (the console's folder file, the page's baby-only hand data, the app's baby). `Face:main.shown` names the one that is drawn; the console is sent the name in a file, the page and a babydroid app read the entity. The two generated packs (the page's, with the characters its cells draw; the seat's, with all of them), the generator and the tests are in docs/console-face.md, 5g, "The character is DATA, one source".
+
 **The paused cue and the dim (operator, 2026-12-25; in progress: local commits on `main`, built for the console player only; every number is a proposal, not approved).** Two states of the machine change how every character looks, and each surface reads them the same way, so the characters can be swapped:
 
 - **Paused: the head turns its back.** The input is the seat's pause (`Pause:main.paused`), carried to the console in `face/mood.json` as `paused` (docs/console-face.md, 5f). The animator turns the head to the back in `BACK_TURN_S` (0.8 s, a proposal) and the same way home; the back is the head with the face taken off (`rear.head_back`). A muted microphone is not this: it shows the mic button only.

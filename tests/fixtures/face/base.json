@@ -77,6 +77,8 @@
 "PATCH_B": 0.88,
 "ACCENT": [],
 "BEAK": [],
+"BEAK_ACC": 1,
+"BEAK_CURVE": 1.0,
 "TUFTS": [],
 "TUFT_B": 0.9,
 "CURL": [
@@ -145,5 +147,60 @@
 -0.52
 ],
 "MANTLE_DRIFT": 0.025,
-"MANTLE_PERIOD": 11.0
+"MANTLE_PERIOD": 11.0,
+"WOOL": [],
+"EAR_K": 1.0,
+"EYE_SLANT": 0.0,
+"MOUTH_DOUBLE": 0,
+"EAR_INNER": [
+0.0,
+0.0
+],
+"EYE_LID": 0.0,
+"EAR_BLUNT": 0.0,
+"MISSING_EYE": null,
+"BEAK_X": [],
+"EAR_POINT": [],
+"SQUARENESS": 1.0,
+"BITE": [],
+"EYE_SHAPE": 2.0,
+"MOUTH_B": 0.08,
+"EYE_LINE": 0.012,
+"EYE_ARCH": 0.0,
+"EYE_DROOP": 0.0,
+"SCALE": 1.0,
+"FACET_SEEDS": [],
+"FACET_EDGE": 0.012,
+"FACET_RIDGE": 0.22,
+"GLOW": [
+0.0,
+0.0,
+1.0,
+0
+],
+"RAYS": [
+0,
+0.0,
+0.0,
+0.0,
+0.0,
+0.0
+],
+"RAYS_B": 0.9,
+"RAYS_ACC": 0,
+"ORBITS": [],
+"ORBIT_B": 0.4,
+"ORBIT_DEPTH": 0.55,
+"ELECTRON_B": 0.98,
+"ELECTRON_R": 0.032,
+"PUFFS": [],
+"PUFF_B": 0.5,
+"RIM": [
+0.0,
+0.0
+],
+"LOBES": [],
+"LOBE_B": 0.42,
+"SPARKLE_PTS": [],
+"SPARKLE_PERIOD_S": 2.4
 }

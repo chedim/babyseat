@@ -151,7 +151,7 @@ DomNode.clicked on-setter head-boop:
   WHEN this.eid == 'DomNode:now:head' and this.clicked != None:
     ('HeadView:main').boops = (${'HeadView:main'}['boops'] or 0) + 1
     ('HeadView:main').bt = ${'HeadView:main'}['ten']
-HeadView.line getter: ${'FaceData:main'}['boops'][this.cname if this.cname in ${'FaceData:main'}['boops'] else 'baby'][num(before(str(((this.boops or 1) - 1) - 10 * num(before(str(((this.boops or 1) - 1) / 10), '.'))), '.'))] if (this.boops or 0) > 0 and this.ten - (this.bt or 0) < 30 else ''
+HeadView.line getter: ${'FaceData:main'}['chars'][this.cname]['boops']['pokes'][num(before(str(((this.boops or 1) - 1) - 10 * num(before(str(((this.boops or 1) - 1) / 10), '.'))), '.'))]['text'] if (this.boops or 0) > 0 and this.ten - (this.bt or 0) < 30 else ''
 HeadView.line on-setter head-line:
   WHEN this.on == True and this.fixed == None:
     ('DomNode:now:head:line').text = this.line

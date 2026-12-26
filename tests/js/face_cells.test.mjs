@@ -25,11 +25,12 @@ const tick = (to) => { t = to; f.tick(t); f.drain(); };
 f.load('Nav:now', 'Nav', '{}'); f.load('NowView:main', 'NowView', '{}'); f.load('VoicePage:main', 'VoicePage', '{}'); f.load('Fetch:now:chat', 'Fetch', '{}'); f.load('Fetch:now:send', 'Fetch', '{}');
 write('Nav:now', 'active', true); tick(1000);
 
-// ONE data source: the character data is the console's characters.json, the base is faceparam's own defaults
+// ONE data source: the character data is characters.json (the canonical copy of graphlink-face, 32 characters) and the base is the vulcan; the page's pack is GENERATED from them (scripts/gen_face_chars.py) and has the characters its cells draw
 const data = get('FaceData:main');
-assert.deepEqual(data.chars.baby, chars.baby, 'the baby of the page is the console\'s baby, constant for constant');
-for (const [k, v] of Object.entries(data.base)) assert.deepEqual(v, base[k], `the vulcan's ${k} is faceparam's`);
-assert.deepEqual(Object.keys(data.chars), ['baby'], 'the characters built are those of the data (the rest is listed as not built)');
+assert.deepEqual(Object.keys(data.chars), ['baby'], 'the characters built are those of the data (the other 31 are data on the seat\'s graph until their parts are built)');
+assert.deepEqual(data.chars.baby, chars.baby, 'the baby of the page is the file\'s baby, key for key');
+assert.deepEqual(data.base, base, 'the vulcan of the pack is the file\'s, constant for constant');
+assert.equal(Object.keys(chars).length, 32, 'the file has the 32 characters');
 
 // the clock decides the blink (tick x.0: one in ten seconds) and the mouth's opening (the last digit of the tenth); the words of the console's POSES give the other poses
 const how = { neutral: ['neutral', false, 1000.5], happy: ['happy', false, 1000.5], blink: ['neutral', false, 1000.0], open: ['neutral', true, 1000.3], sad: ['sad', false, 1000.5], surprised: ['surprised', false, 1000.5] };

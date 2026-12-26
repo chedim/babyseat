@@ -106,6 +106,49 @@ fn the_mood_file_says_whether_the_seat_is_paused() {
     until(30, "the mood file never said running again", || parsed(&root, "face/mood.json").map_or(false, |m| m["paused"] == false));
 }
 
+/// the numbers of two JSON values are compared as numbers (0 and 0.0 are the same constant), the rest as they are
+fn same(a: &J, b: &J) -> bool {
+    match (a, b) {
+        (J::Number(x), J::Number(y)) => x.as_f64() == y.as_f64(),
+        (J::Array(x), J::Array(y)) => x.len() == y.len() && x.iter().zip(y).all(|(p, q)| same(p, q)),
+        (J::Object(x), J::Object(y)) => x.len() == y.len() && x.iter().all(|(k, v)| y.get(k).map_or(false, |w| same(v, w))),
+        _ => a == b,
+    }
+}
+
+#[test]
+fn the_characters_are_entities_of_the_graph_and_the_console_is_told_the_one_that_is_drawn() {
+    let (dir, root) = (tmp("seat"), tmp("root"));
+    let name = format!("f{}x{}", std::process::id() % 100000, common::unique().rsplit('-').next().unwrap());
+    let _names = Names(name.clone());
+    let run = seat(&dir, &root, &name);
+    until(60, "the fs peer never came up", || read(run.port, "Vm:fs", "link").contains("up"));
+    // one Character:<name> for each record of characters.json (the canonical copy: tests/fixtures/face), the record as the file has it
+    let file: J = serde_json::from_str(&std::fs::read_to_string(repo().join("tests/fixtures/face/characters.json")).unwrap()).unwrap();
+    assert_eq!(file.as_object().unwrap().len(), 32);
+    for (n, rec) in file.as_object().unwrap() {
+        until(60, &format!("Character:{n} was never made"), || read(run.port, &format!("Character:{n}"), "name").trim_matches('"') == n.as_str());
+        let text = read(run.port, &format!("Character:{n}"), "data");
+        let got: J = serde_json::from_str(&text).unwrap_or(J::Null);
+        assert!(same(&got, rec), "Character:{n} is the record of the file: the seat said {} bytes: {}", text.len(), text.chars().take(300).collect::<String>());
+    }
+    // the vulcan is the base of the data
+    let base: J = serde_json::from_str(&std::fs::read_to_string(repo().join("tests/fixtures/face/base.json")).unwrap()).unwrap();
+    assert!(same(&serde_json::from_str(&read(run.port, "FaceData:main", "base")).unwrap(), &base));
+    // a fresh seat is born as Bit, and the console is told the name in the fs root, beside age.json
+    assert_eq!(read(run.port, "Face:main", "shown").trim_matches('"'), "bit");
+    until(60, "face/character.json was never written", || parsed(&root, "face/character.json").is_some());
+    assert_eq!(parsed(&root, "face/character.json").unwrap(), json!({"name": "bit"}));
+    // the setting names another character of the graph: it is drawn, and the file says so
+    call(run.port, "entity_write", json!({"spec": "membrane::Setting:face.character", "prop": "current", "value": "owl"}));
+    until(30, "the file never said owl", || parsed(&root, "face/character.json").map_or(false, |m| m["name"] == "owl"));
+    assert_eq!(read(run.port, "Face:main", "shown").trim_matches('"'), "owl");
+    // a name with no entity falls back to the baby, with no error
+    call(run.port, "entity_write", json!({"spec": "membrane::Setting:face.character", "prop": "current", "value": "no-such-character"}));
+    until(30, "the file never fell back to the baby", || parsed(&root, "face/character.json").map_or(false, |m| m["name"] == "baby"));
+    assert_eq!(read(run.port, "Face:main", "shown").trim_matches('"'), "baby");
+}
+
 #[test]
 fn a_seat_with_no_face_ns_writes_no_face_files() {
     let (dir, root) = (tmp("seat-n"), tmp("root-n"));
