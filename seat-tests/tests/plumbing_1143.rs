@@ -1,4 +1,4 @@
-//! The release plumbing (#1143, operator 2026-11-14): ONE launcher (`scripts/seat`, the barest app) with the strict door, the version 0.7.63, `run --help`, the real
+//! The release plumbing (#1143, operator 2026-11-14): ONE launcher (`scripts/seat`, the barest app) with the strict door, the version 0.7.64, `run --help`, the real
 //! auth mode of `/ui/conf`, and the dead code gone (the `ui_views` fact, the degraded map shapes). Every seat here is private: a free port, its own data folder, a fake claude,
 //! no chat turn. Every wait has a timeout and the child is always reaped.
 #![cfg(feature = "bin")]

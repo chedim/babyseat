@@ -37,7 +37,7 @@ Tests: `seat-tests/tests/release_verify_1143.rs` (Rust, real processes), `tests/
 
 ## Defects found and fixed (each with its red test first)
 
-Status: this is the record of the 0.7.63 verification. On `main` the session door (`door_session.c1f`), the turn engine and the legacy import named below are gone, and the security probes of `release_verify_1143.rs` were repointed to the chat and settings routes; the findings stay as history, and the sessions and turns they name no longer exist.
+Status: this is the record of the 0.7.64 verification. On `main` the session door (`door_session.c1f`), the turn engine and the legacy import named below are gone, and the security probes of `release_verify_1143.rs` were repointed to the chat and settings routes; the findings stay as history, and the sessions and turns they name no longer exist.
 
 1. **A request with no token ran its writes (critical).** Every `on-setter` of a pack runs whatever the reply is, and the door's 401 is only the REPLY. The session, chat and models families never
    checked who asked: a tokenless `POST /session`, `PATCH`/`DELETE /session/<sid>`, `POST /session/<sid>/prompt_async` and `/message`, `POST /membrane/chat/message` and `POST .../abort` answered `401`

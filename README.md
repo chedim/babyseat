@@ -15,7 +15,7 @@ files written in **c1f**, the field's own language, so the model can read, chang
 > is its memory layer, so the `membrane` command alias, the `membrane/` source folder, the `.membrane` folders and the Home Assistant domain keep that
 > name. **cliffvm** is the program. **cliffhanger** is the reactive graph language it runs ([chedim/cliffhanger](https://github.com/chedim/cliffhanger)).
 
-Version **0.7.63**. This is a rebuild: the 0.7 Python seat is retired (see [Upgrading](#upgrading-from-the-python-seat-07x)).
+Version **0.7.64**. This is a rebuild: the 0.7 Python seat is retired (see [Upgrading](#upgrading-from-the-python-seat-07x)).
 
 **In progress on `main` (not released):** the chat is a passive messenger: a flat list of messages with `delivered` marks, and the answers come from a separate reactor program (graphlink-react) that writes them as new messages; the seat no longer starts a model or the `claude` CLI itself, and the in-seat backends, agents, batch lane, watches, session routes and the import of the old chat history are gone ([docs/messenger.md](docs/messenger.md)). Where a section below still describes those, it says so; the Home Assistant component writes to that chat and waits for the reactor's message ([docs/home-assistant.md](docs/home-assistant.md)).
 
@@ -42,11 +42,11 @@ macOS and Linux (x86_64 and arm64); there is no Windows build. The macOS binarie
 
 | How | Command | State |
 |---|---|---|
-| pip | `pip install babyseat`, then `babyseat` (`--port N`, `--data-dir <dir>`) | at the 0.7.63 release |
-| installer | `curl -fsSL https://raw.githubusercontent.com/chedim/membrane/main/install.sh \| sh` (installs `~/.local/share/membrane-app/<version>` and a `~/.local/bin/babyseat` link; `--version X.Y.Z` picks one) | at the 0.7.63 release |
-| Docker | `docker run -p 127.0.0.1:4096:4096 -v babyseat-data:/data chedim/babyseat --fact seat_backend=http://host.docker.internal:11434` (the image has no `claude` CLI; Ollama runs on the host; the admin token: `docker exec <container> cat /data/admin.token`) | at the 0.7.63 release |
-| binary | the GitHub release's `babyseat-0.7.63-<target>.tar.gz` and its `.sha256` (targets: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`): check the sha256, unpack, run `bin/seat-launcher` | at the 0.7.63 release |
-| Home Assistant | the HACS integration downloads the seat's binary and runs it inside Home Assistant (next section) | at the 0.7.63 release |
+| pip | `pip install babyseat`, then `babyseat` (`--port N`, `--data-dir <dir>`) | at the 0.7.64 release |
+| installer | `curl -fsSL https://raw.githubusercontent.com/chedim/membrane/main/install.sh \| sh` (installs `~/.local/share/membrane-app/<version>` and a `~/.local/bin/babyseat` link; `--version X.Y.Z` picks one) | at the 0.7.64 release |
+| Docker | `docker run -p 127.0.0.1:4096:4096 -v babyseat-data:/data chedim/babyseat --fact seat_backend=http://host.docker.internal:11434` (the image has no `claude` CLI; Ollama runs on the host; the admin token: `docker exec <container> cat /data/admin.token`) | at the 0.7.64 release |
+| binary | the GitHub release's `babyseat-0.7.64-<target>.tar.gz` and its `.sha256` (targets: `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu`, `x86_64-unknown-linux-musl`, `aarch64-unknown-linux-musl`): check the sha256, unpack, run `bin/seat-launcher` | at the 0.7.64 release |
+| Home Assistant | the HACS integration downloads the seat's binary and runs it inside Home Assistant (next section) | at the 0.7.64 release |
 | from source | the next section | works today |
 
 `babyseat` and `membrane` are one command: it starts `seat-launcher` (the seat's program, beside `cliffvm` in the dist folder) and nothing else. The old subcommands (`opencode`, `store`, `ingest`, ...) are gone.
@@ -138,7 +138,7 @@ Layout: `seat-tests/` (the seat's tests, on the pinned engine; the engine itself
 
 ## Status
 
-A working lab used every day to build itself. Version **0.7.63**; the API and flag surfaces may still move. Licensing: **MIT** (see [LICENSE](LICENSE)); releases up to 0.7.2 stay under PolyForm Noncommercial 1.0.0.
+A working lab used every day to build itself. Version **0.7.64**; the API and flag surfaces may still move. Licensing: **MIT** (see [LICENSE](LICENSE)); releases up to 0.7.2 stay under PolyForm Noncommercial 1.0.0.
 
 ## Cite
 

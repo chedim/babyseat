@@ -1,6 +1,6 @@
 # Documentation index
 
-Every page here describes what the code does at 0.7.63 (`cliffvm`, the Rust seat). Pages for things that are gone (the 0.7 Python seat, the old page, Blurp, the quota and self features) were removed; they are in git and the 0.7.53 tag.
+Every page here describes what the code does at 0.7.64 (`cliffvm`, the Rust seat). Pages for things that are gone (the 0.7 Python seat, the old page, Blurp, the quota and self features) were removed; they are in git and the 0.7.53 tag.
 A path written `cliffvm:<path>` is a file of the engine's repository, github.com/chedim/cliffvm (the release `CLIFFVM_VERSION` names). Anything in progress says so on its page and names its branch. The README at the root has the install and the quick start.
 
 ## If you use babyseat (user)
@@ -44,7 +44,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [doctrine-barest.md](doctrine-barest.md) | the doctrine (the system prompt), the banner and the message: what the model gets, and what it promises |
 | [ui-rebuild-plan.md](ui-rebuild-plan.md) | the page as c1f view packs: status per slice, the shell and view-pack contract, markdown and Stop |
 | [entity-api.md](entity-api.md) | the rules for designing an entity API (REST, not calls): creation starts a thing, an act is a child entity, history is the journal, every entity equal, copy a model; and what is not built yet |
-| [graph-link.md](graph-link.md) | joining graphs: the page's and the seat's (slices 1 and 2 built: the page reports, the engine hooks), the seat's local peers over shared memory and the bridge to other machines (section 18, built in 0.7.63: `peers`, `peer_writes`, tokens, supervision, TLS, two seats), the rest design |
+| [graph-link.md](graph-link.md) | joining graphs: the page's and the seat's (slices 1 and 2 built: the page reports, the engine hooks), the seat's local peers over shared memory and the bridge to other machines (section 18, built in 0.7.64: `peers`, `peer_writes`, tokens, supervision, TLS, two seats), the rest design |
 | [console-face.md](console-face.md) | the babyos UI (the text UI of a machine's console: face, graph view, status bar, toasts; the Python player is a stopgap, the Rust rewrite is the plan; the page is another surface): the console face: Memo's state as getters (`Face:main`), a text-mode face and graph on the Linux console of the host machine, the peer that paints it (built: the state getters, the feed of files and the cue write, `membrane/packs/face.c1f`; the player, its 32 heads and the cues run on the Legion, docs section 5s) |
 | [face-forms.md](face-forms.md) | the forms: the heads of the console face as a development tree, each with a behaviour description; the match rule that grows Memo into the nearest form (design; built: `membrane/packs/face-forms.json` and the check `tests/js/forms_match.test.mjs`) |
 | [face-renderer.md](face-renderer.md) | one face renderer for the console and the page: the heads, their animation and cues the same on both, one Rust kernel built native and as wasm, the animator as one c1f pack, the frame (cells only: each surface draws its own graph, which is part of the babyos UI), the golden parity tests and the slices (slices 0 and 1 built, the rest design) |

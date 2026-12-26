@@ -1,6 +1,6 @@
 # Auth: who may talk to the seat
 
-Status: describes `seat-launcher` at 0.7.63 (`membrane/packs/door.c1f`, `door_auth.c1f`, `cliffvm:src/{jwt,admin,http}.rs`). Pinned by `seat-tests/tests/door_auth_1143.rs` and `release_verify_1143.rs` (real processes; see docs/release-verification.md for the checklist).
+Status: describes `seat-launcher` at 0.7.64 (`membrane/packs/door.c1f`, `door_auth.c1f`, `cliffvm:src/{jwt,admin,http}.rs`). Pinned by `seat-tests/tests/door_auth_1143.rs` and `release_verify_1143.rs` (real processes; see docs/release-verification.md for the checklist).
 
 ## No users: every valid token is the admin
 

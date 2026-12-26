@@ -2,7 +2,7 @@
 # babyseat installer, for a machine without pip (#1143, docs/packaging-plan.md):
 #
 #   curl -fsSL https://raw.githubusercontent.com/chedim/membrane/main/install.sh | sh
-#   sh install.sh --version 0.7.63
+#   sh install.sh --version 0.7.64
 #
 # It downloads the release tarball of your platform (macOS arm64/x86_64, Linux x86_64/aarch64 on glibc or musl), CHECKS its sha256 against the release's .sha256 file BEFORE extracting,
 # extracts it into a staging folder, checks every file against the folder's own MANIFEST.sha256, and only then moves it to

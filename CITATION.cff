@@ -30,8 +30,8 @@ keywords:
   - Home Assistant
   - real-time learning
   - child machine
-version: "0.7.63"
-date-released: "2026-11-17"
+version: "0.7.64"
+date-released: "2026-12-26"
 references:
   - type: article
     title: "Evaluating Very Long-Term Conversational Memory of LLM Agents"

@@ -1,3 +1,13 @@
+## v0.7.64 (2026-12-26) — Protocol v2: every peer link is events
+
+### Upgrading from 0.7.63
+- **Protocol v1 is gone.** Every `peers` entry (the fact, `Peer:<name>` entities, the wizard's peers, `scripts/legion/start_memo.py`) says `v2: {queue_bytes, window, reassembly_bytes, stall_s}` (the owner's numbers, no defaults) in place of `slots`, `key_cap`, `val_cap`, `spins`, `depth`; the programs take `--queue-bytes --window --stall-s --reassembly-bytes` in place of `--slots --key-cap --val-cap --epoch --spins --depth`. An entry without `v2` stops the start and names the peer; a peer that speaks only 1 never links.
+- **Pins:** cliffvm 0.8.0, graphlink 0.4.0 (`CLIFFVM_VERSION`, `GRAPHLINK_VERSION`). Every graphlink program and bridge of a machine (the Mac's `graphlink-bridge own`, `graphlink-claude`, the membrama listener) must be 0.4.0 or later: an older one cannot link.
+- **Gone with the cell tables:** the seat no longer pushes a view to a peer by subscription (`LogView` and placed packs reach a peer only through the door until a pack `EXPORT`s them), and two seats are not linked by `--seat-name`.
+
+### Since 0.7.63
+- Everything on `main` since v0.7.63 (635 commits, the reactor, the goal graph, the messenger and the Legion launcher among them): `git log v0.7.63..v0.7.64`.
+
 ## v0.7.63 (2026-11-17) — Local peers over shared memory, and the bridge to other machines
 
 ### Upgrading from 0.7.62
