@@ -1,0 +1,8 @@
+PACK seat 1
+NS membrane
+IMPORT llm_peer 1
+-- THE SEAT'S PEER PACK (docs/graph-link.md section 18, docs/reactor.md "The model link needs the export"). Under protocol v2 the seat shows a peer only the classes a pack EXPORTs. A model peer (graphlink-claude, -openai, -anthropic)
+-- reads the request in its replica, so the model call is exported: the request, its messages and its tools (classes of llm_peer.c1f). Nothing else of the seat is shown to a peer.
+EXPORT LlmRequest
+EXPORT LlmMsg
+EXPORT LlmTool

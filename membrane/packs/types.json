@@ -2790,5 +2790,10 @@
       "membrane.settings": "Any"
     },
     "findings": []
+  },
+  "seat": {
+    "getters": {},
+    "writes": {},
+    "findings": []
   }
 }

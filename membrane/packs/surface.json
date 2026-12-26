@@ -1690,5 +1690,15 @@
       "staged_peers",
       "started"
     ]
+  },
+  "seat": {
+    "imports": [
+      "llm_peer"
+    ],
+    "classes": [],
+    "members": 0,
+    "writes": [],
+    "claims": [],
+    "boot_facts": []
   }
 }
