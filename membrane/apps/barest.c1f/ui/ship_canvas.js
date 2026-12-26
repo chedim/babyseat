@@ -12,7 +12,7 @@ const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h 
 // PROPOSALS, NOT APPROVED (docs/babyide.md): a grid cell, the tallest room, the lane of the cables, how many cables and names are drawn at rest
 const PULL = 2.4;   // PROPOSAL: the pull of one cell towards a module imported by one other module
 export const CELL = 3.2, HMAX = 3.0, FLOOR = 3.4, LEVELS = 3, SPAN = 20, NEAR_PIPES = 24, NEAR_NAMES = 14;
-export const REF = { W: 1200, H: 800, pw: 700, ph: 544, pad: 4 };   // the reference screen and the centre panel on it (700 x 68vh), with the margin of the hole
+export const REF = { W: 1200, H: 800, pw: 700, ph: 544, pad: 4, core: 0.5 };   // core: the middle part of the panel that is reserved (PROPOSAL: the middle 50% of its width and height)   // the reference screen and the centre panel on it (700 x 68vh), with the margin of the hole
 export const ACCENT = { stable: '#6ee7a0', 'under construction': '#f2b45a', 'being rebuilt': '#ff7a70', parked: '#8a97a8' };
 const HULL = { stable: [88, 112, 138], 'under construction': [118, 124, 134], 'being rebuilt': [108, 96, 98], parked: [40, 46, 54] };
 const LIGHT = (() => { const l = [-0.4, 0.8, 0.45], n = Math.hypot(...l); return l.map((c) => c / n); })();
@@ -54,7 +54,7 @@ export function pointIn(poly, x, y) {
 
 /** THE EMPTY CORE: the cells (on every floor) whose projected box touches the centre panel's rectangle on the reference screen at the camera; {cells: Set of 'i,j,k', i0..j1: the bounds of the floor 0} */
 export function coreOf(cam = CAM0, ref = REF) {
-  const B = basis(cam), R = [(ref.W - ref.pw) / 2 - ref.pad, (ref.H - ref.ph) / 2 - ref.pad, (ref.W + ref.pw) / 2 + ref.pad, (ref.H + ref.ph) / 2 + ref.pad], cells = new Set();
+  const B = basis(cam), hw = (ref.pw * ref.core) / 2, hh = (ref.ph * ref.core) / 2, R = [ref.W / 2 - hw - ref.pad, ref.H / 2 - hh - ref.pad, ref.W / 2 + hw + ref.pad, ref.H / 2 + hh + ref.pad], cells = new Set();
   let i0 = 1e9, i1 = -1e9, j0 = 1e9, j1 = -1e9;
   for (let k = 0; k < LEVELS; k++) for (let i = -SPAN; i <= SPAN; i++) for (let j = -SPAN; j <= SPAN; j++) {
     const c0 = project(cam, ref.W, ref.H, [i * CELL, 0, j * CELL], B); if (!c0) continue;
@@ -222,6 +222,10 @@ function corridors(parts, lay) {
   return faces;
 }
 
+/** the panel's content on a screen W x H (the panel's box: its composer sits at the bottom of it) and the corner's legend and chips (bottom left): the places a selected room is moved out of and a name is kept off (PROPOSALS) */
+export const contentRect = (W, H, k = 1) => { const pw = Math.min(700, 0.88 * W) * k, ph = 0.68 * H * k; return [W / 2 - pw / 2, H / 2 - ph / 2, W / 2 + pw / 2, H / 2 + ph / 2]; };
+export const cornerRect = (W, H) => [0, H - 110, Math.min(560, 0.46 * W), H];
+
 export const marksOf = (v, name) => (v && v.marks && Array.isArray(v.marks[name]) ? v.marks[name] : []);   // the hook for the activity pods (a later task): empty today
 
 /** the rooms of a value: one per module, with its faces and lines at its place; the corridors in `frame`; the derived camera and the hole */
@@ -235,8 +239,8 @@ export function buildParts(v) {
 
 // ---- the cables: the imports over the roofs, along the grid ----
 const LANE = (a, b, top) => top + 1 + (fnv(a + '>' + b) % 4) * 0.4;
-function route(p, q, top, core) {
-  const y = LANE(p.m.n, q.m.n, top), zx = fnv(p.m.n + q.m.n) & 1, A = p.top, B = q.top, up = (P) => [P[0], y, P[2]];
+function route(p, q, top, core, lane) {
+  const y = lane == null ? LANE(p.m.n, q.m.n, top) : top + 1 + lane, zx = fnv(p.m.n + q.m.n) & 1, A = p.top, B = q.top, up = (P) => [P[0], y, P[2]];
   const over = (pts) => (core ? pts.reduce((n, P, k) => { if (!k) return n; const O = pts[k - 1]; if (Math.abs(O[1] - P[1]) > 1e-6) return n; for (let t = 1; t < 8; t++) { const x = O[0] + ((P[0] - O[0]) * t) / 8, z = O[2] + ((P[2] - O[2]) * t) / 8; if (core.foot.has(Math.round(x / CELL) + ',' + Math.round(z / CELL))) n++; } return n; }, 0) : 0);   // how many samples of its legs run over the hole
   const opts = [zx ? [A, up(A), [B[0], y, A[2]], up(B), B] : [A, up(A), [A[0], y, B[2]], up(B), B], zx ? [A, up(A), [A[0], y, B[2]], up(B), B] : [A, up(A), [B[0], y, A[2]], up(B), B]];
   if (core) for (const jr of [core.j0 - 1, core.j1 + 1]) for (const ir of [core.i0 - 1, core.i1 + 1]) {   // around the hole's edge: along a row or a column outside it
@@ -252,7 +256,7 @@ export function pipesOf(built, v, hover = -1, N = NEAR_PIPES) {
   for (const p of built.parts) for (const t of p.m.i || []) { const q = by.get(t), k = p.m.n + '>' + t; if (q && !seen.has(k)) { seen.add(k); links.push({ p, q, len: pathLen(route(p, q, top, built.core)) }); } }
   const rest = [], out = [];
   for (const l of links) {
-    const from = l.p.m.n, to = l.q.m.n, pts = route(l.p, l.q, top, built.core);
+    const from = l.p.m.n, to = l.q.m.n, mine = sel && (from === sel || to === sel), pts = route(l.p, l.q, top, built.core, mine ? out.length * 0.35 : null);   // each of the selected room's cables has its own lane
     if (sel && from === sel) out.push({ from, to, kind: 'out', pts, w: 3.2, alpha: 0.95, arrow: true });
     else if (sel && to === sel) out.push({ from, to, kind: 'in', pts, w: 3.2, alpha: 0.95, arrow: true });
     else if (hv && (from === hv || to === hv)) out.push({ from, to, kind: 'hover', pts, w: 1.5, alpha: 0.5, arrow: false });
@@ -318,19 +322,21 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
       for (; k < c.pts.length - 1; k++) { const l = Math.hypot(...sub(c.pts[k], c.pts[k - 1])); if (at <= l) break; at -= l; }
       const a = c.pts[k - 1], b = c.pts[k], l = Math.hypot(...sub(b, a)) || 1, f = Math.min(1, at / l), tip = project(cam, W, H, a.map((x, i) => x + (b[i] - x) * f), B), tl = project(cam, W, H, a.map((x, i) => x + (b[i] - x) * Math.max(0, f - 0.12 * 8 / l)), B);
       if (tip && tl) {
-        const dx = tip[0] - tl[0], dy = tip[1] - tl[1], m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m, s = 9;
+        const dx = tip[0] - tl[0], dy = tip[1] - tl[1], m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m, s = 13;
         ctx.fillStyle = COL[c.kind]; ctx.beginPath(); ctx.moveTo(tip[0] + ux * s * 0.6, tip[1] + uy * s * 0.6); ctx.lineTo(tip[0] - ux * s - uy * s * 0.6, tip[1] - uy * s + ux * s * 0.6); ctx.lineTo(tip[0] - ux * s + uy * s * 0.6, tip[1] - uy * s - ux * s * 0.6); ctx.closePath(); ctx.fill();
       }
     }
   }
   // the names: the rooms near the camera, the selected and the hovered one (the hovered one says its state)
   ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'alphabetic';
-  const taken = [], order = labelsOf(built, cam, v, hover, NEAR_NAMES, W, H).sort((a, b) => (b === hover) - (a === hover) || (b === si) - (a === si));   // the hovered and the selected first; a name that would sit on another one is left out
+  const taken = [contentRect(W, H, 0.8), cornerRect(W, H)], order = labelsOf(built, cam, v, hover, NEAR_NAMES * 3, W, H).sort((a, b) => (b === hover) - (a === hover) || (b === si) - (a === si));   // the hovered and the selected first; a name that would sit on another one is left out
+  let shown = 0;
   for (const i of order) {
     const p = built.parts[i], s = project(cam, W, H, [p.top[0], p.top[1] + 0.2, p.top[2]], B); if (!s) continue;
     const t = i === hover ? `${p.m.n} · ${p.m.s || 'stable'}` : p.m.n, w = (ctx.measureText ? ctx.measureText(t).width : t.length * 6.5) + 10, hot = i === hover || i === si;
+    if (!hot && shown >= NEAR_NAMES) continue;
     if (!hot && taken.some((r) => s[0] - w / 2 < r[2] && s[0] + w / 2 > r[0] && s[1] - 22 < r[3] && s[1] - 5 > r[1])) continue;
-    taken.push([s[0] - w / 2, s[1] - 22, s[0] + w / 2, s[1] - 5]);
+    taken.push([s[0] - w / 2, s[1] - 22, s[0] + w / 2, s[1] - 5]); if (!hot) shown++;
     ctx.fillStyle = hot ? 'rgba(10,15,22,.95)' : 'rgba(10,15,22,.7)'; ctx.fillRect(s[0] - w / 2, s[1] - 22, w, 17);
     ctx.fillStyle = hot ? '#ffffff' : '#c8d4e2'; ctx.fillText(t, s[0] - w / 2 + 5, s[1] - 9);
   }
@@ -339,7 +345,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
 
 export class ShipCanvas {
   constructor(cv, opt = {}) {
-    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.range = [20, 460]; this.hover = -1; this.hits = []; this.dirty = false; this.pending = false; this.down = null; this.last = null; this.sel = undefined;
+    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hits = []; this.dirty = false; this.pending = false; this.down = null; this.last = null; this.sel = undefined;
     this.raf = opt.raf || ((f) => globalThis.requestAnimationFrame(f));
     this.hidden = opt.hidden || (() => !!(globalThis.document && globalThis.document.hidden));
     this.ctx = cv.getContext && cv.getContext('2d');
@@ -359,9 +365,22 @@ export class ShipCanvas {
   }
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
-    this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.hover = -1;
+    const was = this.v && this.v.sel; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.hover = -1;
     if (this.built) { this.range = [this.built.cam.dist * 0.3, this.built.cam.dist * 3]; if (!this.touched) this.cam = { ...this.built.cam }; }   // the camera is derived from the cells; a person's own orbit or zoom is kept
     this.draw();
+    if (this.v && this.v.sel && this.v.sel !== was && this.built && (this.opt.raf || globalThis.requestAnimationFrame)) { this.unc = 120; this.stepUncover(); }
+  }
+  /** a selected room that is behind the panel's content: pan the look-at a few pixels per frame until it is outside (frames are asked only while it moves) */
+  stepUncover() {
+    const p = this.built && this.v && this.built.parts.find((x) => x.m.n === this.v.sel);
+    if (!p || !this.unc || this.unc-- < 0) { this.unc = 0; return; }
+    const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500, c = this.cam, B = basis(c), s = project(c, W, H, p.top, B), R = contentRect(W, H);
+    if (!s || s[0] < R[0] || s[0] > R[2] || s[1] < R[1] || s[1] > R[3]) { this.unc = 0; return; }
+    const d = [[s[0] - R[0], -1, 0], [R[2] - s[0], 1, 0], [s[1] - R[1], 0, -1], [R[3] - s[1], 0, 1]].sort((a, b) => a[0] - b[0])[0], k = (H / 2) / Math.tan(c.fov / 2) / s[2], px = 18;
+    const f = Math.hypot(B.F[0], B.F[2]) || 1, g = [B.F[0] / f, B.F[2] / f];   // the ground direction the camera looks along
+    c.tx -= (B.r[0] * d[1] * px) / k; c.tz -= (B.r[2] * d[1] * px) / k;   // the room goes the way of the nearest edge of the content: the look-at goes the other way
+    c.tx += (g[0] * d[2] * px) / (k * Math.sin(c.pitch)); c.tz += (g[1] * d[2] * px) / (k * Math.sin(c.pitch));
+    this.invalidate(); this.raf(() => this.stepUncover());
   }
   invalidate() { this.dirty = true; if (!this.pending) { this.pending = true; this.raf(() => { this.pending = false; this.draw(); }); } }
   size() {

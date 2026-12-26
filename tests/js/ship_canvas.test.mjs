@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0 } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, contentRect, cornerRect } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -65,10 +65,11 @@ scenario('stability on a branching graph (a denser import graph moves more than 
   }
   const f = kept / tot; console.log('    branching graph: ' + Math.round(f * 100) + '% of the rooms keep their cell when one module is added'); assert.ok(f >= 0.5, 'at least 50% keep their cell: ' + f);
 });
-scenario('the core is EMPTY and the camera is derived from the cells: at the default camera no room is drawn behind the centre panel, and the mass fits the screen', () => {
+scenario('the core is EMPTY and the camera is derived from the cells: at the default camera no room is drawn behind the middle of the centre panel, and the mass fits the screen', () => {
   const many = Array.from({ length: 90 }, (_, i) => mod('x' + i, { l: i % 3, k: ['engine', 'peer', 'pack', 'app'][i % 4], i: ['x' + ((i + 1) % 90)] })), { W, H, pw, ph } = REF;
   for (const list of [MODS, many, MODS.slice(0, 6)]) {
-    const plan = planOf(list), rect = [(W - pw) / 2, (H - ph) / 2, (W + pw) / 2, (H + ph) / 2]; let X0 = 1e9, X1 = -1e9, Y0 = 1e9, Y1 = -1e9;
+    const plan = planOf(list), rect = [W / 2 - (pw * REF.core) / 2, H / 2 - (ph * REF.core) / 2, W / 2 + (pw * REF.core) / 2, H / 2 + (ph * REF.core) / 2];   // the middle 50% of the panel
+    let X0 = 1e9, X1 = -1e9, Y0 = 1e9, Y1 = -1e9;
     assert.deepEqual(plan.cam, planOf(list).cam, 'the same data gives the same camera'); assert.ok(plan.cam.pitch < 1 && plan.cam.dist > 0);
     for (const p of buildParts({ mods: list }).parts) {
       const xs = [], ys = [];
@@ -171,6 +172,18 @@ scenario('the cables: only a selection has arrows (imports green to the imported
   for (const list of [MODS, BR]) { const b2 = buildParts({ mods: list }), c2 = planOf(list).core, ic = (x, z) => c2.cells.has(Math.round(x / CELL) + ',' + Math.round(z / CELL) + ',0'); for (const m of list.slice(0, 40)) for (const c of pipesOf(b2, { mods: list, sel: m.n }, -1)) for (let k = 1; k < c.pts.length - 1; k++) { const P = c.pts[k - 1], Q = c.pts[k]; for (let t = 0; t <= 8; t++) { const x = P[0] + ((Q[0] - P[0]) * t) / 8, z = P[2] + ((Q[2] - P[2]) * t) / 8; if (Math.abs(P[1] - Q[1]) < 1e-6) assert.ok(!ic(x, z) || (t === 0 && k === 1), 'a cable does not run over the hole: ' + c.from + '>' + c.to); } } }
   for (const p of sel) { assert.ok(p.pts.length >= 4); for (let k = 1; k < p.pts.length; k++) assert.ok(p.pts[k].filter((c, a) => Math.abs(c - p.pts[k - 1][a]) > 1e-6).length <= 1, 'a cable runs along one axis at a time'); }
 });
+scenario('each of the selected room\'s cables has its own lane height', () => {
+  const built = buildParts({ mods: BR }), cs = pipesOf(built, { mods: BR, sel: 'm0' }, -1).filter((c) => c.arrow);
+  assert.ok(cs.length >= 8, 'a hub has many cables: ' + cs.length); const lanes = cs.map((c) => c.pts[1][1].toFixed(3)); assert.equal(new Set(lanes).size, lanes.length, 'every cable on its own lane: ' + lanes);
+});
+scenario('a selected room behind the panel\'s content is uncovered: the camera pans (frames only while it moves) until the room is outside the content rectangle', () => {
+  const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7], R = contentRect(900, 600);
+  t.sc.cam = { ...t.sc.cam, tx: p.top[0], tz: p.top[2] }; t.sc.draw(); const at = () => project(t.sc.cam, 900, 600, p.top), inside = (s) => s[0] > R[0] && s[0] < R[2] && s[1] > R[1] && s[1] < R[3];
+  assert.ok(inside(at()), 'the room is in the middle of the content'); t.flush();
+  t.sc.set({ mods: MODS, sel: p.m.n }); assert.ok(t.raf.length >= 1, 'a frame is asked while it moves'); let n = 0; while (t.raf.length && n++ < 300) t.flush();
+  assert.ok(!inside(at()), 'the room is outside the content rectangle: ' + at().map(Math.round) + ' vs ' + R.map(Math.round)); assert.equal(t.raf.length, 0, 'and it stops: nothing is asked at rest'); assert.ok(n < 120, 'in under 120 frames: ' + n);
+  const u = canvas(); u.sc.set({ mods: MODS }); u.sc.touched = true; const cam0 = { ...u.sc.cam }; u.sc.set({ mods: MODS, sel: null }); assert.deepEqual(u.sc.cam, cam0, 'no selection, no move'); assert.equal(u.raf.length, 0);
+});
 scenario('the selection dims the rest; the filter dims the other states; the cables are drawn in green and blue only for a selection', () => {
   const lines = (v) => { const log = []; const ctx = new Proxy({}, { get: (_, p) => (p === 'measureText' ? () => ({ width: 1 }) : (...a) => { if (p === 'stroke') log.push(0); }), set: (_, p, x) => { if (p === 'strokeStyle' && x === '#6ee7a0') log.push('green'); if (p === 'strokeStyle' && x === '#7cc4ff') log.push('blue'); return true; } }); const sc = new ShipCanvas({ clientWidth: 900, clientHeight: 600, getContext: () => ctx }, { hidden: () => false }); sc.set({ mods: MODS, ...v }); return log; };
   assert.ok(!lines({}).includes('green')); const l = lines({ sel: 'pack_3' }); assert.ok(l.includes('green') && l.includes('blue'), 'its imports are green, its importers blue');
@@ -184,9 +197,10 @@ scenario('names: the biggest-looking rooms that are on the screen, spaced (no na
   for (const i of base) { const s = project(cam, W, H, built.parts[i].top); assert.ok(s[0] > 0 && s[0] < W && s[1] > 0 && s[1] < H, 'on the screen'); }
   const withSel = labelsOf(built, cam, { mods: MODS, sel: MODS[0].n }, -1, 14, W, H); assert.ok(withSel.includes(0), 'the selected room is named');
   const farI = rest[0]; assert.ok(labelsOf(built, cam, { mods: MODS }, farI, 14, W, H).includes(farI), 'the hovered one too');
-  const t = canvas(); t.sc.set({ mods: MODS }); assert.ok(t.c.texts.length >= 6 && t.c.texts.length <= 14 && t.c.texts.every((x) => MODS.some((m) => m.n === x)), 'drawn on the canvas, plain names: ' + t.c.texts.length);
-  const boxes = []; const { ctx } = stats(); const log = []; const cx = new Proxy({}, { get: (_, q) => (q === 'measureText' ? (x) => ({ width: x.length * 6 }) : (...a) => { if (q === 'fillRect' && a[3] === 17) log.push(a); }), set: () => true });
-  new ShipCanvas({ clientWidth: 1200, clientHeight: 800, getContext: () => cx }, { hidden: () => false }).set({ mods: MODS });
+  const { ctx } = stats(); const log = []; const cx = new Proxy({}, { get: (_, q) => (q === 'measureText' ? (x) => ({ width: x.length * 6 }) : (...a) => { if (q === 'fillRect' && a[3] === 17) log.push(a); }), set: () => true });
+  new ShipCanvas({ clientWidth: 1200, clientHeight: 800, getContext: () => cx }, { hidden: () => false }).set({ mods: BR });
+  assert.ok(log.length >= 6 && log.length <= 14, 'a handful of names are drawn, spaced, on the canvas: ' + log.length);
+  const rc = [contentRect(1200, 800, 0.8), cornerRect(1200, 800)]; for (const A of log) for (const r of rc) assert.ok(A[0] + A[2] <= r[0] || A[0] >= r[2] || A[1] + A[3] <= r[1] || A[1] >= r[3], 'a name sits on the panel content or the legend: ' + A);
   for (let i = 0; i < log.length; i++) for (let j = i + 1; j < log.length; j++) { const A = log[i], B = log[j]; assert.ok(A[0] + A[2] <= B[0] || B[0] + B[2] <= A[0] || A[1] + A[3] <= B[1] || B[1] + B[3] <= A[1], 'two names overlap'); }
 });
 scenario('a hidden page draws nothing; it draws once when shown; at rest no timer and no frame are asked; a frame is cheap', () => {
@@ -195,6 +209,7 @@ scenario('a hidden page draws nothing; it draws once when shown; at rest no time
   const src = readFileSync(fileURLToPath(new URL('../../membrane/apps/barest.c1f/ui/ship_canvas.js', import.meta.url)), 'utf8');
   assert.ok(!/setInterval|setTimeout/.test(src), 'no timer'); assert.equal((src.match(/requestAnimationFrame\(/g) || []).length, 1, 'frames are asked in one place only (a change)');
   const u = canvas(); u.sc.set({ mods: MODS }); u.sc.set({ mods: MODS, sel: 'pack_3' }); const ms = u.sc.last.ms; console.log('    a frame of', MODS.length, 'parts:', u.sc.last.faces, 'faces,', ms.toFixed(1), 'ms (fake context)');
-  assert.ok(ms < 50, 'under a long task'); assert.equal(u.raf.length, 0, 'at rest nothing is scheduled');
+  assert.ok(ms < 50, 'under a long task'); let g = 0; while (u.raf.length && g++ < 300) u.flush();   // a selection may uncover its room: frames only while that runs
+  assert.equal(u.raf.length, 0, 'at rest nothing is scheduled');
 });
 console.log(n + ' scenarios passed');
