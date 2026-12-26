@@ -97,3 +97,11 @@ Boot.started on-setter pm-board:
     ('PmBoard:main') = PmBoard(seed: True)
 PmBoard.data getter:
   {'projects': [{'id': p.id, 'title': str(p.title or p.id), 'state': p.state, 'total': p.total, 'done': p.done_count} for p in instances('Project')], 'tasks': [{'id': x.id, 'title': str(x.title or x.id), 'state': x.state, 'owner': str(x.owner or ''), 'due': x.due, 'estimate': x.estimate, 'labels': (x.labels or []), 'project': x.pid, 'milestone': x.mid, 'sprint': x.sid, 'blockers': len(x.blockers), 'reason': str(x.reason or ''), 'finished': x.finished} for x in instances('PmTask')], 'milestones': [{'id': m.id, 'title': str(m.title or m.id), 'project': m.pid, 'due': m.due, 'state': m.state, 'total': m.total, 'done': m.done_count} for m in instances('Milestone')], 'sprints': [{'id': s.id, 'title': str(s.title or s.id), 'project': s.pid, 'start': s.start, 'end': s.end, 'total': s.total, 'remaining': s.remaining} for s in instances('Sprint')]}
+
+-- ---- Memo's own project (docs/pm.md, "Memo's own project") ----
+-- Once, when the seat starts and `Project:memo` is not there: the project, and a task for each goal the seat holds (`Goal`, the goal graph's class): its text is the title, a closed goal is a done task, a parked one is labelled.
+Boot.started on-setter pm-seed-memo:
+  WHEN ${'Project:memo'}['state'] == None:
+    ('Project:memo') = Project(title: 'Memo', status: 'active')
+    FOR g IN instances('Goal'):
+      ('PmTask:memo:' + replace(replace(g.eid, 'membrane::', ''), 'Goal:', '')) = PmTask(title: str(g.text or g.eid), project: 'Project:memo', status: ('done' if g.status == 'closed' else None), labels: (['parked'] if g.status == 'parked' else []), notes: 'from ' + replace(g.eid, 'membrane::', ''))

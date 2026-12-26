@@ -19,7 +19,9 @@ impl Clock {
 }
 
 /// a host with the entity, boot and pm packs on a fake clock that starts at T0
-fn seat() -> (Host, Clock) {
+fn seat() -> (Host, Clock) { let (h, c) = unbooted(); boot(&h); (h, c) }
+/// the same host before the seat has started (a test makes what the seat already holds, then boots)
+fn unbooted() -> (Host, Clock) {
     let c = Clock(Arc::new(AtomicU64::new(0)));
     c.set(T0);
     let cc = c.0.clone();
@@ -28,10 +30,9 @@ fn seat() -> (Host, Clock) {
         h.load_pack(n, &text(p)).unwrap_or_else(|e| panic!("pack {n}: {e}"));
     }
     h.rebuild();
-    cliffvm::host::boot_started(&h, &Map::new(), true);
-    h.pump();
     (h, c)
 }
+fn boot(h: &Host) { cliffvm::host::boot_started(h, &Map::new(), true); h.pump(); }
 /// the host loop ticks every second: move the fake clock, tick, settle
 fn go(h: &Host, c: &Clock, t: f64) { c.set(t); h.tick(); h.pump(); }
 fn put(h: &Host, eid: &str, cls: &str, p: J) {
@@ -50,9 +51,9 @@ fn mv(h: &Host, key: &str, to: &str) { w(h, &t(key), "to", json!(to)); }
 fn a_task_with_no_status_is_todo_and_a_project_with_none_is_planned() {
     let (h, _c) = seat();
     task(&h, "a", json!({"title": "A", "project": "Project:memo"}));
-    put(&h, "Project:memo", "Project", json!({"title": "Memo"}));
+    put(&h, "Project:home", "Project", json!({"title": "Home"}));
     assert_eq!(status(&h, "a"), json!("todo"));
-    assert_eq!(get(&h, "Project:memo", "state"), json!("planned"));
+    assert_eq!(get(&h, "Project:home", "state"), json!("planned"));
 }
 
 #[test]
@@ -262,4 +263,42 @@ fn the_board_data_is_one_value_with_a_row_per_entity_made_at_the_start() {
     assert_eq!(d["milestones"][0]["total"], json!(1));
     assert_eq!(d["milestones"][0]["project"], json!("Project:memo"));
     assert_eq!(d["sprints"][0]["id"], json!("Sprint:memo:s1"));
+}
+
+#[test]
+fn the_start_makes_project_memo_with_a_task_for_each_goal_the_seat_has() {
+    let (h, _c) = unbooted();
+    put(&h, "Goal:ship", "Goal", json!({"text": "Ship the release", "status": "open"}));
+    put(&h, "Goal:old", "Goal", json!({"text": "Old thing", "status": "closed"}));
+    put(&h, "Goal:later", "Goal", json!({"text": "Later", "status": "parked"}));
+    boot(&h);
+    assert_eq!(get(&h, "Project:memo", "title"), json!("Memo"));
+    assert_eq!(get(&h, "Project:memo", "state"), json!("active"));
+    assert_eq!(get(&h, "Project:memo", "total"), json!(3));
+    assert_eq!(get(&h, "PmTask:memo:ship", "title"), json!("Ship the release"));
+    assert_eq!(get(&h, "PmTask:memo:ship", "state"), json!("todo"));
+    assert_eq!(get(&h, "PmTask:memo:old", "state"), json!("done"), "a closed goal is a done task");
+    assert_eq!(get(&h, "PmTask:memo:later", "labels"), json!(["parked"]));
+    assert_eq!(get(&h, "Project:memo", "done_count"), json!(1));
+}
+
+#[test]
+fn a_seat_with_no_goals_gets_the_empty_project_memo() {
+    let (h, _c) = seat();
+    assert_eq!(get(&h, "Project:memo", "state"), json!("active"));
+    assert_eq!(get(&h, "Project:memo", "total"), json!(0));
+}
+
+#[test]
+fn a_second_start_changes_nothing_the_person_edited() {
+    let (h, _c) = unbooted();
+    put(&h, "Goal:ship", "Goal", json!({"text": "Ship", "status": "open"}));
+    boot(&h);
+    w(&h, "PmTask:memo:ship", "title", json!("Ship it for real"));
+    w(&h, "Project:memo", "status", json!("paused"));
+    put(&h, "Goal:new", "Goal", json!({"text": "New", "status": "open"}));
+    boot(&h);
+    assert_eq!(get(&h, "PmTask:memo:ship", "title"), json!("Ship it for real"));
+    assert_eq!(get(&h, "Project:memo", "state"), json!("paused"));
+    assert!(get(&h, "PmTask:memo:new", "title").is_null(), "the seed ran once: a goal made later is not copied");
 }

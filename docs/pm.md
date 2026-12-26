@@ -39,6 +39,10 @@ A status is changed by writing `to` on the task (the one write door, as `Setting
 
 Not built: a refusal of a `blocked_by` that makes a cycle (the `chain` of a cycle lists its members and stops); a task that rolls its sub-tasks up into its status.
 
+## Memo's own project
+
+When the seat starts and `Project:memo` does not exist, the app makes it (`title` Memo, `status` active) and one task for each `Goal` the seat holds (the goal graph's class, docs/goalgraph.md): `PmTask:memo:<goal key>` with the goal's `text` as `title`, `project` `Project:memo`, `status` `done` when the goal is `closed`, label `parked` when it is `parked`, and `notes` naming the goal. A seat with no goals gets the empty project. The seed runs once: when `Project:memo` is there it does nothing, so nothing a person edited is overwritten and a goal made later is not copied (a later copy is not built). Memo plans in the project like in any other.
+
 ## The page: Board and Timeline
 
 Two tabs the app adds to the page (the view-pack contract of `shell_view.c1f`, docs/ui-rebuild-plan.md): `Nav:board` ("Board", order 30) and `Nav:timeline` ("Timeline", order 31). They are page packs of the app folder (they `IMPORT dom`, so the door's `GET /ui/fieldvm` sends them to the page with the barest app's own, and they run in the page's engine): `pm_data.c1f` (the one read both tabs share), `board_view.c1f`, `timeline_view.c1f`. They only read: nothing on the page writes a task (Memo and the person do, through the entities).
