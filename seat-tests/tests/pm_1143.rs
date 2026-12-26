@@ -633,3 +633,54 @@ fn each_fire_is_its_own_message() {
     assert_eq!(said.len(), 2, "{said:?}");
     assert!(said[1].starts_with("Standup 2027-01-16\nDoing today (1): Build"), "the next day: yesterday's done is gone: {said:?}");
 }
+
+// ---- the app on the whole barest seat (the app above barest.c1f, as `cliffvm run <packs> barest.c1f pm.c1f` loads it) ----
+fn whole() -> (Host, String, String) {
+    zone();
+    cliffvm::expr::set_eval_time_ms(Some(10_000));
+    let mut o = Options::new(None);
+    o.effects = false;
+    let h = Host::open(o).unwrap();
+    let r = repo();
+    for (i, n) in common::seat_packs(&r, &["cron", "fs", "fetch"], &[]).iter().enumerate() { h.load_app(&r.join(format!("membrane/packs/{n}.c1f")), i == 0).unwrap_or_else(|e| panic!("{n}: {e}")); }
+    let (barest, pm) = (r.join("membrane/apps/barest.c1f"), r.join("membrane/apps/pm.c1f"));
+    let l = h.load_app(&barest, false).unwrap();
+    assert!(l.msgs.is_empty(), "barest loads clean: {:?}", l.msgs);
+    let l = h.load_app(&pm, false).unwrap();
+    assert!(l.msgs.is_empty(), "the pm app loads clean on the whole seat: {:?}", l.msgs);
+    h.rebuild();
+    let (b, p) = (barest.to_string_lossy().to_string(), pm.to_string_lossy().to_string());
+    // the folders of the apps, the upper layer first (docs/c1f-layers.md)
+    cliffvm::host::boot_started(&h, &props(json!({"app_dirs": [p.clone(), b.clone()], "chat_claude_bin": "/usr/bin/true", "seat_default": "claude", "chat_auth": "login"})), true);
+    h.pump();
+    (h, b, p)
+}
+
+#[test]
+fn the_app_loads_on_the_whole_seat_and_the_barest_help_still_reads_its_own_folder() {
+    let (h, barest, _pm) = whole();
+    assert_eq!(get(&h, "Boot:seat", "help_dir"), json!(barest), "with a layer above the barest app the help folder is still the barest app's");
+    assert_eq!(get(&h, "Help:start", "file"), json!(format!("{barest}/help/start.md")));
+    assert_eq!(get(&h, "Project:memo", "state"), json!("active"), "the app's start ran with the seat's");
+}
+
+#[test]
+fn the_app_has_a_help_topic_for_memo_that_is_a_file_of_its_own_folder() {
+    let (h, _barest, pm) = whole();
+    assert_eq!(get(&h, "Help:pm", "file"), json!(format!("{pm}/help/pm.md")));
+    let text = std::fs::read_to_string(format!("{pm}/help/pm.md")).expect("the help file is there");
+    for name in ["Project", "PmTask", "Milestone", "Sprint", "GithubSync", "export_md", "export_ics", "Cron:pm-standup", "to", "next_task", "burndown"] { assert!(text.contains(name), "the help names {name}"); }
+    assert!(!text.contains("```c1f") && !text.contains("```cliff"), "no code block in this help: a block of the barest help is a test (help_1143.rs), and this help's examples are writes in a table");
+}
+
+#[test]
+fn memos_model_reaches_the_app_with_the_entity_writes_it_has() {
+    let (h, _b, _p) = whole();
+    // what `entity_write` does: a write makes the entity (its class from its id) and a setter reacts
+    put(&h, "PmTask:memo:x", "PmTask", json!({"title": "X", "project": "Project:memo"}));
+    w(&h, "PmTask:memo:x", "to", json!("doing"));
+    assert_eq!(get(&h, "PmTask:memo:x", "state"), json!("doing"));
+    assert_eq!(get(&h, "Project:memo", "next_task"), J::Null);
+    let d = get(&h, "PmBoard:main", "data");
+    assert!(d["tasks"].as_array().unwrap().iter().any(|t| t["id"] == json!("PmTask:memo:x") && t["state"] == json!("doing")), "{d}");
+}

@@ -4,8 +4,8 @@ IMPORT semtext 1
 RESIDENT Help
 -- HELP AS ENTITIES (#1143). `Help:<topic>` is an entity whose `text` is the markdown file `help/<topic>.md` of this app: examine it
 -- (`Help:index` first, it lists the topics). The files are data of the app; every code block in
--- them is loaded and run by `seat-tests/tests/help_1143.rs`. The app folder is the first of the Boot fact `app_dirs` (upper layer first).
-Boot.help_dir getter: ([d[0] for d in [b.app_dirs for b in instances('Boot') if b.app_dirs != None] if len(d) > 0] or ['.'])[0]
+-- them is loaded and run by `seat-tests/tests/help_1143.rs`. The app folder is the LAST of the Boot fact `app_dirs` (upper layer first, so the lowest layer: a layer above this app, such as the pm app, has topics of its own and brings its own folder).
+Boot.help_dir getter: ([d[len(d) - 1] for d in [b.app_dirs for b in instances('Boot') if b.app_dirs != None] if len(d) > 0] or ['.'])[0]
 Help.text getter: read(this.file) if this.file != None else None
 -- A PAGE IS ALSO A TEXT THAT RECALL FINDS (docs/semtext-and-legs.md): its text is the body of a SemText `HelpBody:<topic>` (not `Help:...`: the prefix would make it a Help, whose `text` reads a file), so the embed queue indexes its sentences and a `recall` (the model's, or the ask's own) returns them with the page as the origin: the model reads the page with examine.
 Help.text on-setter help-body:
