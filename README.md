@@ -132,7 +132,7 @@ node tests/js/<name>.test.mjs                                            # the p
 pytest tests/ha tests/wrapper                                            # the Home Assistant component and the thin Python launcher
 ```
 
-Layout: `seat-tests/` (the seat's tests, on the pinned engine; the engine itself, the VM and the host in Rust, is github.com/chedim/cliffvm, taken at `CLIFFVM_VERSION`), `membrane/packs/` (the seat's packs, c1f), `membrane/apps/` (the barest app: the packs and the page; `pm.c1f`, the project manager app, a layer above it: docs/pm.md; `field.c1f`, the disabled 3D view),
+Layout: `seat-tests/` (the seat's tests, on the pinned engine; the engine itself, the VM and the host in Rust, is github.com/chedim/cliffvm, taken at `CLIFFVM_VERSION`), `membrane/packs/` (the seat's packs, c1f), `membrane/apps/` (the barest app: the packs and the page; `pm.c1f`, the project manager app, a layer above it: docs/pm.md; `babyslurp.c1f`, sessions of other agent harnesses and old seats slurped into the graph: docs/babyslurp.md; `field.c1f`, the disabled 3D view),
 `membrane/launcher.py` (the whole Python: finds the binary and execs it), `custom_components/membrane/` (Home Assistant), `scripts/` (`seat`, `dist/`), `docs/`.
 [AGENTS.md](AGENTS.md) is the checklist for contributors and coding agents.
 

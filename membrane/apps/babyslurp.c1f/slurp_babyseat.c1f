@@ -1,0 +1,41 @@
+PACK slurp_babyseat 1
+IMPORT slurp 1
+IMPORT sql 1
+-- THE OLD BABYSEAT ADAPTER (docs/babyslurp.md, "An old babyseat"): `Slurp:babyseat:<name> {ns}` reads the store file of an old seat through the sql peer whose namespace is `ns` (declared in the target seat's `peers` fact with `--mode ro`: the file is opened immutable and is never written).
+-- Two sessions: `SlurpSession:babyseat:<name>` (the main chat's messages, BOTH old shapes: a message with `:turn` and `:turn:response` children, and the linked-list message of this build, as docs/rosie-migration.md and packs/migrate_rosie.c1f know them)
+-- and `SlurpSession:babyseat:<name>-notes` (the `Memory` entities). Each is read a page of `batch` rows at a time through `SqlQuery:slurp-<name>-chat|notes`: the chat by the message's `at` (`pos`), the notes by their key (`pos`). Nothing runs before `go`.
+
+Slurp.chat getter: this.chat or 'main'
+SlurpSession.bb_q getter: 'SqlQuery:slurp-' + str(this.seat_name) + '-' + str(this.kind)
+SlurpSession.bb_id getter: 'g' + str(${this.src}['go']) + 'p' + str(this.at_pos)
+SlurpSession.bb_args getter: [this.pos or 0, ${this.src}['batch'], 'membrane::Chat:' + ${this.src}['chat'] + ':message:', 'membrane::Chat:' + ${this.src}['chat'] + ':message;'] if this.kind == 'chat' else [this.pos or '', ${this.src}['batch']]
+
+-- the questions: the page after `pos`. The first column names are the answer's; nothing but k and body is assumed of the old store (an old store may lack `cls` and `updated`).
+Slurp.go on-setter slurp-babyseat-go:
+  WHEN this.go != None and this.h == 'babyseat':
+    n = after(this.key, 'babyseat:')
+    ('SlurpSession:babyseat:' + n) = SlurpSession(src: this.eid, kind: 'chat', seat_name: n)
+    ('SlurpSession:babyseat:' + n + '-notes') = SlurpSession(src: this.eid, kind: 'notes', seat_name: n)
+    ('SqlQuery:slurp-' + n + '-chat') = SqlQuery(source: this.ns, sql: "SELECT m.k AS k, json_extract(m.body, '$.props.text') AS text, CAST(json_extract(m.body, '$.props.at') AS REAL) AS at, json_extract(m.body, '$.props.sent_by') AS sent_by, CAST(json_extract(t.body, '$.props.ended') AS REAL) AS ended, CASE WHEN EXISTS (SELECT 1 FROM c_field p WHERE p.k = ?3 || CAST(CAST(json_extract(t.body, '$.props.ended') * 1000 AS INTEGER) AS TEXT) || '-p') THEN NULL ELSE json_extract(r.body, '$.props.text') END AS reply FROM c_field m LEFT JOIN c_field t ON t.k = m.k || ':turn' LEFT JOIN c_field r ON r.k = m.k || ':turn:response' WHERE m.k >= ?3 AND m.k < ?4 AND json_extract(m.body, '$.props.parents') LIKE '%cls:chatmessage%' AND CAST(json_extract(m.body, '$.props.at') AS REAL) >= ?1 ORDER BY at, m.k LIMIT ?2")
+    ('SqlQuery:slurp-' + n + '-notes') = SqlQuery(source: this.ns, sql: "SELECT k, json_extract(body, '$.props.text') AS text, CAST(json_extract(body, '$.props.at') AS REAL) AS at FROM c_field WHERE json_extract(body, '$.cls') = 'Memory' AND json_extract(body, '$.props.text') IS NOT NULL AND k > ?1 ORDER BY k LIMIT ?2")
+-- a new question whenever `go` is written or `pos` moved: the id says which, so an answer is read once
+SlurpSession.bb_ask getter:
+  WHEN this.h != 'babyseat' or this.src == None or ${this.src}['go'] == None or this.bb_q == None or ${this.bb_q}['sql'] == None: None
+  ELSE: {'id': this.bb_id, 'args': this.bb_args, 'max_rows': ${this.src}['batch']}
+SlurpSession.bb_ask on-setter slurp-babyseat-ask:
+  WHEN this.bb_ask != None:
+    (this.bb_q).send = this.bb_ask
+
+-- ---- the answer ----
+SlurpSession.bb_res getter: ${this.bb_q}['run_result'] if this.h == 'babyseat' and this.bb_q != None else None
+SlurpSession.bb_ok getter: this.bb_res is Dict and this.bb_res['id'] == this.bb_id and this.bb_res['status'] == 'ok'
+SlurpSession.bb_rows getter: this.bb_res['rows'] if this.bb_ok else []
+SlurpSession.bb_out getter:
+  WHEN this.kind == 'chat': sort_by(concat([{'id': after(r['k'], ':message:'), 'role': ('seat' if r['sent_by'] == 'reactor' else 'person'), 'at': r['at'], 'cwd': None, 'branch': None, 'parts': [{'kind': 'text', 'name': '', 'text': str(r['text'])}]} for r in this.bb_rows if r['text'] != None], [{'id': after(r['k'], ':message:') + ':r', 'role': 'seat', 'at': r['ended'], 'cwd': None, 'branch': None, 'parts': [{'kind': 'text', 'name': '', 'text': str(r['reply'])}]} for r in this.bb_rows if r['reply'] != None and r['ended'] != None]), 'at')
+  ELSE: [{'id': 'note-' + after(replace(r['k'], 'membrane::', ''), 'Memory:'), 'role': 'note', 'at': r['at'], 'cwd': None, 'branch': None, 'parts': [{'kind': 'text', 'name': '', 'text': str(r['text'])}]} for r in this.bb_rows]
+SlurpSession.bb_pos getter: fold(this.at_pos, [max(acc, r['at']) for r in this.bb_rows if r['at'] != None]) if this.kind == 'chat' else (this.bb_rows[len(this.bb_rows) - 1]['k'] if len(this.bb_rows) > 0 else this.pos)
+SlurpSession.parse_babyseat getter:
+  WHEN not this.bb_ok or len(this.bb_rows) == 0: None
+  ELSE: {'rows': this.bb_out, 'pos': this.bb_pos}
+SlurpSession.raw getter:
+  WHEN this.h == 'babyseat': this.parse_babyseat

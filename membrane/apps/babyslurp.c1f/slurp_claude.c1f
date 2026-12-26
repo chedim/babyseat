@@ -1,0 +1,62 @@
+PACK slurp_claude 1
+IMPORT slurp 1
+IMPORT fs 1
+-- THE CLAUDE CODE ADAPTER (docs/babyslurp.md, "Claude Code"): `Slurp:claude-code` lists `<root>/<project>/*.jsonl` (`Dir:`), makes a `SlurpSession` of each file, and `SlurpSession.parse_claude_code` reads the lines after `pos` (characters of the file already taken)
+-- from the whole `File:` content (the engine has no ranged read: a file over `max_bytes` is never read). Nothing runs before `Slurp:claude-code.go` is written.
+
+Slurp.root getter: this.root or ('~/.claude/projects' if this.key == 'claude-code' else None)
+Slurp.armed getter: this.go != None
+-- the project folders (read at once, whether or not `go` was written: the setter of `go` asks them to be read again)
+Slurp.slugs_all getter: [e['name'] for e in ${'Dir:' + this.root}['listed'] if e['kind'] == 'dir' and (len(this.projects or []) == 0 or e['name'] in this.projects)] if this.key == 'claude-code' and this.root != None else []
+Slurp.slugs getter: this.slugs_all if this.armed else []
+-- a folder is read once its entity exists: the first look is the write
+Slurp.slugs on-setter slurp-claude-dirs:
+  WHEN this.slugs != None and len(this.slugs) > 0:
+    FOR s IN this.slugs:
+      ('Dir:' + this.root + '/' + s).seen = this.go
+Slurp.files getter:
+  WHEN this.key != 'claude-code' or not this.armed: []
+  ELSE: fold([], [concat(acc, [{'slug': s, 'uuid': before(n, '.jsonl'), 'path': this.root + '/' + s + '/' + n} for n in ${'Dir:' + this.root + '/' + s}['names'] if endswith(n, '.jsonl')]) for s in this.slugs])
+Slurp.files on-setter slurp-claude-sessions:
+  WHEN this.files != None and len(this.files) > 0:
+    FOR f IN this.files:
+      ('SlurpSession:claude-code:' + ${f}['uuid']) = SlurpSession(src: this.eid, path: ${f}['path'], project: ${f}['slug'])
+      ('File:' + ${f}['path']).seen = this.go
+-- a new `go` reads the folders and the files again (a read is kept until `seen` is written)
+Slurp.go on-setter slurp-claude-go:
+  WHEN this.go != None and this.key == 'claude-code':
+    FOR d IN concat(['Dir:' + this.root], ['Dir:' + this.root + '/' + s for s in this.slugs_all]):
+      (d).seen = this.go
+    FOR p IN [x.path for x in instances('SlurpSession') if x.h == 'claude-code']:
+      ('File:' + p).seen = this.go
+
+-- ---- a session file ----
+SlurpSession.file getter: ('File:' + this.path) if this.path != None else None
+SlurpSession.size getter:
+  WHEN this.path == None: None
+  ELSE:
+    inf = ${this.file}['info']
+    inf['size']
+SlurpSession.big getter: this.size > ${this.src}['max_bytes'] if this.path != None else False
+SlurpSession.state getter: 'too big' if this.big else 'ok'
+SlurpSession.content getter: ${this.file}['content'] if this.path != None and this.big == False else None
+
+SlurpSession.cc_stale getter: this.content is Text and this.at_pos > 0 and (len(this.content) < this.at_pos or head(this.content, len(str(this.first or ''))) != str(this.first or ''))
+SlurpSession.cc_rest getter: tail(this.content, max(0, len(this.content) - this.at_pos)) if this.content is Text else ''
+SlurpSession.cc_ls getter: lines(this.cc_rest)
+-- only whole lines: a last line with no newline yet is still being written
+SlurpSession.cc_whole getter: this.cc_ls if endswith(this.cc_rest, '\n') else head(this.cc_ls, max(0, len(this.cc_ls) - 1))
+SlurpSession.cc_take getter: head(this.cc_whole, ${this.src}['batch'])
+SlurpSession.cc_adv getter: fold(0, [acc + len(l) + 1 for l in this.cc_take])
+SlurpSession.cc_js getter: [json(l) for l in this.cc_take]
+SlurpSession.cc_msgs getter: [{'j': j, 'c': j['message']['content']} for j in this.cc_js if j is Dict and j['type'] in ['user', 'assistant'] and j['isMeta'] != True and j['isSidechain'] != True and j['message'] is Dict and j['uuid'] != None]
+SlurpSession.cc_blocks getter: [{'j': m['j'], 'bs': ([{'type': 'text', 'text': m['c']}] if m['c'] is Text else ([b for b in m['c'] if b is Dict] if m['c'] is List else []))} for m in this.cc_msgs]
+-- thinking, images and anything else are not read at all: a block of another type makes no part
+SlurpSession.cc_rows getter: [{'id': m['j']['uuid'], 'role': ('tool' if m['j']['type'] == 'user' and len(m['bs']) > 0 and len([b for b in m['bs'] if b['type'] != 'tool_result']) == 0 else m['j']['type']), 'at': epoch(m['j']['timestamp']), 'cwd': m['j']['cwd'], 'branch': m['j']['gitBranch'], 'parts': [x for x in [({'kind': 'text', 'name': '', 'text': str(b['text'])} if b['type'] == 'text' else ({'kind': 'call', 'name': str(b['name']), 'text': (str(b['input']['command'] or b['input']['file_path'] or b['input']['pattern'] or b['input']['path'] or b['input']['url'] or b['input']['query'] or b['input']['description'] or b['input']['prompt'] or join(keys(b['input']), ' ')) if b['input'] is Dict else '')} if b['type'] == 'tool_use' else ({'kind': 'result', 'name': '', 'text': (str(b['content']) if b['content'] is Text else (join([str(y['text']) for y in b['content'] if y is Dict and y['type'] == 'text'], '\n') if b['content'] is List else ''))} if b['type'] == 'tool_result' else None))) for b in m['bs']] if x != None]} for m in this.cc_blocks]
+SlurpSession.parse_claude_code getter:
+  WHEN not (this.content is Text): None
+  ELSE WHEN this.cc_stale: {'reset': True}
+  ELSE WHEN len(this.cc_take) == 0: None
+  ELSE: {'rows': this.cc_rows, 'pos': this.at_pos + this.cc_adv, 'first': (head(this.content, 200) if this.at_pos == 0 else None)}
+SlurpSession.raw getter:
+  WHEN this.h == 'claude-code': this.parse_claude_code

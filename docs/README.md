@@ -36,6 +36,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [app-distribution.md](app-distribution.md) | installing an app from any git address (design, not built): version = tag, pins, imports as dependencies, the "+" window, trust, open questions |
 | [goalgraph.md](goalgraph.md) | the goal graph: goals, tasks, waits and cards, the plan, the planner and worker lanes as chat messages, the reflex, the report to the chat, the planner ceiling (in progress: branch `goalgraph-auto`) |
 | [pm.md](pm.md) | the project manager app (`membrane/apps/pm.c1f`, one layer above the barest app): projects, tasks, milestones and sprints as entities, the status write and its refusals, the getters, the Board and Timeline tabs, Markdown and iCalendar export, the GitHub issues sync, the daily standup digest, Memo's own project, what is not built |
+| [babyslurp.md](babyslurp.md) | the babyslurp app (`membrane/apps/babyslurp.c1f`, one layer above the barest app): sessions of other agent harnesses (Claude Code first) and the stores of old babyseats slurped into the graph as sessions and turns, the redaction, how a harness adapter is added, what is not built |
 | [c1f-stdlib.md](c1f-stdlib.md) | the Request contract, boot facts, the builtins, locals, entity literals, constructors, the step budget, the contract tests |
 | [c1f-error.md](c1f-error.md) | the `Error` value kind: a failure that is not a null |
 | [cliffhanger-fields.md](cliffhanger-fields.md) | the field language's design: getters, setters, packs, the browser VM's host API (section 9) |

@@ -1,0 +1,93 @@
+PACK slurp 1
+IMPORT boot 1
+IMPORT semtext 1
+RESIDENT Slurp
+RESIDENT SlurpSession
+-- BABYSLURP, THE CORE (docs/babyslurp.md): the sessions of other harnesses (and the chat of an old babyseat) become `SlurpSession:<harness>:<id>` and `SlurpTurn:<harness>:<id>:<line id>` entities, the text of a turn a `SlurpBody:<...>` SemText (the seat's own embed queue and recall do the rest).
+-- This pack is everything that does not know a harness: the plan of a round, the masking (ONE getter, `secrets`), the numbering and links, the write. A harness is one getter `SlurpSession.parse_<harness>` and one arm of `raw` in a pack above this one (slurp_claude, slurp_babyseat).
+-- The shape every round has: `raw` (an adapter's answer: null, {reset: true}, or {rows, pos, more?}) -> `masked` -> `shaped` -> `plan` -> the setter `slurp-apply` writes the turns, then `pos`: the next `raw` starts from there. Every number is a PROPOSAL, a property of the source.
+
+-- ---- the source ----
+Slurp.key getter: after(replace(this.eid, 'membrane::', ''), 'Slurp:')
+Slurp.h getter: before(this.key, ':')
+Slurp.batch getter: this.batch or 5
+Slurp.text_chars getter: this.text_chars or 3000
+Slurp.arg_chars getter: this.arg_chars or 120
+Slurp.tool_chars getter: this.tool_chars or 300
+Slurp.title_chars getter: this.title_chars or 80
+Slurp.max_bytes getter: this.max_bytes or 16000000
+
+-- ---- a session ----
+SlurpSession.key getter: after(replace(this.eid, 'membrane::', ''), 'SlurpSession:')
+SlurpSession.h getter: before(this.key, ':')
+SlurpSession.at_pos getter: this.pos or 0
+SlurpSession.n_turns getter: this.turns or 0
+SlurpSession.ids getter: this.members or []
+-- the adapters add arms to this one
+SlurpSession.raw getter: None
+
+-- ---- the redaction: what to mask in the texts of this round (docs/babyslurp.md, "Redaction"); each is {f: the text to find, r: what replaces it} ----
+-- the cut of each part BEFORE the masking is the cut plus 100 characters, so a secret that starts inside the cut is whole: a round's work is bounded by `batch` rows of that size (the step budget)
+SlurpSession.caps getter: {'call': ${this.src}['arg_chars'], 'result': ${this.src}['tool_chars'], 'text': ${this.src}['text_chars']}
+SlurpSession.alltext getter: join(fold([], [concat(acc, [head(str(p['text']), this.caps[p['kind']] + 100) for p in r['parts']]) for r in (${this.raw}['rows'] if this.raw is Dict and this.raw['rows'] != None else [])]), '\n')
+SlurpSession.secrets getter:
+  t = this.alltext
+  lt = lower(t)
+  ws = words(t)
+  pfx = ['sk-', 'ghp_', 'gho_', 'ghu_', 'ghs_', 'ghr_', 'github_pat_', 'xoxb-', 'xoxp-', 'AKIA', 'ASIA', 'AIza']
+  names = ['password', 'passwd', 'secret', 'token', 'api_key', 'apikey', 'api-key', 'authorization', 'credential', 'private_key']
+  a = fold([], [concat(acc, [{'f': v, 'r': '***'} for v in [w, tail(w, len(w) - 1), tail(w, len(w) - 2)] if len(v) >= 20 and len([p for p in pfx if startswith(v, p)]) > 0]) for w in ws]) if len([p for p in pfx if p in t]) > 0 else []
+  b = fold({'f': False, 'out': []}, [{'f': lower(w) == 'bearer' or ((endswith(w, ':') or endswith(w, '=')) and len([k for k in names if k in lower(w)]) > 0), 'out': concat(concat(acc['out'], [{'f': w, 'r': '***'}] if acc['f'] and len(w) >= 8 else []), [{'f': w, 'r': before(w, '=') + '=***'}] if '=' in w and not endswith(w, '=') and len(after(w, '=')) >= 8 and len([k for k in names if k in lower(before(w, '='))]) > 0 else [])} for w in ws])['out'] if ('earer' in t or len([k for k in names if k in lt]) > 0) else []
+  c = fold({'on': False, 'out': []}, [{'on': (acc['on'] or ('BEGIN' in l and 'PRIVATE KEY' in l)) and not ('END' in l and 'PRIVATE KEY' in l), 'out': concat(acc['out'], [{'f': strip(l), 'r': '***'}] if (acc['on'] or ('BEGIN' in l and 'PRIVATE KEY' in l)) and len(strip(l)) >= 8 else [])} for l in lines(t)])['out'] if 'PRIVATE KEY' in t else []
+  concat(concat(a, b), c)
+
+-- the rows of the round with the secrets gone; THEN the cut of a call or a result (a key cut in half would not be found any more)
+SlurpSession.masked getter: [{'id': r['id'], 'role': r['role'], 'at': r['at'], 'cwd': r['cwd'], 'branch': r['branch'], 'text': join([p['pre'] + head(p['m'], p['cap']) for p in [{'pre': ('tool: ' + str(q['name']) + ' ' if q['kind'] == 'call' else ('result: ' if q['kind'] == 'result' else '')), 'cap': this.caps[q['kind']], 'm': fold(head(str(q['text']), this.caps[q['kind']] + 100), [replace(acc, s['f'], s['r']) for s in this.secrets])} for q in r['parts']] if strip(p['m']) != ''], '\n')} for r in (${this.raw}['rows'] if this.raw is Dict and this.raw['rows'] != None else []) if ('SlurpTurn:' + this.key + ':' + r['id']) not in this.ids]
+
+-- numbered, linked, in the order they came; a row with no text left makes no turn
+SlurpSession.shaped getter:
+  last = this.ids[len(this.ids) - 1] if len(this.ids) > 0 else None
+  fold([], [concat(acc, [{'eid': 'SlurpTurn:' + this.key + ':' + r['id'], 'id': r['id'], 'n': this.n_turns + 1 + len(acc), 'prev': (acc[len(acc) - 1]['eid'] if len(acc) > 0 else last), 'role': r['role'], 'at': r['at'], 'text': r['text'], 'cwd': r['cwd'], 'branch': r['branch']}]) for r in this.masked if strip(r['text']) != ''])
+SlurpSession.plan getter:
+  WHEN this.raw == None: None
+  ELSE WHEN this.raw is Dict and this.raw['reset'] == True: {'reset': True}
+  ELSE: {'rows': this.shaped, 'pos': this.raw['pos'], 'more': this.raw['more'], 'first': this.raw['first']}
+
+-- ---- the write ----
+-- ONE ROUND PER BEAT: a write of `pos` changes the next `plan` in the very round that wrote it, and a setter chain does not return to a field already written in it (docs/cliffhanger-fields.md, rule 8), so the setter hears the clock's beat
+-- (the way `Pool.beat` of the goal graph does) and applies the plan the last round left. A session is read at the speed of one `batch` of lines a second.
+SlurpSession.beat getter: clock
+SlurpSession.beat on-setter slurp-apply:
+  WHEN this.plan != None and this.plan['reset'] == True:
+    FOR m IN this.ids:
+      ('SlurpBody:' + after(m, 'SlurpTurn:')) = None
+      (m) = None
+    this.members = []
+    this.turns = 0
+    this.pos = 0
+    this.first = None
+    this.more = None
+    this.title = None
+    this.started = None
+    this.ended = None
+  ELSE WHEN this.plan != None:
+    rows = this.plan['rows']
+    FOR r IN rows:
+      (${r}['eid']) = SlurpTurn(session: this.eid, n: ${r}['n'], uuid: ${r}['id'], role: ${r}['role'], at: ${r}['at'], prev: ${r}['prev'])
+      ('SlurpBody:' + after(${r}['eid'], 'SlurpTurn:')) = SemText(text: ${r}['text'])
+    FOR r IN rows:
+      FOR p IN ([${r}['prev']] if ${r}['prev'] != None else []):
+        (p).next = ${r}['eid']
+    this.members = concat(this.ids, [${r}['eid'] for r in rows])
+    this.turns = this.n_turns + len(rows)
+    this.pos = this.plan['pos']
+    this.more = this.plan['more']
+    this.first = this.plan['first'] if this.plan['first'] != None else this.first
+    this.started = this.started if this.started != None else (rows[0]['at'] if len(rows) > 0 else None)
+    this.ended = rows[len(rows) - 1]['at'] if len(rows) > 0 else this.ended
+    this.title = this.title if this.title != None else (head(([${r}['text'] for r in rows if ${r}['role'] in ['user', 'person']] or [None])[0], ${this.src}['title_chars']) if len([r for r in rows if ${r}['role'] in ['user', 'person']]) > 0 else None)
+    this.cwd = this.cwd if this.cwd != None else ([${r}['cwd'] for r in rows if ${r}['cwd'] != None] or [None])[0]
+    this.branch = this.branch if this.branch != None else ([${r}['branch'] for r in rows if ${r}['branch'] != None] or [None])[0]
+
+SlurpTurn.body getter: 'SlurpBody:' + after(replace(this.eid, 'membrane::', ''), 'SlurpTurn:')
+SlurpTurn.text getter: ${this.body}['text']

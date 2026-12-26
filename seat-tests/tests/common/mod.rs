@@ -99,13 +99,15 @@ pub fn peer_decl(prog: &str, name: &str, ns: &str, extra: &[&str]) -> serde_json
         "run": {"argv": argv, "restart_wait_s": 1, "max_restarts": 3, "reset_after_s": 60}, "v2": {"queue_bytes": 1048576, "window": 64, "reassembly_bytes": 4194304, "stall_s": 600}})
 }
 /// start the seat in `dir` with `peers` and `facts` (`name=value` text each); it answers when its door is up
-pub fn start_peer_seat(dir: &std::path::Path, peers: Vec<serde_json::Value>, facts: &[String]) -> PeerSeat {
+pub fn start_peer_seat(dir: &std::path::Path, peers: Vec<serde_json::Value>, facts: &[String]) -> PeerSeat { start_peer_seat_with(dir, peers, facts, &[]) }
+/// the same with more apps above the barest one (a folder of the repo, each, the upper layer last)
+pub fn start_peer_seat_with(dir: &std::path::Path, peers: Vec<serde_json::Value>, facts: &[String], apps: &[&str]) -> PeerSeat {
     use std::io::BufRead;
     let r = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..").canonicalize().unwrap();
     let packs: Vec<String> = seat_packs(&r, &[], &[]).iter().map(|n| r.join(format!("membrane/packs/{n}.c1f")).to_string_lossy().to_string()).collect();
     let names: Vec<String> = peers.iter().map(|p| p["name"].as_str().unwrap().to_string()).collect();
     let mut cmd = std::process::Command::new(bin("cliffvm"));
-    cmd.current_dir(dir).arg("run").args(packs).arg(r.join("membrane/apps/barest.c1f")).args(["--store", dir.join("seat.sqlite").to_str().unwrap(), "--port", "0"]);
+    cmd.current_dir(dir).arg("run").args(packs).arg(r.join("membrane/apps/barest.c1f")).args(apps.iter().map(|a| r.join(a))).args(["--store", dir.join("seat.sqlite").to_str().unwrap(), "--port", "0"]);
     cmd.arg("--fact").arg(format!("peers={}", serde_json::Value::Array(peers)));
     for f in facts { cmd.arg("--fact").arg(f); }
     let mut child = cmd.stdout(std::process::Stdio::piped()).stderr(std::fs::File::create(dir.join("err.log")).unwrap()).spawn().unwrap();
