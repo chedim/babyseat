@@ -36,6 +36,13 @@ try {
   res.clock.ticks = ticks.length;
   host.run_clock(100);
   res.clock.restarted = [...fake.fns.values()].map(x => x.ms);
+  // the pack names the period: a getter `Shell:main.clock_ms` re-arms the ONE timer (shell_view.c1f)
+  host.f.set_pack('tclk', 'PACK tclk 1\nShell.clock_ms getter: 900 if this.slow else 200\n');
+  host.run_clock(100);
+  host.f.load('Shell:main', 'Shell', '{}'); host.f.write('Shell:main', 'slow', 'false', 1); host.flush();
+  res.clock.named = [...fake.fns.values()].map(x => x.ms);
+  host.f.write('Shell:main', 'slow', 'true', 1); host.flush();
+  res.clock.renamed = [...fake.fns.values()].map(x => x.ms);
   host.stop_clock();
   res.clock.stopped = fake.fns.size;
 

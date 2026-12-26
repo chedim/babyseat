@@ -5,7 +5,7 @@
 import { start } from './fieldvm.js';
 import { startVoice } from './voice.js';
 
-const CLOCK_MS = 100;                       // the ONE clock of the page: the packs' rules compare time, so a fast tick only checks sooner (the Field view needs 100 ms)
+const CLOCK_MS = 100;                       // the page's clock starts at 100 ms; then the shell pack names its period (`Shell:main.clock_ms`, shell_view.c1f) and the host re-arms the timer (fieldvm.js flush)
 const app = document.getElementById('app');
 
 function say(text) {

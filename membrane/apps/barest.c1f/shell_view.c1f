@@ -23,6 +23,10 @@ IMPORT fetch 1
 
 Shell.tick getter: clock
 
+-- the period of the page's clock in ms (the host, ui/fieldvm.js `flush`, re-arms its timer to this): a tenth of a second only while the Field view is shown or the head speaks (the mouth steps every tenth), half a second while the head is drawn
+-- (its idle sweep steps every half second), a second otherwise and for a hidden tab. CONSTANTS, PROPOSALS NOT APPROVED: 100, 500 and 1000 ms.
+Shell.clock_ms getter: 1000 if ${'Conn:page'}['hidden'] == True else (100 if (this.view == 'field' or ${'VoicePage:main'}['speaking'] == True) else (500 if ${'HeadView:main'}['live'] == True else 1000))
+
 -- ---- the page: the skeleton ----
 Shell.open on-setter shell-draw:
   WHEN this.open:

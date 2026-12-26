@@ -183,4 +183,18 @@ write('VoicePage:main', 'running', false); write('HeadView:main', 'on', false);
 f.drain();
 const mine = []; for (let i = 0; i < 20; i++) { t += 0.1; f.tick(t); mine.push(...JSON.parse(f.drain()).writes.filter((w) => String(w.eid).startsWith('HeadView:') || String(w.eid).startsWith('FaceRow:') || String(w.eid).startsWith('DomNode:now:head'))); }
 assert.deepEqual(mine, [], 'the head writes nothing per tick while the page is not drawn');
+
+// THE PAGE'S CLOCK PERIOD (`Shell:main.clock_ms`, docs/messenger.md): the host ticks at this period. 100 ms only while the Field view is shown or the head speaks; 500 ms (the head's half second step)
+// while the head is drawn and shown; 1000 ms when it is not, and when the tab is hidden.
+f.load('Shell:main', 'Shell', '{}'); f.drain();
+const ms = () => get('Shell:main').clock_ms;
+write('Conn:page', 'hidden', false); write('VoicePage:main', 'speaking', false); write('HeadView:main', 'on', true); write('Shell:main', 'view', 'now');
+assert.equal(ms(), 500, 'the head is drawn: its half second step');
+write('VoicePage:main', 'speaking', true); assert.equal(ms(), 100, 'the head speaks: a tenth of a second');
+write('VoicePage:main', 'speaking', false);
+assert.ok(write('Shell:main', 'view', 'field').some((w) => w.eid === 'Shell:main' && w.prop === 'clock_ms' && w.new === 100), 'the host is told the new period (a write of clock_ms)'); assert.equal(ms(), 100, 'the Field view is shown: a tenth of a second');
+write('Shell:main', 'view', 'now'); write('HeadView:main', 'on', false); assert.equal(ms(), 1000, 'nothing needs a fast clock: a second');
+write('HeadView:main', 'on', true); write('Conn:page', 'hidden', true); assert.equal(ms(), 1000, 'a hidden tab: a second');
+write('Shell:main', 'view', 'field'); assert.equal(ms(), 1000, 'a hidden tab: a second, whichever the view');
+write('Conn:page', 'hidden', false);
 console.log('ok head_view');

@@ -39,7 +39,7 @@ try {
   assert.deepEqual(r.errors, {});
 
   // 6. the clock driver
-  assert.deepEqual(r.clock, { before: 0, after: [700], ticks: 2, restarted: [100], stopped: 0 }, 'run_clock starts ONE timer (a second start replaces it), each fire is a Field.tick, stop_clock clears it');
+  assert.deepEqual(r.clock, { before: 0, after: [700], ticks: 2, restarted: [100], named: [200], renamed: [900], stopped: 0 }, 'run_clock starts ONE timer (a second start replaces it), each fire is a Field.tick, stop_clock clears it');
   // 7. the scroll write
   assert.ok(r.scroll.canScroll, 'the log overflows');
   assert.equal(r.scroll.start, 0);

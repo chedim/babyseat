@@ -345,7 +345,7 @@ class Host {
 
   /** The clock driver: ONE explicit timer that ticks the field every `ms` (the pack's `clock` rules own the periods). A second start replaces it. */
   run_clock(ms) {
-    this.stop_clock();
+    this.stop_clock(); this.clockMs = ms;
     this.clockId = this.timers.set(() => { this.f.tick(this.now()); this.flush(); }, ms);
   }
 
@@ -441,6 +441,7 @@ class Host {
       this.pending.push(...out.writes);
       if (this.graph && ((out.subs && out.subs.length) || (out.unsubs && out.unsubs.length))) this.graph.note(out);   // the link (docs/graph-link.md 15b): what the page now reads of the seat
       this.fetches(out.writes);                                   // W2: a write of Fetch:<x>.request / .abort
+      for (const w of out.writes) if (w.eid === 'Shell:main' && w.prop === 'clock_ms' && Number.isFinite(w.new) && w.new > 0 && this.clockId !== null && w.new !== this.clockMs) this.run_clock(w.new);   // the pack names the clock's period (shell_view.c1f `clock_ms`)
       this.jsverbs(out.writes);                                   // a write of call / get / set / listen on a DomNode or a Js entity
       if (this.graph) { for (const w of out.writes) if (w.prop !== undefined) this.graph.touched(w.eid, w.prop, w.new); this.graph.refreshLists(); }   // what the seat reads of this page, and the lists it asks for
       const gone = out.writes.filter(w => w.prop === 'retire' && w.new === true).map(w => w.eid);
