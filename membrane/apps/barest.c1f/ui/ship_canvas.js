@@ -265,19 +265,22 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
 
 export class ShipCanvas {
   constructor(cv, opt = {}) {
-    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.hover = -1; this.hits = []; this.dirty = false; this.pending = false; this.down = null; this.last = null;
+    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.hover = -1; this.hits = []; this.dirty = false; this.pending = false; this.down = null; this.last = null; this.sel = undefined;
     this.raf = opt.raf || ((f) => globalThis.requestAnimationFrame(f));
     this.hidden = opt.hidden || (() => !!(globalThis.document && globalThis.document.hidden));
     this.ctx = cv.getContext && cv.getContext('2d');
     if (!this.ctx && opt.onfail) opt.onfail('no 2d context');
     const on = (t, f, o) => cv.addEventListener && cv.addEventListener(t, f, o);
-    on('pointerdown', (e) => this.pdown(this.xy(e)));
+    on('pointerdown', (e) => this.grab(e));
     on('pointermove', (e) => this.pmove(this.xy(e)));
-    on('pointerup', (e) => this.pup(this.xy(e)));
+    on('pointerup', (e) => { this.release(e); this.pup(this.xy(e)); });
+    on('pointercancel', (e) => { this.release(e); this.down = null; });
+    on('lostpointercapture', (e) => this.release(e));
     on('pointerleave', () => this.pleave());
     on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.zoom(e.deltaY); }, { passive: false });
     on('keydown', (e) => this.key(e));
-    if (globalThis.document && globalThis.document.addEventListener) globalThis.document.addEventListener('visibilitychange', () => { if (this.dirty && !this.hidden()) this.draw(); });
+    if (globalThis.document && globalThis.document.addEventListener) globalThis.document.addEventListener('visibilitychange', () => { if (this.hidden()) this.release(); else if (this.dirty) this.draw(); });
+    if (globalThis.addEventListener) globalThis.addEventListener('blur', () => this.release());
     if (typeof ResizeObserver !== 'undefined' && cv.nodeType) new ResizeObserver(() => this.invalidate()).observe(cv);
   }
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
@@ -301,6 +304,19 @@ export class ShipCanvas {
   /** the module under a point (an index into the parts, -1 for none): the front-most face drawn there */
   pickAt(x, y) { for (let i = this.hits.length - 1; i >= 0; i--) if (pointIn(this.hits[i].poly, x, y)) return this.hits[i].mi; return -1; }
   name(i) { return i >= 0 && this.built && this.built.parts[i] ? this.built.parts[i].m.n : null; }
+  /** a press owns the pointer until it ends: captured, not left to the browser, no selection for the length of the drag */
+  grab(e) {
+    if (e.preventDefault) e.preventDefault();
+    if (this.cv.setPointerCapture && e.pointerId !== undefined) try { this.cv.setPointerCapture(e.pointerId); } catch (_) { /* a pointer that is already gone */ }
+    const d = globalThis.document;
+    if (d && d.body && d.body.style) { if (this.sel === undefined) this.sel = d.body.style.userSelect || ''; d.body.style.userSelect = 'none'; }
+    if (globalThis.getSelection) globalThis.getSelection().removeAllRanges();
+    this.pdown(this.xy(e));
+  }
+  release() {
+    const d = globalThis.document;
+    if (this.sel !== undefined && d && d.body && d.body.style) { d.body.style.userSelect = this.sel; this.sel = undefined; }
+  }
   pdown(p) { this.down = { x: p[0], y: p[1], moved: false, px: p[0], py: p[1] }; }
   pmove(p) {
     const d = this.down;

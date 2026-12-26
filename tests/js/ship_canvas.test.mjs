@@ -14,10 +14,10 @@ const scenario = (name, fn) => { fn(); n++; console.log('  ok', name); };
 
 const stats = () => { const c = { fills: 0, rects: 0, texts: [], paths: 0 }; const ctx = new Proxy({}, { get: (_, p) => (p === 'measureText' ? (t) => ({ width: t.length * 6 }) : (...a) => { if (p === 'fill') c.fills++; if (p === 'fillRect') c.rects++; if (p === 'fillText') c.texts.push(a[0]); if (p === 'beginPath') c.paths++; }), set: () => true }); return { ctx, c }; };
 function canvas(opt = {}) {
-  const { ctx, c } = stats(), ev = {}, raf = [];
-  const cv = { clientWidth: 900, clientHeight: 600, width: 0, height: 0, style: {}, getContext: () => ctx, addEventListener: (t, f) => { ev[t] = f; } };
+  const { ctx, c } = stats(), ev = {}, raf = [], caught = [];
+  const cv = { clientWidth: 900, clientHeight: 600, width: 0, height: 0, style: {}, getContext: () => ctx, addEventListener: (t, f) => { ev[t] = f; }, setPointerCapture: (id) => caught.push(id) };
   const sc = new ShipCanvas(cv, { raf: (f) => raf.push(f), hidden: () => opt.hidden && opt.hidden.v, onpick: (x) => opt.picks && opt.picks.push(x) });
-  return { sc, c, ev, raf, flush: () => { while (raf.length) raf.shift()(); } };
+  return { sc, c, ev, raf, caught, flush: () => { while (raf.length) raf.shift()(); } };
 }
 
 scenario('the part of a module is deterministic, from its name and its data; the layers pick other shapes', () => {
@@ -70,6 +70,19 @@ scenario('click on a part opens it, a click on empty space gives null, a drag is
   const yaw = t.sc.cam.yaw; t.ev.pointerdown({ clientX: s[0], clientY: s[1] }); t.ev.pointermove({ clientX: s[0] + 30, clientY: s[1] }); t.ev.pointerup({ clientX: s[0] + 30, clientY: s[1] });
   assert.equal(picks.length, 2, 'a drag is not a click'); assert.notEqual(t.sc.cam.yaw, yaw, 'a drag orbits'); assert.equal(t.raf.length, 1, 'one frame is asked, not one per move');
   const d = t.sc.cam.dist; t.ev.wheel({ deltaY: 300, preventDefault() {} }); assert.ok(t.sc.cam.dist > d, 'the wheel zooms');
+});
+scenario('a drag owns the pointer: captured, not left to the browser, the selection cleared, no text selection for its length, and every way out gives it back', () => {
+  const body = { style: { userSelect: '' } }; let cleared = 0, prevented = 0;
+  globalThis.document = { body, hidden: false, addEventListener: () => {} }; globalThis.getSelection = () => ({ removeAllRanges: () => cleared++ });
+  try {
+    const t = canvas(), down = { clientX: 10, clientY: 10, pointerId: 7, preventDefault: () => prevented++ };
+    t.ev.pointerdown(down); assert.deepEqual(t.caught, [7], 'the canvas captures the pointer'); assert.equal(prevented, 1, 'the browser does not start a selection'); assert.equal(cleared, 1, 'a selection that was there is cleared'); assert.equal(body.style.userSelect, 'none');
+    t.ev.pointermove({ clientX: 400, clientY: 300 }); assert.equal(body.style.userSelect, 'none', 'moving over the panel text selects nothing'); t.ev.pointerup({ clientX: 400, clientY: 300 }); assert.equal(body.style.userSelect, '', 'the release gives it back');
+    body.style.userSelect = 'text'; t.ev.pointerdown(down); t.ev.pointercancel({}); assert.equal(body.style.userSelect, 'text', 'a cancelled pointer gives back what the page had');
+    t.ev.pointerdown(down); t.ev.lostpointercapture({}); assert.equal(body.style.userSelect, 'text', 'a lost capture too');
+    t.ev.pointerdown(down); t.sc.hidden = () => true; globalThis.document.hidden = true; t.sc.release(); assert.equal(body.style.userSelect, 'text', 'the page hiding too');
+    t.ev.pointerdown(down); t.ev.pointerdown(down); t.ev.pointerup({ clientX: 10, clientY: 10 }); assert.equal(body.style.userSelect, 'text', 'two presses do not remember "none"');
+  } finally { delete globalThis.document; delete globalThis.getSelection; }
 });
 scenario('hover: the picture changes only when the part under the pointer changes; the name is shown', () => {
   const t = canvas(); t.sc.cam = { ...CAM0, pitch: 1.45, yaw: 0 }; t.sc.set({ mods: MODS });
