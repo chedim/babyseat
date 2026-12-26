@@ -736,5 +736,37 @@ fn a_stored_head_of_asks_whose_texts_are_not_there_is_retired_at_the_start_and_t
     let _ = std::fs::remove_dir_all(dir);
 }
 
+#[test]
+fn a_failed_request_with_many_asks_waiting_leaves_the_engine_quiet_and_the_queue_goes_on_when_the_server_answers() {
+    // the Lenovo (2026-12-26): after a failed request (the server answered no status) with 800 asks waiting the seat spun on one thread, never answered its door and grew to 3 GB
+    let h = seat();
+    hold_link(&h);
+    box_(&h);
+    for i in 0..150 { say(&h, &format!("c{i:03}"), &format!("Waiting text number {i}."), true); }
+    for i in 0..300 {
+        h.born(&format!("membrane::Embed:ask:Memory:rq-membrane--Chat-main-{i}-0"), "EmbedAsk", props(json!({"of": format!("Memory:rq-membrane--Chat-main-{i}-0"), "state": "pending", "at": 1.0 + i as f64, "parents": ["cls:embed", "cls:embedask"]})), "person");
+    }
+    h.pump();
+    open_link(&h);
+    let r = request(&h);
+    assert_ne!(r, J::Null);
+    receipt(&h, &r["id"], json!({"id": r["id"], "status": "ok", "rc": 0, "head": "HTTP/1.1 200 OK", "headers": {}, "body": ""}));
+    assert_eq!(state(&h), json!("stuck"));
+    let n = seq(&h);
+    let before = h.get(Q, "refused");
+    let t = Instant::now();
+    for _ in 0..20 { h.pump(); }
+    assert!(t.elapsed() < Duration::from_secs(5), "20 pumps of a failed queue took {:?}", t.elapsed());
+    assert_eq!(seq(&h), n, "nothing is sent while held");
+    assert_eq!(h.get(Q, "refused"), before, "the queue writes nothing by itself");
+    // the model server answers again: the next chat event sends again
+    h.born("Doorbell:chat", "Doorbell", props(json!({"at": 1796000000.5})), "person");
+    h.pump();
+    let again = request(&h);
+    assert_ne!(again, J::Null, "the queue went on");
+    answer(&h);
+    assert_ne!(h.get(&vec_eid("c000", 0), "of"), J::Null, "the first waiting text has its vector");
+}
+
 const STURN: &str = "membrane::Chat:session:s1:message:t9:turn";
 
