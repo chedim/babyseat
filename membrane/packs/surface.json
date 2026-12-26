@@ -1195,6 +1195,23 @@
     "claims": [],
     "boot_facts": []
   },
+  "orbit": {
+    "imports": [],
+    "classes": [
+      "Orbit"
+    ],
+    "members": 8,
+    "writes": [
+      "*.dist",
+      "*.pitch",
+      "*.yaw"
+    ],
+    "claims": [],
+    "boot_facts": [],
+    "resident": [
+      "Orbit"
+    ]
+  },
   "peer": {
     "imports": [
       "boot"

@@ -1,0 +1,45 @@
+PACK orbit 1
+RESIDENT Orbit
+-- THE orbit PACK (#1143, docs/render-orbit.md): the pointer of the render peer turns its camera. `Orbit:<s> {on}` switches it on for the surface `<s>`; no Orbit, no writes.
+-- The peer (`graphlink-render`, namespace `render`) reports the raw pointer over the surface's window as `render::Pointer:<s> {x, y, down, wheel, seq}` and writes no camera; this pack is the client's logic:
+--   left drag    `Camera.yaw -= dx * 0.008`, `Camera.pitch = clamp(pitch + dy * 0.006, 0.08, 1.45)`; a press within 4 px of where it was made is a click and turns nothing; after 4 px the movement counts from the press point
+--   wheel        `Camera.dist = clamp(dist * exp(-(wheel - previous wheel) * unit * 0.001), 0.3 * home, 3 * home)`
+--   outside      a sample with `x` null writes nothing and ends a drag; a button released or a pointer that only moves writes nothing
+-- THE NUMBERS ARE TAKEN FROM THE PAGE (`membrane/apps/barest.c1f/ui/ship_canvas.js`: pmove, zoom, range): PROPOSALS, NOT APPROVED. Added here, also proposals: `home` (the camera's `dist` at the first sample; write `Orbit:<s>.home` to name another)
+-- and `wheel_unit` (100 when absent: the page's deltaY is about 100 a notch, the window toolkit's `wheel` about 1; the sign, wheel up zooms in, is assumed and not checked by hand).
+-- State is the entity's own props (`last` the previous sample, `drag` {x0, y0, px, py, moved} while the button is held, `home`), no variable. A setter sees the getters as they were before the round: sample, plan, act.
+-- Selection by a click (press and release under the 4 px rule) is NOT here: a separate later pack reads `Pointer` and `Pick:<s>.hit`.
+
+Orbit.name getter: after(this.eid, 'Orbit:')
+Orbit.pointer getter: 'render::Pointer:' + this.name
+Orbit.surface getter: 'render::Surface:' + this.name
+Orbit.camera getter: ${this.surface}['camera']
+Orbit.unit getter: this.wheel_unit or 100
+-- the pointer as one value, null while the peer shows none
+Orbit.sample getter:
+  WHEN ${this.pointer}['seq'] != None: {'seq': ${this.pointer}['seq'], 'x': ${this.pointer}['x'], 'y': ${this.pointer}['y'], 'down': ${this.pointer}['down'], 'wheel': ${this.pointer}['wheel']}
+  ELSE: None
+
+-- a sample: the state of the drag, the previous sample, and the plans (a turn, a zoom). The peer writes `seq` LAST: a sample whose `seq` is the one already taken is half written (a prop arrived, `seq` not yet) and is left; a `seq` below the previous one is a peer that started again: the old sample and drag are forgotten.
+Orbit.sample on-setter orbit-drag:
+  WHEN this.sample != None and not (this.last != None and this.sample['seq'] == this.last['seq']):
+    s = this.sample
+    ok = this.last != None and s['seq'] > this.last['seq']
+    d = this.drag if ok else None
+    inside = s['x'] != None
+    held = inside and s['down'] == True
+    moved = held and d != None and (d['moved'] == True or norm([s['x'] - d['x0'], s['y'] - d['y0']]) > 4)
+    this.drag = (None if not held else ({'x0': s['x'], 'y0': s['y'], 'px': s['x'], 'py': s['y'], 'moved': False} if d == None else {'x0': d['x0'], 'y0': d['y0'], 'px': (s['x'] if moved else d['px']), 'py': (s['y'] if moved else d['py']), 'moved': moved}))
+    this.turn = ({'dx': s['x'] - d['px'], 'dy': s['y'] - d['py'], 'seq': s['seq']} if moved else None)
+    this.zoom = ({'d': s['wheel'] - this.last['wheel'], 'seq': s['seq']} if (ok and inside and s['wheel'] != this.last['wheel']) else None)
+    this.home = this.home or ${this.camera}['dist']
+    this.last = s
+-- the turn: the camera's yaw and pitch
+Orbit.turn on-setter orbit-yaw:
+  WHEN this.turn != None and ${this.camera}['yaw'] is Num and ${this.camera}['pitch'] is Num:
+    (this.camera).yaw = ${this.camera}['yaw'] - this.turn['dx'] * 0.008
+    (this.camera).pitch = max(0.08, min(1.45, ${this.camera}['pitch'] + this.turn['dy'] * 0.006))
+-- the zoom: the camera's distance, in the range of the home
+Orbit.zoom on-setter orbit-zoom:
+  WHEN this.zoom != None and ${this.camera}['dist'] is Num and this.home is Num:
+    (this.camera).dist = max(0.3 * this.home, min(3 * this.home, ${this.camera}['dist'] * exp(0 - this.zoom['d'] * this.unit * 0.001)))

@@ -1964,6 +1964,30 @@
     },
     "findings": []
   },
+  "orbit": {
+    "getters": {
+      "Orbit.camera": "Any",
+      "Orbit.name": "Text",
+      "Orbit.pointer": "Text",
+      "Orbit.sample": "Dict?",
+      "Orbit.surface": "Text",
+      "Orbit.unit": "Any"
+    },
+    "writes": {
+      "*.dist": "Num?",
+      "*.pitch": "Num?",
+      "*.yaw": "Num?",
+      "Orbit.drag": "Dict?",
+      "Orbit.home": "Any",
+      "Orbit.last": "Dict?",
+      "Orbit.turn": "Dict?",
+      "Orbit.zoom": "Dict?"
+    },
+    "findings": [],
+    "resident": [
+      "Orbit"
+    ]
+  },
   "peer": {
     "getters": {
       "Peer.advice": "Text",
