@@ -249,3 +249,32 @@ fn a_cue_the_seat_sets_is_a_file_the_head_reads_and_is_let_go_so_the_same_cue_ca
     call(run.port, "entity_write", json!({"spec": "Face:main", "prop": "cue", "value": "notify"}));
     until(30, "the next cue never reached face/cue.json", || parsed(&root, "face/cue.json").map_or(false, |c| c["cue"] == "notify"));
 }
+
+#[test]
+fn the_activity_of_the_seat_is_a_file_the_console_lights_its_graph_from() {
+    let (dir, root) = (tmp("seat"), tmp("root"));
+    let name = format!("f{}x{}", std::process::id() % 100000, common::unique().rsplit('-').next().unwrap());
+    let _names = Names(name.clone());
+    let run = seat(&dir, &root, &name);
+    until(60, "the fs peer never came up", || read(run.port, "Vm:fs", "link").contains("up"));
+    until(60, "face/activity.json was never written", || parsed(&root, "face/activity.json").is_some());
+    // work on the graph: a getter reads and a setter fires on an entity of the seat's own (not the face's, the requests' or the files')
+    let busy = |run: &Run, v: &str| call(run.port, "entity_write", json!({"spec": "Chat:main", "prop": "waiting", "value": [v]}));
+    let mut k = 0;
+    until(60, "the file never carried a row of the work", || {
+        k += 1; busy(&run, &format!("membrane::Chat:main:message:{k}"));
+        parsed(&root, "face/activity.json").map_or(false, |a| a["rows"].as_array().map_or(false, |r| !r.is_empty()))
+    });
+    let a = parsed(&root, "face/activity.json").unwrap();
+    assert!(a["at"].as_f64().unwrap() > 1.0e9, "a window with rows says when: {a}");
+    for r in a["rows"].as_array().unwrap() {
+        assert!(r["kind"] == "getter" || r["kind"] == "setter", "the player's two kinds: {r}");
+        let eid = r["eid"].as_str().unwrap();
+        assert!(r["n"].as_f64().unwrap() >= 1.0 && r["prop"].is_string(), "{r}");
+        assert!(!eid.starts_with("Face:") && !eid.starts_with("Request:") && !eid.contains("File:"), "the seat's own noise is not a row: {r}");
+    }
+    assert!(a["rows"].as_array().unwrap().len() <= 30, "the rows are cut");
+    call(run.port, "entity_write", json!({"spec": "Chat:main", "prop": "waiting", "value": []}));
+    // the rows are the busiest first: the work above (n of the waiting chain) is ahead of the beats of the idle seat (n 1 each), so a player can tell them apart by n
+    assert!(a["rows"][0]["n"].as_f64().unwrap() >= a["rows"].as_array().unwrap().last().unwrap()["n"].as_f64().unwrap(), "busiest first: {a}");
+}
