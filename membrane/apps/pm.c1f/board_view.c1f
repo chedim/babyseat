@@ -12,6 +12,7 @@ Shell.open on-setter board-register:
   WHEN this.open:
     ('Nav:board').title = 'Board'
     ('Nav:board').order = 30
+    ('Nav:board').wide = True
 
 BoardView.cols getter: [{'s': 'todo', 't': 'To do'}, {'s': 'doing', 't': 'Doing'}, {'s': 'blocked', 't': 'Blocked'}, {'s': 'done', 't': 'Done'}]
 BoardView.d getter: ${'PmData:main'}['dict']
@@ -107,4 +108,4 @@ DomNode.clicked on-setter board-click:
     ('Panel:detail').sub = 'Task'
     ('Panel:detail').note = ''
     ('Panel:detail').rows = [{'key': 'k0', 'label': 'Status', 'text': str(${row}['state'])}, {'key': 'k1', 'label': 'Project', 'text': str(${row}['project'])}, {'key': 'k2', 'label': 'Owner', 'text': str(${row}['owner'] or '-')}, {'key': 'k3', 'label': 'Due', 'text': (str(localtime(${row}['due'] + ${'BoardView:main'}['tz'])['date']) if ${row}['due'] != None else '-')}, {'key': 'k4', 'label': 'Estimate', 'text': str(${row}['estimate'] if ${row}['estimate'] != None else '-')}, {'key': 'k5', 'label': 'Labels', 'text': join(${row}['labels'] or [], ' ') or '-'}, {'key': 'k6', 'label': 'Milestone', 'text': str(${row}['milestone'] or '-')}, {'key': 'k7', 'label': 'Sprint', 'text': str(${row}['sprint'] or '-')}, {'key': 'k8', 'label': 'Blocked by', 'text': str(${row}['blockers'] or 0) + ' open'}, {'key': 'k9', 'label': 'Reason', 'text': str(${row}['reason'] or '-')}]
-    ('Panel:detail').open = True
+    ('Shell:main').push = {'view': 'card', 'topic': this.eid, 'at': this.clicked}

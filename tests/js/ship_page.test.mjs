@@ -1,5 +1,5 @@
 // The station around the home panel, in headless Chrome on the real host and the real stylesheet (docs/babyide.md, "The station"): the surround is the station drawn on a real canvas (pixels, a frame well under a long task), the centre panel (the chat)
-// floats over it with the station visible on all sides; a real click on a part pushes the component page into the SAME panel (its reference in the draft), Back pops, a drag outside the panel orbits and is not a click, a drag that starts inside the
+// floats over it with the station visible on all sides; a real click on a part pushes the component page into the SAME panel (the composer stays empty), Back pops, a drag outside the panel orbits and is not a click, a drag that starts inside the
 // panel does not turn the station, and at rest nothing runs (no long task, no frames).
 // The modules are this repository's own (packs and apps, read from the tree). SHOTS=<folder> saves station.png and component.png.
 import { spawn } from 'node:child_process';
@@ -72,7 +72,7 @@ try {
   await mouse('mousePressed', X, Y); await mouse('mouseReleased', X, Y); await sleep(250);
   let st = await call('api.state()');
   assert.equal(st.view, 'now', 'the component page is in the same centre panel'); assert.equal(st.topic, 'IdeModule:' + at.name); assert.equal(st.stack.length, 1); assert.equal(st.back, true);
-  const tp = await call('api.topic()'); assert.equal(tp.hidden, false); assert.match(tp.text, new RegExp(at.name.replace(/[-.]/g, '.'))); assert.equal(tp.draft, 'IdeModule:' + at.name + ' ');
+  const tp = await call('api.topic()'); assert.equal(tp.hidden, false); assert.match(tp.text, new RegExp(at.name.replace(/[-.]/g, '.'))); assert.ok(!tp.draft, 'the composer stays empty');
   await shot('component.png');
   const main2 = await call(`(() => { const r = document.querySelector('.nv-main').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`); assert.deepEqual(main2, main, 'the panel is the same box');
   assert.ok((await call('api.ship().last')).W >= 1150, 'the station stays drawn around it');
@@ -87,6 +87,24 @@ try {
   await mouse('mousePressed', bx, by); for (let i = 1; i <= 8; i++) await mouse('mouseMoved', bx + i * 20, by); await mouse('mouseReleased', bx + 160, by); await sleep(250);
   assert.notEqual(await call('api.ship().cam.yaw'), yaw0, 'the drag turned it'); assert.equal((await call('api.state()')).stack.length, 0, 'a drag opens nothing');
   await shot('station-turned.png');
+  // readability over the drawing: the chat bubbles, the status line, the component card and the composer each sit on their own backing (the page's own surface colour, semi-opaque, blurred): the text colour against that backing composited over the BRIGHTEST backdrop (white) is at least WCAG AA 4.5:1, whatever is drawn behind
+  const contrast = await call(`(() => {
+    const ex = document.querySelector('.nv-exchange'); const mk = (c, t) => { const d = document.createElement('div'); d.className = c; d.textContent = t; ex.appendChild(d); return d; };
+    const els = { seat: mk('nv-seat', 'an answer'), me: mk('nv-me', 'a question'), st: mk('nv-st', 'Answered'), box: document.querySelector('.nv-box textarea') };
+    const topic = document.createElement('section'); topic.className = 'ide-topic'; topic.textContent = 'card'; document.querySelector('.nv-main').appendChild(topic); els.card = topic;
+    const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); cx.canvas.width = cx.canvas.height = 1;
+    const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = 'rgba(0,0,0,0)'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return { r: d[0], g: d[1], b: d[2], a: d[3] / 255 }; };
+    const lum = ({ r, g, b }) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };
+    const out = {};
+    for (const [k, e] of Object.entries(els)) {
+      const cs = getComputedStyle(e), bg = rgba(cs.backgroundColor), fg = rgba(cs.color);
+      const over = (c) => ({ r: c.r * bg.a + 255 * (1 - bg.a), g: c.g * bg.a + 255 * (1 - bg.a), b: c.b * bg.a + 255 * (1 - bg.a) });
+      const back = over(bg); const bgc = { r: bg.r * bg.a + 255 * (1 - bg.a), g: bg.g * bg.a + 255 * (1 - bg.a), b: bg.b * bg.a + 255 * (1 - bg.a) };
+      const l1 = lum(fg), l2 = lum(bgc); out[k] = { alpha: bg.a, blur: cs.backdropFilter || cs.webkitBackdropFilter, ratio: (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05) };
+    }
+    return out;
+  })()`);
+  for (const [k, c] of Object.entries(contrast)) { assert.ok(c.alpha >= 0.8, k + ' has its own backing, alpha ' + c.alpha); assert.match(String(c.blur), /blur/, k + ' blurs what is behind it'); assert.ok(c.ratio >= 4.5, k + ' text contrast over a bright backdrop ' + c.ratio.toFixed(2)); }
   const wheel = (x, y, dy) => send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: dy });
   // what receives pointer events (docs/shell-activities.md): over the panel a wheel scrolls the panel's own content and the station does not zoom; over the surround it zooms; a part beside the panel is under the pointer (the canvas is the element there)
   // the panel is invisible where it has no content: the character (the head's box, as head_view.c1f draws it: the whole panel, behind the chat) and the empty chat list let a press, a drag and a wheel through to the station

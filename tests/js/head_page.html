@@ -3,7 +3,8 @@
 <!-- The head in voice mode, on the real page host with the real stylesheet (docs/console-face.md 5g): the mic button is at the same place on the screen in chat mode and in voice mode,
      the conversation and the text box are not shown in voice mode, the head is above the mic. Run by head_page.test.mjs in headless Chrome. -->
 <link rel="stylesheet" href="/membrane/apps/barest.c1f/ui/app.css">
-<style>html, body { margin: 0; height: 100%; } #mount, [data-key="DomNode:shell:slot:now"] { position: fixed; inset: 0; }</style>
+<style>html, body { margin: 0; height: 100%; } #mount, [data-key="DomNode:shell:home"] { position: fixed; inset: 0; }
+.panelnote { display: none !important; } /* no seat answers here: the page's failed read would put its note in the panel */</style>
 <body>
 <div id="mount"></div>
 <pre id="result" style="display:none">pending</pre>
@@ -24,9 +25,9 @@ try {
   const el = (k) => host.nodes.get(k);
   const rect = (k) => { const r = el(k).getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; };
   const cs = (k, p) => getComputedStyle(el(k))[p];
-  pack('DomNode:shell:slot:now', 'tag', 'div');
-  for (const [e, c] of [['Nav:now', 'Nav'], ['NowView:main', 'NowView'], ['VoicePage:main', 'VoicePage'], ['Fetch:now:chat', 'Fetch'], ['Fetch:now:send', 'Fetch']]) load(e, c);
-  pack('Nav:now', 'active', true); await frame();
+  pack('DomNode:shell:home', 'tag', 'div');
+  for (const [e, c] of [['Shell:main', 'Shell'], ['NowView:main', 'NowView'], ['VoicePage:main', 'VoicePage'], ['Fetch:now:chat', 'Fetch'], ['Fetch:now:send', 'Fetch']]) load(e, c);
+  pack('Shell:main', 'open', true); await frame();
   pack('VoicePage:main', 'running', false);
   // one person message and ONE long answer: the exchange fills the column up to its max-height, the geometry a full conversation gives
   const long = Array.from({ length: 80 }, (_, i) => 'Line ' + i + ' of a long answer that makes the conversation fill the column.').join('\n');

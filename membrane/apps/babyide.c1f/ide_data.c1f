@@ -11,7 +11,7 @@ Shell.open on-setter ide-data-born:
     ('IdeData:main').seq = 0
 
 IdeData.code getter: "${'IdeBoard:main'}['data']"
-IdeData.want getter: ${'Nav:ide'}['active'] == True or ${'Nav:now'}['active'] == True
+IdeData.want getter: ${'Nav:ide'}['active'] == True or ${'NowView:main'}['on'] == True
 IdeData.dict getter: this.data if this.data is Dict else {}
 
 Shell.tick on-setter ide-data-ask:

@@ -12,6 +12,7 @@ Shell.open on-setter ide-register:
   WHEN this.open:
     ('Nav:ide').title = 'Map'
     ('Nav:ide').order = 32
+    ('Nav:ide').wide = True
 
 IdeView.d getter: ${'IdeData:main'}['dict']
 IdeView.states getter: ${this.d}['states'] or []
@@ -25,10 +26,11 @@ IdeView.selrow getter: ([m for m in this.mods if ${m}['name'] == this.sel] or [N
 IdeView.selrow on-setter ide-sel-gone:
   WHEN this.selrow == None and this.sel != None:
     this.sel = None
--- the selection ends when its panel closes (Close, the scrim, Esc), as the field view's does, and when the person leaves the home for another tab (a push keeps it: Back returns to the part)
-Panel.open on-setter ide-sel-panel:
-  WHEN this.open == False and this.owner == 'ide':
+-- the selection ends when its card closes (Close, Back, Esc: the stack no longer ends in a card), as the field view's does, and when the person leaves the home for another tab (a push keeps it: Back returns to the part)
+Shell.top on-setter ide-sel-panel:
+  WHEN ${'Panel:detail'}['owner'] == 'ide' and ${this.top}['view'] != 'card':
     ('IdeView:main').sel = None
+    ('Panel:detail').owner = None
 Shell.view on-setter ide-sel-leave:
   WHEN this.view != 'now' and len(this.stack or []) == 0:
     ('IdeView:main').sel = None
@@ -108,7 +110,7 @@ DomNode.clicked on-setter ide-click:
     ('Panel:detail').sub = str(${row}['kind'])
     ('Panel:detail').note = ''
     ('Panel:detail').rows = [{'key': 'k0', 'label': 'State', 'text': str(${row}['state'])}, {'key': 'k1', 'label': 'Note', 'text': str(${row}['note'] or '-')}, {'key': 'k2', 'label': 'Branch', 'text': str(${row}['branch'] or '-')}, {'key': 'k3', 'label': 'Since', 'text': (str(localtime(${row}['since'] + ${'IdeView:main'}['tz'])['date']) if ${row}['since'] != None else '-')}, {'key': 'k4', 'label': 'Imports', 'text': join(${row}['imports'] or [], ' ') or '-'}, {'key': 'k5', 'label': 'Imported by', 'text': join(${row}['used_by'] or [], ' ') or '-'}, {'key': 'k6', 'label': 'Docs', 'text': str(${row}['doc'] or '-')}, {'key': 'k7', 'label': 'Working here', 'text': join(${row}['worked_by'] or [], ' ') or '-'}, {'key': 'k8', 'label': 'Last commits', 'text': join([str(${c}['h']) + ' ' + str(${c}['s']) for c in (${row}['commits'] or [])], ' · ') or '-'}]
-    ('Panel:detail').open = True
+    ('Shell:main').push = {'view': 'card', 'topic': this.eid, 'at': this.clicked}
 
 
 -- ---- THE SHIP: babyide's home. A canvas draws the parts (ui/ship_canvas.js); this pack writes ONE value, `ship` {mods, sel, pick}, when the data, the selection or the filter change ----
@@ -205,7 +207,7 @@ DomNode.clicked on-setter ide-ship-click:
   ELSE WHEN startswith(this.eid, 'DomNode:ide:sl:') and this.clicked != None:
     ('IdeView:main').hit = {'n': after(this.eid, 'DomNode:ide:sl:'), 't': this.clicked}
 
--- ---- THE COMPONENT'S PAGE: the Now page (the chat) with the module as its topic: the card above the chat, and the module's reference in the draft, so the next message names it (the mention rules read it, docs/semtext-and-legs.md) ----
+-- ---- THE COMPONENT'S PAGE: the Now page (the chat) with the module as its topic: the card above the chat. The selection is graph state (`IdeView.sel`, the stack's topic): nothing is written into the composer ----
 IdeView.tmod getter: after(str(${'Shell:main'}['topic']), 'IdeModule:') if startswith(str(${'Shell:main'}['topic'] or ''), 'IdeModule:') else None
 IdeView.trow getter: ([m for m in this.mods if ${m}['name'] == this.tmod] or [None])[0]
 IdeView.tp getter:
@@ -234,15 +236,6 @@ IdeView.tp on-setter ide-topic:
       (${r}['k']).text = ${r}['t']
     FOR j IN [j for j in instances('DomNode') if startswith(j.eid, 'DomNode:ide:topic:r:') and not (j.eid in [${x}['k'] for x in (${this.tp}['rows'] or [])])]:
       (j.eid).retire = True
-IdeView.tp on-setter ide-topic-draft:
-  WHEN ${this.tp}['on'] == True and ${this.tp}['mod'] != None:
-    ('DomNode:now:input').value = 'IdeModule:' + str(${this.tp}['mod']) + ' '
-    ('NowComposer:main').draft = 'IdeModule:' + str(${this.tp}['mod']) + ' '
-    this.tok = 'IdeModule:' + str(${this.tp}['mod'])
-  ELSE WHEN ${this.tp}['on'] == True and this.tok != None and strip(str(${'NowComposer:main'}['draft'] or '')) == this.tok:
-    ('DomNode:now:input').value = ''
-    ('NowComposer:main').draft = ''
-    this.tok = None
 DomNode.clicked on-setter ide-topic-close:
   WHEN this.eid == 'DomNode:ide:topic:x' and this.clicked != None:
     ('Shell:main').pop = (${'Shell:main'}['pop'] or 0) + 1

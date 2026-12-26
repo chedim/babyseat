@@ -1,6 +1,6 @@
 // The barest page's SHELL as a c1f view pack (membrane/apps/barest.c1f/shell_view.c1f, #1143), with the Now and field views plugged into it, on the wasm engine in Node:
 // the page's VM with the packs `dom`, `fetch`, `shell_view`, a stand-in for the Now view, `field_view`. The test plays the HOST (a DomNode event is a write; a `Fetch:<x>.request` is answered by a
-// write of `request_result`; a `retire` write removes the entity) and the CLOCK (`tick`), as ui/boot.js and fieldvm.js do. Asserted: the page's skeleton, the nav (Now, Field, Settings),
+// write of `request_result`; a `retire` write removes the entity) and the CLOCK (`tick`), as ui/boot.js and fieldvm.js do. Asserted: the page's skeleton, the nav (Home, Field, Settings),
 // the Settings placeholder and the view-pack contract (a stub pack plugs into the slot), the status line, errors as text (a 403 with its
 // reason), the theme, and the work per tick (a bound on the writes of an idle page).
 import { readFileSync } from 'node:fs';
@@ -19,16 +19,13 @@ IMPORT dom 1
 IMPORT shell_view 1
 Shell.open on-setter now-stub-register:
   WHEN this.open:
-    ('Nav:now').title = 'Now'
-    ('Nav:now').order = 5
     ('Nav:settings').title = 'Settings'
     ('Nav:settings').order = 90
-Nav.active on-setter now-stub-draw:
-  WHEN this.eid == 'Nav:now' and this.active and \${'NowStub:x'}['drawn'] != True:
-    ('DomNode:now:root').parent = 'DomNode:shell:slot:now'
+Shell.open on-setter now-stub-draw:
+  WHEN this.open and \${'NowStub:x'}['drawn'] != True:
+    ('DomNode:now:root').parent = 'DomNode:shell:home'
     ('DomNode:now:root').tag = 'div'
     ('NowStub:x').drawn = True
-    ('Nav:now').filled = True
 `;
 const PACKS = { markdown: read('../../membrane/apps/barest.c1f/markdown.c1f'), shell_view: read('../../membrane/apps/barest.c1f/shell_view.c1f'), now_stub: NOW_STUB, field_view: read('../../membrane/apps/field.c1f/field_view.c1f') };
 
@@ -57,7 +54,7 @@ function world(extra = {}) {
   w.reply = (x, status, body) => w.write('Fetch:' + x, 'request_result', { id: w.asked(x).id, status: 'ok', rc: 0, head: String(status), http_status: status, headers: {}, body: typeof body === 'string' ? body : JSON.stringify(body), started: w.t, finished: w.t, ms: 1 });
   w.fail = (x, why) => w.write('Fetch:' + x, 'request_result', { id: w.asked(x).id, status: 'error', rc: 1, head: why, started: w.t, finished: w.t, ms: 1 });
   w.n = (k) => w.get('DomNode:shell:' + k) || {};
-  w.click = (eid) => w.write(eid, 'clicked', w.t);
+  w.click = (eid) => w.write(eid, 'clicked', w.t + (w.c = (w.c || 0) + 1) * 1e-6);
   // the bootstrap: the page's html element is a page node; the shell's entities are fed view and sid first, `open` last
   w.boot = (props = {}) => { w.feed('Shell:main', 'Shell', { view: 'now', ...props }); w.feed('Shell:main', 'Shell', { open: true }); };
   return w;
@@ -70,19 +67,17 @@ scenario('the skeleton: header, nav, status line, theme, one slot per view', () 
   assert.equal(w.n('root').class, 'shell'); assert.equal(w.n('bar').tag, 'header'); assert.equal(w.n('title').text, 'babyseat');
   assert.equal(w.n('nav').tag, 'nav'); assert.equal(w.n('nav')['aria-label'], 'Views');
   assert.equal(w.n('status').role, 'status'); assert.equal(w.n('status')['aria-live'], 'polite');
-  assert.deepEqual(['now', 'field', 'settings'].map((k) => w.get('DomNode:shell:nav:' + k).text), ['Now', 'Field', 'Settings']);
-  for (const k of ['now', 'field', 'settings']) assert.equal(w.get('DomNode:shell:slot:' + k).parent, 'DomNode:shell:views');
+  assert.deepEqual(['home', 'field', 'settings'].map((k) => w.get('DomNode:shell:nav:' + k).text), ['Home', 'Field', 'Settings']);
+  for (const k of ['field', 'settings']) assert.equal(w.get('DomNode:shell:slot:' + k).parent, 'DomNode:shell:views');
   assert.equal(w.n('error').role, 'alert'); assert.equal(w.n('error').hidden, true, 'no error, no alert');
 });
 
 scenario('the Now page is the default view; Field and Settings slots are hidden; the Settings slot says Settings', () => {
   const w = world(); w.boot();
-  assert.equal(w.get('DomNode:shell:slot:now').hidden, false);
   assert.equal(w.get('DomNode:shell:slot:field').hidden, true);
   assert.equal(w.get('DomNode:shell:slot:settings').hidden, true);
   assert.equal(w.get('DomNode:shell:slot:settings:empty').text, 'Settings');
-  assert.equal(w.get('DomNode:now:root').parent, 'DomNode:shell:slot:now', 'the home view draws into its slot');
-  assert.equal(w.get('Nav:now').filled, true);
+  assert.equal(w.get('DomNode:now:root').parent, 'DomNode:shell:home', 'the home view draws into the surround host, not into a slot');
   assert.equal(w.get('Scene:field'), null, 'the field view is not drawn until it is shown');
 });
 
@@ -90,8 +85,8 @@ scenario('navigation: Field opens its view lazily; Settings shows the placeholde
   const w = world(); w.boot();
   w.click('DomNode:shell:nav:field');
   assert.equal(w.get('Shell:main').view, 'field');
-  assert.equal(w.get('DomNode:shell:slot:field').hidden, false); assert.equal(w.get('DomNode:shell:slot:now').hidden, true);
-  assert.equal(w.get('DomNode:shell:nav:field')['aria-current'], 'page'); assert.equal(w.get('DomNode:shell:nav:now')['aria-current'], undefined);
+  assert.equal(w.get('DomNode:shell:slot:field').hidden, false); assert.equal(w.get('DomNode:shell:root')['data-away'], 'true'); assert.equal(w.get('DomNode:shell:root')['data-wide'], 'true', 'the Field is a wide panel'); assert.ok(!w.get('DomNode:shell:home').hidden, 'the surround stays');
+  assert.equal(w.get('DomNode:shell:nav:field')['aria-current'], 'page'); assert.equal(w.get('DomNode:shell:nav:home')['aria-current'], undefined);
   assert.equal(w.get('Scene:field').open, true); assert.equal(w.get('DomNode:f:root').parent, 'DomNode:shell:slot:field');
   assert.equal(w.get('Nav:field').filled, true);
   w.click('DomNode:shell:nav:settings');
@@ -102,8 +97,8 @@ scenario('navigation: Field opens its view lazily; Settings shows the placeholde
   const before = w.get('Scene:field').heat;
   for (let i = 0; i < 20; i++) w.tick(0.1);
   assert.equal(w.get('Scene:field').heat, before, 'the layout is paused');
-  w.click('DomNode:shell:nav:now');
-  assert.equal(w.get('DomNode:shell:slot:now').hidden, false);
+  w.click('DomNode:shell:nav:home');
+  assert.equal(w.get('DomNode:shell:root')['data-away'], 'false'); assert.equal(w.get('DomNode:shell:nav:home')['aria-current'], 'page');
 });
 
 scenario('the view-pack contract: a pack registers a Nav, draws into its slot and the placeholder goes', () => {
@@ -169,36 +164,33 @@ scenario('the work of a tick is bounded: an idle page between polls writes nothi
   // 20 ticks of 100 ms = 2 s: under every poll period (3 s): only the clock getters of the views move
   assert.ok(Math.max(...per) <= 4, `at most 4 writes in a tick, saw ${per}`);
   const field = world(); field.boot(); field.click('DomNode:shell:nav:settings');
-  field.click('DomNode:shell:nav:now');
+  field.click('DomNode:shell:nav:home');
   const hidden = []; for (let i = 0; i < 20; i++) { const before = field.log.length; field.tick(0.1); hidden.push(field.log.length - before); }
   assert.ok(Math.max(...hidden) <= 4, `a page whose Field view was never shown writes at most 4 per tick: ${hidden}`);
 });
 
-scenario('the slide-over panel: any view opens it with rows; the scrim, Close and Esc close it; a link is a pick; a long value expands; the Now page stays mounted', () => {
+scenario('the card: any view fills Panel:detail and pushes it; Close, Back and Esc pop; a link is a pick; a long value expands; the surround stays mounted', () => {
   const stub = `PACK opener 1
 IMPORT dom 1
 IMPORT shell_view 1
 Opener.kind getter: 'x'
 DomNode.clicked on-setter opener-go:
-  WHEN this.eid == 'DomNode:shell:nav:settings':
+  WHEN this.eid == 'DomNode:opener:go':
     ('Panel:detail').owner = 'opener'
     ('Panel:detail').title = 'Message 7'
     ('Panel:detail').sub = 'a detail of another view'
     ('Panel:detail').note = ''
     ('Panel:detail').rows = [{'key': 'a', 'label': 'Properties', 'head': True}, {'key': 'b:a', 'label': 'a', 'text': 'short'}, {'key': 'b:long', 'label': 'long', 'text': 'yabcdefghijz'}, {'key': 'c:1', 'label': 'x', 'text': 'owner · X', 'target': 'X'}]
-    ('Panel:detail').open = True
+    ('Shell:main').push = {'view': 'card', 'topic': 'T:7', 'at': this.clicked}
 Panel.picked on-setter opener-pick:
   WHEN this.owner == 'opener' and this.picked != None:
     ('Opener:x').got = this.picked
-Panel.open on-setter opener-closed:
-  WHEN this.owner == 'opener' and this.open == False:
-    ('Opener:x').closed = True
 `;
-  const w = world({ opener: stub }); w.feed('Boot:seat', 'Boot', { shell_panel_chars: 6 }); w.boot();
+  const w = world({ opener: stub }); w.feed('Boot:seat', 'Boot', { shell_panel_chars: 6 }); w.boot(); w.feed('DomNode:opener:go', 'DomNode', { tag: 'button' });
   const P = (k) => w.get('DomNode:shell:' + k) || {};
-  assert.equal(P('panel')['data-open'], 'false'); assert.equal(P('scrim')['data-open'], 'false'); assert.equal(P('panel').role, 'dialog');
-  w.click('DomNode:shell:nav:settings');                              // the opener stub opens the panel on this click
-  assert.equal(P('panel')['data-open'], 'true'); assert.equal(P('scrim')['data-open'], 'true'); assert.equal(P('panel').focused, true, 'the panel takes the focus');
+  assert.equal(P('panel')['data-page'], 'false'); assert.equal(P('panel').role, 'dialog'); assert.equal(w.get('DomNode:shell:scrim'), null, 'no scrim');
+  w.click('DomNode:opener:go');                              // the opener stub fills the card and pushes it on a click of its own button
+  assert.equal(w.get('Shell:main').view, 'card'); assert.equal(P('panel')['data-page'], 'true'); assert.equal(P('panel').focused, true, 'the card takes the focus');
   assert.equal(P('paneltitle').text, 'Message 7'); assert.equal(P('panelsub').text, 'a detail of another view');
   assert.equal(w.get('DomNode:shell:panel:r:a').class, 'head'); assert.equal(w.get('DomNode:shell:panel:vv:b:a').text, 'short');
   assert.equal(w.get('DomNode:shell:panel:xx:b:a').hidden, true, 'a short value has no expander');
@@ -208,16 +200,13 @@ Panel.open on-setter opener-closed:
   w.click('DomNode:shell:panel:xx:b:long'); assert.equal(w.get('DomNode:shell:panel:vv:b:long').text, 'yabcd…');
   assert.equal(w.get('DomNode:shell:panel:r:c:1').class, 'link'); assert.equal(w.get('DomNode:shell:panel:r:c:1').text, 'owner · X');
   w.click('DomNode:shell:panel:r:c:1'); assert.equal(w.get('Panel:detail').picked, 'X'); assert.equal(w.get('Opener:x').got, 'X');
-  // the Now page is under the panel, not gone
-  assert.ok(w.get('DomNode:now:root'), 'the Now page is still mounted');
-  // close: the scrim (a click outside), Close, Esc
-  w.click('DomNode:shell:scrim'); assert.equal(P('panel')['data-open'], 'false'); assert.equal(P('scrim')['data-open'], 'false'); assert.equal(w.get('Opener:x').closed, true);
-  w.click('DomNode:shell:nav:settings'); assert.equal(P('panel')['data-open'], 'true');
-  w.click('DomNode:shell:panelclose'); assert.equal(P('panel')['data-open'], 'false');
-  w.click('DomNode:shell:nav:settings'); assert.equal(P('panel')['data-open'], 'true');
+  assert.ok(w.get('DomNode:now:root'), 'the surround is still mounted'); assert.ok(!w.get('DomNode:shell:home').hidden);
+  w.click('DomNode:shell:panelclose'); assert.notEqual(w.get('Shell:main').view, 'card'); assert.equal(P('panel')['data-page'], 'false');
+  w.click('DomNode:opener:go'); assert.equal(w.get('Shell:main').view, 'card');
   w.write('DomNode:shell:panelclose', 'key', { key: 'Escape', shift: false, ctrl: false, composing: false, time: w.t });
-  assert.equal(P('panel')['data-open'], 'false', 'Esc closes it');
-  w.click('DomNode:shell:nav:settings'); w.write('DomNode:shell:panel', 'key', { key: 'a', time: w.t + 1 }); assert.equal(P('panel')['data-open'], 'true', 'another key does not');
+  assert.notEqual(w.get('Shell:main').view, 'card', 'Esc closes it');
+  w.click('DomNode:opener:go'); w.write('DomNode:shell:panel', 'key', { key: 'a', time: w.t + 1 }); assert.equal(w.get('Shell:main').view, 'card', 'another key does not');
+  w.click('DomNode:shell:back'); assert.notEqual(w.get('Shell:main').view, 'card');
   assert.equal(w.get('Panel:detail').expanded.length, 0, 'what was expanded is forgotten with the close');
 });
 
@@ -239,7 +228,7 @@ Shell.open on-setter logx-register:
   assert.equal(w.get('DomNode:shell:nav:logx'), null, 'the button is gone with the registration');
   assert.equal(w.get('DomNode:shell:slot:logx'), null, 'and the slot');
   assert.equal(w.get('Shell:main').view, 'now', 'the page goes back to the Now page: nothing was left showing');
-  assert.equal(w.get('DomNode:shell:slot:now').hidden, false, 'and the Now page is shown');
+  assert.equal(w.get('DomNode:shell:root')['data-away'], 'false', 'and the home is shown');
 });
 
 console.log(`shell_view: ${n} scenarios ok`);

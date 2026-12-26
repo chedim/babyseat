@@ -53,9 +53,9 @@ babyide uses the home layout (docs/shell-activities.md, "The home ui"): the 3D S
 
 ### The component page
 
-A click that is not a drag on a part (or on its button in the list) PUSHES an activity: `Shell:main.push = {view: 'now', topic: 'IdeModule:<name>'}`. The centre panel then shows the module's card (State, Note, Branch, Imports, Imported by, Docs, Working here, Last commits) above the chat, and the draft holds the module's reference (`IdeModule:<name>`, the way a person names an entity in a message; the mention rules read it, no new message type), while the station stays drawn around the panel with the part highlighted. Back (the bar's, or the card's Close) pops, the card goes and the reference leaves the draft unless the person wrote more; the part stays selected on the station.
+A click that is not a drag on a part (or on its button in the list) PUSHES an activity: `Shell:main.push = {view: 'now', topic: 'IdeModule:<name>'}`. The centre panel then shows the module's card (State, Note, Branch, Imports, Imported by, Docs, Working here, Last commits) above the chat; the composer stays empty (the selection is graph state, `IdeView.sel` and the stack's topic, which the other side reads from the graph; nothing is written into the draft), while the station stays drawn around the panel with the part highlighted. Back (the bar's, or the card's Close) pops and the card goes; the part stays selected on the station.
 
-**What clears the selection.** The dim of the station is a function of two values, `IdeView.sel` and the filter `pick`; nothing else dims. `sel` is set by a click on a part or its button in the list and by a node of the Map tab; it is cleared by: a click on empty space; the Close, the scrim or Esc of the Map tab's slide-over panel; the person leaving the Now page for another tab (a push keeps it, so Back finds the part marked); and the part leaving the data. The filter is cleared by the `All` button.
+**What clears the selection.** The dim of the station is a function of two values, `IdeView.sel` and the filter `pick`; nothing else dims. `sel` is set by a click on a part or its button in the list and by a node of the Map tab; it is cleared by: a click on empty space; the Close, Back or Esc of the card a node of the Map tab pushed (the stack no longer ends in a card); the person leaving the home for another tab (a push keeps it, so Back finds the part marked); and the part leaving the data. The filter is cleared by the `All` button.
 
 ### The Map tab (the deck view)
 
@@ -68,7 +68,7 @@ The page has no chat box that posts as babyclaude. A message is the named partic
 ## Tests
 
 - `seat-tests/tests/ide_1143.rs`: a fixture tree (modules, edges, the built-in rule, states, the written status winning, history by module, docs, babyclaude's `on`, the board's `data`) and this repository (`pm` is an app that imports `boot`).
-- `tests/js/ide_view.test.mjs`: the page packs on the wasm engine (the tabs, the read, decks and colours, babyclaude, the filter, the card and the marks, a failed read, no redraw for the same data; the station behind the chat, its one value, a click that pushes the component page with the topic and the draft, Back, empty space, the list, the canvas that cannot draw).
+- `tests/js/ide_view.test.mjs`: the page packs on the wasm engine (the tabs, the read, decks and colours, babyclaude, the filter, the card and the marks, a failed read, no redraw for the same data; the station behind the chat, its one value, a click that pushes the component page with the topic and an empty composer, Back, empty space, the list, the canvas that cannot draw).
 - `tests/js/ship_canvas.test.mjs`: the station's parts (deterministic, from the data; the rings; the layout keeps a place; the state on the hull), picking in a fixed camera, hover, a drag that is not a click, a hidden page, no timer, a frame's time.
 - `tests/js/ship_page.test.mjs`: headless Chrome on the real host and stylesheet, this repository's own modules: the station on a real canvas around the real centre panel (a frame about 4 ms), a real click on a part pushes the component page into the panel, a press beside the panel orbits and the panel's own box does not, Back, no long task over 50 ms at rest. `SHOTS=<folder>` saves PNGs.
 - `tests/js/shell_stack.test.mjs`: the activity stack (docs/shell-activities.md).
@@ -87,3 +87,7 @@ Not run: the os peer's Process really printing the log (the test writes `log_tex
 | the deck names | `Bridge`, `Decks`, `Engine room` |
 | the card's five last commits | 5 |
 | the engine and peer list | the ones named in AGENTS.md and `membrama` |
+
+## Readability over the drawing
+
+Text never sits directly on the station: over a surround (`.nowview[data-surround]`) the chat bubbles (`.nv-seat`, `.nv-me`), the status line (`.nv-st`), the component card (`.ide-topic`) and the composer's text box each have their own backing, the page's own surface colour `--panel` (a semi-opaque dark, alpha .82) with `backdrop-filter: blur(8px)`; a browser without `backdrop-filter` gets the surround's own solid colour instead. The bubbles keep their speaker tint over the backing. The panel itself stays invisible where it has no content and the pointer rules are unchanged (docs/shell-activities.md). **PROPOSALS, NOT APPROVED:** the backing opacity (.82, the value of `--panel`) and the blur radius (8 px). Test: `tests/js/ship_page.test.mjs` (the backing's alpha is at least .8, it blurs, and the text colour against it over a white backdrop is at least 4.5:1, WCAG AA).

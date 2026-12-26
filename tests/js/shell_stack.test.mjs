@@ -24,8 +24,9 @@ function world(pre) {
   w.pop = () => w.write('Shell:main', 'pop', w.seq());
   if (pre) pre(w);
   f.load('Shell:main', 'Shell', '{}'); f.load('Conn:page', 'Conn', '{}'); w.write('Conn:page', 'hidden', false); w.write('Shell:main', 'open', true);
-  for (const [n, t, o] of [['now', 'Now', 5], ['a', 'A', 10], ['b', 'B', 20]]) { f.load('Nav:' + n, 'Nav', '{}'); w.write('Nav:' + n, 'title', t); w.write('Nav:' + n, 'order', o); }
-  w.sh = () => w.get('Shell:main'); w.act = () => ['now', 'a', 'b'].filter((n) => w.get('Nav:' + n).active);
+  for (const [n, t, o, wide] of [['a', 'A', 10, false], ['b', 'B', 20, true]]) { f.load('Nav:' + n, 'Nav', '{}'); w.write('Nav:' + n, 'title', t); w.write('Nav:' + n, 'order', o); if (wide) w.write('Nav:' + n, 'wide', true); }   // there is no Nav:now: home is not a tab
+  w.sh = () => w.get('Shell:main'); w.act = () => ['a', 'b'].filter((n) => w.get('Nav:' + n).active);
+  w.root = () => w.get('DomNode:shell:root');
   return w;
 }
 let n = 0;
@@ -33,7 +34,7 @@ const scenario = (name, fn) => { fn(); n++; console.log('  ok', name); };
 
 scenario('the barest page (no Home) rests on now, with an empty stack, no topic and no Back', () => {
   const w = world();
-  assert.equal(w.sh().view, 'now'); assert.deepEqual(w.act(), ['now']); assert.deepEqual(w.sh().stack || [], []); assert.equal(w.sh().topic ?? null, null);
+  assert.equal(w.sh().view, 'now'); assert.deepEqual(w.act(), []); assert.deepEqual(w.sh().stack || [], []); assert.equal(w.sh().topic ?? null, null);
   assert.equal(w.get('DomNode:shell:back').hidden, true);
 });
 scenario('push shows the activity with its topic; the stack is the history; Back appears', () => {
@@ -46,17 +47,17 @@ scenario('pop goes back through the history to home, and Back at home does nothi
   const w = world(); w.push('b', 'T:1'); w.push('a', 'T:2');
   w.pop(); assert.equal(w.sh().view, 'b'); assert.equal(w.sh().topic, 'T:1'); assert.deepEqual(w.act(), ['b']);
   w.pop(); assert.equal(w.sh().view, 'now'); assert.deepEqual(w.sh().stack, []); assert.equal(w.sh().topic ?? null, null); assert.equal(w.get('DomNode:shell:back').hidden, true);
-  w.pop(); assert.equal(w.sh().view, 'now'); assert.deepEqual(w.act(), ['now']);
+  w.pop(); assert.equal(w.sh().view, 'now'); assert.deepEqual(w.act(), []);
 });
 scenario('the Back button pops', () => {
   const w = world(); w.push('b', 'T:1'); w.write('DomNode:shell:back', 'clicked', w.t + 1);
   assert.equal(w.sh().view, 'now'); assert.deepEqual(w.sh().stack, []);
 });
-scenario('a nav tab resets the stack to that tab (the home tab too)', () => {
+scenario('a nav tab resets the stack to that tab (the Home entry too)', () => {
   const w = world(); w.push('b', 'T:1'); w.push('a', 'T:2');
   w.write('DomNode:shell:nav:b', 'clicked', w.t + 1);
   assert.equal(w.sh().view, 'b'); assert.deepEqual(w.sh().stack, []); assert.equal(w.sh().topic ?? null, null);
-  w.push('a', 'T:3'); w.write('DomNode:shell:nav:now', 'clicked', w.t + 2);
+  w.push('a', 'T:3'); w.write('DomNode:shell:nav:home', 'clicked', w.t + 2);
   assert.equal(w.sh().view, 'now'); assert.deepEqual(w.sh().stack, []);
   w.push('b', 'T:4'); w.write('DomNode:shell:nav:b', 'clicked', w.t + 3);   // the tab of the activity shown: the activity ends, the tab's own page stays
   assert.deepEqual(w.sh().stack, []); assert.equal(w.sh().topic ?? null, null);
@@ -93,9 +94,34 @@ scenario('the card activity: shown in the centre in place of the views, no nav t
   w.push('card', 'T:11'); w.write('DomNode:shell:back', 'clicked', w.t + 4); assert.equal(w.sh().view, 'a');
   w.push('card', 'T:12'); w.write('DomNode:shell:nav:b', 'clicked', w.t + 5); assert.equal(w.sh().view, 'b'); assert.equal(w.get('DomNode:shell:root')['data-card'], 'false', 'a tab ends the card');
 });
-scenario('the slide-over is still the same panel: open = true shows it as before, Close closes it', () => {
-  const w = world(); w.write('Panel:detail', 'title', 'x'); w.write('Panel:detail', 'open', true);
-  assert.equal(w.get('DomNode:shell:panel')['data-open'], 'true'); assert.equal(w.get('DomNode:shell:panel')['data-page'] ?? 'false', 'false');
-  w.write('DomNode:shell:panelclose', 'clicked', w.t + 1); assert.equal(w.get('Panel:detail').open, false); assert.equal(w.sh().view, 'now');
+scenario('the nav lists the OTHER activities and a Home entry that resets the stack: Nav:now is not a tab', () => {
+  const w = world(); const h = JSON.parse(w.f.get('DomNode:shell:nav:home')) || {};
+  assert.equal(h.tag, 'button'); assert.equal(h.text, 'Home'); assert.equal(h.parent, 'DomNode:shell:nav');
+  assert.equal(JSON.parse(w.f.get('DomNode:shell:nav:now')), null, 'no Now tab'); assert.equal(JSON.parse(w.f.get('DomNode:shell:slot:now')), null, 'no Now slot');
+  assert.deepEqual(w.sh().nav_names, ['a', 'b']);
+  assert.equal(w.get('DomNode:shell:nav:home')['aria-current'], 'page', 'at home the Home entry is current');
+  w.write('DomNode:shell:nav:b', 'clicked', w.t + 1); assert.equal(w.get('DomNode:shell:nav:home')['aria-current'], undefined);
+  w.push('card', 'T:1'); w.write('DomNode:shell:nav:home', 'clicked', w.t + 2);
+  assert.equal(w.sh().view, 'now'); assert.deepEqual(w.sh().stack, []); assert.equal(w.get('DomNode:shell:nav:home')['aria-current'], 'page');
+  const o = world((w) => w.f.load('Home:ide', 'Home', JSON.stringify({ view: 'a', rank: 10 }))); o.write('DomNode:shell:nav:b', 'clicked', o.t + 1); o.write('DomNode:shell:nav:home', 'clicked', o.t + 2);
+  assert.equal(o.sh().view, 'a', "Home is the Home entity's view when an app writes one");
+});
+scenario('the surround stays: the home host is never hidden, an activity is the centre panel over it (data-away), wide when its Nav says so', () => {
+  const w = world();
+  assert.equal(w.get('DomNode:shell:home').parent, 'DomNode:shell:root'); assert.equal(w.get('DomNode:shell:home').tag, 'div'); assert.ok(!w.get('DomNode:shell:home').hidden, 'the surround host is never hidden');
+  assert.equal(w.root()['data-away'], 'false'); assert.equal(w.root()['data-wide'], 'false');
+  w.write('DomNode:shell:nav:a', 'clicked', w.t + 1);
+  assert.equal(w.root()['data-away'], 'true'); assert.equal(w.root()['data-wide'], 'false', 'a narrow activity');
+  assert.ok(!w.get('DomNode:shell:home').hidden, 'the surround is still drawn under the panel');
+  w.write('DomNode:shell:nav:b', 'clicked', w.t + 2); assert.equal(w.root()['data-wide'], 'true', 'a wide activity grows the panel');
+  w.push('card', 'T:1'); assert.equal(w.root()['data-away'], 'true'); assert.equal(w.root()['data-wide'], 'false', 'a card is the narrow panel');
+  w.write('DomNode:shell:nav:home', 'clicked', w.t + 3); assert.equal(w.root()['data-away'], 'false'); assert.equal(w.root()['data-wide'], 'false');
+  w.push('now', 'T:2'); assert.equal(w.root()['data-away'], 'false', 'the home view with a topic is the chat in the panel');
+  assert.equal(w.get('DomNode:shell:back').parent, 'DomNode:shell:body', 'Back sits in the panel, not in the bar the surround covers');
+});
+scenario('there is no slide-over and no scrim: Panel:detail is the content of the card only', () => {
+  const w = world(); assert.equal(JSON.parse(w.f.get('DomNode:shell:scrim')), null, 'no scrim');
+  w.write('Panel:detail', 'title', 'x'); assert.equal(w.get('DomNode:shell:panel')['data-open'], undefined, 'the panel has no open state'); assert.equal(w.get('DomNode:shell:panel')['data-page'], 'false');
+  w.push('card', 'T:1'); assert.equal(w.get('DomNode:shell:panel')['data-page'], 'true');
 });
 console.log(n + ' scenarios passed');

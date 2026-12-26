@@ -91,8 +91,8 @@ try {
   await b.open(`${seat.url}/`);
   await b.until(Q(K('DomNode:now:input')), 'the Now composer (the Now page is the default)');
   assert.equal(await b.ev(`!!document.getElementById('boot')`), false, 'the boot text is gone');
-  await b.until(`JSON.stringify([...document.querySelectorAll('.nav button')].map((e) => e.textContent)) === '["Now","Field"]'`, 'the nav: Now, Field');
-  assert.equal(await b.ev(`document.querySelector('.nav [aria-current="page"]').textContent`), 'Now');
+  await b.until(`JSON.stringify([...document.querySelectorAll('.nav button')].map((e) => e.textContent)) === '["Home","Field"]'`, 'the nav: Home, Field');
+  assert.equal(await b.ev(`document.querySelector('.nav [aria-current="page"]').textContent`), 'Home');
   await b.until(`/^connected · idle$/.test(${status})`, 'the status line says connected and idle');
   assert.equal(await b.ev(`window.MEMBRANE_PAGE.clockId !== null`), true, 'the page runs the clock');
   await b.shot('now');
@@ -102,9 +102,9 @@ try {
   assert.equal(await b.ev(`!!${Q(K('DomNode:f:root'))}`), false, 'the field view is not drawn until it is shown');
   await b.ev(click(K('DomNode:shell:nav:field')));
   await b.until(`document.querySelectorAll('.fdots circle').length >= 3`, 'the field draws');
-  assert.equal(await b.ev(`${Q(K('DomNode:shell:slot:now'))}.hidden`), true);
+  assert.equal(await b.ev(`${Q('.shell')}.getAttribute('data-away')`), 'true', 'the field is an activity in the centre panel'); assert.equal(await b.ev(`!!${Q(K('DomNode:now:root'))} && !${Q(K('DomNode:shell:home'))}.hidden`), true, 'the surround stays under it');
   await b.shot('field');
-  assert.equal(await b.ev(`${Q('.panel')}.getAttribute('data-open')`), 'false');
+  assert.equal(await b.ev(`${Q('.panel')}.getAttribute('data-page')`), 'false');
   //   a REAL mouse press and release on a dot selects it (the press must not be captured by the scene), and a drag that moved does not select the dot it ends on
   const mouse = (type, x, y, extra = {}) => b.send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1, ...extra });
   const hitOf = async (id) => b.ev(`(() => { const r = ${Q(K('DomNode:f:h:' + id))}.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
@@ -113,23 +113,23 @@ try {
   let hp = await hitOf('Zed:a'); const top = await topAt(hp);
   await mouse('mousePressed', hp[0], hp[1], { buttons: 1 }); await mouse('mouseMoved', hp[0] + 40, hp[1] + 5, { buttons: 1 }); await mouse('mouseReleased', hp[0] + 40, hp[1] + 5);
   await sleep(300);
-  assert.ok((await sel()) == null && (await b.ev(`${Q('.panel')}.getAttribute('data-open')`)) === 'false', 'a drag that moved selects nothing');
+  assert.ok((await sel()) == null && (await b.ev(`${Q('.panel')}.getAttribute('data-page')`)) === 'false', 'a drag that moved selects nothing');
   //   the field is live (a write of the seat moves or adds a dot between the measure and the press): the press is made on the dot found at that very moment, and the check is that the SELECTED dot is the one that was under the mouse at the press; a press that lands while a dot moved is repeated (a bounded number of times)
   let clicked = false;
   for (let tries = 0; tries < 6 && !clicked; tries++) {
     hp = await hitOf(top);
     const under = await topAt(hp);
     await mouse('mousePressed', hp[0], hp[1], { buttons: 1 }); await mouse('mouseReleased', hp[0], hp[1]);
-    await b.until(`${Q('.panel')}.getAttribute('data-open') === 'true'`, 'a real click on a dot opens the panel');
+    await b.until(`${Q('.panel')}.getAttribute('data-page') === 'true'`, 'a real click on a dot opens the panel');
     const got = await sel();
     if (got === under || got === top) clicked = true;
-    else { await b.key('Escape', 'Escape', 27); await b.until(`${Q('.panel')}.getAttribute('data-open') === 'false'`, 'a missed press is closed again'); }
+    else { await b.key('Escape', 'Escape', 27); await b.until(`${Q('.panel')}.getAttribute('data-page') === 'false'`, 'a missed press is closed again'); }
   }
   assert.ok(clicked, 'the dot under the mouse is the selected one');
   await b.key('Escape', 'Escape', 27);
-  await b.until(`${Q('.panel')}.getAttribute('data-open') === 'false'`, 'Esc closes it');
+  await b.until(`${Q('.panel')}.getAttribute('data-page') === 'false'`, 'Esc closes it');
   await b.ev(click(K('DomNode:f:c:Zed:a')));
-  await b.until(`${Q('.panel')}.getAttribute('data-open') === 'true'`, 'the panel opens on a click on a node');
+  await b.until(`${Q('.panel')}.getAttribute('data-page') === 'true'`, 'the panel opens on a click on a node');
   assert.equal(await b.ev(`${Q('.panel h2')}.textContent`), 'Zed:a');
   await b.until(`/^Zed · Zed:a/.test(${textOf('.panelsub')})`, 'the class in the sub line');
   await b.until(`[...document.querySelectorAll('.panelrows li.link')].some((e) => e.textContent === 'child · Zed:a:x')`, 'the edges: a child link');
@@ -142,21 +142,21 @@ try {
   await b.shot('field-panel');
   await b.ev(click('.panelrows li.link'));                           // the first link row: re-selects that entity
   await b.until(`/^Zed:/.test(${textOf('.panel h2')}) && ${textOf('.panel h2')} !== 'Zed:a'`, 'a click on an edge row re-selects');
-  //   close by a click OUTSIDE (the scrim), by Esc, by Close
-  await b.ev(click('.scrim'));
-  await b.until(`${Q('.panel')}.getAttribute('data-open') === 'false'`, 'the scrim closes the panel');
+  //   close by Back, by Esc, by Close
+  await b.ev(click(K('DomNode:shell:back')));
+  await b.until(`${Q('.panel')}.getAttribute('data-page') === 'false'`, 'Back closes the card');
   await b.ev(click(K('DomNode:f:c:Zed:b')));
-  await b.until(`${Q('.panel')}.getAttribute('data-open') === 'true'`, 'opens again');
+  await b.until(`${Q('.panel')}.getAttribute('data-page') === 'true'`, 'opens again');
   await b.key('Escape', 'Escape', 27);
-  await b.until(`${Q('.panel')}.getAttribute('data-open') === 'false'`, 'Esc closes the panel');
+  await b.until(`${Q('.panel')}.getAttribute('data-page') === 'false'`, 'Esc closes the panel');
   await b.ev(click(K('DomNode:f:c:Zed:b')));
-  await b.until(`${Q('.panel')}.getAttribute('data-open') === 'true'`, 'opens a third time');
+  await b.until(`${Q('.panel')}.getAttribute('data-page') === 'true'`, 'opens a third time');
   await b.ev(click(K('DomNode:shell:panelclose')));
-  await b.until(`${Q('.panel')}.getAttribute('data-open') === 'false'`, 'Close closes the panel');
+  await b.until(`${Q('.panel')}.getAttribute('data-page') === 'false'`, 'Close closes the panel');
   assert.ok((await b.ev(`window.MEMBRANE_PAGE.get('Scene:field').selected`)) == null, 'closing clears the selection');
   //   the Now page is covered by the field while it is shown, not unmounted
-  await b.ev(click(K('DomNode:shell:nav:now')));
-  await b.until(`${Q(K('DomNode:shell:slot:now'))}.hidden === false`, 'back on the Now page');
+  await b.ev(click(K('DomNode:shell:nav:home')));
+  await b.until(`${Q('.shell')}.getAttribute('data-away') === 'false'`, 'back on the home');
   assert.equal(await b.ev(`!!${Q(K('DomNode:now:input'))}`), true, 'the Now page is still mounted');
 
   // the theme button and the phone width, on the Now page
@@ -164,7 +164,7 @@ try {
   await b.until(`document.documentElement.getAttribute('data-theme') === 'light'`, 'the theme button sets data-theme on <html>');
   await b.shot('now-light');
   await b.size(390, 760, true);
-  await b.ev(click(K('DomNode:shell:nav:now')));
+  await b.ev(click(K('DomNode:shell:nav:home')));
   await b.shot('now-mobile');
   assert.equal(await b.ev(`document.documentElement.scrollWidth <= window.innerWidth`), true, 'no horizontal scroll at phone width');
 
@@ -172,7 +172,7 @@ try {
   await b.size(1100, 680);
   await b.open(`${bare.url}/`);
   await b.until(Q(K('DomNode:now:input')), 'the default seat Now page');
-  assert.deepEqual(await b.ev(`[...document.querySelectorAll('.nav button')].map((e) => e.textContent)`), ['Now'], 'no Field tab');
+  assert.deepEqual(await b.ev(`[...document.querySelectorAll('.nav button')].map((e) => e.textContent)`), ['Home'], 'no Field tab: the nav is the Home entry alone');
   assert.equal(await b.ev(`!!${Q(K('DomNode:shell:nav:field'))} || !!${Q(K('DomNode:shell:slot:field'))} || !!${Q(K('DomNode:f:root'))}`), false, 'no Field node, no empty slot');
   assert.equal(await b.ev(`performance.getEntriesByType('resource').filter((r) => /fieldvm\\/(active|events|edges|entity)/.test(r.name)).length`), 0, 'no request of the field feed');
   assert.deepEqual(b.errors, [], 'no script error in the page');

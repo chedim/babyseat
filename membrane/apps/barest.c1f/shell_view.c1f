@@ -14,11 +14,10 @@ IMPORT fetch 1
 --   3. stops its own periodic work while `${'Nav:<name>'}['active'] == False` (a view the person is not looking at does not tick).
 --   (a view pack names its root DomNode after the pack, `DomNode:<name>`, so everything under it goes with it when the pack is unloaded: the page's follower retires `Nav:<name>` and `DomNode:<name>` when a placed pack leaves,
 --   the shell then retires the button and the slot of a view that left and goes back to the Now page if that view was the one shown.)
---   4. (optional) opens the shared DETAIL PANEL, as a slide-over (`open = True`) or as the centre's `card` ACTIVITY (docs/shell-activities.md: write the fields and push `{view: 'card', topic}`; Close, Esc and Back pop). The panel: `Panel:detail` {owner, title, sub, note, rows, open}. The opener writes `owner` (its name), `title`, `sub`, `rows` (a list of
---      {key, label, text, target?, head?}, shown in the order of the keys: a `head` row is a section heading, a row with `target` is a link, a long `text` is cut and expandable) and `open = True` in ONE setter; the shell draws it,
---      sliding in from the right over the views, with a scrim over the rest of the page. A click on the scrim, on Close or Esc writes `open = False`; a click on a link row writes `picked = <target>`.
---      A view reacts with its own setters on `Panel.open` / `Panel.picked` where `this.owner` is its name (the field view clears its selection on close and re-selects on a pick). A view that
---      wants other content draws it itself into `DomNode:shell:panel:extra` (a DomNode parent) and writes `rows = []`.
+--   4. (optional) `Nav:<name>.wide = True` (written with the title) asks for the WIDE centre panel; the view's slot is then drawn in the centre panel over the surround (docs/shell-activities.md, "The home ui": the home view, the chat, is not a Nav).
+--   5. (optional) opens the shared DETAIL CARD (docs/shell-activities.md): the opener writes `Panel:detail` {owner, title, sub, note, rows} (rows: a list of {key, label, text, target?, head?}, shown in the order of the keys: a `head` row is a section heading,
+--      a row with `target` is a link, a long `text` is cut and expandable) and pushes `{view: 'card', topic, at}`; the shell draws it in the centre panel in place of the view; Close, Esc and Back pop; a click on a link row writes `picked = <target>`.
+--      A view reacts with its own setters on `Shell.top` (the card closed) / `Panel.picked` where `this.owner` is its name. A view that wants other content draws it itself into `DomNode:shell:panel:extra` and writes `rows = []`.
 -- The shell knows no view by name: each view pack registers its own `Nav:<name>`, and the shell draws the slot's placeholder (the Nav's title) until the view pack fills the slot.
 
 Shell.tick getter: clock
@@ -38,7 +37,6 @@ Shell.open on-setter shell-draw:
     ('DomNode:shell:title').parent = 'DomNode:shell:bar'
     ('DomNode:shell:title').tag = 'h1'
     ('DomNode:shell:title').text = 'babyseat'
-    ('DomNode:shell:back').parent = 'DomNode:shell:bar'
     ('DomNode:shell:back').tag = 'button'
     ('DomNode:shell:back').type = 'button'
     ('DomNode:shell:back').class = 'back'
@@ -49,6 +47,11 @@ Shell.open on-setter shell-draw:
     ('DomNode:shell:nav').tag = 'nav'
     ('DomNode:shell:nav').class = 'nav'
     ('DomNode:shell:nav').aria-label = 'Views'
+    ('DomNode:shell:nav:home').parent = 'DomNode:shell:nav'
+    ('DomNode:shell:nav:home').tag = 'button'
+    ('DomNode:shell:nav:home').type = 'button'
+    ('DomNode:shell:nav:home').text = 'Home'
+    ('DomNode:shell:nav:home').aria-current = 'page'
     ('DomNode:shell:status').parent = 'DomNode:shell:bar'
     ('DomNode:shell:status').tag = 'span'
     ('DomNode:shell:status').class = 'conn'
@@ -75,20 +78,22 @@ Shell.open on-setter shell-draw:
     ('DomNode:shell:body').parent = 'DomNode:shell:root'
     ('DomNode:shell:body').tag = 'div'
     ('DomNode:shell:body').class = 'shell-body'
+    ('DomNode:shell:back').parent = 'DomNode:shell:body'
+    ('DomNode:shell:home').parent = 'DomNode:shell:root'
+    ('DomNode:shell:home').tag = 'div'
+    ('DomNode:shell:home').class = 'home'
+    ('DomNode:shell:root').data-away = 'false'
+    ('DomNode:shell:root').data-wide = 'false'
     ('DomNode:shell:views').parent = 'DomNode:shell:body'
     ('DomNode:shell:views').tag = 'main'
     ('DomNode:shell:views').class = 'views'
-    ('DomNode:shell:scrim').parent = 'DomNode:shell:root'
-    ('DomNode:shell:scrim').tag = 'div'
-    ('DomNode:shell:scrim').class = 'scrim'
-    ('DomNode:shell:scrim').data-open = 'false'
     ('DomNode:shell:panel').parent = 'DomNode:shell:root'
     ('DomNode:shell:panel').tag = 'aside'
     ('DomNode:shell:panel').class = 'panel'
     ('DomNode:shell:panel').role = 'dialog'
     ('DomNode:shell:panel').aria-label = 'Details'
     ('DomNode:shell:panel').tabindex = '-1'
-    ('DomNode:shell:panel').data-open = 'false'
+    ('DomNode:shell:panel').data-page = 'false'
     ('DomNode:shell:panel').aria-hidden = 'true'
     ('DomNode:shell:panelhead').parent = 'DomNode:shell:panel'
     ('DomNode:shell:panelhead').tag = 'header'
@@ -145,10 +150,10 @@ Shell.nav_rows on-setter shell-nav-draw:
 Shell.nav_names getter: [${r}['name'] for r in this.nav_rows]
 Shell.nav_names on-setter shell-nav-clean:
   WHEN this.open and this.nav_names != None:
-    FOR d IN [x.eid for x in instances('DomNode') if (startswith(x.eid, 'DomNode:shell:nav:') or startswith(x.eid, 'DomNode:shell:slot:')) and not (before(replace(replace(x.eid, 'DomNode:shell:nav:', ''), 'DomNode:shell:slot:', '') + ':', ':') in this.nav_names)]:
+    FOR d IN [x.eid for x in instances('DomNode') if (startswith(x.eid, 'DomNode:shell:nav:') or startswith(x.eid, 'DomNode:shell:slot:')) and x.eid != 'DomNode:shell:nav:home' and not (before(replace(replace(x.eid, 'DomNode:shell:nav:', ''), 'DomNode:shell:slot:', '') + ':', ':') in this.nav_names)]:
       (d).retire = True
 Shell.nav_names on-setter shell-nav-home:
-  WHEN this.open and this.nav_names != None and len(this.nav_names) > 0 and not (this.view in this.nav_names) and this.view != 'card':
+  WHEN this.open and this.nav_names != None and len(this.nav_names) > 0 and not (this.view in this.nav_names) and this.view != 'card' and this.view != this.home:
     ('Shell:main').view = ${'Shell:main'}['home']
 
 -- a view that registers is active or not at once (the slot is hidden by `active`, nothing else)
@@ -158,7 +163,10 @@ Nav.title on-setter nav-registered:
 
 -- a click on a nav button picks the view; the shell marks every Nav active or not
 DomNode.clicked on-setter shell-nav-click:
-  WHEN startswith(this.eid, 'DomNode:shell:nav:'):
+  WHEN this.eid == 'DomNode:shell:nav:home':
+    ('Shell:main').stack = []
+    ('Shell:main').view = ${'Shell:main'}['home']
+  ELSE WHEN startswith(this.eid, 'DomNode:shell:nav:'):
     ('Shell:main').stack = []
     ('Shell:main').view = replace(this.eid, 'DomNode:shell:nav:', '')
 -- ---- the centre as an activity stack (docs/shell-activities.md): home is never on the stack; push shows an activity, pop goes back, a view written that is not the top empties the stack ----
@@ -194,12 +202,22 @@ Shell.view on-setter shell-switch:
   WHEN this.open:
     FOR n IN instances('Nav'):
       (n.eid).active = (replace(n.eid, 'Nav:', '') == this.view)
+    ('DomNode:shell:nav:home').aria-current = 'page' if this.view == this.home else None
+-- the centre panel over the surround: an activity that is not the home view is `away` (the panel is its slot, or the card); a `wide` Nav (the Timeline, the Field) grows it (PROPOSED sizes in app.css, docs/shell-activities.md)
+Shell.away getter: this.view != None and this.view != this.home
+Shell.wide getter: ${'Nav:' + str(this.view)}['wide'] == True
+Shell.away on-setter shell-away:
+  WHEN this.open and this.away != None:
+    ('DomNode:shell:root').data-away = 'true' if this.away else 'false'
+Shell.wide on-setter shell-wide:
+  WHEN this.open and this.wide != None:
+    ('DomNode:shell:root').data-wide = 'true' if this.wide else 'false'
 -- the CARD activity (docs/shell-activities.md): the panel is drawn in the centre in place of the views, while the shown view is `card`; leaving it forgets what was expanded
 Shell.view on-setter shell-card-page:
   WHEN this.open and this.view != None:
     ('DomNode:shell:root').data-card = 'true' if this.view == 'card' else 'false'
     ('DomNode:shell:panel').data-page = 'true' if this.view == 'card' else 'false'
-    ('DomNode:shell:panel').aria-hidden = 'false' if this.view == 'card' else ('false' if ${'Panel:detail'}['open'] else 'true')
+    ('DomNode:shell:panel').aria-hidden = 'false' if this.view == 'card' else 'true'
     ('DomNode:shell:panel').focused = this.view == 'card'
     ('Panel:detail').expanded = [] if this.view != 'card' else ${'Panel:detail'}['expanded']
 Nav.active on-setter shell-slot:
@@ -262,18 +280,11 @@ Shell.theme on-setter shell-theme:
     ('DomNode:page:html').data-theme = None if this.theme == 'system' else this.theme
     ('DomNode:shell:theme').text = 'Theme: ' + this.theme
 
--- ---- the slide-over detail panel (any view opens it: see the contract above) ----
+-- ---- the card's content (Panel:detail; any view fills it and pushes the card activity, see the contract above) ----
 -- long values are cut to `max_chars` (the Boot fact `shell_panel_chars`; 200 is the value TRIED, not decided) and expand on a click (`expanded` holds the keys)
 Shell.open on-setter shell-panel-config:
   WHEN this.open:
     ('Panel:detail').max_chars = ([b.shell_panel_chars for b in instances('Boot') if b.shell_panel_chars != None] or [200])[0]
-Panel.open on-setter shell-panel-open:
-  WHEN this.open != None:
-    ('DomNode:shell:scrim').data-open = 'true' if this.open else 'false'
-    ('DomNode:shell:panel').data-open = 'true' if this.open else 'false'
-    ('DomNode:shell:panel').aria-hidden = 'false' if this.open else 'true'
-    ('DomNode:shell:panel').focused = this.open == True
-    this.expanded = [] if this.open else this.expanded
 Panel.title on-setter shell-panel-title:
   WHEN this.title != None:
     ('DomNode:shell:paneltitle').text = this.title
@@ -319,12 +330,10 @@ Panel.shown on-setter shell-panel-rows:
     FOR x IN [x for x in instances('DomNode') if (startswith(x.eid, 'DomNode:shell:panel:r:') or startswith(x.eid, 'DomNode:shell:panel:kk:') or startswith(x.eid, 'DomNode:shell:panel:vv:') or startswith(x.eid, 'DomNode:shell:panel:xx:')) and not (x.eid in own)]:
       (x.eid).retire = True
 
--- a click on the scrim or Close, or Esc anywhere in the panel, closes it; a link row is a pick; a Show all button expands its row
+-- a click on Close, or Esc anywhere in the card, pops it; a link row is a pick; a Show all button expands its row
 DomNode.clicked on-setter shell-panel-click:
   WHEN this.eid == 'DomNode:shell:panelclose' and ${'Shell:main'}['view'] == 'card':
     ('Shell:main').pop = (${'Shell:main'}['pop'] or 0) + 1
-  ELSE WHEN this.eid == 'DomNode:shell:scrim' or this.eid == 'DomNode:shell:panelclose':
-    ('Panel:detail').open = False
   ELSE WHEN startswith(this.eid, 'DomNode:shell:panel:xx:'):
     k = replace(this.eid, 'DomNode:shell:panel:xx:', '')
     cur = ${'Panel:detail'}['expanded'] or []
@@ -334,8 +343,6 @@ DomNode.clicked on-setter shell-panel-click:
 DomNode.key on-setter shell-panel-esc:
   WHEN startswith(this.eid, 'DomNode:shell:panel') and ${this.key}['key'] == 'Escape' and ${'Shell:main'}['view'] == 'card':
     ('Shell:main').pop = (${'Shell:main'}['pop'] or 0) + 1
-  ELSE WHEN startswith(this.eid, 'DomNode:shell:panel') and ${this.key}['key'] == 'Escape' and ${'Panel:detail'}['open']:
-    ('Panel:detail').open = False
 
 -- ---- SIGN OUT: a small button in the bar, drawn only when the seat says who the page is (`/ui/conf` `who`: a verified cookie or token; a seat with no auth says none, so no button) ----
 -- A click is `POST /ui/logout` (the seat clears the cookie); a 2xx loads the page again (the host's `reload` write), which then starts as the sign-in screen (login_view.c1f) or, on this machine, is given its cookie again.

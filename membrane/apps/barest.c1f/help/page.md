@@ -19,7 +19,7 @@ An entity whose id starts with another namespace belongs to that namespace: the 
 READ one as any entity: examine `<name>::Shell:main` and `view` is the page's live value. The first read asks the page (the value is `pending` until it answers, a moment), and the next read has the value and follows the page: what a person does there
 (a click) and what a pack in the page writes. A getter of a pack on that id does the same, and runs again when the page changes it. An entity the page lacks reads as `absent`.
 
-LIST the page's entities as any class: in a getter of a pack, `instances('<name>::Nav')` is the page's own entities of that class (`<name>::Nav:now`, ...), as the page lists them: pending until it answers, and again when an entity of the class is born or goes.
+LIST the page's entities as any class: in a getter of a pack, `instances('<name>::Nav')` is the page's own entities of that class (`<name>::Nav:field`, ...), as the page lists them: pending until it answers, and again when an entity of the class is born or goes.
 A getter can filter them: `[x for x in instances('<name>::Nav') if ${x}['active'] == True]` is the view in front; examine the entity that has the getter to read it. Each entity a query reads is one thing the page is asked for.
 
 WRITE one as any entity: edit `<name>::Shell:main` and return `{view: 'field'}` to change the screen in front. The write is not made on the seat, it goes to the page, which applies it as its own

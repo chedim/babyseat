@@ -59,16 +59,13 @@ scenario('the shell registers the Map tab', () => {
   assert.equal(w.n('Nav:ship').title, undefined, 'the station is not a tab: it is around the home panel'); assert.equal(w.n('Home:ide').view, undefined, 'babyide writes no Home: the chat is home');
 });
 
-scenario('nothing is read while the tab is not in front; one read when it is, the door run_cliff of IdeBoard:main.data', () => {
-  const w = world(); w.open(); w.hide('now'); w.tick(); w.tick();
-  assert.equal(w.reqs(), 0, 'no tab, no read');
-  w.show('ide'); w.tick();
-  const rq = w.asked();
+scenario('the station is the home: it is read once the page is drawn, one call at a time, the door run_cliff of IdeBoard:main.data; the Map tab asks no second one', () => {
+  const w = world(); w.open(); w.tick();
+  const rq = w.asked(); assert.equal(w.reqs(), 1, 'the home reads');
   assert.equal(rq.url, '/mcp'); assert.equal(rq.method, 'POST');
   const body = JSON.parse(rq.body);
   assert.equal(body.params.name, 'run_cliff'); assert.match(body.params.arguments.code, /IdeBoard:main/); assert.match(body.params.arguments.code, /data/);
-  const before = w.reqs(); w.tick(1); assert.equal(w.reqs(), before, 'a call still out is not asked again');
-  w.reply(DATA); w.hide('ide'); const k = w.reqs(); w.tick(); w.tick(); assert.equal(w.reqs(), k, 'a hidden tab does not read');
+  const before = w.reqs(); w.show('ide'); w.tick(1); assert.equal(w.reqs(), before, 'a call still out is not asked again');
 });
 
 scenario('every module is a node on the deck of its layer, with its state in the class and in the legend counts', () => {
@@ -101,7 +98,7 @@ scenario('a click on a node opens the card (state, note, branch, edges, docs, wh
   const w = world(); w.open(); w.show('ide'); w.tick(); w.reply(DATA); w.tick(0.1);
   w.write('DomNode:ide:node:a', 'clicked', w.t + 1);
   const p = w.n('Panel:detail');
-  assert.equal(p.owner, 'ide'); assert.equal(p.open, true); assert.equal(p.title, 'a'); assert.equal(p.sub, 'pack');
+  assert.equal(p.owner, 'ide'); assert.equal(w.n('Shell:main').view, 'card'); assert.equal(w.n('Shell:main').topic, 'DomNode:ide:node:a'); assert.equal(p.open, undefined, 'no slide-over'); assert.equal(p.title, 'a'); assert.equal(p.sub, 'pack');
   const rows = Object.fromEntries(p.rows.map((r) => [r.label, r.text]));
   assert.equal(rows['State'], 'stable'); assert.equal(rows['Imports'], 'cliffvm'); assert.equal(rows['Imported by'], 'b x'); assert.equal(rows['Docs'], 'docs/a.md');
   assert.match(rows['Last commits'], /c2 x gets a view · c1 first a/); assert.match(rows['Since'], /^2027-01-12$/);
@@ -129,7 +126,7 @@ const SHIP = 'DomNode:ide:ship';
 const home = () => { const w = world(); w.open(); w.tick(); w.reply(DATA); w.tick(0.1); return w; };
 scenario('the station is the surround of the home panel: a canvas under the chat, the graph scene hidden, ONE value', () => {
   const w = home(); const sh = w.n('Shell:main');
-  assert.equal(sh.view, 'now'); assert.equal(w.n('Nav:now').active, true); assert.equal(w.n('NowView:main').surround, 'station'); assert.equal(w.n('DomNode:now:world').hidden, true); assert.ok(w.n('DomNode:now:world').scene == null, 'no graph scene is written behind the station');
+  assert.equal(sh.view, 'now'); assert.equal(w.n('Nav:now').title, undefined, 'home is not a tab'); assert.equal(w.n('NowView:main').surround, 'station'); assert.equal(w.n('DomNode:now:world').hidden, true); assert.ok(w.n('DomNode:now:world').scene == null, 'no graph scene is written behind the station');
   assert.equal(w.n(SHIP).tag, 'canvas'); assert.equal(w.n(SHIP).parent, 'DomNode:now:root'); assert.match(w.n(SHIP).class, /nv-world/); assert.equal(w.n(SHIP).before, 'DomNode:now:main', 'under the centre panel'); assert.equal(w.n('DomNode:ide:sroot').parent, 'DomNode:now:root');
   const v = w.n(SHIP).ship; assert.equal(v.mods.length, 5); assert.equal(v.sel, null); assert.equal(v.pick, null);
   const b = v.mods.find((m) => m.n === 'b'); assert.deepEqual([b.l, b.s, b.w, b.i, b.u], [1, 'being rebuilt', true, ['a', 'cliffvm'], ['x']]);
@@ -143,30 +140,29 @@ scenario('the filter of the ship dims the others through the value', () => {
   assert.equal(w.n(SHIP).ship.pick, 'parked'); assert.ok(w.n(SHIP).ship.mods.length === 5);
   w.write('DomNode:ide:sc:all', 'clicked', w.t + 2); assert.equal(w.n(SHIP).ship.pick, null);
 });
-scenario('a click on a part pushes the Now page with the module as its topic: the card above the chat, the reference in the draft', () => {
+scenario('a click on a part pushes the Now page with the module as its topic: the card above the chat, the composer stays empty (the selection is graph state, not text)', () => {
   const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 });
   const sh = w.n('Shell:main'); assert.equal(sh.view, 'now'); assert.deepEqual(sh.stack, [{ view: 'now', topic: 'IdeModule:a' }]); assert.equal(sh.topic, 'IdeModule:a');
-  assert.equal(w.n('Nav:now').active, true);
   assert.equal(w.n(SHIP).ship.sel, 'a', 'the ship keeps the selection');
   const t = w.n('DomNode:ide:topic'); assert.equal(t.parent, 'DomNode:now:main'); assert.equal(t.hidden, false); assert.match(w.n('DomNode:ide:topic:head').text, /^a\b/);
   const rows = ['k0', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7'].map((k) => w.n('DomNode:ide:topic:r:' + k).text);
   assert.equal(rows[0], 'State: stable'); assert.equal(rows[3], 'Imports: cliffvm'); assert.equal(rows[4], 'Imported by: b x'); assert.equal(rows[5], 'Docs: docs/a.md'); assert.match(rows[7], /c2 x gets a view · c1 first a/);
-  assert.equal(w.n('DomNode:now:input').value, 'IdeModule:a '); assert.equal(w.n('NowComposer:main').draft, 'IdeModule:a ');
+  assert.ok(!w.n('DomNode:now:input').value, 'a click on a part writes nothing into the composer'); assert.ok(!w.n('NowComposer:main').draft, 'nor into the draft'); assert.equal(w.n('IdeView:main').sel, 'a'); assert.equal(w.n('Shell:main').topic, 'IdeModule:a');
   w.write(SHIP, 'picked', { id: 'b', time: w.t + 2 });
-  assert.equal(w.n('Shell:main').stack.length, 2); assert.equal(w.n('DomNode:now:input').value, 'IdeModule:b ');
+  assert.equal(w.n('Shell:main').stack.length, 2); assert.ok(!w.n('DomNode:now:input').value);
 });
-scenario('Back (and the card\'s Close) pops (the station stays around the panel) and takes the reference out of the draft; the person\'s own words stay', () => {
+scenario('Back (and the card\'s Close) pops (the station stays around the panel); the person\'s own words stay', () => {
   const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 });
   w.write('DomNode:shell:back', 'clicked', w.t + 2);
   assert.equal(w.n('Shell:main').view, 'now'); assert.deepEqual(w.n('Shell:main').stack, []); assert.equal(w.n('DomNode:ide:topic').hidden, true);
-  assert.equal(w.n('DomNode:now:input').value, ''); assert.equal(w.n(SHIP).ship.sel, 'a', 'the part stays selected on the ship');
+  assert.ok(!w.n('DomNode:now:input').value); assert.equal(w.n(SHIP).ship.sel, 'a', 'the part stays selected on the ship');
   w.write(SHIP, 'picked', { id: 'a', time: w.t + 3 }); w.write('DomNode:now:input', 'value', 'IdeModule:a why is it rebuilt?'); w.write('DomNode:ide:topic:x', 'clicked', w.t + 4);
   assert.equal(w.n('Shell:main').view, 'now'); assert.equal(w.n('DomNode:now:input').value, 'IdeModule:a why is it rebuilt?', 'a draft the person wrote is not erased');
 });
 scenario('a click on empty space clears the selection and pushes nothing; the list of parts opens a part too; the Now tab is the plain chat', () => {
   const w = home(); w.write('DomNode:ide:sl:b', 'clicked', w.t + 1); assert.equal(w.n('Shell:main').topic, 'IdeModule:b'); w.write('DomNode:shell:back', 'clicked', w.t + 2);
   assert.equal(w.n(SHIP).ship.sel, 'b'); w.write(SHIP, 'picked', { id: null, time: w.t + 3 }); assert.equal(w.n(SHIP).ship.sel, null); assert.deepEqual(w.n('Shell:main').stack, []);
-  w.write(SHIP, 'picked', { id: 'a', time: w.t + 4 }); w.write('DomNode:shell:nav:now', 'clicked', w.t + 5);
+  w.write(SHIP, 'picked', { id: 'a', time: w.t + 4 }); w.write('DomNode:shell:nav:home', 'clicked', w.t + 5);
   assert.equal(w.n('Shell:main').view, 'now'); assert.deepEqual(w.n('Shell:main').stack, []); assert.equal(w.n('DomNode:ide:topic').hidden, true, 'no topic: the chat as it is');
 });
 scenario('a canvas that cannot draw says so in the corner note and the chat stays (the deck view stays in the Map tab)', () => {
@@ -175,15 +171,15 @@ scenario('a canvas that cannot draw says so in the corner note and the chat stay
 });
 
 // the dim of the ship is a function of the selection (`IdeView.sel`) and the filter: every way out of a selection clears it (docs/babyide.md, "The ship", "What clears the selection")
-scenario('a node picked in the Map tab and its panel closed (Close, the scrim, Esc) leaves no selection to dim the ship', () => {
-  for (const close of [(w) => w.write('DomNode:shell:panelclose', 'clicked', w.t + 2), (w) => w.write('DomNode:shell:scrim', 'clicked', w.t + 2), (w) => w.write('DomNode:shell:panel', 'key', { key: 'Escape' })]) {
-    const w = home(); w.show('ide'); w.write('DomNode:ide:node:a', 'clicked', w.t + 1); assert.equal(w.n('IdeView:main').sel, 'a'); assert.equal(w.n('Panel:detail').open, true);
-    close(w); assert.equal(w.n('Panel:detail').open, false); assert.ok(w.n('IdeView:main').sel == null); assert.equal(w.n(SHIP).ship.sel, null);
+scenario('a node picked in the Map tab and its card closed (Close, Back, Esc) leaves no selection to dim the ship', () => {
+  for (const close of [(w) => w.write('DomNode:shell:panelclose', 'clicked', w.t + 2), (w) => w.write('DomNode:shell:back', 'clicked', w.t + 2), (w) => w.write('DomNode:shell:panel', 'key', { key: 'Escape' })]) {
+    const w = home(); w.show('ide'); w.write('DomNode:ide:node:a', 'clicked', w.t + 1); assert.equal(w.n('IdeView:main').sel, 'a'); assert.equal(w.n('Shell:main').view, 'card');
+    close(w); assert.notEqual(w.n('Shell:main').view, 'card'); assert.ok(w.n('IdeView:main').sel == null); assert.equal(w.n(SHIP).ship.sel, null);
   }
 });
 scenario('leaving the home for another tab clears the selection; coming back finds the station undimmed', () => {
   const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.write('DomNode:shell:back', 'clicked', w.t + 2); assert.equal(w.n(SHIP).ship.sel, 'a');
-  w.write('DomNode:shell:nav:ide', 'clicked', w.t + 3); w.write('DomNode:shell:nav:now', 'clicked', w.t + 4);
+  w.write('DomNode:shell:nav:ide', 'clicked', w.t + 3); w.write('DomNode:shell:nav:home', 'clicked', w.t + 4);
   assert.ok(w.n('IdeView:main').sel == null); assert.equal(w.n(SHIP).ship.sel, null);
 });
 scenario('a selected part that leaves the data leaves the selection (it does not come back dimming the ship when the part does)', () => {

@@ -1,0 +1,34 @@
+<!doctype html>
+<meta charset="utf-8">
+<!-- The home ui on the real host with the real stylesheet (docs/shell-activities.md): run by home_page.test.mjs in headless Chrome. The surround is the graph scene host (a canvas), the Timeline is an activity in the centre panel. -->
+<link rel="stylesheet" href="/membrane/apps/barest.c1f/ui/app.css">
+<style>html, body { margin: 0; height: 100%; } #mount { position: fixed; inset: 0; }</style>
+<body>
+<div id="mount"></div>
+<pre id="result" style="display:none">pending</pre>
+<script type="module">
+import { start } from '/membrane/apps/barest.c1f/ui/fieldvm.js';
+const frame = () => new Promise(r => setTimeout(r, 60));
+const res = {};
+const txt = async (p) => (await fetch(p)).text();
+try {
+  const packs = {};
+  for (const [n, p] of [['fetch', '/membrane/packs/fetch.c1f'], ['shell_view', '/membrane/apps/barest.c1f/shell_view.c1f'], ['now_view', '/membrane/apps/barest.c1f/now_view.c1f'],
+    ['timeline_view', '/membrane/apps/barest.c1f/timeline_view.c1f']]) packs[n] = await txt(p);
+  const host = await start(document.getElementById('mount'), { packs });
+  window.__host = host; res.errors = host.errors; host.schedule = (fn) => setTimeout(fn, 0);
+  const pack = (eid, prop, v) => { host.f.write(eid, prop, JSON.stringify(v), 1); host.pending.push({ eid, prop, new: v }); host.flush(); };
+  host.feed('Shell:main', 'Shell', { tz: 0 }, true);
+  host.feed('Conn:page', 'Conn', { hidden: false }, true);
+  pack('Shell:main', 'open', true);
+  await frame();
+  window.api = {
+    frame, pack,
+    state: () => { const s = JSON.parse(host.f.get('Shell:main')); return { view: s.view, stack: s.stack || [], away: s.away }; },
+    get: (e) => JSON.parse(host.f.get(e)),
+    asked: () => (JSON.parse(host.f.get('Fetch:tl:rows')) || {}).request,
+  };
+  res.ready = true; res.done = true;
+} catch (e) { res.error = String(e && e.stack || e); res.done = true; }
+document.getElementById('result').textContent = JSON.stringify(res);
+</script>

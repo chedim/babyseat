@@ -69,7 +69,7 @@ and reads `/global/health`; `scripts/dist/assemble_wheel_payload.sh <dist> <payl
 The wheels, the installer and the image are in progress (branch `w118-wheels`; docs/packaging-plan.md). Tests: `seat-tests/tests/seat_start_1143.rs`, `seat-tests/tests/dist_1143.rs`.
 
 **What you see** (`membrane/apps/barest.c1f/ui/`: `index.html` (a bootstrap: one mount node), `boot.js` (starts the browser engine, feeds it the seat's packs and facts, runs the clock), `app.css`; the whole page is c1f view packs in the browser VM:
-`shell_view.c1f` (layout, nav, sessions, status line, theme, the slide-over detail panel), `now_view.c1f` (the Now page, the home: the conversation, the peers, the goals' steps, what was done and what is next), `link_view.c1f` (tells the seat what the page loaded:
+`shell_view.c1f` (layout, nav, sessions, status line, theme, the activity stack and the card), `now_view.c1f` (the Now page, the home: the conversation, the peers, the goals' steps, what was done and what is next), `link_view.c1f` (tells the seat what the page loaded:
 docs/graph-link.md); see docs/ui-rebuild-plan.md "The shell and the view-pack contract"). Static files are served by the door from the app folder; no build step. The page has two screens, Chat and Settings. The 3D field view
 (`membrane/apps/field.c1f/field_view.c1f`) is built and DISABLED: that folder is not in the dist, and the default launch does not load it, so the page has no Field tab and makes no field request.
 The chat reads `/membrane/chat/messages` (history) and the message's event stream; the model reads and writes the graph through `POST /mcp`.

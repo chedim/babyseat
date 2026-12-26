@@ -10,6 +10,7 @@ Shell.open on-setter timeline-register:
   WHEN this.open:
     ('Nav:timeline').title = 'Timeline'
     ('Nav:timeline').order = 31
+    ('Nav:timeline').wide = True
 
 TimelineView.d getter: ${'PmData:main'}['dict']
 TimelineView.now getter: ${'PmData:main'}['now']
@@ -80,4 +81,4 @@ DomNode.clicked on-setter timeline-click:
     ('Panel:detail').sub = str(${e}['kind'])
     ('Panel:detail').note = ''
     ('Panel:detail').rows = [{'key': 'k0', 'label': 'Date', 'text': str(${row}['d'])}, {'key': 'k1', 'label': 'State', 'text': str(${row}['s'])}, {'key': 'k2', 'label': 'Project', 'text': str(${e}['project'] or '-')}]
-    ('Panel:detail').open = True
+    ('Shell:main').push = {'view': 'card', 'topic': this.eid, 'at': this.clicked}

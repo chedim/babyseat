@@ -27,6 +27,7 @@ Shell.open on-setter field-register:
   WHEN this.open:
     ('Nav:field').title = 'Field'
     ('Nav:field').order = 20
+    ('Nav:field').wide = True
 Nav.active on-setter field-activate:
   WHEN this.eid == 'Nav:field' and this.active == True and not ${'Scene:field'}['open']:
     ('Scene:field').open = True

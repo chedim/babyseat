@@ -25,9 +25,9 @@ let t = 1000;
 const get = (e) => JSON.parse(f.get(e)) || {};
 const write = (e, p, v) => { f.write(e, p, JSON.stringify(v ?? null), t); return JSON.parse(f.drain()).writes; };
 const tick = (to) => { t = to; f.tick(t); f.drain(); };
-f.load('Nav:now', 'Nav', '{}'); f.load('NowView:main', 'NowView', '{}'); f.load('VoicePage:main', 'VoicePage', '{}');
+f.load('Shell:main', 'Shell', '{}'); f.load('NowView:main', 'NowView', '{}'); f.load('VoicePage:main', 'VoicePage', '{}');
 f.load('Fetch:now:chat', 'Fetch', '{}'); f.load('Fetch:now:send', 'Fetch', '{}');
-write('Nav:now', 'active', true);
+write('Shell:main', 'open', true);
 tick(1000.0);
 
 // no voice client reported yet: the conversation is the page, the head is its backdrop

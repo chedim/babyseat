@@ -50,15 +50,18 @@ html, body { height: 100%; }
 .slot { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
 .slot > .empty { margin: auto; color: var(--mute); font-size: 18px; }
 
-/* the slide-over detail panel: from the right over the views, a scrim over the rest of the page (a click on it closes) */
-.scrim { position: fixed; inset: 0; background: rgb(0 0 0 / .35); opacity: 0; visibility: hidden; transition: opacity .2s ease, visibility 0s linear .2s; z-index: 10; }
-.scrim[data-open="true"] { opacity: 1; visibility: visible; transition: opacity .2s ease; }
-.panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgb(0 0 0 / .25); transform: translateX(100%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; z-index: 11; outline: none; }
-.panel[data-open="true"] { transform: translateX(0); visibility: visible; transition: transform .22s ease; }
-/* the same panel as the centre's card activity (docs/shell-activities.md): in the page, in place of the views, no scrim */
+/* THE HOME UI (docs/shell-activities.md): the surround (`.nowview`, fixed, under everything) is always drawn; an activity (a view's slot, or the card) is the CENTRE PANEL over it, in the place of the chat: the slots live in `.shell-body`, which is that panel while the shell is `data-away`.
+   SIZES ARE PROPOSALS, NOT APPROVED: 700 px / 88 vw wide and 68 vh high (the chat's own box), WIDE (a Nav that says `wide`: the Timeline, the Field, pm, the Map) 1400 px / 94 vw and 82 vh. The panel is dark like the surround. */
+.shell[data-away="true"] .shell-body, .panel[data-page="true"] { --panel: rgba(20, 26, 35, .94); --ink: #e8edf3; --mute: #8a97a8; --line: #232d3a; --bg: #0e141b; color: var(--ink);
+  position: fixed; z-index: 31; left: 50%; top: 50%; transform: translate(-50%, -50%); box-sizing: border-box; width: min(700px, 88vw); height: 68vh; max-height: 68vh; padding: 0; margin: 0; gap: 0; flex-direction: column; }
+.shell[data-away="true"][data-wide="true"] .shell-body { width: min(1400px, 94vw); height: 82vh; max-height: 82vh; }
 .shell[data-card="true"] .shell-body { display: none; }
-.panel[data-page="true"] { position: static; order: 2; flex: 1; min-height: 0; width: auto; margin: 12px 16px 76px; border: 1px solid var(--line); border-radius: 10px; box-shadow: none; transform: none; visibility: visible; transition: none; }
-@media (prefers-reduced-motion: reduce) { .panel, .scrim { transition: none !important; } }
+.shell-body .back { align-self: flex-start; margin: 6px 8px; }
+.shell-body .back[hidden] { display: none; }
+.home { display: contents; }
+.panel { display: none; flex-direction: column; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; outline: none; overflow: hidden; }
+.panel[data-page="true"] { display: flex; }
+@media (prefers-reduced-motion: reduce) { .panel { transition: none !important; } }
 .panelhead { display: flex; align-items: baseline; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .panelhead h2 { margin: 0; flex: 1; font: 600 14px var(--mono); word-break: break-all; }
 .panelsub { margin: 0; padding: 6px 12px; color: var(--mute); font-size: 12px; }
@@ -199,6 +202,12 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 /* a surround the person works on (babyide's station: orbit, zoom, pick): the centre panel has no frame, so it is invisible where it has no content: the character's box and the empty chat list let a press, a drag and a wheel through; the content (bubbles, composer, a card) takes them */
 .nowview[data-surround] .nv-main, .nowview[data-surround] .nv-head, .nowview[data-surround] .nv-exchange, .nowview[data-surround] .nv-asks { pointer-events: none; }
 .nowview[data-surround] .nv-main > *:not(.nv-head):not(.nv-exchange):not(.nv-asks), .nowview[data-surround] .nv-exchange > *, .nowview[data-surround] .nv-asks > * { pointer-events: auto; }
+/* readability over the drawing (docs/babyide.md): text never sits on the canvas; each piece has its own backing, the surface colour --panel, blurred; PROPOSALS, NOT APPROVED: alpha .82 (the value of --panel), blur 8 px */
+.nowview[data-surround] .nv-seat, .nowview[data-surround] .nv-me, .nowview[data-surround] .nv-st, .nowview[data-surround] .ide-topic, .nowview[data-surround] .nv-box textarea { background-color: var(--panel); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.nowview[data-surround] .nv-seat { background-image: linear-gradient(color-mix(in srgb, var(--glow) 9%, transparent), color-mix(in srgb, var(--glow) 9%, transparent)); }
+.nowview[data-surround] .nv-me { background-image: linear-gradient(color-mix(in srgb, var(--ink) 7%, transparent), color-mix(in srgb, var(--ink) 7%, transparent)); }
+.nowview[data-surround] .nv-st { color: var(--ink); padding: 3px 10px; border-radius: 999px; align-self: flex-start; }
+@supports not (backdrop-filter: blur(1px)) { .nowview[data-surround] .nv-seat, .nowview[data-surround] .nv-me, .nowview[data-surround] .nv-st, .nowview[data-surround] .ide-topic, .nowview[data-surround] .nv-box textarea { background-color: #070a0f; } }
 .nv-me { align-self: flex-end; max-width: 90%; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: var(--accent); color: var(--accent-ink); font: 15px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; }
 .nv-seat { align-self: flex-start; max-width: 94%; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: var(--seat); font: 15px/1.55 var(--sans); white-space: pre-wrap; word-break: break-word; }
 .nv-st { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px; border-radius: 999px; background: var(--seat); color: var(--mute); font: 600 11px var(--sans); letter-spacing: .02em; }
@@ -244,6 +253,7 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .nv-be { order: 2; font: 500 12px var(--mono); } .nv-bw { order: 2; }
 .nv-go { order: 3; margin-left: auto; appearance: none; border: 1px solid var(--line2); background: var(--panel); color: var(--ink); font: 600 12.5px var(--sans); padding: 6px 13px; border-radius: 9px; cursor: pointer; backdrop-filter: blur(8px); }
 .nv-go ~ .nv-go { margin-left: 0; }
+.nv-go.on { border-color: var(--glow); color: var(--glow); }
 .nv-go:hover, .nv-go:focus-visible { border-color: var(--glow); outline: none; }
 @keyframes nv-breathe { 50% { opacity: .45; } }
 /* the conversation: in the middle of the scene (the scene keeps clear of it); the answer is the thing read most */

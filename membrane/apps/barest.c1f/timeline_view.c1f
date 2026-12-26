@@ -21,6 +21,7 @@ Shell.open on-setter timeline-register:
   WHEN this.open:
     ('Nav:timeline').title = 'Timeline'
     ('Nav:timeline').order = 30
+    ('Nav:timeline').wide = True
 Nav.active on-setter timeline-activate:
   WHEN this.eid == 'Nav:timeline' and this.active == True and not ${'TimelineView:main'}['open']:
     ('TimelineView:main').open = True

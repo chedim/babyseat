@@ -55,7 +55,7 @@ const scenario = (name, fn) => { fn(); n++; console.log('  ok', name); };
 
 scenario('the shell registers the two tabs', () => {
   const w = world(); w.open();
-  assert.equal(w.n('Nav:board').title, 'Board'); assert.equal(w.n('Nav:timeline').title, 'Timeline');
+  assert.equal(w.n('Nav:board').wide, true); assert.equal(w.n('Nav:timeline').wide, true); assert.equal(w.n('Nav:board').title, 'Board'); assert.equal(w.n('Nav:timeline').title, 'Timeline');
   assert.ok(w.n('Nav:board').order > 10, 'after the Chat'); assert.ok(w.n('Nav:timeline').order > w.n('Nav:board').order);
 });
 
@@ -105,11 +105,11 @@ scenario('the project buttons filter the cards; a card that left the data leaves
   assert.equal(w.get('DomNode:board:card:PmTask:memo:c'), null);
 });
 
-scenario('a click on a card opens the shell panel with the task', () => {
+scenario('a click on a card opens the card (pushed on the shell stack) with the task', () => {
   const w = world(); w.open(); w.show('board'); w.tick(); w.reply(DATA); w.tick(0.1);
   w.write('DomNode:board:card:PmTask:memo:d', 'clicked', w.t + 1);
   const p = w.n('Panel:detail');
-  assert.equal(p.owner, 'board'); assert.equal(p.open, true); assert.equal(p.title, 'Waits');
+  assert.equal(p.owner, 'board'); assert.equal(w.n('Shell:main').view, 'card', 'the card is pushed into the centre panel'); assert.equal(p.open, undefined, 'no slide-over'); assert.equal(p.title, 'Waits');
   const text = JSON.stringify(p.rows); assert.match(text, /blocked/); assert.match(text, /Project:memo/);
 });
 
@@ -133,11 +133,11 @@ scenario('the Timeline: milestones and due dates oldest first with a Now line be
   assert.ok(!titles.includes('Build board'), 'a task with no due is not on the timeline'); assert.ok(!titles.includes('Gamma'), 'nor a milestone with no due');
 });
 
-scenario('a click on a timeline row opens the shell panel', () => {
+scenario('a click on a timeline row opens the card', () => {
   const w = world(); w.open(); w.show('timeline'); w.tick(); w.reply(DATA); w.tick(0.1);
   const i = [...Array(20).keys()].find((k) => (w.get('DomNode:tl:rt:' + k) || {}).text === 'Beta');
   w.write('DomNode:tl:r:' + i, 'clicked', w.t + 1);
-  assert.equal(w.n('Panel:detail').owner, 'timeline'); assert.equal(w.n('Panel:detail').title, 'Beta'); assert.equal(w.n('Panel:detail').open, true);
+  assert.equal(w.n('Panel:detail').owner, 'timeline'); assert.equal(w.n('Panel:detail').title, 'Beta'); assert.equal(w.n('Shell:main').view, 'card');
 });
 
 console.log(n + ' scenarios passed');

@@ -2,7 +2,8 @@
 <meta charset="utf-8">
 <!-- The chat of the Now page (one backdrop head, groups, the two-slot window) on the real page host with the real stylesheet (docs/messenger.md, "The chat on the Now page"). Run by portrait_page.test.mjs in headless Chrome. -->
 <link rel="stylesheet" href="/membrane/apps/barest.c1f/ui/app.css">
-<style>html, body { margin: 0; height: 100%; } #mount, [data-key="DomNode:shell:slot:now"] { position: fixed; inset: 0; }</style>
+<style>html, body { margin: 0; height: 100%; } #mount, [data-key="DomNode:shell:home"] { position: fixed; inset: 0; }
+.panelnote { display: none !important; } /* no seat answers here: the page's failed read would put its note in the panel */</style>
 <body>
 <div id="mount"></div>
 <pre id="result" style="display:none">pending</pre>
@@ -18,9 +19,9 @@ try {
   const pack = (eid, prop, v) => { host.f.write(eid, prop, JSON.stringify(v), 1); host.pending.push({ eid, prop, new: v }); host.flush(); };
   const load = (eid, cls) => { if (host.f.get(eid) === 'null') host.f.load(eid, cls, '{}'); };
   host.schedule = (fn) => setTimeout(fn, 0);
-  pack('DomNode:shell:slot:now', 'tag', 'div');
-  for (const [e, c] of [['Nav:now', 'Nav'], ['NowView:main', 'NowView'], ['VoicePage:main', 'VoicePage'], ['Fetch:now:chat', 'Fetch'], ['Fetch:now:send', 'Fetch']]) load(e, c);
-  pack('Nav:now', 'active', true); await new Promise(r => setTimeout(r, 100));
+  pack('DomNode:shell:home', 'tag', 'div');
+  for (const [e, c] of [['Shell:main', 'Shell'], ['NowView:main', 'NowView'], ['VoicePage:main', 'VoicePage'], ['Fetch:now:chat', 'Fetch'], ['Fetch:now:send', 'Fetch']]) load(e, c);
+  pack('Shell:main', 'open', true); await new Promise(r => setTimeout(r, 100));
   pack('NowView:main', 'st', { mood_word: 'happy' });
   pack('NowView:main', 'chat', []);
   for (let i = 0; i < 100 && !(host.heads && host.heads.get('DomNode:now:head:cells') && host.heads.get('DomNode:now:head:cells').last); i++) await new Promise(r => setTimeout(r, 50));

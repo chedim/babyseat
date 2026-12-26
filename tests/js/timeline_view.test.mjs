@@ -46,7 +46,7 @@ const scenario = (name, fn) => { fn(); n++; console.log('  ok', name); };
 
 scenario('open draws the skeleton, registers the Nav and asks the seat for the rounds', () => {
   const w = world(); w.open();
-  assert.equal(w.get('Nav:timeline').title, 'Timeline');
+  assert.equal(w.get('Nav:timeline').title, 'Timeline'); assert.equal(w.get('Nav:timeline').wide, true, 'the Timeline is a wide panel');
   assert.equal(w.n('root').class, 'tlview'); assert.equal(w.n('svg').tag, 'svg'); assert.equal(w.n('root').parent, 'DomNode:shell:slot:timeline');
   assert.equal(w.asked().url, '/mcp'); assert.match(w.asked().body, /instances\('Round'\)/);
   assert.equal(w.n('empty').hidden, false, 'no rounds yet: the words say so');

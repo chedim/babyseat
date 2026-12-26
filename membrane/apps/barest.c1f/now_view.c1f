@@ -3,7 +3,7 @@ IMPORT dom 1
 IMPORT fetch 1
 IMPORT shell_view 1
 -- THE NOW TAB, A VIEW PACK (#1143, operator 2026-12-15: "a coherent ui that gives visibility into the machinery"; docs/ui-rebuild-plan.md): THE WORLD. It runs in the PAGE's field engine (it imports `dom`) and follows the view-pack contract of
--- shell_view.c1f: it registers `Nav:now` (order 5, before Chat 10), draws into `DomNode:shell:slot:now` when first shown, and does no work while it is not in front.
+-- shell_view.c1f: it is the HOME, not a tab (no `Nav:now`): it draws when the shell opens into `DomNode:shell:home` (the surround, always drawn, under the activities of the centre panel) and keeps working while an activity is shown in the panel; the chat panel (`DomNode:now:main`) is hidden while an activity is away, and its nav strip lists Home and the other activities.
 --   A VITALS STRIP on top (the one overall state in words and a dot: Fault, else Needs you, else Working, else Idle; what Memo holds; what waits for the person);
 --   SPACE on the left (a row for each peer, in the order of what it is for: the thinking first; its title and role in plain words, what it is doing, what is wrong (only when something is), its first step, its biggest classes, what it reads
 --     of the other peers; no limit on peers, the rail scrolls; a row that has a page opens it on a click; a write lights the row it landed in, once);
@@ -129,7 +129,7 @@ NowView.vital getter:
   ELSE WHEN this.waiting_n > 0: {'c': 'wait', 't': 'Needs you'}
   ELSE WHEN this.working: {'c': 'busy', 't': 'Working'}
   ELSE: {'c': 'ok', 't': 'Idle'}
-NowView.go_nodes getter: [{'k': 'DomNode:now:bar:go:' + replace(${n}['eid'], 'Nav:', ''), 'p': 'DomNode:now:bar', 'tag': 'button', 'c': 'nv-go', 't': ${n}['title']} for n in sort_by([{'eid': x.eid, 'title': x.title, 'o': x.order or 50} for x in instances('Nav') if x.title != None and x.eid != 'Nav:now'], 'o')]
+NowView.go_nodes getter: concat([{'k': 'DomNode:now:bar:go:home', 'p': 'DomNode:now:bar', 'tag': 'button', 'c': 'nv-go' + ('' if ${'Shell:main'}['away'] == True else ' on'), 't': 'Home'}], [{'k': 'DomNode:now:bar:go:' + replace(${n}['eid'], 'Nav:', ''), 'p': 'DomNode:now:bar', 'tag': 'button', 'c': 'nv-go' + (' on' if ${'Shell:main'}['view'] == replace(${n}['eid'], 'Nav:', '') else ''), 't': ${n}['title']} for n in sort_by([{'eid': x.eid, 'title': x.title, 'o': x.order or 50} for x in instances('Nav') if x.title != None], 'o')])
 NowView.bar_nodes getter: concat([{'k': 'DomNode:now:bar', 'p': 'DomNode:now:root', 'tag': 'div', 'c': 'nv-bar ' + str(${this.vital}['c']), 't': None}, {'k': 'DomNode:now:bar:n', 'p': 'DomNode:now:bar', 'tag': 'span', 'c': 'nv-bn', 't': this.who}, {'k': 'DomNode:now:bar:d', 'p': 'DomNode:now:bar', 'tag': 'span', 'c': 'nv-dot', 't': None}, {'k': 'DomNode:now:bar:t', 'p': 'DomNode:now:bar', 'tag': 'button', 'c': 'nv-bt nv-sw', 't': ${this.vital}['t']}, {'k': 'DomNode:now:bar:e', 'p': 'DomNode:now:bar', 'tag': 'span', 'c': 'nv-be', 't': (str(num(${this.mch}['total'])) + ' entities') if num(${this.mch}['total'] or 0) > 0 else ''}, {'k': 'DomNode:now:bar:w', 'p': 'DomNode:now:bar', 'tag': 'span', 'c': 'nv-bw', 't': (str(this.waiting_n) + ' waiting for you') if this.waiting_n > 0 else 'Nothing waiting for you'}], this.go_nodes or [])
 -- ---- TIME: what was done (the newest nearest the line), the line, what runs, what waits for the person, what is next ----
 NowView.events getter:
@@ -236,21 +236,16 @@ DomNode.flagged on-setter now-world-flag:
     ('NowView:main').eid = None
     ('NowView:main').flag = None if ${'NowView:main'}['flag'] == ${this.flagged}['id'] else ${this.flagged}['id']
 
-NowView.paint getter: {'on': this.on, 'note': this.note or '', 'items': this.items or [], 'slots': this.slots or [], 'panels': concat(this.frame_nodes or [], this.event_nodes or []), 'scene': None if this.surround != None else this.scene3d, 'flag': this.flag, 'head': this.flag_head, 'act_note': this.act_note or '', 'rows': this.issue_rows or [], 'keep': concat([${x}['k'] for x in (this.frame_nodes or [])], [${x}['k'] for x in (this.event_nodes or [])])}
+NowView.paint getter: {'on': this.on, 'note': this.note or '', 'items': this.items or [], 'slots': this.slots or [], 'panels': concat(this.frame_nodes or [], this.event_nodes or []), 'scene': None if this.surround != None else this.scene3d, 'flag': this.flag, 'away': ${'Shell:main'}['away'] == True, 'head': this.flag_head, 'act_note': this.act_note or '', 'rows': this.issue_rows or [], 'keep': concat([${x}['k'] for x in (this.frame_nodes or [])], [${x}['k'] for x in (this.event_nodes or [])])}
 
 -- the clifflet of the state read: it only reads
 NowView.code getter: "gs = ${'membrane::GoalState:main'}['state']\n{'minds': concat([{'id': v.eid, 'doing': str(v.doing or '?'), 'woke': str(v.woke or ''), 'link': str(v.link or '')} for v in instances('Vm') if v.kind == 'peer' and v.doing != None], ([{'id': 'Vm:react', 'doing': 'answering', 'woke': '', 'link': 'up'}] if ${'membrane::Chat:main'}['open'] != None else [])), 'links': [{'id': v.eid, 'link': str(v.link or '')} for v in instances('Vm') if v.kind == 'peer'], 'moving': [str(${t}['title']) for t in (${gs}['tasks'] or []) if ${t}['status'] == 'running'], 'stuck': [str(${t}['title']) for t in (${gs}['tasks'] or []) if ${t}['status'] in ['stuck', 'failed']], 'done': [str(${t}['title']) for t in tail(sort_by([{'title': ${x}['title'], 'o': num(${x}['ended_ts'] or 0)} for x in (${gs}['tasks'] or []) if ${x}['status'] == 'done'], 'o'), 5)], 'queued': [str(${t}['title']) for t in head([x for x in (${gs}['tasks'] or []) if ${x}['status'] == 'open'], 5)], 'cards': [str(${d}['name']) for d in (${gs}['decisions'] or []) if ${d}['status'] == 'open'], 'issues': ${gs}['issues'] or [], 'mood': ([m.dials for m in instances('Mood') if m.dials != None] or [None])[0], 'mood_word': ([m.word for m in instances('Mood') if m.word != None] or [''])[0], 'character': str(${'Face:main'}['character'] or ''), 'mood_phrase': ([m.phrase for m in instances('Mood') if m.phrase != None] or [''])[0], 'paused': ${'membrane::Pause:main'}['paused'] == True, 'vals_waiting': ${'membrane::Chat:main'}['pending_n'] or 0}"
 
-Shell.open on-setter now-view-register:
-  WHEN this.open:
-    ('Nav:now').title = 'Now'
-    ('Nav:now').order = 5
-
-Nav.active on-setter now-view-draw:
-  WHEN this.eid == 'Nav:now' and this.active == True and not ${'NowView:main'}['on']:
+Shell.open on-setter now-view-draw:
+  WHEN this.open and not ${'NowView:main'}['on']:
     ('DomNode:now:root').tag = 'div'
     ('DomNode:now:root').class = 'nowview'
-    ('DomNode:now:root').parent = 'DomNode:shell:slot:now'
+    ('DomNode:now:root').parent = 'DomNode:shell:home'
     ('DomNode:now:world').avoid = 'DomNode:now:main'
     ('DomNode:now:main').parent = 'DomNode:now:root'
     ('DomNode:now:main').tag = 'div'
@@ -320,7 +315,6 @@ Nav.active on-setter now-view-draw:
     ('DomNode:now:issue:note').class = 'nv-in'
     ('DomNode:now:issue:note').role = 'status'
     ('DomNode:now:issue:note').hidden = True
-    ('Nav:now').filled = True
     ('NowView:main').on = True
 
 -- everything on the page is drawn from `paint`: the note, the folded line, the numbered lines (the ones that are no longer needed are retired)
@@ -348,8 +342,8 @@ NowView.paint on-setter now-view-paint:
       (${t}['k']).text = ${t}['t']
     ('DomNode:now:world').scene = ${this.paint}['scene']
     ('DomNode:now:issue').hidden = ${this.paint}['flag'] == None
-    ('DomNode:now:main').hidden = ${this.paint}['flag'] != None
-    ('DomNode:now:world').avoid = 'DomNode:now:main' if ${this.paint}['flag'] == None else 'DomNode:now:issue'
+    ('DomNode:now:main').hidden = ${this.paint}['flag'] != None or ${this.paint}['away']
+    ('DomNode:now:world').avoid = ('DomNode:shell:body' if ${this.paint}['away'] else 'DomNode:now:main') if ${this.paint}['flag'] == None else 'DomNode:now:issue'
     ('DomNode:now:issue:head').text = ${this.paint}['head']
     ('DomNode:now:issue:note').text = ${this.paint}['act_note']
     ('DomNode:now:issue:note').hidden = ${this.paint}['act_note'] == ''
@@ -377,7 +371,8 @@ NowView.mic_state on-setter now-mic-state:
     ('DomNode:now:mic').class = 'nv-mic on' if this.mic_state == True else 'nv-mic'
 DomNode.clicked on-setter now-go-click:
   WHEN startswith(this.eid, 'DomNode:now:bar:go:') and this.clicked != None:
-    ('Shell:main').view = replace(this.eid, 'DomNode:now:bar:go:', '')
+    ('Shell:main').stack = []
+    ('Shell:main').view = ${'Shell:main'}['home'] if this.eid == 'DomNode:now:bar:go:home' else replace(this.eid, 'DomNode:now:bar:go:', '')
 
 
 -- the name the seat goes by (the history read carries it: Setting:chat.name), Bob until the read lands
@@ -460,7 +455,7 @@ Fetch.nowq getter:
 
 -- a read starts on the shell's tick, while the tab is in front and that read is not out
 Shell.tick on-setter now-view-ask-chat:
-  WHEN this.open and ${'Nav:now'}['active'] == True and (not ${'NowView:main'}['wait_c'] or this.tick - (${'NowView:main'}['last_c'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_c'] or 0) >= this.status_ms / 1000:
+  WHEN this.open and ${'NowView:main'}['on'] == True and (not ${'NowView:main'}['wait_c'] or this.tick - (${'NowView:main'}['last_c'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_c'] or 0) >= this.status_ms / 1000:
     n = (${'NowView:main'}['seq'] or 0) + 1
     ('NowView:main').seq = n
     ('NowView:main').wait_c = True
@@ -468,7 +463,7 @@ Shell.tick on-setter now-view-ask-chat:
     ('Fetch:now:chat').request = {'timeout_s': 30, 'id': 'now-c-' + str(n), 'url': '/membrane/chat/messages?limit=20'}
 
 Shell.tick on-setter now-view-ask-state:
-  WHEN this.open and ${'Nav:now'}['active'] == True and (not ${'NowView:main'}['wait_s'] or this.tick - (${'NowView:main'}['last_s'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_s'] or 0) >= this.status_ms / 1000:
+  WHEN this.open and ${'NowView:main'}['on'] == True and (not ${'NowView:main'}['wait_s'] or this.tick - (${'NowView:main'}['last_s'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_s'] or 0) >= this.status_ms / 1000:
     n = (${'NowView:main'}['seq_s'] or 0) + 1
     ('NowView:main').seq_s = n
     ('NowView:main').wait_s = True
@@ -483,28 +478,28 @@ Fetch.nowj getter:
   hs = ${rq}['http_status']
   {'ok': ${rq}['status'] == 'ok' and hs != None and hs >= 200 and hs < 300, 'body': bd if bd is Dict else {}} if rq != None else None
 Shell.tick on-setter now-view-ask-machine:
-  WHEN this.open and ${'Nav:now'}['active'] == True and (not ${'NowView:main'}['wait_m'] or this.tick - (${'NowView:main'}['last_m'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_m'] or 0) >= this.status_ms / 1000:
+  WHEN this.open and ${'NowView:main'}['on'] == True and (not ${'NowView:main'}['wait_m'] or this.tick - (${'NowView:main'}['last_m'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_m'] or 0) >= this.status_ms / 1000:
     n = (${'NowView:main'}['seq_t'] or 0) + 1
     ('NowView:main').seq_t = n
     ('NowView:main').wait_m = True
     ('NowView:main').last_m = this.tick
     ('Fetch:now:machine').request = {'timeout_s': 20, 'id': 'now-t-' + str(n), 'url': '/ui/fieldvm/machine'}
 Shell.tick on-setter now-view-ask-writes:
-  WHEN this.open and ${'Nav:now'}['active'] == True and (not ${'NowView:main'}['wait_w'] or this.tick - (${'NowView:main'}['last_w'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_w'] or 0) >= this.status_ms / 1000:
+  WHEN this.open and ${'NowView:main'}['on'] == True and (not ${'NowView:main'}['wait_w'] or this.tick - (${'NowView:main'}['last_w'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_w'] or 0) >= this.status_ms / 1000:
     n = (${'NowView:main'}['seq_w'] or 0) + 1
     ('NowView:main').seq_w = n
     ('NowView:main').wait_w = True
     ('NowView:main').last_w = this.tick
     ('Fetch:now:writes').request = {'timeout_s': 20, 'id': 'now-w-' + str(n), 'url': '/ui/fieldvm/writes?' + ('after=' + str(${'NowView:main'}['wcur']) + '&' if ${'NowView:main'}['wcur'] != None else '') + 'n=200'}
 Shell.tick on-setter now-view-ask-glow:
-  WHEN this.open and ${'Nav:now'}['active'] == True and (not ${'NowView:main'}['wait_l'] or this.tick - (${'NowView:main'}['last_l'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_l'] or 0) >= this.status_ms / 1000:
+  WHEN this.open and ${'NowView:main'}['on'] == True and (not ${'NowView:main'}['wait_l'] or this.tick - (${'NowView:main'}['last_l'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_l'] or 0) >= this.status_ms / 1000:
     n = (${'NowView:main'}['seq_l'] or 0) + 1
     ('NowView:main').seq_l = n
     ('NowView:main').wait_l = True
     ('NowView:main').last_l = this.tick
     ('Fetch:now:glow').request = {'timeout_s': 20, 'id': 'now-l-' + str(n), 'url': '/membrane/face' + ('?after=' + str(${'NowView:main'}['lcur']) if ${'NowView:main'}['lcur'] != None else '')}
 Shell.tick on-setter now-view-ask-reads:
-  WHEN this.open and ${'Nav:now'}['active'] == True and (not ${'NowView:main'}['wait_g'] or this.tick - (${'NowView:main'}['last_g'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_g'] or 0) >= this.status_ms / 1000:
+  WHEN this.open and ${'NowView:main'}['on'] == True and (not ${'NowView:main'}['wait_g'] or this.tick - (${'NowView:main'}['last_g'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_g'] or 0) >= this.status_ms / 1000:
     n = (${'NowView:main'}['seq_g'] or 0) + 1
     ('NowView:main').seq_g = n
     ('NowView:main').wait_g = True

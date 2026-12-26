@@ -6,6 +6,7 @@
 //   4. two tabs are two roots (`kind:Vm` lists two), each with its own name; the names are `p` + 8 hex digits;
 //   5. a deliberately broken pack's load error reaches the seat as text, and that pack is not in `provides`;
 //   6. no script error on the page.
+// (a page's `run_cliff` is a READ: `b.reads`; `b.posts` are the writes and other POSTs.)
 // (the graph link's frames, `POST /ui/link`, are counted apart: `b.link`; `b.posts` is every OTHER POST, so the slice-1 counts below still mean what they said.)
 // (SLICE 2 of the graph link has no consumer in the page now: the Settings window was its first one and is gone with its tab; the seat side is `seat-tests/tests/link_slice2_1143.rs`, the glue `tests/js/link_client.test.mjs`.)
 import { spawn } from 'node:child_process';
@@ -43,13 +44,13 @@ async function tab(url) {
   const t = url ? await (await fetch(`http://127.0.0.1:${dbg}/json/new?${encodeURIComponent('about:blank')}`, { method: 'PUT' })).json() : (await tabs()).find((x) => x.type === 'page');
   const ws = new WebSocket(t.webSocketDebuggerUrl);
   await new Promise((r) => ws.addEventListener('open', r, { once: true }));
-  let id = 0; const waiting = new Map(); const b = { errors: [], posts: [], link: [], gets: [] };
+  let id = 0; const waiting = new Map(); const b = { errors: [], posts: [], reads: [], link: [], gets: [] };
   ws.addEventListener('message', (m) => {
     const d = JSON.parse(m.data);
     if (waiting.has(d.id)) { waiting.get(d.id)(d); waiting.delete(d.id); return; }
     const p = d.params || {};
     if (d.method === 'Runtime.exceptionThrown') b.errors.push(p.exceptionDetails?.exception?.description || p.exceptionDetails?.text);
-    else if (d.method === 'Network.requestWillBeSent' && p.request.method === 'POST') { const x = { path: new URL(p.request.url).pathname, body: p.request.postData }; (x.path === '/ui/link' ? b.link : b.posts).push(x); }
+    else if (d.method === 'Network.requestWillBeSent' && p.request.method === 'POST') { const x = { path: new URL(p.request.url).pathname, body: p.request.postData }; if (x.path === '/mcp' && !/"name":"entity_write"/.test(x.body || '')) b.reads.push(x); else (x.path === '/ui/link' ? b.link : b.posts).push(x); }
     else if (d.method === 'Network.requestWillBeSent' && p.request.method === 'GET') b.gets.push(new URL(p.request.url).pathname);
   });
   const send = (method, params = {}) => new Promise((r) => { waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
@@ -68,7 +69,8 @@ async function tab(url) {
 // the page has ONE view of its own (Now): a second view for the tests that move the screen in front is a stand-in with the shell's contract and nothing else
 const otherDir = mkdtempSync(path.join(tmpdir(), 'link-other-')) + '.c1f';
 mkdirSync(otherDir);
-writeFileSync(path.join(otherDir, 'other_view.c1f'), "PACK other_view 1\nIMPORT dom 1\nIMPORT shell_view 1\nShell.open on-setter other-register:\n  WHEN this.open:\n    ('Nav:other').title = 'Other'\n    ('Nav:other').order = 90\n");
+writeFileSync(path.join(otherDir, 'other_view.c1f'), "PACK other_view 1\nIMPORT dom 1\nIMPORT shell_view 1\nShell.open on-setter other-register:\n  WHEN this.open:\n    ('Nav:other').title = 'Other'\n    ('Nav:other').order = 90\nIdeView.sel on-setter other-sel:\n  WHEN True:\n    this.seen = True\nShell.open on-setter other-ide:\n  WHEN this.open:\n    ('IdeView:main').sel = None\n");
+// (`IdeView` is the IDE app's class; this stand-in makes it exist on the barest page, as the app does)
 const seat = startSeat({ apps: [otherDir] });
 const brokenDir = mkdtempSync(path.join(tmpdir(), 'link-broken-')) + '.c1f';
 mkdirSync(brokenDir);
@@ -120,6 +122,25 @@ try {
   assert.ok(a.writes().slice(2).every((x) => x.prop === 'report'), 'caps are told once');
   assert.equal(a.posts.length, 6, 'one POST per change, nothing else');
 
+  // 3b. the person's ACTIVITY is in the report as plain values: a selection (`sel`), a pushed card (`top`, `stack`), Back; each is read from the seat
+  const lastRep = () => { const r = a.writes().filter((x) => x.prop === 'report'); return r[r.length - 1].value; };
+  const until = async (f, why) => { for (let i = 0; i < 100; i++) { if (f()) return; await sleep(100); } assert.ok(f(), why); };
+  assert.equal(lastRep().sel, ''); assert.deepEqual(lastRep().stack, []); assert.equal(typeof lastRep().home, 'string');
+  await a.ev(`window.MEMBRANE_PAGE.write('IdeView:main', 'sel', 'mod_a')`);
+  await until(() => lastRep().sel === 'mod_a', 'a selection is in the report');
+  const seatSel = () => call(seat, 'run_cliff', { code: "r = ${'" + `Page:${ns}` + "'}['report']\nr['sel']" });
+  for (let i = 0; i < 100 && !/mod_a/.test(await seatSel()); i++) await sleep(100);
+  assert.match(await seatSel(), /mod_a/, 'the seat reads the selection: report.sel');
+  await a.ev(`window.MEMBRANE_PAGE.write('Shell:main', 'push', {view: 'other', topic: 'T:1'})`);
+  await until(() => lastRep().top && lastRep().top.view === 'other' && lastRep().top.topic === 'T:1', 'a pushed card is the top');
+  assert.deepEqual(lastRep().stack, [{ view: 'other', topic: 'T:1' }]);
+  await a.ev(`window.MEMBRANE_PAGE.write('Shell:main', 'pop', 1)`);
+  await until(() => lastRep().stack.length === 0 && lastRep().top.topic === '', 'Back empties the stack and the top');
+  await a.ev(`window.MEMBRANE_PAGE.write('IdeView:main', 'sel', null)`);
+  await until(() => lastRep().sel === '', 'a cleared selection is the empty string');
+  const nAct = a.writes().length; await sleep(700); assert.equal(a.writes().length, nAct, 'nothing more is written while he does nothing');
+  assert.ok(!JSON.stringify(lastRep()).includes('"text"'), 'no chat text in the report');
+
   // 4. a second tab is a second root
   const b = await tab(`${seat.url}/`);
   const ns2 = await b.until(`(window.MEMBRANE_PAGE && window.MEMBRANE_PAGE.get('Link:page') || {}).ns`, 'the second page knows its name');
@@ -130,7 +151,7 @@ try {
   assert.equal(b.writes().length, 2, 'the second tab told its own caps and report');
   const q = (await call(seat, 'entity_query', { q: 'kind:Vm' })).split('\n').map((l) => l.split(' ')[0]).sort();
   assert.deepEqual(q, [`Vm:${ns}`, `Vm:${ns2}`].sort(), 'two tabs, two roots');
-  assert.equal(a.posts.length, 6, 'the first tab sent nothing for the second');
+  assert.equal(a.writes().length, nAct, 'the first tab sent nothing for the second');
 
   // 5. a broken pack: its load error reaches the seat as text, and it is not in `provides`
   const c = await tab(`${seat2.url}/`);
@@ -179,7 +200,7 @@ try {
   const asked = async (prop) => call(seat, 'run_cliff', { code: `\${'Lister:a'}['${prop}']` });
   for (let i = 0; i < 100 && !(await asked('navs')).includes(`${ns}::Nav:`); i++) await sleep(150);
   const navs = await asked('navs');
-  assert.ok(navs.includes(`${ns}::Nav:now`) && navs.includes(`${ns}::Nav:other`), `the page's views, listed from the seat: ${navs}`);
+  assert.ok(navs.includes(`${ns}::Nav:other`), `the page's views, listed from the seat: ${navs}`);
   for (let i = 0; i < 100 && !(await asked('active')).includes(`${ns}::Nav:`); i++) await sleep(150);
   assert.ok((await asked('active')).includes(`${ns}::Nav:other`), `a query: the view in front: ${await asked('active')}`);
 

@@ -19,8 +19,8 @@ assert.deepEqual(JSON.parse(f.pack_errors()), {}, 'the view loads');
 let t = 1000;
 const get = (e) => JSON.parse(f.get(e)) || {};
 const write = (e, p, v) => { f.write(e, p, JSON.stringify(v ?? null), t); return JSON.parse(f.drain()).writes; };
-f.load('Nav:now', 'Nav', '{}'); f.load('NowView:main', 'NowView', '{}'); f.load('Fetch:now:chat', 'Fetch', '{}'); f.load('Fetch:now:send', 'Fetch', '{}');
-write('Nav:now', 'active', true);
+f.load('Shell:main', 'Shell', '{}'); f.load('NowView:main', 'NowView', '{}'); f.load('Fetch:now:chat', 'Fetch', '{}'); f.load('Fetch:now:send', 'Fetch', '{}');
+write('Shell:main', 'open', true);
 
 const FORM = { eid: 'membrane::Form:ask1', title: 'Pick a model', submit: 'Save', fields: [
   { name: 'model', label: 'Model', kind: 'select', options: ['qwen3:8b', 'qwen3:1.7b'] },
