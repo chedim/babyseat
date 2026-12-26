@@ -90,6 +90,23 @@ fn the_mood_and_the_state_of_memo_are_files_under_the_fs_peers_root() {
 }
 
 #[test]
+fn the_mood_file_says_whether_the_seat_is_paused() {
+    let (dir, root) = (tmp("seat"), tmp("root"));
+    let name = format!("f{}x{}", std::process::id() % 100000, common::unique().rsplit('-').next().unwrap());
+    let _names = Names(name.clone());
+    let run = seat(&dir, &root, &name);
+    until(60, "the fs peer never came up", || read(run.port, "Vm:fs", "link").contains("up"));
+    until(60, "face/mood.json was never written", || parsed(&root, "face/mood.json").is_some());
+    // not paused: the key is there and false (a player that finds no key could not tell "running" from "an old file")
+    assert_eq!(parsed(&root, "face/mood.json").unwrap()["paused"], false, "a running seat says paused false");
+    // the pause flag of the door (packs/door_state.c1f): the file says so at once, and says running again when it is lifted
+    call(run.port, "entity_write", json!({"spec": "membrane::Pause:main", "prop": "paused", "value": true}));
+    until(30, "the mood file never said paused", || parsed(&root, "face/mood.json").map_or(false, |m| m["paused"] == true));
+    call(run.port, "entity_write", json!({"spec": "membrane::Pause:main", "prop": "paused", "value": false}));
+    until(30, "the mood file never said running again", || parsed(&root, "face/mood.json").map_or(false, |m| m["paused"] == false));
+}
+
+#[test]
 fn a_seat_with_no_face_ns_writes_no_face_files() {
     let (dir, root) = (tmp("seat-n"), tmp("root-n"));
     let name = format!("f{}x{}", std::process::id() % 100000, common::unique().rsplit('-').next().unwrap());

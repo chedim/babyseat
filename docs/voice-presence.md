@@ -161,7 +161,7 @@ Docs/console-face.md section 2 gives `Face:main.state` (`waiting`, `refusing`, `
 
 | state | shown by |
 |---|---|
-| `muted` | the face's eyes closed, a small mark at the status bar; nothing is captured |
+| `muted` | the mic button shows `X` (built, docs/console-face.md 5f); the head does not turn away for it (that is the pause's, 5f); eyes closed and a mark at the status bar are designed and not built; nothing is captured |
 | `listening` | open eyes, a soft idle gaze; the seat is capturing and nobody is speaking |
 | `hearing` | the gaze turns toward the speaker if the direction is known (otherwise toward the sound), the eyebrows lift a little; a known person's name may show on the status line |
 | `attending` | the decision was `silent`: a quiet, almost-nothing look (a half blink, a small nod), so the people in the room know it heard and chose to stay out of it |

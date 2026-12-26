@@ -5,7 +5,7 @@ IMPORT mood 1
 IMPORT fs 1
 -- THE FACE'S STATE AND ITS FEED (#1143; docs/console-face.md sections 2 and 5f). `Face:main` says what Memo does and feels, as getters only; nothing writes them from outside.
 --   Face:main.state / .stage / .waiting   section 2: what the reactor of `Chat:main` is doing (a person waits, a refusal is asked again, writing, thinking, asleep, idle), the stage of the open question, the number of unanswered messages
---   Face:main.mood_file / .status_file / .age_file   the text of `face/mood.json`, `face/status.txt` and `face/age.json`: the nearest mood word, its blend and dials (`Mood:main`), the beat; `memo: <state>`; the age and the beat
+--   Face:main.mood_file / .status_file / .age_file   the text of `face/mood.json`, `face/status.txt` and `face/age.json`: the nearest mood word, its blend and dials (`Mood:main`), whether the seat is paused (`Pause:main.paused`), the beat; `memo: <state>`; the age and the beat
 --   Face:main.age                         0..1, forward-only: the journal's rows on a log scale between `age_from` (0) and `age_to` (1); `age_top` is the highest it was (a stored property: the store keeps it)
 --   Face:main.touch                       the text of `face/touch.json` the host's program writes; only a fresh `mute` tap reacts to it (below)
 --   Face:main.mic_file / .mute_tap        the text of `face/mic.json` {muted, at} (the voice peer's `Mic:main.muted`; muted when unknown); `mute_tap` the `at` of the newest tap on the player's mic button, whose setter flips `Mic:main.muted` when fresh (docs/console-face.md 5f)
@@ -42,7 +42,7 @@ Face.state getter:
 Face.weights getter:
   WHEN ${'Mood:main'}['rows'] == None or (${'Mood:main'}['total'] or 0) <= 0: {}
   ELSE: dict([[r['w'], r['s'] / ${'Mood:main'}['total']] for r in ${'Mood:main'}['rows'] if r['s'] > 0])
-Face.mood_file getter: str({'word': ${'Mood:main'}['word'], 'weights': this.weights, 'dials': ${'Mood:main'}['dials'], 'at': this.beat})
+Face.mood_file getter: str({'word': ${'Mood:main'}['word'], 'weights': this.weights, 'dials': ${'Mood:main'}['dials'], 'paused': ${'membrane::Pause:main'}['paused'] == True, 'at': this.beat})
 Face.status_file getter: 'memo: ' + this.state + (' ' + this.stage if this.state in ['thinking', 'writing'] and this.stage != '' else '') + (' ' + str(this.waiting) if this.state == 'waiting' else '') + (' · listening' if ${'membrane::VoiceRoom:main'}['listening'] == True else '')
 -- ---- the age: the journal's rows on a log scale; it never falls ---------------------------------------------------------------------------------------------------
 -- `rows` is the newest row of the journal (`c_journal` only grows: it is Memo's whole history), asked again at every beat. `age_top` is a stored property: the highest `age_now` has been; the setter raises it.
