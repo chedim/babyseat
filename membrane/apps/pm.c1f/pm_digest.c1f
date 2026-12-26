@@ -1,0 +1,28 @@
+PACK pm_digest 1
+IMPORT pm 1
+IMPORT cron 1
+IMPORT chat 1
+IMPORT boot 1
+-- THE STANDUP DIGEST (docs/pm.md, "The standup digest"): `Cron:pm-standup` (made at the start, every day at 09:00 unless its owner wrote another schedule) says, when it fires, what was finished yesterday, what is being done and what is blocked, in the
+-- main chat, the way a goal tells (`Goal.tell`, packs/goalgraph.c1f): a ChatMessage of the main chat attached to its `members`. Only the tasks of the projects whose status is `active`; a section with nothing in it and a day with nothing at all say nothing.
+
+Boot.started on-setter pm-standup-cron:
+  ALWAYS:
+    ('Cron:pm-standup') = Cron(schedule: '0 9 * * *')
+
+Cron.fired on-setter pm-standup:
+  WHEN this.eid == 'Cron:pm-standup' and this.fired != None:
+    at = ${this.fired}['at']
+    lt = localtime(at)
+    day = at - lt['hour'] * 3600 - lt['minute'] * 60
+    done = sort_by([{'t': str(x.title or x.id)} for x in instances('PmTask') if ${x.pid}['state'] == 'active' and x.state == 'done' and x.finished != None and x.finished >= day - 86400 and x.finished < day], 't')
+    doing = sort_by([{'t': str(x.title or x.id)} for x in instances('PmTask') if ${x.pid}['state'] == 'active' and x.state == 'doing'], 't')
+    blocked = sort_by([{'t': str(x.title or x.id) + (' - ' + str(x.reason) if strip(str(x.reason or '')) != '' else '')} for x in instances('PmTask') if ${x.pid}['state'] == 'active' and x.state == 'blocked'], 't')
+    text = join(concat(concat(concat(['Standup ' + str(lt['date'])], ['Done yesterday (' + str(len(done)) + '): ' + join([${r}['t'] for r in done], '; ')] if len(done) > 0 else []), ['Doing today (' + str(len(doing)) + '): ' + join([${r}['t'] for r in doing], '; ')] if len(doing) > 0 else []), ['Blocked (' + str(len(blocked)) + '): ' + join([${r}['t'] for r in blocked], '; ')] if len(blocked) > 0 else []), '\n')
+    FOR n IN ([1] if len(done) + len(doing) + len(blocked) > 0 else []):
+      cnt = (this.posts or 0) + 1
+      this.posts = cnt
+      id = words(replace(str(clock * 1000), '.', ' '))[0] + '-' + tail('00000000' + str(cnt), 8)
+      membrane::Chat:main = Chat(name: 'main')
+      membrane::Chat:main:message[id] = ChatMessage(text: text, at: clock, sent_by: 'pm', via: '', queued: True)
+      ('membrane::Chat:main').members = concat(${'membrane::Chat:main'}['members'] or [], ['membrane::Chat:main:message:' + id])

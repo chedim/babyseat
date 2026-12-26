@@ -76,6 +76,21 @@ Not built: a pull of comments, milestones or assignees other than the first; cre
 
 Tests (`pm_1143.rs`) run the pack on a FAKE peer: the request the seat makes is read from what it forwards to the http peer, and the peer's answer is written on `http::Fetch:<handle>:<n>` the way the link feeds it. No request leaves the machine; the real peer and a real GitHub were not run.
 
+## The standup digest (pack `pm_digest.c1f`)
+
+When the seat starts the app makes `Cron:pm-standup` with the schedule `0 9 * * *` (every day at 09:00, the seat's local time; a Cron that is there is left as its owner set it, so `schedule` and `enabled` are the owner's to change: docs/cliffvm.md, "Cron"). When it fires, the app says the digest in the main chat, the way a goal tells (`Goal.tell`, `membrane/packs/goalgraph.c1f`): a `ChatMessage` of the main chat from `pm`, attached to the chat's `members`. It is not a new route and nothing answers it by itself.
+
+The digest covers the tasks of the projects whose status is `active`: what was finished yesterday (`finished` inside the calendar day before the day of the fire), what is `doing` now, what is `blocked` (with its `reason` when it has one). A section with nothing in it is left out, and a day with nothing in any of them says nothing. Titles are sorted. Example:
+
+```
+Standup 2027-01-15
+Done yesterday (2): Shipped; Write docs
+Doing today (1): Build
+Blocked (1): Waits - waiting for the vendor
+```
+
+"Yesterday" is the 86400 seconds before the local midnight of the fire (a day with a daylight-saving change is an hour off, as the Cron page says of its own arithmetic). A restart skips the fires it missed, as every Cron does.
+
 ## The page: Board and Timeline
 
 Two tabs the app adds to the page (the view-pack contract of `shell_view.c1f`, docs/ui-rebuild-plan.md): `Nav:board` ("Board", order 30) and `Nav:timeline` ("Timeline", order 31). They are page packs of the app folder (they `IMPORT dom`, so the door's `GET /ui/fieldvm` sends them to the page with the barest app's own, and they run in the page's engine): `pm_data.c1f` (the one read both tabs share), `board_view.c1f`, `timeline_view.c1f`. They only read: nothing on the page writes a task (Memo and the person do, through the entities).

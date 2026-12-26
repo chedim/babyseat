@@ -31,7 +31,7 @@ fn unbooted() -> (Host, Clock) {
     c.set(T0);
     let cc = c.0.clone();
     let h = Host::open({ let mut o = Options::new(None); o.effects = false; o.clock = Box::new(move || f64::from_bits(cc.load(Ordering::SeqCst))); o }).unwrap();
-    for (n, p) in [("entity", "membrane/packs/entity.c1f"), ("boot", "membrane/packs/boot.c1f"), ("fs", "membrane/packs/fs.c1f"), ("fetch", "membrane/packs/fetch.c1f"), ("pm", "membrane/apps/pm.c1f/pm.c1f"), ("pm_export", "membrane/apps/pm.c1f/pm_export.c1f"), ("pm_github", "membrane/apps/pm.c1f/pm_github.c1f")] {
+    for (n, p) in [("entity", "membrane/packs/entity.c1f"), ("boot", "membrane/packs/boot.c1f"), ("door", "membrane/packs/door.c1f"), ("semtext", "membrane/packs/semtext.c1f"), ("chat", "membrane/packs/chat.c1f"), ("cron", "membrane/packs/cron.c1f"), ("fs", "membrane/packs/fs.c1f"), ("fetch", "membrane/packs/fetch.c1f"), ("pm", "membrane/apps/pm.c1f/pm.c1f"), ("pm_export", "membrane/apps/pm.c1f/pm_export.c1f"), ("pm_github", "membrane/apps/pm.c1f/pm_github.c1f"), ("pm_digest", "membrane/apps/pm.c1f/pm_digest.c1f")] {
         h.load_pack(n, &text(p)).unwrap_or_else(|e| panic!("pack {n}: {e}"));
     }
     h.rebuild();
@@ -564,3 +564,72 @@ fn a_failed_push_is_on_the_task_and_a_task_with_no_issue_pushes_nothing() {
     assert_eq!(get(&h, "PmTask:memo:gh-1", "gh_state"), json!("open"), "GitHub did not take it");
 }
 fn mv_k(h: &Host, key: &str, to: &str) { w(h, &format!("PmTask:{key}"), "to", json!(to)); }
+
+// ---- the standup digest ----
+const MIDNIGHT: f64 = 1_799_971_200.0;      // 2027-01-15 00:00 UTC; T0 is 08:00 of that day
+fn chat_texts(h: &Host) -> Vec<String> {
+    let members: Vec<String> = serde_json::from_value(get(h, "membrane::Chat:main", "members")).unwrap_or_default();
+    members.iter().map(|m| get(h, m, "text").as_str().unwrap_or("").to_string()).collect()
+}
+fn fire(h: &Host, c: &Clock, at: f64) { go(h, c, at); h.write("Cron:pm-standup", "fired", json!({"id": format!("f{at}"), "at": at}), "person"); h.pump(); }
+fn standup_world() -> (Host, Clock) {
+    let (h, c) = seat();
+    put(&h, "Project:memo", "Project", json!({"status": "active"}));
+    put(&h, "Project:old", "Project", json!({"status": "paused"}));
+    task(&h, "a", json!({"title": "Write docs", "project": "Project:memo"}));
+    task(&h, "b", json!({"title": "Shipped", "project": "Project:memo"}));
+    task(&h, "c", json!({"title": "Build", "project": "Project:memo"}));
+    task(&h, "d", json!({"title": "Waits", "project": "Project:memo", "reason": "waiting for the vendor"}));
+    task(&h, "e", json!({"title": "Two days ago", "project": "Project:memo"}));
+    task(&h, "p", json!({"title": "Paused project", "project": "Project:old"}));
+    go(&h, &c, MIDNIGHT - 10.0 * 3600.0); mv(&h, "a", "done");
+    go(&h, &c, MIDNIGHT - 20.0 * 3600.0); mv(&h, "b", "done");
+    go(&h, &c, MIDNIGHT - 30.0 * 3600.0); mv(&h, "e", "done");
+    go(&h, &c, MIDNIGHT - 5.0 * 3600.0); mv(&h, "p", "done");
+    mv(&h, "c", "doing"); mv(&h, "d", "blocked");
+    task(&h, "q", json!({"title": "Paused doing", "project": "Project:old"})); mv(&h, "q", "doing");
+    go(&h, &c, T0);
+    (h, c)
+}
+
+#[test]
+fn the_start_makes_the_cron_for_nine_every_day_and_leaves_one_that_is_there() {
+    let (h, _c) = seat();
+    assert_eq!(get(&h, "Cron:pm-standup", "schedule"), json!("0 9 * * *"));
+    assert!(get(&h, "Cron:pm-standup", "problem").is_null());
+    assert_eq!(get(&h, "Cron:pm-standup", "next").as_f64(), Some(MIDNIGHT + 9.0 * 3600.0), "armed for the next 09:00");
+    w(&h, "Cron:pm-standup", "schedule", json!("30 8 * * 1-5"));
+    boot(&h);
+    assert_eq!(get(&h, "Cron:pm-standup", "schedule"), json!("30 8 * * 1-5"), "the owner's schedule stays");
+}
+
+#[test]
+fn the_fire_says_yesterdays_done_todays_doing_and_the_blocked_of_the_active_projects_in_the_chat() {
+    let (h, c) = standup_world();
+    fire(&h, &c, MIDNIGHT + 9.0 * 3600.0);
+    let said = chat_texts(&h);
+    assert_eq!(said.len(), 1, "{said:?}");
+    assert_eq!(said[0], "Standup 2027-01-15\nDone yesterday (2): Shipped; Write docs\nDoing today (1): Build\nBlocked (1): Waits - waiting for the vendor");
+    assert_eq!(get(&h, &format!("membrane::Chat:main:message:{}", {
+        let m: Vec<String> = serde_json::from_value(get(&h, "membrane::Chat:main", "members")).unwrap(); m[0].rsplit(':').next().unwrap().to_string() }), "sent_by"), json!("pm"));
+}
+
+#[test]
+fn a_section_with_nothing_is_left_out_and_a_day_with_nothing_says_nothing() {
+    let (h, c) = standup_world();
+    mv(&h, "c", "todo"); mv(&h, "d", "todo");
+    fire(&h, &c, MIDNIGHT + 9.0 * 3600.0);
+    assert_eq!(chat_texts(&h), vec!["Standup 2027-01-15\nDone yesterday (2): Shipped; Write docs".to_string()]);
+    fire(&h, &c, MIDNIGHT + 9.0 * 3600.0 + 3.0 * DAY);
+    assert_eq!(chat_texts(&h).len(), 1, "three days on nothing was done the day before, nothing is doing: no message");
+}
+
+#[test]
+fn each_fire_is_its_own_message() {
+    let (h, c) = standup_world();
+    fire(&h, &c, MIDNIGHT + 9.0 * 3600.0);
+    fire(&h, &c, MIDNIGHT + 9.0 * 3600.0 + DAY);
+    let said = chat_texts(&h);
+    assert_eq!(said.len(), 2, "{said:?}");
+    assert!(said[1].starts_with("Standup 2027-01-16\nDoing today (1): Build"), "the next day: yesterday's done is gone: {said:?}");
+}
