@@ -912,6 +912,16 @@ fn the_note_of_a_think_child_is_not_a_reason_to_speak_to_nobody() {
     assert_eq!(replies(&h).len(), 0, "nothing was posted");
 }
 #[test]
+fn the_result_of_the_learn_taps_child_never_asks_the_chat_stage_and_never_posts() {
+    // live 2026-12-25 (Memo, r377 to r381): the seat starts a learn child after every round; its result used to make the chat due, and the account it posted started the next round
+    let h = chat_reactor();
+    nobody_waits(&h);
+    answer(&h, json!([]));
+    child_result(&h, "Reactor:learn-membrane--Chat-main-1");
+    for _ in 0..6 { if open_of(&h).is_null() { break; } assert_ne!(sname(&h), json!("chat"), "a learn child came back and nobody waits"); answer(&h, if sname(&h) == json!("advance") { json!([["noted", "true"]]) } else { json!([]) }); }
+    assert!(replies(&h).is_empty(), "nothing was posted: {:?}", replies(&h));
+}
+#[test]
 fn the_result_of_a_fork_the_chat_started_does_not_ask_the_chat_stage_by_itself() {
     let h = chat_reactor();
     nobody_waits(&h);
