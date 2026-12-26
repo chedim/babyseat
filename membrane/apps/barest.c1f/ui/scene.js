@@ -191,7 +191,7 @@ export class Scene {
       const arc = this.arcs.find((a) => (a.a === u.a && a.b === u.b) || (a.a === u.b && a.b === u.a));
       if (arc) for (let i = 0; i < many; i++) arc.pulse.push({ t: -i * 0.2, fwd: arc.a === u.a, kind: String(u.k).endsWith('#w') ? 'w' : 'r' });
       // a cloud glows at most once every 42 frames (0.7 s) however many pulses arrive, and the glow RISES over frames to at most 0.7: nothing flashes (photosensitivity: far under 3 a second, never a hard on)
-      const c = this.clouds[u.b]; if (c && (c.last === undefined || this.t - c.last >= 42)) { c.last = this.t; c.fired = (c.fired || 0) + 1; for (const e of c.pts) e.gt = 1; }
+      const c = this.clouds[u.b]; if (c && (c.last === undefined || this.t - c.last >= 42)) { c.last = this.t; c.fired = (c.fired || 0) + 1; c.warm = String(u.k).endsWith('#w'); for (const e of c.pts) e.gt = c.warm ? 1 : 0.6; }   // a read glows cool and dimmer, a write warm and brighter (the console's getter 0.45 against setter 0.8)
     }
   }
 
@@ -272,16 +272,18 @@ export class Scene {
       for (const p of a.pulse) { if (p.t < 0) continue; p.t += 0.006 * L.pace; const q = pt(p.fwd ? p.t : 1 - p.t); ctx.fillStyle = '#5eead4'; ctx.shadowColor = '#5eead4'; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(q[0], q[1], 4.2, 0, 6.3); ctx.fill(); ctx.shadowBlur = 0; }
     }
     const pts = [];
-    this.data.peers.forEach((p, i) => { const c = this.clouds[p.id], ids = this.entityIds[p.id] || []; if (c) c.pts.forEach((e, j) => pts.push({ e, peer: p, i: j, entity: ids[j] || null, down: p.down === true, col: p.down ? [138, 151, 168] : PALETTE[i % PALETTE.length].map((v, j2) => lerp(v, L.accent[j2], L.mix)), q: project(e, view, size) })); });
+    this.data.peers.forEach((p, i) => { const c = this.clouds[p.id], ids = this.entityIds[p.id] || []; if (c) c.pts.forEach((e, j) => pts.push({ e, peer: p, i: j, entity: ids[j] || null, down: p.down === true, col: p.down ? [138, 151, 168] : PALETTE[i % PALETTE.length].map((v, j2) => lerp(v, L.accent[j2], L.mix)), q: project(e, view, size), hub: project(this.places[p.id] || { x: 0, y: 0, z: 0 }, view, size), warm: c.warm === true })); });
     pts.sort((a, b) => b.q.d - a.q.d);
     this.hits = [];
-    for (const { e, col, q, down, peer, i, entity } of pts) {
+    for (const { e, col, q, down, peer, i, entity, hub, warm } of pts) {
       const al = Math.max(0.15, Math.min(0.95, (0.95 - q.d / 1400 + 0.1) * L.dot)) * (down ? 0.5 : 1); e.gt = Math.max(0, e.gt - 0.004); e.glow += (e.gt - e.glow) * 0.14; const w2 = W(q.x, q.y);
       const faded = this.sel && (this.sel !== peer.id || (this.selEntity && !(this.selEntity.peer === peer.id && this.selEntity.i === i)));
       const aa = Math.min(1, al + e.glow) * (faded ? 0.14 : 1);
+      const hw = W(hub.x, hub.y);   // the owner edge: an entity belongs to its peer, a thin line from the hub to the dot, lit a little by the glow
+      ctx.strokeStyle = `rgba(${col[0]},${col[1]},${col[2]},${Math.min(0.5, 0.13 * L.wire + e.glow * 0.3) * (faded ? 0.14 : 1) * (down ? 0.5 : 1)})`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(hw[0], hw[1]); ctx.lineTo(w2[0], w2[1]); ctx.stroke();
       ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${aa})`;
       ctx.beginPath(); ctx.arc(w2[0], w2[1], e.s * q.k * (1 + e.glow * 0.55), 0, 6.3); ctx.fill();
-      if (e.glow > 0.03) { ctx.fillStyle = `rgba(255,255,255,${Math.min(0.92, e.glow * 0.78)})`; ctx.beginPath(); ctx.arc(w2[0], w2[1], e.s * q.k * (0.45 + e.glow * 0.25), 0, 6.3); ctx.fill(); }
+      if (e.glow > 0.03) { ctx.fillStyle = `rgba(${warm ? '255,200,120' : '200,255,245'},${Math.min(0.92, e.glow * 0.78)})`; ctx.beginPath(); ctx.arc(w2[0], w2[1], e.s * q.k * (0.45 + e.glow * 0.25), 0, 6.3); ctx.fill(); }
       this.hits.push({ peer: peer.id, i, entity, x: w2[0], y: w2[1] });
     }
     const labelFont = '600 13px ui-sans-serif, -apple-system, system-ui, sans-serif';
@@ -294,6 +296,7 @@ export class Scene {
       const lift = 30 + Math.sqrt(p.n || 0) * 2.6, q0 = project({ x: pl.x, y: pl.y - lift, z: pl.z }, view, size), q = W(q0.x, q0.y);
       const label = String(p.title || p.id);
       const col = peerCol(i, p);
+      if (p.n) { const h0 = project(pl, view, size), hq = W(h0.x, h0.y); ctx.fillStyle = `rgba(${col[0]},${col[1]},${col[2]},${(p.down ? 0.45 : 0.85) * (this.sel && this.sel !== p.id ? 0.28 : 1)})`; ctx.beginPath(); ctx.arc(hq[0], hq[1], (3 + Math.sqrt(p.n) * 0.45) * h0.k, 0, 6.3); ctx.fill(); }   // the peer's own node: its size grows with what it owns
       const alpha = Math.max(0.45, Math.min(1, 1.2 - q0.d / 900));
       const tw = ctx.measureText(label).width, bw = tw + 18, bh = 20, bx = q[0] - bw / 2, by = q[1] - 15, br = 7;
       const faded = this.sel && this.sel !== p.id;
