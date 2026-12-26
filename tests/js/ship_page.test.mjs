@@ -1,6 +1,7 @@
-// The ship as the home of the page, in headless Chrome on the real host and the real stylesheet (docs/babyide.md, "The ship"): the home is the ship drawn on a real canvas (pixels, a frame well under a long task), a real
-// click on a part pushes the component page (the chat with the module as its topic, its reference in the draft), Back returns to the ship, a drag orbits and is not a click, and at rest nothing runs (no long task, no frames).
-// The modules are this repository's own (packs and apps, read from the tree). SHOTS=<folder> saves a PNG of the ship and of the component page.
+// The station around the home panel, in headless Chrome on the real host and the real stylesheet (docs/babyide.md, "The station"): the surround is the station drawn on a real canvas (pixels, a frame well under a long task), the centre panel (the chat)
+// floats over it with the station visible on all sides; a real click on a part pushes the component page into the SAME panel (its reference in the draft), Back pops, a drag outside the panel orbits and is not a click, a drag that starts inside the
+// panel does not turn the station, and at rest nothing runs (no long task, no frames).
+// The modules are this repository's own (packs and apps, read from the tree). SHOTS=<folder> saves station.png and component.png.
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -51,33 +52,41 @@ try {
   const shot = async (name) => { if (!shots) return; const d = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(shots, name), Buffer.from(d.result.data, 'base64')); };
   const mouse = async (type, x, y, extra = {}) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...extra });
 
-  assert.equal((await call('api.state()')).view, 'ship', 'the ship is home');
+  assert.equal((await call('api.state()')).view, 'now', 'the chat is home');
   await call(`api.feed(${JSON.stringify(DATA)})`); await sleep(300);
-  const info = await call(`(() => { const s = api.ship(); const cv = document.querySelector('canvas.ide-cv'); const r = cv.getBoundingClientRect(); const c = cv.getContext('2d'); const d = c.getImageData(0, 0, cv.width, cv.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 120) lit++; return { rect: [r.x, r.y, r.width, r.height], lit, last: s.last, parts: s.built.parts.length, hits: s.hits.length }; })()`);
-  assert.ok(info.parts >= 40, 'the repository gives many parts: ' + info.parts); assert.ok(info.lit > 5000, 'the ship is drawn: ' + info.lit + ' lit pixels'); assert.ok(info.rect[2] > 600 && info.rect[3] > 300, 'the canvas has room');
+  const main = await call(`(() => { const r = document.querySelector('.nv-main').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`);
+  const inMain = (x, y) => x > main[0] && x < main[0] + main[2] && y > main[1] && y < main[1] + main[3];
+  const info = await call(`(() => { const s = api.ship(); const cv = document.querySelector('canvas.ide-station'); const r = cv.getBoundingClientRect(); const c = cv.getContext('2d'); const d = c.getImageData(0, 0, cv.width, cv.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 120) lit++; return { rect: [r.x, r.y, r.width, r.height], lit, last: s.last, parts: s.built.parts.length, hits: s.hits.length }; })()`);
+  assert.ok(info.parts >= 40, 'the repository gives many parts: ' + info.parts); assert.ok(info.lit > 5000, 'the station is drawn: ' + info.lit + ' lit pixels'); assert.ok(info.rect[2] >= 1150 && info.rect[3] >= 750, 'the canvas is the whole viewport: ' + info.rect); assert.ok(main[2] < info.rect[2] * 0.7 && main[3] < info.rect[3] * 0.8, 'the panel leaves the station visible around it: ' + main);
   console.log(`    ${info.parts} parts, ${info.last.faces} faces, a frame ${info.last.ms.toFixed(1)} ms (real canvas, ${info.last.W}x${info.last.H})`);
   assert.ok(info.last.ms < 50, 'a frame is under a long task');
-  await shot('ship.png');
+  await shot('station.png');
 
-  // a click (a press that is not a drag) on a part: find the front-most face of a part, on the screen
-  const at = await call(`(() => { const s = api.ship(), h = s.hits[s.hits.length - 1], p = h.poly; let x = 0, y = 0; for (let i = 0; i < p.length; i += 2) { x += p[i]; y += p[i + 1]; } x /= p.length / 2; y /= p.length / 2; return { x, y, mi: h.mi, name: s.built.parts[h.mi].m.n, pick: s.pickAt(x, y) }; })()`);
-  assert.equal(at.pick, at.mi);
+  // a click (a press that is not a drag) on a part that is not behind the panel: the front-most face of such a part, on the screen
+  const hitsAll = await call(`(() => { const s = api.ship(); return s.hits.map((h) => { const p = h.poly; let x = 0, y = 0; for (let i = 0; i < p.length; i += 2) { x += p[i]; y += p[i + 1]; } return { x: x / (p.length / 2), y: y / (p.length / 2), mi: h.mi, name: s.built.parts[h.mi].m.n, pick: s.pickAt(x / (p.length / 2), y / (p.length / 2)) }; }); })()`);
+  const at = hitsAll.reverse().find((h) => h.pick === h.mi && !inMain(h.x + info.rect[0], h.y + info.rect[1]));
+  assert.ok(at, 'a part is visible beside the panel');
   const R = info.rect, X = R[0] + at.x, Y = R[1] + at.y;
   await mouse('mouseMoved', X, Y, { buttons: 0 }); await sleep(120);
   const hv = await call('api.ship().hover'); assert.equal(hv, at.mi, 'the part under the pointer is lit');
   await mouse('mousePressed', X, Y); await mouse('mouseReleased', X, Y); await sleep(250);
   let st = await call('api.state()');
-  assert.equal(st.view, 'now', 'the component page is the Now page'); assert.equal(st.topic, 'IdeModule:' + at.name); assert.equal(st.stack.length, 1); assert.equal(st.back, true);
+  assert.equal(st.view, 'now', 'the component page is in the same centre panel'); assert.equal(st.topic, 'IdeModule:' + at.name); assert.equal(st.stack.length, 1); assert.equal(st.back, true);
   const tp = await call('api.topic()'); assert.equal(tp.hidden, false); assert.match(tp.text, new RegExp(at.name.replace(/[-.]/g, '.'))); assert.equal(tp.draft, 'IdeModule:' + at.name + ' ');
   await shot('component.png');
+  const main2 = await call(`(() => { const r = document.querySelector('.nv-main').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`); assert.deepEqual(main2, main, 'the panel is the same box');
+  assert.ok((await call('api.ship().last')).W >= 1150, 'the station stays drawn around it');
   await call("(() => document.querySelector('button.back').click())()"); await sleep(250);
-  st = await call('api.state()'); assert.equal(st.view, 'ship'); assert.equal(st.stack.length, 0); assert.equal((await call('api.topic()')).draft, '');
+  st = await call('api.state()'); assert.equal(st.view, 'now'); assert.equal(st.stack.length, 0); assert.equal((await call('api.topic()')).draft, '');
 
-  // a drag turns the ship and is not a click
-  const yaw0 = await call('api.ship().cam.yaw');
-  await mouse('mousePressed', R[0] + 200, R[1] + 150); for (let i = 1; i <= 8; i++) await mouse('mouseMoved', R[0] + 200 + i * 20, R[1] + 150); await mouse('mouseReleased', R[0] + 360, R[1] + 150); await sleep(250);
-  assert.notEqual(await call('api.ship().cam.yaw'), yaw0, 'the drag turned it'); assert.equal((await call('api.state()')).view, 'ship', 'a drag opens nothing');
-  await shot('ship-turned.png');
+  // a drag that starts inside the panel does not turn the station; one that starts beside it does, and is not a click
+  const yaw0 = await call('api.ship().cam.yaw'), cx = main[0] + main[2] / 2, cy = main[1] + 40;
+  await mouse('mousePressed', cx, cy); for (let i = 1; i <= 8; i++) await mouse('mouseMoved', cx + i * 10, cy); await mouse('mouseReleased', cx + 80, cy); await sleep(200);
+  assert.equal(await call('api.ship().cam.yaw'), yaw0, 'the panel does not pass its drags to the station');
+  const bx = 40, by = 400; assert.ok(!inMain(bx, by));
+  await mouse('mousePressed', bx, by); for (let i = 1; i <= 8; i++) await mouse('mouseMoved', bx + i * 20, by); await mouse('mouseReleased', bx + 160, by); await sleep(250);
+  assert.notEqual(await call('api.ship().cam.yaw'), yaw0, 'the drag turned it'); assert.equal((await call('api.state()')).stack.length, 0, 'a drag opens nothing');
+  await shot('station-turned.png');
   // at rest: no long task, and no frame is drawn while nothing changes
   await sleep(300); const d0 = await call('api.ship().last'); await sleep(2500); const d1 = await call('api.ship().last');
   assert.deepEqual(d0, d1, 'at rest nothing is drawn'); assert.equal((await call('window.__lt')).filter((x) => x > 50).length, 0, 'no long task over 50 ms: ' + JSON.stringify(await call('window.__lt')));

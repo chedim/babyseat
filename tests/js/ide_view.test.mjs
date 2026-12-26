@@ -56,11 +56,11 @@ const node = (w, m) => w.n('DomNode:ide:node:' + m);
 scenario('the shell registers the Map tab', () => {
   const w = world(); w.open();
   assert.equal(w.n('Nav:ide').title, 'Map'); assert.ok(w.n('Nav:ide').order > 10);
-  assert.equal(w.n('Nav:ship').title, 'Ship'); assert.ok(w.n('Nav:ship').order < w.n('Nav:now').order, 'the ship is before the Now page');
+  assert.equal(w.n('Nav:ship').title, undefined, 'the station is not a tab: it is around the home panel'); assert.equal(w.n('Home:ide').view, undefined, 'babyide writes no Home: the chat is home');
 });
 
 scenario('nothing is read while the tab is not in front; one read when it is, the door run_cliff of IdeBoard:main.data', () => {
-  const w = world(); w.open(); w.write('Shell:main', 'view', 'now'); w.tick(); w.tick();
+  const w = world(); w.open(); w.hide('now'); w.tick(); w.tick();
   assert.equal(w.reqs(), 0, 'no tab, no read');
   w.show('ide'); w.tick();
   const rq = w.asked();
@@ -127,10 +127,10 @@ scenario('the same data again draws nothing again (no work between changes)', ()
 
 const SHIP = 'DomNode:ide:ship';
 const home = () => { const w = world(); w.open(); w.tick(); w.reply(DATA); w.tick(0.1); return w; };
-scenario('the ship is the home of the page: it is shown at once, draws a canvas, and hands the canvas ONE value', () => {
+scenario('the station is the surround of the home panel: a canvas under the chat, the graph scene hidden, ONE value', () => {
   const w = home(); const sh = w.n('Shell:main');
-  assert.equal(sh.view, 'ship'); assert.equal(w.n('Nav:ship').active, true); assert.equal(w.n('Nav:now').active, false);
-  assert.equal(w.n(SHIP).tag, 'canvas'); assert.equal(w.n(SHIP).parent, 'DomNode:ide:sroot'); assert.equal(w.n('DomNode:ide:sroot').parent, 'DomNode:shell:slot:ship');
+  assert.equal(sh.view, 'now'); assert.equal(w.n('Nav:now').active, true); assert.equal(w.n('NowView:main').surround, 'station'); assert.equal(w.n('DomNode:now:world').hidden, true); assert.ok(w.n('DomNode:now:world').scene == null, 'no graph scene is written behind the station');
+  assert.equal(w.n(SHIP).tag, 'canvas'); assert.equal(w.n(SHIP).parent, 'DomNode:now:root'); assert.match(w.n(SHIP).class, /nv-world/); assert.equal(w.n(SHIP).before, 'DomNode:now:main', 'under the centre panel'); assert.equal(w.n('DomNode:ide:sroot').parent, 'DomNode:now:root');
   const v = w.n(SHIP).ship; assert.equal(v.mods.length, 5); assert.equal(v.sel, null); assert.equal(v.pick, null);
   const b = v.mods.find((m) => m.n === 'b'); assert.deepEqual([b.l, b.s, b.w, b.i, b.u], [1, 'being rebuilt', true, ['a', 'cliffvm'], ['x']]);
   assert.equal(v.mods.find((m) => m.n === 'cliffvm').l, 0); assert.equal(v.mods.find((m) => m.n === 'x').l, 2);
@@ -155,23 +155,23 @@ scenario('a click on a part pushes the Now page with the module as its topic: th
   w.write(SHIP, 'picked', { id: 'b', time: w.t + 2 });
   assert.equal(w.n('Shell:main').stack.length, 2); assert.equal(w.n('DomNode:now:input').value, 'IdeModule:b ');
 });
-scenario('Back (and the card\'s Close) pops to the ship and takes the reference out of the draft; the person\'s own words stay', () => {
+scenario('Back (and the card\'s Close) pops (the station stays around the panel) and takes the reference out of the draft; the person\'s own words stay', () => {
   const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 });
   w.write('DomNode:shell:back', 'clicked', w.t + 2);
-  assert.equal(w.n('Shell:main').view, 'ship'); assert.equal(w.n('Nav:ship').active, true); assert.equal(w.n('DomNode:ide:topic').hidden, true);
+  assert.equal(w.n('Shell:main').view, 'now'); assert.deepEqual(w.n('Shell:main').stack, []); assert.equal(w.n('DomNode:ide:topic').hidden, true);
   assert.equal(w.n('DomNode:now:input').value, ''); assert.equal(w.n(SHIP).ship.sel, 'a', 'the part stays selected on the ship');
   w.write(SHIP, 'picked', { id: 'a', time: w.t + 3 }); w.write('DomNode:now:input', 'value', 'IdeModule:a why is it rebuilt?'); w.write('DomNode:ide:topic:x', 'clicked', w.t + 4);
-  assert.equal(w.n('Shell:main').view, 'ship'); assert.equal(w.n('DomNode:now:input').value, 'IdeModule:a why is it rebuilt?', 'a draft the person wrote is not erased');
+  assert.equal(w.n('Shell:main').view, 'now'); assert.equal(w.n('DomNode:now:input').value, 'IdeModule:a why is it rebuilt?', 'a draft the person wrote is not erased');
 });
 scenario('a click on empty space clears the selection and pushes nothing; the list of parts opens a part too; the Now tab is the plain chat', () => {
   const w = home(); w.write('DomNode:ide:sl:b', 'clicked', w.t + 1); assert.equal(w.n('Shell:main').topic, 'IdeModule:b'); w.write('DomNode:shell:back', 'clicked', w.t + 2);
-  assert.equal(w.n(SHIP).ship.sel, 'b'); w.write(SHIP, 'picked', { id: null, time: w.t + 3 }); assert.equal(w.n(SHIP).ship.sel, null); assert.equal(w.n('Shell:main').view, 'ship');
+  assert.equal(w.n(SHIP).ship.sel, 'b'); w.write(SHIP, 'picked', { id: null, time: w.t + 3 }); assert.equal(w.n(SHIP).ship.sel, null); assert.deepEqual(w.n('Shell:main').stack, []);
   w.write(SHIP, 'picked', { id: 'a', time: w.t + 4 }); w.write('DomNode:shell:nav:now', 'clicked', w.t + 5);
   assert.equal(w.n('Shell:main').view, 'now'); assert.deepEqual(w.n('Shell:main').stack, []); assert.equal(w.n('DomNode:ide:topic').hidden, true, 'no topic: the chat as it is');
 });
-scenario('a canvas that cannot draw falls back to the Now page (the deck view stays in the Map tab)', () => {
+scenario('a canvas that cannot draw says so in the corner note and the chat stays (the deck view stays in the Map tab)', () => {
   const w = home(); w.write(SHIP, 'picked', { id: null, error: 'no 2d context', time: w.t + 1 });
-  assert.equal(w.n('Shell:main').view, 'now'); w.write('DomNode:shell:nav:ide', 'clicked', w.t + 2); assert.equal(w.n('Nav:ide').active, true);
+  assert.equal(w.n('Shell:main').view, 'now'); assert.equal(w.n('DomNode:ide:snote').hidden, false); assert.match(w.n('DomNode:ide:snote').text, /cannot draw/); w.write('DomNode:shell:nav:ide', 'clicked', w.t + 2); assert.equal(w.n('Nav:ide').active, true);
 });
 
 // the dim of the ship is a function of the selection (`IdeView.sel`) and the filter: every way out of a selection clears it (docs/babyide.md, "The ship", "What clears the selection")
@@ -181,9 +181,9 @@ scenario('a node picked in the Map tab and its panel closed (Close, the scrim, E
     close(w); assert.equal(w.n('Panel:detail').open, false); assert.ok(w.n('IdeView:main').sel == null); assert.equal(w.n(SHIP).ship.sel, null);
   }
 });
-scenario('leaving the ship for another tab clears the selection; coming back finds the ship undimmed', () => {
+scenario('leaving the home for another tab clears the selection; coming back finds the station undimmed', () => {
   const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.write('DomNode:shell:back', 'clicked', w.t + 2); assert.equal(w.n(SHIP).ship.sel, 'a');
-  w.write('DomNode:shell:nav:ide', 'clicked', w.t + 3); w.write('DomNode:shell:nav:ship', 'clicked', w.t + 4);
+  w.write('DomNode:shell:nav:ide', 'clicked', w.t + 3); w.write('DomNode:shell:nav:now', 'clicked', w.t + 4);
   assert.ok(w.n('IdeView:main').sel == null); assert.equal(w.n(SHIP).ship.sel, null);
 });
 scenario('a selected part that leaves the data leaves the selection (it does not come back dimming the ship when the part does)', () => {

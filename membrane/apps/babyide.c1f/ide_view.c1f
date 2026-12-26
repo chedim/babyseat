@@ -1,8 +1,9 @@
 PACK ide_view 1
 IMPORT dom 1
 IMPORT shell_view 1
+IMPORT now_view 1
 IMPORT ide_data 1
--- THE MAP, A VIEW PACK (docs/babyide.md, "The page"): the SHIP is babyide's home (`Home:ide`, docs/shell-activities.md): the modules as parts of a 3D ship drawn on a canvas (ui/ship_canvas.js); a click on a part pushes the Now page (the chat) with the module as its TOPIC and its card above the chat; Back returns to the ship. The deck view below (the Map tab) is the older one: the modules of the project as nodes on three decks (the apps on top, the packs, the engine and the peers below), coloured by state, babyclaude beside the module it is at. It follows the view-pack contract of
+-- THE MAP, A VIEW PACK (docs/babyide.md, "The page"): the STATION is the surround of babyide's home ui (docs/shell-activities.md): the modules as parts of a 3D space station drawn on a canvas under the chat panel (ui/ship_canvas.js); a click on a part pushes the Now page (the chat) with the module as its TOPIC and its card above the chat; Back returns to the chat. The deck view below (the Map tab) is the older one: the modules of the project as nodes on three decks (the apps on top, the packs, the engine and the peers below), coloured by state, babyclaude beside the module it is at. It follows the view-pack contract of
 -- shell_view.c1f: it registers `Nav:ide` (order 32), draws into `DomNode:shell:slot:ide` when first shown and reads `IdeData:main` (ide_data.c1f). It only reads, and it draws when the data or a pick changes: nothing runs between.
 --   IdeView:main    {pick, sel, on}: `pick` is the state the buttons filter by (none: all), `sel` the module whose card is open.
 -- A node is `DomNode:ide:node:<module>`; a deck is `DomNode:ide:deck:<layer>` with its heading `DomNode:ide:deckh:<layer>`; a state button is `DomNode:ide:chip:<state | all>`.
@@ -11,10 +12,6 @@ Shell.open on-setter ide-register:
   WHEN this.open:
     ('Nav:ide').title = 'Map'
     ('Nav:ide').order = 32
-    ('Nav:ship').title = 'Ship'
-    ('Nav:ship').order = 3
-    ('Home:ide').rank = 10
-    ('Home:ide').view = 'ship'
 
 IdeView.d getter: ${'IdeData:main'}['dict']
 IdeView.states getter: ${this.d}['states'] or []
@@ -28,12 +25,12 @@ IdeView.selrow getter: ([m for m in this.mods if ${m}['name'] == this.sel] or [N
 IdeView.selrow on-setter ide-sel-gone:
   WHEN this.selrow == None and this.sel != None:
     this.sel = None
--- the selection ends when its panel closes (Close, the scrim, Esc), as the field view's does, and when the person leaves the ship for another tab (a push keeps it: Back returns to the part)
+-- the selection ends when its panel closes (Close, the scrim, Esc), as the field view's does, and when the person leaves the home for another tab (a push keeps it: Back returns to the part)
 Panel.open on-setter ide-sel-panel:
   WHEN this.open == False and this.owner == 'ide':
     ('IdeView:main').sel = None
 Shell.view on-setter ide-sel-leave:
-  WHEN this.view != 'ship' and len(this.stack or []) == 0:
+  WHEN this.view != 'now' and len(this.stack or []) == 0:
     ('IdeView:main').sel = None
 IdeView.paint getter:
   WHEN not this.on: {'on': False}
@@ -145,11 +142,14 @@ IdeView.shipui on-setter ide-ship-ui:
     FOR j IN [j for j in instances('DomNode') if startswith(j.eid, 'DomNode:ide:sc:') and not (j.eid in [${x}['k'] for x in ${this.shipui}['chips']])]:
       (j.eid).retire = True
 
-Nav.active on-setter ship-draw:
-  WHEN this.eid == 'Nav:ship' and this.active == True and not ${'IdeView:main'}['son']:
+-- the station is drawn once the home ui (now_view.c1f) is: a canvas under the centre panel (the same full-viewport rule as the graph scene's), the graph scene hidden and told so (`NowView.surround`), and the filter, the legend and the list of parts in a corner
+NowView.on on-setter station-draw:
+  WHEN this.on == True and not ${'IdeView:main'}['son']:
+    this.surround = 'station'
+    ('DomNode:now:world').hidden = True
     ('DomNode:ide:sroot').tag = 'div'
-    ('DomNode:ide:sroot').class = 'ide-ship'
-    ('DomNode:ide:sroot').parent = 'DomNode:shell:slot:ship'
+    ('DomNode:ide:sroot').class = 'ide-corner'
+    ('DomNode:ide:sroot').parent = 'DomNode:now:root'
     ('DomNode:ide:scss').parent = 'DomNode:ide:sroot'
     ('DomNode:ide:scss').tag = 'style'
     ('DomNode:ide:scss').text = ${'IdeData:main'}['css']
@@ -161,15 +161,16 @@ Nav.active on-setter ship-draw:
     ('DomNode:ide:sbar').parent = 'DomNode:ide:sroot'
     ('DomNode:ide:sbar').tag = 'div'
     ('DomNode:ide:sbar').class = 'ide-bar'
-    ('DomNode:ide:ship').parent = 'DomNode:ide:sroot'
+    ('DomNode:ide:ship').parent = 'DomNode:now:root'
+    ('DomNode:ide:ship').before = 'DomNode:now:main'
     ('DomNode:ide:ship').tag = 'canvas'
-    ('DomNode:ide:ship').class = 'ide-cv'
+    ('DomNode:ide:ship').class = 'nv-world ide-station'
     ('DomNode:ide:ship').tabindex = '0'
-    ('DomNode:ide:ship').aria-label = 'The project as a ship: drag to turn it, wheel to zoom, click a part to open it, arrow keys turn it; the list of parts below is the same'
+    ('DomNode:ide:ship').aria-label = 'The project as a space station around the chat: drag to turn it, wheel to zoom, click a part to open it, arrow keys turn it; the list of parts is the same'
     ('DomNode:ide:sleg').parent = 'DomNode:ide:sroot'
     ('DomNode:ide:sleg').tag = 'div'
     ('DomNode:ide:sleg').class = 'ide-leg'
-    ('DomNode:ide:sleg').text = 'stern = engine and peers, middle = packs, bow = apps · lit windows = stable, scaffolding and a crane = under construction, open hull = being rebuilt, dark = parked · cyan pod = who is working there · drag turns, wheel zooms, a click opens the part and its chat'
+    ('DomNode:ide:sleg').text = 'core = the engine, inner ring = peers, middle ring = packs, outer ring = apps · lit windows = stable, scaffolding and a crane = under construction, open hull = being rebuilt, dark = parked · cyan pod = who is working there · drag turns, wheel zooms, a click opens the part and its chat'
     ('DomNode:ide:sl').parent = 'DomNode:ide:sroot'
     ('DomNode:ide:sl').tag = 'details'
     ('DomNode:ide:sl').class = 'ide-list'
@@ -179,14 +180,13 @@ Nav.active on-setter ship-draw:
     ('DomNode:ide:slrow').parent = 'DomNode:ide:sl'
     ('DomNode:ide:slrow').tag = 'div'
     ('DomNode:ide:slrow').class = 'ide-row'
-    ('Nav:ship').filled = True
     ('IdeView:main').son = True
 
 -- a press on a part (or on empty space: id none) is written back by the canvas as `picked`; a canvas that cannot draw says so and the page goes to the Now page
 DomNode.picked on-setter ide-ship-pick:
   WHEN this.eid == 'DomNode:ide:ship' and this.picked != None and ${this.picked}['error'] != None:
-    ('Home:ide').view = None
-    ('Shell:main').view = 'now'
+    ('DomNode:ide:snote').text = 'The station cannot draw here (' + str(${this.picked}['error']) + '): the chat and the Map tab still work.'
+    ('DomNode:ide:snote').hidden = False
   ELSE WHEN this.eid == 'DomNode:ide:ship' and this.picked != None:
     ('IdeView:main').hit = {'n': ${this.picked}['id'], 't': ${this.picked}['time']}
 

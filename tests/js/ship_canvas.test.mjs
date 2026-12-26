@@ -1,10 +1,10 @@
-// The project as a ship in real 3D (membrane/apps/barest.c1f/ui/ship_canvas.js; docs/babyide.md, "The ship"), with a fake 2D context in Node: the part of a module is deterministic and comes from its own data, a state changes the hull,
+// The project as a space station in real 3D (membrane/apps/barest.c1f/ui/ship_canvas.js; docs/babyide.md, "The ship"), with a fake 2D context in Node: the part of a module is deterministic and comes from its own data, a state changes the hull,
 // the layout keeps a module's place, a click picks the right module in a fixed camera, a drag orbits and is not a click, the hover changes the picture only when the part under the pointer changes, a hidden page draws nothing,
 // and nothing runs at rest (no timer, no frame asked).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { partOf, layoutOf, buildPart, buildParts, project, ShipCanvas, SECTIONS, CAM0 } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { partOf, layoutOf, buildPart, buildParts, project, ShipCanvas, RINGS, CAM0 } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -23,17 +23,22 @@ function canvas(opt = {}) {
 scenario('the part of a module is deterministic, from its name and its data; the layers pick other shapes', () => {
   assert.deepEqual(partOf(MODS[5]), partOf({ ...MODS[5] }));
   const shapes = new Set(NAMES.map((x) => partOf(mod(x)).shape)); assert.ok(shapes.size >= 3, 'the hash gives several shapes: ' + [...shapes]);
-  assert.ok(partOf(mod('x', { l: 0 })).shape !== 'bridge' && partOf(mod('x', { l: 2 })).shape !== 'engine');
+  assert.ok(partOf(mod('x', { l: 0 })).shape !== 'dome' && partOf(mod('x', { l: 2 })).shape !== 'engine');
   const small = partOf(mod('same')), big = partOf(mod('same', { i: ['a', 'b', 'c', 'd', 'e'], u: ['f', 'g', 'h', 'i', 'j'] }));
   assert.ok(big.u > small.u, 'more connected, bigger'); assert.ok(partOf(mod('same', { d: 5000 })).u > partOf(mod('same', { d: 20 })).u, 'more lines, bigger');
 });
-scenario('the layout puts the stern, the middle and the bow in order, and a module keeps its place when others come', () => {
-  const a = layoutOf(MODS), b = layoutOf(MODS.filter((m) => m.l !== 2));
-  assert.ok(a.cliffvm.x < a.pack_0.x && a.pack_0.x < a.babyide.x, 'engine room, packs, bridge from stern to bow');
+scenario('the layout puts the engine at the core, the peers, the packs and the apps on rings of growing radius, and a module keeps its place when others come', () => {
+  const a = layoutOf(MODS), b = layoutOf(MODS.filter((m) => m.l !== 2)), rad = (n) => Math.hypot(a[n].x, a[n].z);
+  assert.ok(rad('cliffvm') < rad('graphlink-os') && rad('graphlink-os') < rad('pack_0') && rad('pack_0') < rad('babyide'), 'core, inner ring, middle ring, outer ring');
   for (const m of MODS.filter((x) => x.l !== 2)) assert.deepEqual(a[m.n], b[m.n], m.n + ' stays where it was when the apps leave');
   const c = layoutOf(MODS.filter((m) => m.n !== 'pack_29')); assert.deepEqual(a.cliffvm, c.cliffvm); assert.deepEqual(a.babyide, c.babyide); assert.deepEqual(a.pack_0, c.pack_0);
-  const cells = new Set(Object.values(a).map((p) => p.x + ',' + p.z + ',' + p.y)); assert.equal(cells.size, MODS.length, 'no two parts in one cell');
-  assert.equal(SECTIONS.length, 3);
+  const cells = new Set(Object.values(a).map((p) => p.x.toFixed(3) + ',' + p.z.toFixed(3) + ',' + p.y)); assert.equal(cells.size, MODS.length, 'no two parts in one slot');
+  assert.deepEqual(RINGS.map((r) => r.R), [8, 15, 22]); assert.deepEqual(layoutOf(MODS), a, 'deterministic');
+  for (const n of ['pack_0', 'pack_7', 'pack_20']) assert.ok(Math.abs(rad(n) - 15) < 1e-6, n + ' is on the middle ring');
+});
+scenario('the station has a hub, rings and trusses, solar arrays and antennas, and no hull', () => {
+  const t = canvas(); t.sc.set({ mods: MODS }); const f = t.sc.built.frame;
+  assert.ok(f.rings >= 3 && f.trusses >= 12 && f.arrays >= 4 && f.antennas >= 4, JSON.stringify(f));
 });
 scenario('the state is on the hull: windows lit, scaffolding and a crane, open panels, a dark hull', () => {
   const at = { x: 0, y: 0, z: 0 }, P = (s) => buildPart(mod('same', { s }), at, { mi: 0 });
@@ -56,7 +61,7 @@ scenario('a click picks the right module in a fixed camera (looking down: nothin
   assert.ok(ok >= built.parts.length - 1, `the part under the point is the module: ${ok} of ${built.parts.length}`);
   assert.equal(t.sc.pickAt(3, 3), -1, 'the sky is no part');
 });
-scenario('click on a part opens it, a click on empty space gives null, a drag is not a click and turns the ship', () => {
+scenario('click on a part opens it, a click on empty space gives null, a drag is not a click and turns the station', () => {
   const picks = [], t = canvas({ picks }); t.sc.cam = { ...CAM0, pitch: 1.45, yaw: 0 }; t.sc.set({ mods: MODS });
   const p = buildParts({ mods: MODS }).parts[5], s = project(t.sc.cam, 900, 600, [p.top[0], p.top[1] * 0.5, p.top[2]]);
   t.ev.pointerdown({ clientX: s[0], clientY: s[1] }); t.ev.pointermove({ clientX: s[0] + 2, clientY: s[1] + 1 }); t.ev.pointerup({ clientX: s[0] + 2, clientY: s[1] + 1 });
