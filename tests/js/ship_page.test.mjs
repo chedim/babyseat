@@ -1,7 +1,7 @@
 // The station around the home panel, in headless Chrome on the real host and the real stylesheet (docs/babyide.md, "The station"): the surround is the station drawn on a real canvas (pixels, a frame well under a long task), the centre panel (the chat)
 // floats over it with the station visible on all sides; a real click on a part pushes the component page into the SAME panel (the composer stays empty), Back pops, a drag outside the panel orbits and is not a click, a drag that starts inside the
 // panel does not turn the station, and at rest nothing runs (no long task, no frames).
-// The modules are this repository's own (packs and apps, read from the tree). SHOTS=<folder> saves station.png and component.png.
+// The modules are this repository's own (packs and apps, read from the tree). SHOTS=<folder> saves station.png, station-selected.png and component.png.
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -61,10 +61,14 @@ try {
   console.log(`    ${info.parts} parts, ${info.last.faces} faces, a frame ${info.last.ms.toFixed(1)} ms (real canvas, ${info.last.W}x${info.last.H})`);
   assert.ok(info.last.ms < 50, 'a frame is under a long task');
   await shot('station.png');
+  // the core is empty on the real page too: no room's drawn faces touch the centre panel's box (the drawn polygons, not a model of them)
+  const behind = await call(`(() => { const s = api.ship(), r = document.querySelector('.nv-main').getBoundingClientRect(), c = document.querySelector('canvas.ide-station').getBoundingClientRect(); const out = []; for (const h of s.hits) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < h.poly.length; i += 2) { x0 = Math.min(x0, h.poly[i] + c.x); x1 = Math.max(x1, h.poly[i] + c.x); y0 = Math.min(y0, h.poly[i + 1] + c.y); y1 = Math.max(y1, h.poly[i + 1] + c.y); } if (x0 < r.right && x1 > r.left && y0 < r.bottom && y1 > r.top) out.push(s.built.parts[h.mi].m.n); } return [...new Set(out)]; })()`);
+  assert.deepEqual(behind, [], 'no room is drawn behind the centre panel: ' + behind);
 
   // a click (a press that is not a drag) on a part that is not behind the panel: the front-most face of such a part, on the screen
   const hitsAll = await call(`(() => { const s = api.ship(); return s.hits.map((h) => { const p = h.poly; let x = 0, y = 0; for (let i = 0; i < p.length; i += 2) { x += p[i]; y += p[i + 1]; } return { x: x / (p.length / 2), y: y / (p.length / 2), mi: h.mi, name: s.built.parts[h.mi].m.n, pick: s.pickAt(x / (p.length / 2), y / (p.length / 2)) }; }); })()`);
-  const at = hitsAll.reverse().find((h) => h.pick === h.mi && !inMain(h.x + info.rect[0], h.y + info.rect[1]));
+  const deg = (n) => { const m = mods.find((x) => x.name === n); return m.imports.length + m.used_by.length; };
+  const at = hitsAll.filter((h) => h.pick === h.mi && !inMain(h.x + info.rect[0], h.y + info.rect[1])).sort((a, b) => deg(b.name) - deg(a.name))[0];
   assert.ok(at, 'a part is visible beside the panel');
   const R = info.rect, X = R[0] + at.x, Y = R[1] + at.y;
   await mouse('mouseMoved', X, Y, { buttons: 0 }); await sleep(120);
@@ -73,7 +77,7 @@ try {
   let st = await call('api.state()');
   assert.equal(st.view, 'now', 'the component page is in the same centre panel'); assert.equal(st.topic, 'IdeModule:' + at.name); assert.equal(st.stack.length, 1); assert.equal(st.back, true);
   const tp = await call('api.topic()'); assert.equal(tp.hidden, false); assert.match(tp.text, new RegExp(at.name.replace(/[-.]/g, '.'))); assert.ok(!tp.draft, 'the composer stays empty');
-  await shot('component.png');
+  await shot('component.png'); await shot('station-selected.png');
   const main2 = await call(`(() => { const r = document.querySelector('.nv-main').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`); assert.deepEqual(main2, main, 'the panel is the same box');
   assert.ok((await call('api.ship().last')).W >= 1150, 'the station stays drawn around it');
   await call("(() => document.querySelector('button.back').click())()"); await sleep(250);

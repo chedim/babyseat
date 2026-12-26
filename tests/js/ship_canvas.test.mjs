@@ -1,10 +1,10 @@
-// The project as a space station in real 3D (membrane/apps/barest.c1f/ui/ship_canvas.js; docs/babyide.md, "The ship"), with a fake 2D context in Node: the part of a module is deterministic and comes from its own data, a state changes the hull,
+// The project as a blocky station of rooms and corridors in real 3D (membrane/apps/barest.c1f/ui/ship_canvas.js; docs/babyide.md, "The ship"), with a fake 2D context in Node: the part of a module is deterministic and comes from its own data, a state changes the hull,
 // the layout keeps a module's place, a click picks the right module in a fixed camera, a drag orbits and is not a click, the hover changes the picture only when the part under the pointer changes, a hidden page draws nothing,
 // and nothing runs at rest (no timer, no frame asked).
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { partOf, layoutOf, buildPart, buildParts, project, ShipCanvas, RINGS, CAM0 } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { partOf, layoutOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0 } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -20,28 +20,64 @@ function canvas(opt = {}) {
   return { sc, c, ev, raf, caught, flush: () => { while (raf.length) raf.shift()(); } };
 }
 
-scenario('the part of a module is deterministic, from its name and its data; the layers pick other shapes', () => {
+scenario('the part of a module is deterministic, from its name and its data, and a flat box', () => {
   assert.deepEqual(partOf(MODS[5]), partOf({ ...MODS[5] }));
-  const shapes = new Set(NAMES.map((x) => partOf(mod(x)).shape)); assert.ok(shapes.size >= 3, 'the hash gives several shapes: ' + [...shapes]);
-  assert.ok(partOf(mod('x', { l: 0 })).shape !== 'dome' && partOf(mod('x', { l: 2 })).shape !== 'engine');
   const small = partOf(mod('same')), big = partOf(mod('same', { i: ['a', 'b', 'c', 'd', 'e'], u: ['f', 'g', 'h', 'i', 'j'] }));
   assert.ok(big.u > small.u, 'more connected, bigger'); assert.ok(partOf(mod('same', { d: 5000 })).u > partOf(mod('same', { d: 20 })).u, 'more lines, bigger');
+  for (const m of MODS) { const q = partOf(m); assert.ok(q.w < CELL * 0.8 && q.d < CELL * 0.8, m.n + ' fits its cell with a gap'); }
 });
-scenario('the layout puts the engine at the core, the peers, the packs and the apps on rings of growing radius, and a module keeps its place when others come', () => {
-  const a = layoutOf(MODS), b = layoutOf(MODS.filter((m) => m.l !== 2)), rad = (n) => Math.hypot(a[n].x, a[n].z);
-  assert.ok(rad('cliffvm') < rad('graphlink-os') && rad('graphlink-os') < rad('pack_0') && rad('pack_0') < rad('babyide'), 'core, inner ring, middle ring, outer ring');
-  for (const m of MODS.filter((x) => x.l !== 2)) assert.deepEqual(a[m.n], b[m.n], m.n + ' stays where it was when the apps leave');
-  const c = layoutOf(MODS.filter((m) => m.n !== 'pack_29')); assert.deepEqual(a.cliffvm, c.cliffvm); assert.deepEqual(a.babyide, c.babyide); assert.deepEqual(a.pack_0, c.pack_0);
-  const cells = new Set(Object.values(a).map((p) => p.x.toFixed(3) + ',' + p.z.toFixed(3) + ',' + p.y)); assert.equal(cells.size, MODS.length, 'no two parts in one slot');
-  assert.deepEqual(RINGS.map((r) => r.R), [8, 15, 22]); assert.deepEqual(layoutOf(MODS), a, 'deterministic');
-  for (const n of ['pack_0', 'pack_7', 'pack_20']) assert.ok(Math.abs(rad(n) - 15) < 1e-6, n + ' is on the middle ring');
+const cellOf = (p) => p.i + ',' + p.j;
+scenario('the layout: four wings by kind, every room in its own cell, deterministic, outside the hole', () => {
+  const a = layoutOf(MODS), core = coreOf(CAM0);
+  assert.deepEqual(layoutOf(MODS), a, 'deterministic'); assert.deepEqual(layoutOf([...MODS].reverse()), a, 'the order of the list does not matter');
+  assert.equal(new Set(Object.values(a).map(cellOf)).size, MODS.length, 'no two rooms in one cell');
+  const wings = new Set(Object.values(a).map((p) => p.wing)); assert.deepEqual([...wings].sort(), ['apps', 'base', 'packs', 'peers']);
+  assert.equal(a.cliffvm.wing, 'base'); assert.equal(a['graphlink-os'].wing, 'peers'); assert.equal(a.pack_3.wing, 'packs'); assert.equal(a.babyide.wing, 'apps');
+  const c = (n) => [a[n].i, a[n].j];
+  assert.ok(c('cliffvm')[1] > core.j1 && c('graphlink-os')[1] < core.j0 && c('pack_3')[0] > core.i1 && c('babyide')[0] < core.i0, 'engine south, peers north, packs east, apps west of the hole');
+  for (const [n, p] of Object.entries(a)) assert.ok(p.i < core.i0 || p.i > core.i1 || p.j < core.j0 || p.j > core.j1, n + ' is outside the hole');
+  // a wing is one cluster: every room touches its parent (a room of its wing or the ring road)
+  for (const [n, p] of Object.entries(a)) assert.equal(Math.abs(p.pi - p.i) + Math.abs(p.pj - p.j), 1, n + ' grew from the cell next to it (or the road)');
 });
-scenario('the station has a hub, rings and trusses, solar arrays and antennas, and no hull', () => {
-  const t = canvas(); t.sc.set({ mods: MODS }); const f = t.sc.built.frame;
-  assert.ok(f.rings >= 3 && f.trusses >= 12 && f.arrays >= 4 && f.antennas >= 4, JSON.stringify(f));
+scenario('the core is EMPTY: at the default camera no room is drawn behind the centre panel (every projected box misses the panel rectangle)', () => {
+  const many = Array.from({ length: 90 }, (_, i) => mod('x' + i, { l: i % 3, k: ['engine', 'peer', 'pack', 'app'][i % 4], i: ['x' + ((i + 1) % 90)] })), { W, H, pw, ph } = REF;
+  for (const list of [MODS, many]) {
+    const lay = layoutOf(list), rect = [(W - pw) / 2, (H - ph) / 2, (W + pw) / 2, (H + ph) / 2];
+    for (const p of buildParts({ mods: list }).parts) {
+      const xs = [], ys = [];
+      for (const f of p.faces) for (const q of f.v) { const s = project(CAM0, W, H, q); xs.push(s[0]); ys.push(s[1]); }
+      const hit = Math.min(...xs) < rect[2] && Math.max(...xs) > rect[0] && Math.min(...ys) < rect[3] && Math.max(...ys) > rect[1];
+      assert.ok(!hit, p.m.n + ' is behind the panel: ' + [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)].map(Math.round) + ' vs ' + rect);
+    }
+    assert.ok(Object.keys(lay).length === list.length);
+  }
+  const core = coreOf(CAM0); assert.ok(core.i0 < 0 && core.i1 > 0 && core.j0 < 0 && core.j1 > 0, 'the hole is around the middle');
+});
+scenario('a room keeps its cell when another module comes or goes (stability, measured as a fraction of the rooms)', () => {
+  const a = layoutOf(MODS); let kept = 0, tot = 0;
+  for (const add of ['zzz-new-pack', 'aaa-new-pack', 'pack_new', 'mid_pack', 'x-extra', 'another']) {
+    const b = layoutOf([...MODS, mod(add)]);
+    for (const m of MODS) { tot++; if (cellOf(a[m.n]) === cellOf(b[m.n])) kept++; }
+  }
+  const f = kept / tot; console.log('    rooms that keep their cell when one pack is added: ' + (f * 100).toFixed(0) + '%');
+  assert.ok(f >= 0.6, 'at least 60% keep their cell: ' + f);
+  const c = layoutOf(MODS.filter((m) => m.k !== 'app')); for (const m of MODS.filter((x) => x.k !== 'app')) assert.deepEqual(cellOf(c[m.n]), cellOf(a[m.n]), m.n + ' stays when a whole other wing is gone');
+});
+scenario('the station is flat and blocky: no spire, no dome, no tank; every face is a rectangle on an axis', () => {
+  const t = canvas(); t.sc.set({ mods: MODS }); const built = t.sc.built;
+  assert.ok(built.frame.rooms === MODS.length && built.frame.corridors > 20, JSON.stringify(built.frame));
+  const all = [...built.parts.flatMap((p) => p.faces), ...built.frame.faces].filter((f) => !f.flap);   // an open panel of a room being rebuilt is the one tilted face
+  for (const f of all) { assert.equal(f.v.length, 4, 'a quad'); assert.ok(f.n.some((c) => Math.abs(Math.abs(c) - 1) < 1e-6), 'on an axis'); }
+  const src = readFileSync(fileURLToPath(new URL('../../membrane/apps/barest.c1f/ui/ship_canvas.js', import.meta.url)), 'utf8');
+  assert.ok(!/function (dome|cyl)\b|spire|solar|truss/i.test(src), 'no dome, cylinder, spire, solar array or truss code is left');
+  const high = Math.max(...built.parts.map((p) => p.top[1])); assert.ok(high < 8, 'low, flat: ' + high);
+});
+scenario('the marks hook is empty today and the draw takes it', () => {
+  assert.deepEqual(marksOf({ mods: MODS }, 'pack_1'), []); assert.deepEqual(marksOf(null, 'x'), []);
+  const t = canvas(); t.sc.set({ mods: MODS, marks: { pack_1: [{ k: 'pod', n: 'w' }] } }); assert.deepEqual(t.sc.built.parts.find((p) => p.m.n === 'pack_1').marks, [{ k: 'pod', n: 'w' }]); assert.deepEqual(t.sc.built.parts[0].marks, []);
 });
 scenario('the state is on the hull: windows lit, scaffolding and a crane, open panels, a dark hull', () => {
-  const at = { x: 0, y: 0, z: 0 }, P = (s) => buildPart(mod('same', { s }), at, { mi: 0 });
+  const at = { x: 0, y: 0, z: 0, pi: 1, pj: 0, i: 0, j: 0 }, P = (s) => buildPart(mod('same', { s }), at, { mi: 0 });
   const stable = P('stable'), uc = P('under construction'), rb = P('being rebuilt'), pk = P('parked');
   assert.ok(stable.faces.some((f) => f.win) && !pk.faces.some((f) => f.win), 'parked has no lit windows');
   assert.ok(uc.lines.length >= 12 && stable.lines.length === 0, 'scaffolding and a crane are lines');
@@ -49,6 +85,7 @@ scenario('the state is on the hull: windows lit, scaffolding and a crane, open p
   const lum = (p) => p.faces.filter((f) => !f.win && !f.em).reduce((s, f) => s + f.col[0], 0) / p.faces.filter((f) => !f.win && !f.em).length;
   assert.ok(lum(pk) < lum(stable) * 0.6, 'a parked hull is dark');
   assert.ok(buildPart(mod('same', { w: true }), at, { mi: 0, pod: true }).faces.some((f) => f.pod), 'babyclaude is a pod');
+  assert.ok(stable.faces.some((f) => f.door), 'a door notch toward the corridor');
 });
 scenario('a click picks the right module in a fixed camera (looking down: nothing hides a part)', () => {
   const t = canvas(); t.sc.cam = { ...CAM0, pitch: 1.45, yaw: 0 }; t.sc.set({ mods: MODS, sel: null, pick: null });
@@ -93,11 +130,32 @@ scenario('hover: the picture changes only when the part under the pointer change
   t.ev.pointermove({ clientX: b[0], clientY: b[1] }); assert.equal(t.raf.length, 1, 'another part: one frame');
   t.flush(); t.ev.pointermove({ clientX: 3, clientY: 3 }); assert.equal(t.raf.length, 1, 'off the ship: one frame to unlight');
 });
-scenario('the selection lights the pipes to its neighbours and dims the rest; the filter dims the other states', () => {
-  const fills = (v) => { const t = canvas(); t.sc.set({ mods: MODS, ...v }); return t.c; };
-  assert.ok(fills({ sel: 'pack_3' }).paths > fills({}).paths - 1);
+scenario('the cables: only a selection has arrows (imports green to the imported room, importers blue to the selected one); the rest dims; nothing selected is thin and only the nearest N', () => {
+  const built = buildParts({ mods: MODS }), none = pipesOf(built, { mods: MODS }, -1);
+  assert.ok(none.length > 0 && none.length <= 24, 'at most N=24 cables with nothing selected: ' + none.length); assert.ok(none.every((p) => !p.arrow && p.kind === 'rest'), 'no arrows without a selection');
+  assert.equal(pipesOf(built, { mods: MODS, pick: 'stable' }, -1).filter((p) => p.arrow).length, 0, 'the filter is no selection');
+  const sel = pipesOf(built, { mods: MODS, sel: 'pack_3' }, -1), out = sel.filter((p) => p.kind === 'out'), inn = sel.filter((p) => p.kind === 'in');
+  assert.deepEqual(out.map((p) => p.to), ['pack_2']); assert.deepEqual(inn.map((p) => p.to), ['pack_3', 'pack_3']); assert.deepEqual(inn.map((p) => p.from).sort(), ['barest', 'pack_4']);
+  assert.ok(sel.filter((p) => p.arrow).length === 3 && sel.filter((p) => p.arrow).every((p) => p.kind !== 'rest'), 'arrows on its own cables only');
+  assert.ok(out[0].w > 2 && inn[0].w > 2 && sel.filter((p) => p.kind === 'rest').every((p) => p.w < 1.5 && p.alpha < 0.1), 'thick for the selection, thin and dim for the rest');
+  assert.ok(sel.length <= 3 + 24, 'the rest is still at most N');
+  const hov = pipesOf(built, { mods: MODS }, built.parts.findIndex((p) => p.m.n === 'pack_10'));
+  assert.ok(hov.filter((p) => p.kind === 'hover').length === 2 && hov.every((p) => !p.arrow), 'hover lights a room\'s own cables faintly, no arrows');
+  for (const p of sel) { assert.ok(p.pts.length >= 4); for (let k = 1; k < p.pts.length; k++) assert.ok(p.pts[k].filter((c, a) => Math.abs(c - p.pts[k - 1][a]) > 1e-6).length <= 1, 'a cable runs along one axis at a time'); }
+});
+scenario('the selection dims the rest; the filter dims the other states; the cables are drawn in green and blue only for a selection', () => {
   const lines = (v) => { const log = []; const ctx = new Proxy({}, { get: (_, p) => (p === 'measureText' ? () => ({ width: 1 }) : (...a) => { if (p === 'stroke') log.push(0); }), set: (_, p, x) => { if (p === 'strokeStyle' && x === '#6ee7a0') log.push('green'); if (p === 'strokeStyle' && x === '#7cc4ff') log.push('blue'); return true; } }); const sc = new ShipCanvas({ clientWidth: 900, clientHeight: 600, getContext: () => ctx }, { hidden: () => false }); sc.set({ mods: MODS, ...v }); return log; };
   assert.ok(!lines({}).includes('green')); const l = lines({ sel: 'pack_3' }); assert.ok(l.includes('green') && l.includes('blue'), 'its imports are green, its importers blue');
+});
+scenario('names: only the rooms near the camera, the selected and the hovered one; the hovered one says its state', () => {
+  const built = buildParts({ mods: MODS }), cam = { ...CAM0 }, base = labelsOf(built, cam, { mods: MODS }, -1);
+  assert.ok(base.length <= 14 && base.length >= 8, 'the nearest 14 at most: ' + base.length);
+  const far = built.parts.map((p, i) => i).filter((i) => !base.includes(i)); assert.ok(far.length > 10, 'most rooms have no name');
+  const eye = project(cam, 900, 600, [0, 0, 0]); assert.ok(eye);
+  const d = (i) => Math.hypot(...built.parts[i].top.map((c, k) => c - [cam.tx + cam.dist * Math.cos(cam.pitch) * Math.sin(cam.yaw), cam.ty + cam.dist * Math.sin(cam.pitch), cam.tz + cam.dist * Math.cos(cam.pitch) * Math.cos(cam.yaw)][k])); assert.ok(Math.max(...base.map(d)) <= Math.min(...far.map(d)) + 1e-9, 'the labelled ones are the nearest');
+  const withSel = labelsOf(built, cam, { mods: MODS, sel: MODS[0].n }, -1); assert.ok(withSel.includes(0), 'the selected room is named wherever it is');
+  const farI = far[0]; assert.ok(labelsOf(built, cam, { mods: MODS }, farI).includes(farI), 'the hovered one too');
+  const t = canvas(); t.sc.set({ mods: MODS }); assert.ok(t.c.texts.length >= 8 && t.c.texts.length <= 14 && t.c.texts.every((x) => MODS.some((m) => m.n === x)), 'drawn on the canvas, plain names: ' + t.c.texts.length);
 });
 scenario('a hidden page draws nothing; it draws once when shown; at rest no timer and no frame are asked; a frame is cheap', () => {
   const hidden = { v: true }, t = canvas({ hidden }); t.sc.set({ mods: MODS }); assert.equal(t.c.fills, 0, 'hidden: nothing drawn'); assert.equal(t.raf.length, 0);

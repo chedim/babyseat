@@ -3,7 +3,7 @@ IMPORT dom 1
 IMPORT shell_view 1
 IMPORT now_view 1
 IMPORT ide_data 1
--- THE MAP, A VIEW PACK (docs/babyide.md, "The page"): the STATION is the surround of babyide's home ui (docs/shell-activities.md): the modules as parts of a 3D space station drawn on a canvas under the chat panel (ui/ship_canvas.js); a click on a part pushes the Now page (the chat) with the module as its TOPIC and its card above the chat; Back returns to the chat. The deck view below (the Map tab) is the older one: the modules of the project as nodes on three decks (the apps on top, the packs, the engine and the peers below), coloured by state, babyclaude beside the module it is at. It follows the view-pack contract of
+-- THE MAP, A VIEW PACK (docs/babyide.md, "The page"): the STATION is the surround of babyide's home ui (docs/shell-activities.md): the modules as rooms of a 3D space station drawn on a canvas under the chat panel (ui/ship_canvas.js); a click on a part pushes the Now page (the chat) with the module as its TOPIC and its card above the chat; Back returns to the chat. The deck view below (the Map tab) is the older one: the modules of the project as nodes on three decks (the apps on top, the packs, the engine and the peers below), coloured by state, babyclaude beside the module it is at. It follows the view-pack contract of
 -- shell_view.c1f: it registers `Nav:ide` (order 32), draws into `DomNode:shell:slot:ide` when first shown and reads `IdeData:main` (ide_data.c1f). It only reads, and it draws when the data or a pick changes: nothing runs between.
 --   IdeView:main    {pick, sel, on}: `pick` is the state the buttons filter by (none: all), `sel` the module whose card is open.
 -- A node is `DomNode:ide:node:<module>`; a deck is `DomNode:ide:deck:<layer>` with its heading `DomNode:ide:deckh:<layer>`; a state button is `DomNode:ide:chip:<state | all>`.
@@ -173,7 +173,7 @@ NowView.on on-setter station-draw:
     ('DomNode:ide:sleg').parent = 'DomNode:ide:sroot'
     ('DomNode:ide:sleg').tag = 'div'
     ('DomNode:ide:sleg').class = 'ide-leg'
-    ('DomNode:ide:sleg').text = 'core = the engine, inner ring = peers, middle ring = packs, outer ring = apps · lit windows = stable, scaffolding and a crane = under construction, open hull = being rebuilt, dark = parked · cyan pod = who is working there · drag turns, wheel zooms, a click opens the part and its chat'
+    ('DomNode:ide:sleg').text = 'a room = a module · wings: engine south, peers north, packs east, apps west · selected room: green cable = it imports, blue cable = imports it, the arrow points at the imported one · lit windows = stable, scaffolding and a crane = under construction, open hull = being rebuilt, dark = parked · cyan pod = who is working there · drag turns, wheel zooms, a click opens the part and its chat'
     ('DomNode:ide:sl').parent = 'DomNode:ide:sroot'
     ('DomNode:ide:sl').tag = 'details'
     ('DomNode:ide:sl').class = 'ide-list'

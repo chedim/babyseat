@@ -1,189 +1,37 @@
-// THE PROJECT AS A SPACE STATION, DRAWN BY THE BROWSER (docs/babyide.md, "The station"; the file and class keep the name `ship`, the host hook and the `ship` value too): the engine decides WHAT (the modules, their states, the import edges, the selection,
-// the filter, who works where) and writes it as ONE value, the `ship` of one canvas DomNode; this module draws it in real 3D (a perspective projection on the 2D canvas, the faces sorted far to near and flat shaded: the painter's algorithm, no library,
-// no WebGL) and nothing else. The canvas is the SURROUND of the home ui's centre panel (docs/shell-activities.md): a hub with a spire, three rings joined to it by trusses, solar arrays and antennas. Every module is a POD docked on a ring, generated from
-// its own data with no model: the shape from a hash of its name, the size from how connected it is (`d`, its lines, when the data has it), the ring from its layer (the engine on the hub, the peers on the inner ring, the packs on the middle ring, the apps
-// on the outer ring), the state on the hull (lit windows, scaffolding and a crane, open panels, a dark hull). The person orbits it by dragging, zooms with the wheel, and a press that is not a drag (4 px) picks the part under it; the part under the
+// THE PROJECT AS A STATION OF ROOMS AND CORRIDORS, DRAWN BY THE BROWSER (docs/babyide.md, "The station"; the file and class keep the name `ship`, the host hook and the `ship` value too): the engine decides WHAT (the modules, their states, the import edges,
+// the selection, the filter, who works where) and writes it as ONE value, the `ship` of one canvas DomNode; this module draws it in real 3D (a perspective projection on the 2D canvas, the faces sorted far to near and flat shaded: the painter's algorithm,
+// no library, no WebGL) and nothing else. The canvas is the SURROUND of the home ui's centre panel (docs/shell-activities.md). Every module is a ROOM (a flat box with a lit window strip and a door notch) on a coarse square grid; the rooms are grouped in four
+// WINGS by kind (engine south, peers north, packs east, apps west), joined by short corridors and a ring road, and the station grows cell by cell AROUND AN EMPTY CORE: the cells under the centre panel's projected footprint are reserved and never hold a room.
+// The imports are cables over the roofs with arrowheads for the selection; names are drawn for the rooms near the camera. The person orbits by dragging, zooms with the wheel, and a press that is not a drag (4 px) picks the room under it; the room under the
 // pointer is lit and named. There is NO loop at rest: a frame is drawn when the value changes, and one frame per change of the view (requestAnimationFrame is asked only then); a hidden page draws nothing and draws once when it is shown again.
 //
-//   new ShipCanvas(canvas, {onpick(name|null), onfail(why), raf, hidden})   `set(v)` takes {mods: [{n, l, k, s, i, u, w, d}], sel, pick} or null (clear)
-//   partOf(mod)  layoutOf(mods)  buildParts(value)  project(cam, W, H, p)  pointIn(poly, x, y)   the pure parts (tests/js/ship_canvas.test.mjs)
+//   new ShipCanvas(canvas, {onpick(name|null), onfail(why), raf, hidden})   `set(v)` takes {mods: [{n, l, k, s, i, u, w, d}], sel, pick, marks: {<module>: [...]}} or null (clear)
+//   partOf(mod)  coreOf(cam)  layoutOf(mods)  buildPart(mod, at)  buildParts(value)  pipesOf(built, v, hover)  labelsOf(built, cam, v, hover)  marksOf(v, name)  project(cam, W, H, p)  pointIn(poly, x, y)   the pure parts (tests/js/ship_canvas.test.mjs)
 
 const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-export const CELL = 2.4;
-// the rings of the station (PROPOSAL, NOT APPROVED): the peers on the inner ring (layer 0), the packs on the middle (1), the apps on the outer (2); the engine docks on the hub platform
-export const RINGS = [{ l: 0, R: 8 }, { l: 1, R: 15 }, { l: 2, R: 22 }];
-export const HUB = { R: 3.2, cap: 8, plate: 5 };
-const SHAPES = [['engine', 'engine', 'tank', 'block'], ['block', 'stack', 'tank', 'block', 'mast'], ['dome', 'dome', 'mast', 'stack']];
+// PROPOSALS, NOT APPROVED (docs/babyide.md): a grid cell, the tallest room, the lane of the cables, how many cables and names are drawn at rest
+export const CELL = 3.2, HMAX = 4.6, NEAR_PIPES = 24, NEAR_NAMES = 14;
+export const REF = { W: 1200, H: 800, pw: 700, ph: 544, pad: 4 };   // the reference screen and the centre panel on it (700 x 68vh), with the margin of the hole
 export const ACCENT = { stable: '#6ee7a0', 'under construction': '#f2b45a', 'being rebuilt': '#ff7a70', parked: '#8a97a8' };
 const HULL = { stable: [88, 112, 138], 'under construction': [118, 124, 134], 'being rebuilt': [108, 96, 98], parked: [40, 46, 54] };
 const LIGHT = (() => { const l = [-0.4, 0.8, 0.45], n = Math.hypot(...l); return l.map((c) => c / n); })();
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const layerOf = (m) => Math.max(0, Math.min(2, m.l | 0));
+const WINGS = { engine: ['base', 's'], peer: ['peers', 'n'], pack: ['packs', 'e'], app: ['apps', 'w'] };
+const wingOf = (m) => (WINGS[m.k] ? WINGS[m.k] : [['peers', 'n'], ['packs', 'e'], ['apps', 'w']][Math.max(0, Math.min(2, m.l | 0))]);
 
-/** the part of one module: the same module gives the same part. Size from `d` (lines of code) if the data has it, else from how many imports and importers it has. */
+/** the part of one module: the same module gives the same room. Size from `d` (lines of code) if the data has it, else from how many imports and importers it has. */
 export function partOf(m) {
-  const h = fnv(String(m.n)), set = SHAPES[layerOf(m)];
+  const h = fnv(String(m.n));
   const deg = m.d != null && m.d > 0 ? Math.log10(1 + m.d / 50) * 2.2 : (m.i || []).length + (m.u || []).length;
-  const t = Math.min(1, Math.sqrt(Math.max(0, deg)) / 5), u = CELL * 0.5 * 0.85 * (0.55 + 0.45 * t);
+  const t = Math.min(1, Math.sqrt(Math.max(0, deg)) / 5), u = CELL * 0.5 * 0.8 * (0.55 + 0.45 * t);
   const p = (k) => ((h >>> k) & 255) / 255;
-  return { shape: set[h % set.length], u, w: 2 * u * (0.7 + 0.3 * p(8)), d: 2 * u * (0.7 + 0.3 * p(16)), h: u * (1.0 + 1.6 * p(24)) * (1 + t), hash: h };
-}
-
-/** where each module sits: the slot of its ring by a probe from its own hash, in the order of the hashes (a module keeps its place when others come and go, unless they collide) */
-export function layoutOf(mods) {
-  const out = {}, isHub = (m) => layerOf(m) === 0 && m.k === 'engine';
-  const groups = [[HUB.R, HUB.cap, mods.filter(isHub)], ...RINGS.map((g) => [g.R, Math.floor((2 * Math.PI * g.R) / CELL), mods.filter((m) => layerOf(m) === g.l && !isHub(m))])];
-  for (const [R, cap, list] of groups) {
-    const taken = new Set();
-    for (const m of list.sort((a, b) => fnv(a.n) - fnv(b.n) || (a.n < b.n ? -1 : 1))) {
-      let k = fnv(m.n) % cap;
-      while (taken.has(k)) k = (k + 1) % (cap * 4);   // past the last slot: a second level on top of the first
-      taken.add(k);
-      const c = k % cap, lev = Math.floor(k / cap), a = ((c + 0.5) / cap) * Math.PI * 2;
-      out[m.n] = { x: R * Math.cos(a), z: R * Math.sin(a), y: lev * 3.2 };
-    }
-  }
-  return out;
-}
-
-// ---- the solids: a face is {v: [[x,y,z]...], n, col, em: emissive, win: a window, st: stroke colour, mi: the module}, turned to face away from the part's middle ----
-const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
-function face(out, ctr, v, col, o = {}) {
-  let n = cross(sub(v[1], v[0]), sub(v[2], v[0]));
-  const m = Math.hypot(...n) || 1; n = n.map((c) => c / m);
-  const mid = v.reduce((s, p) => [s[0] + p[0] / v.length, s[1] + p[1] / v.length, s[2] + p[2] / v.length], [0, 0, 0]);
-  if (dot(n, sub(mid, ctr)) < 0) { v = v.slice().reverse(); n = n.map((c) => -c); }
-  out.push({ v, n, col, ...o });
-}
-function box(out, ctr, x, y, z, w, h, d, col, o) {
-  const X = [x - w / 2, x + w / 2], Y = [y, y + h], Z = [z - d / 2, z + d / 2], P = (i, j, k) => [X[i], Y[j], Z[k]];
-  for (const q of [[P(0, 0, 0), P(1, 0, 0), P(1, 1, 0), P(0, 1, 0)], [P(0, 0, 1), P(1, 0, 1), P(1, 1, 1), P(0, 1, 1)], [P(0, 0, 0), P(0, 0, 1), P(0, 1, 1), P(0, 1, 0)], [P(1, 0, 0), P(1, 0, 1), P(1, 1, 1), P(1, 1, 0)], [P(0, 1, 0), P(1, 1, 0), P(1, 1, 1), P(0, 1, 1)]]) face(out, ctr, q, col, o);
-}
-function cyl(out, ctr, ax, x, y, z, r, len, col, o, n = 10) {
-  const pt = (k, a) => (ax === 'y' ? [x + r * Math.cos(a), y + k * len, z + r * Math.sin(a)] : [x + k * len, y + r * Math.cos(a), z + r * Math.sin(a)]);
-  const A = (i) => (i / n) * Math.PI * 2;
-  for (let i = 0; i < n; i++) face(out, ctr, [pt(0, A(i)), pt(0, A(i + 1)), pt(1, A(i + 1)), pt(1, A(i))], col, o);
-  face(out, ctr, Array.from({ length: n }, (_, i) => pt(1, A(i))), col, o);
-}
-function dome(out, ctr, x, y, z, r, col, o, n = 8, rings = 3) {
-  const pt = (k, a) => { const e = (k / rings) * Math.PI / 2; return [x + r * Math.cos(e) * Math.cos(a), y + r * Math.sin(e), z + r * Math.cos(e) * Math.sin(a)]; };
-  const A = (i) => (i / n) * Math.PI * 2;
-  for (let k = 0; k < rings; k++) for (let i = 0; i < n; i++) face(out, ctr, k === rings - 1 ? [pt(k, A(i)), pt(k, A(i + 1)), pt(rings, 0)] : [pt(k, A(i)), pt(k, A(i + 1)), pt(k + 1, A(i + 1)), pt(k + 1, A(i))], col, o);
-}
-/** windows on the four sides of a box: small emissive quads just off the wall */
-function windows(out, ctr, x, y, z, w, h, d, col) {
-  const rows = Math.max(1, Math.floor(h / 0.9)), cols = (len) => Math.max(1, Math.floor(len / 0.7)), e = 0.012, o = { em: true, win: true };
-  for (const [sx, sz, len, ax] of [[0, 1, w, 'x'], [0, -1, w, 'x'], [1, 0, d, 'z'], [-1, 0, d, 'z']]) {
-    const c = cols(len);
-    for (let j = 0; j < rows; j++) for (let i = 0; i < c; i++) {
-      const t = ((i + 0.5) / c - 0.5) * len * 0.8, yy = y + h * ((j + 0.5) / rows) - 0.12, a = 0.13, b = 0.1;
-      const P = (s, up) => (ax === 'x' ? [x + t + s, yy + up, z + sz * (d / 2 + e)] : [x + sx * (w / 2 + e), yy + up, z + t + s]);
-      face(out, ctr, [P(-a, -b), P(a, -b), P(a, b), P(-a, b)], col, o);
-    }
-  }
-}
-
-/** every face and line of one module's part, at its place: the shape, then what its state does to the hull */
-export function buildPart(m, at, flags = {}) {
-  const sp = partOf(m), st = m.s || 'stable', hull = HULL[st] || HULL.stable, mi = flags.mi, acc = hexRgb(ACCENT[st] || ACCENT.stable);
-  const faces = [], lines = [], { x, z } = at, y0 = at.y, { w, d, h, u } = sp, ctr = [x, y0 + h / 2, z], lit = st === 'stable' || st === 'under construction';
-  const hv = hull.map((c) => c * (0.9 + (sp.hash % 20) / 100));
-  let hh = h;
-  if (sp.shape === 'engine') {
-    const r = Math.min(w, d) * 0.5, c2 = [x, y0 + r, z];
-    cyl(faces, c2, 'x', x - u, y0 + r, z, r, 2 * u, hv, {});
-    face(faces, c2, Array.from({ length: 10 }, (_, i) => { const a = (i / 10) * Math.PI * 2; return [x - u - 0.01, y0 + r + r * 0.8 * Math.cos(a), z + r * 0.8 * Math.sin(a)]; }), lit ? [190, 230, 255] : [30, 34, 40], { em: lit });
-    hh = r * 2;
-  } else if (sp.shape === 'tank') {
-    const r = Math.min(w, d) * 0.45;
-    cyl(faces, [x, y0 + h / 2, z], 'y', x, y0, z, r, h, hv, {}); dome(faces, [x, y0 + h, z], x, y0 + h, z, r, hv, {}); hh = h + r;
-  } else {
-    box(faces, ctr, x, y0, z, w, h, d, hv, {});
-    if (sp.shape === 'stack') { box(faces, [x, y0 + h * 1.2, z], x, y0 + h, z, w * 0.55, h * 0.4, d * 0.55, hv.map((c) => c * 1.1), {}); cyl(faces, [x, y0 + h * 1.6, z], 'y', x + w * 0.15, y0 + h * 1.4, z, 0.14, h * 0.5, hv, {}, 6); hh = h * 1.9; }
-    if (sp.shape === 'dome') { dome(faces, [x, y0 + h, z], x, y0 + h, z, Math.min(w, d) * 0.4, [150, 200, 230], { em: lit }); hh = h + Math.min(w, d) * 0.4; }
-    if (sp.shape === 'mast') { box(faces, [x, y0 + h + 0.6, z], x, y0 + h, z, 0.1, 1.3, 0.1, [170, 176, 184], {}); box(faces, [x, y0 + h + 1.4, z], x, y0 + h + 1.3, z, 0.4, 0.07, 0.07, [170, 176, 184], {}); hh = h + 1.4; }
-    if (st === 'stable') windows(faces, ctr, x, y0, z, w, h, d, [255, 226, 150]);
-    if (st === 'under construction') windows(faces, ctr, x, y0, z, w, h * 0.5, d, [255, 160, 60]);
-  }
-  if (st === 'under construction') {   // scaffolding: a cage of lines around and above, a crane with an orange lamp
-    const a = w * 0.62, b = d * 0.62, H = hh + 0.8, C = [[-a, -b], [a, -b], [a, b], [-a, b]], ac = [242, 180, 90];
-    for (let i = 0; i < 4; i++) { const p = C[i], q = C[(i + 1) % 4]; lines.push({ a: [x + p[0], y0, z + p[1]], b: [x + p[0], y0 + H, z + p[1]], col: ac, w: 1 }, { a: [x + p[0], y0 + H, z + p[1]], b: [x + q[0], y0 + H, z + q[1]], col: ac, w: 1 }, { a: [x + p[0], y0 + H * 0.5, z + p[1]], b: [x + q[0], y0 + H * 0.5, z + q[1]], col: ac, w: 0.6 }); }
-    const cx = x + a, cz = z + b, top2 = y0 + H + 1.6;
-    lines.push({ a: [cx, y0, cz], b: [cx, top2, cz], col: ac, w: 1.4 }, { a: [cx, top2, cz], b: [x - a, top2, z], col: ac, w: 1.4 }, { a: [x - a * 0.5, top2, z - b * 0.3], b: [x - a * 0.5, y0 + hh + 0.3, z - b * 0.3], col: ac, w: 0.6 });
-    box(faces, [cx, top2, cz], cx, top2, cz, 0.18, 0.18, 0.18, [255, 150, 40], { em: true });
-  }
-  if (st === 'being rebuilt') {   // open panels: the top is a dark recess edged in red, two flaps stand open
-    const T = y0 + hh;
-    face(faces, [x, T, z + 5], [[x - w * 0.4, T + 0.02, z - d * 0.4], [x + w * 0.4, T + 0.02, z - d * 0.4], [x + w * 0.4, T + 0.02, z + d * 0.4], [x - w * 0.4, T + 0.02, z + d * 0.4]], [14, 10, 12], { st: acc });
-    for (const s of [-1, 1]) face(faces, [x, T - 5, z], [[x + s * w * 0.5, T, z - d * 0.5], [x + s * w * 0.5, T, z + d * 0.5], [x + s * (w * 0.5 + 0.2 * h), T + 0.4 * h, z + d * 0.5], [x + s * (w * 0.5 + 0.2 * h), T + 0.4 * h, z - d * 0.5]], hv.map((c) => c * 1.15), { st: acc });
-  }
-  for (const f of faces) f.mi = mi;
-  if (flags.pod) {   // babyclaude: a small cyan pod hovering over the part with a tether
-    const T = y0 + hh + 1.0, o = { mi, pod: true };
-    dome(faces, [x, T, z], x, T, z, 0.32, [120, 240, 255], { em: true, ...o }); box(faces, [x, T - 0.2, z], x, T - 0.18, z, 0.5, 0.18, 0.5, [60, 140, 160], o);
-    lines.push({ a: [x, y0 + hh, z], b: [x, T - 0.18, z], col: [120, 240, 255], w: 0.8 });
-  }
-  return { faces, lines, top: [x, y0 + hh, z] };
-}
-
-// the station: the hub (a platform and a spire), the rings (flat bands with walls), the trusses, the solar arrays and the antennas; it is the same for every project, built once
-function buildStation() {
-  const faces = [], lines = [], n = { rings: 0, trusses: 0, arrays: 0, antennas: 0 }, SEG = 48, TAU = Math.PI * 2, BAND = 0.9;
-  const P = (R, a, y = 0) => [R * Math.cos(a), y, R * Math.sin(a)], A = (i, m = SEG) => (i / m) * TAU;
-  const quad2 = (v, col, o) => { const m = v.reduce((s, p) => [s[0] + p[0] / 4, s[1] + p[1] / 4, s[2] + p[2] / 4], [0, 0, 0]); face(faces, [m[0], m[1] + 5, m[2]], v, col, o); face(faces, [m[0], m[1] - 5, m[2]], v, col, o); };
-  // the hub: a plate (its top behind the pods, its rim solid) and the spire with its antennas
-  face(faces, [0, -50, 0], Array.from({ length: 24 }, (_, i) => P(HUB.plate, A(i, 24))), [58, 72, 92], { base: true, bo: 2 });
-  for (let i = 0; i < 24; i++) face(faces, [0, -0.5, 0], [P(HUB.plate, A(i, 24)), P(HUB.plate, A(i + 1, 24)), P(HUB.plate * 0.9, A(i + 1, 24), -0.8), P(HUB.plate * 0.9, A(i, 24), -0.8)], [34, 46, 62], {});
-  cyl(faces, [0, 4, 0], 'y', 0, 0, 0, 0.55, 8.5, [120, 134, 152], {}, 8);
-  box(faces, [0, 8.9, 0], 0, 8.5, 0, 0.1, 2.6, 0.1, [190, 196, 204], {}); box(faces, [0, 10, 0], 0, 10.2, 0, 1.6, 0.07, 0.07, [190, 196, 204], {}); n.antennas++;
-  // the rings: a band (its top behind everything), an outer wall and an inner wall, a lit seam
-  for (const { R } of RINGS) {
-    for (let i = 0; i < SEG; i++) {
-      const a0 = A(i), a1 = A(i + 1), am = (a0 + a1) / 2;
-      face(faces, [0, -50, 0], [P(R - BAND, a0), P(R + BAND, a0), P(R + BAND, a1), P(R - BAND, a1)], i % 2 ? [44, 58, 76] : [50, 65, 84], { base: true, bo: 0 });
-      face(faces, [P(R - 5, am)[0], -0.3, P(R - 5, am)[2]], [P(R + BAND, a0), P(R + BAND, a1), P(R + BAND, a1, -0.6), P(R + BAND, a0, -0.6)], [28, 38, 52], {});
-      face(faces, [P(R + 5, am)[0], -0.3, P(R + 5, am)[2]], [P(R - BAND, a0), P(R - BAND, a1), P(R - BAND, a1, -0.6), P(R - BAND, a0, -0.6)], [24, 33, 46], {});
-    }
-    lines.push(...Array.from({ length: SEG }, (_, i) => ({ a: P(R + BAND, A(i), 0.02), b: P(R + BAND, A(i + 1), 0.02), col: [96, 120, 150], w: 0.7 })));
-    n.rings++;
-  }
-  // the trusses: four spokes from the hub plate to the outer ring, flat struts with a lattice
-  const spans = [[HUB.plate * 0.9, RINGS[0].R - BAND], [RINGS[0].R + BAND, RINGS[1].R - BAND], [RINGS[1].R + BAND, RINGS[2].R - BAND]];
-  for (let k = 0; k < 4; k++) {
-    const a = (k * TAU) / 4 + Math.PI / 4, nx = -Math.sin(a), nz = Math.cos(a), W = 0.35;
-    for (const [r0, r1] of spans) {
-      const q = (r, w) => [r * Math.cos(a) + nx * w, 0.02, r * Math.sin(a) + nz * w];
-      face(faces, [0, -50, 0], [q(r0, -W), q(r1, -W), q(r1, W), q(r0, W)], [74, 92, 114], { base: true, bo: 1 });
-      for (let t = 0; t < 4; t++) { const u0 = r0 + ((r1 - r0) * t) / 4, u1 = r0 + ((r1 - r0) * (t + 1)) / 4; lines.push({ a: q(u0, -W), b: q(u1, W), col: [150, 170, 196], w: 0.6 }, { a: q(u0, W), b: q(u1, -W), col: [150, 170, 196], w: 0.6 }); }
-      n.trusses++;
-    }
-  }
-  // the solar arrays: four booms from the spire, two blue panels on each (both sides lit), and the antennas on the outer ring
-  for (let k = 0; k < 4; k++) {
-    const a = (k * TAU) / 4, dx = Math.cos(a), dz = Math.sin(a), nx = -dz, nz = dx, Y = 7.2;
-    lines.push({ a: [0, Y, 0], b: [dx * 13, Y, dz * 13], col: [190, 196, 204], w: 1.2 });
-    for (const [r0, r1] of [[3, 7.6], [8.2, 12.8]]) {
-      const q = (r, w) => [dx * r + nx * w, Y, dz * r + nz * w];
-      quad2([q(r0, -1.5), q(r1, -1.5), q(r1, 1.5), q(r0, 1.5)], [36, 72, 140], {});
-      for (let t = 1; t < 4; t++) lines.push({ a: q(r0 + ((r1 - r0) * t) / 4, -1.5), b: q(r0 + ((r1 - r0) * t) / 4, 1.5), col: [120, 160, 230], w: 0.5 });
-    }
-    n.arrays++;
-    const aa = a + Math.PI / 4, ox = 22 * Math.cos(aa), oz = 22 * Math.sin(aa);
-    box(faces, [ox, 2, oz], ox, 0, oz, 0.12, 4, 0.12, [190, 196, 204], {}); box(faces, [ox, 3.4, oz], ox, 3.2, oz, 1.1, 0.07, 0.07, [190, 196, 204], {}); n.antennas++;
-  }
-  return { faces, lines, counts: n };
-}
-const STATION = buildStation();
-
-/** the parts of a value: one per module, with its faces and lines at its place */
-export function buildParts(v) {
-  const mods = (v && v.mods) || [], lay = layoutOf(mods);
-  return { parts: mods.map((m, mi) => ({ m, mi, ...buildPart(m, lay[m.n], { mi, pod: !!m.w }) })), lay, frame: STATION.counts };
+  return { engine: m.k === 'engine', u, w: 2 * u * (0.7 + 0.3 * p(8)), d: 2 * u * (0.7 + 0.3 * p(16)), h: 1.9 + (HMAX - 1.9) * (0.25 + 0.75 * t) * (0.7 + 0.3 * p(24)), hash: h };
 }
 
 // ---- the camera ----
-export const CAM0 = { yaw: -0.65, pitch: 0.55, dist: 56, fov: 0.8, tx: 0, ty: 1, tz: 0 };
+export const CAM0 = { yaw: 0, pitch: 1.25, dist: 233, fov: 0.4, tx: 0, ty: 0, tz: 0 };
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export function basis(cam) {
   const cp = Math.cos(cam.pitch), eye = [cam.tx + cam.dist * cp * Math.sin(cam.yaw), cam.ty + cam.dist * Math.sin(cam.pitch), cam.tz + cam.dist * cp * Math.cos(cam.yaw)];
   const f = [cam.tx - eye[0], cam.ty - eye[1], cam.tz - eye[2]], fm = Math.hypot(...f), F = f.map((c) => c / fm);
@@ -202,6 +50,173 @@ export function pointIn(poly, x, y) {
   for (let i = 0, j = poly.length - 2; i < poly.length; j = i, i += 2) if ((poly[i + 1] > y) !== (poly[j + 1] > y) && x < ((poly[j] - poly[i]) * (y - poly[i + 1])) / (poly[j + 1] - poly[i + 1]) + poly[i]) c = !c;
   return c;
 }
+
+/** THE EMPTY CORE: the grid cells (i0..i1 x j0..j1) whose projected box (the floor up to the tallest room) touches the centre panel's rectangle on the reference screen at the camera; no room is ever placed in them */
+export function coreOf(cam = CAM0, ref = REF) {
+  const B = basis(cam), R = [(ref.W - ref.pw) / 2 - ref.pad, (ref.H - ref.ph) / 2 - ref.pad, (ref.W + ref.pw) / 2 + ref.pad, (ref.H + ref.ph) / 2 + ref.pad];
+  let i0 = 1e9, i1 = -1e9, j0 = 1e9, j1 = -1e9;
+  for (let i = -40; i <= 40; i++) for (let j = -40; j <= 40; j++) {
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, ok = true;
+    for (const a of [-0.5, 0.5]) for (const b of [-0.5, 0.5]) for (const y of [0, HMAX]) {
+      const s = project(cam, ref.W, ref.H, [(i + a) * CELL, y, (j + b) * CELL], B); if (!s) { ok = false; continue; }
+      x0 = Math.min(x0, s[0]); x1 = Math.max(x1, s[0]); y0 = Math.min(y0, s[1]); y1 = Math.max(y1, s[1]);
+    }
+    if (ok && x0 < R[2] && x1 > R[0] && y0 < R[3] && y1 > R[1]) { i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
+  }
+  return { i0, i1, j0, j1 };
+}
+const CORE = coreOf(CAM0);
+
+/** the side of the station a cell is on (relative to the hole): n, s, e, w */
+const sideOf = (c, i, j) => {
+  const ci = (c.i0 + c.i1) / 2, cj = (c.j0 + c.j1) / 2, u = (i - ci) / ((c.i1 - c.i0) / 2 + 1), v = (j - cj) / ((c.j1 - c.j0) / 2 + 1);
+  return Math.abs(u) >= Math.abs(v) ? (u > 0 ? 'e' : 'w') : (v > 0 ? 's' : 'n');
+};
+const onRoad = (c, i, j) => i >= c.i0 && i <= c.i1 && j >= c.j0 && j <= c.j1;   // the hole (the ring road runs on its outer cells)
+
+/** where each module sits: a cell of its wing, grown outward from the ring road by a rule that depends only on the names; {i, j, x, z, y, wing, pi, pj} (pi, pj: the cell it grew from) */
+export function layoutOf(mods, core = CORE) {
+  const out = {}, c = core, ci = Math.round((c.i0 + c.i1) / 2), cj = Math.round((c.j0 + c.j1) / 2), N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+  const anchors = { n: [ci, c.j0 - 1, 0, 1], s: [ci, c.j1 + 1, 0, -1], e: [c.i1 + 1, cj, -1, 0], w: [c.i0 - 1, cj, 1, 0] }, used = new Set();
+  const dcore = (i, j) => Math.hypot(Math.max(0, c.i0 - i, i - c.i1), Math.max(0, c.j0 - j, j - c.j1));
+  for (const [wing, side] of Object.values(WINGS)) {
+    const list = mods.filter((m) => wingOf(m)[0] === wing).sort((a, b) => fnv(a.n) - fnv(b.n) || (a.n < b.n ? -1 : 1)), placed = [], [ai, aj, di, dj] = anchors[side];
+    for (const m of list) {
+      const cand = new Map();
+      const add = (i, j, pi, pj) => { const k = i + ',' + j; if (!used.has(k) && !cand.has(k) && !onRoad(c, i, j) && sideOf(c, i, j) === side) cand.set(k, { i, j, pi, pj }); };
+      if (!placed.length) add(ai, aj, ai + di, aj + dj);
+      for (const p of placed) for (const [a, b] of N4) add(p.i + a, p.j + b, p.i, p.j);
+      const arr = [...cand.values()].sort((p, q) => dcore(p.i, p.j) - dcore(q.i, q.j) || Math.hypot(p.i - ai, p.j - aj) - Math.hypot(q.i - ai, q.j - aj) || p.i - q.i || p.j - q.j);
+      const pick = arr[(fnv(m.n) >>> 8) % Math.min(3, arr.length)];
+      used.add(pick.i + ',' + pick.j); placed.push(pick);
+      out[m.n] = { ...pick, x: pick.i * CELL, z: pick.j * CELL, y: 0, wing };
+    }
+  }
+  return out;
+}
+
+// ---- the solids: a face is {v: [[x,y,z]...], n, col, em: emissive, win: a window, door, st: stroke colour, mi: the module}, turned to face away from the solid's middle; every face is a rectangle on an axis ----
+function face(out, ctr, v, col, o = {}) {
+  let n = cross(sub(v[1], v[0]), sub(v[2], v[0]));
+  const m = Math.hypot(...n) || 1; n = n.map((c) => c / m);
+  const mid = v.reduce((s, p) => [s[0] + p[0] / v.length, s[1] + p[1] / v.length, s[2] + p[2] / v.length], [0, 0, 0]);
+  if (dot(n, sub(mid, ctr)) < 0) { v = v.slice().reverse(); n = n.map((c) => -c); }
+  out.push({ v, n, col, ...o });
+}
+function box(out, x, y, z, w, h, d, col, o) {
+  const ctr = [x, y + h / 2, z], X = [x - w / 2, x + w / 2], Y = [y, y + h], Z = [z - d / 2, z + d / 2], P = (i, j, k) => [X[i], Y[j], Z[k]];
+  for (const q of [[P(0, 0, 0), P(1, 0, 0), P(1, 1, 0), P(0, 1, 0)], [P(0, 0, 1), P(1, 0, 1), P(1, 1, 1), P(0, 1, 1)], [P(0, 0, 0), P(0, 0, 1), P(0, 1, 1), P(0, 1, 0)], [P(1, 0, 0), P(1, 0, 1), P(1, 1, 1), P(1, 1, 0)], [P(0, 1, 0), P(1, 1, 0), P(1, 1, 1), P(0, 1, 1)]]) face(out, ctr, q, col, o);
+}
+/** a quad on a wall: `s` the side (n, s, e, w: -z, +z, +x, -x), t the middle along the wall, y0..y1 high, len long, just off the wall */
+function onWall(out, x, z, w, d, s, t, y0, y1, len, col, o) {
+  const e = 0.012, ctr = [x, (y0 + y1) / 2, z];
+  const P = s === 'n' || s === 's' ? (a, y) => [x + t + a, y, z + (s === 'n' ? -1 : 1) * (d / 2 + e)] : (a, y) => [x + (s === 'e' ? 1 : -1) * (w / 2 + e), y, z + t + a];
+  face(out, ctr, [P(-len / 2, y0), P(len / 2, y0), P(len / 2, y1), P(-len / 2, y1)], col, o);
+}
+const SIDE = { n: [0, -1], s: [0, 1], e: [1, 0], w: [-1, 0] };
+const sideToward = (dx, dz) => (dx > 0 ? 'e' : dx < 0 ? 'w' : dz > 0 ? 's' : 'n');
+
+/** every face and line of one module's room at its place: the box, the window strip, the door toward its corridor, a vent, then what its state does to the hull */
+export function buildPart(m, at, flags = {}) {
+  const sp = partOf(m), st = m.s || 'stable', hull = HULL[st] || HULL.stable, mi = flags.mi, acc = hexRgb(ACCENT[st] || ACCENT.stable);
+  const faces = [], lines = [], { x, z } = at, y0 = at.y || 0, { w, d, h } = sp, lit = st === 'stable' || st === 'under construction';
+  const hv = hull.map((c) => c * (0.9 + (sp.hash % 20) / 100)), toward = sideToward((at.pi ?? at.i) - at.i, (at.pj ?? at.j) - at.j);
+  box(faces, x, y0, z, w, h, d, hv, {});
+  for (const s of ['n', 's', 'e', 'w']) {   // the window strip, on every wall that is not the door's
+    const len = (s === 'n' || s === 's' ? w : d) * 0.74;
+    if (s !== toward && lit) onWall(faces, x, z, w, d, s, 0, y0 + h * 0.55, y0 + h * (st === 'stable' ? 0.78 : 0.68), len, st === 'stable' ? [255, 226, 150] : [255, 160, 60], { em: true, win: true });
+  }
+  const dl = (toward === 'n' || toward === 's' ? w : d);
+  onWall(faces, x, z, w, d, toward, 0, y0, y0 + Math.min(h * 0.55, 1.4), Math.min(0.8, dl * 0.4), [14, 18, 24], { door: true });
+  box(faces, x - w * 0.28, y0 + h, z + d * 0.22, 0.38, 0.28, 0.38, hv.map((c) => c * 1.1), {});   // a vent
+  if (sp.engine) { const [sx, sz] = SIDE[toward]; for (const k of [-1, 1]) box(faces, x - sx * (w / 2 + 0.3) + (sz ? k * w * 0.25 : 0), y0 + 0.2, z - sz * (d / 2 + 0.3) + (sx ? k * d * 0.25 : 0), sz ? 0.55 : 0.6, 0.9, sx ? 0.55 : 0.6, lit ? [150, 200, 240] : [40, 46, 54], { em: lit }); }
+  if (st === 'under construction') {   // scaffolding: a cage of lines around and above, a crane with an orange lamp
+    const a = w * 0.62, b = d * 0.62, H = h + 0.8, C = [[-a, -b], [a, -b], [a, b], [-a, b]], ac = [242, 180, 90];
+    for (let i = 0; i < 4; i++) { const p = C[i], q = C[(i + 1) % 4]; lines.push({ a: [x + p[0], y0, z + p[1]], b: [x + p[0], y0 + H, z + p[1]], col: ac, w: 1 }, { a: [x + p[0], y0 + H, z + p[1]], b: [x + q[0], y0 + H, z + q[1]], col: ac, w: 1 }, { a: [x + p[0], y0 + H * 0.5, z + p[1]], b: [x + q[0], y0 + H * 0.5, z + q[1]], col: ac, w: 0.6 }); }
+    const cx = x + a, cz = z + b, top2 = y0 + H + 1.4;
+    lines.push({ a: [cx, y0, cz], b: [cx, top2, cz], col: ac, w: 1.4 }, { a: [cx, top2, cz], b: [x - a, top2, z], col: ac, w: 1.4 });
+    box(faces, cx, top2, cz, 0.18, 0.18, 0.18, [255, 150, 40], { em: true });
+  }
+  if (st === 'being rebuilt') {   // open panels: the roof is a dark recess edged in red, two flaps stand open
+    const T = y0 + h;
+    face(faces, [x, T, z + 5], [[x - w * 0.4, T + 0.02, z - d * 0.4], [x + w * 0.4, T + 0.02, z - d * 0.4], [x + w * 0.4, T + 0.02, z + d * 0.4], [x - w * 0.4, T + 0.02, z + d * 0.4]], [14, 10, 12], { st: acc });
+    for (const s of [-1, 1]) face(faces, [x, T - 5, z], [[x + s * w * 0.5, T, z - d * 0.5], [x + s * w * 0.5, T, z + d * 0.5], [x + s * (w * 0.5 + 0.2 * h), T + 0.4 * h, z + d * 0.5], [x + s * (w * 0.5 + 0.2 * h), T + 0.4 * h, z - d * 0.5]], hv.map((c) => c * 1.15), { st: acc, flap: true });
+  }
+  for (const f of faces) f.mi = mi;
+  if (flags.pod) {   // babyclaude: a small cyan pod (a box with a lit cap) docked on the roof, with a tether
+    const o = { mi, pod: true }, px = x + w * 0.25, pz = z - d * 0.25, T = y0 + h + 1.0;
+    box(faces, px, T - 0.2, pz, 0.5, 0.18, 0.5, [60, 140, 160], o); box(faces, px, T - 0.02, pz, 0.34, 0.26, 0.34, [120, 240, 255], { ...o, em: true });
+    lines.push({ a: [px, y0 + h, pz], b: [px, T - 0.2, pz], col: [120, 240, 255], w: 0.8 });
+  }
+  return { faces, lines, top: [x, y0 + h, z], h };
+}
+
+/** the ring road on the outer cells of the hole (built once): a thin corridor, a cell long per piece, with a lit strip down the middle; the top and bottom rows run along x, the sides along z */
+function buildRoad(core) {
+  const faces = [], c = core, CW = 0.9;
+  for (let i = c.i0; i <= c.i1; i++) for (let j = c.j0; j <= c.j1; j++) {
+    if (i > c.i0 && i < c.i1 && j > c.j0 && j < c.j1) continue;
+    const x = i * CELL, z = j * CELL, alongX = j === c.j0 || j === c.j1;
+    box(faces, x, 0, z, alongX ? CELL : CW, 0.3, alongX ? CW : CELL, [56, 70, 90], { road: true });
+    box(faces, x, 0.3, z, alongX ? CELL * 0.6 : 0.22, 0.02, alongX ? 0.22 : CELL * 0.6, [96, 150, 190], { em: true });
+    if (alongX && (i === c.i0 || i === c.i1)) box(faces, x, 0, z, CW, 0.3, CW, [56, 70, 90], { road: true });
+  }
+  return faces;
+}
+const ROAD = buildRoad(CORE);
+
+/** the short corridors from each room to the cell it grew from (a room's or the ring road's) */
+function corridors(parts, lay) {
+  const faces = [], at = new Map(parts.map((p) => [lay[p.m.n].i + ',' + lay[p.m.n].j, p]));
+  for (const p of parts) {
+    const a = lay[p.m.n], q = at.get(a.pi + ',' + a.pj), s = sideToward(a.pi - a.i, a.pj - a.j), [sx, sz] = SIDE[s], sp = partOf(p.m);
+    const half = (sx ? sp.w : sp.d) / 2, far = q ? (sx ? partOf(q.m).w : partOf(q.m).d) / 2 : CELL / 2 - 0.1, len = CELL - half - far + 0.04;
+    const mid = (half + (CELL - far)) / 2;
+    box(faces, a.x + sx * mid, 0, a.z + sz * mid, sx ? len : 0.7, 0.28, sz ? len : 0.7, [64, 80, 102], { corridor: true });
+  }
+  return faces;
+}
+
+export const marksOf = (v, name) => (v && v.marks && Array.isArray(v.marks[name]) ? v.marks[name] : []);   // the hook for the activity pods (a later task): empty today
+
+/** the rooms of a value: one per module, with its faces and lines at its place; the corridors and the road in `frame` */
+export function buildParts(v) {
+  const mods = (v && v.mods) || [], lay = layoutOf(mods);
+  const parts = mods.map((m, mi) => ({ m, mi, marks: marksOf(v, m.n), ...buildPart(m, lay[m.n], { mi, pod: !!m.w }) }));
+  const cor = corridors(parts, lay);
+  return { parts, lay, frame: { rooms: parts.length, corridors: cor.length + ROAD.filter((f) => f.road).length / 5, faces: [...ROAD, ...cor] } };
+}
+
+// ---- the cables: the imports over the roofs, along the grid ----
+const LANE = (a, b) => HMAX + 1 + (fnv(a + '>' + b) % 4) * 0.4;
+function route(p, q) {
+  const y = LANE(p.m.n, q.m.n), zx = fnv(p.m.n + q.m.n) & 1, A = p.top, B = q.top;
+  const bend = zx ? [B[0], y, A[2]] : [A[0], y, B[2]];
+  return [A, [A[0], y, A[2]], bend, [B[0], y, B[2]], B];
+}
+const pathLen = (pts) => pts.reduce((s, p, k) => (k ? s + Math.hypot(...sub(p, pts[k - 1])) : 0), 0);
+/** the cables to draw: {from, to, kind: out|in|rest|hover, pts, w, alpha, arrow}; an arrow points at the module that is imported, only for the selected room's own cables */
+export function pipesOf(built, v, hover = -1, N = NEAR_PIPES) {
+  const by = new Map(built.parts.map((p) => [p.m.n, p])), sel = v && v.sel, hv = hover >= 0 && built.parts[hover] ? built.parts[hover].m.n : null, links = [], seen = new Set();
+  for (const p of built.parts) for (const t of p.m.i || []) { const q = by.get(t), k = p.m.n + '>' + t; if (q && !seen.has(k)) { seen.add(k); links.push({ p, q, len: pathLen(route(p, q)) }); } }
+  const rest = [], out = [];
+  for (const l of links) {
+    const from = l.p.m.n, to = l.q.m.n, pts = route(l.p, l.q);
+    if (sel && from === sel) out.push({ from, to, kind: 'out', pts, w: 3.2, alpha: 0.95, arrow: true });
+    else if (sel && to === sel) out.push({ from, to, kind: 'in', pts, w: 3.2, alpha: 0.95, arrow: true });
+    else if (hv && (from === hv || to === hv)) out.push({ from, to, kind: 'hover', pts, w: 1.5, alpha: 0.5, arrow: false });
+    else rest.push({ from, to, kind: 'rest', pts, w: 0.8, alpha: sel ? 0.06 : 0.22, arrow: false, len: l.len });
+  }
+  rest.sort((a, b) => a.len - b.len || (a.from < b.from ? -1 : 1));
+  return [...rest.slice(0, N).map(({ len, ...r }) => r), ...out];
+}
+/** which rooms are named: the nearest to the camera, the selected and the hovered one (indices into the parts) */
+export function labelsOf(built, cam, v, hover = -1, K = NEAR_NAMES) {
+  const e = basis(cam).eye, near = built.parts.map((p, i) => [Math.hypot(...sub(p.top, e)), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, K).map((x) => x[1]), si = built.parts.findIndex((p) => p.m.n === (v && v.sel));
+  const out = new Set(near); if (si >= 0) out.add(si); if (hover >= 0) out.add(hover);
+  return [...out];
+}
+
 const BG = [10, 15, 22];
 const rgb = (c, k = 1, mix = 0) => `rgb(${c.map((v, i) => Math.round(Math.min(255, v * k) * (1 - mix) + BG[i] * mix)).join(',')})`;
 
@@ -216,10 +231,10 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
     const pts = []; let zs = 0;
     for (const q of f.v) { const s = project(cam, W, H, q, B); if (!s) return; pts.push(s); zs += s[2]; }
     const mid = f.v.reduce((s, p) => [s[0] + p[0], s[1] + p[1], s[2] + p[2]], [0, 0, 0]).map((c) => c / f.v.length);
-    if (!f.base && dot(f.n, sub(B.eye, mid)) <= 0) return;   // facing away
-    draw.push({ f, mi, dm, pts, z: f.base ? 1e6 - (f.bo || 0) * 1e5 + zs / f.v.length : zs / f.v.length - (f.win ? 0.02 : 0) });
+    if (dot(f.n, sub(B.eye, mid)) <= 0) return;   // facing away
+    draw.push({ f, mi, dm, pts, z: zs / f.v.length - (f.win || f.door ? 0.02 : 0) });
   };
-  for (const f of STATION.faces) take(f, -1, 0);
+  for (const f of built.frame.faces) take(f, -1, 0.15);
   for (const p of built.parts) { const dm = dim(p.m); for (const f of p.faces) take(f, p.mi, dm); }
   draw.sort((p, q) => q.z - p.z);
   const hits = []; let nf = 0;
@@ -230,35 +245,42 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
     for (let i = 1; i < d.pts.length; i++) ctx.lineTo(d.pts[i][0], d.pts[i][1]);
     ctx.closePath();
     ctx.fillStyle = rgb(f.col, shade * hot * (isSel ? 1.25 : 1), d.dm); ctx.fill(); nf++;
-    if (f.st) { ctx.strokeStyle = rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; ctx.stroke(); } else if (!f.win && !f.base) { ctx.strokeStyle = 'rgba(255,255,255,.07)'; ctx.lineWidth = 0.5; ctx.stroke(); }
+    if (f.st) { ctx.strokeStyle = rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; ctx.stroke(); } else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
     if (d.mi >= 0 && !f.pod) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi });
   }
-  // lines: the parts' scaffolding and tethers, then the pipes of the imports (lit for the open part and its neighbours, faint for the rest)
-  const seg = (a, b, col, w, alpha, mid) => {
+  const seg = (a, b, col, w, alpha) => {
     const A = project(cam, W, H, a, B), C = project(cam, W, H, b, B);
     if (!A || !C) return;
-    ctx.strokeStyle = col; ctx.globalAlpha = alpha; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(A[0], A[1]);
-    const M = mid && project(cam, W, H, mid, B); if (M) ctx.lineTo(M[0], M[1]);
-    ctx.lineTo(C[0], C[1]); ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.strokeStyle = col; ctx.globalAlpha = alpha; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(C[0], C[1]); ctx.stroke(); ctx.globalAlpha = 1;
   };
   let nl = 0;
-  for (const l of STATION.lines) { seg(l.a, l.b, rgb(l.col, 1, 0.25), l.w, 1); nl++; }
   for (const p of built.parts) { const dm = dim(p.m); for (const l of p.lines) { seg(l.a, l.b, rgb(l.col, 1, dm), l.w, 1); nl++; } }
-  const byName = new Map(built.parts.map((p) => [p.m.n, p]));
-  for (const p of built.parts) for (const t of p.m.i || []) {
-    const q = byName.get(t); if (!q) continue;
-    const mid = [(p.top[0] + q.top[0]) / 2, Math.max(p.top[1], q.top[1]) + 2.2, (p.top[2] + q.top[2]) / 2];
-    if (S && p.m.n === S.n) seg(p.top, q.top, '#6ee7a0', 2.4, 0.95, mid); else if (S && q.m.n === S.n) seg(p.top, q.top, '#7cc4ff', 2.4, 0.95, mid); else seg(p.top, q.top, '#8a97a8', 0.8, S ? 0.05 : 0.16, mid);
-    nl++;
-  }
-  if (hover >= 0 && built.parts[hover]) {   // the name of the part under the pointer
-    const p = built.parts[hover], s = project(cam, W, H, p.top, B);
-    if (s) {
-      const t = `${p.m.n} · ${p.m.s || 'stable'}`; ctx.font = '12px system-ui, sans-serif';
-      const w = (ctx.measureText ? ctx.measureText(t).width : t.length * 6.5) + 12;
-      ctx.fillStyle = 'rgba(10,15,22,.88)'; ctx.fillRect(s[0] - w / 2, s[1] - 30, w, 20);
-      ctx.fillStyle = '#e8edf3'; ctx.fillText(t, s[0] - w / 2 + 6, s[1] - 16);
+  // the cables of the imports: lit for the selection (green out, blue in, with an arrowhead at the imported room), faint for the nearest N, the hovered room's own a little brighter
+  const COL = { out: '#6ee7a0', in: '#7cc4ff', rest: '#8a97a8', hover: '#c8d4e2' };
+  for (const c of pipesOf(built, v, hover)) {
+    const q = c.pts.map((p) => project(cam, W, H, p, B)); if (q.some((x) => !x)) continue;
+    if (c.arrow) { ctx.strokeStyle = 'rgba(8,12,18,.85)'; ctx.globalAlpha = 1; ctx.lineWidth = c.w + 2.4; ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (const x of q.slice(1)) ctx.lineTo(x[0], x[1]); ctx.stroke(); }
+    ctx.strokeStyle = COL[c.kind]; ctx.globalAlpha = c.alpha; ctx.lineWidth = c.w; ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (const x of q.slice(1)) ctx.lineTo(x[0], x[1]); ctx.stroke(); ctx.globalAlpha = 1; nl++;
+    if (c.arrow) {   // the arrowhead: on the long leg, near the imported end, pointing at the imported room
+      const total = pathLen(c.pts); let at = total * 0.78, k = 1;
+      for (; k < c.pts.length - 1; k++) { const l = Math.hypot(...sub(c.pts[k], c.pts[k - 1])); if (at <= l) break; at -= l; }
+      const a = c.pts[k - 1], b = c.pts[k], l = Math.hypot(...sub(b, a)) || 1, f = Math.min(1, at / l), tip = project(cam, W, H, a.map((x, i) => x + (b[i] - x) * f), B), tl = project(cam, W, H, a.map((x, i) => x + (b[i] - x) * Math.max(0, f - 0.12 * 8 / l)), B);
+      if (tip && tl) {
+        const dx = tip[0] - tl[0], dy = tip[1] - tl[1], m = Math.hypot(dx, dy) || 1, ux = dx / m, uy = dy / m, s = 9;
+        ctx.fillStyle = COL[c.kind]; ctx.beginPath(); ctx.moveTo(tip[0] + ux * s * 0.6, tip[1] + uy * s * 0.6); ctx.lineTo(tip[0] - ux * s - uy * s * 0.6, tip[1] - uy * s + ux * s * 0.6); ctx.lineTo(tip[0] - ux * s + uy * s * 0.6, tip[1] - uy * s - ux * s * 0.6); ctx.closePath(); ctx.fill();
+      }
     }
+  }
+  // the names: the rooms near the camera, the selected and the hovered one (the hovered one says its state)
+  ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'alphabetic';
+  const taken = [], order = labelsOf(built, cam, v, hover).sort((a, b) => (b === hover) - (a === hover) || (b === si) - (a === si));   // the hovered and the selected first; a name that would sit on another one is left out
+  for (const i of order) {
+    const p = built.parts[i], s = project(cam, W, H, [p.top[0], p.top[1] + 0.2, p.top[2]], B); if (!s) continue;
+    const t = i === hover ? `${p.m.n} · ${p.m.s || 'stable'}` : p.m.n, w = (ctx.measureText ? ctx.measureText(t).width : t.length * 6.5) + 10, hot = i === hover || i === si;
+    if (!hot && taken.some((r) => s[0] - w / 2 < r[2] && s[0] + w / 2 > r[0] && s[1] - 22 < r[3] && s[1] - 5 > r[1])) continue;
+    taken.push([s[0] - w / 2, s[1] - 22, s[0] + w / 2, s[1] - 5]);
+    ctx.fillStyle = hot ? 'rgba(10,15,22,.95)' : 'rgba(10,15,22,.7)'; ctx.fillRect(s[0] - w / 2, s[1] - 22, w, 17);
+    ctx.fillStyle = hot ? '#ffffff' : '#c8d4e2'; ctx.fillText(t, s[0] - w / 2 + 5, s[1] - 9);
   }
   return { hits, faces: nf, lines: nl };
 }
@@ -333,11 +355,11 @@ export class ShipCanvas {
     if (d && !d.moved && this.opt.onpick) this.opt.onpick(this.name(this.pickAt(p[0], p[1])));   // empty space: null
   }
   pleave() { this.down = null; if (this.hover !== -1) { this.hover = -1; this.invalidate(); } }
-  zoom(dy) { this.cam.dist = Math.max(20, Math.min(120, this.cam.dist * Math.exp(dy * 0.001))); this.invalidate(); }
+  zoom(dy) { this.cam.dist = Math.max(40, Math.min(460, this.cam.dist * Math.exp(dy * 0.001))); this.invalidate(); }
   key(e) {
     const k = e.key, c = this.cam;
     if (k === 'ArrowLeft') c.yaw += 0.1; else if (k === 'ArrowRight') c.yaw -= 0.1; else if (k === 'ArrowUp') c.pitch = Math.min(1.45, c.pitch + 0.06); else if (k === 'ArrowDown') c.pitch = Math.max(0.08, c.pitch - 0.06);
-    else if (k === '+' || k === '=') c.dist = Math.max(20, c.dist * 0.9); else if (k === '-') c.dist = Math.min(120, c.dist * 1.1); else return;
+    else if (k === '+' || k === '=') c.dist = Math.max(40, c.dist * 0.9); else if (k === '-') c.dist = Math.min(460, c.dist * 1.1); else return;
     if (e.preventDefault) e.preventDefault();
     this.invalidate();
   }
