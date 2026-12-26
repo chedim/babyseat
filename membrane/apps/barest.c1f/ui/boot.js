@@ -67,7 +67,7 @@ async function sign_in() {
   host.page.set('DomNode:page:html', document.documentElement);     // the theme: the shell writes `data-theme` on it (an allow-listed attribute)
   host.track_hidden();                                                // Conn:page.hidden: the polls pause in a hidden tab
   link_facts(host);                                                   // Host:page: what the page holds, for the link pack (link_view.c1f) to tell the seat
-  host.feed('Shell:main', 'Shell', { view: 'now', tz: -new Date().getTimezoneOffset() * 60, load_errors: host.errors }, true);
+  host.feed('Shell:main', 'Shell', { tz: -new Date().getTimezoneOffset() * 60, load_errors: host.errors }, true);
   host.feed('Shell:main', 'Shell', { open: true }, true);
   app.replaceChildren(mount);
   host.run_clock(CLOCK_MS);

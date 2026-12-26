@@ -4,7 +4,7 @@ IMPORT fetch 1
 -- THE BAREST PAGE'S SHELL, A VIEW PACK (#1143, operator 2026-11-14: "rewrite the new ui completely into c1f running under wasm vm"). It owns the whole page: the layout, the navigation,
 -- the status line, the errors as text and the theme. It runs in the PAGE's field engine (it imports `dom`; the seat sends it with `GET /ui/fieldvm`, door_fieldvm.c1f,
 -- and does not run it). The page (ui/index.html + ui/boot.js) is a bootstrap: it starts the engine, feeds the entities below and gives the shell one DOM mount.
---   Shell:main     {view, theme, open}: the nav's current view, the theme, `open` draws the page. The bootstrap writes `view` ('now': the Now page is the home and the only interface to the seat) first, `open` last. There is ONE conversation (no sessions).
+--   Shell:main     {view, theme, open}: the nav's current view, the theme, `open` draws the page. The bootstrap writes `open` last; `view` is the home (docs/shell-activities.md: the centre is an activity stack, `stack`, `push`, `pop`, `home`). There is ONE conversation (no sessions).
 --   Nav:<name>     one view of the page: {title, order} from the view pack that registers it, `active` from the shell, `filled` from the view pack once it has drawn into its slot.
 --   Fetch:status   the status line's poll (the page's Fetch, GET /membrane/chat/messages?limit=1).
 -- THE VIEW-PACK CONTRACT (docs/ui-rebuild-plan.md "The shell and the view-pack contract"): a pack that is a view of the page
@@ -38,6 +38,13 @@ Shell.open on-setter shell-draw:
     ('DomNode:shell:title').parent = 'DomNode:shell:bar'
     ('DomNode:shell:title').tag = 'h1'
     ('DomNode:shell:title').text = 'babyseat'
+    ('DomNode:shell:back').parent = 'DomNode:shell:bar'
+    ('DomNode:shell:back').tag = 'button'
+    ('DomNode:shell:back').type = 'button'
+    ('DomNode:shell:back').class = 'back'
+    ('DomNode:shell:back').title = 'Back to the previous activity'
+    ('DomNode:shell:back').text = 'Back'
+    ('DomNode:shell:back').hidden = len(this.stack or []) == 0
     ('DomNode:shell:nav').parent = 'DomNode:shell:bar'
     ('DomNode:shell:nav').tag = 'nav'
     ('DomNode:shell:nav').class = 'nav'
@@ -142,7 +149,7 @@ Shell.nav_names on-setter shell-nav-clean:
       (d).retire = True
 Shell.nav_names on-setter shell-nav-home:
   WHEN this.open and this.nav_names != None and len(this.nav_names) > 0 and not (this.view in this.nav_names):
-    ('Shell:main').view = 'now'
+    ('Shell:main').view = ${'Shell:main'}['home']
 
 -- a view that registers is active or not at once (the slot is hidden by `active`, nothing else)
 Nav.title on-setter nav-registered:
@@ -152,7 +159,36 @@ Nav.title on-setter nav-registered:
 -- a click on a nav button picks the view; the shell marks every Nav active or not
 DomNode.clicked on-setter shell-nav-click:
   WHEN startswith(this.eid, 'DomNode:shell:nav:'):
+    ('Shell:main').stack = []
     ('Shell:main').view = replace(this.eid, 'DomNode:shell:nav:', '')
+-- ---- the centre as an activity stack (docs/shell-activities.md): home is never on the stack; push shows an activity, pop goes back, a view written that is not the top empties the stack ----
+Shell.home getter: ([${h}['view'] for h in sort_by([{'view': x.view, 'rank': 0 - num(x.rank or 0)} for x in instances('Home') if x.view != None], 'rank')] or ['now'])[0]
+Shell.top getter: this.stack[len(this.stack) - 1] if len(this.stack or []) > 0 else None
+Shell.topic getter: ${this.top}['topic'] if this.top != None else None
+Shell.open on-setter shell-home-open:
+  WHEN this.open and this.view == None:
+    this.view = this.home
+Home.view on-setter shell-home-arrives:
+  WHEN ${'Shell:main'}['open'] and this.view != None and len(${'Shell:main'}['stack'] or []) == 0:
+    ('Shell:main').view = ([${h}['view'] for h in sort_by([{'view': x.view, 'rank': 0 - num(x.rank or 0)} for x in instances('Home') if x.view != None], 'rank')] or ['now'])[0]
+Shell.push on-setter shell-push:
+  WHEN this.open and this.push != None:
+    this.stack = concat(this.stack or [], [{'view': ${this.push}['view'], 'topic': ${this.push}['topic']}])
+    this.view = ${this.push}['view']
+Shell.pop on-setter shell-pop:
+  WHEN this.open and this.pop != None and len(this.stack or []) > 0:
+    rest = head(this.stack, len(this.stack) - 1)
+    this.stack = rest
+    this.view = ${rest[len(rest) - 1]}['view'] if len(rest) > 0 else this.home
+DomNode.clicked on-setter shell-back-click:
+  WHEN this.eid == 'DomNode:shell:back' and this.clicked != None:
+    ('Shell:main').pop = (${'Shell:main'}['pop'] or 0) + 1
+Shell.stack on-setter shell-back-show:
+  WHEN this.open:
+    ('DomNode:shell:back').hidden = len(this.stack or []) == 0
+Shell.view on-setter shell-stack-reset:
+  WHEN this.open and len(this.stack or []) > 0 and this.view != ${this.top}['view']:
+    this.stack = []
 Shell.view on-setter shell-switch:
   WHEN this.open:
     FOR n IN instances('Nav'):

@@ -45,6 +45,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [recall-tool.md](recall-tool.md) | Recall as a cliffvm builtin read where it is needed, no flag on texts: what it computes and how it is checked |
 | [chat-keys.md](chat-keys.md) | the chat id in the message's key and the key-range history query (history: sessions are gone, docs/messenger.md) |
 | [doctrine-barest.md](doctrine-barest.md) | the doctrine (the system prompt), the banner and the message: what the model gets, and what it promises |
+| [shell-activities.md](shell-activities.md) | the centre of the page as an activity stack: home, push, pop, reset, topic; an app overrides home by writing `Home:<x>` |
 | [ui-rebuild-plan.md](ui-rebuild-plan.md) | the page as c1f view packs: status per slice, the shell and view-pack contract, markdown and Stop |
 | [entity-api.md](entity-api.md) | the rules for designing an entity API (REST, not calls): creation starts a thing, an act is a child entity, history is the journal, every entity equal, copy a model; and what is not built yet |
 | [graph-link.md](graph-link.md) | joining graphs: the page's and the seat's (slices 1 and 2 built: the page reports, the engine hooks), the seat's local peers over shared memory and the bridge to other machines (section 18, built in 0.7.64: `peers`, `peer_writes`, tokens, supervision, TLS, two seats), the rest design |
