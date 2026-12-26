@@ -9,10 +9,11 @@ globalThis.localStorage = { getItem: (k) => store[k] ?? null, setItem: (k, v) =>
 const errors = []; const realError = console.error; console.error = (...a) => { errors.push(a.join(' ')); };
 const { Scene } = await import('../../membrane/apps/barest.c1f/ui/scene.js');
 
+let radial = 0;
 function canvas() {
   const grad = { addColorStop(_o, c) { if (/NaN|undefined/.test(String(c))) throw new SyntaxError('bad colour ' + c); } };
   const ctx = new Proxy({}, {
-    get: (t, k) => { if (k === 'measureText') return (s) => ({ width: String(s).length * 7 }); if (String(k).startsWith('create')) return (...a) => { if (a.some((x) => !Number.isFinite(x))) throw new TypeError('non-finite ' + String(k)); return grad; }; if (k in t) return t[k]; return () => {}; },
+    get: (t, k) => { if (k === 'measureText') return (s) => ({ width: String(s).length * 7 }); if (String(k).startsWith('create')) return (...a) => { if (k === 'createRadialGradient') radial++; if (a.some((x) => !Number.isFinite(x))) throw new TypeError('non-finite ' + String(k)); return grad; }; if (k in t) return t[k]; return () => {}; },
     set: (t, k, v) => { t[k] = v; return true; },
   });
   return { getContext: () => ctx, addEventListener() {}, clientWidth: 1200, clientHeight: 800, width: 0, height: 0, getBoundingClientRect: () => ({ left: 0, top: 0 }) };
@@ -36,5 +37,26 @@ play('a peer count below zero', IDS.map((i, k) => P(i, k ? -5 : 10)));
 play('a peer count that is not a number', IDS.map((i, k) => P(i, k ? 'many' : 10)));
 play('a saved layout with places that are not numbers', IDS.map((i) => P(i, 3)), Object.fromEntries(IDS.map((i) => [i, { x: 'a', y: 1, z: 2 }])));
 play('a saved layout with no places', IDS.map((i) => P(i, 3)), Object.fromEntries(IDS.map((i) => [i, {}])));
+
+// THE FRAME RATE (docs/messenger.md): a picture that holds is drawn at most 10 times a second, one that moves at most 30 (a canvas redrawn at 60 fps with nothing moving slowed the browser)
+function rate(name, data, drag) {
+  queue = []; for (const k of Object.keys(store)) delete store[k];
+  const s = new Scene(canvas(), { avoid: () => ({ left: 300, top: 100, right: 900, bottom: 700 }) });
+  let draws = 0, grads = 0; const d0 = s.draw.bind(s); s.draw = () => { draws++; d0(); };
+  s.set({ peers: IDS.map((i, k) => P(i, k * 10)), edges: [], pulses: [], hub: 'page', entities: [], busy: false, mood: null, ...data });
+  let ts = 0; const run = (ms) => { const end = ts + ms; while (ts < end) { const f = queue.shift(); assert.ok(f, name + ': the loop ended'); f(ts); ts += 16; } };
+  run(30000);                                  // settle: the peers glide to their places
+  if (drag) s.drag = { x: 0, y: 0, m: 0 };
+  draws = 0; radial = 0; run(2000); grads = radial;
+  console.log('  ' + name + ': ' + draws + ' draws in 2 s, ' + grads + ' background gradients');
+  s.destroy(); return { draws, grads };
+}
+const idle = rate('an idle picture', {});
+assert.ok(idle.draws >= 15 && idle.draws <= 22, 'idle: about 10 a second: ' + idle.draws);
+assert.ok(idle.grads <= 2, 'the background gradient is cached while its size and colours hold: ' + idle.grads);
+const busy = rate('a picture at work', { busy: true });
+assert.ok(busy.draws >= 45 && busy.draws <= 66, 'moving: about 30 a second: ' + busy.draws);
+const dragged = rate('a picture being dragged', {}, true);
+assert.ok(dragged.draws >= 45 && dragged.draws <= 66, 'dragged: about 30 a second: ' + dragged.draws);
 console.error = realError;
 console.log('scene frame: ok');

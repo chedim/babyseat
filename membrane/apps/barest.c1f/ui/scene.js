@@ -133,6 +133,8 @@ function glide(now, want, k) {
 
 const PALETTE = [[94, 234, 212], [242, 180, 90], [122, 167, 255], [176, 148, 246], [143, 227, 160], [255, 159, 176], [208, 216, 106], [139, 152, 169]];
 
+const FRAME_ACTIVE_MS = 1000 / 30, FRAME_IDLE_MS = 1000 / 10;
+
 export class Scene {
   /** `host.avoid()` is the rectangle (px of the screen) that nothing is drawn under; `host.onpick(id)` a click on a peer. */
   constructor(el, host) {
@@ -208,10 +210,25 @@ export class Scene {
   }
 
   /** A frame that fails is reported once and the loop goes on: the next frame is asked for whatever this one did, so a picture that cannot be drawn does not also stop answering a drag (docs/ui-rebuild-plan.md). */
-  frame() {
+  frame(ts) {
     if (this.stop) return;
+    // the frame rate follows the motion: a picture that moves is drawn at most 30 times a second, one that holds (it only breathes) 10 times; CONSTANTS, PROPOSALS NOT APPROVED
+    const t0 = Number.isFinite(ts) ? ts : null;
+    if (t0 !== null && this.last !== undefined && t0 - this.last < FRAME_ACTIVE_MS - 4) { requestAnimationFrame((t) => this.frame(t)); return; }
+    if (t0 !== null && this.last !== undefined && t0 - this.last < FRAME_IDLE_MS - 4 && !this.moving()) { requestAnimationFrame((t) => this.frame(t)); return; }
+    if (t0 !== null) this.last = t0;
     try { this.draw(); } catch (err) { const m = String((err && err.message) || err); if (m !== this.failed) { this.failed = m; console.error('scene: a frame failed: ' + m); } }
     requestAnimationFrame((t) => this.frame(t));
+  }
+  /** Something is moving: a drag, work in flight, a pulse or an activity, a glow on its way, the camera or a peer still gliding. Only the breathing of an idle picture is not (it is slow). */
+  moving() {
+    if (this.drag || this.data.busy || this.activity.length) return true;
+    if (this.arcs.some((a) => a.pulse.length)) return true;
+    const c = this.cam, g = this.goal;
+    if (Math.abs(g.yaw - c.yaw) > 0.002 || Math.abs(g.pitch - c.pitch) > 0.002 || Math.abs(g.dist - c.dist) > 0.5) return true;
+    for (const id of Object.keys(this.target)) { const p = this.places[id], t = this.target[id]; if (p && (Math.abs(t.x - p.x) > 0.05 || Math.abs(t.y - p.y) > 0.05 || Math.abs(t.z - p.z) > 0.05)) return true; }
+    for (const k of Object.keys(this.clouds)) for (const e of this.clouds[k].pts) if (e.gt > 0 || e.glow > 0.01) return true;
+    return false;
   }
   draw() {
     this.t++; this.idle++;
@@ -241,7 +258,7 @@ export class Scene {
     ctx.clearRect(0, 0, w, h);
     glide(this.now, this.look, this.reduce ? 1 : 0.02); const L = this.now;
     if (this.host.ontone) { const css = 'rgb(' + L.tone.map((v) => Math.round(v)).join(', ') + ')'; if (css !== this.toned) { this.toned = css; this.host.ontone(css); } }   // the page's own background leans on the mood colour, gliding with the picture
-    const bg = ctx.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, Math.max(w, h) * 0.7); bg.addColorStop(0, hex(L.bg0n)); bg.addColorStop(1, hex(L.bg1n)); ctx.fillStyle = bg; ctx.fillRect(0, 0, w, h);
+    const bgk = w + 'x' + h + hex(L.bg0n) + hex(L.bg1n); if (this.bgk !== bgk) { const g0 = ctx.createRadialGradient(w / 2, h / 2, 40, w / 2, h / 2, Math.max(w, h) * 0.7); g0.addColorStop(0, hex(L.bg0n)); g0.addColorStop(1, hex(L.bg1n)); this.bgk = bgk; this.bgg = g0; } ctx.fillStyle = this.bgg; ctx.fillRect(0, 0, w, h);
     for (const a of this.arcs) {
       let A = project(this.places[a.a], view, size), B = project(this.places[a.b], view, size);
       // the chat panel is fixed on the screen: a wire to the hub ends ON the panel's edge, on the line from the panel's middle towards the other end; only that other end follows the graph
