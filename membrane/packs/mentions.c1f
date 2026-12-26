@@ -193,7 +193,7 @@ SemText.ask_rr getter:
   ELSE:
     rr = ${this.ask_fetch}['request_result']
     None if rr == None else rr
-SemText.in_flight getter: this.ask_job != None and ${${this.ask_rr}['id']}['ask'] != this.eid
+SemText.in_flight getter: this.ask_job != None and ${${this.ask_rr}['id']}['ask'] != this.eid and ${this.ask_fetch}['refused'] == None
 -- the vectors the call gave, one per input (a receipt with another count is no answer)
 SemText.ask_vecs getter:
   WHEN this.ask_rr == None or ${this.ask_rr}['rc'] != 0 or ${this.ask_rr}['http_status'] != 200 or ${${this.ask_rr}['id']}['ask'] != this.eid: None
@@ -235,7 +235,7 @@ Memory.ask_fetch getter: 'Fetch:recall:note:' + this.skey
 Memory.ask_input getter: [s['text'] for s in head(this.sentences or [], 64)]
 -- the note's call entity holds the request and its receipt (the vectors as text): once every sentence has its vector it is not needed, so it is let go; the note's call is no longer
 -- out then (its receipt went with the entity)
-Memory.in_flight getter: this.ask_job != None and ${${this.ask_rr}['id']}['ask'] != this.eid and (this.emb_n or 0) < len(this.sentences or [])
+Memory.in_flight getter: this.ask_job != None and ${${this.ask_rr}['id']}['ask'] != this.eid and ${this.ask_fetch}['refused'] == None and (this.emb_n or 0) < len(this.sentences or [])
 Memory.emb_n on-setter note-call-done:
   WHEN this.emb_n != None and this.emb_n >= len(this.sentences or []) and ${this.ask_fetch}['send'] != None:
     (this.ask_fetch).retire = True

@@ -16,10 +16,10 @@ fn repo() -> PathBuf { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..
 fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
 
 /// scratch packs on top of the seat: `Box.say` makes a chat body (`Chat:main:message:<id>:body`) with the text, `Box.ask` asks for its vectors (what the chat does), `Box.turn` makes a turn
-const MAKER: &str = "PACK embmaker 1\nIMPORT semtext 1\nIMPORT chat 1\nIMPORT vector 1\nProbe.back getter: [${e}['v'] for e in this.eids]\n\
+const MAKER: &str = "PACK embmaker 1\nIMPORT semtext 1\nIMPORT mentions 1\nIMPORT chat 1\nIMPORT vector 1\nProbe.back getter: [${e}['v'] for e in this.eids]\n\
 Box.say on-setter say:\n  WHEN this.say != None:\n    membrane::Chat:main:message[${this.say}['id']]:body = SemText(text: ${this.say}['text'])\n\
 Box.ask on-setter ask:\n  WHEN this.ask != None:\n    membrane::Chat:main:message[this.ask]:body.embed = True\n\
-Box.sturn on-setter sturn:\n  WHEN this.sturn != None:\n    membrane::Chat:session[\'s1\']:message[this.sturn]:turn = ChatTurn(message: 1, queued_at: 1)\n\
+Box.note on-setter note:\n  WHEN this.note != None:\n    (this.note[0]) = Memory(text: this.note[1])\nBox.drop on-setter drop:\n  WHEN this.drop != None:\n    (membrane::Chat:main:message[this.drop]:body).retire = True\nBox.sturn on-setter sturn:\n  WHEN this.sturn != None:\n    membrane::Chat:session[\'s1\']:message[this.sturn]:turn = ChatTurn(message: 1, queued_at: 1)\n\
 Box.turn on-setter turn:\n  WHEN this.turn != None:\n    membrane::Chat:main:message[this.turn]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + this.turn, queued_at: 1)\n";
 
 fn load(h: &Host, extra: &str) { load_skip(h, extra, &[]) }
@@ -213,6 +213,43 @@ fn waiting_asks_go_oldest_first_so_the_vectors_land_in_text_order() {
     assert_eq!(inputs(&h), ["Asked second."], "the older ask goes first (its id sorts later: the order is the ask's time, not the id)");
     answer(&h);
     assert_eq!(inputs(&h), ["Asked third."]);
+}
+
+#[test]
+fn an_ask_whose_text_is_gone_does_not_hold_the_queue_it_is_let_go_and_the_next_text_is_sent() {
+    // the wedge on the Lenovo (2026-12-25): the oldest asks named notes (`Memory:rq-...`) that were dropped; their text is "not known" for ever and the queue waits for the first text not known
+    let h = seat();
+    h.write("Vm:http", "link", json!("gone"), "person");
+    h.pump();
+    box_(&h);
+    for i in 0..70 { say(&h, &format!("g{i:02}"), &format!("Gone text number {i}."), true); }
+    for i in 0..70 { h.write("Box:a", "drop", json!(format!("g{i:02}")), "person"); h.pump(); }
+    say(&h, "m1", "Dogs chase cats.", true);
+    h.write("Vm:http", "link", json!("up"), "person");
+    h.pump();
+    assert_eq!(inputs(&h), ["Dogs chase cats."], "the text that is there is sent, the asks of the gone ones are not waited for");
+    answer(&h);
+    assert_eq!(h.get(&body("m1"), "embedded"), json!(true));
+    assert!(!h.snapshot().keys().any(|k| k.starts_with("membrane::Embed:ask:")), "the asks of the gone texts are retired too: {:?}", h.snapshot().keys().filter(|k| k.contains("Embed:ask")).count());
+    assert_eq!(state(&h), json!("idle"));
+}
+
+#[test]
+fn a_notes_own_call_refused_because_the_http_peer_was_down_is_not_in_flight_for_ever_the_queue_embeds_the_note() {
+    // the second gap on the Lenovo: 451 notes whose own call was refused ("http is not connected") stayed "in flight" for ever, were never asked again, and had no vectors
+    let h = seat();
+    h.write("Vm:http", "link", json!("gone"), "person");
+    h.pump();
+    h.set_linked("http", false);
+    box_(&h);
+    h.write("Box:a", "note", json!(["Memory:n1", "A note about dogs."]), "person");
+    h.pump();
+    assert_ne!(h.get("Fetch:recall:note:Memory:n1", "refused"), J::Null, "the note's own call was refused: the peer is down");
+    assert_eq!(request(&h), J::Null);
+    h.set_linked("http", true);
+    h.write("Vm:http", "link", json!("up"), "person");
+    h.pump();
+    assert_eq!(inputs(&h), ["A note about dogs."], "the queue embeds the note whose call was refused");
 }
 
 #[test]

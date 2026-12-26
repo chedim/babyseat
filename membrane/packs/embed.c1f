@@ -57,7 +57,15 @@ EmbedQueue.run getter: ([b.started for b in instances('Boot') if b.started != No
 EmbedQueue.sig getter: str(this.run) + '/' + str(${'Doorbell:chat'}['at']) + '/' + str(len(this.asks))
 
 -- ---- the work: asks first (oldest first), then the backlog page (oldest first): the vectors land in text order, so the field (packs/field.c1f) moves its entities in that order ----
-EmbedQueue.asks getter: [${a}['of'] for a in sort_by([{'of': x.of, 'at': x.at or 0} for x in instances('Embed') if x.kind == 'ask' and x.state == 'pending'], 'at')]
+-- the asks waiting, oldest first; a text whose own recall call is out (`in_flight`) is not in the line: it waits for that call, and a line of such texts must never hide the texts behind it
+EmbedQueue.ask_rows getter: [r for r in sort_by([{'ask': x.eid, 'of': x.of, 'at': x.at or 0} for x in instances('Embed') if x.kind == 'ask' and x.state == 'pending'], 'at') if ${r['of']}['in_flight'] != True]
+EmbedQueue.asks getter: [${r}['of'] for r in this.ask_rows]
+-- THE ASK OF A TEXT THAT IS GONE (a recall's query note is dropped when its turn is over) is let go: its text is not known for ever, and a queue waits for the first text not known
+EmbedQueue.gone getter: [${r}['ask'] for r in head(this.ask_rows, 64) if endswith(str(why(${${r}['of']}['vec_todo'])), 'does not exist')]
+EmbedQueue.gone on-setter embed-gone:
+  WHEN len(this.gone) > 0:
+    FOR a IN this.gone:
+      (a).retire = True
 EmbedQueue.page_rows getter: sql("SELECT k, sk, row_number() OVER (ORDER BY sk) AS n FROM (SELECT k, substr(k, instr(k, ':message:') + 9) AS sk FROM c_field WHERE cls = 'Chat' AND k LIKE '%:body' AND instr(k, ':message:') > 0 AND json_extract(body, '$.props.text') IS NOT NULL AND json_extract(body, '$.props.embedded') IS NULL) WHERE sk > ?1 AND (?2 = ?2 OR ?2 IS NULL) AND (?3 = ?3 OR ?3 IS NULL) ORDER BY sk LIMIT 64", this.after or '', ${'membrane::Legacy:seat'}['tick'], ${'Doorbell:chat'}['at'])
 -- (no model or no server address: the backlog is not looked at, so reading it loads no stored text)
 EmbedQueue.page getter: this.page_rows if this.page_rows is List and this.model != None and this.backend != None else []
