@@ -169,6 +169,15 @@ tick(1203.5); assert.equal(get('DomNode:now:head:line').hidden, true, 'the line 
 write('DomNode:now:head', 'clicked', 1204.0); tick(1204.1);
 assert.equal(get('DomNode:now:head:line').text, 'Again!', 'the next click is the next poke');
 
+// a HIDDEN tab: the head does no work (no sweep, no mouth step, no turned frame): after the page says it is hidden, ticks write nothing of the head; shown again it runs
+f.load('Conn:page', 'Conn', '{}'); write('VoicePage:main', 'speaking', true); write('Conn:page', 'hidden', true); f.drain();
+const hid = []; for (let i = 0; i < 30; i++) { t += 0.1; f.tick(t); hid.push(...JSON.parse(f.drain()).writes.filter((w) => String(w.eid).startsWith('HeadView:') || String(w.eid).startsWith('FaceRow:') || String(w.eid).startsWith('DomNode:now:head'))); }
+assert.equal(hid.length, 0, 'a hidden page draws no head frame: ' + JSON.stringify(hid).slice(0, 300));
+write('Conn:page', 'hidden', false); f.drain();
+const shown = []; for (let i = 0; i < 30; i++) { t += 0.1; f.tick(t); shown.push(...JSON.parse(f.drain()).writes.filter((w) => String(w.eid).startsWith('FaceRow:'))); }
+assert.ok(shown.length > 0, 'shown again, the head draws');
+write('VoicePage:main', 'speaking', false);
+
 // while the Now page is not drawn the head does no work: no tick writes anything of it (not its state, not its nodes)
 write('VoicePage:main', 'running', false); write('HeadView:main', 'on', false);
 f.drain();
