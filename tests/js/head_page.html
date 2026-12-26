@@ -63,6 +63,7 @@ try {
     snap, face, frame,
     voice: async (on) => { pack('VoicePage:main', 'running', on); await frame(); await frame(); },
     clock: (on) => { if (on) host.run_clock(100); else host.stop_clock(); },
+    retry: () => { pack('HeadView:main', 'slow', null); pack('HeadView:main', 'mark', null); },   // a grid the pace marked slow while the page loaded is tried again
     turn: async (yaw, pitch) => { pack('HeadView:main', 'yaw', yaw); pack('HeadView:main', 'pitch', pitch); await frame(); await frame(); },
     mood: async (word, dials) => { pack('NowView:main', 'st', { mood_word: word, mood: dials || null }); await frame(); await frame(); },
     speaking: async (on) => { pack('VoicePage:main', 'speaking', on); await frame(); },

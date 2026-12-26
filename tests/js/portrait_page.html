@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<!-- The portrait of a reply on the real page host with the real stylesheet (docs/messenger.md, "The portrait of the reply"). Run by portrait_page.test.mjs in headless Chrome. -->
+<!-- The chat of the Now page (one backdrop head, groups, the two-slot window) on the real page host with the real stylesheet (docs/messenger.md, "The chat on the Now page"). Run by portrait_page.test.mjs in headless Chrome. -->
 <link rel="stylesheet" href="/membrane/apps/barest.c1f/ui/app.css">
 <style>html, body { margin: 0; height: 100%; } #mount, [data-key="DomNode:shell:slot:now"] { position: fixed; inset: 0; }</style>
 <body>
@@ -22,14 +22,9 @@ try {
   for (const [e, c] of [['Nav:now', 'Nav'], ['NowView:main', 'NowView'], ['VoicePage:main', 'VoicePage'], ['Fetch:now:chat', 'Fetch'], ['Fetch:now:send', 'Fetch']]) load(e, c);
   pack('Nav:now', 'active', true); await new Promise(r => setTimeout(r, 100));
   pack('NowView:main', 'st', { mood_word: 'happy' });
-  pack('NowView:main', 'chat', [
-    { id: 'a-1', text: 'hello', sent_by: '', at: 1797921000 },
-    { id: 'a-2', text: '', response: 'Hello! I was a little worried about the build, but it is fine now.', sent_by: 'reactor', at: 1797921010, mood: 'worried' },
-    { id: 'a-3', text: '', response: 'A second answer, when nothing in particular was on my mind.', sent_by: 'reactor', at: 1797921020 },
-    { id: 'a-4', text: '', response: 'And this one, the newest, follows my face now.', sent_by: 'reactor', at: 1797921030, mood: 'sad' },
-  ]);
-  for (let i = 0; i < 100 && document.querySelectorAll('.nv-face').length < 3; i++) await new Promise(r => setTimeout(r, 50));
-  window.api = { chat: (rows) => pack('NowView:main', 'chat', rows), mood: (w) => pack('NowView:main', 'st', { mood_word: w }) };
+  pack('NowView:main', 'chat', []);
+  for (let i = 0; i < 100 && document.querySelectorAll('.nv-head text').length < 1; i++) await new Promise(r => setTimeout(r, 50));
+  window.api = { chat: (rows) => pack('NowView:main', 'chat', rows), mood: (w) => pack('NowView:main', 'st', { mood_word: w }), pause: (on) => pack('NowView:main', 'st', { mood_word: 'happy', paused: on }) };
   res.ready = true; res.errors = host.errors;
 } catch (e) { res.error = String(e && e.stack || e); }
 res.done = true; document.getElementById('result').textContent = JSON.stringify(res);

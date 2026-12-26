@@ -30,20 +30,21 @@ f.load('Fetch:now:chat', 'Fetch', '{}'); f.load('Fetch:now:send', 'Fetch', '{}')
 write('Nav:now', 'active', true);
 tick(1000.0);
 
-// no voice client reported yet: the conversation is the page, the head is not shown
-assert.equal(get('DomNode:now:head').hidden, true, 'the head is hidden outside voice mode');
+// no voice client reported yet: the conversation is the page, the head is its backdrop
+assert.notEqual(get('DomNode:now:head').hidden, true, 'the head is the backdrop of the chat: shown outside voice mode');
+assert.doesNotMatch(get('DomNode:now:head').class, /nv-voice|nv-paused/, 'dimmed, not paused');
 assert.notEqual(get('DomNode:now:ex').hidden, true, 'the exchange shows');
 assert.equal(get('DomNode:now:main').class, 'nv-main');
 
 // the client reports it is there but off: the mic button appears, the page is the same
 write('VoicePage:main', 'running', false);
 assert.equal(get('DomNode:now:mic').hidden, false, 'the mic button appears once a voice client has reported');
-assert.equal(get('DomNode:now:head').hidden, true);
+assert.notEqual(get('DomNode:now:head').hidden, true);
 const micBefore = { parent: get('DomNode:now:mic').parent, tag: get('DomNode:now:mic').tag };
 
 // voice mode on: the conversation goes, the head comes, the mic is the SAME node in the SAME box
 write('VoicePage:main', 'running', true);
-assert.equal(get('DomNode:now:head').hidden, false, 'the head shows in voice mode');
+assert.match(get('DomNode:now:head').class, /\bnv-voice\b/, 'the head is undimmed in voice mode');
 assert.equal(get('DomNode:now:ex').hidden, true, 'the exchange is not in voice mode');
 assert.equal(get('DomNode:now:asks').hidden, true, 'the open cards are not in voice mode');
 assert.match(get('DomNode:now:main').class, /\bnv-voice\b/, 'the column takes the voice layout');
@@ -52,7 +53,7 @@ assert.equal(get('DomNode:now:mic').parent, micBefore.parent, 'the mic stays in 
 assert.equal(get('DomNode:now:mic').tag, micBefore.tag);
 assert.equal(get('DomNode:now:mic').hidden, false);
 assert.equal(get('DomNode:now:head').parent, 'DomNode:now:main', 'the head is in the column, where the conversation was');
-assert.equal(get('DomNode:now:head').before, 'DomNode:now:form', 'above the composer (the mic)');
+assert.equal(get('DomNode:now:head').before, 'DomNode:now:ex', 'first in the column, behind the chat');
 // the head is a div holding one svg of text rows (no control of its own: the mic is the page's); the page measures it for the grid
 assert.deepEqual(['DomNode:now:head', 'DomNode:now:head:cells'].map((e) => get(e).tag), ['div', 'svg']);
 assert.equal(get('DomNode:now:head').measure, true, 'the host reports the head\'s box');
@@ -61,7 +62,7 @@ for (const e of ['DomNode:now:head', 'DomNode:now:head:cells']) for (const k of 
 
 // voice mode off: the conversation is back as it was
 write('VoicePage:main', 'running', false);
-assert.equal(get('DomNode:now:head').hidden, true);
+assert.doesNotMatch(get('DomNode:now:head').class, /nv-voice/);
 assert.equal(get('DomNode:now:ex').hidden, false);
 assert.equal(get('DomNode:now:asks').hidden, false);
 assert.equal(get('DomNode:now:main').class, 'nv-main');
@@ -168,9 +169,9 @@ tick(1203.5); assert.equal(get('DomNode:now:head:line').hidden, true, 'the line 
 write('DomNode:now:head', 'clicked', 1204.0); tick(1204.1);
 assert.equal(get('DomNode:now:head:line').text, 'Again!', 'the next click is the next poke');
 
-// outside voice mode the head does no work: no tick writes anything of it (not its state, not its nodes)
-write('VoicePage:main', 'running', false);
+// while the Now page is not drawn the head does no work: no tick writes anything of it (not its state, not its nodes)
+write('VoicePage:main', 'running', false); write('HeadView:main', 'on', false);
 f.drain();
 const mine = []; for (let i = 0; i < 20; i++) { t += 0.1; f.tick(t); mine.push(...JSON.parse(f.drain()).writes.filter((w) => String(w.eid).startsWith('HeadView:') || String(w.eid).startsWith('FaceRow:') || String(w.eid).startsWith('DomNode:now:head'))); }
-assert.deepEqual(mine, [], 'the head writes nothing per tick while voice mode is off');
+assert.deepEqual(mine, [], 'the head writes nothing per tick while the page is not drawn');
 console.log('ok head_view');

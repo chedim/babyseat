@@ -35,6 +35,6 @@ f.write('NowView:main', 'chat', JSON.stringify([
   { id: 'membrane--Chat-main-7', text: '', response: 'hello', sent_by: 'reactor', at: 1797921083 },
 ]), now);
 f.drain();
-const lines = JSON.parse(f.get('NowView:main')).lines_pair;
+const lines = JSON.parse(f.get('NowView:main')).lines_st;
 assert.match(lines[lines.length - 1].t, /^Answered at \d\d:\d\d in 01:23$/);
 console.log('ok now_view answered at');

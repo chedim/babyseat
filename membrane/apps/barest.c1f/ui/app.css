@@ -191,9 +191,6 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .fflagt.ask { fill: var(--note-ink); font-weight: 650; }
 .nv-asks:empty, .nv-exchange:empty { display: none; }
 .nv-me { align-self: flex-end; max-width: 90%; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: var(--accent); color: var(--accent-ink); font: 15px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; }
-.nv-face { align-self: start; justify-self: center; width: 8em; aspect-ratio: 4 / 3; }
-.nv-pcells .nv-hg, .nv-pcells .nv-ha { font-weight: 700; }
-.nv-pcells { display: block; width: 100%; height: 100%; fill: var(--accent); user-select: none; -webkit-user-select: none; pointer-events: none; }
 .nv-seat { align-self: flex-start; max-width: 94%; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: var(--seat); font: 15px/1.55 var(--sans); white-space: pre-wrap; word-break: break-word; }
 .nv-st { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px; border-radius: 999px; background: var(--seat); color: var(--mute); font: 600 11px var(--sans); letter-spacing: .02em; }
 .nv-st::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
@@ -241,24 +238,26 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .nv-go:hover, .nv-go:focus-visible { border-color: var(--glow); outline: none; }
 @keyframes nv-breathe { 50% { opacity: .45; } }
 /* the conversation: in the middle of the scene (the scene keeps clear of it); the answer is the thing read most */
-.nv-main { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; width: min(700px, 88vw); max-height: 68vh; display: flex; flex-direction: column; gap: 12px; padding: 20px 22px;
-  border: 1px solid color-mix(in srgb, var(--mood, var(--line2)) 42%, var(--line2)); border-radius: 20px; background: var(--panel); backdrop-filter: blur(14px); box-shadow: 0 0 0 1px color-mix(in srgb, var(--mood, var(--glow)) 18%, transparent), 0 0 42px 2px color-mix(in srgb, var(--mood, var(--glow)) 18%, transparent), 0 24px 70px rgba(0, 0, 0, .55); overflow: hidden; }
+.nv-main { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; width: min(700px, 88vw); height: 68vh; max-height: 68vh; display: flex; flex-direction: column; gap: 12px; padding: 21px 23px;
+  border: 0; background: none; box-shadow: none; overflow: hidden; }   /* no frame, no card, no glow: the chat stands on the head (docs/messenger.md) */
 .nv-asks, .nv-exchange { display: flex; flex-direction: column; gap: 10px; padding: 0; border: 0; background: none; box-shadow: none; }
 .nv-asks:empty, .nv-exchange:empty { display: none; }
 .nv-asks { color: var(--warn); }
 /* a long answer scrolls in its own area, with a scrollbar that is always there (the system's overlay bars hide until you scroll) */
 .nv-exchange { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; overscroll-behavior: contain; padding-right: 6px; }
 .nv-exchange::-webkit-scrollbar { width: 8px; } .nv-exchange::-webkit-scrollbar-track { background: transparent; } .nv-exchange::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 8px; }
-.nv-exchange:has(.nv-face:not([hidden])) { display: grid; grid-template-columns: 8.4em 1fr; column-gap: 8px; row-gap: 10px; align-content: start; }
-.nv-exchange:has(.nv-face:not([hidden])) > * { grid-column: 1 / -1; }
-.nv-exchange:has(.nv-face:not([hidden])) > .nv-face { grid-column: 1; }
-.nv-face[hidden] { display: none; }
-.nv-exchange:has(.nv-face:not([hidden])) > .nv-face:not([hidden]) + .nv-seat { grid-column: 2; }
 .nv-exchange { font-size: 16.5px; line-height: 1.65; min-height: 0; flex: 1 1 auto; overflow-y: auto; }
-/* the person's words quiet, Memo's answer large: no bubbles, no boxes; the panel's one border is the only one */
-.nv-me { align-self: stretch; max-width: none; padding: 0; border-radius: 0; background: none; color: var(--mute); font: 14px/1.5 var(--sans); }
-.nv-seat { align-self: stretch; max-width: none; padding: 0; border-radius: 0; background: none; color: var(--ink); font: 16.5px/1.65 var(--sans); }
-.nv-sep { align-self: stretch; border: 0; border-top: 1px solid var(--line2); margin: 4px 0 2px; }
+/* THE CHAT ON THE NOW PAGE (docs/messenger.md): two slots, one per speaker (`nv-gseat` left, `nv-gme` right), the older above the newer; a bubble per message, transparent so the head shows through; a long group scrolls inside its own slot */
+.nv-exchange { gap: 14px; overflow: hidden; padding-right: 0; justify-content: flex-end; }
+.nv-g { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 0 1 auto; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; overscroll-behavior: contain; }
+.nv-g[hidden] { display: none; }
+.nv-gseat { align-items: flex-start; } .nv-gme { align-items: flex-end; }
+.nv-old { order: 0; } .nv-new { order: 1; }
+.nv-exchange > .nv-st, .nv-exchange > .nv-sum { order: 2; }
+.nv-who { font: 700 11px var(--sans); letter-spacing: .12em; color: var(--mute); }
+.nv-me, .nv-seat { max-width: 86%; padding: 9px 14px; border-radius: 16px; font: 15px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; color: var(--ink); text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
+.nv-seat { align-self: flex-start; background: color-mix(in srgb, var(--glow) 9%, transparent); border: 1px solid color-mix(in srgb, var(--glow) 45%, transparent); border-bottom-left-radius: 4px; }
+.nv-me { align-self: flex-end; background: color-mix(in srgb, var(--ink) 7%, transparent); border: 1px solid color-mix(in srgb, var(--ink) 30%, transparent); border-bottom-right-radius: 4px; }
 .nv-st { background: none; padding: 0; color: var(--mute); }
 .nv-st.running { color: var(--glow); } .nv-st.running::before { background: var(--glow); }
 .nv-composer { display: block; flex: none; padding: 0; border: 0; box-shadow: none; background: none; }
@@ -278,9 +277,11 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .nv-main[hidden], .nv-issue[hidden] { display: none; }
 /* THE HEAD IN VOICE MODE (docs/console-face.md 5g): the conversation is not shown and Memo's head takes its place in the column; the column has the height a full conversation gives it (its max-height) and the text box and Send keep their room, hidden,
    so the mic stays where it is on the screen. */
-.nv-asks[hidden], .nv-exchange[hidden], .nv-head[hidden] { display: none; }
-/* voice mode: Memo's head is ASCII cells (SVG text rows, head_view.c1f) floating on the page: no panel, no frame, no shadow, no blur around it; the column keeps its size so the mic stays where it was */
-.nv-head { flex: 1 1 auto; min-height: 0; position: relative; overflow: hidden; border: 0; background: none; box-shadow: none; }
+.nv-asks[hidden], .nv-exchange[hidden] { display: none; }
+/* THE HEAD: one, large, dimmed, behind the chat (head_view.c1f); paused it is darker still; in voice mode it is undimmed and takes the column */
+.nv-head { position: absolute; inset: 0; z-index: -1; overflow: hidden; border: 0; background: none; box-shadow: none; opacity: .4; transition: opacity .6s; }
+.nv-head.nv-paused { opacity: .18; }
+.nv-head.nv-voice { position: relative; inset: auto; z-index: auto; flex: 1 1 auto; min-height: 0; opacity: 1; }
 .nv-headline { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--warn); }
 .nv-headline[hidden] { display: none; }
 .nv-headcells { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; pointer-events: none; }   /* the art cannot be selected, dragged or touched (docs/console-face.md 5g); the caption and the head's own box keep theirs */

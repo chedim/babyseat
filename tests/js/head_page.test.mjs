@@ -53,9 +53,9 @@ try {
     await call('api.voice(true)'); await sleep(300);
     const voice = await call('api.snap()'); const face = await call('api.face()');
     const tag = `${w}x${h}`;
-    // chat mode: the conversation fills the column, the text box shows, no head
-    assert.ok(['flex', 'grid'].includes(chat.ex), tag + ': chat mode shows the exchange (a grid while a portrait is in it)');
-    assert.equal(chat.head, 'none', tag + ': chat mode has no head');
+    // chat mode: the conversation fills the column, the text box shows, the head is the backdrop
+    assert.equal(chat.ex, 'flex', tag + ': chat mode shows the exchange');
+    assert.notEqual(chat.head, 'none', tag + ': chat mode has the head, behind the chat');
     assert.equal(chat.ta, 'visible'); assert.equal(chat.send, 'visible');
     // voice mode: the conversation and the text box are gone, the head takes the place
     assert.equal(voice.ex, 'none', tag + ': voice mode has no exchange'); assert.equal(voice.asks, 'none');
@@ -99,7 +99,7 @@ try {
     let hp = 'happy'; for (let k = 0; k < 40; k++) { const f = await call('api.face()'); if (JSON.stringify(f.g) === JSON.stringify(golden[f.H + ':happy'].g)) break; await sleep(100); }
     sameAsConsole(await call('api.face()'), hp);
     if (w === 1200) {   // nobody pins the turn: the head sweeps by itself, so the cells change within a few seconds (the idle turn)
-      await call('api.clock(true)'); await call('api.turn(null, null)'); const first = JSON.stringify((await call('api.face()')).g); let moved = false;
+      await call('api.clock(true)'); await call('api.retry()'); await call('api.turn(null, null)'); const first = JSON.stringify((await call('api.face()')).g); let moved = false;
       for (let k = 0; k < 40 && !moved; k++) { await sleep(250); moved = JSON.stringify((await call('api.face()')).g) !== first; }
       assert.ok(moved, 'the idle turn changes the cells on the page'); await call('api.clock(false)'); await call('api.turn(0, 0)');
     }
@@ -109,7 +109,7 @@ try {
     }
     // voice mode off: the page is as it was
     await call('api.voice(false)'); const back = await call('api.snap()');
-    assert.ok(['flex', 'grid'].includes(back.ex)); assert.equal(back.head, 'none'); assert.equal(back.ta, 'visible');
+    assert.ok(back.ex === 'flex'); assert.notEqual(back.head, 'none'); assert.equal(back.ta, 'visible');
     near(back.mic.x, chat.mic.x, tag + ' the mic x after'); near(back.mic.y, chat.mic.y, tag + ' the mic y after');
   }
   assert.equal(r.buttons, 1, 'one mic control');

@@ -1,5 +1,5 @@
-// The portrait of a reply in headless Chrome, with the real stylesheet (docs/messenger.md): the face stands BESIDE the reply's bubble, to its left, level with its first line,
-// small enough to read as a portrait; SHOTS=<folder> saves a PNG of the chat there.
+// The chat on the Now page in headless Chrome, with the real stylesheet (docs/messenger.md, "The chat on the Now page"): one head behind the chat, the groups by sender,
+// the window of two groups, the frameless chat, the paused backdrop. SHOTS=<folder> saves PNGs of the chat there.
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { mkdtempSync, rmSync, readFileSync, writeFileSync } from 'node:fs';
@@ -35,44 +35,53 @@ try {
   assert.equal(r.error, undefined, r.error);
   assert.deepEqual(r.errors, {});
   const shots = process.env.SHOTS || '';
-  for (let i = 0; i < 100 && (await ev("[...document.querySelectorAll('.nv-face:not([hidden])')].filter((n) => n.querySelectorAll('text').length === 32).length")) < 3; i++) await sleep(100);
-  const rects = await ev(`JSON.stringify({ faces: [...document.querySelectorAll('.nv-face:not([hidden])')].map((n) => ({ t: n.querySelectorAll('text').length, r: n.getBoundingClientRect().toJSON() })), seats: [...document.querySelectorAll('.nv-seat')].map((n) => n.getBoundingClientRect().toJSON()) })`);
-  const g = JSON.parse(rects);
-  if (shots) { const png = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(shots, 'portrait.png'), Buffer.from(png.result.data, 'base64')); }
-  assert.equal(g.faces.length, 3); assert.equal(g.seats.length, 3);
-    g.faces.forEach((f, i) => {
-    assert.equal(f.t, 32, `face ${i}: sixteen rows of two layers of text`);
-    const s = g.seats[i];
-    assert.ok(f.r.x + f.r.width <= s.x + 1, `face ${i} is left of its bubble`);
-    assert.ok(f.r.y < s.y + s.height && f.r.y + f.r.height > s.y, `face ${i} is level with its bubble`);
-    assert.ok(f.r.width >= 48 && f.r.height >= 48, `face ${i} is big enough to read`);
-  });
-  // THE COST, measured: 20 replies of five moods; the time from the write to the last portrait painted, the DOM it holds, and the main thread's long tasks over three idle seconds
-  const longs = async (ms) => ev(`new Promise((res) => { let sum = 0, n = 0; const o = new PerformanceObserver((l) => { for (const e of l.getEntries()) { sum += e.duration; n++; } }); o.observe({ entryTypes: ['longtask'] }); setTimeout(() => { o.disconnect(); res(JSON.stringify({ sum, n })); }, ${ms}); })`).then(JSON.parse);
-  const idle3 = await longs(3000);
-  const words = ['neutral', 'happy', 'worried', 'curious', 'excited'];
-  const rows = [{ id: 'b-0', text: 'hello', sent_by: '', at: 1797922000 }, ...Array.from({ length: 20 }, (_, i) => ({ id: 'b-' + (i + 1), text: '', response: 'Answer number ' + (i + 1), sent_by: 'reactor', at: 1797922001 + i, mood: words[i % 5] }))];
-  await ev(`window.__t = performance.now(); api.chat(${JSON.stringify(rows)}); 0`);
-  let t0 = -1;
-  for (let i = 0; i < 300 && t0 < 0; i++) { await sleep(50); const done = await ev("document.querySelectorAll('.nv-face:not([hidden])').length >= 20 && [...document.querySelectorAll('.nv-face:not([hidden])')].every((n) => n.querySelectorAll('text').length === 32 && [...n.querySelectorAll('text')].some((x) => x.textContent.trim() !== ''))"); if (done) t0 = await ev('performance.now() - window.__t'); }
-  assert.ok(t0 >= 0, '20 portraits were not drawn in 15 s: ' + await ev("[...document.querySelectorAll('.nv-face:not([hidden])')].map((n) => n.dataset.key.slice(14) + ':' + n.querySelectorAll('text').length + ':' + [...n.querySelectorAll('text')].filter((x) => x.textContent.trim() !== '').length).join(' ')"));
-  const dom = await ev("document.querySelectorAll('*').length");
-  const faceNodes = await ev("document.querySelectorAll('.nv-face:not([hidden]), .nv-face:not([hidden]) *').length");
-  const idle20 = await longs(3000);
-  const t1 = await ev(`(async () => { const t = performance.now(); api.mood('surprised'); await new Promise((r) => setTimeout(r, 0)); while (![...document.querySelectorAll('.nv-face:not([hidden])')].pop().querySelector('text').getAttribute('data-x') && false) break; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))); return performance.now() - t; })()`);
-  if (shots) { const png = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(shots, 'portrait-head-20.png'), Buffer.from(png.result.data, 'base64')); }
-  console.log(`portrait cost: 20 replies drawn in ${Math.round(t0)} ms; DOM ${dom} nodes (${faceNodes} in the portraits); long tasks over 3 idle s: ${JSON.stringify(idle3)} with 3 replies, ${JSON.stringify(idle20)} with 20; a new mood of the newest ${Math.round(t1)} ms`);
-  assert.ok(idle20.sum <= idle3.sum + 100, 'the idle chat does not cost more with 20 portraits than with 3');
-  // THE CUT (docs/messenger.md, "The window"): a person writes, the window keeps fewer messages, and every head still on the page belongs to a message still on the page
-  const keep = [{ id: 'b-0', text: 'hello', sent_by: '', at: 1797922000 }, ...rows.slice(1, 4), { id: 'b-p', text: 'a boop', sent_by: '', at: 1797922100 }];
-  await ev(`api.chat(${JSON.stringify(keep)}); 0`);
-  await sleep(1500);
-  const orphans = JSON.parse(await ev(`JSON.stringify({ items: [...document.querySelectorAll('[data-key^="DomNode:now:i:"]')].map((n) => n.dataset.key), faces: [...document.querySelectorAll('[data-key^="DomNode:now:f:"]')].map((n) => n.dataset.key).filter((k) => /^DomNode:now:f:[0-9]+$/.test(k)) })`));
-  const live = new Set(orphans.items.map((k) => k.slice('DomNode:now:i:'.length)));
-  const stray = orphans.faces.filter((k) => !live.has(k.slice('DomNode:now:f:'.length)));
-  assert.deepEqual(stray, [], 'a head of a message that is gone stayed on the page: ' + JSON.stringify(stray));
-  await ev(`api.chat(${JSON.stringify([...keep, { ...rows[5], id: 'b-q', at: 1797922200 }])}); 0`);
-  for (let i = 0; i < 60 && (await ev("document.querySelectorAll('.nv-face:not([hidden])').length")) < 1; i++) await sleep(100);
-  assert.ok((await ev("document.querySelectorAll('.nv-face:not([hidden])').length")) >= 1, 'the head of the reply that follows the cut is drawn');
+  const snap = (name) => shots && send('Page.captureScreenshot', { format: 'png' }).then((png) => writeFileSync(path.join(shots, name), Buffer.from(png.result.data, 'base64')));
+  const waitFor = async (expr, what) => { for (let i = 0; i < 100; i++) { if (await ev(expr)) return; await sleep(50); } assert.fail('never: ' + what); };
+  // the view: for each slot, hidden, the bubbles it holds (the messages' own words), its place on the screen
+  const view = async () => JSON.parse(await ev(`JSON.stringify(Object.fromEntries(['seat', 'me'].map((w) => { const n = document.querySelector('[data-key="DomNode:now:g:' + w + '"]'); if (!n) return [w, null]; const cs = getComputedStyle(n); const r = n.getBoundingClientRect();
+    return [w, { shown: cs.display !== 'none', order: Number(cs.order), y: r.y, bubbles: [...n.querySelectorAll('.nv-seat, .nv-me')].map((b) => b.textContent.trim()), bx: [...n.querySelectorAll('.nv-seat, .nv-me')].map((b) => b.getBoundingClientRect().toJSON()) }]; })))`));
+  const shown = (v) => ({ old: Object.values(v).filter((s) => s && s.shown).sort((a, b) => a.order - b.order).map((s) => s.bubbles) });
+  const row = (id, who, text, at) => who === 'me' ? { id, text, sent_by: '', at } : { id, text: '', response: text, sent_by: 'reactor', at };
+  const A = row('c-1', 'me', 'A', 1797923001), B = row('c-2', 'me', 'B', 1797923002), C = row('c-3', 'seat', 'C', 1797923003), D = row('c-4', 'seat', 'D', 1797923004), E = row('c-5', 'me', 'E', 1797923005), F = row('c-6', 'seat', 'F', 1797923006);
+  const put = async (rows, then) => { await ev(`api.chat(${JSON.stringify(rows)}); 0`); await waitFor(`[...document.querySelectorAll('.nv-seat, .nv-me')].map((b) => b.textContent.trim()).join('') !== ''`, 'the bubbles'); await sleep(250); return view(); };
+
+  // ONE portrait: a single head on the whole page, behind the chat, drawn as the real head (rows of text); none beside a message
+  assert.equal(await ev("document.querySelectorAll('.nv-head').length"), 1, 'one head on the page');
+  assert.equal(await ev("document.querySelectorAll('.nv-face, [data-key^=\"DomNode:now:f:\"]').length"), 0, 'no portrait beside a message');
+  await waitFor("document.querySelectorAll('.nv-head text').length > 0", 'the head is drawn');
+  const geo = JSON.parse(await ev("JSON.stringify({ head: document.querySelector('.nv-head').getBoundingClientRect().toJSON(), main: document.querySelector('[data-key=\"DomNode:now:main\"]').getBoundingClientRect().toJSON(), bs: getComputedStyle(document.querySelector('[data-key=\"DomNode:now:main\"]')).boxShadow, bw: getComputedStyle(document.querySelector('[data-key=\"DomNode:now:main\"]')).borderTopWidth, bg: getComputedStyle(document.querySelector('[data-key=\"DomNode:now:main\"]')).backgroundColor })"));
+  assert.ok(geo.head.width >= 200 && geo.head.height >= 200, 'the head is large: ' + JSON.stringify(geo.head));
+  assert.ok(geo.head.x < geo.main.x + geo.main.width && geo.head.x + geo.head.width > geo.main.x && geo.head.y < geo.main.y + geo.main.height && geo.head.y + geo.head.height > geo.main.y, 'the head is behind the chat');
+  assert.equal(geo.bs, 'none', 'no glow box'); assert.equal(geo.bw, '0px', 'no frame'); assert.ok(geo.bg === 'rgba(0, 0, 0, 0)' || geo.bg === 'transparent', 'no card: ' + geo.bg);
+
+  // THE GROUPS AND THE TWO-SLOT WINDOW (the operator's example): A, B from the person; C, D from Memo; E the person; F Memo
+  let v = await put([A, B]);
+  assert.deepEqual(shown(v).old, [['A', 'B']], 'A, B: one group (AB)');
+  assert.equal(v.seat.shown, false, 'Memo has no group yet');
+  v = await put([A, B, C]);
+  assert.deepEqual(shown(v).old, [['A', 'B'], ['C']], 'C closes AB and opens C, under it');
+  assert.ok(v.me.y < v.seat.y, 'the older group above, the newer below');
+  assert.ok(v.seat.bx[0].x < v.me.bx[0].x, 'Memo on the left, the person on the right');
+  v = await put([A, B, C, D]);
+  assert.deepEqual(shown(v).old, [['A', 'B'], ['C', 'D']], 'D joins C');
+  snap('portrait-chat.png');
+  v = await put([A, B, C, D, E]);
+  assert.deepEqual(shown(v).old, [['C', 'D'], ['E']], 'E opens a group and bumps AB out of the view');
+  assert.ok(v.seat.y < v.me.y, 'the order follows the newest');
+  v = await put([A, B, C, D, E, F]);
+  assert.deepEqual(shown(v).old, [['E'], ['F']], 'F opens a group and bumps CD out of the view');
+  snap('portrait-chat-ef.png');
+
+  // PAUSED: the same head, darker
+  const op = () => ev("Number(getComputedStyle(document.querySelector('.nv-head')).opacity)");
+  const live = await op();
+  await ev("api.pause(true); 0"); await sleep(900);
+  const dim = await op();
+  assert.ok(live > 0 && live < 1, 'the backdrop is dimmed: ' + live);
+  assert.ok(dim < live, `paused is darker than running: ${dim} < ${live}`);
+  snap('portrait-paused.png');
+  await ev("api.pause(false); 0"); await sleep(900);
+  assert.equal(await op(), live, 'running again');
+  assert.deepEqual(r.errors, {});
   console.log('ok portrait_page');
 } finally { br.kill(); srv.kill(); await sleep(300); rmSync(prof, { recursive: true, force: true }); }
