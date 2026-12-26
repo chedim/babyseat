@@ -43,3 +43,12 @@ fn the_docs_name_no_property_of_a_process_or_an_act_the_peer_does_not_publish() 
     let os = text("membrane/apps/barest.c1f/help/os.md");
     for p in PROCESS_PROPS.iter().chain(PROCESS_READS.iter()).chain(ACT_PROPS.iter()) { assert!(os.contains(p), "help/os.md says what `{p}` is"); }
 }
+
+/// operator 2026-12-26: Memo read `Vm:legion-os.up` (there is none: the flag is `link`), rewrote a Process that had started (one-shot) and left a new one unattached
+#[test]
+fn the_os_help_says_the_peers_flag_is_link_a_started_process_is_refused_and_a_new_key_is_attached_in_the_same_edit() {
+    let t = text("membrane/apps/barest.c1f/help/os.md");
+    assert!(t.contains("`Vm:<ns>.link`") && t.contains("`up` is not a property"), "the up flag of a peer is `Vm:<ns>.link`");
+    assert!(t.contains("a write to a Process that has started is refused"), "a started Process is refused a write");
+    assert!(t.contains("use a NEW key and attach it in the same `edit`"), "the way out");
+}

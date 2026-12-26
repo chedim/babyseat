@@ -994,6 +994,39 @@ fn the_example_the_predict_question_shows_is_taken_by_the_loader_and_settles() {
     assert_eq!(h.get("Memory:color", "text"), json!("five"), "its branch ran: {}", h.get(&ps[0], "result"));
     for p in &ps { assert!(h.get(p, "state") != J::Null); }
 }
+/// a condition that names a property the entity does not have can never become true: it is refused in words with the properties the entity has, not left to settle `miss` for ever (docs/reactor.md, "A prediction names a property that is there")
+#[test]
+fn a_prediction_naming_a_property_the_entity_does_not_have_is_refused_with_the_properties_it_has() {
+    let h = host();
+    staged(&h);
+    h.born("Vm:peerx", "Vm", props(json!({"link": "up"})), "person");
+    h.pump();
+    to_predict(&h);
+    say(&h, "Reactor-1-3", json!([["${'Vm:peerx'}['up'] == 'true'", "600", "", ""]]));
+    let m = mist(&h);
+    assert!(m.contains("up") && m.contains("Vm:peerx") && m.contains("link"), "the refusal names the property and the ones there are: {m}");
+    assert!(!h.exists("Prediction:Reactor-1-3-0"), "nothing was made");
+}
+#[test]
+fn a_prediction_naming_a_property_the_entity_has_is_taken() {
+    let h = host();
+    staged(&h);
+    h.born("Vm:peerx", "Vm", props(json!({"link": "up"})), "person");
+    h.pump();
+    to_predict(&h);
+    say(&h, "Reactor-1-3", json!([["${'Vm:peerx'}['link'] == 'up'", "600", "", ""]]));
+    assert_eq!(mist(&h), "", "taken");
+    assert!(h.exists("Prediction:Reactor-1-3-0"));
+}
+/// an entity of a peer shows the properties it has now (a Process has no `output` before it ran): not checked
+#[test]
+fn a_prediction_about_an_entity_of_a_peer_is_not_checked_for_its_properties() {
+    let h = host();
+    staged(&h);
+    to_predict(&h);
+    say(&h, "Reactor-1-3", json!([["${'os::Process:p1'}['output'] != None", "600", "", ""]]));
+    assert_eq!(mist(&h), "", "taken");
+}
 /// a promise is a Prediction (docs/reactor.md, "A promise is a Prediction"): written in the turn, it settles `miss` on its own when the time passes and the next question shows it
 #[test]
 fn a_promise_written_as_a_prediction_that_is_not_kept_settles_miss_and_the_next_question_shows_it() {
