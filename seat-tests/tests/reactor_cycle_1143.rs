@@ -436,11 +436,11 @@ fn only_predict_exits_to_earlier_stages() {
     let h = host();
     staged(&h);
     let ex = h.get("Reactor:1", "sexits");
-    assert_eq!(ex["predict"], json!(["examine", "think", "edit", "fork", "hold", "release", "learn", "advance", "say"]));
+    assert_eq!(ex["predict"], json!(["examine", "think", "edit", "fork", "hold", "release", "learn", "advance", "chat"]));
     assert_eq!(ex["think"], json!(["predict", "edit", "fork", "hold", "release", "learn", "advance"]), "think still goes forward only");
-    assert_eq!(ex["edit"], json!(["fork", "hold", "release", "learn", "advance", "say"]), "edit still goes forward only");
+    assert_eq!(ex["edit"], json!(["fork", "hold", "release", "learn", "advance", "chat"]), "edit still goes forward only");
     assert_eq!(ex["fork"], json!(["hold", "release", "learn", "advance"]));
-    assert_eq!(ex["examine"], json!(["think", "predict", "edit", "fork", "hold", "release", "learn", "advance", "say"]));
+    assert_eq!(ex["examine"], json!(["think", "predict", "edit", "fork", "hold", "release", "learn", "advance", "chat"]));
 }
 
 #[test]
