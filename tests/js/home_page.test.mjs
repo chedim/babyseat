@@ -45,6 +45,28 @@ try {
   assert.deepEqual(await call(`[...document.querySelectorAll('.nv-bar .nv-go')].map((e) => e.textContent)`), ['Home', 'Timeline'], 'the strip over the surround lists the same');
   await shot('home-chat.png');
 
+  // typing: a printable key with nothing editable focused jumps into the composer (docs/shell-activities.md, "What receives a keypress")
+  const press = async (key, mods = 0, text = key.length === 1 ? key : undefined) => { const o = { key, modifiers: mods, ...(text && !(mods & 3) ? { text } : {}) }; await send('Input.dispatchKeyEvent', { type: text && !(mods & 3) ? 'keyDown' : 'rawKeyDown', ...o }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key, modifiers: mods }); await sleep(150); };
+  const active = () => call(`(() => { const a = document.activeElement; return a ? (a.dataset.key || a.tagName.toLowerCase()) : null; })()`);
+  const draft = () => call(`document.querySelector('[data-key="DomNode:now:input"]').value`);
+  const clear = () => call(`(() => { const i = document.querySelector('[data-key="DomNode:now:input"]'); i.value = ''; i.dispatchEvent(new Event('input')); i.blur(); document.activeElement.blur(); })()`);
+  await call(`(() => document.activeElement.blur())()`); await press('a');
+  assert.equal(await draft(), 'a', 'typing with the focus on the body lands in the composer'); assert.equal(await active(), 'DomNode:now:input');
+  await press('b'); assert.equal(await draft(), 'ab', 'the next key stays in the composer');
+  await press('Escape'); assert.equal(await active(), 'body', 'Escape gives the focus back to the body'); await clear();
+  await press('a', 2); await press('F5'); await press('Tab'); assert.equal(await draft(), '', 'ctrl+a, F-keys and Tab are not typed');
+  await call(`(() => { const c = document.querySelector('canvas') || document.querySelector('.nowview'); c.tabIndex = 0; c.focus(); })()`); await press('c');
+  assert.equal(await draft(), 'c', 'typing with the focus on the surround'); await clear();
+  await call(`(() => { const b = document.querySelector('[data-key="DomNode:now:bar:go:timeline"]'); b.focus(); })()`); await press(' ');
+  assert.equal((await call('api.state()')).view, 'timeline', 'Space on a focused button still clicks it'); assert.equal(await draft(), '');
+  await call(`api.pack('Shell:main', 'push', { view: 'card', topic: null, at: 5 })`); await sleep(200);
+  await call(`(() => document.activeElement.blur())()`); await press('d');
+  assert.deepEqual(await call('api.state()'), { view: 'now', stack: [], away: false }, 'typing over a card or the Timeline goes home first');
+  assert.equal(await draft(), 'd'); assert.equal(await active(), 'DomNode:now:input'); await clear();
+  await call(`(() => { const t = document.createElement('input'); t.id = 'other'; document.body.append(t); t.focus(); })()`); await press('e');
+  assert.equal(await draft(), '', 'typing in another input stays there'); assert.equal(await call(`document.getElementById('other').value`), 'e'); await call(`document.getElementById('other').remove()`);
+  await call(`(() => document.querySelector('[data-key="DomNode:now:bar:go:home"]').click())()`); await sleep(200);
+
   // the nav click: the Timeline is drawn INTO the wide centre panel; the chat gives way; the surround stays drawn on all sides of it
   await call(`(() => document.querySelector('[data-key="DomNode:now:bar:go:timeline"]').click())()`); await sleep(400);
   assert.deepEqual(await call('api.state()'), { view: 'timeline', stack: [], away: true });

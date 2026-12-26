@@ -65,6 +65,7 @@ async function sign_in() {
   loadPacks(host, snap.packs || {});
   for (const e of snap.entities || []) host.feed(e.eid, e.cls, e.props, true);
   host.page.set('DomNode:page:html', document.documentElement);     // the theme: the shell writes `data-theme` on it (an allow-listed attribute)
+  host.track_typing();                                                // a printable key with nothing to take it goes to the composer (Shell:main.typed, now_view.c1f)
   host.track_hidden();                                                // Conn:page.hidden: the polls pause in a hidden tab
   link_facts(host);                                                   // Host:page: what the page holds, for the link pack (link_view.c1f) to tell the seat
   host.feed('Shell:main', 'Shell', { tz: -new Date().getTimezoneOffset() * 60, load_errors: host.errors }, true);

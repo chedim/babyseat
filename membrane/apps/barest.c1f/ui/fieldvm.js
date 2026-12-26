@@ -366,6 +366,20 @@ class Host {
     return () => doc.removeEventListener('visibilitychange', put);
   }
 
+  /** A printable key with nothing to take it goes to the chat (docs/shell-activities.md, "What receives a keypress"): the key is cancelled and written as `Shell:main.typed` {text, at}; the pack (now_view.c1f) brings the composer up and types it. Returns the function that stops it. */
+  track_typing(doc = document) {
+    const on = (ev) => {
+      if (ev.defaultPrevented || ev.isComposing || ev.key.length !== 1 || ev.ctrlKey || ev.metaKey || ev.altKey || ev.buttons) return;
+      const a = doc.activeElement;
+      if (a && a.closest && a.closest('input, textarea, select, button, a[href], [contenteditable]:not([contenteditable=false])')) return;
+      if (doc.querySelector('dialog[open], [aria-modal=true]')) return;
+      ev.preventDefault();
+      this.feed('Shell:main', 'Shell', { typed: { text: ev.key, at: this.now() } }, true);
+    };
+    doc.addEventListener('keydown', on);
+    return () => doc.removeEventListener('keydown', on);
+  }
+
   now() { return Date.now() / 1000; }
 
   /** The page's name for the engine (`Link:page.ns` of the snapshot): told once, before any pack runs (the engine needs it to know which ids are the seat's). An older engine has no such call. */
@@ -478,15 +492,17 @@ class Host {
     }
     this.made = new Set();
     for (const eid of touched.keys()) this.node(eid);
-    const scrolls = [];
+    const scrolls = [], focuses = [];
     for (const [eid, props] of touched) {
       const el = this.node(eid);
       for (const [k, v] of Object.entries(props)) {
         if (k === 'scroll') scrolls.push([el, eid, v]);          // after the round's other writes: the children it scrolls over are there
+        else if (k === 'focused') focuses.push([el, eid, k, v]); // and so is an element a write of this round shows (a focus on a hidden one does nothing)
         else this.set(el, eid, k, v);
       }
     }
     for (const [el, eid, v] of scrolls) this.scroll(el, eid, v);
+    for (const [el, eid, k, v] of focuses) this.set(el, eid, k, v);
     this.made = null;
   }
 

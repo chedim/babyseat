@@ -423,6 +423,23 @@ DomNode.value on-setter now-draft:
 DomNode.key on-setter now-enter:
   WHEN this.eid == 'DomNode:now:input' and ${this.key}['key'] == 'Enter' and not ${this.key}['shift'] and not ${this.key}['composing']:
     ('NowComposer:main').go = (${'NowComposer:main'}['go'] or 0) + 1
+-- a printable key typed with nothing to take it (the host's track_typing): home first (the composer is only there; the stack empties with the view), then the character is in the draft and the composer has the focus (when the panel was away, the focus waits for it to come back: now-typed-focus). Escape in the composer gives the focus back
+Shell.typed on-setter now-typed:
+  WHEN this.typed != None:
+    here = ${'DomNode:now:main'}['hidden'] != True
+    this.view = this.home
+    d = str(${'NowComposer:main'}['draft'] or '') + str(${this.typed}['text'])
+    ('NowComposer:main').draft = d
+    ('DomNode:now:input').value = d
+    ('DomNode:now:input').focused = True
+    this.typed = None if here else this.typed
+Shell.away on-setter now-typed-focus:
+  WHEN this.away != True and this.typed != None:
+    ('DomNode:now:input').focused = True
+    ('Shell:main').typed = None
+DomNode.key on-setter now-esc:
+  WHEN this.eid == 'DomNode:now:input' and ${this.key}['key'] == 'Escape':
+    ('DomNode:now:input').focused = False
 DomNode.submitted on-setter now-submit:
   WHEN this.eid == 'DomNode:now:form': ('NowComposer:main').go = (${'NowComposer:main'}['go'] or 0) + 1
 NowComposer.go on-setter now-send:

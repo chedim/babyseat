@@ -20,6 +20,7 @@ try {
   const pack = (eid, prop, v) => { host.f.write(eid, prop, JSON.stringify(v), 1); host.pending.push({ eid, prop, new: v }); host.flush(); };
   host.feed('Shell:main', 'Shell', { tz: 0 }, true);
   host.feed('Conn:page', 'Conn', { hidden: false }, true);
+  host.track_typing();
   pack('Shell:main', 'open', true);
   await frame();
   window.api = {
