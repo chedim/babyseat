@@ -1,23 +1,23 @@
 // THE PROJECT AS A STATION OF ROOMS AND CORRIDORS, DRAWN BY THE BROWSER (docs/babyide.md, "The station"; the file and class keep the name `ship`, the host hook and the `ship` value too): the engine decides WHAT (the modules, their states, the import edges,
 // the selection, the filter, who works where) and writes it as ONE value, the `ship` of one canvas DomNode; this module draws it in real 3D (a perspective projection on the 2D canvas, the faces sorted far to near and flat shaded: the painter's algorithm,
 // no library, no WebGL) and nothing else. The canvas is the SURROUND of the home ui's centre panel (docs/shell-activities.md). Every module is a ROOM (a flat box with a lit window strip and a door notch) on a coarse square grid; the rooms are grouped in four
-// WINGS by kind (engine south, peers north, packs east, apps west), joined by short corridors and a ring road, and the station grows cell by cell AROUND AN EMPTY CORE: the cells under the centre panel's projected footprint are reserved and never hold a room.
+// SECTORS by kind (engine south, peers north, packs east, apps west; a kind grows up and into the next sector when its own is full), joined by short corridors, and the station grows cell by cell in shells AROUND AN EMPTY CORE: the cells under the centre panel's projected footprint are reserved and never hold a room. The default camera is derived from the cells.
 // The imports are cables over the roofs with arrowheads for the selection; names are drawn for the rooms near the camera. The person orbits by dragging, zooms with the wheel, and a press that is not a drag (4 px) picks the room under it; the room under the
 // pointer is lit and named. There is NO loop at rest: a frame is drawn when the value changes, and one frame per change of the view (requestAnimationFrame is asked only then); a hidden page draws nothing and draws once when it is shown again.
 //
 //   new ShipCanvas(canvas, {onpick(name|null), onfail(why), raf, hidden})   `set(v)` takes {mods: [{n, l, k, s, i, u, w, d}], sel, pick, marks: {<module>: [...]}} or null (clear)
-//   partOf(mod)  coreOf(cam)  layoutOf(mods)  buildPart(mod, at)  buildParts(value)  pipesOf(built, v, hover)  labelsOf(built, cam, v, hover)  marksOf(v, name)  project(cam, W, H, p)  pointIn(poly, x, y)   the pure parts (tests/js/ship_canvas.test.mjs)
+//   partOf(mod)  coreOf(cam)  planOf(mods)  layoutOf(mods)  buildPart(mod, at)  buildParts(value)  pipesOf(built, v, hover)  labelsOf(built, cam, v, hover)  marksOf(v, name)  project(cam, W, H, p)  pointIn(poly, x, y)   the pure parts (tests/js/ship_canvas.test.mjs)
 
 const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 // PROPOSALS, NOT APPROVED (docs/babyide.md): a grid cell, the tallest room, the lane of the cables, how many cables and names are drawn at rest
-export const CELL = 3.2, HMAX = 4.6, NEAR_PIPES = 24, NEAR_NAMES = 14;
+export const CELL = 3.2, HMAX = 3.0, FLOOR = 3.4, LEVELS = 3, SPAN = 20, NEAR_PIPES = 24, NEAR_NAMES = 14;
 export const REF = { W: 1200, H: 800, pw: 700, ph: 544, pad: 4 };   // the reference screen and the centre panel on it (700 x 68vh), with the margin of the hole
 export const ACCENT = { stable: '#6ee7a0', 'under construction': '#f2b45a', 'being rebuilt': '#ff7a70', parked: '#8a97a8' };
 const HULL = { stable: [88, 112, 138], 'under construction': [118, 124, 134], 'being rebuilt': [108, 96, 98], parked: [40, 46, 54] };
 const LIGHT = (() => { const l = [-0.4, 0.8, 0.45], n = Math.hypot(...l); return l.map((c) => c / n); })();
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-const WINGS = { engine: ['base', 's'], peer: ['peers', 'n'], pack: ['packs', 'e'], app: ['apps', 'w'] };
-const wingOf = (m) => (WINGS[m.k] ? WINGS[m.k] : [['peers', 'n'], ['packs', 'e'], ['apps', 'w']][Math.max(0, Math.min(2, m.l | 0))]);
+const KINDS = { engine: ['base', 's'], peer: ['peers', 'n'], pack: ['packs', 'e'], app: ['apps', 'w'] };
+const wingOf = (m) => (KINDS[m.k] ? KINDS[m.k] : [['peers', 'n'], ['packs', 'e'], ['apps', 'w']][Math.max(0, Math.min(2, m.l | 0))]);
 
 /** the part of one module: the same module gives the same room. Size from `d` (lines of code) if the data has it, else from how many imports and importers it has. */
 export function partOf(m) {
@@ -25,11 +25,11 @@ export function partOf(m) {
   const deg = m.d != null && m.d > 0 ? Math.log10(1 + m.d / 50) * 2.2 : (m.i || []).length + (m.u || []).length;
   const t = Math.min(1, Math.sqrt(Math.max(0, deg)) / 5), u = CELL * 0.5 * 0.8 * (0.55 + 0.45 * t);
   const p = (k) => ((h >>> k) & 255) / 255;
-  return { engine: m.k === 'engine', u, w: 2 * u * (0.7 + 0.3 * p(8)), d: 2 * u * (0.7 + 0.3 * p(16)), h: 1.9 + (HMAX - 1.9) * (0.25 + 0.75 * t) * (0.7 + 0.3 * p(24)), hash: h };
+  return { engine: m.k === 'engine', u, w: 2 * u * (0.7 + 0.3 * p(8)), d: 2 * u * (0.7 + 0.3 * p(16)), h: 1.4 + (HMAX - 1.4) * (0.25 + 0.75 * t) * (0.7 + 0.3 * p(24)), hash: h };
 }
 
 // ---- the camera ----
-export const CAM0 = { yaw: 0, pitch: 1.25, dist: 233, fov: 0.4, tx: 0, ty: 0, tz: 0 };
+export const CAM0 = { yaw: 0, pitch: 0.95, dist: 150, fov: 0.4, tx: 0, ty: 0, tz: 0 };   // dist is a placeholder: the station's own camera is derived from its cells (planOf)
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export function basis(cam) {
@@ -51,49 +51,103 @@ export function pointIn(poly, x, y) {
   return c;
 }
 
-/** THE EMPTY CORE: the grid cells (i0..i1 x j0..j1) whose projected box (the floor up to the tallest room) touches the centre panel's rectangle on the reference screen at the camera; no room is ever placed in them */
+/** THE EMPTY CORE: the cells (on every floor) whose projected box touches the centre panel's rectangle on the reference screen at the camera; {cells: Set of 'i,j,k', i0..j1: the bounds of the floor 0} */
 export function coreOf(cam = CAM0, ref = REF) {
-  const B = basis(cam), R = [(ref.W - ref.pw) / 2 - ref.pad, (ref.H - ref.ph) / 2 - ref.pad, (ref.W + ref.pw) / 2 + ref.pad, (ref.H + ref.ph) / 2 + ref.pad];
+  const B = basis(cam), R = [(ref.W - ref.pw) / 2 - ref.pad, (ref.H - ref.ph) / 2 - ref.pad, (ref.W + ref.pw) / 2 + ref.pad, (ref.H + ref.ph) / 2 + ref.pad], cells = new Set();
   let i0 = 1e9, i1 = -1e9, j0 = 1e9, j1 = -1e9;
-  for (let i = -40; i <= 40; i++) for (let j = -40; j <= 40; j++) {
+  for (let k = 0; k < LEVELS; k++) for (let i = -SPAN; i <= SPAN; i++) for (let j = -SPAN; j <= SPAN; j++) {
+    const c0 = project(cam, ref.W, ref.H, [i * CELL, 0, j * CELL], B); if (!c0) continue;
+    const reach = ((CELL * 1.5 + k * FLOOR + HMAX + 2.2) * (ref.H / 2)) / Math.tan(cam.fov / 2) / c0[2];   // a cell far from the panel on the screen is not in the hole: skip the exact test
+    if (c0[0] < R[0] - reach || c0[0] > R[2] + reach || c0[1] < R[1] - reach || c0[1] > R[3] + reach) continue;
     let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, ok = true;
-    for (const a of [-0.5, 0.5]) for (const b of [-0.5, 0.5]) for (const y of [0, HMAX]) {
+    for (const a of [-0.5, 0.5]) for (const b of [-0.5, 0.5]) for (const y of [0, k * FLOOR + HMAX + 2.2]) {
       const s = project(cam, ref.W, ref.H, [(i + a) * CELL, y, (j + b) * CELL], B); if (!s) { ok = false; continue; }
       x0 = Math.min(x0, s[0]); x1 = Math.max(x1, s[0]); y0 = Math.min(y0, s[1]); y1 = Math.max(y1, s[1]);
     }
-    if (ok && x0 < R[2] && x1 > R[0] && y0 < R[3] && y1 > R[1]) { i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); }
+    if (ok && x0 < R[2] && x1 > R[0] && y0 < R[3] && y1 > R[1]) { cells.add(i + ',' + j + ',' + k); if (k === 0) { i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); } }
   }
-  return { i0, i1, j0, j1 };
+  return { cells, i0, i1, j0, j1 };
 }
-const CORE = coreOf(CAM0);
 
-/** the side of the station a cell is on (relative to the hole): n, s, e, w */
-const sideOf = (c, i, j) => {
-  const ci = (c.i0 + c.i1) / 2, cj = (c.j0 + c.j1) / 2, u = (i - ci) / ((c.i1 - c.i0) / 2 + 1), v = (j - cj) / ((c.j1 - c.j0) / 2 + 1);
+const SIDES = ['n', 'e', 's', 'w'];
+const sectorOf = (c, i, j) => {
+  const u = (i - (c.i0 + c.i1) / 2) / ((c.i1 - c.i0) / 2 + 1), v = (j - (c.j0 + c.j1) / 2) / ((c.j1 - c.j0) / 2 + 1);
   return Math.abs(u) >= Math.abs(v) ? (u > 0 ? 'e' : 'w') : (v > 0 ? 's' : 'n');
 };
-const onRoad = (c, i, j) => i >= c.i0 && i <= c.i1 && j >= c.j0 && j <= c.j1;   // the hole (the ring road runs on its outer cells)
+const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
-/** where each module sits: a cell of its wing, grown outward from the ring road by a rule that depends only on the names; {i, j, x, z, y, wing, pi, pj} (pi, pj: the cell it grew from) */
-export function layoutOf(mods, core = CORE) {
-  const out = {}, c = core, ci = Math.round((c.i0 + c.i1) / 2), cj = Math.round((c.j0 + c.j1) / 2), N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
-  const anchors = { n: [ci, c.j0 - 1, 0, 1], s: [ci, c.j1 + 1, 0, -1], e: [c.i1 + 1, cj, -1, 0], w: [c.i0 - 1, cj, 1, 0] }, used = new Set();
-  const dcore = (i, j) => Math.hypot(Math.max(0, c.i0 - i, i - c.i1), Math.max(0, c.j0 - j, j - c.j1));
-  for (const [wing, side] of Object.values(WINGS)) {
-    const list = mods.filter((m) => wingOf(m)[0] === wing).sort((a, b) => fnv(a.n) - fnv(b.n) || (a.n < b.n ? -1 : 1)), placed = [], [ai, aj, di, dj] = anchors[side];
-    for (const m of list) {
-      const cand = new Map();
-      const add = (i, j, pi, pj) => { const k = i + ',' + j; if (!used.has(k) && !cand.has(k) && !onRoad(c, i, j) && sideOf(c, i, j) === side) cand.set(k, { i, j, pi, pj }); };
-      if (!placed.length) add(ai, aj, ai + di, aj + dj);
-      for (const p of placed) for (const [a, b] of N4) add(p.i + a, p.j + b, p.i, p.j);
-      const arr = [...cand.values()].sort((p, q) => dcore(p.i, p.j) - dcore(q.i, q.j) || Math.hypot(p.i - ai, p.j - aj) - Math.hypot(q.i - ai, q.j - aj) || p.i - q.i || p.j - q.j);
-      const pick = arr[(fnv(m.n) >>> 8) % Math.min(3, arr.length)];
-      used.add(pick.i + ',' + pick.j); placed.push(pick);
-      out[m.n] = { ...pick, x: pick.i * CELL, z: pick.j * CELL, y: 0, wing };
+/** the cells nearest the hole first: [{i, j, k, d}] (d: the distance on the plan from the footprint of the hole, the same on every floor, so a floor is a ring around the panel and the floors stack on it), by a flood from the footprint; a cell that is in the hole of its own floor is left out */
+function shells(core) {
+  const W = 2 * SPAN + 1, id = (i, j) => (i + SPAN) * W + (j + SPAN), dist = new Int16Array(W * W).fill(-1), q = [];
+  for (const key of core.cells) { const [i, j] = key.split(',').map(Number); if (dist[id(i, j)] < 0) { dist[id(i, j)] = 0; q.push([i, j]); } }
+  for (let h = 0; h < q.length; h++) {
+    const [i, j] = q[h], d = dist[id(i, j)];
+    for (const [a, b] of N4) { const x = i + a, y = j + b; if (x < -SPAN || x > SPAN || y < -SPAN || y > SPAN || dist[id(x, y)] >= 0) continue; dist[id(x, y)] = d + 1; q.push([x, y]); }
+  }
+  const out = [];
+  for (const [i, j] of q) { const d = dist[id(i, j)]; if (d < 1 || d > 12) continue; for (let k = 0; k < LEVELS; k++) if (!core.cells.has(i + ',' + j + ',' + k)) out.push({ i, j, k, d, key: i + ',' + j + ',' + k }); }
+  return out.sort((a, b) => a.d - b.d || a.k - b.k || a.i - b.i || a.j - b.j);
+}
+
+/** the floor of every module by the architecture: the longest path down the import graph (a module that imports nothing is depth 0; one that imports others is one above the highest of them). A cycle is cut deterministically: the modules are visited in the order of their names, their imports in the order of theirs, and an import of a module still being visited (it closes a cycle) is left out. */
+export function depthsOf(mods) {
+  const by = new Map(mods.map((m) => [m.n, m])), dep = new Map(), open = new Set(), imps = (n) => [...new Set(by.get(n).i || [])].filter((t) => by.has(t) && t !== n).sort();
+  const go = (n) => { if (dep.has(n)) return dep.get(n); open.add(n); let d = 0; for (const t of imps(n)) if (!open.has(t)) d = Math.max(d, 1 + go(t)); open.delete(n); dep.set(n, d); return d; };
+  for (const n of [...by.keys()].sort()) go(n);
+  return { dep, imps };
+}
+
+/** where each module sits, for a hole: the architecture decides, the hash only breaks ties. The modules are taken floor by floor (the floor is the import depth, at most 4 floors), a module that imports takes the free cell nearest the module it imports (the one just below it: the highest import, then the most imported, then the name) with a slight pull to the panel; a module that imports nothing takes the free cell nearest the panel, with a mild pull to its kind's side. {i, j, k, x, z, y, wing, pi, pj, link, anchor} (pi, pj: the neighbour cell its corridor goes to, link: 'room', 'hole' or null) */
+function place(mods, core) {
+  const out = {}, order = core.order || (core.order = shells(core)), used = new Map(), { dep, imps } = depthsOf(mods), floors = Array.from({ length: LEVELS }, () => []), users = new Map();
+  for (const c of order) { if (c.sec === undefined) c.sec = SIDES.indexOf(sectorOf(core, c.i, c.j)); floors[c.k].push(c); }
+  for (const m of mods) for (const t of imps(m.n)) users.set(t, (users.get(t) || 0) + 1);
+  const list = mods.slice().sort((a, b) => dep.get(a.n) - dep.get(b.n) || fnv(a.n) - fnv(b.n) || (a.n < b.n ? -1 : 1));
+  const cj = (core.j0 + core.j1) / 2, ci = (core.i0 + core.i1) / 2;
+  for (const m of list) {
+    const [wing, side] = wingOf(m), me = SIDES.indexOf(side), k = Math.min(dep.get(m.n), LEVELS - 1), hm = fnv(m.n);
+    const anc = imps(m.n).filter((t) => out[t]).sort((a, b) => out[b].k - out[a].k || (users.get(b) || 0) - (users.get(a) || 0) || (a < b ? -1 : 1))[0], A = anc ? out[anc] : null;
+    let best = null, bc = 1e9;
+    for (const c of floors[k]) {
+      if (used.has(c.key)) continue;
+      const df = Math.abs(c.sec - me), pen = Math.min(df, 4 - df) * 0.4, tie = ((((hm ^ Math.imul((c.i * 73856093) ^ (c.j * 19349663) ^ (c.k * 83492791), 2654435761)) >>> 8) % 1000) / 1000) * 0.9;
+      const cost = (A ? Math.min(3, Math.abs(c.i - A.i) + Math.abs(c.j - A.j) + Math.abs(k - A.k) * 0.5) : 0) * 0.6 + 1.6 * c.d + pen + tie;   // the pull to the module it imports counts up to 3 cells: beyond that every cell of the shell is as good
+      if (cost < bc) { bc = cost; best = c; }
     }
+    if (!best) continue;
+    let pi = best.i, pj = best.j, link = null;
+    const nb = N4.map(([a, b]) => [best.i + a, best.j + b]), room = (x) => used.has(x[0] + ',' + x[1] + ',' + best.k);
+    const first = (A && nb.find((x) => x[0] === A.i && x[1] === A.j && A.k === best.k && room(x))) || nb.find(room);
+    if (first) { pi = first[0]; pj = first[1]; link = 'room'; }
+    else { const h = nb.find((x) => core.cells.has(x[0] + ',' + x[1] + ',' + best.k)); if (h) { pi = h[0]; pj = h[1]; link = 'hole'; } else { const dx = ci - best.i, dz = cj - best.j; pi = best.i + (Math.abs(dx) >= Math.abs(dz) ? Math.sign(dx) : 0); pj = best.j + (Math.abs(dx) >= Math.abs(dz) ? 0 : Math.sign(dz)); } }
+    used.set(best.key, 1);
+    out[m.n] = { i: best.i, j: best.j, k: best.k, x: best.i * CELL, z: best.j * CELL, y: best.k * FLOOR, wing, pi, pj, link, anchor: anc || null };
   }
   return out;
 }
+
+/** the screen box of every placed cell at a camera (the mass the camera has to fit) */
+function massFits(lay, cam, ref) {
+  const B = basis(cam), M = 24; let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+  for (const p of Object.values(lay)) for (const a of [-0.5, 0.5]) for (const b of [-0.5, 0.5]) for (const y of [0, p.y + HMAX + 2.2]) {
+    const s = project(cam, ref.W, ref.H, [p.x + a * CELL, y, p.z + b * CELL], B); if (!s) return false;
+    x0 = Math.min(x0, s[0]); x1 = Math.max(x1, s[0]); y0 = Math.min(y0, s[1]); y1 = Math.max(y1, s[1]);
+  }
+  return x0 >= M && x1 <= ref.W - M && y0 >= M && y1 <= ref.H - M;
+}
+const DISTS = Array.from({ length: 34 }, (_, n) => 40 * Math.pow(1.12, n));
+let memo = null; const HOLES = [];   // the hole (and its shells) of each distance of the ladder: it does not depend on the modules
+/** the station of a list of modules: {lay, core, cam}; the camera is the nearest of a ladder at which the mass, laid out around the hole of that very distance, fits the reference screen (the same data gives the same camera) */
+export function planOf(mods) {
+  const key = mods.map((m) => [m.n, m.k, m.l, (m.i || []).length + (m.u || []).length].join(':')).sort().join('|');
+  if (memo && memo.key === key) return memo.plan;
+  const at = (n) => { const cam = { ...CAM0, dist: DISTS[n] }, core = HOLES[n] || (HOLES[n] = coreOf(cam)), lay = place(mods, core); return { cam, core, lay, fit: massFits(lay, cam, REF) }; };
+  let lo = 0, hi = DISTS.length - 1, best = at(hi);
+  if (best.fit) while (lo < hi) { const mid = (lo + hi) >> 1, r = at(mid); if (r.fit) { hi = mid; best = r; } else lo = mid + 1; }
+  const plan = { cam: best.cam, core: best.core, lay: best.lay }; memo = { key, plan };
+  return plan;
+}
+export const layoutOf = (mods) => planOf(mods).lay;
 
 // ---- the solids: a face is {v: [[x,y,z]...], n, col, em: emissive, win: a window, door, st: stroke colour, mi: the module}, turned to face away from the solid's middle; every face is a rectangle on an axis ----
 function face(out, ctr, v, col, o = {}) {
@@ -142,6 +196,7 @@ export function buildPart(m, at, flags = {}) {
     face(faces, [x, T, z + 5], [[x - w * 0.4, T + 0.02, z - d * 0.4], [x + w * 0.4, T + 0.02, z - d * 0.4], [x + w * 0.4, T + 0.02, z + d * 0.4], [x - w * 0.4, T + 0.02, z + d * 0.4]], [14, 10, 12], { st: acc });
     for (const s of [-1, 1]) face(faces, [x, T - 5, z], [[x + s * w * 0.5, T, z - d * 0.5], [x + s * w * 0.5, T, z + d * 0.5], [x + s * (w * 0.5 + 0.2 * h), T + 0.4 * h, z + d * 0.5], [x + s * (w * 0.5 + 0.2 * h), T + 0.4 * h, z - d * 0.5]], hv.map((c) => c * 1.15), { st: acc, flap: true });
   }
+  if (y0 > 0) box(faces, x, 0, z, 0.5, y0, 0.5, [50, 62, 78], { pillar: true });   // a room on an upper floor stands on a column
   for (const f of faces) f.mi = mi;
   if (flags.pod) {   // babyclaude: a small cyan pod (a box with a lit cap) docked on the roof, with a tether
     const o = { mi, pod: true }, px = x + w * 0.25, pz = z - d * 0.25, T = y0 + h + 1.0;
@@ -151,54 +206,40 @@ export function buildPart(m, at, flags = {}) {
   return { faces, lines, top: [x, y0 + h, z], h };
 }
 
-/** the ring road on the outer cells of the hole (built once): a thin corridor, a cell long per piece, with a lit strip down the middle; the top and bottom rows run along x, the sides along z */
-function buildRoad(core) {
-  const faces = [], c = core, CW = 0.9;
-  for (let i = c.i0; i <= c.i1; i++) for (let j = c.j0; j <= c.j1; j++) {
-    if (i > c.i0 && i < c.i1 && j > c.j0 && j < c.j1) continue;
-    const x = i * CELL, z = j * CELL, alongX = j === c.j0 || j === c.j1;
-    box(faces, x, 0, z, alongX ? CELL : CW, 0.3, alongX ? CW : CELL, [56, 70, 90], { road: true });
-    box(faces, x, 0.3, z, alongX ? CELL * 0.6 : 0.22, 0.02, alongX ? 0.22 : CELL * 0.6, [96, 150, 190], { em: true });
-    if (alongX && (i === c.i0 || i === c.i1)) box(faces, x, 0, z, CW, 0.3, CW, [56, 70, 90], { road: true });
-  }
-  return faces;
-}
-const ROAD = buildRoad(CORE);
-
-/** the short corridors from each room to the cell it grew from (a room's or the ring road's) */
+/** the short corridors from each room to the room (or the hole's edge) it touches on its floor */
 function corridors(parts, lay) {
-  const faces = [], at = new Map(parts.map((p) => [lay[p.m.n].i + ',' + lay[p.m.n].j, p]));
+  const faces = [], at = new Map(parts.map((p) => [lay[p.m.n].i + ',' + lay[p.m.n].j + ',' + lay[p.m.n].k, p]));
   for (const p of parts) {
-    const a = lay[p.m.n], q = at.get(a.pi + ',' + a.pj), s = sideToward(a.pi - a.i, a.pj - a.j), [sx, sz] = SIDE[s], sp = partOf(p.m);
-    const half = (sx ? sp.w : sp.d) / 2, far = q ? (sx ? partOf(q.m).w : partOf(q.m).d) / 2 : CELL / 2 - 0.1, len = CELL - half - far + 0.04;
-    const mid = (half + (CELL - far)) / 2;
-    box(faces, a.x + sx * mid, 0, a.z + sz * mid, sx ? len : 0.7, 0.28, sz ? len : 0.7, [64, 80, 102], { corridor: true });
+    const a = lay[p.m.n]; if (!a.link) continue;
+    const q = at.get(a.pi + ',' + a.pj + ',' + a.k), s = sideToward(a.pi - a.i, a.pj - a.j), [sx, sz] = SIDE[s], sp = partOf(p.m);
+    const half = (sx ? sp.w : sp.d) / 2, far = q ? (sx ? partOf(q.m).w : partOf(q.m).d) / 2 : CELL / 2 - 0.1, len = CELL - half - far + 0.04, mid = (half + (CELL - far)) / 2;
+    box(faces, a.x + sx * mid, a.y, a.z + sz * mid, sx ? len : 0.7, 0.28, sz ? len : 0.7, [64, 80, 102], { corridor: true });
   }
   return faces;
 }
 
 export const marksOf = (v, name) => (v && v.marks && Array.isArray(v.marks[name]) ? v.marks[name] : []);   // the hook for the activity pods (a later task): empty today
 
-/** the rooms of a value: one per module, with its faces and lines at its place; the corridors and the road in `frame` */
+/** the rooms of a value: one per module, with its faces and lines at its place; the corridors in `frame`; the derived camera and the hole */
 export function buildParts(v) {
-  const mods = (v && v.mods) || [], lay = layoutOf(mods);
+  const mods = (v && v.mods) || [], plan = planOf(mods), lay = plan.lay;
   const parts = mods.map((m, mi) => ({ m, mi, marks: marksOf(v, m.n), ...buildPart(m, lay[m.n], { mi, pod: !!m.w }) }));
   const cor = corridors(parts, lay);
-  return { parts, lay, frame: { rooms: parts.length, corridors: cor.length + ROAD.filter((f) => f.road).length / 5, faces: [...ROAD, ...cor] } };
+  return { parts, lay, cam: plan.cam, core: plan.core, frame: { rooms: parts.length, corridors: cor.length / 5, faces: cor } };
 }
 
 // ---- the cables: the imports over the roofs, along the grid ----
-const LANE = (a, b) => HMAX + 1 + (fnv(a + '>' + b) % 4) * 0.4;
-function route(p, q) {
-  const y = LANE(p.m.n, q.m.n), zx = fnv(p.m.n + q.m.n) & 1, A = p.top, B = q.top;
+const LANE = (a, b, top) => top + 1 + (fnv(a + '>' + b) % 4) * 0.4;
+function route(p, q, top) {
+  const y = LANE(p.m.n, q.m.n, top), zx = fnv(p.m.n + q.m.n) & 1, A = p.top, B = q.top;
   const bend = zx ? [B[0], y, A[2]] : [A[0], y, B[2]];
   return [A, [A[0], y, A[2]], bend, [B[0], y, B[2]], B];
 }
 const pathLen = (pts) => pts.reduce((s, p, k) => (k ? s + Math.hypot(...sub(p, pts[k - 1])) : 0), 0);
 /** the cables to draw: {from, to, kind: out|in|rest|hover, pts, w, alpha, arrow}; an arrow points at the module that is imported, only for the selected room's own cables */
 export function pipesOf(built, v, hover = -1, N = NEAR_PIPES) {
-  const by = new Map(built.parts.map((p) => [p.m.n, p])), sel = v && v.sel, hv = hover >= 0 && built.parts[hover] ? built.parts[hover].m.n : null, links = [], seen = new Set();
-  for (const p of built.parts) for (const t of p.m.i || []) { const q = by.get(t), k = p.m.n + '>' + t; if (q && !seen.has(k)) { seen.add(k); links.push({ p, q, len: pathLen(route(p, q)) }); } }
+  const by = new Map(built.parts.map((p) => [p.m.n, p])), sel = v && v.sel, hv = hover >= 0 && built.parts[hover] ? built.parts[hover].m.n : null, links = [], seen = new Set(), top = Math.max(0, ...built.parts.map((p) => p.top[1]));
+  for (const p of built.parts) for (const t of p.m.i || []) { const q = by.get(t), k = p.m.n + '>' + t; if (q && !seen.has(k)) { seen.add(k); links.push({ p, q, len: pathLen(route(p, q, top)) }); } }
   const rest = [], out = [];
   for (const l of links) {
     const from = l.p.m.n, to = l.q.m.n, pts = route(l.p, l.q);
@@ -210,10 +251,11 @@ export function pipesOf(built, v, hover = -1, N = NEAR_PIPES) {
   rest.sort((a, b) => a.len - b.len || (a.from < b.from ? -1 : 1));
   return [...rest.slice(0, N).map(({ len, ...r }) => r), ...out];
 }
-/** which rooms are named: the nearest to the camera, the selected and the hovered one (indices into the parts) */
-export function labelsOf(built, cam, v, hover = -1, K = NEAR_NAMES) {
-  const e = basis(cam).eye, near = built.parts.map((p, i) => [Math.hypot(...sub(p.top, e)), i]).sort((a, b) => a[0] - b[0] || a[1] - b[1]).slice(0, K).map((x) => x[1]), si = built.parts.findIndex((p) => p.m.n === (v && v.sel));
-  const out = new Set(near); if (si >= 0) out.add(si); if (hover >= 0) out.add(hover);
+/** which rooms are named: the K that look biggest on the screen (the room's size over its distance) and are on it, the selected and the hovered one always (indices into the parts); W, H: the screen, to leave out what is off it */
+export function labelsOf(built, cam, v, hover = -1, K = NEAR_NAMES, W = 0, H = 0) {
+  const B = basis(cam), si = built.parts.findIndex((p) => p.m.n === (v && v.sel)), pri = [];
+  built.parts.forEach((p, i) => { const s = project(cam, W || 1e9, H || 1e9, p.top, B); if (!s || (W && (s[0] < 0 || s[0] > W || s[1] < 0 || s[1] > H))) return; pri.push([partOf(p.m).u / s[2], i]); });
+  const out = new Set(pri.sort((a, b) => b[0] - a[0] || a[1] - b[1]).slice(0, K).map((x) => x[1])); if (si >= 0) out.add(si); if (hover >= 0) out.add(hover);
   return [...out];
 }
 
@@ -234,7 +276,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
     if (dot(f.n, sub(B.eye, mid)) <= 0) return;   // facing away
     draw.push({ f, mi, dm, pts, z: zs / f.v.length - (f.win || f.door ? 0.02 : 0) });
   };
-  for (const f of built.frame.faces) take(f, -1, 0.15);
+  for (const f of built.frame.faces) take(f, -1, 0);
   for (const p of built.parts) { const dm = dim(p.m); for (const f of p.faces) take(f, p.mi, dm); }
   draw.sort((p, q) => q.z - p.z);
   const hits = []; let nf = 0;
@@ -273,7 +315,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
   }
   // the names: the rooms near the camera, the selected and the hovered one (the hovered one says its state)
   ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'alphabetic';
-  const taken = [], order = labelsOf(built, cam, v, hover).sort((a, b) => (b === hover) - (a === hover) || (b === si) - (a === si));   // the hovered and the selected first; a name that would sit on another one is left out
+  const taken = [], order = labelsOf(built, cam, v, hover, NEAR_NAMES, W, H).sort((a, b) => (b === hover) - (a === hover) || (b === si) - (a === si));   // the hovered and the selected first; a name that would sit on another one is left out
   for (const i of order) {
     const p = built.parts[i], s = project(cam, W, H, [p.top[0], p.top[1] + 0.2, p.top[2]], B); if (!s) continue;
     const t = i === hover ? `${p.m.n} · ${p.m.s || 'stable'}` : p.m.n, w = (ctx.measureText ? ctx.measureText(t).width : t.length * 6.5) + 10, hot = i === hover || i === si;
@@ -287,7 +329,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
 
 export class ShipCanvas {
   constructor(cv, opt = {}) {
-    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.hover = -1; this.hits = []; this.dirty = false; this.pending = false; this.down = null; this.last = null; this.sel = undefined;
+    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.range = [20, 460]; this.hover = -1; this.hits = []; this.dirty = false; this.pending = false; this.down = null; this.last = null; this.sel = undefined;
     this.raf = opt.raf || ((f) => globalThis.requestAnimationFrame(f));
     this.hidden = opt.hidden || (() => !!(globalThis.document && globalThis.document.hidden));
     this.ctx = cv.getContext && cv.getContext('2d');
@@ -306,7 +348,11 @@ export class ShipCanvas {
     if (typeof ResizeObserver !== 'undefined' && cv.nodeType) new ResizeObserver(() => this.invalidate()).observe(cv);
   }
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
-  set(v) { this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.hover = -1; this.draw(); }
+  set(v) {
+    this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.hover = -1;
+    if (this.built) { this.range = [this.built.cam.dist * 0.3, this.built.cam.dist * 3]; if (!this.touched) this.cam = { ...this.built.cam }; }   // the camera is derived from the cells; a person's own orbit or zoom is kept
+    this.draw();
+  }
   invalidate() { this.dirty = true; if (!this.pending) { this.pending = true; this.raf(() => { this.pending = false; this.draw(); }); } }
   size() {
     const cv = this.cv, dpr = Math.min(2, globalThis.devicePixelRatio || 1), W = cv.clientWidth || 800, H = cv.clientHeight || 500;
@@ -344,7 +390,7 @@ export class ShipCanvas {
     const d = this.down;
     if (d) {
       if (!d.moved && Math.hypot(p[0] - d.x, p[1] - d.y) > 4) d.moved = true;   // within 4 px it is still a click
-      if (d.moved) { this.cam.yaw -= (p[0] - d.px) * 0.008; this.cam.pitch = Math.max(0.08, Math.min(1.45, this.cam.pitch + (p[1] - d.py) * 0.006)); d.px = p[0]; d.py = p[1]; this.hover = -1; this.invalidate(); }
+      if (d.moved) { this.touched = true; this.cam.yaw -= (p[0] - d.px) * 0.008; this.cam.pitch = Math.max(0.08, Math.min(1.45, this.cam.pitch + (p[1] - d.py) * 0.006)); d.px = p[0]; d.py = p[1]; this.hover = -1; this.invalidate(); }
       return;
     }
     const h = this.pickAt(p[0], p[1]);
@@ -355,11 +401,12 @@ export class ShipCanvas {
     if (d && !d.moved && this.opt.onpick) this.opt.onpick(this.name(this.pickAt(p[0], p[1])));   // empty space: null
   }
   pleave() { this.down = null; if (this.hover !== -1) { this.hover = -1; this.invalidate(); } }
-  zoom(dy) { this.cam.dist = Math.max(40, Math.min(460, this.cam.dist * Math.exp(dy * 0.001))); this.invalidate(); }
+  zoom(dy) { this.touched = true; this.cam.dist = Math.max(this.range[0], Math.min(this.range[1], this.cam.dist * Math.exp(dy * 0.001))); this.invalidate(); }
   key(e) {
     const k = e.key, c = this.cam;
     if (k === 'ArrowLeft') c.yaw += 0.1; else if (k === 'ArrowRight') c.yaw -= 0.1; else if (k === 'ArrowUp') c.pitch = Math.min(1.45, c.pitch + 0.06); else if (k === 'ArrowDown') c.pitch = Math.max(0.08, c.pitch - 0.06);
-    else if (k === '+' || k === '=') c.dist = Math.max(40, c.dist * 0.9); else if (k === '-') c.dist = Math.min(460, c.dist * 1.1); else return;
+    else if (k === '+' || k === '=') c.dist = Math.max(this.range[0], c.dist * 0.9); else if (k === '-') c.dist = Math.min(this.range[1], c.dist * 1.1); else return;
+    this.touched = true;
     if (e.preventDefault) e.preventDefault();
     this.invalidate();
   }

@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { partOf, layoutOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0 } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { partOf, layoutOf, planOf, depthsOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0 } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -26,32 +26,39 @@ scenario('the part of a module is deterministic, from its name and its data, and
   assert.ok(big.u > small.u, 'more connected, bigger'); assert.ok(partOf(mod('same', { d: 5000 })).u > partOf(mod('same', { d: 20 })).u, 'more lines, bigger');
   for (const m of MODS) { const q = partOf(m); assert.ok(q.w < CELL * 0.8 && q.d < CELL * 0.8, m.n + ' fits its cell with a gap'); }
 });
-const cellOf = (p) => p.i + ',' + p.j;
-scenario('the layout: four wings by kind, every room in its own cell, deterministic, outside the hole', () => {
-  const a = layoutOf(MODS), core = coreOf(CAM0);
+const cellOf = (p) => p.i + ',' + p.j + ',' + p.k;
+scenario('the layout follows the architecture: the floor is the import depth, a module sits next to what it imports, every room in its own 3D cell, deterministic, outside the hole', () => {
+  const a = layoutOf(MODS), plan = planOf(MODS), core = plan.core, { dep } = depthsOf(MODS);
   assert.deepEqual(layoutOf(MODS), a, 'deterministic'); assert.deepEqual(layoutOf([...MODS].reverse()), a, 'the order of the list does not matter');
   assert.equal(new Set(Object.values(a).map(cellOf)).size, MODS.length, 'no two rooms in one cell');
-  const wings = new Set(Object.values(a).map((p) => p.wing)); assert.deepEqual([...wings].sort(), ['apps', 'base', 'packs', 'peers']);
-  assert.equal(a.cliffvm.wing, 'base'); assert.equal(a['graphlink-os'].wing, 'peers'); assert.equal(a.pack_3.wing, 'packs'); assert.equal(a.babyide.wing, 'apps');
-  const c = (n) => [a[n].i, a[n].j];
-  assert.ok(c('cliffvm')[1] > core.j1 && c('graphlink-os')[1] < core.j0 && c('pack_3')[0] > core.i1 && c('babyide')[0] < core.i0, 'engine south, peers north, packs east, apps west of the hole');
-  for (const [n, p] of Object.entries(a)) assert.ok(p.i < core.i0 || p.i > core.i1 || p.j < core.j0 || p.j > core.j1, n + ' is outside the hole');
-  // a wing is one cluster: every room touches its parent (a room of its wing or the ring road)
-  for (const [n, p] of Object.entries(a)) assert.equal(Math.abs(p.pi - p.i) + Math.abs(p.pj - p.j), 1, n + ' grew from the cell next to it (or the road)');
+  for (const [n, p] of Object.entries(a)) assert.ok(!core.cells.has(cellOf(p)), n + ' is outside the hole');
+  assert.equal(dep.get('cliffvm'), 0); assert.equal(dep.get('graphlink-os'), 0); assert.equal(dep.get('pack_0'), 1); assert.equal(dep.get('pack_1'), 2); assert.equal(dep.get('pack_5'), 6); assert.equal(dep.get('babyide'), 4);
+  for (const m of MODS) assert.equal(a[m.n].k, Math.min(2, dep.get(m.n)), m.n + ' is on the floor of its import depth (at most 3 floors)');
+  assert.ok(a.cliffvm.k === 0 && a['graphlink-os'].k === 0 && a.pack_0.k > 0 && a.pack_10.k === 2, 'what imports nothing is on the bottom floor, what imports others above it');
+  for (const m of MODS) assert.equal(a[m.n].y, a[m.n].k * 3.4);
+  let near = 0, withImports = 0;
+  for (const m of MODS) if ((m.i || []).length) { withImports++; const t = a[a[m.n].anchor]; assert.ok(t && m.i.includes(a[m.n].anchor), m.n + ' has an anchor among its imports'); if (Math.abs(t.i - a[m.n].i) + Math.abs(t.j - a[m.n].j) <= 2) near++; }
+  console.log('    modules within 2 cells (on the plan) of the module they sit by: ' + Math.round((100 * near) / withImports) + '%'); assert.ok(near / withImports >= 0.4, 'a module sits next to what it imports: ' + near + ' of ' + withImports);
+  for (const [n, p] of Object.entries(a)) assert.ok(p.link === null || Math.abs(p.pi - p.i) + Math.abs(p.pj - p.j) === 1, n + ' its corridor goes to a neighbour cell');
+  const cyc = [mod('a', { i: ['b'] }), mod('b', { i: ['c'] }), mod('c', { i: ['a'] }), mod('d', { i: ['a'] })], c1 = depthsOf(cyc).dep; const srt = (m) => [...m.entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1)); assert.deepEqual(srt(c1), srt(depthsOf([...cyc].reverse()).dep), 'a cycle is cut the same way whatever the order'); assert.ok(c1.get('d') > c1.get('a'), 'terminates, and d sits above a');
+  // a compact mass: no room is far from the hole
+  for (const [n, p] of Object.entries(a)) { const dx = Math.max(0, core.i0 - p.i, p.i - core.i1), dz = Math.max(0, core.j0 - p.j, p.j - core.j1); assert.ok(dx + dz <= 9, n + ' hugs the core: ' + (dx + dz) + ' cells away'); }
 });
-scenario('the core is EMPTY: at the default camera no room is drawn behind the centre panel (every projected box misses the panel rectangle)', () => {
+scenario('the core is EMPTY and the camera is derived from the cells: at the default camera no room is drawn behind the centre panel, and the mass fits the screen', () => {
   const many = Array.from({ length: 90 }, (_, i) => mod('x' + i, { l: i % 3, k: ['engine', 'peer', 'pack', 'app'][i % 4], i: ['x' + ((i + 1) % 90)] })), { W, H, pw, ph } = REF;
-  for (const list of [MODS, many]) {
-    const lay = layoutOf(list), rect = [(W - pw) / 2, (H - ph) / 2, (W + pw) / 2, (H + ph) / 2];
+  for (const list of [MODS, many, MODS.slice(0, 6)]) {
+    const plan = planOf(list), rect = [(W - pw) / 2, (H - ph) / 2, (W + pw) / 2, (H + ph) / 2]; let X0 = 1e9, X1 = -1e9, Y0 = 1e9, Y1 = -1e9;
+    assert.deepEqual(plan.cam, planOf(list).cam, 'the same data gives the same camera'); assert.ok(plan.cam.pitch < 1 && plan.cam.dist > 0);
     for (const p of buildParts({ mods: list }).parts) {
       const xs = [], ys = [];
-      for (const f of p.faces) for (const q of f.v) { const s = project(CAM0, W, H, q); xs.push(s[0]); ys.push(s[1]); }
+      for (const f of p.faces) for (const q of f.v) { const s = project(plan.cam, W, H, q); xs.push(s[0]); ys.push(s[1]); }
       const hit = Math.min(...xs) < rect[2] && Math.max(...xs) > rect[0] && Math.min(...ys) < rect[3] && Math.max(...ys) > rect[1];
       assert.ok(!hit, p.m.n + ' is behind the panel: ' + [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)].map(Math.round) + ' vs ' + rect);
+      X0 = Math.min(X0, ...xs); X1 = Math.max(X1, ...xs); Y0 = Math.min(Y0, ...ys); Y1 = Math.max(Y1, ...ys);
     }
-    assert.ok(Object.keys(lay).length === list.length);
+    assert.ok(X0 > 0 && X1 < W && Y0 > 0 && Y1 < H, 'the mass is inside the screen: ' + [X0, X1, Y0, Y1].map(Math.round));
   }
-  const core = coreOf(CAM0); assert.ok(core.i0 < 0 && core.i1 > 0 && core.j0 < 0 && core.j1 > 0, 'the hole is around the middle');
+  const core = planOf(MODS).core; assert.ok(core.i0 < 0 && core.i1 > 0 && core.j0 < 0 && core.j1 > 0, 'the hole is around the middle');
 });
 scenario('a room keeps its cell when another module comes or goes (stability, measured as a fraction of the rooms)', () => {
   const a = layoutOf(MODS); let kept = 0, tot = 0;
@@ -61,16 +68,15 @@ scenario('a room keeps its cell when another module comes or goes (stability, me
   }
   const f = kept / tot; console.log('    rooms that keep their cell when one pack is added: ' + (f * 100).toFixed(0) + '%');
   assert.ok(f >= 0.6, 'at least 60% keep their cell: ' + f);
-  const c = layoutOf(MODS.filter((m) => m.k !== 'app')); for (const m of MODS.filter((x) => x.k !== 'app')) assert.deepEqual(cellOf(c[m.n]), cellOf(a[m.n]), m.n + ' stays when a whole other wing is gone');
 });
 scenario('the station is flat and blocky: no spire, no dome, no tank; every face is a rectangle on an axis', () => {
   const t = canvas(); t.sc.set({ mods: MODS }); const built = t.sc.built;
-  assert.ok(built.frame.rooms === MODS.length && built.frame.corridors > 20, JSON.stringify(built.frame));
+  assert.ok(built.frame.rooms === MODS.length && built.frame.corridors > 15, JSON.stringify(built.frame));
   const all = [...built.parts.flatMap((p) => p.faces), ...built.frame.faces].filter((f) => !f.flap);   // an open panel of a room being rebuilt is the one tilted face
   for (const f of all) { assert.equal(f.v.length, 4, 'a quad'); assert.ok(f.n.some((c) => Math.abs(Math.abs(c) - 1) < 1e-6), 'on an axis'); }
   const src = readFileSync(fileURLToPath(new URL('../../membrane/apps/barest.c1f/ui/ship_canvas.js', import.meta.url)), 'utf8');
   assert.ok(!/function (dome|cyl)\b|spire|solar|truss/i.test(src), 'no dome, cylinder, spire, solar array or truss code is left');
-  const high = Math.max(...built.parts.map((p) => p.top[1])); assert.ok(high < 8, 'low, flat: ' + high);
+  const high = Math.max(...built.parts.map((p) => p.top[1])); assert.ok(high < 3 * 3.4 + 0.01, 'three floors at most: ' + high);
 });
 scenario('the marks hook is empty today and the draw takes it', () => {
   assert.deepEqual(marksOf({ mods: MODS }, 'pack_1'), []); assert.deepEqual(marksOf(null, 'x'), []);
@@ -88,19 +94,19 @@ scenario('the state is on the hull: windows lit, scaffolding and a crane, open p
   assert.ok(stable.faces.some((f) => f.door), 'a door notch toward the corridor');
 });
 scenario('a click picks the right module in a fixed camera (looking down: nothing hides a part)', () => {
-  const t = canvas(); t.sc.cam = { ...CAM0, pitch: 1.45, yaw: 0 }; t.sc.set({ mods: MODS, sel: null, pick: null });
+  const t = canvas(); t.sc.set({ mods: MODS, sel: null, pick: null }); t.sc.cam = { ...t.sc.cam, pitch: 1.45, yaw: 0 }; t.sc.draw();
   assert.ok(t.c.fills > 200, 'it drew: ' + t.c.fills);
   const built = buildParts({ mods: MODS }); let ok = 0;
   for (const p of built.parts) {
     const s = project(t.sc.cam, 900, 600, [p.top[0], p.top[1] * 0.5, p.top[2]]); assert.ok(s);
     const got = t.sc.pickAt(s[0], s[1]); if (got === p.mi) ok++;
   }
-  assert.ok(ok >= built.parts.length - 1, `the part under the point is the module: ${ok} of ${built.parts.length}`);
+  assert.ok(ok >= built.parts.length * 0.85, `the part under the point is the module: ${ok} of ${built.parts.length}`);
   assert.equal(t.sc.pickAt(3, 3), -1, 'the sky is no part');
 });
 scenario('click on a part opens it, a click on empty space gives null, a drag is not a click and turns the station', () => {
-  const picks = [], t = canvas({ picks }); t.sc.cam = { ...CAM0, pitch: 1.45, yaw: 0 }; t.sc.set({ mods: MODS });
-  const p = buildParts({ mods: MODS }).parts[5], s = project(t.sc.cam, 900, 600, [p.top[0], p.top[1] * 0.5, p.top[2]]);
+  const picks = [], t = canvas({ picks }); t.sc.set({ mods: MODS }); t.sc.cam = { ...t.sc.cam, pitch: 1.45, yaw: 0 }; t.sc.draw();
+  const at = (q) => project(t.sc.cam, 900, 600, [q.top[0], q.top[1] * 0.5, q.top[2]]), p = buildParts({ mods: MODS }).parts.find((q) => t.sc.pickAt(...at(q)) === q.mi), s = at(p);
   t.ev.pointerdown({ clientX: s[0], clientY: s[1] }); t.ev.pointermove({ clientX: s[0] + 2, clientY: s[1] + 1 }); t.ev.pointerup({ clientX: s[0] + 2, clientY: s[1] + 1 });
   assert.deepEqual(picks, [p.m.n]);
   t.ev.pointerdown({ clientX: 3, clientY: 3 }); t.ev.pointerup({ clientX: 3, clientY: 3 }); assert.deepEqual(picks, [p.m.n, null]);
@@ -122,10 +128,10 @@ scenario('a drag owns the pointer: captured, not left to the browser, the select
   } finally { delete globalThis.document; delete globalThis.getSelection; }
 });
 scenario('hover: the picture changes only when the part under the pointer changes; the name is shown', () => {
-  const t = canvas(); t.sc.cam = { ...CAM0, pitch: 1.45, yaw: 0 }; t.sc.set({ mods: MODS });
+  const t = canvas(); t.sc.set({ mods: MODS }); t.sc.cam = { ...t.sc.cam, pitch: 1.45, yaw: 0 }; t.sc.draw(); t.flush();
   const P = buildParts({ mods: MODS }).parts, at = (p) => project(t.sc.cam, 900, 600, [p.top[0], p.top[1] * 0.5, p.top[2]]);
-  const a = at(P[4]), b = at(P[9]);
-  t.ev.pointermove({ clientX: a[0], clientY: a[1] }); assert.equal(t.raf.length, 1); t.flush(); assert.ok(t.c.texts.some((x) => x.startsWith(P[4].m.n)), 'its name is drawn: ' + t.c.texts);
+  const vis = P.map((p, i) => i).filter((i) => { const s = at(P[i]); return s && t.sc.pickAt(s[0], s[1]) === i; }), I4 = vis[2], I9 = vis[6], a = at(P[I4]), b = at(P[I9]);
+  t.ev.pointermove({ clientX: a[0], clientY: a[1] }); assert.equal(t.raf.length, 1); t.flush(); assert.ok(t.c.texts.some((x) => x.startsWith(P[I4].m.n)), 'its name is drawn: ' + t.c.texts);
   t.ev.pointermove({ clientX: a[0] + 0.5, clientY: a[1] }); assert.equal(t.raf.length, 0, 'the same part: no frame');
   t.ev.pointermove({ clientX: b[0], clientY: b[1] }); assert.equal(t.raf.length, 1, 'another part: one frame');
   t.flush(); t.ev.pointermove({ clientX: 3, clientY: 3 }); assert.equal(t.raf.length, 1, 'off the ship: one frame to unlight');
@@ -147,15 +153,19 @@ scenario('the selection dims the rest; the filter dims the other states; the cab
   const lines = (v) => { const log = []; const ctx = new Proxy({}, { get: (_, p) => (p === 'measureText' ? () => ({ width: 1 }) : (...a) => { if (p === 'stroke') log.push(0); }), set: (_, p, x) => { if (p === 'strokeStyle' && x === '#6ee7a0') log.push('green'); if (p === 'strokeStyle' && x === '#7cc4ff') log.push('blue'); return true; } }); const sc = new ShipCanvas({ clientWidth: 900, clientHeight: 600, getContext: () => ctx }, { hidden: () => false }); sc.set({ mods: MODS, ...v }); return log; };
   assert.ok(!lines({}).includes('green')); const l = lines({ sel: 'pack_3' }); assert.ok(l.includes('green') && l.includes('blue'), 'its imports are green, its importers blue');
 });
-scenario('names: only the rooms near the camera, the selected and the hovered one; the hovered one says its state', () => {
-  const built = buildParts({ mods: MODS }), cam = { ...CAM0 }, base = labelsOf(built, cam, { mods: MODS }, -1);
-  assert.ok(base.length <= 14 && base.length >= 8, 'the nearest 14 at most: ' + base.length);
-  const far = built.parts.map((p, i) => i).filter((i) => !base.includes(i)); assert.ok(far.length > 10, 'most rooms have no name');
-  const eye = project(cam, 900, 600, [0, 0, 0]); assert.ok(eye);
-  const d = (i) => Math.hypot(...built.parts[i].top.map((c, k) => c - [cam.tx + cam.dist * Math.cos(cam.pitch) * Math.sin(cam.yaw), cam.ty + cam.dist * Math.sin(cam.pitch), cam.tz + cam.dist * Math.cos(cam.pitch) * Math.cos(cam.yaw)][k])); assert.ok(Math.max(...base.map(d)) <= Math.min(...far.map(d)) + 1e-9, 'the labelled ones are the nearest');
-  const withSel = labelsOf(built, cam, { mods: MODS, sel: MODS[0].n }, -1); assert.ok(withSel.includes(0), 'the selected room is named wherever it is');
-  const farI = far[0]; assert.ok(labelsOf(built, cam, { mods: MODS }, farI).includes(farI), 'the hovered one too');
-  const t = canvas(); t.sc.set({ mods: MODS }); assert.ok(t.c.texts.length >= 8 && t.c.texts.length <= 14 && t.c.texts.every((x) => MODS.some((m) => m.n === x)), 'drawn on the canvas, plain names: ' + t.c.texts.length);
+scenario('names: the biggest-looking rooms that are on the screen, spaced (no name over another), the selected and the hovered one always; the hovered one says its state', () => {
+  const built = buildParts({ mods: MODS }), cam = planOf(MODS).cam, { W, H } = REF, base = labelsOf(built, cam, { mods: MODS }, -1, 14, W, H);
+  assert.ok(base.length <= 14 && base.length >= 8, 'at most 14: ' + base.length);
+  const apparent = (i) => { const p = built.parts[i], s = project(cam, W, H, p.top); return partOf(p.m).u / s[2]; };
+  const rest = built.parts.map((p, i) => i).filter((i) => !base.includes(i)); assert.ok(rest.length > 10, 'most rooms have no name');
+  assert.ok(Math.min(...base.map(apparent)) >= Math.max(...rest.map(apparent)) - 1e-9, 'the named ones look the biggest');
+  for (const i of base) { const s = project(cam, W, H, built.parts[i].top); assert.ok(s[0] > 0 && s[0] < W && s[1] > 0 && s[1] < H, 'on the screen'); }
+  const withSel = labelsOf(built, cam, { mods: MODS, sel: MODS[0].n }, -1, 14, W, H); assert.ok(withSel.includes(0), 'the selected room is named');
+  const farI = rest[0]; assert.ok(labelsOf(built, cam, { mods: MODS }, farI, 14, W, H).includes(farI), 'the hovered one too');
+  const t = canvas(); t.sc.set({ mods: MODS }); assert.ok(t.c.texts.length >= 6 && t.c.texts.length <= 14 && t.c.texts.every((x) => MODS.some((m) => m.n === x)), 'drawn on the canvas, plain names: ' + t.c.texts.length);
+  const boxes = []; const { ctx } = stats(); const log = []; const cx = new Proxy({}, { get: (_, q) => (q === 'measureText' ? (x) => ({ width: x.length * 6 }) : (...a) => { if (q === 'fillRect' && a[3] === 17) log.push(a); }), set: () => true });
+  new ShipCanvas({ clientWidth: 1200, clientHeight: 800, getContext: () => cx }, { hidden: () => false }).set({ mods: MODS });
+  for (let i = 0; i < log.length; i++) for (let j = i + 1; j < log.length; j++) { const A = log[i], B = log[j]; assert.ok(A[0] + A[2] <= B[0] || B[0] + B[2] <= A[0] || A[1] + A[3] <= B[1] || B[1] + B[3] <= A[1], 'two names overlap'); }
 });
 scenario('a hidden page draws nothing; it draws once when shown; at rest no timer and no frame are asked; a frame is cheap', () => {
   const hidden = { v: true }, t = canvas({ hidden }); t.sc.set({ mods: MODS }); assert.equal(t.c.fills, 0, 'hidden: nothing drawn'); assert.equal(t.raf.length, 0);

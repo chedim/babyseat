@@ -173,7 +173,7 @@ NowView.on on-setter station-draw:
     ('DomNode:ide:sleg').parent = 'DomNode:ide:sroot'
     ('DomNode:ide:sleg').tag = 'div'
     ('DomNode:ide:sleg').class = 'ide-leg'
-    ('DomNode:ide:sleg').text = 'a room = a module · wings: engine south, peers north, packs east, apps west · selected room: green cable = it imports, blue cable = imports it, the arrow points at the imported one · lit windows = stable, scaffolding and a crane = under construction, open hull = being rebuilt, dark = parked · cyan pod = who is working there · drag turns, wheel zooms, a click opens the part and its chat'
+    ('DomNode:ide:sleg').text = 'a room = a module · floors = what it imports (the base is the lowest floor, what imports it sits above it, next to it) · selected room: green cable = it imports, blue cable = imports it, the arrow points at the imported one · lit windows = stable, scaffolding and a crane = under construction, open hull = being rebuilt, dark = parked · cyan pod = who is working there · drag turns, wheel zooms, a click opens the part and its chat'
     ('DomNode:ide:sl').parent = 'DomNode:ide:sroot'
     ('DomNode:ide:sl').tag = 'details'
     ('DomNode:ide:sl').class = 'ide-list'

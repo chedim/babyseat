@@ -53,7 +53,8 @@ try {
   const mouse = async (type, x, y, extra = {}) => send('Input.dispatchMouseEvent', { type, x, y, button: 'left', buttons: type === 'mouseReleased' ? 0 : 1, clickCount: 1, ...extra });
 
   assert.equal((await call('api.state()')).view, 'now', 'the chat is home');
-  await call(`api.feed(${JSON.stringify(DATA)})`); await sleep(300);
+  await call(`api.feed(${JSON.stringify(DATA)})`); await sleep(400);
+  const ltFeed = await call('window.__lt.slice()'); assert.ok(ltFeed.every((x) => x < 250), 'laying out the station (a derived camera, 76 rooms) is one task under 250 ms: ' + ltFeed);
   const main = await call(`(() => { const r = document.querySelector('.nv-main').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`);
   const inMain = (x, y) => x > main[0] && x < main[0] + main[2] && y > main[1] && y < main[1] + main[3];
   const info = await call(`(() => { const s = api.ship(); const cv = document.querySelector('canvas.ide-station'); const r = cv.getBoundingClientRect(); const c = cv.getContext('2d'); const d = c.getImageData(0, 0, cv.width, cv.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 120) lit++; return { rect: [r.x, r.y, r.width, r.height], lit, last: s.last, parts: s.built.parts.length, hits: s.hits.length }; })()`);
@@ -136,6 +137,6 @@ try {
   assert.match(String(ct), /ide-station/, 'a part beside the panel is under the canvas: ' + ct);
   // at rest: no long task, and no frame is drawn while nothing changes
   await sleep(300); const d0 = await call('api.ship().last'); await sleep(2500); const d1 = await call('api.ship().last');
-  assert.deepEqual(d0, d1, 'at rest nothing is drawn'); assert.equal((await call('window.__lt')).filter((x) => x > 50).length, 0, 'no long task over 50 ms: ' + JSON.stringify(await call('window.__lt')));
+  assert.deepEqual(d0, d1, 'at rest nothing is drawn'); assert.equal((await call('window.__lt')).length, ltFeed.length, 'no long task at rest, after the one that laid the station out: ' + JSON.stringify(await call('window.__lt')));
   console.log('ok ship page');
 } finally { br.kill(); srv.kill(); }
