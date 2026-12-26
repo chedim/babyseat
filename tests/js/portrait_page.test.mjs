@@ -86,7 +86,7 @@ try {
   const click = async (x, y) => { for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: 1 }); await sleep(300); };
   const box = JSON.parse(await ev("JSON.stringify(document.querySelector('.nv-head').getBoundingClientRect())"));
   for (const [x, y] of [[40, 300], [box.x + box.width / 2, box.y + box.height / 2], [box.x + box.width / 2, box.y + box.height - 30]]) { await click(x, y); await sleep(700); assert.equal(await op(), live, `after a click at ${Math.round(x)},${Math.round(y)} the backdrop is as it was`); assert.doesNotMatch(await ev("document.querySelector('.nv-head').className"), /nv-paused|nv-voice/); }
-  assert.ok(live >= 0.5 && dim >= 0.25, `the paused backdrop is darker but visible: ${dim} of ${live}`);
+  assert.ok(live >= 0.8 && dim >= 0.45, `the paused backdrop is darker but visible: ${dim} of ${live}`);
   assert.deepEqual(r.errors, {});
   console.log('ok portrait_page');
 } finally { br.kill(); srv.kill(); await sleep(300); rmSync(prof, { recursive: true, force: true }); }

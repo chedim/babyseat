@@ -279,8 +279,8 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
    so the mic stays where it is on the screen. */
 .nv-asks[hidden], .nv-exchange[hidden] { display: none; }
 /* THE HEAD: one, large, dimmed, behind the chat (head_view.c1f); paused it is darker still; in voice mode it is undimmed and takes the column */
-.nv-head { position: absolute; inset: 0; z-index: -1; overflow: hidden; border: 0; background: none; box-shadow: none; opacity: .55; transition: opacity .6s; }
-.nv-head.nv-paused { opacity: .3; }
+.nv-head { position: absolute; inset: 0; z-index: -1; overflow: hidden; border: 0; background: none; box-shadow: none; opacity: .85; transition: opacity .6s; }
+.nv-head.nv-paused { opacity: .5; }
 .nv-head.nv-voice { position: relative; inset: auto; z-index: auto; flex: 1 1 auto; min-height: 0; opacity: 1; }
 .nv-headline { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--warn); }
 .nv-headline[hidden] { display: none; }
