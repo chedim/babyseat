@@ -10,6 +10,7 @@
 
 const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 // PROPOSALS, NOT APPROVED (docs/babyide.md): a grid cell, the tallest room, the lane of the cables, how many cables and names are drawn at rest
+const PULL = 2.4;   // PROPOSAL: the pull of one cell towards a module imported by one other module
 export const CELL = 3.2, HMAX = 3.0, FLOOR = 3.4, LEVELS = 3, SPAN = 20, NEAR_PIPES = 24, NEAR_NAMES = 14;
 export const REF = { W: 1200, H: 800, pw: 700, ph: 544, pad: 4 };   // the reference screen and the centre panel on it (700 x 68vh), with the margin of the hole
 export const ACCENT = { stable: '#6ee7a0', 'under construction': '#f2b45a', 'being rebuilt': '#ff7a70', parked: '#8a97a8' };
@@ -66,11 +67,12 @@ export function coreOf(cam = CAM0, ref = REF) {
     }
     if (ok && x0 < R[2] && x1 > R[0] && y0 < R[3] && y1 > R[1]) { cells.add(i + ',' + j + ',' + k); if (k === 0) { i0 = Math.min(i0, i); i1 = Math.max(i1, i); j0 = Math.min(j0, j); j1 = Math.max(j1, j); } }
   }
-  return { cells, i0, i1, j0, j1 };
+  const foot = new Set([...cells].filter((k) => k.endsWith(',0')).map((k) => k.split(',').slice(0, 2).join(',')));   // the hole on the ground: what a cable keeps off
+  return { cells, foot, i0, i1, j0, j1 };
 }
 
 const SIDES = ['n', 'e', 's', 'w'];
-const sectorOf = (c, i, j) => {
+export const sectorOf = (c, i, j) => {
   const u = (i - (c.i0 + c.i1) / 2) / ((c.i1 - c.i0) / 2 + 1), v = (j - (c.j0 + c.j1) / 2) / ((c.j1 - c.j0) / 2 + 1);
   return Math.abs(u) >= Math.abs(v) ? (u > 0 ? 'e' : 'w') : (v > 0 ? 's' : 'n');
 };
@@ -103,15 +105,18 @@ function place(mods, core) {
   for (const c of order) { if (c.sec === undefined) c.sec = SIDES.indexOf(sectorOf(core, c.i, c.j)); floors[c.k].push(c); }
   for (const m of mods) for (const t of imps(m.n)) users.set(t, (users.get(t) || 0) + 1);
   const list = mods.slice().sort((a, b) => dep.get(a.n) - dep.get(b.n) || fnv(a.n) - fnv(b.n) || (a.n < b.n ? -1 : 1));
-  const cj = (core.j0 + core.j1) / 2, ci = (core.i0 + core.i1) / 2;
+  const cj = (core.j0 + core.j1) / 2, ci = (core.i0 + core.i1) / 2, secN = [0, 0, 0, 0];
   for (const m of list) {
     const [wing, side] = wingOf(m), me = SIDES.indexOf(side), k = Math.min(dep.get(m.n), LEVELS - 1), hm = fnv(m.n);
-    const anc = imps(m.n).filter((t) => out[t]).sort((a, b) => out[b].k - out[a].k || (users.get(b) || 0) - (users.get(a) || 0) || (a < b ? -1 : 1))[0], A = anc ? out[anc] : null;
+    const pl = imps(m.n).filter((t) => out[t]), anc = pl.slice().sort((a, b) => (users.get(a) || 0) - (users.get(b) || 0) || out[b].k - out[a].k || (a < b ? -1 : 1))[0], A = anc ? out[anc] : null;
     let best = null, bc = 1e9;
     for (const c of floors[k]) {
       if (used.has(c.key)) continue;
+      let low = true; for (let kk = 0; kk < c.k; kk++) if (core.cells.has(c.i + ',' + c.j + ',' + kk)) low = false;
+      if (!low) continue;
       const df = Math.abs(c.sec - me), pen = Math.min(df, 4 - df) * 0.4, tie = ((((hm ^ Math.imul((c.i * 73856093) ^ (c.j * 19349663) ^ (c.k * 83492791), 2654435761)) >>> 8) % 1000) / 1000) * 0.9;
-      const cost = (A ? Math.min(3, Math.abs(c.i - A.i) + Math.abs(c.j - A.j) + Math.abs(k - A.k) * 0.5) : 0) * 0.6 + 1.6 * c.d + pen + tie;   // the pull to the module it imports counts up to 3 cells: beyond that every cell of the shell is as good
+      let pull = 0; for (const t of pl) pull += (PULL / (users.get(t) || 1)) * Math.min(4, Math.abs(c.i - out[t].i) + Math.abs(c.j - out[t].j) + Math.abs(k - out[t].k) * 0.5);   // the rarer the import, the stronger the pull
+      const cost = pull + 1.6 * c.d + pen + 0.1 * secN[c.sec] + tie;
       if (cost < bc) { bc = cost; best = c; }
     }
     if (!best) continue;
@@ -120,7 +125,7 @@ function place(mods, core) {
     const first = (A && nb.find((x) => x[0] === A.i && x[1] === A.j && A.k === best.k && room(x))) || nb.find(room);
     if (first) { pi = first[0]; pj = first[1]; link = 'room'; }
     else { const h = nb.find((x) => core.cells.has(x[0] + ',' + x[1] + ',' + best.k)); if (h) { pi = h[0]; pj = h[1]; link = 'hole'; } else { const dx = ci - best.i, dz = cj - best.j; pi = best.i + (Math.abs(dx) >= Math.abs(dz) ? Math.sign(dx) : 0); pj = best.j + (Math.abs(dx) >= Math.abs(dz) ? 0 : Math.sign(dz)); } }
-    used.set(best.key, 1);
+    used.set(best.key, 1); secN[best.sec]++;
     out[m.n] = { i: best.i, j: best.j, k: best.k, x: best.i * CELL, z: best.j * CELL, y: best.k * FLOOR, wing, pi, pj, link, anchor: anc || null };
   }
   return out;
@@ -196,7 +201,6 @@ export function buildPart(m, at, flags = {}) {
     face(faces, [x, T, z + 5], [[x - w * 0.4, T + 0.02, z - d * 0.4], [x + w * 0.4, T + 0.02, z - d * 0.4], [x + w * 0.4, T + 0.02, z + d * 0.4], [x - w * 0.4, T + 0.02, z + d * 0.4]], [14, 10, 12], { st: acc });
     for (const s of [-1, 1]) face(faces, [x, T - 5, z], [[x + s * w * 0.5, T, z - d * 0.5], [x + s * w * 0.5, T, z + d * 0.5], [x + s * (w * 0.5 + 0.2 * h), T + 0.4 * h, z + d * 0.5], [x + s * (w * 0.5 + 0.2 * h), T + 0.4 * h, z - d * 0.5]], hv.map((c) => c * 1.15), { st: acc, flap: true });
   }
-  if (y0 > 0) box(faces, x, 0, z, 0.5, y0, 0.5, [50, 62, 78], { pillar: true });   // a room on an upper floor stands on a column
   for (const f of faces) f.mi = mi;
   if (flags.pod) {   // babyclaude: a small cyan pod (a box with a lit cap) docked on the roof, with a tether
     const o = { mi, pod: true }, px = x + w * 0.25, pz = z - d * 0.25, T = y0 + h + 1.0;
@@ -224,25 +228,31 @@ export const marksOf = (v, name) => (v && v.marks && Array.isArray(v.marks[name]
 export function buildParts(v) {
   const mods = (v && v.mods) || [], plan = planOf(mods), lay = plan.lay;
   const parts = mods.map((m, mi) => ({ m, mi, marks: marksOf(v, m.n), ...buildPart(m, lay[m.n], { mi, pod: !!m.w }) }));
-  const cor = corridors(parts, lay);
-  return { parts, lay, cam: plan.cam, core: plan.core, frame: { rooms: parts.length, corridors: cor.length / 5, faces: cor } };
+  const cor = corridors(parts, lay), supports = new Set(), occ = new Set(parts.map((p) => lay[p.m.n].i + ',' + lay[p.m.n].j + ',' + lay[p.m.n].k)), blocks = [];
+  for (const p of parts) { const a = lay[p.m.n]; for (let k = 0; k < a.k; k++) { const key = a.i + ',' + a.j + ',' + k; if (!occ.has(key) && !supports.has(key)) { supports.add(key); box(blocks, a.x, k * FLOOR, a.z, CELL * 0.62, FLOOR - 0.3, CELL * 0.62, [36, 46, 60], { support: true }); } } }   // a dim block of structure under an upper room where no room is
+  return { parts, lay, cam: plan.cam, core: plan.core, frame: { rooms: parts.length, corridors: cor.length / 5, supports: [...supports], faces: [...cor, ...blocks] } };
 }
 
 // ---- the cables: the imports over the roofs, along the grid ----
 const LANE = (a, b, top) => top + 1 + (fnv(a + '>' + b) % 4) * 0.4;
-function route(p, q, top) {
-  const y = LANE(p.m.n, q.m.n, top), zx = fnv(p.m.n + q.m.n) & 1, A = p.top, B = q.top;
-  const bend = zx ? [B[0], y, A[2]] : [A[0], y, B[2]];
-  return [A, [A[0], y, A[2]], bend, [B[0], y, B[2]], B];
+function route(p, q, top, core) {
+  const y = LANE(p.m.n, q.m.n, top), zx = fnv(p.m.n + q.m.n) & 1, A = p.top, B = q.top, up = (P) => [P[0], y, P[2]];
+  const over = (pts) => (core ? pts.reduce((n, P, k) => { if (!k) return n; const O = pts[k - 1]; if (Math.abs(O[1] - P[1]) > 1e-6) return n; for (let t = 1; t < 8; t++) { const x = O[0] + ((P[0] - O[0]) * t) / 8, z = O[2] + ((P[2] - O[2]) * t) / 8; if (core.foot.has(Math.round(x / CELL) + ',' + Math.round(z / CELL))) n++; } return n; }, 0) : 0);   // how many samples of its legs run over the hole
+  const opts = [zx ? [A, up(A), [B[0], y, A[2]], up(B), B] : [A, up(A), [A[0], y, B[2]], up(B), B], zx ? [A, up(A), [A[0], y, B[2]], up(B), B] : [A, up(A), [B[0], y, A[2]], up(B), B]];
+  if (core) for (const jr of [core.j0 - 1, core.j1 + 1]) for (const ir of [core.i0 - 1, core.i1 + 1]) {   // around the hole's edge: along a row or a column outside it
+    opts.push([A, up(A), [A[0], y, jr * CELL], [B[0], y, jr * CELL], up(B), B], [A, up(A), [ir * CELL, y, A[2]], [ir * CELL, y, B[2]], up(B), B]);
+    opts.push([A, up(A), [A[0], y, jr * CELL], [ir * CELL, y, jr * CELL], [ir * CELL, y, B[2]], up(B), B], [A, up(A), [ir * CELL, y, A[2]], [ir * CELL, y, jr * CELL], [B[0], y, jr * CELL], up(B), B]);
+  }
+  return opts.map((o) => [over(o), o]).sort((u, v) => u[0] - v[0])[0][1];
 }
 const pathLen = (pts) => pts.reduce((s, p, k) => (k ? s + Math.hypot(...sub(p, pts[k - 1])) : 0), 0);
 /** the cables to draw: {from, to, kind: out|in|rest|hover, pts, w, alpha, arrow}; an arrow points at the module that is imported, only for the selected room's own cables */
 export function pipesOf(built, v, hover = -1, N = NEAR_PIPES) {
   const by = new Map(built.parts.map((p) => [p.m.n, p])), sel = v && v.sel, hv = hover >= 0 && built.parts[hover] ? built.parts[hover].m.n : null, links = [], seen = new Set(), top = Math.max(0, ...built.parts.map((p) => p.top[1]));
-  for (const p of built.parts) for (const t of p.m.i || []) { const q = by.get(t), k = p.m.n + '>' + t; if (q && !seen.has(k)) { seen.add(k); links.push({ p, q, len: pathLen(route(p, q, top)) }); } }
+  for (const p of built.parts) for (const t of p.m.i || []) { const q = by.get(t), k = p.m.n + '>' + t; if (q && !seen.has(k)) { seen.add(k); links.push({ p, q, len: pathLen(route(p, q, top, built.core)) }); } }
   const rest = [], out = [];
   for (const l of links) {
-    const from = l.p.m.n, to = l.q.m.n, pts = route(l.p, l.q);
+    const from = l.p.m.n, to = l.q.m.n, pts = route(l.p, l.q, top, built.core);
     if (sel && from === sel) out.push({ from, to, kind: 'out', pts, w: 3.2, alpha: 0.95, arrow: true });
     else if (sel && to === sel) out.push({ from, to, kind: 'in', pts, w: 3.2, alpha: 0.95, arrow: true });
     else if (hv && (from === hv || to === hv)) out.push({ from, to, kind: 'hover', pts, w: 1.5, alpha: 0.5, arrow: false });

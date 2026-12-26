@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { partOf, layoutOf, planOf, depthsOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0 } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0 } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -43,6 +43,27 @@ scenario('the layout follows the architecture: the floor is the import depth, a 
   const cyc = [mod('a', { i: ['b'] }), mod('b', { i: ['c'] }), mod('c', { i: ['a'] }), mod('d', { i: ['a'] })], c1 = depthsOf(cyc).dep; const srt = (m) => [...m.entries()].sort((x, y) => (x[0] < y[0] ? -1 : 1)); assert.deepEqual(srt(c1), srt(depthsOf([...cyc].reverse()).dep), 'a cycle is cut the same way whatever the order'); assert.ok(c1.get('d') > c1.get('a'), 'terminates, and d sits above a');
   // a compact mass: no room is far from the hole
   for (const [n, p] of Object.entries(a)) { const dx = Math.max(0, core.i0 - p.i, p.i - core.i1), dz = Math.max(0, core.j0 - p.j, p.j - core.j1); assert.ok(dx + dz <= 9, n + ' hugs the core: ' + (dx + dz) + ' cells away'); }
+});
+// a branching import graph: 80 modules of four kinds, each imports 1 to 3 earlier ones, a few popular hubs and many rare bases
+const BR = Array.from({ length: 80 }, (_, i) => { const imp = i < 2 ? [] : [...new Set([i % 5 === 0 ? 'm0' : 'm' + ((i * 7) % i), 'm' + ((i * 13 + 3) % i), ...(i % 4 === 0 ? ['m' + (i >> 1)] : [])])].filter((x) => x !== 'm' + i); return mod('m' + i, { k: ['engine', 'peer', 'pack', 'pack', 'app'][i % 5], l: i % 3, i: i < 2 ? [] : imp }); });
+for (const m of BR) m.u = BR.filter((x) => x.i.includes(m.n)).map((x) => x.n);
+scenario('the pull is weighted by rarity: a module imported by many does not drag the rest into one lump; the sectors fill evenly (no sector over 45%); every upper room is supported', () => {
+  for (const [name, list] of [['the chain', MODS], ['the branching graph', BR]]) {
+    const plan = planOf(list), a = plan.lay, cnt = {};
+    for (const p of Object.values(a)) { const k = sectorOf(plan.core, p.i, p.j); cnt[k] = (cnt[k] || 0) + 1; }
+    const top = Math.max(...Object.values(cnt)) / list.length; console.log('    ' + name + ': rooms by sector ' + JSON.stringify(cnt) + ', the biggest holds ' + Math.round(top * 100) + '%');
+    assert.ok(list === MODS || top <= 0.45, name + ' (a single chain of imports is one cluster by nature, so it is not held to this): no sector holds more than 45% of the rooms: ' + JSON.stringify(cnt));
+    const built = buildParts({ mods: list }), sup = new Set(built.frame.supports);
+    for (const p of Object.values(a)) for (let k = 0; k < p.k; k++) assert.ok(sup.has(p.i + ',' + p.j + ',' + k) || Object.values(a).some((q) => q.i === p.i && q.j === p.j && q.k === k), 'a room on floor ' + p.k + ' has a block or a room under it on floor ' + k);
+    assert.ok(!built.parts.some((q) => q.faces.some((f) => f.pillar)), 'no stilts');
+  }
+});
+scenario('stability on a branching graph (a denser import graph moves more than a chain): the fraction of the rooms that keep their cell when one module comes', () => {
+  const a = layoutOf(BR); let kept = 0, tot = 0;
+  for (const add of [mod('zz-new', { i: ['m3'] }), mod('aa-new', { i: ['m40', 'm41'] }), mod('new_root'), mod('mid', { i: ['m10'], k: 'app' }), mod('x-leaf', { i: ['m77'] })]) {
+    const b = layoutOf([...BR, add]); for (const m of BR) { tot++; if (cellOf(a[m.n]) === cellOf(b[m.n])) kept++; }
+  }
+  const f = kept / tot; console.log('    branching graph: ' + Math.round(f * 100) + '% of the rooms keep their cell when one module is added'); assert.ok(f >= 0.5, 'at least 50% keep their cell: ' + f);
 });
 scenario('the core is EMPTY and the camera is derived from the cells: at the default camera no room is drawn behind the centre panel, and the mass fits the screen', () => {
   const many = Array.from({ length: 90 }, (_, i) => mod('x' + i, { l: i % 3, k: ['engine', 'peer', 'pack', 'app'][i % 4], i: ['x' + ((i + 1) % 90)] })), { W, H, pw, ph } = REF;
@@ -147,6 +168,7 @@ scenario('the cables: only a selection has arrows (imports green to the imported
   assert.ok(sel.length <= 3 + 24, 'the rest is still at most N');
   const hov = pipesOf(built, { mods: MODS }, built.parts.findIndex((p) => p.m.n === 'pack_10'));
   assert.ok(hov.filter((p) => p.kind === 'hover').length === 2 && hov.every((p) => !p.arrow), 'hover lights a room\'s own cables faintly, no arrows');
+  for (const list of [MODS, BR]) { const b2 = buildParts({ mods: list }), c2 = planOf(list).core, ic = (x, z) => c2.cells.has(Math.round(x / CELL) + ',' + Math.round(z / CELL) + ',0'); for (const m of list.slice(0, 40)) for (const c of pipesOf(b2, { mods: list, sel: m.n }, -1)) for (let k = 1; k < c.pts.length - 1; k++) { const P = c.pts[k - 1], Q = c.pts[k]; for (let t = 0; t <= 8; t++) { const x = P[0] + ((Q[0] - P[0]) * t) / 8, z = P[2] + ((Q[2] - P[2]) * t) / 8; if (Math.abs(P[1] - Q[1]) < 1e-6) assert.ok(!ic(x, z) || (t === 0 && k === 1), 'a cable does not run over the hole: ' + c.from + '>' + c.to); } } }
   for (const p of sel) { assert.ok(p.pts.length >= 4); for (let k = 1; k < p.pts.length; k++) assert.ok(p.pts[k].filter((c, a) => Math.abs(c - p.pts[k - 1][a]) > 1e-6).length <= 1, 'a cable runs along one axis at a time'); }
 });
 scenario('the selection dims the rest; the filter dims the other states; the cables are drawn in green and blue only for a selection', () => {
