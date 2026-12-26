@@ -69,7 +69,21 @@ scenario('rows in -> lanes (the chat on top, the child under it) and a coloured 
   assert.equal(link.x1, w.n('c:Round:Chat:main:3').cx, 'the line leaves the parent round that started the child (the last one before the child began)');
   assert.equal(w.n('link:Chat:main').visibility, 'hidden', 'the chat has no parent');
   assert.equal(w.n('ln:Chat:main').text, 'Chat:main');
+  assert.equal(w.n('ln:Reactor:fork-1').text, 'fork of Chat:main');
   assert.equal(w.n('count').text, '6 rounds in view of 6 kept');
+});
+
+scenario('a lane is named, never an id cut mid-word; the axis labels are not in the lane names\' group', () => {
+  const w = world(); w.open();
+  const FK = 'Reactor:fork-membrane--Chat-main-3-examine-7';
+  w.reply([R('membrane::Chat:main', 1, NOW - 100), R(FK, 1, NOW - 90, { p: 'membrane::Chat:main' }), R('Reactor:examine-with-a-very-long-tail-name', 1, NOW - 80)]);
+  assert.equal(w.n('ln:membrane::Chat:main').text, 'Chat:main', 'the prefix is stripped');
+  assert.equal(w.n('ln:' + FK).text, 'fork of Chat:main', 'a fork reads as the lane that started it');
+  const long = w.n('ln:Reactor:examine-with-a-very-long-tail-name').text;
+  assert.equal(long, 'examine-with-a…', 'cut at a separator, then an ellipsis: never mid-word');
+  assert.equal(w.n('ln:' + FK).parent, 'DomNode:tl:names'); assert.equal(w.n('ax:0').parent, 'DomNode:tl:axis');
+  assert.notEqual(w.n('names').parent, 'DomNode:tl:axis', 'the names are not inside the axis group: no textContent of one runs into the other (\'ago\' + \'fork-..\')');
+  assert.ok(w.n('ln:Chat:main').x ?? w.n('ln:membrane::Chat:main').x < 130, 'the names stay left of the plot (x 130)');
 });
 
 scenario('the window: zoom out/in with the buttons and the wheel, earlier/later; a round outside is hidden', () => {

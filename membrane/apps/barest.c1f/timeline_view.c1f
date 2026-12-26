@@ -58,13 +58,17 @@ TimelineView.lanes on-setter timeline-lanes:
 TlLane.lid getter: str(${this.raw}['id'])
 TlLane.idx getter: len([x for x in (${'TimelineView:main'}['lanes'] or []) if x['o'] < ${this.raw}['o']])
 TlLane.y getter: 44.0 + 28.0 * this.idx
-TlLane.label getter: head(replace(replace(this.lid, 'membrane::', ''), 'Reactor:', ''), 18)
+TlLane.bare getter: replace(replace(this.lid, 'membrane::', ''), 'Reactor:', '')
+TlLane.name getter: ('fork of ' + str(${'TlLane:' + str(${this.raw}['p'])}['name'])) if (startswith(this.bare, 'fork-') and ${this.raw}['p'] != '' and ${this.raw}['p'] != None) else this.bare
+TlLane.pieces getter: lines(replace(replace(head(this.name, 18), '-', '-\n'), ':', ':\n'))
+TlLane.cut getter: join(head(this.pieces, len(this.pieces) if tail(this.pieces[-1], 1) in ['-', ':'] else len(this.pieces) - 1), '')
+TlLane.label getter: this.name if len(this.name) <= 18 else ((head(this.cut, len(this.cut) - 1) + '…') if this.cut != '' else (head(this.name, 17) + '…'))
 TlLane.link getter:
   WHEN ${this.raw}['p'] == '' or ${this.raw}['p'] == None or ${this.raw}['from'] == None: None
   ELSE: {'x1': 130.0 + (${this.raw}['from'] - ${'TimelineView:main'}['t0']) * ${'TimelineView:main'}['kx'], 'y1': ${'TlLane:' + str(${this.raw}['p'])}['y'], 'x2': 130.0 + (${this.raw}['first'] - ${'TimelineView:main'}['t0']) * ${'TimelineView:main'}['kx'], 'y2': this.y}
 TlLane.raw on-setter timeline-lane-draw:
   WHEN this.raw != None:
-    ('DomNode:tl:ln:' + str(${this.raw}['id'])).parent = 'DomNode:tl:axis'
+    ('DomNode:tl:ln:' + str(${this.raw}['id'])).parent = 'DomNode:tl:names'
     ('DomNode:tl:ln:' + str(${this.raw}['id'])).tag = 'text'
     ('DomNode:tl:ln:' + str(${this.raw}['id'])).class = 'tl-lane'
     ('DomNode:tl:ln:' + str(${this.raw}['id'])).x = 4
@@ -216,6 +220,8 @@ TimelineView.open on-setter timeline-draw:
     ('DomNode:tl:svg').aria-label = 'The rounds of each reactor on a time axis. A dot is one stage that was answered; a line joins a reactor to the one that started it.'
     ('DomNode:tl:axis').parent = 'DomNode:tl:svg'
     ('DomNode:tl:axis').tag = 'g'
+    ('DomNode:tl:names').parent = 'DomNode:tl:svg'
+    ('DomNode:tl:names').tag = 'g'
     ('DomNode:tl:lines').parent = 'DomNode:tl:svg'
     ('DomNode:tl:lines').tag = 'g'
     ('DomNode:tl:dots').parent = 'DomNode:tl:svg'
