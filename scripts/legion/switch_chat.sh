@@ -1,14 +1,14 @@
 #!/bin/sh
 # Sets the three model slots of the chat (docs/memo-on-legion.md "The chat on Claude"): runs ON the Legion, asks the door with the token file as check_memo.sh does.
-#   scripts/legion/switch_chat.sh [--dry-run] <server> <work server> <say server>       say server '' = the chat's own model says it
+#   scripts/legion/switch_chat.sh [--dry-run] <server> <work server> <chat server>       chat server '' = the chat's own model says it
 #   now:  switch_chat.sh mac-35b mac-35b mac-claude          back:  switch_chat.sh legion-4b legion-4b ''
-# Refuses (writes nothing) when any named peer's `Vm:<peer>` is not up. Then, for each peer that has no `staged` yet: `staged` true and `continuous` false for the say server, true for the others
-# (as the launcher does for legion-4b); then `Chat:main.work_server`, `Chat:main.server`, and last `Chat:main.say_server`. --dry-run prints the writes and writes nothing.
+# Refuses (writes nothing) when any named peer's `Vm:<peer>` is not up. Then, for each peer that has no `staged` yet: `staged` true and `continuous` false for the chat server, true for the others
+# (as the launcher does for legion-4b); then `Chat:main.work_server`, `Chat:main.server`, and last `Chat:main.chat_server`. --dry-run prints the writes and writes nothing.
 set -u
 dry=; [ "${1:-}" = --dry-run ] && { dry=1; shift; }
-[ $# -eq 3 ] || { echo "usage: switch_chat.sh [--dry-run] <server> <work server> <say server ('' for none)>" >&2; exit 2; }
+[ $# -eq 3 ] || { echo "usage: switch_chat.sh [--dry-run] <server> <work server> <chat server ('' for none)>" >&2; exit 2; }
 if [ -n "$dry" ]; then
-  printf 'Peer:<each of %s %s %s that has no staged yet>.staged = true, .continuous = true (false for %s)\nChat:main.work_server = %s\nChat:main.server = %s\nChat:main.say_server = %s\n' "$1" "$2" "${3:-none}" "${3:-none}" "$2" "$1" "$3"
+  printf 'Peer:<each of %s %s %s that has no staged yet>.staged = true, .continuous = true (false for %s)\nChat:main.work_server = %s\nChat:main.server = %s\nChat:main.chat_server = %s\n' "$1" "$2" "${3:-none}" "${3:-none}" "$2" "$1" "$3"
   exit 0
 fi
 H=${MEMO_HOME:-$HOME/memo}
@@ -32,6 +32,6 @@ for p in peers:
         write("Peer:" + p, "staged", True); write("Peer:" + p, "continuous", p != say)
 write("Chat:main", "work_server", work)
 write("Chat:main", "server", server)
-write("Chat:main", "say_server", say)
-print("switch_chat: the chat stage is answered by %s, the workers by %s, the say stage by %s" % (server, work, say or "the chat's own model"))
+write("Chat:main", "chat_server", say)
+print("switch_chat: the chat stage is answered by %s, the workers by %s, the chat question by %s" % (server, work, say or "the chat's own model"))
 P

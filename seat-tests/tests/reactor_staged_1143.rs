@@ -813,31 +813,31 @@ fn the_edit_stage_cannot_write_the_chat_and_says_the_say_question_is_how_to_spea
 // ---- the chat stage may be answered by another model (docs/reactor.md, "The model slot of each part") ----
 fn asked_of(h: &Host) -> String { h.get(&format!("membrane::LlmRequest:{}", open_of(h).as_str().unwrap()), "server").as_str().unwrap_or("").to_string() }
 fn answer_ns(h: &Host, list: J) { let o = open_of(h); let ns = asked_of(h); say_ns(h, &ns, o.as_str().unwrap(), list); }
-fn haiku(h: &Host) { h.born("Peer:haiku", "Peer", props(json!({})), "person"); h.write("membrane::Chat:main", "say_server", json!("haiku"), "person"); h.pump(); }
+fn haiku(h: &Host) { h.born("Peer:haiku", "Peer", props(json!({})), "person"); h.write("membrane::Chat:main", "chat_server", json!("haiku"), "person"); h.pump(); }
 #[test]
-fn only_the_say_question_goes_to_the_say_server_and_the_round_resumes_on_the_server() {
+fn only_the_say_question_goes_to_the_chat_server_and_the_round_resumes_on_the_server() {
     let h = chat_reactor();
     haiku(&h);
     assert_eq!(asked_of(&h), "claude", "the open think question was asked before");
     answer_ns(&h, json!([]));
     assert_eq!(sname(&h), json!("chat"));
-    assert_eq!(asked_of(&h), "haiku", "the person's words are asked of the say server");
+    assert_eq!(asked_of(&h), "haiku", "the person's words are asked of the chat server");
     answer_ns(&h, json!("Hello from haiku."));
     assert_eq!(sname(&h), json!("advance"), "after say the round goes on where it was");
     assert_eq!(asked_of(&h), "claude", "the interrupted stage resumes on the server");
     assert_eq!(replies(&h).len(), 1);
 }
 #[test]
-fn without_a_say_server_the_say_question_goes_to_the_server() {
+fn without_a_chat_server_the_say_question_goes_to_the_server() {
     let h = chat_reactor();
     answer_ns(&h, json!([]));
     assert_eq!(sname(&h), json!("chat"));
     assert_eq!(asked_of(&h), "claude");
 }
 #[test]
-fn a_say_server_that_is_not_there_leaves_the_person_answered_by_the_server() {
+fn a_chat_server_that_is_not_there_leaves_the_person_answered_by_the_server() {
     let h = chat_reactor();
-    h.write("membrane::Chat:main", "say_server", json!("gone"), "person");
+    h.write("membrane::Chat:main", "chat_server", json!("gone"), "person");
     h.pump();
     answer_ns(&h, json!([]));
     assert_eq!(sname(&h), json!("chat"));
@@ -872,7 +872,7 @@ fn fail_ns(h: &Host, ns: &str, rid: &str, why: &str) {
     h.pump();
 }
 #[test]
-fn a_say_the_say_server_fails_is_asked_once_of_the_server_and_the_failure_is_recorded() {
+fn a_say_the_chat_server_fails_is_asked_once_of_the_server_and_the_failure_is_recorded() {
     let h = chat_reactor();
     haiku(&h);
     answer_ns(&h, json!([]));
@@ -887,7 +887,7 @@ fn a_say_the_say_server_fails_is_asked_once_of_the_server_and_the_failure_is_rec
     assert!(f["error"].as_str().unwrap_or("").contains("hit your limit"), "{f}");
     answer_ns(&h, json!("Hello from the server."));
     assert_eq!(replies(&h).len(), 1, "the person got the answer");
-    // the next say goes to the say server again: nothing was switched off
+    // the next say goes to the chat server again: nothing was switched off
     person_writes(&h, "003-c", now() - 0.0001);
     for _ in 0..8 { if sname(&h) == json!("chat") { break; } answer_ns(&h, ans_for(&h)); }
     assert_eq!(sname(&h), json!("chat"));
@@ -1011,7 +1011,7 @@ fn a_say_asked_of_a_peer_that_is_no_longer_the_say_peer_is_asked_again_of_the_cu
     assert_eq!(sname(&h), json!("chat"));
     assert_eq!(asked_of(&h), "haiku");
     let o = open_of(&h);
-    h.write("membrane::Chat:main", "say_server", json!("claude"), "person");
+    h.write("membrane::Chat:main", "chat_server", json!("claude"), "person");
     h.pump();
     assert_ne!(open_of(&h), o, "the question that waits on the old peer is retired");
     assert_eq!(asked_of(&h), "claude", "and asked again of the current slot, without waiting 120 seconds");
