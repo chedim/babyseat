@@ -63,5 +63,16 @@ try {
   if (shots) { const png = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(shots, 'portrait-head-20.png'), Buffer.from(png.result.data, 'base64')); }
   console.log(`portrait cost: 20 replies drawn in ${Math.round(t0)} ms; DOM ${dom} nodes (${faceNodes} in the portraits); long tasks over 3 idle s: ${JSON.stringify(idle3)} with 3 replies, ${JSON.stringify(idle20)} with 20; a new mood of the newest ${Math.round(t1)} ms`);
   assert.ok(idle20.sum <= idle3.sum + 100, 'the idle chat does not cost more with 20 portraits than with 3');
+  // THE CUT (docs/messenger.md, "The window"): a person writes, the window keeps fewer messages, and every head still on the page belongs to a message still on the page
+  const keep = [{ id: 'b-0', text: 'hello', sent_by: '', at: 1797922000 }, ...rows.slice(1, 4), { id: 'b-p', text: 'a boop', sent_by: '', at: 1797922100 }];
+  await ev(`api.chat(${JSON.stringify(keep)}); 0`);
+  await sleep(1500);
+  const orphans = JSON.parse(await ev(`JSON.stringify({ items: [...document.querySelectorAll('[data-key^="DomNode:now:i:"]')].map((n) => n.dataset.key), faces: [...document.querySelectorAll('[data-key^="DomNode:now:f:"]')].map((n) => n.dataset.key).filter((k) => /^DomNode:now:f:[0-9]+$/.test(k)) })`));
+  const live = new Set(orphans.items.map((k) => k.slice('DomNode:now:i:'.length)));
+  const stray = orphans.faces.filter((k) => !live.has(k.slice('DomNode:now:f:'.length)));
+  assert.deepEqual(stray, [], 'a head of a message that is gone stayed on the page: ' + JSON.stringify(stray));
+  await ev(`api.chat(${JSON.stringify([...keep, { ...rows[5], id: 'b-q', at: 1797922200 }])}); 0`);
+  for (let i = 0; i < 60 && (await ev("document.querySelectorAll('.nv-face:not([hidden])').length")) < 1; i++) await sleep(100);
+  assert.ok((await ev("document.querySelectorAll('.nv-face:not([hidden])').length")) >= 1, 'the head of the reply that follows the cut is drawn');
   console.log('ok portrait_page');
 } finally { br.kill(); srv.kill(); await sleep(300); rmSync(prof, { recursive: true, force: true }); }

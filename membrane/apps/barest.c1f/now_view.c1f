@@ -393,6 +393,11 @@ NowView.paint on-setter now-view-paint:
       (j.eid).retire = True
     FOR j IN [j for j in instances('DomNode') if startswith(j.eid, 'DomNode:now:i:') and not (j.eid in ['DomNode:now:i:' + str(${k}['n']) for k in ${this.paint}['items']])]:
       (j.eid).retire = True
+    -- a head belongs to its message: the heads (and the entities that draw them) of the messages that are no longer in the window are retired with them
+    FOR j IN [j for j in instances('DomNode') if startswith(j.eid, 'DomNode:now:f:') and len([k for k in ${this.paint}['items'] if j.eid == 'DomNode:now:f:' + str(${k}['n']) or startswith(j.eid, 'DomNode:now:f:' + str(${k}['n']) + ':')]) == 0]:
+      (j.eid).retire = True
+    FOR j IN [j for j in instances('NowFace') if not (j.eid in ['NowFace:' + str(${k}['n']) for k in ${this.paint}['items']])]:
+      (j.eid).retire = True
 
 -- a click on a button of the strip opens that page
 -- THE MICROPHONE, inside the box next to Send: it exists once a voice client (the page's `ui/voice.js`, where the seat has one) has reported `VoicePage:main.running`; a click on `DomNode:now:mic` is taken by the voice pack
