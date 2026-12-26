@@ -20,11 +20,12 @@ IMPORT shell_view 1
 -- ---- the exchange ----
 -- THE FLAT CHAT (docs/messenger.md): the rows come oldest first. The person's row has no `sent_by` and no `response`; the ANSWER is a row of its own, `sent_by: 'reactor'` with an empty `text` and the answer in `response`.
 -- A row the seat or a goal worker sent (`sent_by` 'seat') is neither: it is chatter, folded with the history.
-NowView.msgs getter: fold([], [concat(acc, [{'i': len(acc), 'text': str(${m}['text'] or ''), 'state': str(${m}['state'] or 'queued'), 'resp': str(${m}['response'] or ''), 'by': str(${m}['sent_by'] or ''), 'id': str(${m}['id'] or ''), 'at': ${m}['at'], 'mood': str(${m}['mood'] or '')}]) for m in (this.chat or [])])
+NowView.msgs getter: fold([], [concat(acc, [{'i': len(acc), 'text': str(${m}['text'] or ''), 'state': str(${m}['state'] or 'queued'), 'resp': str(${m}['response'] or ''), 'by': str(${m}['sent_by'] or ''), 'id': str(${m}['id'] or ''), 'at': ${m}['at'], 'mood': str(${m}['mood'] or ''), 'name': str(${m}['name'] or '')}]) for m in (this.chat or [])])
 -- WORKING is the seat's (the glow of `GET /membrane/face`, docs/console-face.md 5f2: a turn is open or the head peer is not idle), asked again on the shell's tick; this page decides nothing of it
 NowView.busy getter: ${this.gl}['working'] == True
 NowView.people getter: [x for x in (this.msgs or []) if ${x}['by'] == '']
-NowView.replies getter: [x for x in (this.msgs or []) if ${x}['by'] == 'reactor']
+-- the seat side: the reactor and any other sender that is not the person (a participant the seat knows by name); `seat` is chatter
+NowView.replies getter: [x for x in (this.msgs or []) if ${x}['by'] != '' and ${x}['by'] != 'seat']
 NowView.last_reply getter: fold(-1, [${x}['i'] if ${x}['i'] > acc else acc for x in (this.replies or [])])
 NowView.last_person getter: fold(-1, [${x}['i'] if ${x}['i'] > acc else acc for x in (this.people or [])])
 -- THE ROWS IN A ROW FROM ONE SENDER ARE ONE MESSAGE (operator 2026-12-15: two messages sent before the model answers are one message; so are the model's several answers): the exchange is the person's LAST GROUP
@@ -77,13 +78,13 @@ NowView.lines_done getter:
 NowView.lines_st getter: this.lines_wait if len(this.waiting or []) > 0 else this.lines_done
 -- THE CHAT'S GROUPS (docs/messenger.md, "The chat on the Now page"): the person's and the reactor's messages in time order, a message joins the newest group when the same sender wrote it, else it opens a new group;
 -- the window holds the newest group and the newest group of the other sender, the older above, the newer below; a slot per sender (`DomNode:now:g:me`, `DomNode:now:g:seat`), a bubble per message, a label above
-NowView.said_rows getter: [{'who': 'me' if ${x}['by'] == '' else 'seat', 't': ${x}['resp'] if ${x}['resp'] != '' else ${x}['text']} for x in (this.msgs or []) if ${x}['by'] in ['', 'reactor'] and (${x}['resp'] != '' or ${x}['text'] != '')]
-NowView.groups getter: fold([], [(concat(head(acc, len(acc) - 1), [{'who': ${x}['who'], 'rows': concat(acc[-1]['rows'], [${x}['t']])}]) if (len(acc) > 0 and acc[-1]['who'] == ${x}['who']) else concat(acc, [{'who': ${x}['who'], 'rows': [${x}['t']]}])) for x in (this.said_rows or [])])
+NowView.said_rows getter: [{'who': 'me' if ${x}['by'] == '' else 'seat', 'lab': ('YOU' if ${x}['by'] == '' else ('MEMO' if (${x}['by'] == 'reactor' or ${x}['name'] == '') else ${x}['name'])), 't': ${x}['resp'] if ${x}['resp'] != '' else ${x}['text']} for x in (this.msgs or []) if ${x}['by'] != 'seat' and (${x}['resp'] != '' or ${x}['text'] != '')]
+NowView.groups getter: fold([], [(concat(head(acc, len(acc) - 1), [{'who': ${x}['who'], 'lab': ${x}['lab'], 'rows': concat(acc[-1]['rows'], [${x}['t']])}]) if (len(acc) > 0 and acc[-1]['who'] == ${x}['who'] and acc[-1]['lab'] == ${x}['lab']) else concat(acc, [{'who': ${x}['who'], 'lab': ${x}['lab'], 'rows': [${x}['t']]}])) for x in (this.said_rows or [])])
 NowView.win_new getter: this.groups[-1] if len(this.groups or []) > 0 else None
 NowView.win_old getter: ([g for g in this.groups if ${g}['who'] != ${this.win_new}['who']] or [None])[-1] if this.win_new != None else None
 NowView.win getter: [g for g in [this.win_old, this.win_new] if g != None]
 NowView.slots getter: [{'k': 'DomNode:now:g:' + w, 'c': 'nv-g nv-g' + w + (' nv-new' if (this.win_new != None and ${this.win_new}['who'] == w) else ' nv-old'), 'h': not (w in [${g}['who'] for g in (this.win or [])])} for w in ['seat', 'me']]
-NowView.lines_say getter: fold([], [concat(acc, concat([{'n': ${g}['who'] + '0', 'p': 'DomNode:now:g:' + ${g}['who'], 'c': 'nv-who', 't': 'MEMO' if ${g}['who'] == 'seat' else 'YOU'}], fold([], [concat(acc, [{'n': ${g}['who'] + str(len(acc) + 1), 'p': 'DomNode:now:g:' + ${g}['who'], 'c': 'nv-' + ${g}['who'], 't': r}]) for r in ${g}['rows']]))) for g in (this.win or [])])
+NowView.lines_say getter: fold([], [concat(acc, concat([{'n': ${g}['who'] + '0', 'p': 'DomNode:now:g:' + ${g}['who'], 'c': 'nv-who', 't': ${g}['lab']}], fold([], [concat(acc, [{'n': ${g}['who'] + str(len(acc) + 1), 'p': 'DomNode:now:g:' + ${g}['who'], 'c': 'nv-' + ${g}['who'], 't': r}]) for r in ${g}['rows']]))) for g in (this.win or [])])
 
 -- ---- the state: notes on the graph, and what waits for the person ----
 NowView.sv getter: this.st if this.st is Dict else {}

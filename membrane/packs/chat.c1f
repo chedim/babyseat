@@ -49,7 +49,7 @@ Chat.page_view getter: this.flat
 -- (`membrane::Chat:<cn>:message:<id>`, class ChatMessage) is made with its `text`, `at`, `sent_by`, `via` (and `link`, `queued`, `pick`, `lane`, `role`, `mood` when it has them) and does nothing else; ATTACHING it
 -- (adding its id to `members`) is the delivery, DETACHING it takes it out. The caller never repeats the birth: the person's door, the reactor's reply, a goal's tell and the model's `link` all attach.
 --   attach: the message's words are ALSO a SemText `<message>:body` (`mention` asks the mention rules unless the message is a lane's), it has its TIME ROW `Chat:<cn>:time:<id>:main`, it joins the two-way
---           list after the chat's `last` (unless its `link` is False, a lane's isolated message) and becomes `last`; a message of the reactor moves `last_reply_at` and leaves the waiting list what it answers;
+--           list after the chat's `last` (unless its `link` is False, a lane's isolated message) and becomes `last`; a message of the reactor or of a participant moves `last_reply_at` and leaves the waiting list what it answers;
 --   detach: its time row goes, its neighbours join, `last` moves back when it was last; the message stays an entity.
 -- `delivered` is what the last write of `members` was; the difference between it and the new `members` is what is attached or detached.
 -- Several ids attached in one write are chained in the order of the list (each one's `prev` is the one before it, the first's is the chat's `last`) and the last of them is the chat's `last`; the chat's `last`, `last_reply_at` and `waiting` are each written once for the whole write.
@@ -71,7 +71,7 @@ Chat.members on-setter chat-link:
     -- once per message is a second write in the same round and is refused (the engine allows one write per property in a round)
     new = distinct([x for x in this.members if not (x in old)])
     lk = [x for x in new if ${x}['link'] != False and ${x}['prev'] == None and ${x}['next'] == None and ${'membrane::Chat:' + cn}['last'] != x]   -- one the intake already linked (a person's message: it has a `prev` or a `next`, or is the chat's `last`) is not linked again
-    top = fold(0, [max(acc, (${x}['at'] if ${x}['at'] != None else clock)) for x in new if ${x}['sent_by'] == 'reactor'])
+    top = fold(0, [max(acc, (${x}['at'] if ${x}['at'] != None else clock)) for x in new if (${x}['sent_by'] == 'reactor' or ${x}['participant'] == True)])
     FOR r IN ([1] if top > 0 and (${'membrane::Chat:' + cn}['last_reply_at'] == None or top > ${'membrane::Chat:' + cn}['last_reply_at']) else []):
       ('membrane::Chat:' + cn).last_reply_at = top
       ('membrane::Chat:' + cn).waiting = [w for w in (${'membrane::Chat:' + cn}['waiting'] or []) if ${w}['at'] > top]
@@ -172,8 +172,14 @@ Request.cm_at on-setter chat-message:
       FOR by IN ([this.cm_by] if (this.cm_by != '' and ${'membrane::Voiceprint:' + this.cm_by}['name'] != None) else []):
         membrane::Chat:main:message[id].sent_by = by
       membrane::Chat:main.last = 'membrane::Chat:main:message:' + id
-      membrane::Chat:main.waiting = concat(${'membrane::Chat:main'}['waiting'] or [], ['membrane::Chat:main:message:' + id])   -- the person's messages the chat has not answered, oldest first (`unanswered`)
-      membrane::Chat:main.last_person = 'membrane::Chat:main:message:' + id   -- the last PERSON message
+      -- a participant (a sender the seat knows by name) speaks for the seat side: its message answers what waits, like the reactor's (`last_reply_at`, the waiting list); only the person's message waits
+      part = this.cm_by != '' and ${'membrane::Voiceprint:' + this.cm_by}['name'] != None
+      FOR w IN ([1] if not part else []):
+        membrane::Chat:main.waiting = concat(${'membrane::Chat:main'}['waiting'] or [], ['membrane::Chat:main:message:' + id])   -- the person's messages the chat has not answered, oldest first (`unanswered`)
+        membrane::Chat:main.last_person = 'membrane::Chat:main:message:' + id   -- the last PERSON message
+      FOR w IN ([1] if part else []):
+        membrane::Chat:main.last_reply_at = this.cm_at
+        membrane::Chat:main.waiting = [q for q in (${'membrane::Chat:main'}['waiting'] or []) if ${q}['at'] > this.cm_at]
       membrane::Chat:main:message[id]:body = SemText(text: this.cm_text)
       membrane::Chat:main:message[id]:body.mention = True
       membrane::Chat:main:time[id]:main = ChatLine(chat: 'main')

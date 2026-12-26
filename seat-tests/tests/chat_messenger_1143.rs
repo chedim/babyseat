@@ -319,8 +319,14 @@ fn the_seat_starts_knowing_claude_code_and_only_its_token_speaks_as_it() {
     assert!(read(&run, "membrane::Voiceprint:claude-code", "name").contains("Claude Code"), "seeded at start: {}", read(&run, "membrane::Voiceprint:claude-code", "name"));
     let id = send_with(&run, &minted(&run, "claude-code"), "a note from the dev agent", None);
     assert!(read(&run, &eid(&id, ""), "sent_by").contains("claude-code"), "{}", read(&run, &eid(&id, ""), "sent_by"));
+    // a participant speaks for the seat side: it is not a waiting message, and it answers the person's messages before it
     let w = read(&run, "membrane::Chat:main", "unanswered");
-    assert!(w.contains("Claude Code") && w.contains("a note from the dev agent"), "{w}");
+    assert!(!w.contains("a note from the dev agent"), "a participant's message does not wait: {w}");
+    let asked = send(&run, "can someone answer me");
+    assert!(read(&run, "membrane::Chat:main", "unanswered").contains("can someone answer me"));
+    std::thread::sleep(std::time::Duration::from_millis(30));
+    let _ = send_with(&run, &minted(&run, "claude-code"), "here is the answer", None);
+    assert!(!read(&run, "membrane::Chat:main", "unanswered").contains("can someone answer me"), "the participant answered {asked}");
     // the operator's own token (admin) naming the participant in the body is still the operator: a body's word is no identity
     let admin = std::fs::read_to_string(run.dir.join("admin.token")).unwrap();
     let mine = send_with(&run, admin.trim(), "me, claiming", Some("claude-code"));

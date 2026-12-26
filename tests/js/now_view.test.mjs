@@ -59,3 +59,18 @@ f.drain();
 nv = JSON.parse(f.get('NowView:main'));
 assert.equal(nv.lcur, '000000000042'); assert.equal(nv.gl.working, true); assert.equal(nv.wait_l, false);
 console.log('ok now_view glow route');
+
+// a message of a participant (a sender the seat knows by name, not the person, not the reactor) answers the waiting message: a bubble on the seat side with its name, no 'No reply yet'
+f.write('NowView:main', 'chat', JSON.stringify([
+  { id: '1797921000000-00000001', text: 'hi', sent_by: '', at: 1797921000 },
+  { id: '1797921050000-00000002', text: 'on it, here is the fix', sent_by: 'claude-code', name: 'Claude Code', at: 1797921050 },
+]), now);
+f.drain();
+nv = JSON.parse(f.get('NowView:main'));
+assert.deepEqual(nv.waiting, [], 'the participant answered the waiting message');
+assert.match(nv.lines_st[nv.lines_st.length - 1].t, /^Answered/);
+assert.ok(!JSON.stringify(nv.lines_st).includes('No reply yet'));
+const bubble = nv.lines_say.find((l) => l.t === 'on it, here is the fix');
+assert.equal(bubble.p, 'DomNode:now:g:seat', 'the bubble is on the seat side');
+assert.ok(nv.lines_say.some((l) => l.c === 'nv-who' && l.t === 'Claude Code'), 'labelled with its name');
+console.log('ok now_view participant answers');
