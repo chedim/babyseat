@@ -19,7 +19,7 @@ fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
 const MAKER: &str = "PACK embmaker 1\nIMPORT semtext 1\nIMPORT mentions 1\nIMPORT chat 1\nIMPORT vector 1\nProbe.back getter: [${e}['v'] for e in this.eids]\n\
 Box.say on-setter say:\n  WHEN this.say != None:\n    membrane::Chat:main:message[${this.say}['id']]:body = SemText(text: ${this.say}['text'])\n\
 Box.ask on-setter ask:\n  WHEN this.ask != None:\n    membrane::Chat:main:message[this.ask]:body.embed = True\n\
-Box.note on-setter note:\n  WHEN this.note != None:\n    (this.note[0]) = Memory(text: this.note[1])\nBox.drop on-setter drop:\n  WHEN this.drop != None:\n    (membrane::Chat:main:message[this.drop]:body).retire = True\nBox.sturn on-setter sturn:\n  WHEN this.sturn != None:\n    membrane::Chat:session[\'s1\']:message[this.sturn]:turn = ChatTurn(message: 1, queued_at: 1)\n\
+Box.note on-setter note:\n  WHEN this.note != None:\n    (this.note[0]) = Memory(text: this.note[1])\nBox.tsay on-setter tsay:\n  WHEN this.tsay != None:\n    (this.tsay[0]) = SemText(text: this.tsay[1])\nBox.drop on-setter drop:\n  WHEN this.drop != None:\n    (membrane::Chat:main:message[this.drop]:body).retire = True\nBox.sturn on-setter sturn:\n  WHEN this.sturn != None:\n    membrane::Chat:session[\'s1\']:message[this.sturn]:turn = ChatTurn(message: 1, queued_at: 1)\n\
 Box.turn on-setter turn:\n  WHEN this.turn != None:\n    membrane::Chat:main:message[this.turn]:turn = ChatTurn(message: 'membrane::Chat:main:message:' + this.turn, queued_at: 1)\n";
 
 fn load(h: &Host, extra: &str) { load_skip(h, extra, &[]) }
@@ -204,15 +204,14 @@ fn the_receipt_becomes_vector_entities_the_text_is_marked_and_the_ask_is_gone() 
 fn waiting_asks_go_oldest_first_so_the_vectors_land_in_text_order() {
     // the field (packs/field.c1f) moves its entities as the vectors land: a message's body must land before the answer asked after it
     let h = seat();
+    hold_link(&h);
     box_(&h);
     say(&h, "m1", "First one is out.", true);
     say(&h, "z2", "Asked second.", true);
     std::thread::sleep(Duration::from_millis(5));
     say(&h, "a3", "Asked third.", true);
-    answer(&h);
-    assert_eq!(inputs(&h), ["Asked second."], "the older ask goes first (its id sorts later: the order is the ask's time, not the id)");
-    answer(&h);
-    assert_eq!(inputs(&h), ["Asked third."]);
+    open_link(&h);
+    assert_eq!(inputs(&h), ["First one is out.", "Asked second.", "Asked third."], "the order is the ask's time, not the id (z2 sorts after a3), and the three ride in one request");
 }
 
 #[test]
@@ -250,6 +249,125 @@ fn a_notes_own_call_refused_because_the_http_peer_was_down_is_not_in_flight_for_
     h.write("Vm:http", "link", json!("up"), "person");
     h.pump();
     assert_eq!(inputs(&h), ["A note about dogs."], "the queue embeds the note whose call was refused");
+}
+
+fn lines(tag: &str, n: usize) -> String { (1..=n).map(|i| format!("Text {tag} line {i} ok.")).collect::<Vec<_>>().join(" ") }
+/// the link down, a note's own call refused: what waits is the test's, then the link comes up
+fn hold_link(h: &Host) { h.write("Vm:http", "link", json!("gone"), "person"); h.pump(); h.set_linked("http", false); }
+fn open_link(h: &Host) { h.set_linked("http", true); h.write("Vm:http", "link", json!("up"), "person"); h.pump(); }
+
+#[test]
+fn chat_bodies_go_ahead_of_notes_and_terms_and_all_of_them_are_embedded() {
+    // the Lenovo (2026-12-26): 730 asks waited, 548 of them recall notes and 180 field terms, ahead of the chat; the order is chat first, then the rest, each oldest first, and NOTHING is skipped
+    let h = seat();
+    hold_link(&h);
+    box_(&h);
+    h.write("Box:a", "tsay", json!(["SemText:t1", "A field term."]), "person");
+    h.pump();
+    std::thread::sleep(Duration::from_millis(5));
+    h.write("Box:a", "note", json!(["Memory:n1", "A note about dogs."]), "person");
+    h.pump();
+    std::thread::sleep(Duration::from_millis(5));
+    say(&h, "m1", "Chat one is here.", true);
+    std::thread::sleep(Duration::from_millis(5));
+    say(&h, "m2", "Chat two is here.", true);
+    assert_eq!(request(&h), J::Null, "the link is down: nothing is sent");
+    open_link(&h);
+    assert_eq!(inputs(&h), ["Chat one is here.", "Chat two is here.", "A field term.", "A note about dogs."], "chat bodies first, then the rest, each oldest first");
+    answer(&h);
+    assert_eq!(state(&h), json!("idle"));
+    for e in [body("m1"), body("m2"), "SemText:t1".to_string(), "Memory:n1".to_string()] { assert_eq!(h.get(&e, "embedded"), json!(true), "{e} is embedded: nothing was skipped"); }
+    assert!(!h.snapshot().keys().any(|k| k.starts_with("membrane::Embed:ask:")), "every ask is retired");
+    assert_eq!(back(&h, &[vec_eid("m2", 0)]), [json!(vector("Chat two is here."))]);
+    assert_eq!(back(&h, &["Vector:of:SemText:t1:s:0".to_string()]), [json!(vector("A field term."))]);
+    assert_eq!(back(&h, &["Vector:of:Memory:n1:s:0".to_string()]), [json!(vector("A note about dogs."))]);
+}
+
+#[test]
+fn several_texts_go_in_one_call_and_each_gets_the_vectors_of_its_own_sentences() {
+    let h = seat();
+    hold_link(&h);
+    box_(&h);
+    say(&h, "m1", &lines("a", 2), true);
+    say(&h, "m2", &lines("b", 3), true);
+    say(&h, "m3", "Only one.", true);
+    open_link(&h);
+    let n = seq(&h);
+    assert_eq!(inputs(&h).len(), 6, "2 + 3 + 1 sentences, three texts, ONE request: {:?}", inputs(&h));
+    answer(&h);
+    assert_eq!(seq(&h), n, "no second request");
+    assert_eq!(state(&h), json!("idle"));
+    for (id, t) in [("m1", lines("a", 2)), ("m2", lines("b", 3)), ("m3", "Only one.".to_string())] {
+        assert_eq!(h.get(&body(id), "embedded"), json!(true), "{id}");
+        let mut st = 0usize;
+        for l in t.split(". ").map(|x| if x.ends_with('.') { x.to_string() } else { format!("{x}.") }) { assert_eq!(back(&h, &[vec_eid(id, st)]), [json!(vector(&l))], "{id} at {st}"); st += l.len() + 1; }
+    }
+}
+
+#[test]
+fn a_batch_holds_at_most_64_sentences_in_text_order_and_the_text_that_does_not_fit_waits() {
+    let h = seat();
+    hold_link(&h);
+    box_(&h);
+    say(&h, "m1", &lines("a", 30), true);
+    say(&h, "m2", &lines("b", 30), true);
+    say(&h, "m3", &lines("c", 30), true);
+    open_link(&h);
+    assert_eq!(inputs(&h).len(), 60, "two texts of 30 fit, the third would make 90");
+    assert_eq!(inputs(&h)[30], "Text b line 1 ok.");
+    answer(&h);
+    assert_eq!(inputs(&h).len(), 30, "the third goes next");
+    assert_eq!(h.get(&body("m3"), "embedded"), J::Null);
+    answer(&h);
+    assert_eq!(h.get(&body("m3"), "embedded"), json!(true));
+    assert_eq!(h.get(&body("m2"), "embedded"), json!(true));
+}
+
+#[test]
+fn a_short_answer_to_a_batch_settles_no_text_wrong_and_the_retry_embeds_them_all() {
+    let h = seat();
+    hold_link(&h);
+    box_(&h);
+    say(&h, "m1", "First text here.", true);
+    say(&h, "m2", "Second text here.", true);
+    open_link(&h);
+    let r = request(&h);
+    receipt(&h, &r["id"], json!({"id": r["id"], "status": "ok", "rc": 0, "head": "HTTP/1.1 200 OK", "http_status": 200, "headers": {}, "body": "{\"embeddings\":[[1,2,3]]}"}));
+    assert_eq!(state(&h), json!("stuck"));
+    assert!(h.get(Q, "reason").as_str().unwrap().contains("wrong answer"));
+    assert_eq!(h.get(&body("m1"), "embedded"), J::Null, "no text is settled by a short answer");
+    assert_eq!(h.get(&body("m2"), "embedded"), J::Null);
+    assert_eq!(h.get(&vec_eid("m1", 0), "of"), J::Null);
+    h.born("Doorbell:chat", "Doorbell", props(json!({"at": 1796000000.5})), "person");
+    h.pump();
+    assert_eq!(inputs(&h), ["First text here.", "Second text here."]);
+    answer(&h);
+    assert_eq!(h.get(&body("m1"), "embedded"), json!(true));
+    assert_eq!(h.get(&body("m2"), "embedded"), json!(true));
+    assert_eq!(back(&h, &[vec_eid("m2", 0)]), [json!(vector("Second text here."))]);
+}
+
+#[test]
+fn a_recall_query_note_is_embedded_ahead_of_the_chat_bodies_waiting() {
+    // the operator (2026-12-26): the query note is needed within the turn, a body is backfill: with 70 bodies waiting the note's vector is in the FIRST request, and no body is dropped
+    let h = seat();
+    hold_link(&h);
+    box_(&h);
+    for i in 0..70 { say(&h, &format!("c{i:02}"), &format!("Body number {i} waits."), true); }
+    std::thread::sleep(Duration::from_millis(5));
+    h.write("Box:a", "note", json!(["Memory:rq-t1", "What did we say about dogs?"]), "person");
+    h.pump();
+    open_link(&h);
+    let first = inputs(&h);
+    assert_eq!(first.len(), 64);
+    assert_eq!(first[0], "What did we say about dogs?", "the query note goes first although it is the newest ask");
+    assert_eq!(first[1], "Body number 0 waits.");
+    assert!(!first.contains(&"Body number 69 waits.".to_string()), "the last bodies wait for the next request");
+    answer(&h);
+    assert_eq!(h.get("Memory:rq-t1", "embedded"), json!(true));
+    answer(&h);
+    assert_eq!(state(&h), json!("idle"));
+    assert_eq!(h.get(&body("c69"), "embedded"), json!(true), "nothing was dropped");
 }
 
 #[test]

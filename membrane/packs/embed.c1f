@@ -16,7 +16,7 @@ RESIDENT Embed
 -- (the page skips it), and the sentences done so far are counted in `emb_n` on the text (a text is embedded from its first sentence on; a restart goes on where it stopped).
 -- THE QUEUE is the entity `Embed:queue` (EmbedQueue): `state` (idle | working | stuck), `reason` (why it is stuck, as text), `line` (the sentence the Settings row `import.embeddings` shows:
 -- done and total texts), `cur` (the text in work), `inflight` (the last request sent; `landed` is the last one whose receipt was taken), `cache`, `pass_n`, `hold`. A model reads it like any entity: a stuck queue is visible, never silent.
--- ONE REQUEST AT A TIME, one text per request, at most 64 sentences (a request is `POST <seat_backend>/api/embed {model: <embed_model>, input: [<sentences>]}`, 120 s limit): one request in flight is
+-- ONE REQUEST AT A TIME, the next texts of the line in one request (their sentences together at most 64: a proposal, not approved), a recall's query note first, then the chat bodies, then every other ask, each oldest first, nothing dropped (a request is `POST <seat_backend>/api/embed {model: <embed_model>, input: [<sentences>]}`, 120 s limit): one request in flight is
 -- on the http peer's own turn (no limit is made here). Nothing waits for the chat: the reactor answers by writing messages, and a message's text is asked like any other.
 -- A PASS is 256 sentences: the same-pass cache (`cache`, at most 64 [text, vector eid] pairs) lets a sentence said twice make no second request; it is emptied when the pass ends, and the next pass follows at once.
 -- WHEN IT FAILS (the model server is not running, the model is not installed, a timeout, a wrong answer): `fail` says why (the reason is in `reason`, `line` and `state`), the pending sentences stay pending, and
@@ -58,7 +58,9 @@ EmbedQueue.sig getter: str(this.run) + '/' + str(${'Doorbell:chat'}['at']) + '/'
 
 -- ---- the work: asks first (oldest first), then the backlog page (oldest first): the vectors land in text order, so the field (packs/field.c1f) moves its entities in that order ----
 -- the asks waiting, oldest first; a text whose own recall call is out (`in_flight`) is not in the line: it waits for that call, and a line of such texts must never hide the texts behind it
-EmbedQueue.ask_rows getter: [r for r in sort_by([{'ask': x.eid, 'of': x.of, 'at': x.at or 0} for x in instances('Embed') if x.kind == 'ask' and x.state == 'pending'], 'at') if ${r['of']}['in_flight'] != True]
+EmbedQueue.ask_all getter: [{'ask': x.eid, 'of': x.of, 'at': x.at or 0, 'rq': 'Memory:rq-' in str(x.of), 'chat': startswith(str(x.of), 'membrane::Chat:') and endswith(str(x.of), ':body')} for x in instances('Embed') if x.kind == 'ask' and x.state == 'pending']
+-- THE ORDER: a recall's query note first (it is needed within the turn: its own call was refused or timed out, so the queue makes its vectors), then the chat's bodies, then every other ask (a note, a help page, a field term), each group oldest first: the others only wait behind, none is dropped
+EmbedQueue.ask_rows getter: [r for r in concat(concat(sort_by([q for q in this.ask_all if q['rq']], 'at'), sort_by([q for q in this.ask_all if q['chat'] and not q['rq']], 'at')), sort_by([q for q in this.ask_all if not q['chat'] and not q['rq']], 'at')) if ${r['of']}['in_flight'] != True]
 EmbedQueue.asks getter: [${r}['of'] for r in this.ask_rows]
 -- THE ASK OF A TEXT THAT IS GONE (a recall's query note is dropped when its turn is over) is let go: its text is not known for ever, and a queue waits for the first text not known
 EmbedQueue.gone getter: [${r}['ask'] for r in head(this.ask_rows, 64) if endswith(str(why(${${r}['of']}['vec_todo'])), 'does not exist')]
@@ -73,8 +75,11 @@ EmbedQueue.texts getter: distinct(concat(head(this.asks, 64), [${r}['k'] for r i
 -- a stored text that is not loaded yet reads `vec_todo` as none: that is `not known`, never `nothing to do` (the first text not known yet makes the queue wait for it, so the order holds)
 -- (a text whose own recall call is out, packs/mentions.c1f `in_flight`, waits: that call may make its vectors, `embed-ask-vectors` below)
 EmbedQueue.open getter: [t for t in this.texts if ${t}['in_flight'] != True and (not (${t}['vec_todo'] is List) or len(${t}['vec_todo']) > 0)]
-EmbedQueue.cur getter: this.open[0] if len(this.open) > 0 and ${this.open[0]}['vec_todo'] is List else None
-EmbedQueue.todo getter: ${this.cur}['vec_todo'] if this.cur != None else []
+-- THE BATCH: the texts of the line in order, while their sentences together are at most 64 (a proposal, not approved); the first text not known yet (k = -1) ends it, and a text that is the first is always in (it has at most 64: `vec_todo`)
+EmbedQueue.known getter: [{'t': t, 'k': len(${t}['vec_todo']) if ${t}['vec_todo'] is List else -1} for t in head(this.open, 64)]
+EmbedQueue.batch getter: fold({'b': [], 'n': 0, 'x': False}, [{'b': acc['b'], 'n': acc['n'], 'x': True} if acc['x'] or y['k'] < 0 or (len(acc['b']) > 0 and acc['n'] + y['k'] > 64) else {'b': concat(acc['b'], [{'t': y['t'], 'k': y['k'], 'j': len(acc['b'])}]), 'n': acc['n'] + y['k'], 'x': False} for y in this.known])['b']
+EmbedQueue.cur getter: this.batch[0]['t'] if len(this.batch) > 0 else None
+EmbedQueue.todo getter: fold([], [concat(acc, [{'eid': z['eid'], 'skey': z['skey'], 'start': z['start'], 'text': z['text'], 'veid': z['veid'], 'o': z['o'], 'j': p['j']} for z in ${p['t']}['vec_todo']]) for p in this.batch])
 
 -- ---- a text with nothing left to embed is settled: marked, its ask retired, the cursor moves past the done front of the page --------------------------------
 EmbedQueue.settled getter: [t for t in this.texts if ${t}['vec_todo'] is List and len(${t}['vec_todo']) == 0 and ${t}['embedded'] != True]
@@ -122,7 +127,7 @@ EmbedQueue.ctexts getter: [c[0] for c in (this.cache or [])]
 EmbedQueue.unc getter: [x for x in this.todo if not (x['text'] in this.ctexts)]
 EmbedQueue.job getter:
   WHEN len(this.todo) == 0: None
-  ELSE: {'eid': this.cur, 'upto': (${this.cur}['emb_n'] or 0) + len(this.todo), 'url': str(this.backend) + '/api/embed', 'model': this.model, 'n': len(this.todo), 'hit': [{'eid': x['eid'], 'start': x['start'], 'veid': x['veid'], 'src': [c[1] for c in this.cache if c[0] == x['text']][0]} for x in this.todo if x['text'] in this.ctexts], 'unc': [{'eid': x['eid'], 'start': x['start'], 'veid': x['veid'], 'text': x['text'], 'r': len([y for y in this.unc if y['o'] < x['o']])} for x in this.unc]}
+  ELSE: {'parts': [{'eid': p['t'], 'upto': (${p['t']}['emb_n'] or 0) + p['k']} for p in this.batch], 'url': str(this.backend) + '/api/embed', 'model': this.model, 'n': len(this.todo), 'hit': [{'eid': x['eid'], 'start': x['start'], 'veid': x['veid'], 'src': [c[1] for c in this.cache if c[0] == x['text']][0]} for x in this.todo if x['text'] in this.ctexts], 'unc': [{'eid': x['eid'], 'start': x['start'], 'veid': x['veid'], 'text': x['text'], 'r': len([y for y in this.unc if y['j'] < x['j'] or (y['j'] == x['j'] and y['o'] < x['o'])])} for x in this.unc]}
 -- a request is in flight from the send until its receipt is taken: the queue never clears `inflight` (a property is written once in a cascade, and the receipt's cascade goes on to the next send); `landed` names the last request whose receipt was taken
 EmbedQueue.flying getter: this.inflight != None and ${this.inflight}['run'] == this.run and this.landed != ${this.inflight}['id']
 EmbedQueue.ready getter: not this.flying and this.backend != None and this.model != None and this.hold != this.sig and ${'Vm:http'}['link'] == 'up'
@@ -132,10 +137,11 @@ EmbedQueue.go on-setter embed-send:
     FOR h IN this.go['hit']:
       (h['veid']) = Vector(of: h['eid'], start: h['start'], v: ${h['src']}['v'])
     FOR c IN ([1] if len(this.go['unc']) == 0 else []):
-      (this.go['eid']).emb_n = this.go['upto']
+      FOR p IN this.go['parts']:
+        (p['eid']).emb_n = p['upto']
     FOR c IN ([1] if len(this.go['unc']) > 0 else []):
       ('Fetch:embed').send = {'id': 'embed:' + str((this.seq or 0) + 1), 'url': this.go['url'], 'method': 'POST', 'headers': {'Content-Type': 'application/json'}, 'body': {'model': this.go['model'], 'input': [x['text'] for x in this.go['unc']]}, 'timeout_s': 120}
-      this.inflight = {'id': 'embed:' + str((this.seq or 0) + 1), 'run': this.run, 'eid': this.go['eid'], 'upto': this.go['upto'], 'url': this.go['url'], 'model': this.go['model'], 'n': this.go['n'], 'hit': this.go['hit'], 'unc': this.go['unc']}
+      this.inflight = {'id': 'embed:' + str((this.seq or 0) + 1), 'run': this.run, 'parts': this.go['parts'], 'url': this.go['url'], 'model': this.go['model'], 'n': this.go['n'], 'hit': this.go['hit'], 'unc': this.go['unc']}
       this.seq = (this.seq or 0) + 1
 
 -- ---- the receipt -------------------------------------------------------------------------------------------------------------------------------------
@@ -169,7 +175,8 @@ Fetch.em_ok on-setter embed-landed:
   WHEN this.em_ok != None:
     FOR it IN this.em_job['unc']:
       (it['veid']) = Vector(of: it['eid'], start: it['start'], v: this.em_vecs[it['r']])
-    (this.em_job['eid']).emb_n = this.em_job['upto']
+    FOR p IN this.em_job['parts']:
+      (p['eid']).emb_n = p['upto']
     FOR q IN ['membrane::Embed:queue']:
       (q).cache = [] if (${q}['pass_n'] or 0) + this.em_job['n'] >= 256 else tail(concat(${q}['cache'] or [], [[x['text'], x['veid']] for x in this.em_job['unc']]), 64)
       (q).pass_n = 0 if (${q}['pass_n'] or 0) + this.em_job['n'] >= 256 else (${q}['pass_n'] or 0) + this.em_job['n']
