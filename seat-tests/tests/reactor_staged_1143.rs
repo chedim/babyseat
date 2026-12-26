@@ -994,6 +994,24 @@ fn the_example_the_predict_question_shows_is_taken_by_the_loader_and_settles() {
     assert_eq!(h.get("Memory:color", "text"), json!("five"), "its branch ran: {}", h.get(&ps[0], "result"));
     for p in &ps { assert!(h.get(p, "state") != J::Null); }
 }
+/// a promise is a Prediction (docs/reactor.md, "A promise is a Prediction"): written in the turn, it settles `miss` on its own when the time passes and the next question shows it
+#[test]
+fn a_promise_written_as_a_prediction_that_is_not_kept_settles_miss_and_the_next_question_shows_it() {
+    let h = host();
+    staged(&h);
+    to_predict(&h);
+    say(&h, "Reactor-1-3", json!([["${'Thing:a'}['n'] == '99'", "600", "", ""]]));
+    assert_eq!(mist(&h), "", "the promise is taken");
+    let p = "Prediction:Reactor-1-3-0";
+    assert!(h.exists(p), "the promise is a Prediction");
+    assert_eq!(h.get(p, "state"), json!("open"), "while its time has not passed it is open");
+    h.write(p, "by", json!(1.0), "person");
+    h.pump();
+    assert_eq!(h.get(p, "state"), json!("miss"), "the promise was not kept: it settled miss on its own");
+    say(&h, "Reactor-1-4", json!([]));
+    let q = user(&h, "Reactor-1-5");
+    assert!(q.contains("Thing:a") && q.contains("miss"), "the next question shows the unkept promise: {q}");
+}
 #[test]
 fn a_condition_that_is_not_an_expression_is_refused_and_the_refusal_shows_the_form_that_works() {
     let h = host();

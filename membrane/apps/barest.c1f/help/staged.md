@@ -167,7 +167,7 @@ To rest for ten minutes when there is nothing to do:
 
 ## say
 
-What it is for: talking to the person. You answer in plain words, nothing else: no list, no label, no JSON. It is posted as your message. Here you answer the person in sentences: you tell them what you are going to do and what the data shows; the stages that follow make the calls and do the writes by themselves. Words that carry a stage's call as markup (`<edit> ... </edit>`) are not posted: the next question asks for your words again. The other stages run on their own after it, look at the conversation, and do things; they ask you for arguments, and the writes happen there. Say only what the lines of the question show: what was started, what came back.
+What it is for: talking to the person. You answer in plain words, nothing else: no list, no label, no JSON. It is posted as your message. Here you answer the person in sentences: you tell them what you have started and what the data shows. When you say you WILL do something, write a Prediction of it in the same turn (what you will do, by when): it settles hit or miss on its own and your next turn is shown it. A promise with no Prediction is not made: say "I could not start this", never "I will". `advance` is the only way to rest; the stages that follow make the calls and do the writes by themselves. Words that carry a stage's call as markup (`<edit> ... </edit>`) are not posted: the next question asks for your words again. The other stages run on their own after it, look at the conversation, and do things; they ask you for arguments, and the writes happen there. Say only what the lines of the question show: what was started, what came back.
 
 ## A refused answer
 
