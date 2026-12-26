@@ -13,6 +13,10 @@ The recall used to run as getters on every `SemText` whose `recall_on` was true.
 
 Readers: the staged `recall` stage of the reactor (through the `Memory:rq-<id>` notes), the banner part (`Banner:recall`, which words the first `banner_n` rows), `Memory.associations`; all through `SemText.recall`, the one getter `recall(this.eid)`. Each reads it once, when it needs it.
 
+## What reads it, and what it depends on
+
+A recall reads the move log (`MoveLog:all.n`, the posting lists), the vectors, the mentions and the field states of the whole store, so a getter that calls it depends on all of them: it is re-evaluated whenever a text or a vector lands. Hence the rule: only an asked text reads a recall, and only where it is read. `SemText.assoc_source`, `assoc_line`, `reminds` and `Memory.associations` are LAZY getters (`Memory.asked` is true for every note, so an eager one would search for each of them, again at every landing: Memo's seat, 2026-12-26, 609 notes, one thread at 100%). A lazy getter does not see `clock`, so `assoc_line` reads the time from `Boot.minute` (boot.c1f). Test: `seat-tests/tests/assoc_storm_1143.rs` (120 notes, 40 landings: the evaluations of `assoc_source` stay at most the landings).
+
 ## What it computes
 
 1. **The window.** A chat body reads the chat's texts counting back from itself through `<message>.prev` (the ask, the message before it, ... the answers included), weights `r_ratio`^k, 6 texts. Any other text is a window of itself alone.
