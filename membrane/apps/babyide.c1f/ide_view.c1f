@@ -24,6 +24,17 @@ IdeView.tz getter: ${'IdeData:main'}['tz']
 IdeView.shown getter: [m for m in this.mods if this.pick == None or ${m}['state'] == this.pick]
 IdeView.decks getter: [{'l': 2, 't': 'Bridge · apps'}, {'l': 1, 't': 'Decks · packs'}, {'l': 0, 't': 'Engine room · engine and peers'}]
 IdeView.selrow getter: ([m for m in this.mods if ${m}['name'] == this.sel] or [None])[0]
+-- the selection ends with its part: a part that leaves the data leaves the selection
+IdeView.selrow on-setter ide-sel-gone:
+  WHEN this.selrow == None and this.sel != None:
+    this.sel = None
+-- the selection ends when its panel closes (Close, the scrim, Esc), as the field view's does, and when the person leaves the ship for another tab (a push keeps it: Back returns to the part)
+Panel.open on-setter ide-sel-panel:
+  WHEN this.open == False and this.owner == 'ide':
+    ('IdeView:main').sel = None
+Shell.view on-setter ide-sel-leave:
+  WHEN this.view != 'ship' and len(this.stack or []) == 0:
+    ('IdeView:main').sel = None
 IdeView.paint getter:
   WHEN not this.on: {'on': False}
   ELSE:

@@ -52,7 +52,9 @@ babyide is a custom UI: its HOME (docs/shell-activities.md) is the ship. The app
 
 ### The component page
 
-A click that is not a drag on a part (or on its button in the list) PUSHES an activity: `Shell:main.push = {view: 'now', topic: 'IdeModule:<name>'}`. The centre then is the Now page, the chat, with the module as its topic: its card (State, Note, Branch, Imports, Imported by, Docs, Working here, Last commits) above the chat, and the draft holding the module's reference (`IdeModule:<name>`, the way a person names an entity in a message; the mention rules read it, no new message type). Back (the bar's, or the card's Close) pops to the ship, the card goes and the reference leaves the draft unless the person wrote more; the part stays selected on the ship. A click on empty space clears the selection. The Now tab is the plain chat (the stack is reset).
+A click that is not a drag on a part (or on its button in the list) PUSHES an activity: `Shell:main.push = {view: 'now', topic: 'IdeModule:<name>'}`. The centre then is the Now page, the chat, with the module as its topic: its card (State, Note, Branch, Imports, Imported by, Docs, Working here, Last commits) above the chat, and the draft holding the module's reference (`IdeModule:<name>`, the way a person names an entity in a message; the mention rules read it, no new message type). Back (the bar's, or the card's Close) pops to the ship, the card goes and the reference leaves the draft unless the person wrote more; the part stays selected on the ship. The Now tab is the plain chat (the stack is reset).
+
+**What clears the selection.** The dim of the ship is a function of two values, `IdeView.sel` and the filter `pick`; nothing else dims. `sel` is set by a click on a part or its button in the list (the ship) and by a node of the Map tab; it is cleared by: a click on empty space; the Close, the scrim or Esc of the Map tab's slide-over panel; the person leaving the ship for another tab (a push keeps it, so Back finds the part marked); and the part leaving the data (it does not come back marked when the part does). The filter is cleared by the `All` button.
 
 ### The Map tab (the deck view)
 

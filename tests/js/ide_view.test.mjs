@@ -174,4 +174,22 @@ scenario('a canvas that cannot draw falls back to the Now page (the deck view st
   assert.equal(w.n('Shell:main').view, 'now'); w.write('DomNode:shell:nav:ide', 'clicked', w.t + 2); assert.equal(w.n('Nav:ide').active, true);
 });
 
+// the dim of the ship is a function of the selection (`IdeView.sel`) and the filter: every way out of a selection clears it (docs/babyide.md, "The ship", "What clears the selection")
+scenario('a node picked in the Map tab and its panel closed (Close, the scrim, Esc) leaves no selection to dim the ship', () => {
+  for (const close of [(w) => w.write('DomNode:shell:panelclose', 'clicked', w.t + 2), (w) => w.write('DomNode:shell:scrim', 'clicked', w.t + 2), (w) => w.write('DomNode:shell:panel', 'key', { key: 'Escape' })]) {
+    const w = home(); w.show('ide'); w.write('DomNode:ide:node:a', 'clicked', w.t + 1); assert.equal(w.n('IdeView:main').sel, 'a'); assert.equal(w.n('Panel:detail').open, true);
+    close(w); assert.equal(w.n('Panel:detail').open, false); assert.ok(w.n('IdeView:main').sel == null); assert.equal(w.n(SHIP).ship.sel, null);
+  }
+});
+scenario('leaving the ship for another tab clears the selection; coming back finds the ship undimmed', () => {
+  const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.write('DomNode:shell:back', 'clicked', w.t + 2); assert.equal(w.n(SHIP).ship.sel, 'a');
+  w.write('DomNode:shell:nav:ide', 'clicked', w.t + 3); w.write('DomNode:shell:nav:ship', 'clicked', w.t + 4);
+  assert.ok(w.n('IdeView:main').sel == null); assert.equal(w.n(SHIP).ship.sel, null);
+});
+scenario('a selected part that leaves the data leaves the selection (it does not come back dimming the ship when the part does)', () => {
+  const w = home(); w.write(SHIP, 'picked', { id: 'x', time: w.t + 1 }); w.write('DomNode:shell:back', 'clicked', w.t + 2); assert.equal(w.n(SHIP).ship.sel, 'x');
+  w.tick(); w.reply({ ...DATA, modules: DATA.modules.filter((m) => m.name !== 'x') }); w.tick(0.1);
+  assert.equal(w.n(SHIP).ship.sel, null); w.tick(); w.reply(DATA); w.tick(0.1); assert.equal(w.n(SHIP).ship.sel, null);
+});
+
 console.log(n + ' scenarios passed');
