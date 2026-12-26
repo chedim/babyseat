@@ -6,7 +6,7 @@ RESIDENT Doorbell
 -- no response and no tool rows. The reactor reads the chat over the link (its subscription) and answers a waiting message with its PROGRAM'S VALUE: a program whose last line is a non-empty text
 -- speaks (door_tools.c1f, `Cliff.speak`/`cliff-peer-speak`), and the seat builds the real ChatMessage (id `<ms>-r<n>`, `sent_by: 'reactor'`) in the SAME round. There is no `Chat:main.send`.
 -- The routes (the door's `session` family):
---   POST /membrane/chat/message {text, via?}   the person's message becomes an entity under the chat; `via` (voice, chat, api, ...) says which client sent it; 202 {id}
+--   POST /membrane/chat/message {text, via?}   the person's message becomes an entity under the chat; `via` (voice, chat, api, ...) says which client sent it (a label, no identity); a token whose subject is a named `Voiceprint` makes it that participant's message; 202 {id}
 --   GET  /membrane/chat/message/<id>     the message's page row: {id, text, state, response, ...}; `state` is `done`
 --   GET  /membrane/chat/messages?limit=N&before=<id>   the HISTORY, one answer: the newest N messages of THIS seat run (default 20), oldest first; older runs stay in the field and are never auto-loaded (see "GET: the history" below)
 --   GET  /membrane/chat/message/<id>/events   the message as an event stream: one `message` event per change of its row, the last when `state` is done, then the connection closes
@@ -116,6 +116,9 @@ Request.m_session getter: ['POST'] if this.route == '/membrane/chat/message' els
 -- ---- POST: the message --------------------------------------------------------------------------------------------------------------
 Request.cm_text getter: strip(str(${this.jbody}['text'] or ''))
 Request.cm_via getter: strip(str(${this.jbody}['via'] or 'chat'))
+-- WHO SPOKE comes from the token, never from the body: the door keeps the verified token's subject as the claim `label` (rights stay the admin's; docs/auth.md); a label that names a
+-- `Voiceprint` with a `name` is that participant's message (`sent_by` = its key), any other token is the person's. `via` is only the client's own word.
+Request.cm_by getter: str(${this.claims}['label'] or '') if this.authed == True else ''
 Request.cm_go getter: this.entrant and this.method == 'POST' and this.route == '/membrane/chat/message' and this.cm_text != ''
 Request.cm_go on-setter chat-stamp:
   WHEN this.cm_go:
@@ -166,7 +169,7 @@ Request.cm_at on-setter chat-message:
       FOR p IN [x for x in [${'membrane::Chat:main'}['last']] if x != None]:
         membrane::Chat:main:message[id].prev = p
         (p).next = 'membrane::Chat:main:message:' + id
-      FOR by IN ([this.cm_via] if ${'membrane::Voiceprint:' + this.cm_via}['name'] != None else []):
+      FOR by IN ([this.cm_by] if (this.cm_by != '' and ${'membrane::Voiceprint:' + this.cm_by}['name'] != None) else []):
         membrane::Chat:main:message[id].sent_by = by
       membrane::Chat:main.last = 'membrane::Chat:main:message:' + id
       membrane::Chat:main.waiting = concat(${'membrane::Chat:main'}['waiting'] or [], ['membrane::Chat:main:message:' + id])   -- the person's messages the chat has not answered, oldest first (`unanswered`)

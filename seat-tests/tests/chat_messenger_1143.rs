@@ -131,6 +131,9 @@ fn ask(peer: &mut PeerEnd, id: &str, prop: &str, value: J) -> Option<String> {
 
 fn authed(run: &Run, method: &str, path: &str, body: &str) -> (u16, String) {
     let token = std::fs::read_to_string(run.dir.join("admin.token")).unwrap();
+    authed_with(run, &token, method, path, body)
+}
+fn authed_with(run: &Run, token: &str, method: &str, path: &str, body: &str) -> (u16, String) {
     let mut s = TcpStream::connect(("127.0.0.1", run.port)).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
     s.write_all(format!("{method} {path} HTTP/1.1\r\nHost: t\r\nAuthorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", token.trim(), body.len()).as_bytes()).unwrap();
@@ -281,35 +284,49 @@ fn mcp_write(run: &Run, spec: &str, prop: &str, value: J) {
     let (st, out) = authed(run, "POST", "/mcp", &body);
     assert_eq!(st, 200, "{out}");
 }
-fn send_via(run: &Run, text: &str, via: &str) -> String {
-    let (st, body) = authed(run, "POST", "/membrane/chat/message", &json!({"text": text, "via": via}).to_string());
+/// A token of the seat's own door minted for `sub` (the command of docs/auth.md: `cliffvm token mint --sub <who> --ttl <n> --secret-file <door.secret>`).
+fn minted(run: &Run, sub: &str) -> String {
+    let out = Command::new(cliffvm_bin()).args(["token", "mint", "--sub", sub, "--ttl", "600", "--secret-file"]).arg(run.dir.join("door.secret")).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout).trim().to_string()
+}
+fn send_with(run: &Run, token: &str, text: &str, via: Option<&str>) -> String {
+    let (st, body) = authed_with(run, token, "POST", "/membrane/chat/message", &json!({"text": text, "via": via}).to_string());
     assert_eq!(st, 202, "{body}");
     serde_json::from_str::<J>(&body).unwrap()["id"].as_str().unwrap().to_string()
 }
 #[test]
-fn a_post_naming_a_participant_is_that_participants_message_and_the_model_reads_its_name_unsigned() {
+fn a_post_with_a_participants_token_is_that_participants_message_and_the_model_reads_its_name_unsigned() {
     let (run, _n, _peer) = seat_with_grants("ms-part", Some(json!(["*"])), &brain_facts("kitchen"));
     link_up(&run);
     mcp_write(&run, "membrane::Voiceprint:claude", "name", json!("Claude"));
-    let id = send_via(&run, "the graph is a recording", "claude");
+    let id = send_with(&run, &minted(&run, "claude"), "the graph is a recording", None);
     assert!(read(&run, &eid(&id, ""), "sent_by").contains("claude"), "{}", read(&run, &eid(&id, ""), "sent_by"));
     assert!(read(&run, &eid(&id, ""), "person").to_lowercase().contains("true"), "a participant is a person of the chat: {}", read(&run, &eid(&id, ""), "person"));
     let waiting = read(&run, "membrane::Chat:main", "unanswered");
     assert!(waiting.contains("Claude") && waiting.contains("the graph is a recording") && !waiting.contains("— Claude"), "the model reads the name, no signature in the text: {waiting}");
-    let other = send_via(&run, "who am i", "nobody");
-    assert!(read(&run, &eid(&other, ""), "sent_by").contains("null"), "a name nobody registered stays a person: {}", read(&run, &eid(&other, ""), "sent_by"));
+    let other = send_with(&run, &minted(&run, "nobody"), "who am i", None);
+    assert!(read(&run, &eid(&other, ""), "sent_by").contains("null"), "a token whose subject nobody registered stays a person: {}", read(&run, &eid(&other, ""), "sent_by"));
     let h = history(&run);
     let row = h.iter().find(|m| m["id"] == json!(id)).expect("in the history");
     assert_eq!(row["sent_by"], json!("claude"));
     assert_eq!(row["name"], json!("Claude"), "the page gets the name");
 }
 #[test]
-fn the_seat_starts_knowing_claude_code_as_a_participant_and_a_post_naming_it_is_its_message() {
+fn the_seat_starts_knowing_claude_code_and_only_its_token_speaks_as_it() {
     let (run, _n, _peer) = seat_with_grants("ms-seed", Some(json!(["*"])), &brain_facts("kitchen"));
     link_up(&run);
     assert!(read(&run, "membrane::Voiceprint:claude-code", "name").contains("Claude Code"), "seeded at start: {}", read(&run, "membrane::Voiceprint:claude-code", "name"));
-    let id = send_via(&run, "a note from the dev agent", "claude-code");
+    let id = send_with(&run, &minted(&run, "claude-code"), "a note from the dev agent", None);
     assert!(read(&run, &eid(&id, ""), "sent_by").contains("claude-code"), "{}", read(&run, &eid(&id, ""), "sent_by"));
     let w = read(&run, "membrane::Chat:main", "unanswered");
     assert!(w.contains("Claude Code") && w.contains("a note from the dev agent"), "{w}");
+    // the operator's own token (admin) naming the participant in the body is still the operator: a body's word is no identity
+    let admin = std::fs::read_to_string(run.dir.join("admin.token")).unwrap();
+    let mine = send_with(&run, admin.trim(), "me, claiming", Some("claude-code"));
+    assert!(read(&run, &eid(&mine, ""), "sent_by").contains("null"), "an admin token with via claude-code is no participant: {}", read(&run, &eid(&mine, ""), "sent_by"));
+    assert!(read(&run, &eid(&mine, ""), "via").contains("claude-code"), "via stays the client's label");
+    // a token for a reserved name is not a participant
+    let seat = send_with(&run, &minted(&run, "reactor"), "i am the seat", None);
+    assert!(read(&run, &eid(&seat, ""), "sent_by").contains("null"), "{}", read(&run, &eid(&seat, ""), "sent_by"));
 }

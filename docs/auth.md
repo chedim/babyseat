@@ -5,7 +5,7 @@ Status: describes `seat-launcher` at 0.7.64 (`membrane/packs/door.c1f`, `door_au
 ## No users: every valid token is the admin
 
 There is one identity, `admin`. A request that carries a VALID token (signature, `exp`, `nbf` and the rest checked) or the page's cookie is the admin, whatever the token's `sub` says:
-the door replaces `sub` and `name` by `admin` after it has verified the token, so no pack reads a `sub` as an identity. There is no person entity, no second tier, nothing that
+the door replaces `sub` and `name` by `admin` after it has verified the token, so no pack reads them as an identity: the token's own `sub` stays as the claim `label` (absent when it is `admin`, `seat:...` or `peer:...`), a label, not a right. A pack may name who spoke by it (the chat does: a label that is the key of a named `Voiceprint` makes the message that participant's, docs/messenger.md); it never changes what the caller may do. There is no person entity, no second tier, nothing that
 answers a verified caller `403`: the one refusal is the `401` of a request with no valid token. A non-human credential that must be limited (an ESP32, an integration) is a separate design
 (the `ns` claim of docs/graph-link.md); nothing is built for it. The word `owner` survives only for graph ownership (a class is owned by its pack: docs/c1f-layers.md).
 
@@ -42,7 +42,7 @@ The only way to an open door is to name no secret on purpose (`--fact door_secre
 - **Home Assistant** sends the token as the Basic password; paste `admin.token` (or any minted token) in the form (docs/home-assistant.md).
 - **The reactor and the shell peer.** The programs that answer the chat (`graphlink-react`) and own the shell (`graphlink-os`) are graphlink peers, linked over shared memory like any peer (docs/graph-link.md, section 18), not callers of the door with a token of their own in this repository. Any program that calls `/mcp` sends the admin token or a minted one.
 - **More tokens.** `cliffvm token mint --sub ha --name "Home Assistant" --ttl 30d --secret-file <data-dir>/door.secret` prints a token (`--ttl` is required, no default; `12h`, `15m`, `45s` or plain seconds work).
-  `--sub` and `--name` are labels only: the token is the admin like every valid token. `seat:` subs are refused (reserved). The secret file must already exist (a started seat made it).
+  `--sub` is the token's label (the claim `label`, above) and `--name` is only text: the token is the admin like every valid token. `seat:` subs are refused (reserved). The secret file must already exist (a started seat made it).
 
 ## What the door checks (the verified list)
 
