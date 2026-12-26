@@ -15,19 +15,24 @@ fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
 /// (`take_forwarded`); the test, as the owner, applies each write to its own entity and feeds the new value back.
 struct Rig { h: Host, seq: u64, rev: f64, owner: BTreeMap<String, Map<String, J>>, writes: Vec<(String, String, J)> }
 /// a seat with the pack, the peer's surface `s` with its camera `c` (yaw 0.5, pitch 0.5, dist 10), and an `Orbit:s` unless `orbit` is false
-fn rig(orbit: bool) -> Rig {
+fn rig(orbit: bool) -> Rig { rig_with(orbit, true) }
+/// `camera_first` false: the peer's camera and surface are shown only after the Orbit exists (a replica read that is pending when the pack first asks)
+fn rig_with(orbit: bool, camera_first: bool) -> Rig {
     let mut o = Options::new(None); o.effects = false;
     let h = Host::open(o).unwrap();
     for n in ["entity", "boot", "orbit"] { h.load_pack(n, &pack(n)).unwrap_or_else(|e| panic!("pack {n}: {e}")); }
     h.set_linked("render", true);
     h.pump();
     let mut r = Rig { h, seq: 0, rev: 0.0, owner: BTreeMap::new(), writes: vec![] };
-    r.own("render::Camera:c", json!({"yaw": 0.5, "pitch": 0.5, "dist": 10.0}));
-    r.own("render::Surface:s", json!({"camera": "render::Camera:c"}));
+    if camera_first { r.show_camera(); }
     if orbit { r.h.born("Orbit:s", "Orbit", props(json!({"on": true})), "person"); r.h.pump(); }
     r
 }
 impl Rig {
+    fn show_camera(&mut self) {
+        self.own("render::Camera:c", json!({"yaw": 0.5, "pitch": 0.5, "dist": 10.0}));
+        self.own("render::Surface:s", json!({"camera": "render::Camera:c"}));
+    }
     /// the owner shows an entity with these props (all of them, at once, as one `val`)
     fn own(&mut self, eid: &str, p: J) {
         self.rev += 1.0;
@@ -181,4 +186,29 @@ fn a_pointer_that_appears_after_the_orbit_is_picked_up() {
     r.at(100.0, 100.0, true);
     r.at(110.0, 100.0, true);
     assert!(close(r.cam("yaw"), 0.5 - 10.0 * 0.008), "yaw {}", r.cam("yaw"));
+}
+
+/// Over a real link the seat reads a peer's props as it subscribes to them: a read that is only made inside a setter is pending the first time, and the value (or a part of the entity) lands later. The pack reads the
+/// peer through getters that hold their subscriptions from the moment an Orbit exists, so a sample is whole or none, and the camera is known before the first drag. (The manual smoke saw `home` stay null and a
+/// sample with `wheel` null, and a `dist = null` written to the peer, which takes a null as "remove the prop".)
+#[test]
+fn a_camera_that_is_shown_after_the_orbit_is_known_before_the_first_wheel() {
+    let mut r = rig_with(true, false);
+    r.sample(Some(5.0), Some(5.0), false, 0.0);      // the pointer, while the camera is not shown yet
+    r.show_camera();                                  // no pointer sample after it: the home has to come from the camera, not from the next sample
+    r.h.write("Orbit:s", "zoom", json!({"d": 3, "seq": 99}), "person");
+    for _ in 0..4 { r.h.pump(); }
+    r.settle();
+    assert!(close(r.cam("dist"), 10.0 * (-0.3f64).exp()), "dist {}", r.cam("dist"));
+    assert!(r.writes.iter().all(|(_, _, v)| v.is_number()), "a null was written to the peer: {:?}", r.writes);
+}
+
+#[test]
+fn a_sample_is_taken_when_it_is_whole_not_when_its_seq_has_landed() {
+    let mut r = rig(true);
+    r.seq = 1;
+    r.own("render::Pointer:s", json!({"seq": 1}));                                      // the entity is there, its props not yet
+    r.own("render::Pointer:s", json!({"x": 100.0, "y": 100.0, "down": true, "wheel": 0.0, "seq": 1}));   // now whole, the same seq
+    r.at(110.0, 100.0, true);
+    assert!(close(r.cam("yaw"), 0.5 - 10.0 * 0.008), "the press was not lost: {}", r.cam("yaw"));
 }
