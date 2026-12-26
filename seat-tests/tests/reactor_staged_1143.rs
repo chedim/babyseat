@@ -2042,7 +2042,6 @@ fn two_peers(link: &str) -> Host {
 fn haiku_worker(h: &Host) {
     h.born("Reactor:2", "Reactor", props(json!({"server": "haiku", "returns": "text", "report_to": "ForkReport:w", "stack": [{"t": "Thing:a", "c": "do it", "x": "", "u": "", "k": "fork"}]})), "person");
     h.pump();
-    if h.get("Reactor:2", "open").is_null() { let snap = h.snapshot(); eprintln!("DUMP {:?} ", std::thread::current().name()); eprintln!("DUMP now={} ", h.now()); for l in h.journal().iter() { let j = l.to_json().to_string(); if j.contains("Vm:haiku") || j.contains("\"started\"") { eprintln!("DUMP J {}", j.chars().take(400).collect::<String>()); } } for (k, v) in snap.iter() { if k.starts_with("Reactor:2") || k.starts_with("Peer:") || k.starts_with("Vm:") || k.starts_with("membrane::Llm") || k.starts_with("LlmRe") { eprintln!("DUMP {k} {}", v.to_string().chars().take(900).collect::<String>()); } } for p in ["flaw","n","fin","rid","staged","sserver","sns","up","sasked","spend","sti","sname","schat","stage_name","stagedone"] { eprintln!("DUMP prop {p} {}", h.get("Reactor:2", p)); } }
 }
 fn assert_bounced(h: &Host, why: &str) {
     let t = h.get("ForkReport:w", "text");
