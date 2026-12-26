@@ -40,7 +40,7 @@ try {
   // the view: for each slot, hidden, the bubbles it holds (the messages' own words), its place on the screen
   const view = async () => JSON.parse(await ev(`JSON.stringify(Object.fromEntries(['seat', 'me'].map((w) => { const n = document.querySelector('[data-key="DomNode:now:g:' + w + '"]'); if (!n) return [w, null]; const cs = getComputedStyle(n); const r = n.getBoundingClientRect();
     return [w, { shown: cs.display !== 'none', order: Number(cs.order), y: r.y, bubbles: [...n.querySelectorAll('.nv-seat, .nv-me')].map((b) => b.textContent.trim()), bx: [...n.querySelectorAll('.nv-seat, .nv-me')].map((b) => b.getBoundingClientRect().toJSON()) }]; })))`));
-  const shown = (v) => ({ old: Object.values(v).filter((s) => s && s.shown).sort((a, b) => a.order - b.order).map((s) => s.bubbles) });
+  const shown = (v) => ({ old: Object.values(v).filter((s) => s && s.shown).sort((a, b) => a.y - b.y).map((s) => s.bubbles) });
   const row = (id, who, text, at) => who === 'me' ? { id, text, sent_by: '', at } : { id, text: '', response: text, sent_by: 'reactor', at };
   const A = row('c-1', 'me', 'A', 1797923001), B = row('c-2', 'me', 'B', 1797923002), C = row('c-3', 'seat', 'C', 1797923003), D = row('c-4', 'seat', 'D', 1797923004), E = row('c-5', 'me', 'E', 1797923005), F = row('c-6', 'seat', 'F', 1797923006);
   const put = async (rows, then) => { await ev(`api.chat(${JSON.stringify(rows)}); 0`); await waitFor(`[...document.querySelectorAll('.nv-seat, .nv-me')].map((b) => b.textContent.trim()).join('') !== ''`, 'the bubbles'); await sleep(250); return view(); };

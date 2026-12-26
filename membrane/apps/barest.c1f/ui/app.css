@@ -247,14 +247,14 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .nv-exchange { scrollbar-width: thin; scrollbar-color: var(--line2) transparent; overscroll-behavior: contain; padding-right: 6px; }
 .nv-exchange::-webkit-scrollbar { width: 8px; } .nv-exchange::-webkit-scrollbar-track { background: transparent; } .nv-exchange::-webkit-scrollbar-thumb { background: var(--line2); border-radius: 8px; }
 .nv-exchange { font-size: 16.5px; line-height: 1.65; min-height: 0; flex: 1 1 auto; overflow-y: auto; }
-/* THE CHAT ON THE NOW PAGE (docs/messenger.md): two slots, one per speaker (`nv-gseat` left, `nv-gme` right), the older above the newer; a bubble per message, transparent so the head shows through; a long group scrolls inside its own slot */
-.nv-exchange { gap: 14px; overflow: hidden; padding-right: 0; justify-content: flex-end; }
-.nv-g { display: flex; flex-direction: column; gap: 6px; min-height: 0; flex: 0 1 auto; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line2) transparent; overscroll-behavior: contain; }
+/* THE CHAT ON THE NOW PAGE (docs/messenger.md): two slots, one per speaker (`nv-gseat` left, `nv-gme` right), the older above the newer; a bubble per message, transparent so the head shows through; ONE scroll: the list scrolls as a whole, nothing inside it does (column-reverse keeps it at the newest message) */
+.nv-exchange { gap: 14px; overflow-y: auto; padding-right: 0; flex-direction: column-reverse; }
+.nv-g { display: flex; flex-direction: column; gap: 6px; flex: 0 0 auto; }
 .nv-g[hidden] { display: none; }
 .nv-gseat { align-items: flex-start; align-self: flex-start; } .nv-gme { align-items: flex-end; align-self: flex-end; }
 .nv-g { width: fit-content; max-width: 86%; }   /* a group is as wide as its widest bubble: the page measures it (the head keeps clear of it) */
-.nv-old { order: 0; } .nv-new { order: 1; }
-.nv-exchange > .nv-st, .nv-exchange > .nv-sum { order: 2; }
+.nv-old { order: 1; } .nv-new { order: 0; }   /* column-reverse: the first in order is the lowest */
+.nv-exchange > .nv-st, .nv-exchange > .nv-sum { order: -1; }
 .nv-who { font: 700 11px var(--sans); letter-spacing: .12em; color: var(--mute); }
 .nv-me, .nv-seat { max-width: 100%; padding: 9px 14px; border-radius: 16px; font: 15px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; color: var(--ink); text-shadow: 0 1px 3px rgba(0, 0, 0, .6); }
 .nv-seat { align-self: flex-start; background: color-mix(in srgb, var(--glow) 9%, transparent); border: 1px solid color-mix(in srgb, var(--glow) 45%, transparent); border-bottom-left-radius: 4px; }
