@@ -3,7 +3,7 @@
  "facts": {
   "peers": {
    "wired": false,
-   "why": "the local programs the seat starts and joins over shared memory: a list of {name, ns, ring_bytes, slots, key_cap, val_cap, spins, depth, grants?, run?} (the seat's peer driver, cliffvm:src/peers.rs; docs/graph-link.md); packs/link.c1f reads the namespaces to keep the root `Vm:<ns>` of a declared peer when the last run's roots are swept"
+   "why": "the local programs the seat starts and joins over shared memory: a list of {name, ns, ring_bytes, v2: {queue_bytes, window, reassembly_bytes, stall_s}, grants?, run?} (the seat's peer driver, cliffvm:src/peers.rs; docs/graph-link.md); packs/link.c1f reads the namespaces to keep the root `Vm:<ns>` of a declared peer when the last run's roots are swept"
   },
   "llm_swept": {
    "wired": false,

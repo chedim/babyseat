@@ -53,8 +53,8 @@ fn seat(dir: &std::path::Path, name: &str) -> Run {
     let r = repo();
     let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
     let packs: Vec<String> = list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(|n| r.join(format!("membrane/packs/{n}.c1f")).to_string_lossy().to_string()).collect();
-    let argv = json!([common::bin("graphlink-os"), "serve", "--peer", name, "--ns", "os", "--slots", "8192", "--key-cap", "128", "--val-cap", "4096", "--epoch", "1", "--spins", "1000000", "--depth", "32", "--nap-ms", "20", "--die-with-parent"]);
-    let peers = json!([{"name": name, "ns": "os", "ring_bytes": 65536, "slots": 8192, "key_cap": 128, "val_cap": 4096, "spins": 1_000_000, "depth": 32, "run": {"argv": argv, "restart_wait_s": 1, "max_restarts": 3, "reset_after_s": 60}}]);
+    let argv = json!([common::bin("graphlink-os"), "serve", "--peer", name, "--ns", "os", "--queue-bytes", "1048576", "--window", "64", "--stall-s", "60", "--reassembly-bytes", "1048576", "--nap-ms", "20", "--die-with-parent"]);
+    let peers = json!([{"name": name, "ns": "os", "ring_bytes": 65536, "v2": {"queue_bytes": 1048576, "window": 64, "reassembly_bytes": 1048576, "stall_s": 60}, "run": {"argv": argv, "restart_wait_s": 1, "max_restarts": 3, "reset_after_s": 60}}]);
     let mut cmd = Command::new(common::bin("cliffvm"));
     cmd.current_dir(dir).arg("run").args(packs).arg(r.join("membrane/apps/barest.c1f")).args(["--store", dir.join("seat.sqlite").to_str().unwrap(), "--port", "0"]);
     cmd.arg("--fact").arg(format!("peers={peers}"));
@@ -80,7 +80,7 @@ fn a_program_is_run_by_its_key_as_the_help_says() {
     let r = call(run.port, "entity_write", json!({"spec": "os::Processes:running", "prop": "members", "value": ["k1"]}));
     assert!(!r.contains("refused"), "{r}");
     until(30, "the program never ended", || read(run.port, "os::Process:k1", "status").contains("exited"));
-    assert!(read(run.port, "os::Process:k1", "output").contains("from the help"), "the output of the program");
+    until(30, &format!("the output of the program never came: {}", read(run.port, "os::Process:k1", "output")), || read(run.port, "os::Process:k1", "output").contains("from the help"));
 }
 
 /// the help says the peer REFUSES the entity id in `members` (the pinned peer takes keys only): so the help never tells the model to write one, and nothing runs

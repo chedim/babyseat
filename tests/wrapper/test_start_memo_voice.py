@@ -52,15 +52,7 @@ def test_without_the_program_there_is_no_voice_peer_and_no_namespace_fact():
     assert "memo-legion-voice" not in peers and "voice_ns" not in facts
 
 
-def test_without_the_program_the_old_bridge_keeps_the_voice_and_the_speech_links_when_their_ports_are_given():
-    """The Legion's own installed voice and speech are the old family (listen, no --peer): until the dist has the 0.3.x programs the seat keeps its bridges to them."""
-    facts, peers = run_with(False, False, MEMO_VOICE_PORT="7021", MEMO_SPEECH_PORT="7022")
-    for ns, port in (("legion-voice", "7021"), ("legion-speech", "7022")):
-        argv = peers[f"memo-{ns}"]["run"]["argv"]
-        assert argv[1] == "connect" and argv[2].endswith(":" + port) and not peers[f"memo-{ns}"].get("v2")
-
-
-def test_with_the_program_the_local_peer_takes_the_place_of_the_bridge_even_when_the_port_is_given():
-    facts, peers = run_with(True, False, MEMO_VOICE_PORT="7021")
+def test_with_the_program_the_voice_is_a_local_peer_not_a_bridge():
+    facts, peers = run_with(True, False)
     argv = peers["memo-legion-voice"]["run"]["argv"]
     assert argv[1] == "serve" and "connect" not in argv

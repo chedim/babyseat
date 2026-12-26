@@ -45,8 +45,8 @@ fn seat(dir: &std::path::Path, root: &std::path::Path, name: &str) -> Run {
     let r = repo();
     let list = std::fs::read_to_string(r.join("membrane/apps/barest.packs")).unwrap();
     let packs: Vec<String> = list.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')).map(|n| r.join(format!("membrane/packs/{n}.c1f")).to_string_lossy().to_string()).collect();
-    let argv = json!([common::bin("graphlink-fs"), "serve", "--peer", name, "--ns", "fs", "--root", root.to_str().unwrap(), "--slots", "64", "--key-cap", "128", "--val-cap", "4096", "--epoch", "1", "--spins", "1000000", "--depth", "32", "--nap-ms", "20", "--die-with-parent"]);
-    let peers = json!([{"name": name, "ns": "fs", "ring_bytes": 65536, "slots": 64, "key_cap": 128, "val_cap": 4096, "spins": 1_000_000, "depth": 32, "run": {"argv": argv, "restart_wait_s": 1, "max_restarts": 3, "reset_after_s": 60}}]);
+    let argv = json!([common::bin("graphlink-fs"), "serve", "--peer", name, "--ns", "fs", "--root", root.to_str().unwrap(), "--queue-bytes", "1048576", "--window", "64", "--stall-s", "60", "--reassembly-bytes", "1048576", "--nap-ms", "20", "--die-with-parent"]);
+    let peers = json!([{"name": name, "ns": "fs", "ring_bytes": 65536, "v2": {"queue_bytes": 1048576, "window": 64, "reassembly_bytes": 1048576, "stall_s": 60}, "run": {"argv": argv, "restart_wait_s": 1, "max_restarts": 3, "reset_after_s": 60}}]);
     let mut cmd = Command::new(common::bin("cliffvm"));
     cmd.current_dir(dir).arg("run").args(packs).arg(r.join("membrane/apps/barest.c1f")).args(["--store", dir.join("seat.sqlite").to_str().unwrap(), "--port", "0"]);
     cmd.arg("--fact").arg(format!("peers={peers}")).arg("--fact").arg(format!("fs_root={}", root.display()));

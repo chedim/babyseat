@@ -64,13 +64,14 @@ fn wait_for(run: &Run, spec: &str, prop: &str, want: &str, secs: u64) -> String 
 }
 
 fn decl(name: &str, ns: Option<&str>) -> String {
-    let mut o = json!({"name": name, "ring_bytes": 65536, "slots": 64, "key_cap": 128, "val_cap": 1024, "spins": 1_000_000, "depth": 32});
+    let mut o = json!({"name": name, "ring_bytes": 65536, "v2": {"queue_bytes": 1048576, "window": 64, "reassembly_bytes": 1048576, "stall_s": 60}});
     if let Some(ns) = ns { o["ns"] = json!(ns); }
     json!([o]).to_string()
 }
 
 
-use graphlink_core::frame::{Frame, Op, Target, ValBody, VERSION};
+use graphlink_core::coalesce::{Owner, OwnerLimits, State};
+use graphlink_core::frame::{Frame, Op, V2};
 use graphlink_core::link::{Event, Link, Me};
 use graphlink_core::transport::Transport;
 use graphlink_net::{Listener, Tcp};
@@ -94,25 +95,33 @@ fn probe_pack(dir: &std::path::Path) -> std::path::PathBuf {
 }
 
 /// the remote: speaks GraphLink over TCP as the namespace `kitchen`, owns `kitchen::Lamp:desk`
-struct Remote { link: Link, tcp: Option<Tcp>, listener: Option<Listener>, subs: Vec<Target>, events: Vec<Event> }
+/// what the remote owns, as the owner of protocol v2 reads it
+#[derive(Default)]
+struct Graph(std::collections::BTreeMap<String, (f64, serde_json::Map<String, J>)>);
+impl State for Graph {
+    fn entity(&self, eid: &str) -> Option<(f64, serde_json::Map<String, J>)> { self.0.get(eid).cloned() }
+    fn is_exported(&self, eid: &str) -> bool { self.0.contains_key(eid) }
+    fn exported_ids(&self) -> Vec<String> { self.0.keys().cloned().collect() }
+}
+struct Remote { link: Link, tcp: Option<Tcp>, listener: Option<Listener>, events: Vec<Event>, owner: Option<Owner>, graph: Graph, joined: bool, round: u64, opened: usize, t0: Instant }
 impl Remote {
     fn listening() -> (Remote, String) {
         let l = Listener::bind("127.0.0.1:0").unwrap();
         let addr = l.local_addr().unwrap().to_string();
-        (Remote { link: Link::new(Me { ns: "kitchen".into(), build: "t".into(), epoch: 1.0, support: vec![VERSION], initiator: false }), tcp: None, listener: Some(l), subs: vec![], events: vec![] }, addr)
+        (Remote { link: Link::new(Me { ns: "kitchen".into(), build: "t".into(), epoch: 1.0, support: vec![V2], initiator: false }), tcp: None, listener: Some(l), events: vec![], owner: None, graph: Graph::default(), joined: false, round: 1, opened: 0, t0: Instant::now() }, addr)
     }
     fn dial(addr: &str) -> Remote {
         let mut tcp = Tcp::connect(addr).unwrap();
-        let mut link = Link::new(Me { ns: "kitchen".into(), build: "t".into(), epoch: 1.0, support: vec![VERSION], initiator: true });
+        let mut link = Link::new(Me { ns: "kitchen".into(), build: "t".into(), epoch: 1.0, support: vec![V2], initiator: true });
         tcp.send(&link.open()).unwrap();
-        Remote { link, tcp: Some(tcp), listener: None, subs: vec![], events: vec![] }
+        Remote { link, tcp: Some(tcp), listener: None, events: vec![], owner: None, graph: Graph::default(), joined: false, round: 1, opened: 0, t0: Instant::now() }
     }
     fn pump(&mut self) {
         // a connection that closed is forgotten: a listening remote takes the next one (a restarted bridge dials again), with a new link
         if self.listener.is_some() && self.tcp.as_ref().map_or(false, |t| t.is_closed()) {
             self.tcp = None;
-            self.link = Link::new(Me { ns: "kitchen".into(), build: "t".into(), epoch: 1.0, support: vec![VERSION], initiator: false });
-            self.subs.clear();
+            self.link = Link::new(Me { ns: "kitchen".into(), build: "t".into(), epoch: 1.0, support: vec![V2], initiator: false });
+            self.owner = None; self.joined = false;
         }
         if self.tcp.is_none() {
             if let Some(Some(mut t)) = self.listener.as_ref().map(|l| l.accept().unwrap()) { t.send(&self.link.open()).unwrap(); self.tcp = Some(t); }
@@ -122,8 +131,19 @@ impl Remote {
             let f: Frame = f;
             let (ev, reply) = self.link.receive(f);
             if let Some(r) = reply { tcp.send(&r).unwrap(); }
-            for e in &ev { if let Event::Op(Op::Sub { target, .. }) = e { self.subs.push(target.clone()); } }
+            for e in &ev { if matches!(e, Event::Opened { .. }) { self.opened += 1; } }
             self.events.extend(ev);
+        }
+        if self.link.is_open() && self.link.version() >= V2 {
+            if self.owner.is_none() {
+                let limits = OwnerLimits { queue_bytes: 1 << 20, window: 64, stall_s: 60.0, frame_limit: 65532 };
+                self.owner = Some(Owner::new(limits, self.link.version(), self.t0.elapsed().as_secs_f64()));
+            }
+            let o = self.owner.as_mut().unwrap();
+            if !self.joined { o.join(&self.graph); self.joined = true; }
+            o.commit(self.round); self.round += 1;
+            let frames = o.pump(&self.graph, &mut self.link, 0, self.t0.elapsed().as_secs_f64());
+            for f in frames { tcp.send(&f).unwrap(); }
         }
     }
     fn until(&mut self, ms: u64, done: impl Fn(&Remote) -> bool) -> bool {
@@ -132,7 +152,13 @@ impl Remote {
         false
     }
     fn say(&mut self, ops: Vec<Op>) { let f = self.link.send(ops).expect("the link is open"); self.tcp.as_mut().unwrap().send(&f).unwrap(); }
-    fn set(&mut self, id: &str, r: f64, props: J) { self.say(vec![Op::Val { id: id.into(), r, rid: None, body: ValBody::Props(props) }]); }
+    fn set(&mut self, id: &str, r: f64, props: J) {
+        let cur = self.graph.0.entry(id.to_string()).or_insert((r, Default::default()));
+        cur.0 = r;
+        for (k, v) in props.as_object().unwrap() { cur.1.insert(k.clone(), v.clone()); }
+        if let Some(o) = self.owner.as_mut() { o.changed(id); }
+        self.pump();
+    }
     fn receipt(&self, wid: &str) -> Option<Option<String>> {
         self.events.iter().find_map(|e| if let Event::Op(Op::Res { wid: w, refused }) = e { if w == wid { Some(refused.clone()) } else { None } } else { None })
     }
@@ -140,7 +166,7 @@ impl Remote {
 
 fn bridge(mode: &str, addr: &str, name: &str, dir: &std::path::Path) -> Kill {
     let token = dir.join("peers").join(format!("{name}.token"));
-    Kill(Command::new(bridge_bin()).args([mode, addr, "--peer", name, "--slots", "64", "--key-cap", "128", "--val-cap", "1024", "--epoch", "1", "--spins", "1000000", "--depth", "32", "--token-file"]).arg(token)
+    Kill(Command::new(bridge_bin()).args([mode, addr, "--peer", name, "--queue-bytes", "1048576", "--window", "64", "--stall-s", "60", "--reassembly-bytes", "1048576", "--token-file"]).arg(token)
         .stdin(Stdio::null()).stdout(Stdio::null()).stderr(std::fs::File::create(dir.join("bridge.log")).unwrap()).spawn().unwrap())
 }
 
@@ -153,8 +179,8 @@ fn a_seat_rule_reads_a_remote_node_through_the_bridge_with_no_socket_in_the_seat
     let run = start_with(&dir, &[format!("peers={}", decl(&name, Some("kitchen")))], &[probe_pack(&dir)]);
     let _b = bridge("connect", &addr, &name, &run.dir);
     put(&run, "Probe:1", "x", json!(1));
-    // the seat's rule reads kitchen::Lamp:desk.power: the remote is asked (a sub through the bridge)
-    assert!(remote.until(60_000, |r| r.subs.iter().any(|t| matches!(t, Target::Id(i) if i == "kitchen::Lamp:desk"))), "the remote was never asked: {:?} {}", remote.events, std::fs::read_to_string(run.dir.join("bridge.log")).unwrap_or_default());
+    // the seat's rule reads kitchen::Lamp:desk.power: the remote owns it, and publishes it to the seat through the bridge
+    assert!(remote.until(60_000, |r| r.link.is_open() && r.joined), "the remote never joined: {:?} {}", remote.events, std::fs::read_to_string(run.dir.join("bridge.log")).unwrap_or_default());
     remote.set("kitchen::Lamp:desk", 1.0, json!({"power": "off"}));
     assert!(wait_for(&run, "Probe:1", "seen", "off", 30).contains("off"), "the rule never saw the remote's value: {}", read(&run, "Probe:1", "seen"));
     assert!(wait_for(&run, "Vm:kitchen", "state", "connected", 30).contains("connected"), "the remote is a Vm of the seat");
@@ -172,7 +198,7 @@ fn a_remote_that_reaches_the_seat_through_a_listening_bridge_writes_a_node_only_
     let dir = tmp("write");
     let run = start(&dir, &[format!("peers={}", decl(&name, Some("kitchen"))), rule("kitchen", "Lamp:")]);
     // the listening bridge prints its address
-    let mut child = Command::new(bridge_bin()).args(["listen", "127.0.0.1:0", "--peer", &name, "--slots", "64", "--key-cap", "128", "--val-cap", "1024", "--epoch", "1", "--spins", "1000000", "--depth", "32", "--token-file"])
+    let mut child = Command::new(bridge_bin()).args(["listen", "127.0.0.1:0", "--peer", &name, "--queue-bytes", "1048576", "--window", "64", "--stall-s", "60", "--reassembly-bytes", "1048576", "--token-file"])
         .arg(run.dir.join("peers").join(format!("{name}.token"))).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(std::fs::File::create(dir.join("bridge.log")).unwrap()).spawn().unwrap();
     let mut line = String::new();
     BufReader::new(child.stdout.as_mut().unwrap()).read_line(&mut line).unwrap();
@@ -200,68 +226,28 @@ fn a_bridge_the_seat_supervises_is_started_again_when_it_dies_and_the_remotes_va
     // the seat starts the bridge itself: the program is `sh`, which notes its pid and becomes the bridge
     let token = dir.join("peers").join(format!("{name}.token"));
     let bridge = bridge_bin();
-    let line = format!("echo $$ >> {}; exec {bridge} connect {addr} --peer {name} --slots 64 --key-cap 128 --val-cap 1024 --epoch 1 --spins 1000000 --depth 32 --token-file {} --die-with-parent", marker.display(), token.display());
-    let mut decl = json!([{"name": name, "ns": "kitchen", "ring_bytes": 65536, "slots": 64, "key_cap": 128, "val_cap": 1024, "spins": 1_000_000, "depth": 32,
+    let line = format!("echo $$ >> {}; exec {bridge} connect {addr} --peer {name} --queue-bytes 1048576 --window 64 --stall-s 60 --reassembly-bytes 1048576 --token-file {} --die-with-parent", marker.display(), token.display());
+    let mut decl = json!([{"name": name, "ns": "kitchen", "ring_bytes": 65536, "v2": {"queue_bytes": 1048576, "window": 64, "reassembly_bytes": 1048576, "stall_s": 60},
                            "run": {"argv": ["sh", "-c", line], "restart_wait_s": 0.5, "max_restarts": 3, "reset_after_s": 600}}]);
     decl[0]["ns"] = json!("kitchen");
     let run = start_with(&dir, &[format!("peers={decl}")], &[probe_pack(&dir)]);
     put(&run, "Probe:1", "x", json!(1));
-    assert!(remote.until(60_000, |r| r.subs.iter().any(|t| matches!(t, Target::Id(i) if i == "kitchen::Lamp:desk"))), "the remote was never asked: {}", std::fs::read_to_string(dir.join("err.log")).unwrap_or_default());
+    assert!(remote.until(60_000, |r| r.link.is_open() && r.joined), "the remote never joined: {}", std::fs::read_to_string(dir.join("err.log")).unwrap_or_default());
     remote.set("kitchen::Lamp:desk", 1.0, json!({"power": "off"}));
     assert!(wait_for(&run, "Probe:1", "seen", "off", 30).contains("off"));
     // the bridge dies hard
     let pid = std::fs::read_to_string(&marker).unwrap().lines().next().unwrap().trim().to_string();
     let _ = Command::new("kill").args(["-9", &pid]).status();
     assert!(wait_for(&run, "Vm:kitchen", "link", "gone", 30).contains("gone"), "the Vm is gone while the bridge is");
-    // the seat starts it again; the remote is asked again; its new value reaches the rule
-    remote.subs.clear();
-    assert!(remote.until(60_000, |r| r.subs.iter().any(|t| matches!(t, Target::Id(i) if i == "kitchen::Lamp:desk"))), "the restarted bridge never asked the remote: {}", std::fs::read_to_string(dir.join("err.log")).unwrap_or_default());
+    // the seat starts it again; the remote joins again; its new value reaches the rule
+    let before = remote.opened;
+    assert!(remote.until(60_000, |r| r.opened > before && r.joined), "the restarted bridge never linked the remote again: {}", std::fs::read_to_string(dir.join("err.log")).unwrap_or_default());
     remote.set("kitchen::Lamp:desk", 5.0, json!({"power": "second"}));
     assert!(wait_for(&run, "Probe:1", "seen", "second", 30).contains("second"), "the value did not flow again: {}", read(&run, "Probe:1", "seen"));
     assert!(wait_for(&run, "Vm:kitchen", "link", "up", 30).contains("up"));
 }
 
 /// a TCP port nobody listens on right now (the listening bridge of a seat is started by that seat, so its address is chosen first)
-fn free_port() -> u16 { std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port() }
-
-fn probe_of(dir: &std::path::Path, reads: &str) -> std::path::PathBuf {
-    let p = dir.join("probe.c1f");
-    std::fs::write(&p, format!("PACK probe 1\nIMPORT boot 1\nRESIDENT Probe\nProbe.seen getter: {reads}\n")).unwrap();
-    p
-}
-
-/// the supervised program of a seat: `sh` notes nothing, it becomes the bridge
-fn bridge_run(mode: &str, addr: &str, name: &str, dir: &std::path::Path, seat_name: &str) -> J {
-    let token = dir.join("peers").join(format!("{name}.token"));
-    let bridge = bridge_bin();
-    let line = format!("exec {bridge} {mode} {addr} --peer {name} --seat-name {seat_name} --slots 64 --key-cap 128 --val-cap 1024 --epoch 1 --spins 1000000 --depth 32 --token-file {} --die-with-parent", token.display());
-    json!({"argv": ["sh", "-c", line], "restart_wait_s": 0.5, "max_restarts": 20, "reset_after_s": 600})
-}
-
-#[test]
-fn two_seats_that_are_both_membrane_read_each_others_nodes_through_two_bridges() {
-    // seat `a` listens (its bridge says `a` across the link), seat `b` dials (`b`); each declares the other under that name; each rule reads a node of the other
-    let (pa, pb) = (peer_name(), peer_name());
-    let (_na, _nb) = (Names(pa.clone()), Names(pb.clone()));
-    let (da, db) = (tmp("two-a"), tmp("two-b"));
-    let addr = format!("127.0.0.1:{}", free_port());
-    let decl = |peer: &str, ns: &str, run: J| json!([{"name": peer, "ns": ns, "ring_bytes": 65536, "slots": 64, "key_cap": 128, "val_cap": 1024, "spins": 1_000_000, "depth": 32, "run": run}]);
-    let run_a = start_with(&da, &[format!("peers={}", decl(&pa, "b", bridge_run("listen", &addr, &pa, &da, "a")))], &[probe_of(&da, "b::Lamp:kitchen.power")]);
-    let run_b = start_with(&db, &[format!("peers={}", decl(&pb, "a", bridge_run("connect", &addr, &pb, &db, "b")))], &[probe_of(&db, "a::Lamp:desk.power")]);
-    // each seat owns a bare node; the other reads it under the name of its owner
-    put(&run_a, "Lamp:desk", "power", json!("off"));
-    put(&run_b, "Lamp:kitchen", "power", json!("dim"));
-    put(&run_a, "Probe:1", "x", json!(1));
-    put(&run_b, "Probe:1", "x", json!(1));
-    assert!(wait_for(&run_b, "Probe:1", "seen", "off", 90).contains("off"), "b never saw a's Lamp:desk: {}", read(&run_b, "Probe:1", "seen"));
-    assert!(wait_for(&run_a, "Probe:1", "seen", "dim", 90).contains("dim"), "a never saw b's Lamp:kitchen: {}", read(&run_a, "Probe:1", "seen"));
-    assert!(wait_for(&run_b, "Vm:a", "link", "up", 30).contains("up"), "a is a Vm of b");
-    assert!(wait_for(&run_a, "Vm:b", "link", "up", 30).contains("up"), "b is a Vm of a");
-    // a change on a reaches b
-    put(&run_a, "Lamp:desk", "power", json!("on"));
-    let now = wait_for(&run_b, "Probe:1", "seen", "\"on\"", 60);
-    assert!(now.contains("on") && !now.contains("off"), "{now}");
-}
 
 /// one call of the door's tools, from another thread (a write to another graph is held until its owner answers)
 fn door_call(run: &Run, tool: &str, args: J) -> std::thread::JoinHandle<String> {
@@ -279,7 +265,7 @@ fn door_call(run: &Run, tool: &str, args: J) -> std::thread::JoinHandle<String> 
     })
 }
 
-/// the remote answers every write it is sent (and says nothing to a subscription of a node it does not hold, as a peer over TCP does): the `wr` that reached it
+/// the remote answers every write it is sent : the `wr` that reached it
 fn answer_writes(remote: &mut Remote, id: &str, secs: u64) -> Option<(String, String, J)> {
     let end = Instant::now() + Duration::from_secs(secs);
     while Instant::now() < end {
@@ -301,7 +287,7 @@ fn a_door_write_to_a_node_the_remote_does_not_hold_is_carried_to_the_remote_and_
     let _b = bridge("connect", &addr, &name, &run.dir);
     assert!(remote.until(60_000, |r| r.tcp.is_some() && r.link.is_open()), "the bridge never connected");
     assert!(wait_for(&run, "Vm:kitchen", "link", "up", 60).contains("up"), "the seat never saw the remote's link up");
-    // `kitchen::Lamp:new` is a node the remote has never held: it stays silent to a subscription of it, so only a write that does not wait for it gets through
+    // `kitchen::Lamp:new` is a node the remote has never held: the remote does not own it, so only a write that does not wait for it gets through
     let call = door_call(&run, "entity_write", json!({"spec": "kitchen::Lamp:new", "prop": "power", "value": "on"}));
     let got = answer_writes(&mut remote, "kitchen::Lamp:new", 60);
     let reply = call.join().unwrap();

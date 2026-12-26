@@ -6,7 +6,7 @@
 # MEMO_MAC_CLAUDE_PORT  with MEMO_MAC_HOST: the port of the Mac's `graphlink-bridge own` for `graphlink-claude` (the bridge `mac-claude`; unset: none)
 # MEMO_MAC_HAIKU_PORT   with MEMO_MAC_HOST: the same for the Mac's Haiku `graphlink-claude` (the bridge `mac-claude-haiku`; unset: none)
 # MEMO_EMBED_BACKEND  the Ollama the embeddings ask (the Mac's)                               OLD_SEAT / OLD_DATA  the old seat's program and data folders on this machine
-# GRAPHLINK_SRC     a graphlink checkout with commit BRIDGE_MIN (default 265188e, a proposal): `build` builds the bridge from it ON THE LEGION, `push` refuses a dist whose BRIDGE record is older
+# GRAPHLINK_SRC     a graphlink checkout with commit BRIDGE_MIN (default 4e301c9, a proposal): `build` builds the bridge from it ON THE LEGION, `push` refuses a dist whose BRIDGE record is older
 # DEPLOY_CACHE      where `build` leaves its output (default ~/.cache/memo-legion)                ZIG   the zig binary the peers' C code is built with (docs/memo-on-legion.md)
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -27,7 +27,7 @@ peers_linux() {   # graphlink-cron and -http for x86_64 Linux, static (musl), bu
   done
 }
 
-BRIDGE_MIN=${BRIDGE_MIN:-265188e}   # the graphlink commit whose relay the bridge must have (proposal, not approved: docs/memo-on-legion.md)
+BRIDGE_MIN=${BRIDGE_MIN:-4e301c9}   # the graphlink commit whose relay the bridge must have (proposal, not approved: docs/memo-on-legion.md)
 bridge_ok() {   # <commit>: it has BRIDGE_MIN in its history, in the checkout GRAPHLINK_SRC
   git -C "${GRAPHLINK_SRC:?GRAPHLINK_SRC: a graphlink checkout}" merge-base --is-ancestor "$BRIDGE_MIN" "$1" 2>/dev/null
 }

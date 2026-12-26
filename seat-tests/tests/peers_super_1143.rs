@@ -3,10 +3,9 @@
 #![cfg(all(feature = "bin", unix))]
 mod common;
 
-use graphlink_core::frame::{Frame, Op, Target, VERSION};
+use graphlink_core::frame::{Frame, V2};
 use graphlink_core::link::{Event, Link, Me};
 use graphlink_core::transport::Transport;
-use graphlink_shm::cells::{Cell, CellState, CellsReader};
 use graphlink_shm::Shm;
 use serde_json::{json, Value as J};
 use std::io::{BufRead, BufReader, Read, Write};
@@ -70,7 +69,6 @@ fn call(port: u16, tool: &str, args: J) -> String {
 }
 fn read(port: u16, spec: &str, prop: &str) -> String { call(port, "run_cliff", json!({"code": format!("${{'{}'}}['{}']", spec, prop)})) }
 
-fn decl(name: &str) -> String { decl_caps(name, 1024) }
 
 /// the peer's end of the control rings: attach (the seat makes them at start), and run a Link over them
 struct PeerEnd { ctl: Shm, link: Link, events: Vec<Event> }
@@ -78,7 +76,7 @@ impl PeerEnd {
     fn attach(name: &str, ns: &str) -> PeerEnd {
         let end = Instant::now() + Duration::from_secs(60);
         let ctl = loop { match Shm::attach(format!("/gl-{name}-ctl")) { Ok(s) => break s, Err(e) => { assert!(Instant::now() < end, "the seat never made its control rings: {e}"); std::thread::sleep(Duration::from_millis(50)); } } };
-        let mut p = PeerEnd { ctl, link: Link::new(Me { ns: ns.into(), build: "test-peer".into(), epoch: 1.0, support: vec![VERSION], initiator: false }), events: vec![] };
+        let mut p = PeerEnd { ctl, link: Link::new(Me { ns: ns.into(), build: "test-peer".into(), epoch: 1.0, support: vec![V2], initiator: false }), events: vec![] };
         let hello = p.link.open();
         p.ctl.send(&hello).unwrap();
         p
@@ -99,8 +97,7 @@ impl PeerEnd {
     }
 }
 
-/// the owner's numbers for one peer: the seat's own table (slots, key_cap, val_cap), the rings, and how it reads the peer's table (`spins`: tries of a slot being written, `depth`: how deep a value nests)
-fn decl_caps(name: &str, val_cap: u32) -> String { json!([{"name": name, "ring_bytes": 65536, "slots": 64, "key_cap": 128, "val_cap": val_cap, "spins": 1_000_000, "depth": 32}]).to_string() }
+fn decl(name: &str) -> String { json!([{"name": name, "ring_bytes": 65536, "v2": {"queue_bytes": 1048576, "window": 64, "reassembly_bytes": 1048576, "stall_s": 60}}]).to_string() }
 
 fn wait_for(port: u16, spec: &str, prop: &str, want: &str, secs: u64) -> String {
     let end = Instant::now() + Duration::from_secs(secs);
@@ -114,7 +111,7 @@ fn wait_for(port: u16, spec: &str, prop: &str, want: &str, secs: u64) -> String 
 
 /// a peer declared with a process to run: `argv` is the owner's, and so are the three numbers
 fn decl_run(name: &str, argv: &[&str], wait: f64, max: u64, reset: f64) -> String {
-    json!([{"name": name, "ring_bytes": 65536, "slots": 64, "key_cap": 128, "val_cap": 1024, "spins": 1_000_000, "depth": 32,
+    json!([{"name": name, "ring_bytes": 65536, "v2": {"queue_bytes": 1048576, "window": 64, "reassembly_bytes": 1048576, "stall_s": 60},
             "run": {"argv": argv, "restart_wait_s": wait, "max_restarts": max, "reset_after_s": reset}}]).to_string()
 }
 /// a program that notes each start in `marker`, then lives `lives` seconds
@@ -171,7 +168,7 @@ fn a_run_without_all_three_numbers_stops_the_start_and_names_the_fact() {
     let name = peer_name();
     let _names = Names(name.clone());
     let dir = tmp("bad");
-    let decl = json!([{"name": name, "ring_bytes": 65536, "slots": 64, "key_cap": 128, "val_cap": 1024, "spins": 1, "depth": 1, "run": {"argv": ["true"], "restart_wait_s": 1}}]).to_string();
+    let decl = json!([{"name": name, "ring_bytes": 65536, "v2": {"queue_bytes": 1048576, "window": 64, "reassembly_bytes": 1048576, "stall_s": 60}, "run": {"argv": ["true"], "restart_wait_s": 1}}]).to_string();
     let out = command(&dir, &[format!("peers={decl}")]).stdin(Stdio::null()).output().unwrap();
     assert_ne!(out.status.code(), Some(0));
     let err = String::from_utf8_lossy(&out.stderr);

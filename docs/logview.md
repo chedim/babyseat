@@ -10,11 +10,11 @@ A view `membrane::LogView:<ns>` appears for a peer when it ASKS for one, by writ
 
 **The cursor is the peer's, in its own namespace**, so the seat keeps nothing about the reader and no write rule is needed: the peer writes `<ns>::LogAsk:main` with `from` (the number of the first line it wants; 0 is the beginning) and `n` (a count of its asks). A `sql` answer is cached by its query and arguments, so `n` is the cache breaker: each ask is a new key and a fresh read of the journal.
 
-The view answers with cells:
+The view answers with props:
 - `rows`: the page, a list of records `{n, eid, prop, op, writer, ts, size}`: which entity and property changed, by whom, and how big the new value is (`size`). NOT the value: the peer reads the entity. A node that is retired is `op: "gone"`. A virtual node the engine collects is not a row (it was never stored).
 - `next`: where the following page starts (`from` plus the rows of this one).
 - `head`: the number of the last line.
 
-A page is at most 200 rows (the owner's number), about 30 KB: the peer's `val_cap` (the peer's own setting, docs/graph-link.md section 18) must be above it, or the cell is `Refused` and says so.
+A page is at most 200 rows (the owner's number), about 30 KB: one value, which travels in chunks under the reader's `reassembly_bytes` (docs/graph-link.md section 18).
 
-Test: `seat-tests/tests/peers_1143.rs`, `a_peer_reads_the_journal_as_records_from_its_own_cursor` (a fake peer pages through the log, finds a door write with its writer, and sees a retired node's `gone` row).
+**Not delivered over the link today.** The seat shows a peer only what a pack `EXPORT`s (protocol v2 has no subscription), and no pack exports `LogView`, so a peer on a v2 link is not given the view; the cell tables that carried it (protocol v1) are gone, and with them the test that played a peer reading it. Until a pack exports the view and a test plays a v2 peer reading it, the view is read only through the door.

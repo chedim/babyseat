@@ -94,8 +94,8 @@ pub fn peer_name(tag: &str) -> String { format!("{tag}{}x{}", std::process::id()
 pub fn peer_decl(prog: &str, name: &str, ns: &str, extra: &[&str]) -> serde_json::Value {
     let mut argv: Vec<String> = vec![bin(&format!("graphlink-{prog}")).into(), "serve".into(), "--peer".into(), name.into(), "--ns".into(), ns.into()];
     argv.extend(extra.iter().map(|s| s.to_string()));
-    for a in ["--slots", "256", "--key-cap", "128", "--val-cap", "65536", "--epoch", "1", "--spins", "1000000", "--depth", "32", "--nap-ms", "20", "--die-with-parent", "--queue-bytes", "1048576", "--window", "64", "--stall-s", "600", "--reassembly-bytes", "4194304"] { argv.push(a.into()); }
-    serde_json::json!({"name": name, "ns": ns, "ring_bytes": 262144, "slots": 256, "key_cap": 128, "val_cap": 65536, "spins": 1_000_000, "depth": 32,
+    for a in ["--nap-ms", "20", "--die-with-parent", "--queue-bytes", "1048576", "--window", "64", "--stall-s", "600", "--reassembly-bytes", "4194304"] { argv.push(a.into()); }
+    serde_json::json!({"name": name, "ns": ns, "ring_bytes": 262144,
         "run": {"argv": argv, "restart_wait_s": 1, "max_restarts": 3, "reset_after_s": 60}, "v2": {"queue_bytes": 1048576, "window": 64, "reassembly_bytes": 4194304, "stall_s": 600}})
 }
 /// start the seat in `dir` with `peers` and `facts` (`name=value` text each); it answers when its door is up

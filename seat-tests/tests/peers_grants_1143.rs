@@ -3,7 +3,7 @@
 #![cfg(all(feature = "bin", unix))]
 mod common;
 
-use graphlink_core::frame::{Op, VERSION};
+use graphlink_core::frame::{Op, V2};
 use graphlink_core::link::{Event, Link, Me};
 use graphlink_core::transport::Transport;
 use graphlink_shm::Shm;
@@ -65,7 +65,7 @@ fn wait_for(run: &Run, spec: &str, prop: &str, want: &str, secs: u64) -> String 
 }
 
 fn decl(name: &str, ns: Option<&str>) -> String {
-    let mut o = json!({"name": name, "ring_bytes": 65536, "slots": 64, "key_cap": 128, "val_cap": 1024, "spins": 1_000_000, "depth": 32});
+    let mut o = json!({"name": name, "ring_bytes": 65536, "v2": {"queue_bytes": 1048576, "window": 64, "reassembly_bytes": 1048576, "stall_s": 60}});
     if let Some(ns) = ns { o["ns"] = json!(ns); }
     json!([o]).to_string()
 }
@@ -76,7 +76,7 @@ impl PeerEnd {
     fn attach(name: &str, ns: &str, token: Option<String>) -> PeerEnd {
         let end = Instant::now() + Duration::from_secs(60);
         let ctl = loop { match Shm::attach(format!("/gl-{name}-ctl")) { Ok(s) => break s, Err(e) => { assert!(Instant::now() < end, "the seat never made its control rings: {e}"); std::thread::sleep(Duration::from_millis(50)); } } };
-        let mut link = Link::new(Me { ns: ns.into(), build: "test-peer".into(), epoch: 1.0, support: vec![VERSION], initiator: false });
+        let mut link = Link::new(Me { ns: ns.into(), build: "test-peer".into(), epoch: 1.0, support: vec![V2], initiator: false });
         if let Some(t) = token { link = link.with_token(t); }
         let mut p = PeerEnd { ctl, link, events: vec![] };
         let hello = p.link.open();
