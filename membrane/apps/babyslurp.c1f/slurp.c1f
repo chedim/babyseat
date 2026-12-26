@@ -15,7 +15,7 @@ Slurp.text_chars getter: this.text_chars or 3000
 Slurp.arg_chars getter: this.arg_chars or 120
 Slurp.tool_chars getter: this.tool_chars or 300
 Slurp.title_chars getter: this.title_chars or 80
-Slurp.max_bytes getter: this.max_bytes or 16000000
+Slurp.window getter: this.window or 1000000   -- bytes a round reads: a PROPOSAL, not approved (docs/babyslurp.md)
 
 -- ---- a session ----
 SlurpSession.key getter: after(replace(this.eid, 'membrane::', ''), 'SlurpSession:')

@@ -1,8 +1,8 @@
 PACK slurp_claude 1
 IMPORT slurp 1
 IMPORT fs 1
--- THE CLAUDE CODE ADAPTER (docs/babyslurp.md, "Claude Code"): `Slurp:claude-code` lists `<root>/<project>/*.jsonl` (`Dir:`), makes a `SlurpSession` of each file, and `SlurpSession.parse_claude_code` reads the lines after `pos` (characters of the file already taken)
--- from the whole `File:` content (the engine has no ranged read: a file over `max_bytes` is never read). Nothing runs before `Slurp:claude-code.go` is written.
+-- THE CLAUDE CODE ADAPTER (docs/babyslurp.md, "Claude Code"): `Slurp:claude-code` lists `<root>/<project>/*.jsonl` (`Dir:`), makes a `SlurpSession` of each file, and `SlurpSession.parse_claude_code` reads the lines after `pos` (bytes of the file already taken)
+-- from the ranged `read` of the file (`window` bytes from `pos`, a number of bytes). Nothing runs before `Slurp:claude-code.go` is written.
 
 Slurp.root getter: this.root or ('~/.claude/projects' if this.key == 'claude-code' else None)
 Slurp.armed getter: this.go != None
@@ -37,17 +37,25 @@ SlurpSession.size getter:
   ELSE:
     inf = ${this.file}['info']
     inf['size']
-SlurpSession.big getter: this.size > ${this.src}['max_bytes'] if this.path != None else False
-SlurpSession.state getter: 'too big' if this.big else 'ok'
-SlurpSession.content getter: ${this.file}['content'] if this.path != None and this.big == False else None
+-- the bytes read in a round: the source's `window`, doubled (`win`, written below) while it holds no whole line
+SlurpSession.win_n getter: this.win or ${this.src}['window']
+-- the range of the file from `pos`; a write of `go` asks it again (a read is kept until something it reads is written)
+SlurpSession.content getter: read(this.path, this.at_pos, this.win_n) if this.path != None and (${this.src}['go'] or True) else None
+-- the start of the file, to tell a rewritten one
+SlurpSession.cc_start getter: read(this.path, 0, 200) if this.path != None and (${this.src}['go'] or True) else None
 
-SlurpSession.cc_stale getter: this.content is Text and this.at_pos > 0 and (len(this.content) < this.at_pos or head(this.content, len(str(this.first or ''))) != str(this.first or ''))
-SlurpSession.cc_rest getter: tail(this.content, max(0, len(this.content) - this.at_pos)) if this.content is Text else ''
+SlurpSession.cc_stale getter: this.content is Text and this.cc_start is Text and this.at_pos > 0 and (this.size < this.at_pos or this.cc_start != str(this.first or ''))
+SlurpSession.cc_rest getter: this.content if this.content is Text else ''
 SlurpSession.cc_ls getter: lines(this.cc_rest)
 -- only whole lines: a last line with no newline yet is still being written
 SlurpSession.cc_whole getter: this.cc_ls if endswith(this.cc_rest, '\n') else head(this.cc_ls, max(0, len(this.cc_ls) - 1))
 SlurpSession.cc_take getter: head(this.cc_whole, ${this.src}['batch'])
-SlurpSession.cc_adv getter: fold(0, [acc + len(l) + 1 for l in this.cc_take])
+SlurpSession.cc_adv getter: fold(0, [acc + bytes(l) + 1 for l in this.cc_take])
+-- no whole line in a full window: the line is longer than the window, which is doubled (the value is the window asked for, so a second doubling is a change too)
+SlurpSession.cc_short getter: this.win_n if this.content is Text and len(this.cc_whole) == 0 and bytes(this.content) + 3 >= this.win_n else None
+SlurpSession.cc_short on-setter slurp-claude-grow:
+  WHEN this.cc_short != None:
+    this.win = this.cc_short * 2
 SlurpSession.cc_js getter: [json(l) for l in this.cc_take]
 SlurpSession.cc_msgs getter: [{'j': j, 'c': j['message']['content']} for j in this.cc_js if j is Dict and j['type'] in ['user', 'assistant'] and j['isMeta'] != True and j['isSidechain'] != True and j['message'] is Dict and j['uuid'] != None]
 SlurpSession.cc_blocks getter: [{'j': m['j'], 'bs': ([{'type': 'text', 'text': m['c']}] if m['c'] is Text else ([b for b in m['c'] if b is Dict] if m['c'] is List else []))} for m in this.cc_msgs]
@@ -57,6 +65,6 @@ SlurpSession.parse_claude_code getter:
   WHEN not (this.content is Text): None
   ELSE WHEN this.cc_stale: {'reset': True}
   ELSE WHEN len(this.cc_take) == 0: None
-  ELSE: {'rows': this.cc_rows, 'pos': this.at_pos + this.cc_adv, 'first': (head(this.content, 200) if this.at_pos == 0 else None)}
+  ELSE: {'rows': this.cc_rows, 'pos': this.at_pos + this.cc_adv, 'first': (this.cc_start if this.at_pos == 0 else None)}
 SlurpSession.raw getter:
   WHEN this.h == 'claude-code': this.parse_claude_code

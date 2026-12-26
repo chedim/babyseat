@@ -237,16 +237,39 @@ fn a_long_session_is_read_in_rounds_of_the_batch_size() {
     assert_eq!(h.get(SESSION, "members").as_array().unwrap().len(), 50);
 }
 
+/// a session of `n` lines (a user line and an assistant line in turn) of about `pad` bytes each, with a two-byte character in every text so a byte offset and a character count differ
+fn big_lines(n: usize, pad: usize) -> Vec<J> {
+    (0..n).map(|i| msg(if i % 2 == 0 { "user" } else { "assistant" }, &format!("b{i}"), (i % 60) as u32, json!(format!("n{i} \u{e9}{}", "x".repeat(pad))))).collect()
+}
+
 #[test]
-fn a_file_over_max_bytes_is_skipped_and_never_read() {
-    let h = host(); let f = fix(&session_lines());
-    source(&h, &f, json!({"max_bytes": 100}));
+fn a_session_over_the_window_is_read_in_ranges_and_never_whole() {
+    let lines = big_lines(3000, 1500);                          // about 5 MB, a window of 200 KB: the file is read in 25 or more ranges
+    let h = host(); let f = fix(&lines);
+    assert!(std::fs::metadata(&f.file).unwrap().len() > 4_000_000);
+    source(&h, &f, json!({"batch": 400, "window": 200000}));
     go(&h, 1);
-    until(&h, "the session", || h.snapshot().contains_key(SESSION));
-    until(&h, "its state", || h.get(SESSION, "state") == json!("too big"));
+    until(&h, "3000 turns", || count(&h) == 3000.0);
     settle(&h);
-    assert_eq!(count(&h), 0.0);
-    assert!(!h.snapshot().keys().any(|k| k.starts_with("SlurpTurn:")), "no turn of a file that is too big");
+    assert_eq!(h.get(SESSION, "members").as_array().unwrap().len(), 3000);
+    assert_eq!((h.get(&turn("b0"), "n").as_f64(), h.get(&turn("b2999"), "n").as_f64()), (Some(1.0), Some(3000.0)));
+    assert_eq!(h.get(SESSION, "pos").as_u64(), Some(std::fs::metadata(&f.file).unwrap().len()), "pos is the number of BYTES taken");
+    assert!(h.get(&turn("b1500"), "text").as_str().unwrap().starts_with("n1500 \u{e9}x"), "a line at a range's edge is whole");
+    f.append(&big_lines(3001, 10)[3000..]);                     // an appended line adds one turn, read from the byte after the last
+    go(&h, 2);
+    until(&h, "3001 turns", || count(&h) == 3001.0);
+}
+
+#[test]
+fn a_line_longer_than_the_window_is_read_whole() {
+    let mut lines = big_lines(3, 10);
+    lines.push(msg("user", "huge", 9, json!(format!("start {} end-of-the-huge-line", "y".repeat(300000)))));
+    lines.extend(big_lines(5, 10).into_iter().map(|mut l| { l["uuid"] = json!(format!("after-{}", l["uuid"].as_str().unwrap())); l }));
+    let h = host(); let f = fix(&lines);
+    source(&h, &f, json!({"window": 50000}));
+    go(&h, 1);
+    until(&h, "nine turns", || count(&h) == 9.0);
+    assert!(h.get(&turn("huge"), "text").as_str().unwrap().starts_with("start yyy"), "the line came whole through a window that is smaller than it");
 }
 
 #[test]

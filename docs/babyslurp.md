@@ -34,10 +34,10 @@ Claude Code keeps a session as `<root>/<project folder>/<session uuid>.jsonl`, o
 | `projects` | the project folders to read, a list of names (all of them) |
 | `batch` | lines read per round, one round a second (5: a round has a step budget, docs/c1f-stdlib.md, and a session is read at 5 lines a second) |
 | `text_chars` `tool_chars` `arg_chars` | the cuts of a text part, a result, a call's argument (3000, 300, 120); the text is cut 100 characters after the cut BEFORE the masking, so a secret that starts inside the cut is whole |
-| `max_bytes` | a file larger than this is SKIPPED, `SlurpSession.state` says `too big` (16000000) |
+| `window` | the bytes read from a session file in one round (1000000: a PROPOSAL, not approved). A line longer than the window doubles the session's own window until the line fits |
 | `go` | write any NEW value: the folders are listed and every file read again; nothing happens before the first write |
 
-Reading is `File:` and `Dir:` (docs/cliffvm.md, Help:files): whole files, as the engine has no ranged read. A session is slurped in rounds of `batch` lines, one round on each beat of the clock (a setter chain does not come back to a field it wrote in the same round, docs/cliffhanger-fields.md rule 8): each round writes its turns and then `pos`, the number of characters of the file already taken (a line is taken when its newline was read; a half-written last line waits). A later `go` reads only the lines after `pos`: an appended line adds one turn. A file shorter than `pos`, or whose first characters are not the ones taken at the first round, was rewritten: its turns are removed and the session starts again. A file edited in the middle with the same start is not noticed. Idempotent: a line is the turn `<session>:<its uuid>`, and a turn already in `members` is never written again.
+Folders are read as `Dir:`, a session file by the ranged `read(path, pos, window)` (docs/c1f-stdlib.md), so a file of any size is read piece by piece and never whole. A session is slurped in rounds of `batch` lines, one round on each beat of the clock (a setter chain does not come back to a field it wrote in the same round, docs/cliffhanger-fields.md rule 8): each round reads `window` bytes from `pos` and writes its turns and then `pos`, the number of BYTES of the file already taken (a line is taken when its newline was read; a half-written last line, or the line the window cuts, waits). When the window holds no whole line, the session's own `win` doubles and the round is read again. A later `go` reads only the lines after `pos`: an appended line adds one turn. A file shorter than `pos`, or whose first 200 bytes are not the ones taken at the first round, was rewritten: its turns are removed and the session starts again. A file edited in the middle with the same start is not noticed. Idempotent: a line is the turn `<session>:<its uuid>`, and a turn already in `members` is never written again.
 Sessions of subagents (`<uuid>/subagents/*.jsonl`) are not read.
 
 ## An old babyseat (`Slurp:babyseat:<name>`)
@@ -51,7 +51,6 @@ One more getter, `SlurpSession.parse_<harness>`, and one arm `SlurpSession.raw g
 
 ## Not built yet (what is missing)
 - Polling. `Cron:<x>.fired` could write `go` (the pm app's standup does the same with a chat message), but the sidecar seat declares no cron peer; with one, `Cron.fired on-setter` writing `Slurp:<x>.go` is the whole job. Until then a person or Claude writes `go`.
-- Big sessions: the biggest files of a real `~/.claude/projects` are hundreds of MB; `read` has no offset, so they are skipped (`max_bytes`). A ranged read (an engine or fs-peer change, or the os peer running `tail -c`) is what is missing.
 - Loading the app on a `seat-launcher` seat: the launcher loads only the barest app. A seat started with `cliffvm run <packs> membrane/apps/barest.c1f membrane/apps/babyslurp.c1f` has it; on a launcher seat the packs are written to `Pack:<name>` (Help:packs).
 - Other harnesses, a sessions filter by date, the `ai-title` line of Claude Code as the title.
 
