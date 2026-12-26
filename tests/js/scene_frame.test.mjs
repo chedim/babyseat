@@ -58,5 +58,38 @@ const busy = rate('a picture at work', { busy: true });
 assert.ok(busy.draws >= 45 && busy.draws <= 66, 'moving: about 30 a second: ' + busy.draws);
 const dragged = rate('a picture being dragged', {}, true);
 assert.ok(dragged.draws >= 45 && dragged.draws <= 66, 'dragged: about 30 a second: ' + dragged.draws);
+
+// THE SIZE IS ASSIGNED ONLY WHEN IT CHANGES (assigning width clears the canvas and reallocates its backing store: megapixels a frame)
+{
+  queue = []; for (const k of Object.keys(store)) delete store[k];
+  const cv = canvas(); let sets = 0; let w = 0, h = 0;
+  Object.defineProperty(cv, 'width', { get: () => w, set: (v) => { sets++; w = v; } });
+  Object.defineProperty(cv, 'height', { get: () => h, set: (v) => { sets++; h = v; } });
+  const s = new Scene(cv, { avoid: () => ({ left: 300, top: 100, right: 900, bottom: 700 }) });
+  s.set({ peers: IDS.map((i, k) => P(i, k)), edges: [], pulses: [], hub: 'page', entities: [], busy: true, mood: null });
+  let ts = 0; const run = (n) => { for (let i = 0; i < n; i++) { const f = queue.shift(); assert.ok(f, 'the loop ended'); f(ts); ts += 40; } };
+  run(30);
+  assert.equal(sets, 2, 'a canvas that keeps its size is sized once (width and height), not per frame: ' + sets);
+  cv.clientHeight = 700; run(3); assert.equal(h, 700, 'a change of the height alone resizes the canvas: ' + h);
+  assert.equal(sets, 3, 'only the height was assigned: ' + sets);
+  s.destroy();
+  console.log('  ok size assigned only when it changes');
+}
+// NO FRAMES WHILE THE DOCUMENT IS HIDDEN: the loop asks for none, and the visibilitychange to visible asks for the next
+{
+  queue = []; let onvis = null; const doc = { hidden: false, addEventListener: (t, f) => { if (t === 'visibilitychange') onvis = f; }, removeEventListener() {} };
+  globalThis.document = doc;
+  const s = new Scene(canvas(), { avoid: () => ({ left: 300, top: 100, right: 900, bottom: 700 }) });
+  let draws = 0; const d0 = s.draw.bind(s); s.draw = () => { draws++; d0(); };
+  let ts = 0; for (let i = 0; i < 10; i++) { const f = queue.shift(); f(ts); ts += 40; }
+  assert.ok(draws > 0 && queue.length === 1, 'visible: it draws and asks for the next frame');
+  doc.hidden = true; const hf = queue.shift(); const d1 = draws; hf(ts); ts += 40;
+  assert.equal(draws, d1, 'hidden: no draw'); assert.equal(queue.length, 0, 'hidden: no frame is asked for');
+  doc.hidden = false; assert.ok(onvis, 'the scene listens to visibilitychange'); onvis(); onvis();
+  assert.equal(queue.length, 1, 'shown again: exactly one frame is asked for (a second event does not double the loop)');
+  queue.shift()(ts + 500); assert.ok(draws > d1, 'and it draws'); assert.equal(queue.length, 1, 'the loop goes on');
+  s.destroy(); delete globalThis.document;
+  console.log('  ok no frames while hidden');
+}
 console.error = realError;
 console.log('scene frame: ok');

@@ -148,9 +148,15 @@ export class Scene {
     this.move = (e) => { if (!this.drag) return; const dx = e.clientX - this.drag.x, dy = e.clientY - this.drag.y; this.drag.m += Math.abs(dx) + Math.abs(dy); this.drag.x = e.clientX; this.drag.y = e.clientY; this.goal.yaw -= dx * 0.005; this.goal.pitch = Math.max(-1.2, Math.min(1.2, this.goal.pitch + dy * 0.005)); };
     if (typeof addEventListener === 'function') { addEventListener('pointerup', this.up); addEventListener('pointermove', this.move); }
     el.addEventListener('wheel', (e) => { this.goal.dist = Math.max(260, Math.min(1100, this.goal.dist * (1 + e.deltaY * 0.001))); this.idle = -400; }, { passive: true });
-    requestAnimationFrame((t) => this.frame(t));
+    this.arm();
+    if (typeof document !== 'undefined' && document.addEventListener) { this.vis = () => { if (!document.hidden) this.arm(); }; document.addEventListener('visibilitychange', this.vis); }
   }
-  destroy() { this.stop = true; if (typeof removeEventListener === 'function') { removeEventListener('pointerup', this.up); removeEventListener('pointermove', this.move); } }
+  /** ask for the next frame, once: a hidden document asks for none (the visibilitychange to visible asks again) */
+  arm() {
+    if (this.stop || this.armed || (typeof document !== 'undefined' && document.hidden)) return;
+    this.armed = true; requestAnimationFrame((t) => { this.armed = false; this.frame(t); });
+  }
+  destroy() { this.stop = true; if (this.vis && typeof document !== 'undefined') document.removeEventListener('visibilitychange', this.vis); if (typeof removeEventListener === 'function') { removeEventListener('pointerup', this.up); removeEventListener('pointermove', this.move); } }
   size() { return { w: this.el.clientWidth || 1000, h: this.el.clientHeight || 800 }; }
   rect() { return (this.host.avoid && this.host.avoid()) || { left: -1, top: -1, right: -1, bottom: -1 }; }
 
@@ -215,11 +221,11 @@ export class Scene {
     if (this.stop) return;
     // the frame rate follows the motion: a picture that moves is drawn at most 30 times a second, one that holds (it only breathes) 10 times; CONSTANTS, PROPOSALS NOT APPROVED
     const t0 = Number.isFinite(ts) ? ts : null;
-    if (t0 !== null && this.last !== undefined && t0 - this.last < FRAME_ACTIVE_MS - 4) { requestAnimationFrame((t) => this.frame(t)); return; }
-    if (t0 !== null && this.last !== undefined && t0 - this.last < FRAME_IDLE_MS - 4 && !this.moving()) { requestAnimationFrame((t) => this.frame(t)); return; }
+    if (t0 !== null && this.last !== undefined && t0 - this.last < FRAME_ACTIVE_MS - 4) { this.arm(); return; }
+    if (t0 !== null && this.last !== undefined && t0 - this.last < FRAME_IDLE_MS - 4 && !this.moving()) { this.arm(); return; }
     if (t0 !== null) this.last = t0;
     try { this.draw(); } catch (err) { const m = String((err && err.message) || err); if (m !== this.failed) { this.failed = m; console.error('scene: a frame failed: ' + m); } }
-    requestAnimationFrame((t) => this.frame(t));
+    this.arm();
   }
   /** Something is moving: a drag, work in flight, a pulse or an activity, a glow on its way, the camera or a peer still gliding. Only the breathing of an idle picture is not (it is slow). */
   moving() {
@@ -234,7 +240,9 @@ export class Scene {
   draw() {
     this.t++; this.idle++;
     const { w, h } = this.size(), dpr = (typeof devicePixelRatio === 'number' && devicePixelRatio) || 1;
-    if (this.el.width !== Math.round(w * dpr)) { this.el.width = Math.round(w * dpr); this.el.height = Math.round(h * dpr); }
+    const pw = Math.round(w * dpr), ph = Math.round(h * dpr);
+    if (this.el.width !== pw) this.el.width = pw;
+    if (this.el.height !== ph) this.el.height = ph;
     const ctx = this.ctx; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     for (const id of Object.keys(this.target)) {              // the peers glide to where the layout wants them, their dots with them
       const p = this.places[id], t = this.target[id], c = this.clouds[id]; if (!p) continue;
