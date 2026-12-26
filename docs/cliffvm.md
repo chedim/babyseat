@@ -1,9 +1,9 @@
 # cliffvm: the seat's program (developer and operator reference)
 
-Status: describes `cliffvm` 0.8.0 (the engine is the cliffvm repository, `cliffvm:` below; `membrane/packs/`, `membrane/apps/barest.c1f/`). Every claim was checked against the code or a test named next to it. The Python seat is gone (its source is the tag `python-seat-last`);
+Status: describes `cliffvm` 0.8.1 (the engine is the cliffvm repository, `cliffvm:` below; `membrane/packs/`, `membrane/apps/barest.c1f/`). Every claim was checked against the code or a test named next to it. The Python seat is gone (its source is the tag `python-seat-last`);
 Python is only the pip wrapper (`membrane/launcher.py`) and the Home Assistant component. The user-facing page is the README; auth is docs/auth.md. Items still in progress are marked with the branch that carries them.
 
-`cliffvm` is the cliffhanger field VM as a process of its own: no Python, no pyo3. `cliffvm --version` prints `cliffvm 0.8.0`
+`cliffvm` is the cliffhanger field VM as a process of its own: no Python, no pyo3. `cliffvm --version` prints `cliffvm 0.8.1`
 (the product's version is `pyproject.toml`'s: the Home Assistant manifest and the dist folder's `VERSION` carry the same; the engine has its own, the `version` of `cliffvm:Cargo.toml`, stamped in the dist folder as `ENGINE`). `cliffvm --help` prints the usage;
 `seat-launcher --help` the seat launcher's options (the seat is started by the separate `bin/seat-launcher`; `cliffvm serve` does not exist since 0.5.11). The command name lives in ONE place, the `[[bin]] name` in `cliffvm:Cargo.toml`.
 
