@@ -337,3 +337,82 @@ There are two channels: `chat` and `audio`. A message's `via` names the way it c
 9. **The seat's name for the name signal** (`VoiceRoom:main.seat_name`): written by the wizard or by you; none = no name signal.
 
 Who may do what once voices are told apart (persons, groups, what a stranger may and may not do, the admin): docs/permissions.md (design, not built).
+
+## 15. Sounds: the audio tagger (operator, 2026-12-25: "memo should receive noise information, like it should know that it heard, say, a bell or a dog or an alarm")
+
+Status: **DESIGN, not built, local commits on `main`.** Nothing here runs, no model is downloaded, and no peer carries it. Every number, name and list below is a **proposal, not approved**; the open questions are in 15j. Today the seat hears words only: an utterance whose text is empty or only a sound mark (`[BLANK_AUDIO]`, `(music)`) is not published by the voice peer (graphlink's `docs/voice-peer.md`), so a bell, a dog or an alarm leaves no trace anywhere.
+
+**15a. What Memo gets.** A **sound event** is a label from a fixed class list with a score, the time, and a length: "Dog, 0.82, 14:03:07, 3 s". It is information, as the people's words are: Memo is told what was heard and decides itself whether it matters.
+
+- **One row per event, written by the peer in its own namespace**, the way `Utterance:<n>` is: `<voice ns>::Sound:<n>` with `label` (the class name), `score` (0 to 1), `at` (unix seconds, the end of the event), `duration_ms`, and, only when clips are kept (15f), `clip` and `expires`. `n` is `at` in milliseconds, made unique as for the utterances. The peer lists the kept ids on `Mic:main.sounds`, beside `utterances` (a seat reads only the ids it knows, so the list is how it finds them), and retires the oldest past a count (`--keep`, 20 for the utterances; the count for sounds is a proposal).
+- **The seat only reads them** (getters and setters, no new mechanism). Converging on what is built: the seat already makes `Heard:<n>` and holds the room's state on `VoiceRoom:main` (3b, 4c); a getter there, `VoiceRoom:main.sounds_recent` (name: a proposal), lists the last few rows as `label (score) time`, and the reactor reads it like any entity (`examine VoiceRoom:main.sounds_recent`). Nothing is decided in the peer: it does not know what a bell means to this house.
+- **Only labels and scores enter the graph.** Never audio (15f says what the files are). A row is a few dozen bytes; the peer's value cap is 65,536 bytes and the key cap 128 (graphlink's `docs/voice-peer.md`, options table), so the row and a clip handle fit with room to spare.
+- **Some labels are private in themselves** (a cough, snoring, a crying baby are AudioSet classes). An **excluded list** of classes that are never tagged and never become rows is the operator's, empty or not (a proposal: it exists, and he fills it).
+
+**15b. How Memo is told, and what it is not.** A new row does not make the seat speak and does not demand a report: the seat never makes the model post (the model routes to `chat` when it chooses; speaking out of turn is the reactor's own change, docs/reactor.md). The row is information the model can read.
+
+- **Does a sound wake a sleeping reactor?** By the reactor's rule as written (docs/reactor.md, "Sleep") a sleep ends when **what the model is shown changes**: in the code `Reactor.sleeping` ends when a question is asked since, and a question is asked when `Reactor.shown` changes (the entity on the cursor, its values, the held entities `h`, the conversation). A `Sound` row is none of those: **it does not wake a sleeping reactor by itself.** What does: an entity the model has put on its `held` list changing (so Memo, if it wants to hear the room, holds `VoiceRoom:main.sounds_recent` and a new line in it is a change it is shown), or a person's message. Whether the seat should hold it for the model by default, or the model decides, is open (15j). This is read from the docs and the pack, not yet run: a test comes with the build.
+- **An urgent class** (an alarm, a smoke detector, glass breaking) is tier 1 of section 6: "an alarm the person asked to be told about" speaks at once, and passes through `raise` and then the room's decision. The proactive tiers are **not built** (status line, section 12 step 6); a sound row would be one more input of that decision, through the same path, with no second mechanism. **Which classes are urgent is the operator's list**, not the seat's (proposal: the list exists, empty until he fills it).
+
+**15c. Where the tagger runs.** There is one capture device and one reader of it: the voice peer starts `arecord` on the ALSA card and owns it; there is no sound server to mix (section 9). A second program on the same card cannot read it.
+
+| | in the voice peer (a stage beside VAD, STT and the speaker embedding) | a separate peer `graphlink-audiotag` |
+|---|---|---|
+| capture | the same PCM stream, no second reader | needs the card itself, or the voice peer must hand it frames (a new interface) |
+| cost | one more optional stage and flag (`--tag-model`, off without a file, as `--spk-model` is) | one more process to start, supervise and keep the mute in step with |
+| the hard mute | one switch, already there: while `Mic:main.muted` nothing is read, so nothing is tagged | a second mute to keep in step |
+| fit | the peer already runs ONNX models (VAD, speaker) | a clean boundary |
+
+**Proposal: inside the voice peer**, on the one stream; a separate peer only if the voice peer is made to export its frames. The peer keeps the last seconds in **memory only** (a ring) to cut a clip from; nothing reaches a disk until an event fires and clips are on (15f).
+
+**15d. The model (from public sources; none measured on our machine).**
+
+| model | size and cost as published | licence as published | note |
+|---|---|---|---|
+| **YAMNet** (AudioSet, 521 classes, MobileNet v1) | about 3.7 million parameters; the Keras weights file is 15.3 MB, a float16 ONNX conversion about 7.5 MB; input a 0.975 s mono 16 kHz window | Apache 2.0 on the weights (the model's listing); the class names are the AudioSet ontology, CC BY-SA 4.0 | smallest; ONNX exists; accuracy below the larger models (its mAP was not found in this search) |
+| **EfficientAT `mn10_as`** (a MobileNet distilled from a transformer) | about 4.9 million parameters, 0.54 billion multiply-adds for a 10 s clip, mAP about 0.47 | **not verified** (check the repository's `LICENSE`) | the better accuracy for the same size class; my arithmetic: about 0.054 billion multiply-adds per second of audio |
+| **PANNs** CNN14 / MobileNetV2 | CNN14 80.8 million parameters, 42.2 billion multi-adds, mAP 0.431; MobileNetV2 about 5% of that in parameters, mAP 0.383 | not verified | CNN14 too heavy for a background stage here |
+| **AST** (transformer) | mAP 0.485 | BSD-3-clause on the model cards | a transformer: not for an always-on stage on a handheld |
+| **BEATs**, **Whisper-AT** | not found in this search | not verified | to check before any pick between them and the above |
+
+- **The CPU cost per second of audio on the handheld's cores is unmeasured.** The budget is the audio side's about 2 GB resident and a few cores (section 9); the voice peer's STT already uses them while someone speaks. A tagger runs all the time, so it is measured with the mic open before it is accepted.
+- **Runtime:** the voice peer already loads ONNX files in Rust (Silero VAD, the speaker model), so a tagger in ONNX adds a file, not a runtime; no Python (the graphlink peer pattern).
+- **Proposal: YAMNet in float16 ONNX for the first slice**, because it is the smallest, has a published permissive licence on its weights, and one runtime already serves the peer; swap in a larger model behind the same `--tag-model` flag if its classes prove too coarse. The class list is the model's, so a house-specific sound (a boat's bilge alarm) is a different thing: a small head over the model's embedding, learned from the operator's labelled clips (a later slice, not designed here).
+
+**15e. The constants (proposals, none decided).**
+
+- the score at which a class becomes an event, and the quiet gap after which the same class is a new event (the same dog barking for a minute is one row, not sixty);
+- the window and the hop the model is run on (the model's own 0.975 s window; how often it is read);
+- which classes become rows at all: all 521, or a short list (a dog all day would flood the rows);
+- the **excluded** list (15a) and the **urgent** list (15b);
+- how many rows are kept (`--keep` for sounds).
+
+**15f. Recordings of events (operator, 2026-12-25: "recordings of events should be kept for short period", "linked to on the graph by the peer").** This is the operator turning on the one thing section 2 allows ("no recording is kept unless the operator turns that on"), **for event clips only**.
+
+- **What is kept:** a short clip around a detected event, the audio segment that made the row (some seconds before and after). **Not a continuous recording**, and **not speech utterances** (an utterance's audio is still never stored, `docs/voice-peer.md`). The ring in memory (15c) is what a clip is cut from; it is dropped as it ages.
+- **Speech inside a clip is the open point.** A dog barks while two people talk: the clip then holds voices, and a voice is biometric data, a stranger's included (3b, 14). A proposal: a clip is **not kept when the voice activity stage heard speech in its window**; the alternatives are in 15j.
+- **Retention:** a short period, then **deleted for real**. The row carries `expires` (unix seconds); at that time **the peer removes the file and clears `clip` in its own row**: one reaper, the peer's, no extra daemon, no copy anywhere. The period, the seconds before and after an event, a size cap and a maximum number of clips are **proposals** (the operator said only "a short period").
+- **Where it lives:** only on the machine that captured it (the Legion, or the phone, 15h), in a plain folder under the peer's data directory with mode 0600, **never in the field or the seat's database, never sent anywhere**. The seat does not read the file and does not copy it.
+- **The link is the peer's:** the peer writes `clip` (a short handle it owns, such as a file name inside its folder) and `expires` on the `Sound:<n>` row, exactly as it writes `Utterance:<n>`. The seat reads the row, so Memo can know **that a clip exists** (a fact: "a clip of this exists until time X"), never its audio. The audio could not be a value anyway: 16 kHz mono 16-bit is 32,000 bytes a second, over the value cap in two seconds.
+- **Playback is through the peer:** a person's UI asks the peer for the clip by its handle, on the local network, with the peer's token; the seat does not serve it and nothing hosted receives it. **How the peer serves a file is not designed:** graphlink's documents describe entities and no transfer of a file (a small HTTP route on the peer is the obvious shape, open in 15j).
+- **Who may hear it, and where it may go:** the rule for the camera frames (the operator, 2026-12-25) is that they MAY go to peers inside the house and never to a hosted model. **Proposal: the same for clips**, local peers only (a local classifier or a describer may read one; a hosted model never).
+- **Visible:** the face and the page show that clips are being kept (the microphone's state mark, section 7, with a second mark while event clips are on), the **hard mute** stops capture and so stops the clips, and **forget** (`VoiceRoom:main.forget`, 3b) removes clips together with the rows.
+
+**15g. What "always listening" needs before any of this runs.** Nothing here is switched on by this design.
+
+- **The sound-card access** (section 9, 14.1): the seat's user is not in the `audio` group, which is the one real blocker, and it is a system change the operator approves.
+- **The microphone unmute by a person:** the peer starts muted and only the seat, on a person's word, writes `Mic:main.muted` false; the operator present, as for the voice.
+- **The face's state:** the muted mark and the listening look are designed (section 7); the mark for "clips are kept" is added in 15f. An always-open microphone whose state cannot be seen is not shipped.
+- **The privacy statement, in the plain words the face and the help carry:** what is kept is labels and scores, and, if the operator turned clips on, short event clips for a short time; speech is turned into text and thrown away as before; nothing leaves the machine; the state is always visible; the hard mute stops it all.
+
+**15h. The phone as a second microphone.** The babydroid phone (the app in the babydroid repository, which carries graphlink-android) has its own microphone. The same tagger could run on it, locally, and write `Sound:<n>` rows from there into the phone's namespace for the seat to read, with the phone's clips kept on the phone under the same retention. Nothing about it is designed: how a second source ranks against the Legion's (the voice room's policy ranks clients, section 3), and whether the phone's rows are merged into `sounds_recent`, wait until the first source runs.
+
+**15j. Open questions for the operator.**
+
+1. **Is "audio tagger" this** (a model that labels sounds, speech apart, and tells Memo only the label), and is YAMNet the right first model, or do you want the larger accuracy of the EfficientAT family (licence to check first)?
+2. **Which classes become rows**, which are **urgent** (tier 1), and which are **excluded** as private (a cough, snoring, a crying baby)?
+3. **Clips:** the retention period, the seconds before and after, the size cap and the maximum count; and **speech inside a clip**: not kept (my pick), kept as the owner's data, or cut out?
+4. **Playback:** a small HTTP route on the peer, with its token, local network only: yes, or another way?
+5. **Memo being told:** should the seat hold `sounds_recent` for the model by default (so a new sound is a change it is shown, and wakes a sleeper), or does Memo hold it when it wants to listen?
+6. **The score, the gap and the window** of 15e, and the count of rows kept.
+7. **The phone** as a second microphone: after the first source runs, or not planned.
