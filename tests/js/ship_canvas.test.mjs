@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, contentRect, cornerRect } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -64,6 +64,22 @@ scenario('stability on a branching graph (a denser import graph moves more than 
     const b = layoutOf([...BR, add]); for (const m of BR) { tot++; if (cellOf(a[m.n]) === cellOf(b[m.n])) kept++; }
   }
   const f = kept / tot; console.log('    branching graph: ' + Math.round(f * 100) + '% of the rooms keep their cell when one module is added'); assert.ok(f >= 0.5, 'at least 50% keep their cell: ' + f);
+});
+scenario('the building style: the same parts and rules, up to 5 floors by import depth, slabs and a glass facade, a deterministic layout with no overlap, the core empty; an unknown style is the station', () => {
+  const bl = (list, style) => planOf(list, style).lay, a = bl(BR, 'building'), { dep } = depthsOf(BR);
+  assert.deepEqual(bl(BR, 'building'), a, 'deterministic'); assert.deepEqual(bl([...BR].reverse(), 'building'), a, 'the order of the list does not matter');
+  assert.equal(new Set(Object.values(a).map(cellOf)).size, BR.length, 'no two rooms in one cell');
+  for (const m of BR) assert.equal(a[m.n].k, Math.min(4, dep.get(m.n)), m.n + ' is on the floor of its import depth (at most 5 floors)');
+  assert.ok(Math.max(...Object.values(a).map((p) => p.k)) === 4 && Math.max(...Object.values(bl(BR, 'station')).map((p) => p.k)) === 2, 'the building is taller than the station');
+  assert.deepEqual(Object.keys(STYLES).sort(), ['building', 'station']); assert.equal(styleOf('nope'), 'station'); assert.equal(styleOf(undefined), 'station'); assert.equal(styleOf('building'), 'building');
+  assert.deepEqual(planOf(BR, 'nope').lay, planOf(BR, 'station').lay, 'an unknown style falls back to the station'); assert.deepEqual(planOf(BR).lay, planOf(BR, 'station').lay, 'and the default is the station');
+  const built = buildParts({ mods: BR, style: 'building' }), { W, H, pw, ph } = REF, rect = [W / 2 - (pw * REF.core) / 2, H / 2 - (ph * REF.core) / 2, W / 2 + (pw * REF.core) / 2, H / 2 + (ph * REF.core) / 2];
+  for (const p of built.parts) { const xs = [], ys = []; for (const f of p.faces) for (const q of f.v) { const s = project(built.cam, W, H, q); xs.push(s[0]); ys.push(s[1]); } assert.ok(!(Math.min(...xs) < rect[2] && Math.max(...xs) > rect[0] && Math.min(...ys) < rect[3] && Math.max(...ys) > rect[1]), p.m.n + ' is behind the middle of the panel (the atrium is empty)'); }
+  const fr = built.frame.faces; assert.ok(fr.filter((f) => f.slab).length >= BR.length * 5 && fr.some((f) => f.ghost) && fr.some((f) => f.parapet), 'slabs under the rooms, a faint facade, a parapet');
+  assert.ok(!buildParts({ mods: BR }).frame.faces.some((f) => f.ghost || f.slab), 'the station has no facade and no slabs');
+  for (const f of fr) if (!f.flap) assert.ok(f.v.length === 4 && f.n.some((c) => Math.abs(Math.abs(c) - 1) < 1e-6), 'flat axis-aligned boxes only');
+  const t = canvas(); t.sc.set({ mods: BR, style: 'building', sel: 'm9' }); assert.ok(t.c.fills > 200); assert.equal(t.sc.built.style, 'building'); assert.equal(pipesOf(t.sc.built, t.sc.v, -1).filter((p) => p.arrow).length, BR.find((m) => m.n === 'm9').i.length + BR.filter((m) => m.i.includes('m9')).length, 'selecting works: arrows for its cables');
+  t.sc.set({ mods: BR, style: 'station', sel: 'm9' }); assert.equal(t.sc.built.style, 'station', 'switching the style rebuilds'); assert.equal(t.sc.v.sel, 'm9', 'and keeps the selection');
 });
 scenario('the core is EMPTY and the camera is derived from the cells: at the default camera no room is drawn behind the middle of the centre panel, and the mass fits the screen', () => {
   const many = Array.from({ length: 90 }, (_, i) => mod('x' + i, { l: i % 3, k: ['engine', 'peer', 'pack', 'app'][i % 4], i: ['x' + ((i + 1) % 90)] })), { W, H, pw, ph } = REF;

@@ -10,8 +10,11 @@
 
 const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 // PROPOSALS, NOT APPROVED (docs/babyide.md): a grid cell, the tallest room, the lane of the cables, how many cables and names are drawn at rest
+/** the styles of the surround (docs/babyide.md, "The styles of the surround"): the floors a style has (PROPOSALS) and whether it wraps the rooms in a facade; an unknown style is the station */
+export const STYLES = { station: { levels: 3, shell: false }, building: { levels: 5, shell: true } };
+export const styleOf = (x) => (Object.prototype.hasOwnProperty.call(STYLES, x) ? x : 'station');
 const PULL = 2.4;   // PROPOSAL: the pull of one cell towards a module imported by one other module
-export const CELL = 3.2, HMAX = 3.0, FLOOR = 3.4, LEVELS = 3, SPAN = 20, NEAR_PIPES = 24, NEAR_NAMES = 14;
+export const CELL = 3.2, HMAX = 3.0, FLOOR = 3.4, SPAN = 20, NEAR_PIPES = 24, NEAR_NAMES = 14;
 export const REF = { W: 1200, H: 800, pw: 700, ph: 544, pad: 4, core: 0.5 };   // core: the middle part of the panel that is reserved (PROPOSAL: the middle 50% of its width and height)   // the reference screen and the centre panel on it (700 x 68vh), with the margin of the hole
 export const ACCENT = { stable: '#6ee7a0', 'under construction': '#f2b45a', 'being rebuilt': '#ff7a70', parked: '#8a97a8' };
 const HULL = { stable: [88, 112, 138], 'under construction': [118, 124, 134], 'being rebuilt': [108, 96, 98], parked: [40, 46, 54] };
@@ -53,7 +56,7 @@ export function pointIn(poly, x, y) {
 }
 
 /** THE EMPTY CORE: the cells (on every floor) whose projected box touches the centre panel's rectangle on the reference screen at the camera; {cells: Set of 'i,j,k', i0..j1: the bounds of the floor 0} */
-export function coreOf(cam = CAM0, ref = REF) {
+export function coreOf(cam = CAM0, ref = REF, LEVELS = STYLES.station.levels) {
   const B = basis(cam), hw = (ref.pw * ref.core) / 2, hh = (ref.ph * ref.core) / 2, R = [ref.W / 2 - hw - ref.pad, ref.H / 2 - hh - ref.pad, ref.W / 2 + hw + ref.pad, ref.H / 2 + hh + ref.pad], cells = new Set();
   let i0 = 1e9, i1 = -1e9, j0 = 1e9, j1 = -1e9;
   for (let k = 0; k < LEVELS; k++) for (let i = -SPAN; i <= SPAN; i++) for (let j = -SPAN; j <= SPAN; j++) {
@@ -79,7 +82,7 @@ export const sectorOf = (c, i, j) => {
 const N4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
 /** the cells nearest the hole first: [{i, j, k, d}] (d: the distance on the plan from the footprint of the hole, the same on every floor, so a floor is a ring around the panel and the floors stack on it), by a flood from the footprint; a cell that is in the hole of its own floor is left out */
-function shells(core) {
+function shells(core, LEVELS) {
   const W = 2 * SPAN + 1, id = (i, j) => (i + SPAN) * W + (j + SPAN), dist = new Int16Array(W * W).fill(-1), q = [];
   for (const key of core.cells) { const [i, j] = key.split(',').map(Number); if (dist[id(i, j)] < 0) { dist[id(i, j)] = 0; q.push([i, j]); } }
   for (let h = 0; h < q.length; h++) {
@@ -100,8 +103,8 @@ export function depthsOf(mods) {
 }
 
 /** where each module sits, for a hole: the architecture decides, the hash only breaks ties. The modules are taken floor by floor (the floor is the import depth, at most 4 floors), a module that imports takes the free cell nearest the module it imports (the one just below it: the highest import, then the most imported, then the name) with a slight pull to the panel; a module that imports nothing takes the free cell nearest the panel, with a mild pull to its kind's side. {i, j, k, x, z, y, wing, pi, pj, link, anchor} (pi, pj: the neighbour cell its corridor goes to, link: 'room', 'hole' or null) */
-function place(mods, core) {
-  const out = {}, order = core.order || (core.order = shells(core)), used = new Map(), { dep, imps } = depthsOf(mods), floors = Array.from({ length: LEVELS }, () => []), users = new Map();
+function place(mods, core, LEVELS) {
+  const out = {}, order = core.order || (core.order = shells(core, LEVELS)), used = new Map(), { dep, imps } = depthsOf(mods), floors = Array.from({ length: LEVELS }, () => []), users = new Map();
   for (const c of order) { if (c.sec === undefined) c.sec = SIDES.indexOf(sectorOf(core, c.i, c.j)); floors[c.k].push(c); }
   for (const m of mods) for (const t of imps(m.n)) users.set(t, (users.get(t) || 0) + 1);
   const list = mods.slice().sort((a, b) => dep.get(a.n) - dep.get(b.n) || fnv(a.n) - fnv(b.n) || (a.n < b.n ? -1 : 1));
@@ -141,18 +144,19 @@ function massFits(lay, cam, ref) {
   return x0 >= M && x1 <= ref.W - M && y0 >= M && y1 <= ref.H - M;
 }
 const DISTS = Array.from({ length: 34 }, (_, n) => 40 * Math.pow(1.12, n));
-let memo = null; const HOLES = [];   // the hole (and its shells) of each distance of the ladder: it does not depend on the modules
+let memo = {}; const HOLES = { station: [], building: [] };   // the hole (and its shells) of each distance of the ladder: it does not depend on the modules
 /** the station of a list of modules: {lay, core, cam}; the camera is the nearest of a ladder at which the mass, laid out around the hole of that very distance, fits the reference screen (the same data gives the same camera) */
-export function planOf(mods) {
+export function planOf(mods, style) {
+  style = styleOf(style); const lv = STYLES[style].levels;
   const key = mods.map((m) => [m.n, m.k, m.l, (m.i || []).length + (m.u || []).length].join(':')).sort().join('|');
-  if (memo && memo.key === key) return memo.plan;
-  const at = (n) => { const cam = { ...CAM0, dist: DISTS[n] }, core = HOLES[n] || (HOLES[n] = coreOf(cam)), lay = place(mods, core); return { cam, core, lay, fit: massFits(lay, cam, REF) }; };
+  if (memo[style] && memo[style].key === key) return memo[style].plan;
+  const at = (n) => { const cam = { ...CAM0, dist: DISTS[n] }, core = HOLES[style][n] || (HOLES[style][n] = coreOf(cam, REF, lv)), lay = place(mods, core, lv); return { cam, core, lay, fit: massFits(lay, cam, REF) }; };
   let lo = 0, hi = DISTS.length - 1, best = at(hi);
   if (best.fit) while (lo < hi) { const mid = (lo + hi) >> 1, r = at(mid); if (r.fit) { hi = mid; best = r; } else lo = mid + 1; }
-  const plan = { cam: best.cam, core: best.core, lay: best.lay }; memo = { key, plan };
+  const plan = { cam: best.cam, core: best.core, lay: best.lay, style }; memo[style] = { key, plan };
   return plan;
 }
-export const layoutOf = (mods) => planOf(mods).lay;
+export const layoutOf = (mods, style) => planOf(mods, style).lay;
 
 // ---- the solids: a face is {v: [[x,y,z]...], n, col, em: emissive, win: a window, door, st: stroke colour, mi: the module}, turned to face away from the solid's middle; every face is a rectangle on an axis ----
 function face(out, ctr, v, col, o = {}) {
@@ -228,13 +232,30 @@ export const cornerRect = (W, H) => [0, H - 110, Math.min(560, 0.46 * W), H];
 
 export const marksOf = (v, name) => (v && v.marks && Array.isArray(v.marks[name]) ? v.marks[name] : []);   // the hook for the activity pods (a later task): empty today
 
+/** the building's outside: a slab under every room, a faint glass facade round the plan with a line at every floor (the rooms show through), and a low parapet round the flat roof */
+function buildShell(parts, lay) {
+  const out = [], cells = parts.map((p) => lay[p.m.n]); if (!cells.length) return out;
+  const i0 = Math.min(...cells.map((c) => c.i)), i1 = Math.max(...cells.map((c) => c.i)), j0 = Math.min(...cells.map((c) => c.j)), j1 = Math.max(...cells.map((c) => c.j)), K = Math.max(...cells.map((c) => c.k)) + 1, top = K * FLOOR;
+  for (const c of cells) box(out, c.x, c.k * FLOOR - 0.25, c.z, CELL * 0.98, 0.25, CELL * 0.98, [58, 72, 92], { slab: true });
+  const X0 = (i0 - 0.5) * CELL, X1 = (i1 + 0.5) * CELL, Z0 = (j0 - 0.5) * CELL, Z1 = (j1 + 0.5) * CELL, ctr = [(X0 + X1) / 2, top / 2, (Z0 + Z1) / 2], G = [150, 200, 230];
+  for (let k = 0; k < K; k++) {
+    const y0 = k * FLOOR, y1 = y0 + FLOOR;
+    for (let i = i0; i <= i1; i++) { const a = (i - 0.5) * CELL, b = (i + 0.5) * CELL; for (const z of [Z0, Z1]) face(out, ctr, [[a, y0, z], [b, y0, z], [b, y1, z], [a, y1, z]], G, { ghost: true }); }
+    for (let j = j0; j <= j1; j++) { const a = (j - 0.5) * CELL, b = (j + 0.5) * CELL; for (const x of [X0, X1]) face(out, ctr, [[x, y0, a], [x, y0, b], [x, y1, b], [x, y1, a]], G, { ghost: true }); }
+  }
+  for (let i = i0; i <= i1; i++) for (const z of [Z0, Z1]) box(out, i * CELL, top, z, CELL, 0.5, 0.3, [96, 118, 142], { parapet: true });
+  for (let j = j0; j <= j1; j++) for (const x of [X0, X1]) box(out, x, top, j * CELL, 0.3, 0.5, CELL, [96, 118, 142], { parapet: true });
+  return out;
+}
+
 /** the rooms of a value: one per module, with its faces and lines at its place; the corridors in `frame`; the derived camera and the hole */
 export function buildParts(v) {
-  const mods = (v && v.mods) || [], plan = planOf(mods), lay = plan.lay;
+  const mods = (v && v.mods) || [], style = styleOf(v && v.style), plan = planOf(mods, style), lay = plan.lay;
   const parts = mods.map((m, mi) => ({ m, mi, marks: marksOf(v, m.n), ...buildPart(m, lay[m.n], { mi, pod: !!m.w }) }));
   const cor = corridors(parts, lay), supports = new Set(), occ = new Set(parts.map((p) => lay[p.m.n].i + ',' + lay[p.m.n].j + ',' + lay[p.m.n].k)), blocks = [];
   for (const p of parts) { const a = lay[p.m.n]; for (let k = 0; k < a.k; k++) { const key = a.i + ',' + a.j + ',' + k; if (!occ.has(key) && !supports.has(key)) { supports.add(key); box(blocks, a.x, k * FLOOR, a.z, CELL * 0.62, FLOOR - 0.3, CELL * 0.62, [36, 46, 60], { support: true }); } } }   // a dim block of structure under an upper room where no room is
-  return { parts, lay, cam: plan.cam, core: plan.core, frame: { rooms: parts.length, corridors: cor.length / 5, supports: [...supports], faces: [...cor, ...blocks] } };
+  const shell = STYLES[style].shell ? buildShell(parts, lay) : [];
+  return { parts, lay, style, cam: plan.cam, core: plan.core, frame: { rooms: parts.length, corridors: cor.length / 5, supports: [...supports], faces: [...cor, ...blocks, ...shell] } };
 }
 
 // ---- the cables: the imports over the roofs, along the grid ----
@@ -282,13 +303,13 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
   const near = (m) => !S || m.n === S.n || (S.i || []).includes(m.n) || (S.u || []).includes(m.n);
   const dim = (m) => (near(m) && (v.pick == null || m.s === v.pick) ? 0 : 0.62);
   ctx.fillStyle = '#0a0f16'; ctx.fillRect(0, 0, W, H);
-  const draw = [];
+  const draw = [], ghosts = [];
   const take = (f, mi, dm) => {
     const pts = []; let zs = 0;
     for (const q of f.v) { const s = project(cam, W, H, q, B); if (!s) return; pts.push(s); zs += s[2]; }
     const mid = f.v.reduce((s, p) => [s[0] + p[0], s[1] + p[1], s[2] + p[2]], [0, 0, 0]).map((c) => c / f.v.length);
     if (dot(f.n, sub(B.eye, mid)) <= 0) return;   // facing away
-    draw.push({ f, mi, dm, pts, z: zs / f.v.length - (f.win || f.door ? 0.02 : 0) });
+    (f.ghost ? ghosts : draw).push({ f, mi, dm, pts, z: zs / f.v.length - (f.win || f.door ? 0.02 : 0) });
   };
   for (const f of built.frame.faces) take(f, -1, 0);
   for (const p of built.parts) { const dm = dim(p.m); for (const f of p.faces) take(f, p.mi, dm); }
@@ -304,6 +325,8 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
     if (f.st) { ctx.strokeStyle = rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; ctx.stroke(); } else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
     if (d.mi >= 0 && !f.pod) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi });
   }
+  ctx.lineWidth = 0.6;   // the glass: faint, over the rooms, with its lines
+  for (const d of ghosts) { ctx.beginPath(); ctx.moveTo(d.pts[0][0], d.pts[0][1]); for (let i = 1; i < d.pts.length; i++) ctx.lineTo(d.pts[i][0], d.pts[i][1]); ctx.closePath(); ctx.fillStyle = 'rgba(150,200,230,.07)'; ctx.fill(); ctx.strokeStyle = 'rgba(170,210,240,.28)'; ctx.stroke(); nf++; }
   const seg = (a, b, col, w, alpha) => {
     const A = project(cam, W, H, a, B), C = project(cam, W, H, b, B);
     if (!A || !C) return;
@@ -366,7 +389,7 @@ export class ShipCanvas {
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
     const was = this.v && this.v.sel; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.hover = -1;
-    if (this.built) { this.range = [this.built.cam.dist * 0.3, this.built.cam.dist * 3]; if (!this.touched) this.cam = { ...this.built.cam }; }   // the camera is derived from the cells; a person's own orbit or zoom is kept
+    if (this.built) { this.range = [this.built.cam.dist * 0.3, this.built.cam.dist * 3]; if (!this.touched || (this.style && this.style !== this.built.style)) this.cam = { ...this.built.cam }; this.style = this.built.style; }   // the camera is derived from the cells; a person's own orbit or zoom is kept
     this.draw();
     if (this.v && this.v.sel && this.v.sel !== was && this.built && (this.opt.raf || globalThis.requestAnimationFrame)) { this.unc = 120; this.stepUncover(); }
   }

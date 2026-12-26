@@ -135,6 +135,14 @@ scenario('the station is the surround of the home panel: a canvas under the chat
   const k = w.log.length; w.tick(); w.reply(DATA); w.tick(0.1);
   assert.equal(w.log.slice(k).filter((e) => e.eid.startsWith('DomNode:ide:') && e.prop !== 'request').length, 0, 'the same data writes nothing to the canvas');
 });
+scenario('the style of the surround is chosen from the graph: the list is held by NowView, writing the prop redraws the canvas value without a restart, the selection stays, an unknown value is the station', () => {
+  const w = home(); assert.deepEqual(w.n('NowView:main').surrounds, ['station', 'building']); assert.equal(w.n('NowView:main').surround_style, 'station'); assert.equal(w.n(SHIP).ship.style, 'station'); assert.equal(w.n('DomNode:now:root')['data-surround'], 'station');
+  w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); assert.equal(w.n(SHIP).ship.sel, 'a');
+  w.write('NowView:main', 'surround', 'building'); assert.equal(w.n('NowView:main').surround_style, 'building'); assert.equal(w.n(SHIP).ship.style, 'building', 'the canvas is told the new style'); assert.equal(w.n(SHIP).ship.sel, 'a', 'the selection stays'); assert.equal(w.n('DomNode:now:root')['data-surround'], 'building');
+  assert.equal(w.n(SHIP).ship.mods.length, 5, 'the same data'); assert.equal(w.n(SHIP).tag, 'canvas', 'the same canvas');
+  w.write('NowView:main', 'surround', 'nonsense'); assert.equal(w.n(SHIP).ship.style, 'station', 'an unknown style falls back to the station'); assert.equal(w.n(SHIP).ship.sel, 'a');
+  w.write('NowView:main', 'surround', 'building'); w.write('NowView:main', 'surround', 'station'); assert.equal(w.n(SHIP).ship.style, 'station');
+});
 scenario('the filter of the ship dims the others through the value', () => {
   const w = home(); w.write('DomNode:ide:sc:parked', 'clicked', w.t + 1);
   assert.equal(w.n(SHIP).ship.pick, 'parked'); assert.ok(w.n(SHIP).ship.mods.length === 5);

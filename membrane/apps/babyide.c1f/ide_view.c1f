@@ -116,7 +116,7 @@ DomNode.clicked on-setter ide-click:
 -- ---- THE SHIP: babyide's home. A canvas draws the parts (ui/ship_canvas.js); this pack writes ONE value, `ship` {mods, sel, pick}, when the data, the selection or the filter change ----
 IdeView.shipv getter:
   WHEN not this.son: None
-  ELSE: {'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0} for m in this.mods], 'sel': this.sel, 'pick': this.pick}
+  ELSE: {'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0} for m in this.mods], 'sel': this.sel, 'pick': this.pick, 'style': ${'NowView:main'}['surround_style']}
 IdeView.shipv on-setter ide-ship-value:
   WHEN this.son:
     ('DomNode:ide:ship').ship = this.shipv
@@ -143,6 +143,15 @@ IdeView.shipui on-setter ide-ship-ui:
       (j.eid).retire = True
     FOR j IN [j for j in instances('DomNode') if startswith(j.eid, 'DomNode:ide:sc:') and not (j.eid in [${x}['k'] for x in ${this.shipui}['chips']])]:
       (j.eid).retire = True
+
+-- THE STYLES OF THE SURROUND (docs/babyide.md): the graph holds the list and the style in force; `NowView:main.surround` picks one by being written (no restart); a value that is not in the list is the station
+NowView.surrounds getter: ['station', 'building']
+NowView.surround_style getter:
+  WHEN this.surround in this.surrounds: this.surround
+  ELSE: 'station'
+NowView.surround_style on-setter ide-surround-attr:
+  WHEN this.surround_style != None:
+    ('DomNode:now:root').data-surround = this.surround_style
 
 -- the station is drawn once the home ui (now_view.c1f) is: a canvas under the centre panel (the same full-viewport rule as the graph scene's), the graph scene hidden and told so (`NowView.surround`), and the filter, the legend and the list of parts in a corner
 NowView.on on-setter station-draw:

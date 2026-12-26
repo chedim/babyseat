@@ -54,7 +54,7 @@ try {
 
   assert.equal((await call('api.state()')).view, 'now', 'the chat is home');
   await call(`api.feed(${JSON.stringify(DATA)})`); await sleep(400);
-  const ltFeed = await call('window.__lt.slice()'); assert.ok(ltFeed.every((x) => x < 250), 'laying out the station (a derived camera, 76 rooms) is one task under 250 ms: ' + ltFeed);
+  let ltFeed = await call('window.__lt.slice()'); assert.ok(ltFeed.every((x) => x < 250), 'laying out the station (a derived camera, 76 rooms) is one task under 250 ms: ' + ltFeed);
   const main = await call(`(() => { const r = document.querySelector('.nv-main').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`);
   const inMain = (x, y) => x > main[0] && x < main[0] + main[2] && y > main[1] && y < main[1] + main[3];
   const info = await call(`(() => { const s = api.ship(); const cv = document.querySelector('canvas.ide-station'); const r = cv.getBoundingClientRect(); const c = cv.getContext('2d'); const d = c.getImageData(0, 0, cv.width, cv.height).data; let lit = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] > 120) lit++; return { rect: [r.x, r.y, r.width, r.height], lit, last: s.last, parts: s.built.parts.length, hits: s.hits.length }; })()`);
@@ -79,6 +79,13 @@ try {
   assert.equal(st.view, 'now', 'the component page is in the same centre panel'); assert.equal(st.topic, 'IdeModule:' + at.name); assert.equal(st.stack.length, 1); assert.equal(st.back, true);
   const tp = await call('api.topic()'); assert.equal(tp.hidden, false); assert.match(tp.text, new RegExp(at.name.replace(/[-.]/g, '.'))); assert.ok(!tp.draft, 'the composer stays empty');
   await shot('component.png'); await shot('station-selected.png');
+  // the style of the surround is chosen from the graph: writing NowView:main.surround redraws the same canvas as the building, with no restart and the selection kept; an unknown value is the station
+  await call(`(() => api.pack('NowView:main', 'surround', 'building'))()`); await sleep(500);
+  assert.equal(await call('api.ship().v.style'), 'building'); assert.equal(await call('api.ship().built.style'), 'building'); assert.equal(await call('api.ship().v.sel'), at.name, 'the selection stays'); assert.equal((await call('api.state()')).topic, 'IdeModule:' + at.name, 'and the component page stays');
+  const bi = await call(`(() => { const s = api.ship(); return { ms: s.last.ms, faces: s.last.faces, floors: Math.max(...s.built.parts.map((p) => s.built.lay[p.m.n].k)) + 1 }; })()`); console.log(`    building: ${bi.faces} faces, a frame ${bi.ms.toFixed(1)} ms, ${bi.floors} floors`);
+  await shot('building.png');
+  await call(`(() => api.pack('NowView:main', 'surround', 'nonsense'))()`); await sleep(400); assert.equal(await call('api.ship().built.style'), 'station', 'an unknown style is the station');
+  ltFeed = await call('window.__lt.slice()'); assert.ok(ltFeed.every((x) => x < 400), 'laying out another style is one task under 400 ms: ' + ltFeed);
   const main2 = await call(`(() => { const r = document.querySelector('.nv-main').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`); assert.deepEqual(main2, main, 'the panel is the same box');
   assert.ok((await call('api.ship().last')).W >= 1150, 'the station stays drawn around it');
   await call("(() => document.querySelector('button.back').click())()"); await sleep(250);
