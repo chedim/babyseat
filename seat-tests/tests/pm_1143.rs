@@ -238,3 +238,28 @@ fn a_sprint_with_no_dates_has_no_burndown() {
     put(&h, "Sprint:memo:s2", "Sprint", json!({"title": "S2"}));
     assert_eq!(get(&h, "Sprint:memo:s2", "burndown"), json!([]));
 }
+
+#[test]
+fn the_board_data_is_one_value_with_a_row_per_entity_made_at_the_start() {
+    let (h, _c) = seat();
+    put(&h, "Project:memo", "Project", json!({"title": "Memo", "status": "active"}));
+    put(&h, "Milestone:memo:beta", "Milestone", json!({"title": "Beta", "project": "Project:memo", "due": T0 + DAY}));
+    put(&h, "Sprint:memo:s1", "Sprint", json!({"title": "S1", "project": "Project:memo", "start": T0, "end": T0 + DAY}));
+    task(&h, "a", json!({"title": "A", "project": "Project:memo", "milestone": "Milestone:memo:beta", "owner": "ann", "estimate": 3, "labels": ["x"]}));
+    task(&h, "b", json!({"project": "Project:memo", "blocked_by": [t("a")]}));
+    mv(&h, "a", "doing");
+    let d = get(&h, "PmBoard:main", "data");
+    assert_eq!(d["projects"][0]["id"], json!("Project:memo"));
+    assert_eq!(d["projects"][0]["title"], json!("Memo"));
+    assert_eq!(d["projects"][0]["total"], json!(2));
+    let rows = d["tasks"].as_array().unwrap();
+    assert_eq!(rows.len(), 2, "{d}");
+    let a = rows.iter().find(|r| r["id"] == json!(t("a"))).unwrap();
+    assert_eq!((a["state"].as_str(), a["owner"].as_str(), a["project"].as_str(), a["milestone"].as_str(), a["blockers"].as_i64()), (Some("doing"), Some("ann"), Some("Project:memo"), Some("Milestone:memo:beta"), Some(0)));
+    assert_eq!(a["labels"], json!(["x"]));
+    let b = rows.iter().find(|r| r["id"] == json!(t("b"))).unwrap();
+    assert_eq!((b["title"].as_str(), b["blockers"].as_i64()), (Some(t("b").as_str()), Some(1)), "a task with no title shows its id; an open blocker is counted");
+    assert_eq!(d["milestones"][0]["total"], json!(1));
+    assert_eq!(d["milestones"][0]["project"], json!("Project:memo"));
+    assert_eq!(d["sprints"][0]["id"], json!("Sprint:memo:s1"));
+}

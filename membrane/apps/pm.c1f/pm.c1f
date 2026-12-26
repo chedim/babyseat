@@ -1,8 +1,10 @@
 PACK pm 1
+IMPORT boot 1
 RESIDENT Project
 RESIDENT PmTask
 RESIDENT Milestone
 RESIDENT Sprint
+RESIDENT PmBoard
 -- THE PROJECT MANAGER'S ENTITIES (docs/pm.md, #1143): `Project:<p>`, `PmTask:<p>:<key>`, `Milestone:<p>:<key>`, `Sprint:<p>:<key>`. Plain properties are written by whoever plans (Memo, the person, the sync of the pm_github pack); the getters
 -- below read the graph; the one write door of a task's status is `PmTask.to`. The task class is `PmTask`, not `Task`: `Task` is the goal graph's (built into the engine), and its setters would fire on a project's tasks.
 -- An id is compared without the seat's own `membrane::` prefix, so a link written either way finds its entity.
@@ -85,3 +87,13 @@ Sprint.burndown getter:
     fin = sort_by([{'t': x.finished, 'e': num(x.estimate or 0)} for x in this.rows if x.state == 'done' and x.finished != None and x.finished >= this.start and x.finished <= this.end], 't')
     run = fold([], [concat(acc, [{'t': ${f}['t'], 'left': (acc[-1]['left'] if len(acc) > 0 else this.total - pre) - ${f}['e']}]) for f in fin])
     concat(concat([{'t': this.start, 'ideal': this.total, 'actual': this.total - pre}], [{'t': ${p}['t'], 'ideal': this.total * (1 - (${p}['t'] - this.start) / span), 'actual': ${p}['left']} for p in run]), [{'t': this.end, 'ideal': 0, 'actual': this.remaining}])
+
+-- ---- what the page reads (docs/pm.md, "The page") ----
+Milestone.pid getter: replace(str(this.project or ''), 'membrane::', '')
+Sprint.pid getter: replace(str(this.project or ''), 'membrane::', '')
+-- `PmBoard:main` is made when the seat starts; its `data` is ONE value, a row per entity, which the Board and Timeline tabs read with one `run_cliff`
+Boot.started on-setter pm-board:
+  ALWAYS:
+    ('PmBoard:main') = PmBoard(seed: True)
+PmBoard.data getter:
+  {'projects': [{'id': p.id, 'title': str(p.title or p.id), 'state': p.state, 'total': p.total, 'done': p.done_count} for p in instances('Project')], 'tasks': [{'id': x.id, 'title': str(x.title or x.id), 'state': x.state, 'owner': str(x.owner or ''), 'due': x.due, 'estimate': x.estimate, 'labels': (x.labels or []), 'project': x.pid, 'milestone': x.mid, 'sprint': x.sid, 'blockers': len(x.blockers), 'reason': str(x.reason or ''), 'finished': x.finished} for x in instances('PmTask')], 'milestones': [{'id': m.id, 'title': str(m.title or m.id), 'project': m.pid, 'due': m.due, 'state': m.state, 'total': m.total, 'done': m.done_count} for m in instances('Milestone')], 'sprints': [{'id': s.id, 'title': str(s.title or s.id), 'project': s.pid, 'start': s.start, 'end': s.end, 'total': s.total, 'remaining': s.remaining} for s in instances('Sprint')]}

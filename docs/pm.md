@@ -39,6 +39,17 @@ A status is changed by writing `to` on the task (the one write door, as `Setting
 
 Not built: a refusal of a `blocked_by` that makes a cycle (the `chain` of a cycle lists its members and stops); a task that rolls its sub-tasks up into its status.
 
+## The page: Board and Timeline
+
+Two tabs the app adds to the page (the view-pack contract of `shell_view.c1f`, docs/ui-rebuild-plan.md): `Nav:board` ("Board", order 30) and `Nav:timeline` ("Timeline", order 31). They are page packs of the app folder (they `IMPORT dom`, so the door's `GET /ui/fieldvm` sends them to the page with the barest app's own, and they run in the page's engine): `pm_data.c1f` (the one read both tabs share), `board_view.c1f`, `timeline_view.c1f`. They only read: nothing on the page writes a task (Memo and the person do, through the entities).
+
+- **The read.** While a tab of the app is in front, on the shell's tick (the shell's `status_ms`, 3 s), one `run_cliff` of the door (`POST /mcp`, the call the Now page makes for its state) reads `PmBoard:main.data`, a getter of the seat pack: `{projects, tasks, milestones, sprints}`, one row per entity with its state and the counts the page needs (a task: `id title state owner due estimate labels project milestone sprint blockers reason finished`). The seat makes `PmBoard:main` when it starts. A call still out is not asked again (asked again after 30 s); a failed call is written on the page as a note and the last rows stay.
+- **The Board.** One column per status (`To do`, `Doing`, `Blocked`, `Done`), a card per task: the title, then one line of owner, due date, estimate, labels, and the words `overdue` and `blocked by n` (a status is never a colour alone). Cards sit by earliest due, a task with no due after those with one, then by title. A row of buttons above the columns filters by project (`All` and one per project); a click on a card opens the shell's detail panel with the task's fields.
+- **The Timeline.** The milestones and the tasks that have a `due`, oldest first, with a line `Now` between what is past and what is coming. A row says its date (the viewer's zone, as the Now page does), whether it is a milestone or a task, its title and its state (`overdue`, `late` for a milestone past its due, `done`). A milestone says how many of its tasks are done. A click opens the detail panel.
+- **Look.** The classes are the Now page's palette (`--panel`, `--line`, `--mute`, `--accent`, `--bad`, `--ok`, `--note`: the app's own `<style>` node inside each view draws with them, so the barest app's `ui/app.css` is not shadowed), calm: nothing moves.
+
+Tests: `tests/js/pm_view.test.mjs` (the packs in the wasm engine: the registration, the read, the columns and cards, the filter, the panel, the timeline order and its `Now` line, a failed read, no read while the tab is not in front) and, on the seat side, `pm_1143.rs` (`PmBoard:main.data`).
+
 ## Tests
 
 `seat-tests/tests/pm_1143.rs` runs the pack in the host on a fake clock: every write above through the entities, every getter on a small graph.

@@ -1,0 +1,50 @@
+PACK pm_data 1
+IMPORT dom 1
+IMPORT fetch 1
+IMPORT shell_view 1
+-- THE PROJECT MANAGER'S READ, A PAGE PACK (docs/pm.md, "The page"): the one call the Board and the Timeline tabs share. It runs in the PAGE's engine (it imports `dom`; the door sends it with `GET /ui/fieldvm`).
+--   PmData:main    {data, note, wait, last, seq}: `data` is the seat's `PmBoard:main.data` ({projects, tasks, milestones, sprints}), `note` the reason the last read failed (empty when it did not).
+-- While a tab of the app is in front (`Nav:board` or `Nav:timeline` active), on the shell's tick, ONE `run_cliff` of the door (`POST /mcp`, the call the Now page makes for its state) reads the value; a call still out is not asked again
+-- (asked again after 30 s: a seat that restarted under an open page), the next one is `status_ms` after the last. A tab that is not in front reads nothing. Nothing is written to the seat.
+
+-- made when the shell opens, so the tick setter below has an entity to read
+Shell.open on-setter pm-data-born:
+  WHEN this.open:
+    ('PmData:main').seq = 0
+
+PmData.code getter: "${'PmBoard:main'}['data']"
+PmData.want getter: ${'Nav:board'}['active'] == True or ${'Nav:timeline'}['active'] == True
+PmData.dict getter: this.data if this.data is Dict else {}
+
+Shell.tick on-setter pm-data-ask:
+  WHEN this.open and ${'PmData:main'}['want'] and (not ${'PmData:main'}['wait'] or this.tick - (${'PmData:main'}['last'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'PmData:main'}['last'] or 0) >= this.status_ms / 1000:
+    n = (${'PmData:main'}['seq'] or 0) + 1
+    ('PmData:main').seq = n
+    ('PmData:main').wait = True
+    ('PmData:main').last = this.tick
+    ('Fetch:pm:data').request = {'timeout_s': 20, 'id': 'pm-d-' + str(n), 'url': '/mcp', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': str({'jsonrpc': '2.0', 'id': n, 'method': 'tools/call', 'params': {'name': 'run_cliff', 'arguments': {'code': ${'PmData:main'}['code']}}})}
+
+-- the receipt of the call, read once: ok = the seat answered 2xx and the call has no error
+Fetch.pmq getter:
+  rq = this.request_result
+  bd = json(str(${rq}['body'] or ''))
+  jd = bd if bd is Dict else {}
+  hs = ${rq}['http_status']
+  cs = ${${jd}['result']}['content'] or []
+  er = ${jd}['error']
+  {'rid': ${rq}['id'], 'ok': ${rq}['status'] == 'ok' and hs != None and hs >= 200 and hs < 300 and not er and not ${${jd}['result']}['isError'], 'text': ${cs[0]}['text'] if len(cs) > 0 else None, 'why': (str(${rq}['head'] or 'the request failed') if ${rq}['status'] != 'ok' else ((str(${er}['message']) if er is Dict else str(er)) if er else 'the seat answered ' + str(hs)))} if rq != None else None
+Fetch.pmq on-setter pm-data-got:
+  WHEN this.eid == 'Fetch:pm:data' and this.pmq != None and not ${this.pmq}['ok']:
+    ('PmData:main').note = 'the seat did not answer: ' + str(${this.pmq}['why'])
+    ('PmData:main').wait = False
+  ELSE WHEN this.eid == 'Fetch:pm:data' and this.pmq != None:
+    rs = json(str(${this.pmq}['text'] or ''))
+    ('PmData:main').data = rs if rs is Dict else ${'PmData:main'}['data']
+    ('PmData:main').note = '' if rs is Dict else 'the seat answered with something that is not the board'
+    ('PmData:main').wait = False
+
+-- ---- the shared look and words of the two views ----
+-- the viewer's zone, as the Now page reads it (`Shell:main.tz`, seconds east of UTC); a date as 2027-01-18
+PmData.tz getter: num(${'Shell:main'}['tz'] or 0)
+PmData.now getter: ${'Shell:main'}['tick']
+PmData.css getter: ".pm{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;padding:12px 16px;overflow:auto;font:14px/1.45 var(--sans)}.pm-note{padding:8px 12px;border-radius:8px;background:var(--note);color:var(--note-ink)}.pm-bar{display:flex;flex-wrap:wrap;gap:6px}.pm-chip{border-radius:999px;font-size:12px}.pm-chip.on{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}.pm-cols{flex:1;min-height:0;display:grid;grid-template-columns:repeat(4,minmax(180px,1fr));gap:12px}.pm-col{display:flex;flex-direction:column;gap:8px;min-width:0;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px}.pm-colh{font-weight:650;color:var(--mute);font-size:11px;letter-spacing:.08em;text-transform:uppercase}.pm-card{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 10px;width:100%}.pm-card.overdue{border-color:var(--bad)}.pm-card.blocked{border-left:3px solid var(--bad)}.pm-card.done{opacity:.7}.pm-ct{font-weight:600;overflow-wrap:anywhere}.pm-cm{font-size:12px;color:var(--mute);overflow-wrap:anywhere}.pm-tl{display:grid;grid-template-columns:110px 80px 1fr auto;gap:10px;align-items:baseline;text-align:left;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--panel);width:100%}.pm-tl.milestone{border-left:3px solid var(--accent)}.pm-tl.done{opacity:.7}.pm-tl.late{border-color:var(--bad)}.pm-tl.now{background:none;border:0;border-top:2px solid var(--accent);border-radius:0;color:var(--accent);font-weight:650;cursor:default}.pm-tk{color:var(--mute);font-size:12px}.pm-ts{color:var(--mute);font-size:12px}.pm-tl.late .pm-ts{color:var(--bad)}"

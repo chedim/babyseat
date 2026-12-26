@@ -1,0 +1,83 @@
+PACK timeline_view 1
+IMPORT dom 1
+IMPORT shell_view 1
+IMPORT pm_data 1
+-- THE TIMELINE, A VIEW PACK (docs/pm.md, "The page"): the milestones and the tasks that have a due date, oldest first, with a line `Now` between what is past and what is coming. It follows the view-pack contract of
+-- shell_view.c1f: it registers `Nav:timeline` (order 31), draws into `DomNode:shell:slot:timeline` when first shown and reads `PmData:main` (pm_data.c1f). It only reads.
+-- A row is `DomNode:tl:r:<i>` (i in time order) with its parts `rd` (the date), `rk` (milestone, task), `rt` (the title) and `rs` (its state in words: overdue, late, done, the status, "k of n done" for a milestone).
+
+Shell.open on-setter timeline-register:
+  WHEN this.open:
+    ('Nav:timeline').title = 'Timeline'
+    ('Nav:timeline').order = 31
+
+TimelineView.d getter: ${'PmData:main'}['dict']
+TimelineView.now getter: ${'PmData:main'}['now']
+TimelineView.tz getter: ${'PmData:main'}['tz']
+TimelineView.mrows getter: [{'at': ${m}['due'], 'kind': 'milestone', 'title': str(${m}['title']), 'id': str(${m}['id']), 'state': str(${m}['state']), 'late': (${m}['state'] != 'done' and ${m}['due'] < this.now), 'prog': str(${m}['done']) + ' of ' + str(${m}['total']) + ' done', 'project': str(${m}['project'])} for m in (${this.d}['milestones'] or []) if ${m}['due'] != None]
+TimelineView.trows getter: [{'at': ${t}['due'], 'kind': 'task', 'title': str(${t}['title']), 'id': str(${t}['id']), 'state': str(${t}['state']), 'late': (${t}['state'] != 'done' and ${t}['due'] < this.now), 'prog': '', 'project': str(${t}['project'])} for t in (${this.d}['tasks'] or []) if ${t}['due'] != None]
+-- by time, the same time by title; the Now line is one more row
+TimelineView.events getter: sort_by(sort_by(concat(concat(this.mrows, this.trows), [{'at': this.now, 'kind': 'now', 'title': 'Now', 'id': '', 'state': '', 'late': False, 'prog': '', 'project': ''}]), 'title'), 'at')
+TimelineView.words getter: [join([x for x in [('done' if ${e}['state'] == 'done' else ('late' if ${e}['kind'] == 'milestone' and ${e}['late'] else ('overdue' if ${e}['late'] else str(${e}['state'])))), str(${e}['prog'])] if x != ''], ' · ') for e in this.events]
+TimelineView.paint getter:
+  WHEN not this.on: {'on': False}
+  ELSE:
+    rows = fold([], [concat(acc, [{'i': len(acc), 'e': e, 'k': 'DomNode:tl:r:' + str(len(acc)), 'c': 'pm-tl ' + str(${e}['kind']) + (' done' if ${e}['state'] == 'done' else '') + (' late' if ${e}['late'] else ''), 'd': (str(localtime(${e}['at'] + this.tz)['date']) if ${e}['kind'] != 'now' else ''), 's': this.words[len(acc)]}]) for e in this.events])
+    {'on': True, 'rows': rows, 'keep': fold([], [concat(acc, [':' + str(${r}['i']), 'd:' + str(${r}['i']), 'k:' + str(${r}['i']), 't:' + str(${r}['i']), 's:' + str(${r}['i'])]) for r in rows]), 'note': str(${'PmData:main'}['note'] or '')}
+
+Nav.active on-setter timeline-draw:
+  WHEN this.eid == 'Nav:timeline' and this.active == True and not ${'TimelineView:main'}['on']:
+    ('DomNode:tl:root').tag = 'div'
+    ('DomNode:tl:root').class = 'pm'
+    ('DomNode:tl:root').parent = 'DomNode:shell:slot:timeline'
+    ('DomNode:tl:css').parent = 'DomNode:tl:root'
+    ('DomNode:tl:css').tag = 'style'
+    ('DomNode:tl:css').text = ${'PmData:main'}['css']
+    ('DomNode:tl:note').parent = 'DomNode:tl:root'
+    ('DomNode:tl:note').tag = 'div'
+    ('DomNode:tl:note').class = 'pm-note'
+    ('DomNode:tl:note').role = 'alert'
+    ('DomNode:tl:note').hidden = True
+    ('DomNode:tl:list').parent = 'DomNode:tl:root'
+    ('DomNode:tl:list').tag = 'div'
+    ('DomNode:tl:list').class = 'pm-list'
+    ('Nav:timeline').filled = True
+    ('TimelineView:main').on = True
+
+TimelineView.paint on-setter timeline-paint:
+  WHEN ${this.paint}['on'] == True:
+    ('DomNode:tl:note').text = ${this.paint}['note']
+    ('DomNode:tl:note').hidden = ${this.paint}['note'] == ''
+    FOR r IN ${this.paint}['rows']:
+      (${r}['k']).parent = 'DomNode:tl:list'
+      (${r}['k']).tag = 'button'
+      (${r}['k']).type = 'button'
+      (${r}['k']).class = ${r}['c']
+      ('DomNode:tl:rd:' + str(${r}['i'])).parent = ${r}['k']
+      ('DomNode:tl:rd:' + str(${r}['i'])).tag = 'span'
+      ('DomNode:tl:rd:' + str(${r}['i'])).text = ${r}['d']
+      ('DomNode:tl:rk:' + str(${r}['i'])).parent = ${r}['k']
+      ('DomNode:tl:rk:' + str(${r}['i'])).tag = 'span'
+      ('DomNode:tl:rk:' + str(${r}['i'])).class = 'pm-tk'
+      ('DomNode:tl:rk:' + str(${r}['i'])).text = ${${r}['e']}['kind'] if ${${r}['e']}['kind'] != 'now' else ''
+      ('DomNode:tl:rt:' + str(${r}['i'])).parent = ${r}['k']
+      ('DomNode:tl:rt:' + str(${r}['i'])).tag = 'span'
+      ('DomNode:tl:rt:' + str(${r}['i'])).text = ${${r}['e']}['title']
+      ('DomNode:tl:rs:' + str(${r}['i'])).parent = ${r}['k']
+      ('DomNode:tl:rs:' + str(${r}['i'])).tag = 'span'
+      ('DomNode:tl:rs:' + str(${r}['i'])).class = 'pm-ts'
+      ('DomNode:tl:rs:' + str(${r}['i'])).text = ${r}['s']
+    FOR j IN [j for j in instances('DomNode') if (startswith(j.eid, 'DomNode:tl:r:') or startswith(j.eid, 'DomNode:tl:rd:') or startswith(j.eid, 'DomNode:tl:rk:') or startswith(j.eid, 'DomNode:tl:rt:') or startswith(j.eid, 'DomNode:tl:rs:')) and not (after(j.eid, 'DomNode:tl:r') in ${this.paint}['keep'])]:
+      (j.eid).retire = True
+
+-- a click on a row opens the shell's detail panel
+DomNode.clicked on-setter timeline-click:
+  WHEN startswith(this.eid, 'DomNode:tl:r:') and this.clicked != None:
+    row = ${${'TimelineView:main'}['paint']}['rows'][num(after(this.eid, 'DomNode:tl:r:'))]
+    e = ${row}['e']
+    ('Panel:detail').owner = 'timeline'
+    ('Panel:detail').title = str(${e}['title'])
+    ('Panel:detail').sub = str(${e}['kind'])
+    ('Panel:detail').note = ''
+    ('Panel:detail').rows = [{'key': 'k0', 'label': 'Date', 'text': str(${row}['d'])}, {'key': 'k1', 'label': 'State', 'text': str(${row}['s'])}, {'key': 'k2', 'label': 'Project', 'text': str(${e}['project'] or '-')}]
+    ('Panel:detail').open = True

@@ -1,0 +1,110 @@
+PACK board_view 1
+IMPORT dom 1
+IMPORT shell_view 1
+IMPORT pm_data 1
+-- THE BOARD, A VIEW PACK (docs/pm.md, "The page"): the tasks of the projects in columns by status. It follows the view-pack contract of shell_view.c1f: it registers `Nav:board` (order 30), draws into
+-- `DomNode:shell:slot:board` when first shown and reads `PmData:main` (pm_data.c1f), which is read only while a tab of the app is in front. It only reads.
+--   BoardView:main    {pick, on}: `pick` is the project the buttons filter by (none: all).
+-- A card is `DomNode:board:card:<task id>` with its meta line `DomNode:board:cardm:<task id>`; a column is `DomNode:board:col:<status>` with its heading `DomNode:board:colh:<status>`; a project button is `DomNode:board:chip:<project id | all>`.
+-- A status is never colour alone: a late card says `overdue`, a blocked one `blocked by n`.
+
+Shell.open on-setter board-register:
+  WHEN this.open:
+    ('Nav:board').title = 'Board'
+    ('Nav:board').order = 30
+
+BoardView.cols getter: [{'s': 'todo', 't': 'To do'}, {'s': 'doing', 't': 'Doing'}, {'s': 'blocked', 't': 'Blocked'}, {'s': 'done', 't': 'Done'}]
+BoardView.d getter: ${'PmData:main'}['dict']
+BoardView.projects getter: ${this.d}['projects'] or []
+BoardView.shown getter: [t for t in (${this.d}['tasks'] or []) if this.pick == None or ${t}['project'] == this.pick]
+BoardView.now getter: ${'PmData:main'}['now']
+BoardView.tz getter: ${'PmData:main'}['tz']
+-- the cards of a column, by earliest due (none last), then by title
+BoardView.sorted getter: sort_by(sort_by([{'t': t, 'title': str(${t}['title']), 'o': (${t}['due'] if ${t}['due'] != None else 1e18)} for t in this.shown], 'title'), 'o')
+BoardView.meta getter: [{'id': ${t}['id'], 'text': join([x for x in [str(${t}['owner'] or ''), (str(localtime(${t}['due'] + this.tz)['date']) if ${t}['due'] != None else ''), ('est ' + str(${t}['estimate']) if ${t}['estimate'] != None else ''), join(${t}['labels'] or [], ' '), ('overdue' if (${t}['state'] != 'done' and ${t}['due'] != None and ${t}['due'] < this.now) else ''), ('blocked by ' + str(${t}['blockers']) if (${t}['blockers'] or 0) > 0 and ${t}['state'] != 'done' else '')] if x != ''], ' · ')} for t in this.shown]
+BoardView.paint getter:
+  WHEN not this.on: {'on': False}
+  ELSE:
+    chips = concat([{'k': 'DomNode:board:chip:all', 'c': 'pm-chip' + (' on' if this.pick == None else ''), 't': 'All'}], [{'k': 'DomNode:board:chip:' + str(${p}['id']), 'c': 'pm-chip' + (' on' if this.pick == ${p}['id'] else ''), 't': str(${p}['title'])} for p in this.projects])
+    heads = [{'k': 'DomNode:board:colh:' + ${c}['s'], 'p': 'DomNode:board:col:' + ${c}['s'], 't': ${c}['t'] + ' · ' + str(len([x for x in this.shown if ${x}['state'] == ${c}['s']]))} for c in this.cols]
+    cards = [{'k': 'DomNode:board:card:' + str(${${r}['t']}['id']), 'p': 'DomNode:board:col:' + str(${${r}['t']}['state']), 'c': 'pm-card ' + str(${${r}['t']}['state']) + (' overdue' if (${${r}['t']}['state'] != 'done' and ${${r}['t']}['due'] != None and ${${r}['t']}['due'] < this.now) else ''), 'title': str(${${r}['t']}['title']), 'mk': 'DomNode:board:cardm:' + str(${${r}['t']}['id']), 'meta': join([str(${m}['text']) for m in this.meta if ${m}['id'] == ${${r}['t']}['id']], '')} for r in this.sorted if str(${${r}['t']}['state']) in ['todo', 'doing', 'blocked', 'done']]
+    {'on': True, 'chips': chips, 'heads': heads, 'cards': cards, 'note': str(${'PmData:main'}['note'] or '')}
+
+Nav.active on-setter board-draw:
+  WHEN this.eid == 'Nav:board' and this.active == True and not ${'BoardView:main'}['on']:
+    ('DomNode:board:root').tag = 'div'
+    ('DomNode:board:root').class = 'pm'
+    ('DomNode:board:root').parent = 'DomNode:shell:slot:board'
+    ('DomNode:board:css').parent = 'DomNode:board:root'
+    ('DomNode:board:css').tag = 'style'
+    ('DomNode:board:css').text = ${'PmData:main'}['css']
+    ('DomNode:board:note').parent = 'DomNode:board:root'
+    ('DomNode:board:note').tag = 'div'
+    ('DomNode:board:note').class = 'pm-note'
+    ('DomNode:board:note').role = 'alert'
+    ('DomNode:board:note').hidden = True
+    ('DomNode:board:bar').parent = 'DomNode:board:root'
+    ('DomNode:board:bar').tag = 'div'
+    ('DomNode:board:bar').class = 'pm-bar'
+    ('DomNode:board:cols').parent = 'DomNode:board:root'
+    ('DomNode:board:cols').tag = 'div'
+    ('DomNode:board:cols').class = 'pm-cols'
+    ('DomNode:board:col:todo').parent = 'DomNode:board:cols'
+    ('DomNode:board:col:todo').tag = 'div'
+    ('DomNode:board:col:todo').class = 'pm-col'
+    ('DomNode:board:col:doing').parent = 'DomNode:board:cols'
+    ('DomNode:board:col:doing').tag = 'div'
+    ('DomNode:board:col:doing').class = 'pm-col'
+    ('DomNode:board:col:blocked').parent = 'DomNode:board:cols'
+    ('DomNode:board:col:blocked').tag = 'div'
+    ('DomNode:board:col:blocked').class = 'pm-col'
+    ('DomNode:board:col:done').parent = 'DomNode:board:cols'
+    ('DomNode:board:col:done').tag = 'div'
+    ('DomNode:board:col:done').class = 'pm-col'
+    ('Nav:board').filled = True
+    ('BoardView:main').on = True
+
+BoardView.paint on-setter board-paint:
+  WHEN ${this.paint}['on'] == True:
+    ('DomNode:board:note').text = ${this.paint}['note']
+    ('DomNode:board:note').hidden = ${this.paint}['note'] == ''
+    FOR c IN ${this.paint}['chips']:
+      (${c}['k']).parent = 'DomNode:board:bar'
+      (${c}['k']).tag = 'button'
+      (${c}['k']).type = 'button'
+      (${c}['k']).class = ${c}['c']
+      (${c}['k']).text = ${c}['t']
+    FOR h IN ${this.paint}['heads']:
+      (${h}['k']).parent = ${h}['p']
+      (${h}['k']).tag = 'div'
+      (${h}['k']).class = 'pm-colh'
+      (${h}['k']).text = ${h}['t']
+    FOR c IN ${this.paint}['cards']:
+      (${c}['k']).parent = ${c}['p']
+      (${c}['k']).tag = 'button'
+      (${c}['k']).type = 'button'
+      (${c}['k']).class = ${c}['c']
+      (${c}['mk']).parent = ${c}['k']
+      (${c}['mk']).tag = 'span'
+      (${c}['mk']).class = 'pm-cm'
+      (${c}['mk']).text = ${c}['meta']
+      (${c}['k']).text = ${c}['title']
+    FOR j IN [j for j in instances('DomNode') if startswith(j.eid, 'DomNode:board:card:') and not (j.eid in [${x}['k'] for x in ${this.paint}['cards']])]:
+      (j.eid).retire = True
+    FOR j IN [j for j in instances('DomNode') if startswith(j.eid, 'DomNode:board:cardm:') and not (j.eid in [${x}['mk'] for x in ${this.paint}['cards']])]:
+      (j.eid).retire = True
+    FOR j IN [j for j in instances('DomNode') if startswith(j.eid, 'DomNode:board:chip:') and not (j.eid in [${x}['k'] for x in ${this.paint}['chips']])]:
+      (j.eid).retire = True
+
+-- a project button picks the project (all: none), a card opens the shell's detail panel with the task
+DomNode.clicked on-setter board-click:
+  WHEN startswith(this.eid, 'DomNode:board:chip:') and this.clicked != None:
+    ('BoardView:main').pick = None if this.eid == 'DomNode:board:chip:all' else after(this.eid, 'DomNode:board:chip:')
+  ELSE WHEN startswith(this.eid, 'DomNode:board:card:') and this.clicked != None:
+    row = ([t for t in ${'BoardView:main'}['shown'] if ${t}['id'] == after(this.eid, 'DomNode:board:card:')] or [{}])[0]
+    ('Panel:detail').owner = 'board'
+    ('Panel:detail').title = str(${row}['title'])
+    ('Panel:detail').sub = 'Task'
+    ('Panel:detail').note = ''
+    ('Panel:detail').rows = [{'key': 'k0', 'label': 'Status', 'text': str(${row}['state'])}, {'key': 'k1', 'label': 'Project', 'text': str(${row}['project'])}, {'key': 'k2', 'label': 'Owner', 'text': str(${row}['owner'] or '-')}, {'key': 'k3', 'label': 'Due', 'text': (str(localtime(${row}['due'] + ${'BoardView:main'}['tz'])['date']) if ${row}['due'] != None else '-')}, {'key': 'k4', 'label': 'Estimate', 'text': str(${row}['estimate'] if ${row}['estimate'] != None else '-')}, {'key': 'k5', 'label': 'Labels', 'text': join(${row}['labels'] or [], ' ') or '-'}, {'key': 'k6', 'label': 'Milestone', 'text': str(${row}['milestone'] or '-')}, {'key': 'k7', 'label': 'Sprint', 'text': str(${row}['sprint'] or '-')}, {'key': 'k8', 'label': 'Blocked by', 'text': str(${row}['blockers'] or 0) + ' open'}, {'key': 'k9', 'label': 'Reason', 'text': str(${row}['reason'] or '-')}]
+    ('Panel:detail').open = True
