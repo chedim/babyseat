@@ -1,11 +1,10 @@
 #!/bin/sh
-# What a deployed Memo must be (docs/memo-on-legion.md "Checking"): runs ON the Legion, asks the door and the files, exits at the first failure and says which.
-#   scripts/legion/check_memo.sh <port> [peers...]     MEMO_HOME (default ~/memo), MEMO_FACE (the folder the face files are in; default ~/memo-home/face), MEMO_STAGE=1 for the staged copy, MEMO_DOOR_HOST the address the door listens on (default 127.0.0.1),
+# What a deployed Memo must be (docs/memo-on-legion.md "Checking"): runs ON the Legion, asks the door, exits at the first failure and says which.
+#   scripts/legion/check_memo.sh <port> [peers...]     MEMO_HOME (default ~/memo), MEMO_STAGE=1 for the staged copy, MEMO_DOOR_HOST the address the door listens on (default 127.0.0.1),
 #   MEMO_ROUNDTRIP=<model server> also writes that server to Chat:main and has ONE message answered by it (a turn of the model; the staged copy and the cutover use it, a routine check does not)
 set -u
 port=${1:?usage: check_memo.sh <port> [peer namespaces]}; shift
 H=${MEMO_HOME:-$HOME/memo}; D=$H/data; [ "${MEMO_STAGE:-}" = 1 ] && D=$H/stage/data
-face=${MEMO_FACE:-$HOME/memo-home/face}
 peers=${*:-"os fs legion-os legion-fs legion-4b legion-1b cron http"}
 fail() { echo "check_memo: FAIL: $1" >&2; exit 1; }
 q() { python3 -I - "$1" <<'P'
@@ -21,10 +20,8 @@ export MEMO_TOKEN_FILE=$D/admin.token MEMO_PORT=$port
 srv=$(q "str(\${'Chat:main'}['server'])" 2>/dev/null | head -1); { [ -n "$srv" ] && [ "$srv" != None ]; } || fail "Chat:main has no server"
 links=$(q "[str(v.eid)+'='+str(v.link) for v in instances('Vm')]" 2>/dev/null)
 for ns in $peers; do case "$links" in *"Vm:$ns=up"*) ;; *) fail "the peer $ns is not up ($links)";; esac; done
-for f in mood.json status.txt age.json; do
-  [ -f "$face/$f" ] || fail "no face file $face/$f"
-  age=$(( $(date +%s) - $(stat -c %Y "$face/$f") )); [ "$age" -le 30 ] || fail "$f was written $age s ago (a proposal: 30 s)"
-done
+face=$(q "str(\${'Face:main'}['status'])" 2>/dev/null | head -1)
+case "$face" in "memo: "*) ;; *) fail "Face:main (the console's feed, GET /membrane/face) has no status line ($face)";; esac
 if [ -n "${MEMO_ROUNDTRIP:-}" ]; then
   python3 -I - "$MEMO_ROUNDTRIP" <<'P' || fail "the round trip: no answer within 240 s (a proposal) from the model server $MEMO_ROUNDTRIP"
 import json, os, sys, time, urllib.request

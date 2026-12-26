@@ -46,7 +46,9 @@ Face.weights getter:
   WHEN ${'Mood:main'}['rows'] == None or (${'Mood:main'}['total'] or 0) <= 0: {}
   ELSE: dict([[r['w'], r['s'] / ${'Mood:main'}['total']] for r in ${'Mood:main'}['rows'] if r['s'] > 0])
 Face.mood getter: ({'word': ${'Mood:main'}['word'], 'weights': this.weights, 'dials': ${'Mood:main'}['dials'], 'paused': ${'membrane::Pause:main'}['paused'] == True, 'at': this.beat})
+Face.mood_file getter: str(this.mood)
 Face.status getter: 'memo: ' + this.state + (' ' + this.stage if this.state in ['thinking', 'writing'] and this.stage != '' else '') + (' ' + str(this.waiting) if this.state == 'waiting' else '') + (' · listening' if ${'membrane::VoiceRoom:main'}['listening'] == True else '')
+Face.status_file getter: this.status
 -- THE FEED: what the console draws from, ONE dict (`GET /membrane/face` answers it with the activity rows added, packs/door_state.c1f). `shown` is the character the page draws (the baby when the graph has no such character); the console takes `character`.
 Face.feed getter: {'character': this.character, 'shown': this.shown, 'paused': ${'membrane::Pause:main'}['paused'] == True, 'mood': this.mood, 'muted': this.mic_muted, 'cue': {'cue': str(this.cue or ''), 'at': this.cue_at or 0}, 'age': {'age': this.age, 'at': this.beat}, 'status': this.status, 'state': this.state, 'stage': this.stage, 'waiting': this.waiting}
 -- ---- the age: the journal's rows on a log scale; it never falls ---------------------------------------------------------------------------------------------------

@@ -86,6 +86,10 @@ fn the_route_answers_what_memo_is_and_feels_and_the_seat_writes_no_face_file() {
     assert!(f["mood"]["weights"].as_object().map_or(false, |w| w.is_empty()), "no word is near: {f}");
     assert!(f["mood"]["at"].as_f64().unwrap() > 1.0e9 && f["at"].as_f64().unwrap() > 1.0e9, "a beat and a time: {f}");
     assert_eq!(f["status"], "memo: idle");
+    // the text getters the Babydroid app reads with entity_read stay: the mood as JSON text and the status line
+    let mf = read(run.port, "Face:main", "mood_file");
+    assert!(mf.contains("neutral") && mf.contains("dials") && mf.contains("weights"), "mood_file: {mf}");
+    assert!(read(run.port, "Face:main", "status_file").contains("memo: idle"), "status_file");
     assert_eq!(f["state"], "idle");
     assert_eq!(f["character"], "bit", "a fresh seat is Bit, the default character");
     assert_eq!(f["paused"], false);

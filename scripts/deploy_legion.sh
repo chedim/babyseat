@@ -87,7 +87,7 @@ stage() {
   ship_data "$rhome/memo/stage/data"; snapshot "memo/stage/data/seat.sqlite"
   r "sudo systemd-run --quiet --unit=memo-stage --uid=$ruser -p MemoryMax=4G -E PYTHONSAFEPATH=1 -E MEMO_STAGE=1 -E MEMO_HOME=$rhome/memo -E MEMO_PEER_HOST=$MEMO_PEER_HOST -E MEMO_EMBED_BACKEND=$MEMO_EMBED_BACKEND -E MEMO_MODEL=${MEMO_MODEL:-} -E MEMO_MAC_HOST=${MEMO_MAC_HOST:-} /usr/bin/python3 $rhome/memo/dist/start_memo.py"
   sleep 25
-  r "MEMO_ROUNDTRIP=legion-4b MEMO_STAGE=1 MEMO_FACE=$rhome/memo/stage/face/face sh -s 4098 os fs legion-fs legion-4b legion-1b cron http ${MEMO_MAC_HOST:+mac-35b}" < "$root/scripts/legion/check_memo.sh"
+  r "MEMO_ROUNDTRIP=legion-4b MEMO_STAGE=1 sh -s 4098 os fs legion-fs legion-4b legion-1b cron http ${MEMO_MAC_HOST:+mac-35b}" < "$root/scripts/legion/check_memo.sh"
 }
 
 quiet_old() {   # the old seat's journal does not move for 8 s (a person's turn is not in flight); tries for 10 minutes
