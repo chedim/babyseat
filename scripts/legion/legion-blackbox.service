@@ -1,0 +1,17 @@
+[Unit]
+Description=Black box of the Legion: one line a second of its temperatures, battery and charger (docs/memo-on-legion.md, "The black box")
+After=local-fs.target
+
+[Service]
+# @USER@ and @HOME@ are filled in at install (sed), as for memo-seat.service; the one capability lets the user READ the root-only RAPL counters, no other power
+User=@USER@
+Environment=BLACKBOX_DIR=@HOME@/blackbox
+ExecStart=/usr/bin/python3 -I @HOME@/blackbox/blackbox.py
+AmbientCapabilities=CAP_DAC_READ_SEARCH
+CapabilityBoundingSet=CAP_DAC_READ_SEARCH
+Restart=always
+RestartSec=2
+Nice=19
+
+[Install]
+WantedBy=multi-user.target
