@@ -27,6 +27,7 @@ Nav.active on-setter timeline-activate:
 
 -- ---- the window ----
 TimelineView.tr getter: (this.now or 0) - (this.back or 0)
+TimelineView.maxback getter: max(0, (this.now or 0) - min([x['at'] for x in (this.rows or [])] or [this.now or 0]))
 TimelineView.t0 getter: this.tr - this.span
 TimelineView.kx getter: 850.0 / this.span
 TimelineView.inwin getter: [x for x in (this.rows or []) if x['at'] >= this.t0 and x['at'] <= this.tr]
@@ -275,13 +276,29 @@ DomNode.clicked on-setter timeline-click:
   ELSE WHEN this.eid == 'DomNode:tl:zout':
     ('TimelineView:main').span = min(86400, ${'TimelineView:main'}['span'] * 2)
   ELSE WHEN this.eid == 'DomNode:tl:early':
-    ('TimelineView:main').back = min(86400, ${'TimelineView:main'}['back'] + ${'TimelineView:main'}['span'] / 2)
+    ('TimelineView:main').back = min(${'TimelineView:main'}['maxback'], ${'TimelineView:main'}['back'] + ${'TimelineView:main'}['span'] / 2)
   ELSE WHEN this.eid == 'DomNode:tl:late':
     ('TimelineView:main').back = max(0, ${'TimelineView:main'}['back'] - ${'TimelineView:main'}['span'] / 2)
   ELSE WHEN startswith(this.eid, 'DomNode:tl:st:'):
     ('TimelineView:main').filter = None if ${'TimelineView:main'}['filter'] == after(this.eid, 'DomNode:tl:st:') else after(this.eid, 'DomNode:tl:st:')
+  ELSE WHEN startswith(this.eid, 'DomNode:tl:c:') and ${'TimelineView:main'}['moved']:
+    ('TimelineView:main').moved = False
   ELSE WHEN startswith(this.eid, 'DomNode:tl:c:'):
     ('TimelineView:main').selected = after(this.eid, 'DomNode:tl:c:')
+-- a drag: the time axis follows the pointer (x in the svg's box, w its width, the viewBox is 1000 wide, 850 of it is the lanes); only a move writes; a press that moved more than drag_px is a drag, and the click that ends it opens no card
+TimelineView.drag_px getter: 4
+DomNode.pointer on-setter timeline-drag:
+  WHEN this.eid == 'DomNode:tl:svg' and ${this.pointer}['type'] == 'pointerdown':
+    ('TimelineView:main').grab = ${this.pointer}['x']
+    ('TimelineView:main').press = ${this.pointer}['x']
+    ('TimelineView:main').moved = False
+  ELSE WHEN this.eid == 'DomNode:tl:svg' and ${this.pointer}['type'] == 'pointermove' and ${'TimelineView:main'}['grab'] != None:
+    tv = TimelineView:main
+    ('TimelineView:main').moved = ${tv}['moved'] or abs(${this.pointer}['x'] - ${tv}['press']) > tv.drag_px
+    ('TimelineView:main').back = max(0, min(${tv}['maxback'], ${tv}['back'] + (${this.pointer}['x'] - ${tv}['grab']) * 1000.0 / max(${this.pointer}['w'], 1) / ${tv}['kx']))
+    ('TimelineView:main').grab = ${this.pointer}['x']
+  ELSE WHEN this.eid == 'DomNode:tl:svg':
+    ('TimelineView:main').grab = None
 DomNode.wheel on-setter timeline-wheel:
   WHEN this.eid == 'DomNode:tl:svg':
     ('TimelineView:main').span = max(300, min(86400, ${'TimelineView:main'}['span'] * (1.0 + ${this.wheel}['dy'] * 0.001)))

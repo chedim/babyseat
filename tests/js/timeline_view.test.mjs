@@ -88,6 +88,25 @@ scenario('the window: zoom out/in with the buttons and the wheel, earlier/later;
   assert.equal(w.n('ax:4').text, 'now'); assert.equal(w.n('ax:0').text, '20 min ago');
 });
 
+scenario('a drag pans the window with the pointer (right = earlier), clamps to the oldest row and to now, and a drag is not a click', () => {
+  const w = world(); w.open(); w.reply(ROWS);
+  const ptr = (type, x) => w.write('DomNode:tl:svg', 'pointer', { type, x, y: 50, w: 1000, h: 120, buttons: type === 'pointerup' ? 0 : 1, time: w.t });
+  const tv = () => w.get('TimelineView:main');
+  ptr('pointerdown', 500); ptr('pointermove', 585);
+  assert.ok(Math.abs(tv().back - 2160) < 1e-6, 'a pull of 85 of 1000 is 0.1 of the 21600 s window: the axis follows the pointer to the right = earlier');
+  ptr('pointermove', 500); assert.ok(Math.abs(tv().back) < 1e-6, 'back where it began');
+  ptr('pointermove', 400); assert.equal(tv().back, 0, 'never into the future');
+  ptr('pointermove', 1000); assert.equal(tv().back, 3600, 'never past the oldest row (an hour ago)');
+  ptr('pointerup', 1000);
+  ptr('pointermove', 900); assert.equal(tv().back, 3600, 'no button held after the release: a move pans nothing');
+  // a drag does not open a card; the next click does
+  w.write('DomNode:tl:c:Round:Chat:main:3', 'clicked', w.t); assert.ok(!(w.get('Panel:detail') || {}).open, 'the click that ends a drag opens nothing');
+  ptr('pointerdown', 300); ptr('pointerup', 300); w.write('DomNode:tl:c:Round:Chat:main:3', 'clicked', w.t + 1);
+  assert.equal(w.get('Panel:detail').open, true, 'a press that did not move is a click');
+  ptr('pointerdown', 300); ptr('pointermove', 302); ptr('pointerup', 302); w.write('DomNode:tl:c:Round:Chat:main:2', 'clicked', w.t + 2);
+  assert.equal(w.get('TimelineView:main').selected, 'Round:Chat:main:2', 'two pixels is a click');
+});
+
 scenario('a stage filter draws only that stage; every stage button counts its rounds', () => {
   const w = world(); w.open(); w.reply(ROWS);
   assert.equal(w.n('st:examine').text, 'examine 2'); assert.equal(w.n('st:edit').text, 'edit 2'); assert.equal(w.n('st:fork').text, 'fork 0');
