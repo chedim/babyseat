@@ -26,12 +26,14 @@ function recorder() {
   return { rec, el: { getContext: () => ctx, addEventListener() {}, clientWidth: 1200, clientHeight: 800, width: 0, height: 0, getBoundingClientRect: () => ({ left: 0, top: 0 }) } };
 }
 const P = (id, n) => ({ id, title: id, n, bad: false, sub: '', issues: 0, down: false });
-const frames = (s, from, k) => { for (let i = 0; i < k; i++) { const f = queue.shift(); assert.ok(f, 'the loop ran'); f((from + i) * 16); } };
-function scene(pulses) {
+const frames = (s, from, k) => { for (let i = 0; i < k; i++) { const f = queue.shift(); assert.ok(f, 'the loop ran'); f((from + i) * 120); } };
+// the constants of the glow are the seat's (`glow` of GET /membrane/face, docs/console-face.md 5f2), as the page hands them to the scene
+const GLOW = { read_level: 0.6, write_level: 1, min_gap_s: 0.7, fade_per_s: 0.24 };
+function scene(pulses, glow = GLOW) {
   queue = []; for (const k of Object.keys(store)) delete store[k];
   const { rec, el } = recorder();
   const s = new Scene(el, { avoid: () => ({ left: 300, top: 100, right: 900, bottom: 700 }) });
-  s.set({ peers: [P('os', 12), P('fs', 8), P('http', 0)], edges: [{ a: 'os', b: 'fs', w: 3 }], pulses, hub: 'page', entities: [], busy: false, mood: null });
+  s.set({ peers: [P('os', 12), P('fs', 8), P('http', 0)], edges: [{ a: 'os', b: 'fs', w: 3 }], pulses, hub: 'page', entities: [], busy: false, glow, mood: null });
   return { s, rec };
 }
 const spokes = (rec) => rec.paths.filter((p) => p.length === 2 && p[0][0] === 'moveTo' && p[1][0] === 'lineTo');

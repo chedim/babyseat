@@ -155,7 +155,7 @@ export class Scene {
   rect() { return (this.host.avoid && this.host.avoid()) || { left: -1, top: -1, right: -1, bottom: -1 }; }
 
   set(data) {
-    this.data = { peers: (data.peers || []).map((p) => ({ ...p, n: Number.isFinite(p.n) && p.n > 0 ? p.n : 0 })), edges: data.edges || [], pulses: data.pulses || [], busy: data.busy === true };
+    this.data = { peers: (data.peers || []).map((p) => ({ ...p, n: Number.isFinite(p.n) && p.n > 0 ? p.n : 0 })), edges: data.edges || [], pulses: data.pulses || [], busy: data.busy === true, glow: data.glow && Number.isFinite(data.glow.min_gap_s) && Number.isFinite(data.glow.fade_per_s) && Number.isFinite(data.glow.read_level) && Number.isFinite(data.glow.write_level) ? data.glow : null };   // the glow's constants are the SEAT's (docs/console-face.md 5f2): none yet, nothing glows
     this.entityIds = {}; for (const e of (data.entities || [])) { const a = this.entityIds[e.peer] || (this.entityIds[e.peer] = []); a.push(e.id); }
     const hub = typeof data.hub === 'string' && data.hub ? data.hub : null;   // the chat panel in the middle is a node of its own (the page's link): no label, no cloud, no place among the peers; its wires and pulses end at the middle, where the panel is
     this.hub = hub;
@@ -192,8 +192,9 @@ export class Scene {
       this.played += many; this.activity.push({ to: u.b, age: 0 }); if (this.activity.length > 8) this.activity.shift();
       const arc = this.arcs.find((a) => (a.a === u.a && a.b === u.b) || (a.a === u.b && a.b === u.a));
       if (arc) for (let i = 0; i < many; i++) arc.pulse.push({ t: -i * 0.2, fwd: arc.a === u.a, kind: String(u.k).endsWith('#w') ? 'w' : 'r' });
-      // a cloud glows at most once every 42 frames (0.7 s) however many pulses arrive, and the glow RISES over frames to at most 0.7: nothing flashes (photosensitivity: far under 3 a second, never a hard on)
-      const c = this.clouds[u.b]; if (c && (c.last === undefined || this.t - c.last >= 42)) { c.last = this.t; c.fired = (c.fired || 0) + 1; c.warm = String(u.k).endsWith('#w'); for (const e of c.pts) e.gt = c.warm ? 1 : 0.6; }   // a read glows cool and dimmer, a write warm and brighter (the console's getter 0.45 against setter 0.8)
+      // a cloud glows at most once every `min_gap_s` of the seat (0.7 s: 42 frames at 60 a second) however many pulses arrive, and the glow RISES over frames: nothing flashes (photosensitivity: far under 3 a second, never a hard on)
+      // a read glows cool and dimmer (`read_level`), a write warm and brighter (`write_level`); the levels, the gap and the fade are read from the seat, none is written here
+      const gl = this.data.glow, c = gl && this.clouds[u.b]; if (c && (c.last === undefined || this.t - c.last >= Math.round(gl.min_gap_s * 60))) { c.last = this.t; c.fired = (c.fired || 0) + 1; c.warm = String(u.k).endsWith('#w'); for (const e of c.pts) e.gt = c.warm ? gl.write_level : gl.read_level; }
     }
   }
 
@@ -293,7 +294,7 @@ export class Scene {
     pts.sort((a, b) => b.q.d - a.q.d);
     this.hits = [];
     for (const { e, col, q, down, peer, i, entity, hub, warm } of pts) {
-      const al = Math.max(0.15, Math.min(0.95, (0.95 - q.d / 1400 + 0.1) * L.dot)) * (down ? 0.5 : 1); e.gt = Math.max(0, e.gt - 0.004); e.glow += (e.gt - e.glow) * 0.14; const w2 = W(q.x, q.y);
+      const al = Math.max(0.15, Math.min(0.95, (0.95 - q.d / 1400 + 0.1) * L.dot)) * (down ? 0.5 : 1); e.gt = this.data.glow ? Math.max(0, e.gt - this.data.glow.fade_per_s / 60) : 0; e.glow += (e.gt - e.glow) * 0.14; const w2 = W(q.x, q.y);
       const faded = this.sel && (this.sel !== peer.id || (this.selEntity && !(this.selEntity.peer === peer.id && this.selEntity.i === i)));
       const aa = Math.min(1, al + e.glow) * (faded ? 0.14 : 1);
       const hw = W(hub.x, hub.y);   // the owner edge: an entity belongs to its peer, a thin line from the hub to the dot, lit a little by the glow

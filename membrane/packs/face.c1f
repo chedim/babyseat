@@ -11,6 +11,7 @@ IMPORT fs 1
 --   Face:main.mic_muted / .mute_tap       the voice peer's `Mic:main.muted` (muted when unknown); `mute_tap` the `at` of the newest tap on the player's mic button, whose setter flips `Mic:main.muted` when fresh (docs/console-face.md 5f)
 --   Face:main.character / .shown          the setting `face.character` (`bit` when none) and the name that is drawn (that character when `Character:<name>` is on the graph, the baby otherwise) (docs/console-face.md 5g)
 --   Face:main.cue / .cue_at               a cue (docs/console-face.md 5j) the seat sets by one write (`Face:main.cue = 'done'`); `cue_at` is the clock at that write; the beat lets the cue go after `cue_hold_s` (3 s, proposal), so the same name can be written again
+--   Face:main.working / .glow_*           THE GLOW (docs/console-face.md 5f2): `working` is the seat's own state (a turn is open or the head peer is not idle: the fact the page's `busy` reads); the `glow_*` constants are the numbers every renderer applies. The EVENTS are rows of the route's `glow` (packs/door_state.c1f).
 -- The activity rows (`Activity:main`) are NOT here: the route reads them, only for a request on it (packs/door_state.c1f; a reader keeps the engine counting, docs/cliffvm.md "Activity").
 -- The boot fact `face_ns` names the namespace of the `graphlink-fs` peer of the console's machine (`legion-fs` for the Lenovo, `fs` for a peer on the same machine; docs/graph-link.md 18b); it is for the touch file only. No `face_ns`: no touch is read.
 -- CONSTANTS TRIED, NOT DECIDED (operator's yes awaited): `beat_s` 5 s, the anchors of the age `age_from` 1,000 and `age_to` 1,000,000 rows.
@@ -41,6 +42,16 @@ Face.state getter:
   ELSE WHEN ${'Chat:main'}['sleeping'] == True: 'asleep'
   ELSE: 'idle'
 
+-- ---- the glow: what is working (docs/console-face.md 5f2) -----------------------------------------------------------------------------------------------------------
+-- working = a turn is open (`Chat:main.open`) or the head peer says it is not idle: the same two facts the page's `busy` has always read (apps/barest.c1f/now_view.c1f); NOT a count of runs, there is no floor
+Face.working getter: this.opened or str(${'Vm:head'}['doing'] or 'idle') != 'idle'
+-- the numbers the renderers apply, moved here from ui/scene.js (a read lights a dot to 0.6 of a write, a cloud lights at most once every 0.7 s (42 frames), a lit target falls 0.004 a frame = 0.24 a second)
+Face.glow_read_level getter: 0.6
+Face.glow_write_level getter: 1
+Face.glow_min_gap_s getter: 0.7
+Face.glow_fade_per_s getter: 0.24
+Face.glow_const getter: {'read_level': this.glow_read_level, 'write_level': this.glow_write_level, 'min_gap_s': this.glow_min_gap_s, 'fade_per_s': this.glow_fade_per_s}
+
 -- ---- the mood, the status line, the feed ----------------------------------------------------------------------------------------------------------------------------------------------
 Face.weights getter:
   WHEN ${'Mood:main'}['rows'] == None or (${'Mood:main'}['total'] or 0) <= 0: {}
@@ -49,7 +60,7 @@ Face.mood getter: ({'word': ${'Mood:main'}['word'], 'weights': this.weights, 'di
 Face.mood_file getter: str(this.mood)
 Face.status getter: 'memo: ' + this.state + (' ' + this.stage if this.state in ['thinking', 'writing'] and this.stage != '' else '') + (' ' + str(this.waiting) if this.state == 'waiting' else '') + (' · listening' if ${'membrane::VoiceRoom:main'}['listening'] == True else '')
 Face.status_file getter: this.status
--- THE FEED: what the console draws from, ONE dict (`GET /membrane/face` answers it with the activity rows added, packs/door_state.c1f). `shown` is the character the page draws (the baby when the graph has no such character); the console takes `character`.
+-- THE FEED: what the console draws from, ONE dict (`GET /membrane/face` answers it with the glow added, packs/door_state.c1f). `shown` is the character the page draws (the baby when the graph has no such character); the console takes `character`.
 Face.feed getter: {'character': this.character, 'shown': this.shown, 'paused': ${'membrane::Pause:main'}['paused'] == True, 'mood': this.mood, 'muted': this.mic_muted, 'cue': {'cue': str(this.cue or ''), 'at': this.cue_at or 0}, 'age': {'age': this.age, 'at': this.beat}, 'status': this.status, 'state': this.state, 'stage': this.stage, 'waiting': this.waiting}
 -- ---- the age: the journal's rows on a log scale; it never falls ---------------------------------------------------------------------------------------------------
 -- `rows` is the newest row of the journal (`c_journal` only grows: it is Memo's whole history), asked again at every beat. `age_top` is a stored property: the highest `age_now` has been; the setter raises it.

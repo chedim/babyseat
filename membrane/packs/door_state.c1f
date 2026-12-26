@@ -90,16 +90,29 @@ Request.st_stats_body getter: {'now': clock, 'midnight': clock - 3600 * ${localt
 -- MINDS (fieldpulse.minds(), the orbs' chat views): no loop session, no thinker log, no dream (lanes.py: the answer of a seat with no pulse)
 Request.st_minds_body getter: {'loops': {}, 'thinker': [], 'dreamer': []}
 Request.st_resume_model getter: strip(str(${this.jbody}['model'] or ''))
--- THE FACE'S FEED (docs/console-face.md 5f): `GET /membrane/face` answers `Face:main.feed` (character, paused, mood, muted, cue, age, status line; packs/face.c1f) with `at` (the clock) and `activity` {at, window_s, rows}: the rows of
--- `Activity:main` the console lights, the busiest first, the first `fc_cap` (30, a proposal), without the seat's own noise (the `Face:` and `Request:` entities, and the `File:` entities of the peers). THE ROUTE IS THE CONSUMER of the activity: the engine counts only while
--- `Activity:main` is read (docs/cliffvm.md, "Activity"), so it is read ONLY for a request on this route. The console asks about once a second; an answer is the proof that the seat is alive, a failed request is a seat that is gone (there is no age on the answer to judge).
+-- THE FACE'S FEED (docs/console-face.md 5f): `GET /membrane/face` answers `Face:main.feed` (character, paused, mood, muted, cue, age, status line; packs/face.c1f) with `at` (the clock) and `glow`. The console asks about once a second; an answer is the proof that
+-- the seat is alive, a failed request is a seat that is gone (there is no age on the answer to judge).
+-- THE GLOW (docs/console-face.md 5f2): ONE description of what is working and what lights up, for every renderer (the page, the console, Babydroid): {at, working, head, rows, + the constants of Face:main}. `working` is `Face:main.working`. `rows` are the EVENTS since
+-- the last look, in one format {k, eid, prop, kind: 'write'|'read', at, ns, writer}, and only WHILE WORKING (an idle seat has none: there is no floor to subtract): the journal's writes after the key `after` (newest first, as `/ui/fieldvm/writes`), then the
+-- getters that ran in the last window of `Activity:main` (busiest first, kind 'read'), all without the seat's own noise (the `Face:`, `Request:` and `File:` entities), cut to the first `fc_cap` (30, a proposal). `head` is the key to ask from next (empty while the journal is empty: `after=` with nothing is a good look from the start); without
+-- `after` there are no rows (the first look only learns the head). `ns` is the namespace the entity lives in (`seat` for the seat's own), `writer` the namespace of the peer that wrote (`seat` for the seat or one of its rules, and for a read).
+-- THE ROUTE IS THE CONSUMER of the activity: the engine counts only while `Activity:main` is read, so it is read ONLY for a request on this route while working.
 Request.fc_on getter: this.route == '/membrane/face'
 Request.fc_cap getter: 30
-Request.fc_rows getter: head([{'kind': r['kind'], 'eid': r['eid'], 'prop': r['prop'], 'n': r['n']} for r in (${'Activity:main'}['rows'] or []) if before(str(r['eid']), ':') not in ['Face', 'Request'] and not ('File:' in str(r['eid']))], this.fc_cap) if this.fc_on else None
+Request.fc_after getter: strip(concat([r[1] for r in this.qpairs if r[0] == 'after'], [''])[0])
+Request.fc_from getter: len([r for r in this.qpairs if r[0] == 'after']) > 0
+Request.fc_work getter: ${'Face:main'}['working'] == True if this.fc_on else None
+-- (a `sql(...)` is None until it has run: the answer waits for both, as the writes route does)
+Request.fc_hq getter: sql("SELECT k AS head FROM c_journal ORDER BY k DESC LIMIT 1") if this.fc_on else None
+Request.fc_head getter: (${this.fc_hq[0]}['head'] if len(this.fc_hq) > 0 else '') if this.fc_hq != None else None
+Request.fc_wq getter: (sql("SELECT k, json_extract(body, '$.writer') AS writer, json_extract(body, '$.eid') AS eid, json_extract(body, '$.prop') AS prop, json_extract(body, '$.ts') AS ts FROM c_journal WHERE k > ?1 AND json_extract(body, '$.op') = 'write' ORDER BY k DESC LIMIT ?2", this.fc_after, this.fc_cap * 4) if (this.fc_work and this.fc_from) else []) if this.fc_on else None
+Request.fc_wrows getter: [{'k': r['k'], 'eid': str(r['eid']), 'prop': str(r['prop']), 'kind': 'write', 'at': r['ts'], 'ns': before(str(r['eid']), '::') if '::' in str(r['eid']) else 'seat', 'writer': replace(str(r['writer']), 'link:', '') if startswith(str(r['writer']), 'link:') else 'seat'} for r in this.fc_wq if before(str(r['eid']), ':') not in ['Face', 'Request'] and not ('File:' in str(r['eid']))] if this.fc_wq != None else None
+Request.fc_rrows getter: [{'k': 'r' + str(${'Activity:main'}['at']) + ':' + str(r['eid']) + '.' + str(r['prop']), 'eid': str(r['eid']), 'prop': str(r['prop']), 'kind': 'read', 'at': ${'Activity:main'}['at'], 'ns': before(str(r['eid']), '::') if '::' in str(r['eid']) else 'seat', 'writer': 'seat'} for r in (${'Activity:main'}['rows'] or []) if r['kind'] == 'getter' and before(str(r['eid']), ':') not in ['Face', 'Request'] and not ('File:' in str(r['eid']))] if this.fc_on and this.fc_work else []
+Request.fc_glow getter: None if (this.fc_head == None or this.fc_wrows == None) else dict(concat([['at', clock], ['working', this.fc_work], ['head', this.fc_head], ['rows', head(concat(this.fc_wrows, this.fc_rrows), this.fc_cap)]], [[k, ${'Face:main'}['glow_const'][k]] for k in keys(${'Face:main'}['glow_const'])])) if this.fc_on else None
 Request.fc_feed getter: ${'Face:main'}['feed'] if this.fc_on else None
-Request.fc_body getter: {'at': clock, 'character': ${this.fc_feed}['character'], 'shown': ${this.fc_feed}['shown'], 'paused': ${this.fc_feed}['paused'], 'mood': ${this.fc_feed}['mood'], 'muted': ${this.fc_feed}['muted'], 'cue': ${this.fc_feed}['cue'], 'age': ${this.fc_feed}['age'], 'status': ${this.fc_feed}['status'], 'state': ${this.fc_feed}['state'], 'stage': ${this.fc_feed}['stage'], 'waiting': ${this.fc_feed}['waiting'], 'activity': {'at': ${'Activity:main'}['at'], 'window_s': ${'Activity:main'}['window_s'], 'rows': this.fc_rows}}
+Request.fc_body getter: {'at': clock, 'character': ${this.fc_feed}['character'], 'shown': ${this.fc_feed}['shown'], 'paused': ${this.fc_feed}['paused'], 'mood': ${this.fc_feed}['mood'], 'muted': ${this.fc_feed}['muted'], 'cue': ${this.fc_feed}['cue'], 'age': ${this.fc_feed}['age'], 'status': ${this.fc_feed}['status'], 'state': ${this.fc_feed}['state'], 'stage': ${this.fc_feed}['stage'], 'waiting': ${this.fc_feed}['waiting'], 'glow': this.fc_glow}
 Request.r_state getter:
-  WHEN this.route == '/membrane/face': {'status': 503, 'body': {'error': 'no face'}} if this.fc_feed == None else {'status': 200, 'body': this.fc_body}
+  WHEN this.route == '/membrane/face': {'status': 503, 'body': {'error': 'no face'}} if this.fc_feed == None else ({'status': 200, 'body': this.fc_body} if this.fc_glow != None else None)
   ELSE WHEN this.route == '/membrane/quota': {'status': 200, 'body': this.st_quota_body}
   ELSE WHEN this.route == '/membrane/stats': {'status': 200, 'body': this.st_stats_body}
   ELSE WHEN this.route == '/membrane/minds': {'status': 200, 'body': this.st_minds_body}

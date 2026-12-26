@@ -1,4 +1,4 @@
-//! The face feed (docs/console-face.md 5f): the console asks the door, about once a second, `GET /membrane/face` and gets what Memo is, feels and does (the character, whether the seat is paused, the mood, the mic, the cue, the age, the status line, the activity rows); a request that fails is a seat that is gone. The seat writes NO face file. The one file left is the console's `face/touch.json` that the seat reads through the REAL graphlink-fs program of `CLIFFVM_DIST/bin/graphlink-fs`.
+//! The face feed (docs/console-face.md 5f): the console asks the door, about once a second, `GET /membrane/face` and gets what Memo is, feels and does (the character, whether the seat is paused, the mood, the mic, the cue, the age, the status line, the glow); a request that fails is a seat that is gone. The seat writes NO face file. The one file left is the console's `face/touch.json` that the seat reads through the REAL graphlink-fs program of `CLIFFVM_DIST/bin/graphlink-fs`.
 #![cfg(all(feature = "bin", unix))]
 mod common;
 
@@ -95,7 +95,7 @@ fn the_route_answers_what_memo_is_and_feels_and_the_seat_writes_no_face_file() {
     assert_eq!(f["paused"], false);
     assert_eq!(f["muted"], true, "the microphone is muted unless a voice peer says it listens");
     assert_eq!(f["cue"]["cue"], "");
-    assert!(f["activity"].is_object() && f["activity"]["rows"].is_array(), "{f}");
+    assert!(f["glow"]["rows"].is_array() && f["glow"]["working"] == false && f.get("activity").is_none(), "{f}");
     // a message waits for an answer: the line says so, and says idle again when it is answered
     call(run.port, "entity_write", json!({"spec": "Chat:main", "prop": "waiting", "value": ["membrane::Chat:main:message:9"]}));
     until(30, "the line never said waiting", || face(run.port)["status"] == "memo: waiting 1");
@@ -253,32 +253,4 @@ fn a_cue_the_seat_sets_is_in_the_answer_and_is_let_go_so_the_same_cue_can_come_a
     // another name
     call(run.port, "entity_write", json!({"spec": "Face:main", "prop": "cue", "value": "notify"}));
     until(30, "the next cue never reached the answer", || face(run.port)["cue"]["cue"] == "notify");
-}
-
-#[test]
-fn the_activity_of_the_seat_is_in_the_answer_the_console_lights_its_graph_from() {
-    let (dir, root) = (tmp("seat"), tmp("root"));
-    let name = format!("f{}x{}", std::process::id() % 100000, common::unique().rsplit('-').next().unwrap());
-    let _names = Names(name.clone());
-    let run = seat(&dir, &root, &name);
-    until(60, "the fs peer never came up", || read(run.port, "Vm:fs", "link").contains("up"));
-    // work on the graph: a getter reads and a setter fires on an entity of the seat's own (not the face's, the requests' or the files')
-    let busy = |run: &Run, v: &str| call(run.port, "entity_write", json!({"spec": "Chat:main", "prop": "waiting", "value": [v]}));
-    let mut k = 0;
-    until(60, "the answer never carried a row of the work", || {
-        k += 1; busy(&run, &format!("membrane::Chat:main:message:{k}"));
-        face(run.port)["activity"]["rows"].as_array().map_or(false, |r| !r.is_empty())
-    });
-    let a = face(run.port)["activity"].clone();
-    assert!(a["at"].as_f64().unwrap() > 1.0e9, "a window with rows says when: {a}");
-    for r in a["rows"].as_array().unwrap() {
-        assert!(r["kind"] == "getter" || r["kind"] == "setter", "the player's two kinds: {r}");
-        let eid = r["eid"].as_str().unwrap();
-        assert!(r["n"].as_f64().unwrap() >= 1.0 && r["prop"].is_string(), "{r}");
-        assert!(!eid.starts_with("Face:") && !eid.starts_with("Request:") && !eid.contains("File:"), "the seat's own noise is not a row: {r}");
-    }
-    assert!(a["rows"].as_array().unwrap().len() <= 30, "the rows are cut");
-    call(run.port, "entity_write", json!({"spec": "Chat:main", "prop": "waiting", "value": []}));
-    // the rows are the busiest first: the work above is ahead of the beats of the idle seat (n 1 each), so a player can tell them apart by n
-    assert!(a["rows"][0]["n"].as_f64().unwrap() >= a["rows"].as_array().unwrap().last().unwrap()["n"].as_f64().unwrap(), "busiest first: {a}");
 }

@@ -21,7 +21,8 @@ IMPORT shell_view 1
 -- THE FLAT CHAT (docs/messenger.md): the rows come oldest first. The person's row has no `sent_by` and no `response`; the ANSWER is a row of its own, `sent_by: 'reactor'` with an empty `text` and the answer in `response`.
 -- A row the seat or a goal worker sent (`sent_by` 'seat') is neither: it is chatter, folded with the history.
 NowView.msgs getter: fold([], [concat(acc, [{'i': len(acc), 'text': str(${m}['text'] or ''), 'state': str(${m}['state'] or 'queued'), 'resp': str(${m}['response'] or ''), 'by': str(${m}['sent_by'] or ''), 'id': str(${m}['id'] or ''), 'at': ${m}['at'], 'mood': str(${m}['mood'] or '')}]) for m in (this.chat or [])])
-NowView.busy getter: len([m for m in (${this.sv}['minds'] or []) if str(${m}['id']) in ['Vm:react', 'Vm:head'] and str(${m}['doing']) != 'idle']) > 0
+-- WORKING is the seat's (the glow of `GET /membrane/face`, docs/console-face.md 5f2: a turn is open or the head peer is not idle), asked again on the shell's tick; this page decides nothing of it
+NowView.busy getter: ${this.gl}['working'] == True
 NowView.people getter: [x for x in (this.msgs or []) if ${x}['by'] == '']
 NowView.replies getter: [x for x in (this.msgs or []) if ${x}['by'] == 'reactor']
 NowView.last_reply getter: fold(-1, [${x}['i'] if ${x}['i'] > acc else acc for x in (this.replies or [])])
@@ -114,13 +115,6 @@ NowView.links getter:
 -- the pair keys once (`from>to`, the two ends differing): counting each distinct pair by rescanning every link blew the page engine's step budget on a seat with ~1500 read links, and every read wire and getter pulse went with it
 NowView.link_keys getter: [${r}['from'] + '>' + ${r}['to'] for r in (this.links or []) if ${r}['from'] != ${r}['to']]
 NowView.link_counts getter: [{'k': k, 'n': len([x for x in (this.link_keys or []) if x == k])} for k in distinct(this.link_keys or [])]
-NowView.link_counts on-setter now-view-rchg:
-  WHEN this.link_counts != None:
-    old = ${'NowView:main'}['rprev']
-    chg = [${c}['k'] for c in this.link_counts if old != None and len([o for o in old if ${o}['k'] == ${c}['k'] and ${o}['n'] == ${c}['n']]) == 0]
-    prev = ${'NowView:main'}['rhit'] or []
-    ('NowView:main').rhit = [{'k': ${c}['k'], 'f': 'a'} for c in this.link_counts] if old == None else (concat([h for h in prev if not (${h}['k'] in chg)], [{'k': k, 'f': 'b' if len([h for h in prev if ${h}['k'] == k and ${h}['f'] == 'a']) > 0 else 'a'} for k in chg]) if len(chg) > 0 else prev)
-    ('NowView:main').rprev = this.link_counts
 
 -- A POLL THAT WAS ASKED AND NEVER CAME BACK (the seat restarted under an open page) is asked again once it is overdue: 30 s, past the 20 s the request waits (tried, not decided)
 -- ---- the VITALS STRIP: the worst thing first ----
@@ -147,8 +141,9 @@ NowView.rpairs getter: [{'p': (before(${c}['k'], '>') + '>' + after(${c}['k'], '
 NowView.wpairs getter: [{'p': (before(${h}['k'], '>') + '>' + after(${h}['k'], '>')) if before(${h}['k'], '>') < after(${h}['k'], '>') else (after(${h}['k'], '>') + '>' + before(${h}['k'], '>')), 'n': 3} for h in (this.whit or [])]
 NowView.allp getter: concat(this.rpairs or [], [x for x in (this.wpairs or []) if not (${x}['p'] in [${r}['p'] for r in (this.rpairs or [])])])
 NowView.edges3 getter: [{'a': before(u, '>'), 'b': after(u, '>'), 'w': fold(0, [acc + ${x}['n'] for x in (this.allp or []) if ${x}['p'] == u])} for u in distinct([${x}['p'] for x in (this.allp or [])]) if before(u, '>') in [${p}['ns'] for p in (this.peers or [])] and after(u, '>') in [${p}['ns'] for p in (this.peers or [])]]
-NowView.pulses3 getter: concat([{'k': ${h}['k'] + '#r', 'f': ${h}['f'], 'a': before(${h}['k'], '>'), 'b': after(${h}['k'], '>')} for h in (this.rhit or [])], [{'k': ${h}['k'] + '#w', 'f': ${h}['f'], 'n': ${h}['n'], 'a': before(${h}['k'], '>'), 'b': after(${h}['k'], '>')} for h in (this.whit or [])])
-NowView.scene3d getter: {'peers': [{'id': ${p}['ns'], 'title': join([str(${o}['title']) for o in (this.roles or []) if ${o}['ns'] == ${p}['ns']], '') or ${p}['ns'], 'what': join([str(${o}['what']) for o in (this.roles or []) if ${o}['ns'] == ${p}['ns']], '') or 'A connected peer', 'n': num(${p}['n'] or 0), 'bad': len([a for a in (this.alerts or []) if ${a}['ns'] == ${p}['ns']]) > 0, 'sub': (str(len(this.stuck)) + ' stuck') if len([a for a in (this.alerts or []) if ${a}['ns'] == ${p}['ns']]) > 0 else '', 'issues': len([x for x in (${this.sv}['issues'] or []) if ${x}['peer'] == ${p}['ns']]), 'down': len([m for m in concat(${this.sv}['minds'] or [], ${this.sv}['links'] or []) if str(${m}['id']) == 'Vm:' + str(${p}['ns']) and str(${m}['link'] or '') not in ['', 'up']]) > 0} for p in (this.peers or []) if ${p}['ns'] != 'page'], 'hub': 'page', 'edges': this.edges3 or [], 'pulses': this.pulses3 or [], 'entities': [{'id': str(${g}['id']), 'peer': before(str(${g}['id']), '::') if '::' in str(${g}['id']) else 'seat'} for g in (this.gets or [])], 'busy': this.busy, 'mood': ${this.sv}['mood']}
+-- what just moved, from the seat's glow rows (one format for every renderer): a row is a pulse from the peer that wrote (or the seat, for a read) to the peer the entity lives in; its own key says it is new, a read keeps `#r`, a write `#w`
+NowView.pulses3 getter: [{'k': ${r}['k'] + ('#w' if ${r}['kind'] == 'write' else '#r'), 'f': 'a', 'n': 1, 'a': ${r}['writer'], 'b': ${r}['ns']} for r in (${this.gl}['rows'] or [])]
+NowView.scene3d getter: {'peers': [{'id': ${p}['ns'], 'title': join([str(${o}['title']) for o in (this.roles or []) if ${o}['ns'] == ${p}['ns']], '') or ${p}['ns'], 'what': join([str(${o}['what']) for o in (this.roles or []) if ${o}['ns'] == ${p}['ns']], '') or 'A connected peer', 'n': num(${p}['n'] or 0), 'bad': len([a for a in (this.alerts or []) if ${a}['ns'] == ${p}['ns']]) > 0, 'sub': (str(len(this.stuck)) + ' stuck') if len([a for a in (this.alerts or []) if ${a}['ns'] == ${p}['ns']]) > 0 else '', 'issues': len([x for x in (${this.sv}['issues'] or []) if ${x}['peer'] == ${p}['ns']]), 'down': len([m for m in concat(${this.sv}['minds'] or [], ${this.sv}['links'] or []) if str(${m}['id']) == 'Vm:' + str(${p}['ns']) and str(${m}['link'] or '') not in ['', 'up']]) > 0} for p in (this.peers or []) if ${p}['ns'] != 'page'], 'hub': 'page', 'edges': this.edges3 or [], 'pulses': this.pulses3 or [], 'entities': [{'id': str(${g}['id']), 'peer': before(str(${g}['id']), '::') if '::' in str(${g}['id']) else 'seat'} for g in (this.gets or [])], 'busy': this.busy, 'glow': {'read_level': ${this.gl}['read_level'], 'write_level': ${this.gl}['write_level'], 'min_gap_s': ${this.gl}['min_gap_s'], 'fade_per_s': ${this.gl}['fade_per_s']}, 'mood': ${this.sv}['mood']}
 NowView.items getter:
   a = fold([], [concat(acc, [{'n': 'a' + str(len(acc)), 'p': 'DomNode:now:asks', 'c': ${x}['c'], 't': ${x}['t']}]) for x in (this.lines_ask or [])])
   s = fold([], [concat(acc, [{'n': 't' + str(len(acc)), 'p': 'DomNode:now:ex', 'c': ${x}['c'], 't': ${x}['t']}]) for x in (this.lines_st or [])])
@@ -500,6 +495,13 @@ Shell.tick on-setter now-view-ask-writes:
     ('NowView:main').wait_w = True
     ('NowView:main').last_w = this.tick
     ('Fetch:now:writes').request = {'timeout_s': 20, 'id': 'now-w-' + str(n), 'url': '/ui/fieldvm/writes?' + ('after=' + str(${'NowView:main'}['wcur']) + '&' if ${'NowView:main'}['wcur'] != None else '') + 'n=200'}
+Shell.tick on-setter now-view-ask-glow:
+  WHEN this.open and ${'Nav:now'}['active'] == True and (not ${'NowView:main'}['wait_l'] or this.tick - (${'NowView:main'}['last_l'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_l'] or 0) >= this.status_ms / 1000:
+    n = (${'NowView:main'}['seq_l'] or 0) + 1
+    ('NowView:main').seq_l = n
+    ('NowView:main').wait_l = True
+    ('NowView:main').last_l = this.tick
+    ('Fetch:now:glow').request = {'timeout_s': 20, 'id': 'now-l-' + str(n), 'url': '/membrane/face' + ('?after=' + str(${'NowView:main'}['lcur']) if ${'NowView:main'}['lcur'] != None else '')}
 Shell.tick on-setter now-view-ask-reads:
   WHEN this.open and ${'Nav:now'}['active'] == True and (not ${'NowView:main'}['wait_g'] or this.tick - (${'NowView:main'}['last_g'] or 0) >= 30) and not ${'Conn:page'}['hidden'] and this.tick - (${'NowView:main'}['last_g'] or 0) >= this.status_ms / 1000:
     n = (${'NowView:main'}['seq_g'] or 0) + 1
@@ -514,6 +516,11 @@ Fetch.nowj on-setter now-view-machine-got:
   ELSE WHEN this.eid == 'Fetch:now:reads' and this.nowj != None:
     ('NowView:main').wait_g = False
     ('NowView:main').gets = ${${this.nowj}['body']}['getters'] if ${this.nowj}['ok'] and ${${this.nowj}['body']}['getters'] != None else (${'NowView:main'}['gets'] or [])
+  ELSE WHEN this.eid == 'Fetch:now:glow' and this.nowj != None:
+    ('NowView:main').wait_l = False
+    gb = ${${this.nowj}['body']}['glow']
+    ('NowView:main').gl = gb if ${this.nowj}['ok'] and gb is Dict else ${'NowView:main'}['gl']
+    ('NowView:main').lcur = ${gb}['head'] if ${this.nowj}['ok'] and gb is Dict and ${gb}['head'] is Text else ${'NowView:main'}['lcur']
   ELSE WHEN this.eid == 'Fetch:now:writes' and this.nowj != None:
     ('NowView:main').wait_w = False
     rows = ${${this.nowj}['body']}['rows'] or []

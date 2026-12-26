@@ -38,3 +38,24 @@ f.drain();
 const lines = JSON.parse(f.get('NowView:main')).lines_st;
 assert.match(lines[lines.length - 1].t, /^Answered at \d\d:\d\d in 01:23$/);
 console.log('ok now_view answered at');
+
+// the glow is the seat's (docs/console-face.md 5f2): `busy`, the pulses and the constants of the graph are read from its answer, the page decides none of them
+f.write('NowView:main', 'gl', JSON.stringify({ working: false, rows: [], read_level: 0.6, write_level: 1, min_gap_s: 0.7, fade_per_s: 0.24 }), now);
+f.drain();
+let nv = JSON.parse(f.get('NowView:main'));
+assert.equal(nv.busy, false); assert.equal(nv.scene3d.busy, false); assert.deepEqual(nv.scene3d.pulses, []);
+assert.deepEqual(nv.scene3d.glow, { read_level: 0.6, write_level: 1, min_gap_s: 0.7, fade_per_s: 0.24 });
+f.write('NowView:main', 'gl', JSON.stringify({ working: true, rows: [{ k: '000000000007', eid: 'os::File:a', kind: 'write', at: 1, ns: 'os', writer: 'fs' }, { k: 'r1:Chat:main.waiting', eid: 'Chat:main', kind: 'read', at: 1, ns: 'seat', writer: 'seat' }], read_level: 0.6, write_level: 1, min_gap_s: 0.7, fade_per_s: 0.24 }), now);
+f.drain();
+nv = JSON.parse(f.get('NowView:main'));
+assert.equal(nv.busy, true); assert.equal(nv.scene3d.busy, true);
+assert.deepEqual(nv.scene3d.pulses.map((p) => [p.k, p.a, p.b]), [['000000000007#w', 'fs', 'os'], ['r1:Chat:main.waiting#r', 'seat', 'seat']]);
+console.log('ok now_view glow');
+// the answer of the route reaches `gl`, and its `head` is where the next look starts
+f.load('Fetch:now:glow', 'Fetch', '{}');
+f.write('NowView:main', 'wait_l', 'true', now);
+f.write('Fetch:now:glow', 'request_result', JSON.stringify({ status: 'ok', http_status: 200, body: JSON.stringify({ glow: { working: true, head: '000000000042', rows: [], read_level: 0.6, write_level: 1, min_gap_s: 0.7, fade_per_s: 0.24 } }) }), now);
+f.drain();
+nv = JSON.parse(f.get('NowView:main'));
+assert.equal(nv.lcur, '000000000042'); assert.equal(nv.gl.working, true); assert.equal(nv.wait_l, false);
+console.log('ok now_view glow route');
