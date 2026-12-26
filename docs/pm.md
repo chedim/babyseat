@@ -53,6 +53,29 @@ Three getters of a `Project` produce the text; nothing is written until a path i
 
 (pack: `pm_export.c1f`; tests: `pm_1143.rs`, the text parsed back and the file entity read.)
 
+## GitHub issues (pack `pm_github.c1f`)
+
+A project can be tied to one repository's issues. The tie is an entity, `GithubSync:<name>`:
+
+| property | meaning |
+|---|---|
+| `repo` | `owner/name` |
+| `project` | the project's id (`Project:memo`) |
+| `token_env` | the NAME of the environment variable that holds the token (`GITHUB_TOKEN`), never the token: it is sent as the request's `bearer_env`, which the http peer reads from its own environment. Without it the calls are anonymous (public repositories, GitHub's low limit) |
+| `api` | the API base, `https://api.github.com` unless it says otherwise (GitHub Enterprise) |
+| `per_page` | the page size of a pull, 100 unless it says otherwise (the API's own largest) |
+| `pull` | written with any value to ask for a pull |
+| `problem` (getter) | why the tie cannot be used: a `repo` that is not `owner/name`, no `project`, a `token_env` that is not a variable name; a refused pull writes it to `refused` and asks for nothing |
+| `error`, `pulled` | what the last pull said: the reason it failed, or the count of issues it read |
+
+**Pull.** Writing `pull` asks the http peer for `GET <api>/repos/<repo>/issues?state=all&per_page=<n>&page=1` (a `Fetch` handle, `Fetch:pm-gh:<name>:pull`; docs/graph-link.md 18d), and asks the next page while a page comes back full. Every issue that is not a pull request becomes `PmTask:<project key>:gh-<number>` of the project: `title`, `notes` (the issue's address), `labels`, `owner` (the assignee's login), `gh_number`, `gh_state` (what GitHub said: `open` or `closed`). A closed issue moves its task to `done` and a reopened one to `todo`, through the status door (`to`), so its rules apply (a refusal is on the task's `refused`). The fields are taken the first time an issue is seen; after that only the state follows GitHub, so what the person edited (a title, `estimate`, `due`, `milestone`, `sprint`) stays.
+
+**Push.** A task that has a `gh_number` and a `GithubSync` for its project, when its status becomes `done` while GitHub says `open` (or the other way round), asks `PATCH <api>/repos/<repo>/issues/<number>` with `{"state": "closed"}` (`open` for any status but done); when GitHub answers, `gh_state` is what it says, so a status that came from a pull is never pushed back. A failed push is on the task as `gh_error`.
+
+Not built: a pull of comments, milestones or assignees other than the first; creating an issue from a task; following the `Link` header (a page is asked for while the last one was full); a rate-limit wait.
+
+Tests (`pm_1143.rs`) run the pack on a FAKE peer: the request the seat makes is read from what it forwards to the http peer, and the peer's answer is written on `http::Fetch:<handle>:<n>` the way the link feeds it. No request leaves the machine; the real peer and a real GitHub were not run.
+
 ## The page: Board and Timeline
 
 Two tabs the app adds to the page (the view-pack contract of `shell_view.c1f`, docs/ui-rebuild-plan.md): `Nav:board` ("Board", order 30) and `Nav:timeline` ("Timeline", order 31). They are page packs of the app folder (they `IMPORT dom`, so the door's `GET /ui/fieldvm` sends them to the page with the barest app's own, and they run in the page's engine): `pm_data.c1f` (the one read both tabs share), `board_view.c1f`, `timeline_view.c1f`. They only read: nothing on the page writes a task (Memo and the person do, through the entities).

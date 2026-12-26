@@ -2,6 +2,7 @@
 //! that read the graph. The packs run in the host on a FAKE CLOCK (a settable time: nothing sleeps); every check is a write and a read through the entities.
 mod common;
 
+use cliffvm::fields::LinkVal;
 use cliffvm::host::{Host, Options};
 use serde_json::{json, Map, Value as J};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -30,7 +31,7 @@ fn unbooted() -> (Host, Clock) {
     c.set(T0);
     let cc = c.0.clone();
     let h = Host::open({ let mut o = Options::new(None); o.effects = false; o.clock = Box::new(move || f64::from_bits(cc.load(Ordering::SeqCst))); o }).unwrap();
-    for (n, p) in [("entity", "membrane/packs/entity.c1f"), ("boot", "membrane/packs/boot.c1f"), ("fs", "membrane/packs/fs.c1f"), ("pm", "membrane/apps/pm.c1f/pm.c1f"), ("pm_export", "membrane/apps/pm.c1f/pm_export.c1f")] {
+    for (n, p) in [("entity", "membrane/packs/entity.c1f"), ("boot", "membrane/packs/boot.c1f"), ("fs", "membrane/packs/fs.c1f"), ("fetch", "membrane/packs/fetch.c1f"), ("pm", "membrane/apps/pm.c1f/pm.c1f"), ("pm_export", "membrane/apps/pm.c1f/pm_export.c1f"), ("pm_github", "membrane/apps/pm.c1f/pm_github.c1f")] {
         h.load_pack(n, &text(p)).unwrap_or_else(|e| panic!("pack {n}: {e}"));
     }
     h.rebuild();
@@ -409,3 +410,157 @@ fn writing_a_path_writes_the_file_entity_of_the_fs_peer_and_clears_the_path() {
     assert_eq!(again.len(), 1);
     assert!(again[0].2.as_str().unwrap().contains("Brand new"), "the same path again is a fresh export");
 }
+
+// ---- the GitHub sync, on a fake http peer ----
+/// what the seat has asked of the http peer since the last call: the props of each request entity, by id
+fn asked(h: &Host) -> std::collections::BTreeMap<String, Map<String, J>> {
+    let mut m: std::collections::BTreeMap<String, Map<String, J>> = Default::default();
+    for (e, p, v, _) in h.take_forwarded(&|ns| ns == "http") {
+        let row = m.entry(e).or_default();
+        if p.is_empty() { for (k, x) in v["props"].as_object().into_iter().flatten() { if !x.is_null() { row.insert(k.clone(), x.clone()); } } } else { row.insert(p, v); }   // a birth carries its props, a write one
+    }
+    m
+}
+/// the peer's answer, as the link feeds it: the entity `http::Fetch:<handle>:<n>` with the response props
+fn answer(h: &Host, id: &str, status: u32, body: &str) {
+    let ok = status != 0;
+    let mut p = props(json!({"finished": true, "status": if ok { "ok" } else { "error" }, "head": if ok { format!("{status} OK") } else { "connection refused".to_string() }, "ms": 5, "started": 1.0}));
+    if ok { p.insert("http_status".into(), json!(status)); p.insert("headers".into(), json!({})); p.insert("body".into(), json!(body)); }
+    h.feed_val(id, LinkVal::Props(p), 2.0); h.pump();
+}
+fn props(v: J) -> Map<String, J> { v.as_object().unwrap().clone() }
+fn gh() -> (Host, Clock) {
+    let (h, c) = seat();
+    h.set_linked("http", true);
+    put(&h, "GithubSync:memo", "GithubSync", json!({"repo": "acme/widgets", "project": "Project:memo", "token_env": "GH_TOKEN"}));
+    (h, c)
+}
+const ISSUES: &str = r#"[
+ {"number": 1, "title": "Crash on start", "state": "open", "html_url": "https://github.com/acme/widgets/issues/1", "labels": [{"name": "bug"}, {"name": "p1"}], "assignee": {"login": "ann"}},
+ {"number": 2, "title": "Old thing", "state": "closed", "html_url": "https://github.com/acme/widgets/issues/2", "labels": [], "assignee": null},
+ {"number": 3, "title": "A pull request", "state": "open", "html_url": "x", "labels": [], "pull_request": {"url": "y"}}
+]"#;
+const TWO: &str = r#"[{"number": 1, "title": "A", "state": "open", "html_url": "u", "labels": []}, {"number": 2, "title": "B", "state": "open", "html_url": "u", "labels": []}]"#;
+const PULL1: &str = "http::Fetch:pm-gh:memo:pull:1";
+
+#[test]
+fn a_pull_asks_the_http_peer_for_the_issues_with_the_token_by_name_only() {
+    let (h, _c) = gh();
+    w(&h, "GithubSync:memo", "pull", json!(1));
+    let a = asked(&h);
+    let r = a.get(PULL1).unwrap_or_else(|| panic!("no request in {a:?}"));
+    assert_eq!(r["url"], json!("https://api.github.com/repos/acme/widgets/issues?state=all&per_page=100&page=1"));
+    assert_eq!(r["bearer_env"], json!("GH_TOKEN"), "the NAME of the variable: the peer reads its value from its own environment");
+    assert!(r["headers"]["user-agent"].is_string() && r["headers"]["accept"].is_string(), "{r:?}");
+    assert!(!serde_json::to_string(r).unwrap().to_lowercase().contains("authorization"), "no token and no Authorization header travel through the seat");
+}
+
+#[test]
+fn a_tie_that_cannot_be_used_asks_for_nothing_and_says_why() {
+    let (h, _c) = gh();
+    for (prop, bad, why) in [("repo", json!("widgets"), "owner/name"), ("repo", json!("a b/c"), "owner/name"), ("token_env", json!("my token"), "environment variable"), ("project", json!(""), "project")] {
+        let good = get(&h, "GithubSync:memo", prop);
+        w(&h, "GithubSync:memo", prop, bad.clone());
+        w(&h, "GithubSync:memo", "pull", json!(prop));
+        assert!(asked(&h).is_empty(), "{prop}={bad}: no request");
+        assert!(get(&h, "GithubSync:memo", "refused").as_str().unwrap_or("").contains(why), "{prop}={bad}: {:?}", get(&h, "GithubSync:memo", "refused"));
+        w(&h, "GithubSync:memo", prop, good);
+    }
+}
+
+#[test]
+fn the_issues_become_tasks_pull_requests_are_left_out_and_a_closed_issue_is_done() {
+    let (h, _c) = gh();
+    w(&h, "GithubSync:memo", "pull", json!(1));
+    asked(&h);
+    answer(&h, PULL1, 200, ISSUES);
+    let t1 = "PmTask:memo:gh-1";
+    assert_eq!((get(&h, t1, "title"), get(&h, t1, "state"), get(&h, t1, "owner"), get(&h, t1, "project")), (json!("Crash on start"), json!("todo"), json!("ann"), json!("Project:memo")));
+    assert_eq!(get(&h, t1, "labels"), json!(["bug", "p1"]));
+    assert_eq!((get(&h, t1, "gh_number"), get(&h, t1, "gh_state"), get(&h, t1, "notes")), (json!(1), json!("open"), json!("https://github.com/acme/widgets/issues/1")));
+    assert_eq!(get(&h, "PmTask:memo:gh-2", "state"), json!("done"));
+    assert!(get(&h, "PmTask:memo:gh-3", "title").is_null(), "a pull request is not an issue");
+    assert_eq!(get(&h, "GithubSync:memo", "pulled"), json!(2));
+    assert!(asked(&h).is_empty(), "a status that came from GitHub is not pushed back");
+}
+
+#[test]
+fn a_second_pull_follows_the_state_and_keeps_what_the_person_edited() {
+    let (h, _c) = gh();
+    w(&h, "GithubSync:memo", "pull", json!(1)); asked(&h); answer(&h, PULL1, 200, ISSUES);
+    w(&h, "PmTask:memo:gh-1", "title", json!("Crash on start (mine)"));
+    w(&h, "PmTask:memo:gh-1", "estimate", json!(3));
+    w(&h, "GithubSync:memo", "pull", json!(2));
+    let a = asked(&h);
+    assert!(a.contains_key("http::Fetch:pm-gh:memo:pull:2"), "a new request is a new entity of the peer: {a:?}");
+    let next = ISSUES.replacen("\"state\": \"open\"", "\"state\": \"closed\"", 1).replacen("\"state\": \"closed\", \"html_url\": \"https://github.com/acme/widgets/issues/2\"", "\"state\": \"open\", \"html_url\": \"https://github.com/acme/widgets/issues/2\"", 1);
+    answer(&h, "http::Fetch:pm-gh:memo:pull:2", 200, &next);
+    assert_eq!(get(&h, "PmTask:memo:gh-1", "state"), json!("done"), "closed on GitHub");
+    assert_eq!(get(&h, "PmTask:memo:gh-2", "state"), json!("todo"), "reopened on GitHub");
+    assert_eq!((get(&h, "PmTask:memo:gh-1", "title"), get(&h, "PmTask:memo:gh-1", "estimate")), (json!("Crash on start (mine)"), json!(3)));
+    assert_eq!(get(&h, "Project:memo", "total"), json!(2), "no second copy");
+    assert!(asked(&h).is_empty());
+}
+
+#[test]
+fn a_full_page_asks_for_the_next_one_and_a_short_page_ends_the_pull() {
+    let (h, _c) = gh();
+    w(&h, "GithubSync:memo", "per_page", json!(2));
+    w(&h, "GithubSync:memo", "pull", json!(1));
+    let a = asked(&h);
+    assert_eq!(a[PULL1]["url"], json!("https://api.github.com/repos/acme/widgets/issues?state=all&per_page=2&page=1"));
+    answer(&h, PULL1, 200, TWO);
+    let a = asked(&h);
+    assert_eq!(a["http::Fetch:pm-gh:memo:pull:2"]["url"], json!("https://api.github.com/repos/acme/widgets/issues?state=all&per_page=2&page=2"));
+    answer(&h, "http::Fetch:pm-gh:memo:pull:2", 200, r#"[{"number": 5, "title": "Last", "state": "open", "html_url": "u", "labels": []}]"#);
+    assert!(asked(&h).is_empty(), "one issue on a page of two: that was the last");
+    assert_eq!(get(&h, "Project:memo", "total"), json!(3));
+}
+
+#[test]
+fn a_failed_pull_says_so_and_creates_nothing() {
+    let (h, _c) = gh();
+    w(&h, "GithubSync:memo", "pull", json!(1)); asked(&h);
+    answer(&h, PULL1, 0, "");
+    assert!(get(&h, "GithubSync:memo", "error").as_str().unwrap_or("").contains("connection refused"), "{:?}", get(&h, "GithubSync:memo", "error"));
+    w(&h, "GithubSync:memo", "pull", json!(2)); asked(&h);
+    answer(&h, "http::Fetch:pm-gh:memo:pull:2", 403, r#"{"message": "API rate limit exceeded"}"#);
+    assert!(get(&h, "GithubSync:memo", "error").as_str().unwrap_or("").contains("403"), "{:?}", get(&h, "GithubSync:memo", "error"));
+    assert_eq!(get(&h, "Project:memo", "total"), json!(0));
+}
+
+#[test]
+fn done_here_closes_the_issue_there_and_the_answer_is_not_pushed_again() {
+    let (h, _c) = gh();
+    w(&h, "GithubSync:memo", "pull", json!(1)); asked(&h); answer(&h, PULL1, 200, ISSUES);
+    mv_k(&h, "memo:gh-1", "doing");
+    assert!(asked(&h).is_empty(), "doing is still open on GitHub");
+    mv_k(&h, "memo:gh-1", "done");
+    let a = asked(&h);
+    let (id, r) = a.iter().next().unwrap_or_else(|| panic!("no push")).clone();
+    assert_eq!(id, "http::Fetch:pm-gh:push:PmTask:memo:gh-1:1");
+    assert_eq!((r["method"].clone(), r["url"].clone(), r["bearer_env"].clone()), (json!("PATCH"), json!("https://api.github.com/repos/acme/widgets/issues/1"), json!("GH_TOKEN")));
+    assert_eq!(serde_json::from_str::<J>(r["body"].as_str().unwrap()).unwrap(), json!({"state": "closed"}));
+    answer(&h, id, 200, r#"{"number": 1, "state": "closed"}"#);
+    assert_eq!(get(&h, "PmTask:memo:gh-1", "gh_state"), json!("closed"));
+    assert!(asked(&h).is_empty());
+    mv_k(&h, "memo:gh-1", "todo");
+    let a = asked(&h);
+    let r = a.values().find(|r| r.contains_key("method")).expect("the reopen is pushed (the old request entity is deleted: that is no request)");
+    assert_eq!(serde_json::from_str::<J>(r["body"].as_str().unwrap()).unwrap(), json!({"state": "open"}));
+}
+
+#[test]
+fn a_failed_push_is_on_the_task_and_a_task_with_no_issue_pushes_nothing() {
+    let (h, _c) = gh();
+    task(&h, "plain", json!({"project": "Project:memo"}));
+    mv_k(&h, "memo:plain", "done");
+    assert!(asked(&h).is_empty(), "a task that is no issue pushes nothing");
+    w(&h, "GithubSync:memo", "pull", json!(1)); asked(&h); answer(&h, PULL1, 200, ISSUES);
+    mv_k(&h, "memo:gh-1", "done");
+    let id = asked(&h).keys().next().unwrap().clone();
+    answer(&h, &id, 401, r#"{"message": "Bad credentials"}"#);
+    assert!(get(&h, "PmTask:memo:gh-1", "gh_error").as_str().unwrap_or("").contains("401"), "{:?}", get(&h, "PmTask:memo:gh-1", "gh_error"));
+    assert_eq!(get(&h, "PmTask:memo:gh-1", "gh_state"), json!("open"), "GitHub did not take it");
+}
+fn mv_k(h: &Host, key: &str, to: &str) { w(h, &format!("PmTask:{key}"), "to", json!(to)); }

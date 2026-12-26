@@ -1,0 +1,71 @@
+PACK pm_github 1
+IMPORT pm 1
+IMPORT fetch 1
+RESIDENT GithubSync
+-- THE GITHUB ISSUES SYNC (docs/pm.md, "GitHub issues"): `GithubSync:<name> {repo, project, token_env, api?, per_page?}` ties a project to one repository. The calls are the http peer's (`Fetch:<x>.send` makes `http::Fetch:<x>:<n>`, packs/fetch.c1f):
+-- a PULL (write `pull`) reads the issues into tasks, a PUSH (a task's status, when it differs from what GitHub said) closes or reopens the issue. The token is NEVER here: `token_env` is the NAME of an environment variable and goes
+-- out as the request's `bearer_env`, which the http peer reads from its own environment. Nothing is kept of a request but its answer.
+
+GithubSync.pid getter: replace(str(this.project or ''), 'membrane::', '')
+GithubSync.pkey getter: after(this.pid, 'Project:')
+GithubSync.key getter: after(replace(this.eid, 'membrane::', ''), 'GithubSync:')
+GithubSync.base getter: str(this.api or 'https://api.github.com')
+GithubSync.per getter: this.per_page or 100
+-- why the tie cannot be used (a text, else null); it never echoes `token_env`, which is meant to be a name and may by mistake be a secret
+GithubSync.rp getter: str(this.repo or '')
+GithubSync.tok getter: str(this.token_env or '')
+GithubSync.tok_bad getter: this.token_env != None and (this.tok == '' or len([c for c in ['#', '.', '/', ':', '-', ' ', '=', ',', ';', '"', '$', '%', '@', '!'] if c in this.tok]) > 0 or head(this.tok, 1) in ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'])
+GithubSync.problem getter:
+  WHEN not ('/' in this.rp) or before(this.rp, '/') == '' or after(this.rp, '/') == '' or '/' in after(this.rp, '/') or ' ' in this.rp: 'the repo is owner/name'
+  ELSE WHEN not startswith(this.pid, 'Project:') or this.pkey == '': 'the project names the Project to fill: Project:<key>'
+  ELSE WHEN this.tok_bad: 'token_env is the name of an environment variable (letters, digits and _), the token itself is never written here'
+  ELSE: None
+
+-- ---- pull ----
+GithubSync.pull on-setter pm-gh-pull:
+  WHEN this.pull != None and this.problem != None:
+    this.refused = this.problem
+    this.pull = None
+  ELSE WHEN this.pull != None:
+    this.refused = None
+    this.error = None
+    this.pulled = 0
+    this.page = 1
+    this.pulls = (this.pulls or 0) + 1
+    ('Fetch:pm-gh:' + this.key + ':pull').send = {'id': 'pm-gh-' + this.key + '-' + str((this.pulls or 0) + 1) + '-1', 'url': this.base + '/repos/' + str(this.repo) + '/issues?state=all&per_page=' + str(this.per) + '&page=1', 'method': 'GET', 'headers': {'accept': 'application/vnd.github+json', 'user-agent': 'babyseat-pm'}, 'bearer_env': this.token_env}
+    this.pull = None
+
+-- the answer of a page: the issues (not the pull requests) become tasks of the project once, then only their state follows GitHub's; a full page asks for the next one
+Fetch.request_result on-setter pm-gh-pulled:
+  WHEN startswith(this.eid, 'Fetch:pm-gh:') and endswith(this.eid, ':pull') and this.request_result != None and (${this.request_result}['status'] != 'ok' or ${this.request_result}['http_status'] != 200):
+    ('GithubSync:' + before(after(this.eid, 'Fetch:pm-gh:'), ':pull')).error = 'the issues could not be read: ' + (str(${this.request_result}['head'] or 'the request failed') if ${this.request_result}['status'] != 'ok' else 'GitHub answered ' + str(${this.request_result}['http_status']))
+  ELSE WHEN startswith(this.eid, 'Fetch:pm-gh:') and endswith(this.eid, ':pull') and this.request_result != None and not (json(str(${this.request_result}['body'] or '')) is List):
+    ('GithubSync:' + before(after(this.eid, 'Fetch:pm-gh:'), ':pull')).error = 'GitHub answered with something that is not a list of issues'
+  ELSE WHEN startswith(this.eid, 'Fetch:pm-gh:') and endswith(this.eid, ':pull') and this.request_result != None:
+    sy = 'GithubSync:' + before(after(this.eid, 'Fetch:pm-gh:'), ':pull')
+    rows = json(str(${this.request_result}['body']))
+    issues = [x for x in rows if ${x}['pull_request'] == None]
+    (sy).error = None
+    (sy).pulled = (${sy}['pulled'] or 0) + len(issues)
+    FOR i IN issues:
+      ('PmTask:' + ${sy}['pkey'] + ':gh-' + str(${i}['number'])) = PmTask(title: str(${i}['title']), project: ${sy}['pid'], notes: str(${i}['html_url'] or ''), labels: [str(${l}['name']) for l in (${i}['labels'] or [])], owner: (${${i}['assignee']}['login'] if ${i}['assignee'] != None else None), gh_number: ${i}['number'])
+      ('PmTask:' + ${sy}['pkey'] + ':gh-' + str(${i}['number'])).gh_state = str(${i}['state'])
+      FOR z IN ([1] if (${i}['state'] == 'closed') != (${'PmTask:' + ${sy}['pkey'] + ':gh-' + str(${i}['number'])}['state'] == 'done') else []):
+        ('PmTask:' + ${sy}['pkey'] + ':gh-' + str(${i}['number'])).to = 'done' if ${i}['state'] == 'closed' else 'todo'
+    pg = (${sy}['page'] or 1) + 1
+    FOR n IN ([1] if len(rows) >= ${sy}['per'] else []):
+      (sy).page = pg
+      ('Fetch:pm-gh:' + ${sy}['key'] + ':pull').send = {'id': 'pm-gh-' + ${sy}['key'] + '-' + str(${sy}['pulls']) + '-' + str(pg), 'url': ${sy}['base'] + '/repos/' + str(${sy}['repo']) + '/issues?state=all&per_page=' + str(${sy}['per']) + '&page=' + str(pg), 'method': 'GET', 'headers': {'accept': 'application/vnd.github+json', 'user-agent': 'babyseat-pm'}, 'bearer_env': ${sy}['token_env']}
+
+-- ---- push ----
+PmTask.sync getter: ([g for g in instances('GithubSync') if g.pid == this.pid] or [None])[0]
+-- a status that differs from what GitHub said closes or reopens the issue; what GitHub says back is `gh_state`, so a status that came from a pull (or a push) is never sent again
+PmTask.status on-setter pm-gh-push:
+  WHEN this.gh_number != None and this.gh_state != None and this.sync != None and (this.status == 'done') != (this.gh_state == 'closed'):
+    ('Fetch:pm-gh:push:' + this.id).send = {'id': 'pm-gh-push-' + this.id, 'url': ${this.sync}['base'] + '/repos/' + str(${this.sync}['repo']) + '/issues/' + str(this.gh_number), 'method': 'PATCH', 'headers': {'accept': 'application/vnd.github+json', 'user-agent': 'babyseat-pm', 'content-type': 'application/json'}, 'body': str({'state': 'closed' if this.status == 'done' else 'open'}), 'bearer_env': ${this.sync}['token_env']}
+Fetch.request_result on-setter pm-gh-pushed:
+  WHEN startswith(this.eid, 'Fetch:pm-gh:push:') and this.request_result != None and ${this.request_result}['status'] == 'ok' and ${this.request_result}['http_status'] == 200:
+    (after(this.eid, 'Fetch:pm-gh:push:')).gh_state = str(${json(str(${this.request_result}['body'] or ''))}['state'])
+    (after(this.eid, 'Fetch:pm-gh:push:')).gh_error = None
+  ELSE WHEN startswith(this.eid, 'Fetch:pm-gh:push:') and this.request_result != None:
+    (after(this.eid, 'Fetch:pm-gh:push:')).gh_error = 'the issue could not be changed: ' + (str(${this.request_result}['head'] or 'the request failed') if ${this.request_result}['status'] != 'ok' else 'GitHub answered ' + str(${this.request_result}['http_status']))
