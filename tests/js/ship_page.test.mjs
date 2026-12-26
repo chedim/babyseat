@@ -79,14 +79,39 @@ try {
   await call("(() => document.querySelector('button.back').click())()"); await sleep(250);
   st = await call('api.state()'); assert.equal(st.view, 'now'); assert.equal(st.stack.length, 0); assert.equal((await call('api.topic()')).draft, '');
 
-  // a drag that starts inside the panel does not turn the station; one that starts beside it does, and is not a click
-  const yaw0 = await call('api.ship().cam.yaw'), cx = main[0] + main[2] / 2, cy = main[1] + 40;
+  // a drag that starts on the panel's content (the composer) does not turn the station; one that starts beside it does, and is not a click
+  const yaw0 = await call('api.ship().cam.yaw'), cmp = await call(`(() => { const r = document.querySelector('.nv-composer').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`), cx = cmp[0], cy = cmp[1];
   await mouse('mousePressed', cx, cy); for (let i = 1; i <= 8; i++) await mouse('mouseMoved', cx + i * 10, cy); await mouse('mouseReleased', cx + 80, cy); await sleep(200);
   assert.equal(await call('api.ship().cam.yaw'), yaw0, 'the panel does not pass its drags to the station');
   const bx = 40, by = 400; assert.ok(!inMain(bx, by));
   await mouse('mousePressed', bx, by); for (let i = 1; i <= 8; i++) await mouse('mouseMoved', bx + i * 20, by); await mouse('mouseReleased', bx + 160, by); await sleep(250);
   assert.notEqual(await call('api.ship().cam.yaw'), yaw0, 'the drag turned it'); assert.equal((await call('api.state()')).stack.length, 0, 'a drag opens nothing');
   await shot('station-turned.png');
+  const wheel = (x, y, dy) => send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: dy });
+  // what receives pointer events (docs/shell-activities.md): over the panel a wheel scrolls the panel's own content and the station does not zoom; over the surround it zooms; a part beside the panel is under the pointer (the canvas is the element there)
+  // the panel is invisible where it has no content: the character (the head's box, as head_view.c1f draws it: the whole panel, behind the chat) and the empty chat list let a press, a drag and a wheel through to the station
+  await call(`(() => { const m = document.querySelector('.nv-main'); const h = document.createElement('div'); h.className = 'nv-head'; m.insertBefore(h, m.firstChild); return 1; })()`);
+  const mid = [main[0] + main[2] / 2, main[1] + main[3] / 2];
+  assert.match(String(await call(`(() => { const e = document.elementFromPoint(${mid[0]}, ${mid[1]}); return e && e.className; })()`)), /ide-station/, 'the empty middle of the panel is the station, not an invisible box');
+  const hitsNow = await call(`(() => { const s = api.ship(); return s.hits.map((h) => { const p = h.poly; let x = 0, y = 0; for (let i = 0; i < p.length; i += 2) { x += p[i]; y += p[i + 1]; } return { x: x / (p.length / 2), y: y / (p.length / 2), mi: h.mi, name: s.built.parts[h.mi].m.n, pick: s.pickAt(x / (p.length / 2), y / (p.length / 2)) }; }); })()`);
+  const under = hitsNow.find((h) => h.pick === h.mi && inMain(h.x + info.rect[0], h.y + info.rect[1]));
+  if (under) { const ux = info.rect[0] + under.x, uy = info.rect[1] + under.y; await mouse('mouseMoved', ux, uy, { buttons: 0 }); await sleep(120); assert.equal(await call('api.ship().hover'), under.mi, 'a part under the empty panel is under the pointer'); }
+  const z0 = await call('api.ship().cam.dist'); await wheel(mid[0], mid[1], 240); await sleep(250);
+  assert.notEqual(await call('api.ship().cam.dist'), z0, 'a wheel over the empty panel zooms the station');
+  await call(`(() => { const ex = document.querySelector('.nv-exchange'); for (let i = 0; i < 80; i++) { const d = document.createElement('div'); d.textContent = 'line ' + i; d.style.minHeight = '30px'; ex.appendChild(d); } return ex.scrollHeight; })()`);
+  const exb = await call(`(() => { const r = document.querySelector('.nv-exchange').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`);
+  assert.ok(exb[3] > 100, 'the chat list has a box: ' + exb);
+  const lines = await call(`(() => [...document.querySelectorAll('.nv-exchange > div')].map((d) => d.getBoundingClientRect()).filter((r) => r.y > ${exb[1]} + 5 && r.y + r.height < ${exb[1] + exb[3]} - 5).map((r) => [r.x + r.width / 2, r.y + r.height / 2]))()`);
+  assert.ok(lines.length >= 3, 'lines are in the chat list: ' + lines.length);
+  for (const [px, py] of lines) assert.match(String(await call(`(() => { const e = document.elementFromPoint(${px}, ${py}); return e && e.closest('.nv-main') ? 'in-main' : 'outside:' + e.className; })()`)), /in-main/, 'a chat line takes the pointer');
+  const wx = lines[0][0], wy = lines[0][1], dist0 = await call('api.ship().cam.dist'), s0 = await call(`document.querySelector('.nv-exchange').scrollTop`);
+  await wheel(wx, wy, -240); await sleep(250);
+  assert.notEqual(await call(`document.querySelector('.nv-exchange').scrollTop`), s0, 'the wheel over the panel scrolls the panel');
+  assert.equal(await call('api.ship().cam.dist'), dist0, 'and does not zoom the station');
+  await wheel(40, 400, 240); await sleep(250);
+  assert.notEqual(await call('api.ship().cam.dist'), dist0, 'a wheel over the surround zooms the station');
+  const ct = await call(`(() => { const e = document.elementFromPoint(${X}, ${Y}); return e && e.className; })()`);
+  assert.match(String(ct), /ide-station/, 'a part beside the panel is under the canvas: ' + ct);
   // at rest: no long task, and no frame is drawn while nothing changes
   await sleep(300); const d0 = await call('api.ship().last'); await sleep(2500); const d1 = await call('api.ship().last');
   assert.deepEqual(d0, d1, 'at rest nothing is drawn'); assert.equal((await call('window.__lt')).filter((x) => x > 50).length, 0, 'no long task over 50 ms: ' + JSON.stringify(await call('window.__lt')));

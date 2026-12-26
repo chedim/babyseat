@@ -146,6 +146,7 @@ IdeView.shipui on-setter ide-ship-ui:
 NowView.on on-setter station-draw:
   WHEN this.on == True and not ${'IdeView:main'}['son']:
     this.surround = 'station'
+    ('DomNode:now:root').data-surround = 'station'
     ('DomNode:now:world').hidden = True
     ('DomNode:ide:sroot').tag = 'div'
     ('DomNode:ide:sroot').class = 'ide-corner'

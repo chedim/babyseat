@@ -196,6 +196,9 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .fflagt.moving { fill: var(--accent-ink); }
 .fflagt.ask { fill: var(--note-ink); font-weight: 650; }
 .nv-asks:empty, .nv-exchange:empty { display: none; }
+/* a surround the person works on (babyide's station: orbit, zoom, pick): the centre panel has no frame, so it is invisible where it has no content: the character's box and the empty chat list let a press, a drag and a wheel through; the content (bubbles, composer, a card) takes them */
+.nowview[data-surround] .nv-main, .nowview[data-surround] .nv-head, .nowview[data-surround] .nv-exchange, .nowview[data-surround] .nv-asks { pointer-events: none; }
+.nowview[data-surround] .nv-main > *:not(.nv-head):not(.nv-exchange):not(.nv-asks), .nowview[data-surround] .nv-exchange > *, .nowview[data-surround] .nv-asks > * { pointer-events: auto; }
 .nv-me { align-self: flex-end; max-width: 90%; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: var(--accent); color: var(--accent-ink); font: 15px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; }
 .nv-seat { align-self: flex-start; max-width: 94%; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: var(--seat); font: 15px/1.55 var(--sans); white-space: pre-wrap; word-break: break-word; }
 .nv-st { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px; border-radius: 999px; background: var(--seat); color: var(--mute); font: 600 11px var(--sans); letter-spacing: .02em; }
