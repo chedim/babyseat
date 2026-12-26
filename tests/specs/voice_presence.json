@@ -2438,7 +2438,7 @@
    },
    {
     "eid": "membrane::Face:main",
-    "prop": "status_file",
+    "prop": "status",
     "contains": "listening"
    }
   ]

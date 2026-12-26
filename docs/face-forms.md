@@ -110,7 +110,7 @@ Each line: the gag, its trigger, what is seen (an animation of the existing set:
 
 **Baby (`baby`)**
 - *Peekaboo*: the first touch after 30 min `[p]` untouched: a long blink, then a pop and "Peekaboo!"; two rising chirps and a little giggle (high `i-a-i` formants).
-- *Birthday*: the seat's age passes a whole day `[p]` (`age.json`): bounce twice, "I am N days old!", three notes up.
+- *Birthday*: the seat's age passes a whole day `[p]` (the `age` of the face feed, docs/console-face.md 5f): bounce twice, "I am N days old!", three notes up.
 - *Dropped:* Hiccup (a sleepy state, forced).
 
 **Amoeba (`amoeba`)**

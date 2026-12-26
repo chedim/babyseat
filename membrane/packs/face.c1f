@@ -5,16 +5,15 @@ IMPORT mood 1
 IMPORT fs 1
 -- THE FACE'S STATE AND ITS FEED (#1143; docs/console-face.md sections 2 and 5f). `Face:main` says what Memo does and feels, as getters only; nothing writes them from outside.
 --   Face:main.state / .stage / .waiting   section 2: what the reactor of `Chat:main` is doing (a person waits, a refusal is asked again, writing, thinking, asleep, idle), the stage of the open question, the number of unanswered messages
---   Face:main.mood_file / .status_file / .age_file   the text of `face/mood.json`, `face/status.txt` and `face/age.json`: the nearest mood word, its blend and dials (`Mood:main`), whether the seat is paused (`Pause:main.paused`), the beat; `memo: <state>`; the age and the beat
+--   Face:main.feed                        ONE dict the console asks for about once a second, over the door (`GET /membrane/face`, packs/door_state.c1f): character, paused, mood, mic, cue, age, status line. No file is written: a request that fails is a seat that is gone.
 --   Face:main.age                         0..1, forward-only: the journal's rows on a log scale between `age_from` (0) and `age_to` (1); `age_top` is the highest it was (a stored property: the store keeps it)
---   Face:main.touch                       the text of `face/touch.json` the host's program writes; only a fresh `mute` tap reacts to it (below)
---   Face:main.mic_file / .mute_tap        the text of `face/mic.json` {muted, at} (the voice peer's `Mic:main.muted`; muted when unknown); `mute_tap` the `at` of the newest tap on the player's mic button, whose setter flips `Mic:main.muted` when fresh (docs/console-face.md 5f)
---   Face:main.character / .shown / .character_file   the setting `face.character` (`bit` when none), the name that is drawn (that character when `Character:<name>` is on the graph, the baby otherwise) and the text of `face/character.json` {name}: the player takes it before its own folder's file (docs/console-face.md 5g)
---   Face:main.cue / .cue_at / .cue_file   a cue (docs/console-face.md 5j) the seat sets by one write (`Face:main.cue = 'done'`); `cue_at` is the clock at that write; the beat lets the cue go after `cue_hold_s` (3 s, proposal), so the same name can be written again; `cue_file` is the text of `face/cue.json`: {cue, at}. The head's player plays it when `at` is new
---   Face:main.activity_file               the text of `face/activity.json` {at, window_s, rows}: the rows of `Activity:main` the player lights (docs/console-face.md, "The activity file"); read only while the console's link is up
--- The files are the graphlink-fs peer's (the boot fact `face_ns` names its namespace: `legion-fs` for the Lenovo, `fs` for a peer on the same machine; docs/graph-link.md 18b): one setter writes both while the
--- peer's link is up (below). No `face_ns`: nothing is written and nothing is read. The beat is the clock in steps of `beat_s`; `mood_file` carries it, so it is rewritten every beat while the seat runs.
--- CONSTANTS TRIED, NOT DECIDED (operator's yes awaited): the folder `face`, `beat_s` 5 s, the anchors of the age `age_from` 1,000 and `age_to` 1,000,000 rows.
+--   Face:main.touch                       the text of `face/touch.json` the host's program writes (the one file left: the console's taps go to the seat through the fs peer); only a fresh `mute` tap reacts to it (below)
+--   Face:main.mic_muted / .mute_tap       the voice peer's `Mic:main.muted` (muted when unknown); `mute_tap` the `at` of the newest tap on the player's mic button, whose setter flips `Mic:main.muted` when fresh (docs/console-face.md 5f)
+--   Face:main.character / .shown          the setting `face.character` (`bit` when none) and the name that is drawn (that character when `Character:<name>` is on the graph, the baby otherwise) (docs/console-face.md 5g)
+--   Face:main.cue / .cue_at               a cue (docs/console-face.md 5j) the seat sets by one write (`Face:main.cue = 'done'`); `cue_at` is the clock at that write; the beat lets the cue go after `cue_hold_s` (3 s, proposal), so the same name can be written again
+-- The activity rows (`Activity:main`) are NOT here: the route reads them, only for a request on it (packs/door_state.c1f; a reader keeps the engine counting, docs/cliffvm.md "Activity").
+-- The boot fact `face_ns` names the namespace of the `graphlink-fs` peer of the console's machine (`legion-fs` for the Lenovo, `fs` for a peer on the same machine; docs/graph-link.md 18b); it is for the touch file only. No `face_ns`: no touch is read.
+-- CONSTANTS TRIED, NOT DECIDED (operator's yes awaited): `beat_s` 5 s, the anchors of the age `age_from` 1,000 and `age_to` 1,000,000 rows.
 
 Face.kind getter: 'face'
 Face.dir getter: 'face'
@@ -22,9 +21,8 @@ Face.beat_s getter: 5
 Face.ns getter: str(([b.face_ns for b in instances('Boot') if b.face_ns != None] or [''])[0])
 -- the character the page draws as Memo's head (docs/console-face.md 5g): the setting `face.character` (a name of the characters of the page's data, face_chars.c1f), `bit` (the root of the tree, docs/face-forms.md) when there is none or the page has no such character
 Face.character getter: str(${'Setting:face.character'}['current'] or 'bit')
--- the name that is DRAWN (docs/console-face.md 5g): the character when the graph has `Character:<character>` (apps/barest.c1f/characters.c1f), the baby otherwise, with no error; the console is told it in `face/character.json`
+-- the name that is DRAWN (docs/console-face.md 5g): the character when the graph has `Character:<character>` (apps/barest.c1f/characters.c1f), the baby otherwise, with no error
 Face.shown getter: this.character if ${'Character:' + this.character}['data'] != None else 'baby'
-Face.character_file getter: str({'name': this.shown})
 Face.beat getter: num(words(replace(str(clock / this.beat_s), '.', ' '))[0]) * this.beat_s
 
 Boot.started on-setter face-start:
@@ -43,12 +41,14 @@ Face.state getter:
   ELSE WHEN ${'Chat:main'}['sleeping'] == True: 'asleep'
   ELSE: 'idle'
 
--- ---- the files ----------------------------------------------------------------------------------------------------------------------------------------------
+-- ---- the mood, the status line, the feed ----------------------------------------------------------------------------------------------------------------------------------------------
 Face.weights getter:
   WHEN ${'Mood:main'}['rows'] == None or (${'Mood:main'}['total'] or 0) <= 0: {}
   ELSE: dict([[r['w'], r['s'] / ${'Mood:main'}['total']] for r in ${'Mood:main'}['rows'] if r['s'] > 0])
-Face.mood_file getter: str({'word': ${'Mood:main'}['word'], 'weights': this.weights, 'dials': ${'Mood:main'}['dials'], 'paused': ${'membrane::Pause:main'}['paused'] == True, 'at': this.beat})
-Face.status_file getter: 'memo: ' + this.state + (' ' + this.stage if this.state in ['thinking', 'writing'] and this.stage != '' else '') + (' ' + str(this.waiting) if this.state == 'waiting' else '') + (' · listening' if ${'membrane::VoiceRoom:main'}['listening'] == True else '')
+Face.mood getter: ({'word': ${'Mood:main'}['word'], 'weights': this.weights, 'dials': ${'Mood:main'}['dials'], 'paused': ${'membrane::Pause:main'}['paused'] == True, 'at': this.beat})
+Face.status getter: 'memo: ' + this.state + (' ' + this.stage if this.state in ['thinking', 'writing'] and this.stage != '' else '') + (' ' + str(this.waiting) if this.state == 'waiting' else '') + (' · listening' if ${'membrane::VoiceRoom:main'}['listening'] == True else '')
+-- THE FEED: what the console draws from, ONE dict (`GET /membrane/face` answers it with the activity rows added, packs/door_state.c1f). `shown` is the character the page draws (the baby when the graph has no such character); the console takes `character`.
+Face.feed getter: {'character': this.character, 'shown': this.shown, 'paused': ${'membrane::Pause:main'}['paused'] == True, 'mood': this.mood, 'muted': this.mic_muted, 'cue': {'cue': str(this.cue or ''), 'at': this.cue_at or 0}, 'age': {'age': this.age, 'at': this.beat}, 'status': this.status, 'state': this.state, 'stage': this.stage, 'waiting': this.waiting}
 -- ---- the age: the journal's rows on a log scale; it never falls ---------------------------------------------------------------------------------------------------
 -- `rows` is the newest row of the journal (`c_journal` only grows: it is Memo's whole history), asked again at every beat. `age_top` is a stored property: the highest `age_now` has been; the setter raises it.
 Face.age_from getter: 1000
@@ -61,10 +61,8 @@ Face.age getter: max(this.age_top or 0, this.age_now)
 Face.age_now on-setter face-age-top:
   WHEN this.age_now > (this.age_top or 0):
     this.age_top = this.age_now
-Face.age_file getter: str({'age': this.age, 'at': this.beat})
 
--- THE WRITE: one setter, the four files (mood, status, age, cue), and the entity of the host's touch file (the peer serves only the files it was told about; `File(path: ..)` attaches the file and leaves what is on the disk alone). `out` is the two texts while the peer's link is up (None while it is down), and it changes every beat (the mood file carries the beat) and at once when the state moves: so the files
--- are made when the link comes up, again after a drop, and are written anew every beat (a write the link was not ready for, the instant it came up, is made at the next beat; an unchanged text is no change for the peer).
+-- THE TOUCH: the one file left. The console's program writes `face/touch.json` on its own machine; the fs peer serves only the files it was told about, so the entity is made (`File(path: ..)` attaches the file and leaves what is on the disk alone) when the peer's link comes up, and again after a drop.
 Face.up getter: this.ns != '' and ${'Vm:' + this.ns}['link'] == 'up'
 -- the cue (docs/console-face.md 5j): the seat sets `cue` (a name of the head's cues); the setter stamps `cue_at` with the clock, so the same name written again is a new event; no cue yet is an empty name
 Face.cue on-setter face-cue-at:
@@ -75,27 +73,14 @@ Face.cue_hold_s getter: 3
 Face.beat on-setter face-cue-clear:
   WHEN str(this.cue or '') != '' and clock - (this.cue_at or 0) >= this.cue_hold_s:
     this.cue = ''
-Face.cue_file getter: str({'cue': str(this.cue or ''), 'at': this.cue_at or 0})
--- the microphone button (docs/console-face.md 5f): the voice peer's namespace (the boot fact `voice_ns`, as VoiceRoom reads it); the button shows `mic_file`: muted unless the peer says it listens
+-- the microphone button (docs/console-face.md 5f): the voice peer's namespace (the boot fact `voice_ns`, as VoiceRoom reads it); the button shows `mic_muted`: muted unless the peer says it listens
 Face.voice_ns getter: str(([b.voice_ns for b in instances('Boot') if b.voice_ns != None] or [''])[0])
 Face.mic_muted getter: this.voice_ns == '' or ${this.voice_ns + '::Mic:main'}['muted'] != False
-Face.mic_file getter: str({'muted': this.mic_muted, 'at': this.beat})
--- the activity (docs/console-face.md, "The activity file"): the rows of `Activity:main` the player lights, read ONLY while the console's link is up (a reader keeps the engine counting, docs/cliffvm.md "Activity"; the operator said yes), without
--- the seat's own noise (this file's writes are activity too: `Face:`, `Request:` and `File:` entities), the first `act_cap` (30, a proposal); a quiet second is one constant text, so it is no change for the peer
-Face.act_cap getter: 30
-Face.act_rows getter: head([{'kind': r['kind'], 'eid': r['eid'], 'prop': r['prop'], 'n': r['n']} for r in (${'Activity:main'}['rows'] or []) if before(str(r['eid']), ':') not in ['Face', 'Request'] and not ('File:' in str(r['eid']))], this.act_cap) if this.up else []
-Face.activity_file getter: str({'at': 0, 'window_s': 1, 'rows': []}) if len(this.act_rows) == 0 else str({'at': ${'Activity:main'}['at'], 'window_s': ${'Activity:main'}['window_s'], 'rows': this.act_rows})
-Face.out getter: [this.mood_file, this.status_file, this.age_file, this.cue_file, this.mic_file, this.character_file, this.activity_file] if this.up else None
-Face.out on-setter face-write:
-  WHEN this.out != None:
-    (this.ns + '::File:' + this.dir + '/mood.json').content = this.out[0]
-    (this.ns + '::File:' + this.dir + '/status.txt').content = this.out[1]
-    (this.ns + '::File:' + this.dir + '/age.json').content = this.out[2]
-    (this.ns + '::File:' + this.dir + '/cue.json').content = this.out[3]
-    (this.ns + '::File:' + this.dir + '/mic.json').content = this.out[4]
-    (this.ns + '::File:' + this.dir + '/character.json').content = this.out[5]
-    (this.ns + '::File:' + this.dir + '/activity.json').content = this.out[6]
-    (this.ns + '::File:' + this.dir + '/touch.json') = File(path: this.dir + '/touch.json')
+-- (a write the peer was not ready for, the instant its link came up, is refused: so the setter is asked again at every beat while the link is up, as the old feed's writes were; the attach changes nothing on the disk)
+Face.touch_path getter: [this.dir + '/touch.json', this.beat] if this.up else None
+Face.touch_path on-setter face-touch-attach:
+  WHEN this.touch_path != None:
+    (this.ns + '::File:' + this.touch_path[0]) = File(path: this.touch_path[0])
 Face.touch getter: str(${this.ns + '::File:' + this.dir + '/touch.json'}['content'] or '') if this.ns != '' else ''
 -- a tap on the player's mic button is `kind: 'mute'` in touch.json; its `at` is `mute_tap`. A tap flips the voice peer's `muted` only while it is fresh (`mute_fresh_s`, 10 s, a proposal), so a touch.json left from before a restart never
 -- flips the microphone; the seat makes no other write to `muted`, and no voice peer means no write at all

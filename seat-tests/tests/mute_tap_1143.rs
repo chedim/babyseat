@@ -1,5 +1,5 @@
 //! THE MICROPHONE BUTTON OF THE FACE (#1143, docs/console-face.md 5f "The microphone button", docs/voice-presence.md 4c): the player reports a tap on its mic button as `kind: "mute"` in
-//! `face/touch.json`; the seat's `Face:main` flips the voice peer's `Mic:main.muted` on a FRESH tap and on nothing else, and writes what the button shows (`mic_file`, muted when unknown).
+//! `face/touch.json`; the seat's `Face:main` flips the voice peer's `Mic:main.muted` on a FRESH tap and on nothing else, and answers what the button shows (`mic_muted`, muted when unknown).
 //! Functional: the peer's rows and the host's touch file are made by the test (the fact names the seat's own namespace, so the host can read what the seat writes).
 mod common;
 use cliffvm::host::{Host, Options};
@@ -64,16 +64,16 @@ fn with_no_voice_peer_a_tap_makes_nothing() {
 }
 
 #[test]
-fn the_file_the_button_shows_is_muted_unless_the_peer_says_it_listens() {
+fn what_the_button_shows_is_muted_unless_the_peer_says_it_listens() {
     let h = host(both());
-    let f = |h: &Host| h.get("membrane::Face:main", "mic_file").as_str().unwrap().to_string();
-    assert!(f(&h).contains("true"), "no microphone row yet: muted ({})", f(&h));
+    let f = |h: &Host| h.get("membrane::Face:main", "feed")["muted"].clone();
+    assert_eq!(f(&h), json!(true), "no microphone row yet: muted");
     peer(&h, true);
-    assert!(f(&h).contains("true"), "muted: {}", f(&h));
+    assert_eq!(f(&h), json!(true), "muted");
     h.write(MIC, "muted", json!(false), "person"); h.pump();
-    assert!(f(&h).contains("false"), "listening: {}", f(&h));
+    assert_eq!(f(&h), json!(false), "listening");
     let h2 = host(json!({"face_ns": "membrane"}));
-    assert!(f(&h2).contains("true"), "no voice_ns: muted");
+    assert_eq!(f(&h2), json!(true), "no voice_ns: muted");
 }
 
 #[test]

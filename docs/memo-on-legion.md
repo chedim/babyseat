@@ -136,7 +136,7 @@ The store is one SQLite file (about 10 MB). `sqlite3 ~/memo/data/seat.sqlite ".b
 
 1. On the Legion: `sudo systemctl stop memo-seat` (the face keeps showing its last mood).
 2. On the Mac: start the old seat from its backup, `dist/seat-head/restart.sh` (it uses `.membrane-i`, which the cutover did not change). Whatever Memo learned on the Legion after the cutover is in `~/memo/data/seat.sqlite`; copy it off before deciding.
-3. The face files are written by whichever seat runs: with the Mac's seat up again, `face_ns` still reaches the Legion's file peer.
+3. The console face asks whichever seat runs (`GET /membrane/face`, docs/console-face.md 5f); the one file the seat reads from the console machine, `face/touch.json`, comes through `face_ns`, which still reaches the Legion's file peer when the Mac's seat is up again.
 
 ## The speech peer (OFF until its program is in the dist)
 

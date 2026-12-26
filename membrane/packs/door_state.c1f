@@ -2,7 +2,7 @@ PACK door_state 1
 IMPORT door 1
 RESIDENT Seat
 -- THE SEAT'S STATE AS A DOOR ROUTE FAMILY (#1143, the porting brief's `state` family): the reads and controls the page's panels use.
---   GET  /membrane/seat, /membrane/seat/pause, /membrane/state (and /state), /membrane/self/card
+--   GET  /membrane/seat, /membrane/seat/pause, /membrane/state (and /state), /membrane/self/card, /membrane/face
 --   POST /membrane/seat/pause, /membrane/seat/control
 -- The seat's own facts are the presence entity (`membrane::presence`, class Seat): the seat panel refreshes its `state` and
 -- `events` there every few seconds, so a read is a getter over that entity and nothing else. The launcher's facts (Boot:seat):
@@ -23,7 +23,7 @@ Seat.is_presence getter: this.eid == 'membrane::presence'
 -- the pause flag's class, declared the same way
 Pause.is_flag getter: this.eid == 'membrane::Pause:main'
 
-Request.o_state getter: this.route in ['/membrane/seat', '/membrane/seat/pause', '/membrane/seat/control', '/membrane/state', '/state', '/membrane/self/card', '/membrane/stats', '/membrane/quota', '/membrane/quota/resume', '/membrane/minds']
+Request.o_state getter: this.route in ['/membrane/seat', '/membrane/seat/pause', '/membrane/seat/control', '/membrane/state', '/state', '/membrane/self/card', '/membrane/stats', '/membrane/quota', '/membrane/quota/resume', '/membrane/minds', '/membrane/face']
 
 -- ---- the presence entity's facts ------------------------------------------------------------------------------------------------
 Request.st_seat getter: ([s for s in instances('Seat') if s.eid == 'membrane::presence'] or [None])[0]
@@ -90,8 +90,17 @@ Request.st_stats_body getter: {'now': clock, 'midnight': clock - 3600 * ${localt
 -- MINDS (fieldpulse.minds(), the orbs' chat views): no loop session, no thinker log, no dream (lanes.py: the answer of a seat with no pulse)
 Request.st_minds_body getter: {'loops': {}, 'thinker': [], 'dreamer': []}
 Request.st_resume_model getter: strip(str(${this.jbody}['model'] or ''))
+-- THE FACE'S FEED (docs/console-face.md 5f): `GET /membrane/face` answers `Face:main.feed` (character, paused, mood, muted, cue, age, status line; packs/face.c1f) with `at` (the clock) and `activity` {at, window_s, rows}: the rows of
+-- `Activity:main` the console lights, the busiest first, the first `fc_cap` (30, a proposal), without the seat's own noise (the `Face:` and `Request:` entities, and the `File:` entities of the peers). THE ROUTE IS THE CONSUMER of the activity: the engine counts only while
+-- `Activity:main` is read (docs/cliffvm.md, "Activity"), so it is read ONLY for a request on this route. The console asks about once a second; an answer is the proof that the seat is alive, a failed request is a seat that is gone (there is no age on the answer to judge).
+Request.fc_on getter: this.route == '/membrane/face'
+Request.fc_cap getter: 30
+Request.fc_rows getter: head([{'kind': r['kind'], 'eid': r['eid'], 'prop': r['prop'], 'n': r['n']} for r in (${'Activity:main'}['rows'] or []) if before(str(r['eid']), ':') not in ['Face', 'Request'] and not ('File:' in str(r['eid']))], this.fc_cap) if this.fc_on else None
+Request.fc_feed getter: ${'Face:main'}['feed'] if this.fc_on else None
+Request.fc_body getter: {'at': clock, 'character': ${this.fc_feed}['character'], 'shown': ${this.fc_feed}['shown'], 'paused': ${this.fc_feed}['paused'], 'mood': ${this.fc_feed}['mood'], 'muted': ${this.fc_feed}['muted'], 'cue': ${this.fc_feed}['cue'], 'age': ${this.fc_feed}['age'], 'status': ${this.fc_feed}['status'], 'state': ${this.fc_feed}['state'], 'stage': ${this.fc_feed}['stage'], 'waiting': ${this.fc_feed}['waiting'], 'activity': {'at': ${'Activity:main'}['at'], 'window_s': ${'Activity:main'}['window_s'], 'rows': this.fc_rows}}
 Request.r_state getter:
-  WHEN this.route == '/membrane/quota': {'status': 200, 'body': this.st_quota_body}
+  WHEN this.route == '/membrane/face': {'status': 503, 'body': {'error': 'no face'}} if this.fc_feed == None else {'status': 200, 'body': this.fc_body}
+  ELSE WHEN this.route == '/membrane/quota': {'status': 200, 'body': this.st_quota_body}
   ELSE WHEN this.route == '/membrane/stats': {'status': 200, 'body': this.st_stats_body}
   ELSE WHEN this.route == '/membrane/minds': {'status': 200, 'body': this.st_minds_body}
   ELSE WHEN this.route == '/membrane/quota/resume' and this.st_resume_model == '': {'status': 400, 'body': {'error': 'model required'}}

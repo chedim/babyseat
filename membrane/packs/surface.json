@@ -476,12 +476,13 @@
       "Request",
       "Seat"
     ],
-    "members": 40,
+    "members": 45,
     "writes": [
       "membrane::Pause:main.paused",
       "membrane::presence.control"
     ],
     "claims": [
+      "/membrane/face",
       "/membrane/minds",
       "/membrane/quota",
       "/membrane/quota/resume",
@@ -657,9 +658,8 @@
       "Boot",
       "Face"
     ],
-    "members": 34,
+    "members": 31,
     "writes": [
-      "*.content",
       "*.muted",
       "Face:main=Face()"
     ],
