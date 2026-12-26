@@ -126,14 +126,15 @@ Reactor.hold_t getter: this.tgts if (this.pick != None and ${this.pick}['n'] == 
 -- `release` ends holds: its targets, and whether every one is in the held list
 Reactor.rel_t getter: this.tgts if (this.pick != None and ${this.pick}['n'] == 'release') else []
 Reactor.releasable getter: len(this.rel_t) > 0 and len([t for t in this.rel_t if not (t in [e['t'] for e in this.hold_list])]) == 0
-Reactor.holdable getter: len(this.hold_t) > 0 and len([t for t in this.hold_t if not (startswith(str(why(meta(t))), 'absent') or startswith(str(why(meta(t))), 'pending') or len([q for q in (meta(t)['properties'] if meta(t) is Dict else []) if startswith(str(why(${t}[q])), 'pending')]) > 0)]) == 0
+-- whether every target of a hold has something pending (or is absent): a LIST, because a bool made from a read the owner has not answered is itself pending (null), and what is pending is exactly what is held
+Reactor.holdable getter: [1] if (len(this.hold_t) > 0 and len([t for t in this.hold_t if not (startswith(str(why(meta(t))), 'absent') or startswith(str(why(meta(t))), 'pending') or len([q for q in (meta(t)['properties'] if meta(t) is Dict else []) if startswith(str(why(${t}[q])), 'pending')]) > 0)]) == 0) else []
 Reactor.kept getter: [h[0] for h in (${this.sentv}['h'] if this.sentv != None else []) if h[4]]
 -- the entity of the frame has a value that has not arrived and the model did not hold it: it may not leave (a `return` is refused with an explicit error). An absent entity is not pending: the `return` that makes it is the way out.
 Reactor.pend_props getter: fold([], [concat(acc, [[c, c + '.' + q] for q in (meta(c)['properties'] if meta(c) is Dict else []) if startswith(str(why(${c}[q])), 'pending')]) for c in this.curs if c != this.eid])
 -- the model is not asked while a value it would be shown is still being read
 Reactor.unread getter: len([i for i in this.ins if startswith(str(i[1]), 'pending: ')]) > 0
-Reactor.waits getter: len(this.pend_props) > 0 or len([c for c in this.curs if c != this.eid and startswith(str(why(meta(c))), 'pending')]) > 0
-Reactor.blocked getter: this.waits and len([c for c in this.curs if c != this.eid and not (c in [e['t'] for e in this.hold_list]) and (startswith(str(why(meta(c))), 'pending') or len([r for r in this.pend_props if r[0] == c]) > 0)]) > 0
+Reactor.waits getter: [1] if (len(this.pend_props) > 0 or len([c for c in this.curs if c != this.eid and startswith(str(why(meta(c))), 'pending')]) > 0) else []
+Reactor.blocked getter: [1] if (len(this.waits) > 0 and len([c for c in this.curs if c != this.eid and not (c in [e['t'] for e in this.hold_list]) and (startswith(str(why(meta(c))), 'pending') or len([r for r in this.pend_props if r[0] == c]) > 0)]) > 0) else []
 -- words that are a call written out (`return (text=...)`, `edit(...)`): not a call, and not a reply either
 Reactor.textcall getter: this.pick == None and len([n for n in ['edit', 'examine', 'recall', 'return', 'hold', 'release', 'think', 'fork'] if startswith(strip(str(${this.reply}['text'] or '')), n + '(') or startswith(strip(str(${this.reply}['text'] or '')), n + ' (')]) > 0
 Reactor.leaving getter: (this.pick == None and not this.textcall and strip(str(${this.reply}['text'] or '')) != '') or (this.pick != None and ${this.pick}['n'] == 'return' and ${this.pick}['a'] is Dict)
