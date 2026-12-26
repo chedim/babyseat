@@ -24,6 +24,8 @@ State is entity props, not variables: `Orbit:<s>.last` (the previous sample), `.
 
 ## Getters and setters
 
+The pack reads the peer only through getters: `Orbit.cam_yaw`, `cam_pitch`, `cam_dist` (the camera's numbers) and `Orbit.sample`, which is the pointer once the peer shows it whole (`seq`, `down` and `wheel` present; `x` and `y` are null outside the window, so they cannot tell). A getter holds its subscription to the peer from the moment an Orbit exists; a read made only inside a setter is pending the first time and lands later. Reading in setters had three visible effects over a real link (the manual smoke): `home` stayed null because the camera was not known at the first sample, a sample was taken with `wheel` null and its `seq` then counted as taken, and a `dist = null` was written to the peer (which takes a null as "remove the prop"). Now `home` is set when `cam_dist` first has a number (`orbit-home`), a sample is whole or none, and the act setters read the getters' values. The tests `a_camera_that_is_shown_after_the_orbit...` and `a_sample_is_taken_when_it_is_whole...` were red for the first two; the null write itself was not reproduced in process, so its exact trigger in the link is not proven (the smoke is the check).
+
 `Orbit.sample` (a getter: the `Pointer` of the surface as a dict, null while the peer shows none) triggers `orbit-drag`, which writes `drag`, `last`, `home` and two plans, `turn {dx, dy, seq}` and `zoom {d, seq}` (the `seq` keeps two equal plans two values); `Orbit.turn` triggers `orbit-yaw` (writes `Camera.yaw` and `Camera.pitch`) and `Orbit.zoom` triggers `orbit-zoom` (writes `Camera.dist`). A setter sees the getters as they were before the round, so the chain is sample, plan, act.
 
 ## Tests
