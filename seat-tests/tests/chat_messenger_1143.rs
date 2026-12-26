@@ -303,3 +303,13 @@ fn a_post_naming_a_participant_is_that_participants_message_and_the_model_reads_
     assert_eq!(row["sent_by"], json!("claude"));
     assert_eq!(row["name"], json!("Claude"), "the page gets the name");
 }
+#[test]
+fn the_seat_starts_knowing_claude_code_as_a_participant_and_a_post_naming_it_is_its_message() {
+    let (run, _n, _peer) = seat_with_grants("ms-seed", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    assert!(read(&run, "membrane::Voiceprint:claude-code", "name").contains("Claude Code"), "seeded at start: {}", read(&run, "membrane::Voiceprint:claude-code", "name"));
+    let id = send_via(&run, "a note from the dev agent", "claude-code");
+    assert!(read(&run, &eid(&id, ""), "sent_by").contains("claude-code"), "{}", read(&run, &eid(&id, ""), "sent_by"));
+    let w = read(&run, "membrane::Chat:main", "unanswered");
+    assert!(w.contains("Claude Code") && w.contains("a note from the dev agent"), "{w}");
+}

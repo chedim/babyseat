@@ -42,6 +42,11 @@ Voiceprint.label getter: str(this.name or this.vkey) + (' (unconfirmed)' if this
 
 -- ---- the utterance: the peer's row becomes a Heard ----------------------------------------------------------------------------------------------
 -- The seat reads the peer's rows from its own entity (`VoiceRoom:main`, made at the start): a row whose text has arrived and that has no Heard yet makes one.
+-- THE DEV AGENT IS KNOWN AT START: `Voiceprint:claude-code` (name 'Claude Code'; trust 'known' is a proposal) is made once, when it does not exist (a rename or a new trust the owner wrote stays); it has no `vec`, a post names it (docs/messenger.md, "A named participant in the chat").
+Boot.started on-setter claude-code-known:
+  WHEN len([v for v in instances('Voiceprint') if v.eid == 'membrane::Voiceprint:claude-code']) == 0:
+    ('membrane::Voiceprint:claude-code').name = 'Claude Code'
+    ('membrane::Voiceprint:claude-code').trust = 'known'
 Boot.started on-setter voice-room-made:
   WHEN this.started != None:
     membrane::VoiceRoom:main = VoiceRoom(nstr: 0)
