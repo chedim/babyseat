@@ -32,12 +32,10 @@ EmbedAsk.kind getter: 'ask'
 SemText.text on-setter embed-ask:
   WHEN this.text != None and strip(str(this.text)) != '' and this.embedded != True:
     membrane::Embed:ask[this.skey] = EmbedAsk(of: this.eid, state: 'pending', at: clock)
-    membrane::Embed:queue.asked = (${'membrane::Embed:queue'}['asked'] or 0) + 1
 -- a text that BECOMES a SemText after its text was written (a `Memory` note: its class list is written in answer to the text) is heard when its SemText getters arrive
 SemText.skey on-setter embed-ask-late:
   WHEN this.text != None and strip(str(this.text)) != '' and this.embedded != True:
     membrane::Embed:ask[this.skey] = EmbedAsk(of: this.eid, state: 'pending', at: clock)
-    membrane::Embed:queue.asked = (${'membrane::Embed:queue'}['asked'] or 0) + 1
 
 -- ---- what a text still needs: its sentences from the `emb_n`-th on, at most 64 (the batch) ------------------------------------------------------------
 SemText.emb_rest getter: tail(this.sentences, max(0, len(this.sentences) - (this.emb_n or 0)))
@@ -75,8 +73,8 @@ EmbedQueue.texts getter: distinct(concat(head(this.asks, 64), [${r}['k'] for r i
 -- a stored text that is not loaded yet reads `vec_todo` as none: that is `not known`, never `nothing to do` (the first text not known yet makes the queue wait for it, so the order holds)
 -- (a text whose own recall call is out, packs/mentions.c1f `in_flight`, waits: that call may make its vectors, `embed-ask-vectors` below)
 EmbedQueue.open getter: [t for t in this.texts if ${t}['in_flight'] != True and (not (${t}['vec_todo'] is List) or len(${t}['vec_todo']) > 0)]
--- THE BATCH: the texts of the line in order, while their sentences together are at most 64 (a proposal, not approved); the first text not known yet (k = -1) ends it, and a text that is the first is always in (it has at most 64: `vec_todo`)
-EmbedQueue.known getter: [{'t': t, 'k': len(${t}['vec_todo']) if ${t}['vec_todo'] is List else -1} for t in head(this.open, 64)]
+-- THE BATCH: the next 8 texts of the line at most (a proposal, not approved: more made the engine recurse too deep, a stack overflow in a test with 80 stored asks) in order, while their sentences together are at most 64 (a proposal, not approved); the first text not known yet (k = -1) ends it, and a text that is the first is always in (it has at most 64: `vec_todo`)
+EmbedQueue.known getter: [{'t': t, 'k': len(${t}['vec_todo']) if ${t}['vec_todo'] is List else -1} for t in head(this.open, 8)]
 EmbedQueue.batch getter: fold({'b': [], 'n': 0, 'x': False}, [{'b': acc['b'], 'n': acc['n'], 'x': True} if acc['x'] or y['k'] < 0 or (len(acc['b']) > 0 and acc['n'] + y['k'] > 64) else {'b': concat(acc['b'], [{'t': y['t'], 'k': y['k'], 'j': len(acc['b'])}]), 'n': acc['n'] + y['k'], 'x': False} for y in this.known])['b']
 EmbedQueue.cur getter: this.batch[0]['t'] if len(this.batch) > 0 else None
 EmbedQueue.todo getter: fold([], [concat(acc, [{'eid': z['eid'], 'skey': z['skey'], 'start': z['start'], 'text': z['text'], 'veid': z['veid'], 'o': z['o'], 'j': p['j']} for z in ${p['t']}['vec_todo']]) for p in this.batch])
@@ -100,10 +98,10 @@ EmbedQueue.settled on-setter embed-settle:
 EmbedQueue.counts_rows getter: sql("SELECT coalesce(sum(CASE WHEN json_extract(body, '$.props.embedded') IS NULL THEN 1 ELSE 0 END), 0) AS nleft, coalesce(sum(CASE WHEN json_extract(body, '$.props.embedded') IS NULL THEN 0 ELSE 1 END), 0) AS ndone FROM c_field WHERE cls = 'Chat' AND k LIKE '%:body' AND instr(k, ':message:') > 0 AND json_extract(body, '$.props.text') IS NOT NULL AND ?1 = ?1", 0)
 EmbedQueue.counts getter: this.counts_rows[0] if this.counts_rows is List and len(this.counts_rows) > 0 else {}
 -- THE NUMBERS are counted in memory from one start snapshot (the store's own count at the start: a count asked of the store after each text would lag by the cascade that wrote the last mark, and the store is
--- held while it is asked): done = the texts that had their vectors at the start + the texts this run settled; total = what the start found + the texts asked since. While a history import runs the total is
+-- held while it is asked): done = the texts that had their vectors at the start + the texts this run settled; total = what the start found, or done plus the texts waiting if that is more (the count of asks is not kept: two asks in one round wrote it twice, and the engine refused the second write 1000 times). While a history import runs the total is
 -- approximate: it never shows less than done plus the texts known to be waiting (the next start counts exactly).
 EmbedQueue.done_n getter: (${this.counts}['ndone'] or 0) + (this.made or 0)
-EmbedQueue.total_n getter: max((${this.counts}['ndone'] or 0) + (${this.counts}['nleft'] or 0) + (this.asked or 0), this.done_n + len(this.open))
+EmbedQueue.total_n getter: max((${this.counts}['ndone'] or 0) + (${this.counts}['nleft'] or 0), this.done_n + len(this.open))
 EmbedQueue.progress getter: str(this.done_n) + ' of ' + str(this.total_n) + ' texts have sentence vectors'
 
 -- ---- the state, as a word and as a sentence --------------------------------------------------------------------------------------------------------

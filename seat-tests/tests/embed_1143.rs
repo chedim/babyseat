@@ -359,13 +359,13 @@ fn a_recall_query_note_is_embedded_ahead_of_the_chat_bodies_waiting() {
     h.pump();
     open_link(&h);
     let first = inputs(&h);
-    assert_eq!(first.len(), 64);
+    assert_eq!(first.len(), 8, "at most 8 texts in a request");
     assert_eq!(first[0], "What did we say about dogs?", "the query note goes first although it is the newest ask");
     assert_eq!(first[1], "Body number 0 waits.");
     assert!(!first.contains(&"Body number 69 waits.".to_string()), "the last bodies wait for the next request");
     answer(&h);
     assert_eq!(h.get("Memory:rq-t1", "embedded"), json!(true));
-    answer(&h);
+    for _ in 0..12 { if request(&h) != J::Null { answer(&h); } }
     assert_eq!(state(&h), json!("idle"));
     assert_eq!(h.get(&body("c69"), "embedded"), json!(true), "nothing was dropped");
 }
@@ -592,13 +592,50 @@ fn the_backlog_of_the_store_is_embedded_oldest_first_once_the_seat_starts() {
     let mut f = Map::new();
     f.insert("seat_backend".into(), json!(format!("http://127.0.0.1:{}", srv.port)));
     boot_started(&h, &f, true);
+    h.born("Vm:http", "Vm", props(json!({"kind": "peer", "link": "up"})), "person");
     until("the whole backlog", || h.get(&vec_eid("3000-00000003", 0), "v") != J::Null, &h);
     let seen = srv.seen.lock().unwrap().clone();
-    let order: Vec<String> = seen.iter().map(|s| s["body"]["input"][0].as_str().unwrap().to_string()).collect();
+    let order: Vec<String> = seen.iter().flat_map(|s| s["body"]["input"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect::<Vec<_>>()).collect();
     // oldest first (the field moves its entities in text order as the vectors land: packs/field.c1f)
-    assert_eq!(order, ["Oldest message.", "Middle message.", "Newest message."], "oldest first, one text a request");
+    assert_eq!(order, ["Oldest message.", "Middle message.", "Newest message."], "oldest first (the texts ride in the calls in text order)");
     for id in ["1000-00000001", "2000-00000002", "3000-00000003"] { assert_eq!(h.get(&body(id), "embedded"), json!(true), "{id}"); }
     until("the progress", || h.get(Q, "line").as_str().map_or(false, |l| l.starts_with("3 of 3 texts have sentence vectors")), &h);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn a_queue_the_last_run_left_with_a_landed_request_and_a_hold_goes_on_after_a_restart() {
+    // the Lenovo (2026-12-26): the stored queue said `inflight` embed:125 of a run long gone, `landed` the same id, `hold` of that run, `seq` 125, `asked` counting 1000 and more, and 960 asks waiting (chat texts and recall notes): no request went out for a day
+    let srv = fake();
+    let dir = tmp("stuck");
+    let file = dir.join("seat.sqlite");
+    {
+        let h = open(Some(file.to_str().unwrap()), false);
+        load(&h, "");
+        start(&h, &[]);
+        hold_link(&h);
+        box_(&h);
+        for i in 0..70 { say(&h, &format!("c{i:02}"), &format!("Stored text number {i}."), true); }
+        for i in 0..10 { h.write("Box:a", "note", json!([format!("Memory:rq-s{i}"), format!("Stored query {i}.")]), "person"); h.pump(); }
+        let old = json!({"id": "embed:125", "run": 1798216451.97, "eid": body("c00"), "upto": 3, "url": "http://127.0.0.1:9/api/embed", "model": "mxbai-embed-large", "n": 3, "hit": [], "unc": [{"eid": body("c00"), "start": 0, "veid": vec_eid("c00", 0), "text": "Stored text number 0.", "r": 0}]});
+        for (k, v) in [("inflight", old), ("landed", json!("embed:125")), ("hold", json!("1798216451.97/1798217514.72/364")), ("seq", json!(125)), ("made", json!(84)), ("pass_n", json!(15)), ("asked", json!(1093))] { h.write(Q, k, v, "person"); }
+        h.pump();
+    }
+    let h = open(Some(file.to_str().unwrap()), true);
+    load(&h, "");
+    h.load_stored_entities();
+    let mut f = Map::new();
+    f.insert("seat_backend".into(), json!(format!("http://127.0.0.1:{}", srv.port)));
+    boot_started(&h, &f, true);
+    h.born("Vm:http", "Vm", props(json!({"kind": "peer", "link": "up"})), "person");
+    until("the stored asks are embedded", || h.get(&vec_eid("c69", 0), "v") != J::Null && h.get(&vec_eid("c00", 0), "v") != J::Null, &h);
+    until("the queue is idle", || h.get(Q, "state") == json!("idle"), &h);
+    assert!(h.get(Q, "seq").as_i64().unwrap() > 125, "new requests went out: {}", h.get(Q, "seq"));
+    assert_eq!(h.get(Q, "reason"), J::Null);
+    assert!(!h.get(Q, "refused").to_string().contains("asked"), "no write of `asked` was refused (two asks in one round used to write it twice): {}", h.get(Q, "refused"));
+    let line = h.get(Q, "line").as_str().unwrap().to_string();
+    let total: usize = line.split(" of ").nth(1).unwrap().split(' ').next().unwrap().parse().unwrap();
+    assert!(total < 200, "the stored count of asks does not inflate the total: {line}");
     let _ = std::fs::remove_dir_all(dir);
 }
 
