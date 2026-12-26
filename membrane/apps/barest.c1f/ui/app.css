@@ -303,8 +303,6 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .nv-headline { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--warn); }
 .nv-headline[hidden] { display: none; }
 .nv-headcells { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; pointer-events: none; }   /* the art cannot be selected, dragged or touched (docs/console-face.md 5g); the caption and the head's own box keep theirs */
-.nv-hg, .nv-ha { font: 10px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; }
-.nv-ha { fill: var(--warn); }
 .nv-main.nv-voice { height: 68vh; border-color: transparent; background: none; box-shadow: none; backdrop-filter: none; }
 .nv-composer.nv-voice textarea, .nv-composer.nv-voice .nv-send { visibility: hidden; }
 .nv-issue { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; width: min(620px, 88vw); max-height: 68vh; overflow-y: auto; box-sizing: border-box; padding: 20px 22px 18px; background: rgba(12, 18, 27, .72); backdrop-filter: blur(14px); border: 1px solid color-mix(in srgb, var(--mood, var(--line2)) 38%, var(--line2)); border-radius: 18px; color: var(--ink); box-shadow: 0 0 36px 2px color-mix(in srgb, var(--mood, var(--glow)) 16%, transparent); }

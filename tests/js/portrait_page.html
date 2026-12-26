@@ -13,7 +13,7 @@ const txt = async (p) => (await fetch(p)).text();
 try {
   const packs = {};
   for (const [n, p] of [['fetch', '/membrane/packs/fetch.c1f'], ['shell_view', '/membrane/apps/barest.c1f/shell_view.c1f'], ['now_view', '/membrane/apps/barest.c1f/now_view.c1f'],
-    ['voice_view', '/membrane/apps/barest.c1f/voice_view.c1f'], ['face_chars', '/membrane/apps/barest.c1f/face_chars.c1f'], ['face_cells', '/membrane/apps/barest.c1f/face_cells.c1f'], ['head_view', '/membrane/apps/barest.c1f/head_view.c1f']]) packs[n] = await txt(p);
+    ['voice_view', '/membrane/apps/barest.c1f/voice_view.c1f'], ['face_chars', '/membrane/apps/barest.c1f/face_chars.c1f'], ['head_view', '/membrane/apps/barest.c1f/head_view.c1f']]) packs[n] = await txt(p);
   const host = await start(document.getElementById('mount'), { packs });
   const pack = (eid, prop, v) => { host.f.write(eid, prop, JSON.stringify(v), 1); host.pending.push({ eid, prop, new: v }); host.flush(); };
   const load = (eid, cls) => { if (host.f.get(eid) === 'null') host.f.load(eid, cls, '{}'); };
@@ -23,7 +23,8 @@ try {
   pack('Nav:now', 'active', true); await new Promise(r => setTimeout(r, 100));
   pack('NowView:main', 'st', { mood_word: 'happy' });
   pack('NowView:main', 'chat', []);
-  for (let i = 0; i < 100 && document.querySelectorAll('.nv-head text').length < 1; i++) await new Promise(r => setTimeout(r, 50));
+  for (let i = 0; i < 100 && !(host.heads && host.heads.get('DomNode:now:head:cells') && host.heads.get('DomNode:now:head:cells').last); i++) await new Promise(r => setTimeout(r, 50));
+  window.__host = host;
   window.api = { chat: (rows) => pack('NowView:main', 'chat', rows), mood: (w) => pack('NowView:main', 'st', { mood_word: w }), pause: (on) => pack('NowView:main', 'st', { mood_word: 'happy', paused: on }) };
   res.ready = true; res.errors = host.errors;
 } catch (e) { res.error = String(e && e.stack || e); }

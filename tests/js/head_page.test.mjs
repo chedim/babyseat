@@ -23,6 +23,8 @@ try {
   let id = 0; const waiting = new Map();
   ws.addEventListener('message', (m) => { const d = JSON.parse(m.data); if (waiting.has(d.id)) { waiting.get(d.id)(d); waiting.delete(d.id); } });
   const send = (method, params = {}) => new Promise(r => { waiting.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
+  await send('Page.enable');
+  await send('Page.addScriptToEvaluateOnNewDocument', { source: `window.__lt = []; try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__lt.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: true }); } catch (e) {}` });
   await send('Page.navigate', { url: `http://127.0.0.1:${port}/tests/js/head_page.html` });
   const ev = async (expression) => { const v = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }); if (v.result?.exceptionDetails) throw new Error(JSON.stringify(v.result.exceptionDetails).slice(0, 600)); return v.result?.result?.value; };
   let r;
@@ -71,6 +73,7 @@ try {
     assert.equal(face.H, Math.max(16, Math.min(80, Math.floor(side / 14))), tag + ': the rows follow the space');
     assert.equal(face.W, 2 * face.H, tag + ': a cell is twice as tall as wide');
     assert.ok(face.g.every((row) => row.length === face.W), tag + ': every row has W cells');
+    assert.equal(face.tag, 'CANVAS', tag + ': the head is a canvas'); assert.ok(face.painted > 500, tag + ': and it is painted (' + face.painted + ' pixels)');
     assert.equal(face.viewBox, `0 0 ${face.W * 6} ${face.H * 12}`);
     // NO FRAME: nothing around the head draws a line, a fill, a shadow or a blur
     for (const k of ['head', 'cells', 'main']) {
@@ -80,12 +83,12 @@ try {
       assert.equal(face[k].outlineStyle, 'none', `${tag}: ${k} has no outline`);
     }
     // THE ART IS NOT SELECTABLE AND TAKES NO INPUT (the caption under it is text and keeps its behaviour): style, select-all, and what is under the middle of the head
-    assert.equal(face.input.cellsSelect, 'none', tag + ': the cells cannot be selected'); assert.equal(face.input.textSelect, 'none', tag + ': nor the rows of text');
-    assert.equal(face.input.cellsEvents, 'none', tag + ': the cells take no pointer events'); assert.equal(face.input.textEvents, 'none', tag + ': nor the rows');
+    assert.equal(face.input.cellsSelect, 'none', tag + ': the cells cannot be selected'); assert.equal(face.input.text, '', tag + ': the art is pixels, not text');
+    assert.equal(face.input.cellsEvents, 'none', tag + ': the cells take no pointer events');
     assert.equal(face.input.cellsDrag, 'none', tag + ': the cells cannot be dragged');
-    assert.ok(face.input.row.length >= 8, tag + ': a row of the art to look for'); assert.equal(face.input.selHasRow, false, tag + ': select-all does not copy the art (' + face.input.row + ')');
+    assert.equal(face.input.selHasRow, false, tag + ': select-all does not copy the art');
     assert.equal(face.input.hitInCells, false, tag + ': nothing in the cells is under the middle of the head');
-    assert.equal(face.ns, 'http://www.w3.org/2000/svg'); assert.equal(face.aFill, 'rgb(242, 180, 90)', 'the accent cells are the page\'s amber');
+    assert.equal(face.aFill.toLowerCase(), '#f2b45a', 'the accent cells are the page\'s amber');
     assert.equal(chat.main && (await call('api.face()')).main.backgroundColor !== 'rgba(0, 0, 0, 0)', false);
     await call('api.turn(0, 0)');   // the head faces front here (the idle turn is head_view.test.mjs): the golden frames are the front
     // the cells are the console's, cell for cell, at the grid the page picked (the blink tick is the neutral face with the eyes shut)
@@ -99,9 +102,16 @@ try {
     let hp = 'happy'; for (let k = 0; k < 40; k++) { const f = await call('api.face()'); if (JSON.stringify(f.g) === JSON.stringify(golden[f.H + ':happy'].g)) break; await sleep(100); }
     sameAsConsole(await call('api.face()'), hp);
     if (w === 1200) {   // nobody pins the turn: the head sweeps by itself, so the cells change within a few seconds (the idle turn)
-      await call('api.clock(true)'); await call('api.retry()'); await call('api.turn(null, null)'); const first = JSON.stringify((await call('api.face()')).g); let moved = false;
+      await call('api.clock(true)'); await call('api.turn(null, null)'); const first = JSON.stringify((await call('api.face()')).g); let moved = false;
       for (let k = 0; k < 40 && !moved; k++) { await sleep(250); moved = JSON.stringify((await call('api.face()')).g) !== first; }
-      assert.ok(moved, 'the idle turn changes the cells on the page'); await call('api.clock(false)'); await call('api.turn(0, 0)');
+      assert.ok(moved, 'the idle turn changes the cells on the page');
+      // THE HEAD NEVER HOLDS THE PAGE (operator 2026-12-26: "never freeze"): seconds of idle sweep and of typing into the text box, and no long task (the engine took 400 to 1600 ms a turned frame)
+      await call('(window.__lt.length = 0, document.querySelector("textarea").focus(), 0)'); const d0 = (await call('api.face()')).draws;
+      for (let k = 0; k < 12; k++) { await send('Input.dispatchKeyEvent', { type: 'keyDown', text: 'a', key: 'a' }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'a' }); await sleep(250); }
+      const lt = await call('window.__lt'), fr = await call('api.face()');
+      assert.ok(fr.draws > d0, 'the head kept turning while typing: ' + (fr.draws - d0) + ' frames'); assert.ok(fr.ms < 30, 'a turned frame is drawn in under 30 ms: ' + fr.ms);
+      assert.ok(lt.every((d) => d < 100), 'no long task over 100 ms in 3 s of sweep and typing: ' + lt);
+      await call('api.clock(false)'); await call('api.turn(0, 0)');
     }
     if (shots && w === 1200) {
       await sleep(150); const png = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(shots, 'voice-happy.png'), Buffer.from(png.result.data, 'base64'));

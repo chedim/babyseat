@@ -48,7 +48,7 @@ try {
   // ONE portrait: a single head on the whole page, behind the chat, drawn as the real head (rows of text); none beside a message
   assert.equal(await ev("document.querySelectorAll('.nv-head').length"), 1, 'one head on the page');
   assert.equal(await ev("document.querySelectorAll('.nv-face, [data-key^=\"DomNode:now:f:\"]').length"), 0, 'no portrait beside a message');
-  await waitFor("document.querySelectorAll('.nv-head text').length > 0", 'the head is drawn');
+  await waitFor("!!(window.__host.heads && window.__host.heads.get('DomNode:now:head:cells') && window.__host.heads.get('DomNode:now:head:cells').last)", 'the head is drawn');
   const geo = JSON.parse(await ev("JSON.stringify({ head: document.querySelector('.nv-head').getBoundingClientRect().toJSON(), main: document.querySelector('[data-key=\"DomNode:now:main\"]').getBoundingClientRect().toJSON(), bs: getComputedStyle(document.querySelector('[data-key=\"DomNode:now:main\"]')).boxShadow, bw: getComputedStyle(document.querySelector('[data-key=\"DomNode:now:main\"]')).borderTopWidth, bg: getComputedStyle(document.querySelector('[data-key=\"DomNode:now:main\"]')).backgroundColor })"));
   assert.ok(geo.head.width >= 200 && geo.head.height >= 200, 'the head is large: ' + JSON.stringify(geo.head));
   assert.ok(geo.head.x < geo.main.x + geo.main.width && geo.head.x + geo.head.width > geo.main.x && geo.head.y < geo.main.y + geo.main.height && geo.head.y + geo.head.height > geo.main.y, 'the head is behind the chat');
