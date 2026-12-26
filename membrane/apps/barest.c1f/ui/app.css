@@ -55,6 +55,9 @@ html, body { height: 100%; }
 .scrim[data-open="true"] { opacity: 1; visibility: visible; transition: opacity .2s ease; }
 .panel { position: fixed; top: 0; right: 0; bottom: 0; width: min(520px, 100vw); display: flex; flex-direction: column; background: var(--panel); border-left: 1px solid var(--line); box-shadow: -8px 0 24px rgb(0 0 0 / .25); transform: translateX(100%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; z-index: 11; outline: none; }
 .panel[data-open="true"] { transform: translateX(0); visibility: visible; transition: transform .22s ease; }
+/* the same panel as the centre's card activity (docs/shell-activities.md): in the page, in place of the views, no scrim */
+.shell[data-card="true"] .shell-body { display: none; }
+.panel[data-page="true"] { position: static; order: 2; flex: 1; min-height: 0; width: auto; margin: 12px 16px 76px; border: 1px solid var(--line); border-radius: 10px; box-shadow: none; transform: none; visibility: visible; transition: none; }
 @media (prefers-reduced-motion: reduce) { .panel, .scrim { transition: none !important; } }
 .panelhead { display: flex; align-items: baseline; gap: 8px; padding: 10px 12px; border-bottom: 1px solid var(--line); }
 .panelhead h2 { margin: 0; flex: 1; font: 600 14px var(--mono); word-break: break-all; }

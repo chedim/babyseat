@@ -40,6 +40,7 @@ function world(facts) {
   w.reply = (status, body) => w.write('Fetch:map', 'request_result', { id: w.asked().id, status: 'ok', rc: 0, head: String(status), http_status: status, headers: {}, body: typeof body === 'string' ? body : JSON.stringify(body), started: w.t, finished: w.t, ms: 1 });
   w.fail = (why) => w.write('Fetch:map', 'request_result', { id: w.asked().id, status: 'error', rc: 1, head: why, started: w.t, finished: w.t, ms: 1 });
   w.open = (facts) => { if (facts) w.feed('Boot:seat', 'Boot', facts); w.feed('Scene:field', 'Scene', { open: true }); };
+  w.shell = () => w.feed('Shell:main', 'Shell', { view: 'now', open: true });   // the page's shell, for the scenarios that push a card
   w.n = (k) => w.get('DomNode:f:' + k) || {};
   w.dot = (id) => w.get('Dot:' + id);
   return w;
@@ -184,20 +185,20 @@ scenario('the pointer: a drag turns the camera round the centre, a wheel zooms, 
   assert.equal(w.get('Scene:field').zoom, 0.25, 'the zoom stops at its floor');
 });
 
-scenario('a click on a dot selects it: its neighbours get a label, the detail panel opens (id, class, words); again deselects and closes it', () => {
-  const w = world(); w.open(); w.reply(200, rows(...BASE)); w.ticks(2);
+scenario('a click on a dot selects it: its neighbours get a label, the card activity is pushed (id, class, words); again deselects and pops it', () => {
+  const w = world(); w.open(); w.reply(200, rows(...BASE)); w.ticks(2); w.shell();
   const panel = () => w.get('Panel:detail') || {};
-  assert.ok(!panel().open, 'nothing is open until something is selected');
+  assert.equal((w.get('Shell:main').stack || []).length, 0, 'nothing is open until something is selected');
   assert.equal(w.get('DomNode:f:t:Chat:1:a').hidden, true);
   w.write('DomNode:f:c:Chat:1', 'clicked', w.t);
   assert.equal(w.get('Scene:field').selected, 'Chat:1');
-  assert.equal(panel().open, true); assert.equal(panel().owner, 'field'); assert.equal(panel().title, 'Chat:1');
+  assert.ok(!panel().open, 'not the slide-over'); assert.equal(w.get('Shell:main').view, 'card'); assert.equal(w.get('Shell:main').topic, 'Chat:1'); assert.equal(panel().owner, 'field'); assert.equal(panel().title, 'Chat:1');
   assert.match(panel().sub, /^Chat:1 · Chat · 2 under it · changed \d+ s ago$/, 'the words, before the seat has said the class');
   assert.equal(w.get('DomNode:f:t:Chat:1').hidden, false); assert.equal(w.get('DomNode:f:t:Chat:1:a').hidden, false, 'the children are labelled');
   assert.equal(w.get('DomNode:f:t:Goal:x').hidden, true, 'a stranger is not');
   assert.equal(w.get('DomNode:f:c:Chat:1').stroke, 'currentColor');
   w.write('DomNode:f:c:Chat:1', 'clicked', w.t + 1);
-  assert.ok(w.get('Scene:field').selected == null); assert.equal(panel().open, false, 'deselecting closes the panel');
+  assert.ok(w.get('Scene:field').selected == null); assert.equal(w.get('Shell:main').stack.length, 0, 'deselecting pops the card'); assert.equal(w.get('Shell:main').view, 'now');
   w.write('DomNode:f:h:Chat:1:a', 'clicked', w.t + 2);
   assert.equal(w.get('Scene:field').selected, 'Chat:1:a', 'the invisible hit circle selects its dot too');
   assert.equal(w.get('DomNode:f:c:Chat:1:a').stroke, 'currentColor');
@@ -219,17 +220,17 @@ scenario('a drag that actually moved does not select the dot it ends on; a press
   assert.equal(w.get('Scene:field').selected, 'Chat:1', 'a small jitter is a click');
 });
 
-scenario('the panel closed by the shell clears the selection; the panel is not re-opened by it', () => {
-  const w = world(); w.open(); w.reply(200, rows(...BASE)); w.ticks(2);
+scenario('Back (the card popped) clears the selection; the card is not pushed again by it', () => {
+  const w = world(); w.open(); w.reply(200, rows(...BASE)); w.ticks(2); w.shell();
   w.write('DomNode:f:c:Chat:1', 'clicked', w.t);
-  w.write('Panel:detail', 'open', false);
-  assert.ok(w.get('Scene:field').selected == null, 'closing the panel deselects the dot');
-  assert.equal(w.get('Panel:detail').open, false);
+  w.write('Shell:main', 'pop', 1);
+  assert.ok(w.get('Scene:field').selected == null, 'Back deselects the dot');
+  assert.equal(w.get('Shell:main').stack.length, 0);
   assert.equal(w.get('DomNode:f:c:Chat:1').stroke, undefined);
 });
 
 scenario('the panel holds the entity properties and the EDGES of the selection (owner, children, refs), each with its kind, from the seat', () => {
-  const w = world(); w.open(); w.reply(200, rows(...BASE)); w.ticks(2);
+  const w = world(); w.open(); w.reply(200, rows(...BASE)); w.ticks(2); w.shell();
   const edgeReq = () => (w.get('Fetch:edges') || {}).request, entReq = () => (w.get('Fetch:entity') || {}).request;
   const answer = (x, b) => w.write('Fetch:' + x, 'request_result', { id: (w.get('Fetch:' + x).request).id, status: 'ok', rc: 0, head: '200', http_status: 200, headers: {}, body: JSON.stringify(b), started: w.t, finished: w.t, ms: 1 });
   const panel = () => w.get('Panel:detail') || {};
@@ -258,9 +259,10 @@ scenario('the panel holds the entity properties and the EDGES of the selection (
   assert.equal(row('d4:none').text, 'no owner, no children, no references');
   w.write('Fetch:entity', 'request_result', { id: entReq().id, status: 'ok', rc: 0, head: '404', http_status: 404, headers: {}, body: JSON.stringify({ error: { message: 'no such entity' } }), started: w.t, finished: w.t, ms: 1 });
   assert.equal(panel().note, 'The properties could not be read: no such entity.');
-  // deselect: the panel closes
+  assert.equal(w.get('Shell:main').stack.length, 1, 'following an edge is no second push');
+  // deselect: the card pops
   w.write('DomNode:f:c:Chat:1', 'clicked', w.t + 2);
-  assert.equal(panel().open, false);
+  assert.equal(w.get('Shell:main').stack.length, 0);
 });
 
 scenario('the window buttons halve and double it, and the next call asks for the new size', () => {

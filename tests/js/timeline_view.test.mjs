@@ -100,9 +100,9 @@ scenario('a drag pans the window with the pointer (right = earlier), clamps to t
   ptr('pointerup', 1000);
   ptr('pointermove', 900); assert.equal(tv().back, 3600, 'no button held after the release: a move pans nothing');
   // a drag does not open a card; the next click does
-  w.write('DomNode:tl:c:Round:Chat:main:3', 'clicked', w.t); assert.ok(!(w.get('Panel:detail') || {}).open, 'the click that ends a drag opens nothing');
+  w.write('DomNode:tl:c:Round:Chat:main:3', 'clicked', w.t); assert.equal((w.get('Shell:main').stack || []).length, 0, 'the click that ends a drag opens nothing');
   ptr('pointerdown', 300); ptr('pointerup', 300); w.write('DomNode:tl:c:Round:Chat:main:3', 'clicked', w.t + 1);
-  assert.equal(w.get('Panel:detail').open, true, 'a press that did not move is a click');
+  assert.equal(w.get('Shell:main').view, 'card', 'a press that did not move is a click: the card activity is pushed'); assert.equal(w.get('Shell:main').topic, 'TlRow:Round:Chat:main:3');
   ptr('pointerdown', 300); ptr('pointermove', 302); ptr('pointerup', 302); w.write('DomNode:tl:c:Round:Chat:main:2', 'clicked', w.t + 2);
   assert.equal(w.get('TimelineView:main').selected, 'Round:Chat:main:2', 'two pixels is a click');
 });
@@ -122,7 +122,7 @@ scenario('a click on a dot opens its card: stage, exit, took, the note, the enti
   const w = world(); w.open(); w.reply(ROWS);
   w.write('DomNode:tl:c:Round:Chat:main:3', 'clicked', w.t);
   const p = w.get('Panel:detail');
-  assert.equal(p.owner, 'timeline'); assert.equal(p.open, true); assert.equal(p.title, 'edit');
+  assert.equal(p.owner, 'timeline'); assert.ok(!p.open, 'not the slide-over'); assert.equal(w.get('Shell:main').view, 'card'); assert.equal(w.get('Shell:main').stack.length, 1); assert.equal(p.title, 'edit');
   const t = (k) => (p.rows.find((r) => r.key === k) || {}).text;
   assert.equal(t('a2'), 'fork'); assert.equal(t('a3'), '1.5 s');
   assert.deepEqual(p.rows.filter((r) => r.target).map((r) => r.target), ['Thing:a', 'Thing:b'], 'a written entity is a link');
@@ -130,7 +130,9 @@ scenario('a click on a dot opens its card: stage, exit, took, the note, the enti
   assert.equal(w.get('Panel:detail').rows.find((r) => r.key === 'a4').text, 'the person wants a graph');
   w.write('DomNode:tl:c:Round:Reactor:fork-1:2', 'clicked', w.t + 2);
   assert.equal(w.get('Panel:detail').note, 'Refused: no such entity'); assert.match(w.get('Panel:detail').sub, /started by Chat:main/);
-  w.write('Panel:detail', 'open', false); assert.equal(w.get('TimelineView:main').selected ?? null, null);
+  assert.equal(w.get('Shell:main').stack.length, 1, 'the next dot while a card is shown changes the card, no second push'); assert.equal(w.get('Shell:main').topic, 'TlRow:Round:Chat:main:3', 'the topic is the first push');
+  w.write('Shell:main', 'pop', 1); assert.equal(w.get('Shell:main').stack.length, 0); assert.equal(w.get('TimelineView:main').selected ?? null, null, 'Back clears the selection');
+  w.write('DomNode:tl:c:Round:Chat:main:3', 'clicked', w.t + 3); assert.equal(w.get('TimelineView:main').selected, 'Round:Chat:main:3'); assert.equal(w.get('Shell:main').view, 'card', 'and the same dot opens it again');
 });
 
 scenario('the poll: one at a time, every 10 s, none while hidden or not in front; the same rows write nothing; a gone round leaves; a failure is a note', () => {

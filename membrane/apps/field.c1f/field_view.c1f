@@ -378,9 +378,9 @@ Scene.edge_rows getter:
     all = concat(concat([{'key': 'owner:' + str(${${e}['owner']}['id']), 'id': ${${e}['owner']}['id'], 'text': 'owner · ' + str(${${e}['owner']}['id'])}] if ${e}['owner'] != None else [], [{'key': 'child:' + str(${c}['id']), 'id': ${c}['id'], 'text': 'child · ' + str(${c}['id'])} for c in (${e}['children'] or [])]), [{'key': 'ref:' + str(${r}['id']), 'id': ${r}['id'], 'text': 'ref → ' + str(${r}['id'])} for r in (${e}['refs'] or [])])
     all if len(all) > 0 else [{'key': 'none', 'id': None, 'text': 'no owner, no children, no references'}]
 
--- ---- the DETAIL PANEL (the shell's slide-over, shell_view.c1f; operator 2026-11-14): a click on a node opens it from the right over the chat with the entity's id and class, its properties and its edges ----
+-- ---- the entity CARD (the shell's panel as the centre's `card` activity, shell_view.c1f, docs/shell-activities.md): a click on a node pushes it, with the entity's id and class, its properties and its edges ----
 -- the properties come from `GET /ui/fieldvm/entity` (the one row: class and props, nothing loaded on the seat), the edges from `GET /ui/fieldvm/edges`; a click on an edge row (the panel's `picked`) selects that
--- entity; closing the panel (the scrim, Close, Esc: `Panel.open` false) clears the selection.
+-- entity; popping the card (Back, Close, Esc) clears the selection.
 Scene.selected on-setter field-entity-ask:
   WHEN this.selected != None:
     n = (this.seq or 0) + 1
@@ -406,11 +406,14 @@ Scene.doc on-setter field-panel:
     ('Panel:detail').sub = ${this.doc}['sub']
     ('Panel:detail').note = ${this.doc}['note']
     ('Panel:detail').rows = ${this.doc}['rows']
-    ('Panel:detail').open = True
-  ELSE WHEN ${'Panel:detail'}['owner'] == 'field' and ${'Panel:detail'}['open']:
-    ('Panel:detail').open = False
-Panel.open on-setter field-panel-closed:
-  WHEN this.owner == 'field' and this.open == False and ${'Scene:field'}['selected'] != None:
+  ELSE WHEN ${'Panel:detail'}['owner'] == 'field' and ${${'Shell:main'}['top']}['view'] == 'card':
+    ('Shell:main').pop = (${'Shell:main'}['pop'] or 0) + 1
+Scene.doc on-setter field-card-push:
+  WHEN this.doc != None and ${${'Shell:main'}['top']}['view'] != 'card':
+    ('Shell:main').push = {'view': 'card', 'topic': this.selected, 'at': ${'Shell:main'}['pop'] or 0}
+-- Back, Close or Esc pop the card: the stack no longer ends in a card, and the selection goes
+Shell.top on-setter field-card-closed:
+  WHEN ${'Panel:detail'}['owner'] == 'field' and ${'Scene:field'}['selected'] != None and ${this.top}['view'] != 'card':
     ('Scene:field').selected = None
 Panel.picked on-setter field-panel-pick:
   WHEN this.owner == 'field' and this.picked != None:

@@ -303,7 +303,7 @@ DomNode.wheel on-setter timeline-wheel:
   WHEN this.eid == 'DomNode:tl:svg':
     ('TimelineView:main').span = max(300, min(86400, ${'TimelineView:main'}['span'] * (1.0 + ${this.wheel}['dy'] * 0.001)))
 
--- ---- the card of a round (the shell's slide-over panel) ----
+-- ---- the card of a round (the shell's card activity) ----
 TimelineView.card getter:
   WHEN this.selected == None or ${'TlRow:' + str(this.selected)}['raw'] == None: None
   ELSE:
@@ -316,11 +316,12 @@ TimelineView.card on-setter timeline-panel:
     ('Panel:detail').sub = ${this.card}['sub']
     ('Panel:detail').note = ${this.card}['note']
     ('Panel:detail').rows = ${this.card}['rows']
-    ('Panel:detail').open = True
-  ELSE WHEN ${'Panel:detail'}['owner'] == 'timeline' and ${'Panel:detail'}['open']:
-    ('Panel:detail').open = False
-Panel.open on-setter timeline-panel-closed:
-  WHEN this.owner == 'timeline' and this.open == False and ${'TimelineView:main'}['selected'] != None:
+TimelineView.card on-setter timeline-card-push:
+  WHEN this.card != None and ${${'Shell:main'}['top']}['view'] != 'card':
+    ('Shell:main').push = {'view': 'card', 'topic': 'TlRow:' + str(this.selected), 'at': ${'Shell:main'}['pop'] or 0}
+-- Back, Close or Esc pop the card: the stack no longer ends in a card, and the selection goes
+Shell.top on-setter timeline-card-closed:
+  WHEN ${'Panel:detail'}['owner'] == 'timeline' and ${'TimelineView:main'}['selected'] != None and ${this.top}['view'] != 'card':
     ('TimelineView:main').selected = None
 -- a written entity opens in the Field view when the page has one
 Panel.picked on-setter timeline-panel-pick:

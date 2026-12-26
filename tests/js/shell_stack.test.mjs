@@ -76,4 +76,26 @@ scenario('a Home that arrives after the page opened is shown when nothing is pus
   assert.equal(w.sh().view, 'a');
   const v = world(); v.push('b', 'T:1'); v.f.load('Home:ide', 'Home', '{}'); v.write('Home:ide', 'view', 'a'); assert.equal(v.sh().view, 'b', 'a pushed activity stays');
 });
+scenario('a push from a tab remembers the tab: pop returns to it, not to home', () => {
+  const w = world(); w.write('DomNode:shell:nav:a', 'clicked', w.t + 1); w.push('b', 'T:1');
+  assert.equal(w.sh().view, 'b'); w.pop(); assert.equal(w.sh().view, 'a'); assert.deepEqual(w.sh().stack, []); assert.equal(w.get('DomNode:shell:back').hidden, true);
+  w.pop(); assert.equal(w.sh().view, 'a', 'Back with nothing pushed does nothing');
+});
+scenario('the card activity: shown in the centre in place of the views, no nav tab, Close / Esc / Back pop to where it was opened from', () => {
+  const w = world(); w.write('DomNode:shell:nav:a', 'clicked', w.t + 1);
+  w.push('card', 'T:9');
+  assert.equal(w.sh().view, 'card'); assert.equal(w.sh().topic, 'T:9'); assert.deepEqual(w.act(), []); assert.equal(w.get('DomNode:shell:root')['data-card'], 'true');
+  assert.equal(w.get('DomNode:shell:nav:card').tag, undefined, 'a card is not a tab'); assert.equal(w.get('DomNode:shell:panel')['data-page'], 'true');
+  assert.equal(w.get('DomNode:shell:panel')['aria-hidden'], 'false');
+  w.write('DomNode:shell:panelclose', 'clicked', w.t + 2);
+  assert.equal(w.sh().view, 'a'); assert.deepEqual(w.act(), ['a']); assert.equal(w.get('DomNode:shell:root')['data-card'], 'false'); assert.equal(w.get('DomNode:shell:panel')['data-page'], 'false');
+  w.push('card', 'T:10'); w.write('DomNode:shell:panel', 'key', { key: 'Escape', time: w.t + 3 }); assert.equal(w.sh().view, 'a');
+  w.push('card', 'T:11'); w.write('DomNode:shell:back', 'clicked', w.t + 4); assert.equal(w.sh().view, 'a');
+  w.push('card', 'T:12'); w.write('DomNode:shell:nav:b', 'clicked', w.t + 5); assert.equal(w.sh().view, 'b'); assert.equal(w.get('DomNode:shell:root')['data-card'], 'false', 'a tab ends the card');
+});
+scenario('the slide-over is still the same panel: open = true shows it as before, Close closes it', () => {
+  const w = world(); w.write('Panel:detail', 'title', 'x'); w.write('Panel:detail', 'open', true);
+  assert.equal(w.get('DomNode:shell:panel')['data-open'], 'true'); assert.equal(w.get('DomNode:shell:panel')['data-page'] ?? 'false', 'false');
+  w.write('DomNode:shell:panelclose', 'clicked', w.t + 1); assert.equal(w.get('Panel:detail').open, false); assert.equal(w.sh().view, 'now');
+});
 console.log(n + ' scenarios passed');
