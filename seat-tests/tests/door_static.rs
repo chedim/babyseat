@@ -139,7 +139,7 @@ fn the_sign_in_pack_is_public_and_no_other_app_pack_is() {
     assert!(head.starts_with("HTTP/1.1 200 OK"), "{head}");
     assert_eq!(body, std::fs::read(format!("{app}/login_view.c1f")).unwrap(), "the pack's bytes");
     // every other pack of the app folder stays behind the token: not served at all (a file of ui/ only), whatever the spelling
-    for p in ["shell_view.c1f", "now_view.c1f", "firstrun_view.c1f", "link_view.c1f", "markdown.c1f", "../now_view.c1f", "ui/../now_view.c1f", "%2e%2e/now_view.c1f", "login_view.c1f/../now_view.c1f"] {
+    for p in ["shell_view.c1f", "now_view.c1f", "link_view.c1f", "markdown.c1f", "../now_view.c1f", "ui/../now_view.c1f", "%2e%2e/now_view.c1f", "login_view.c1f/../now_view.c1f"] {
         let (head, _) = split(&get(&mut c, &mut f, port, &format!("GET /ui/www/{p} HTTP/1.1\r\nHost: t\r\n\r\n")));
         assert!(head.starts_with("HTTP/1.1 404"), "{p}: {head}");
     }

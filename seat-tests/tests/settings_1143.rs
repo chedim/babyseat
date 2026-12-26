@@ -305,7 +305,7 @@ fn no_row_holds_or_shows_a_secret_only_the_names_of_environment_variables() {
     assert!(f.contains("admin.token") && f != own, "the token file's PATH only: {f}");
 }
 
-/// The page's read feed (`GET /ui/settings`, #1143, read by the first-run window): the browser VM cannot read entities by itself, so the seat answers every row with its descriptor and its
+/// The page's read feed (`GET /ui/settings`, #1143, no page pack reads it now): the browser VM cannot read entities by itself, so the seat answers every row with its descriptor and its
 /// `current` / `refused` / `applied` in the window's order. Hidden rows are flagged (the view leaves them out), a secret is never in it.
 #[test]
 fn the_view_feed_lists_every_row_in_group_and_order_with_its_current_value_and_no_secret() {

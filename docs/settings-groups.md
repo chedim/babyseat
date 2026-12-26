@@ -2,7 +2,7 @@
 
 Status: built and tested. The server side is `membrane/packs/settings.c1f` (tests `seat-tests/tests/settings_1143.rs`, the model's page `Help:settings`). The page has no Settings window: the Now page is the only
 interface of the page (docs/ui-rebuild-plan.md), and a setting changes through the write door below (`entity_write` of `Setting:<id>.set`, by the model or by a person's tool, docs/entity-api.md). The only window
-that writes settings is the first-run window (below), for the chat's model and the name. The design questions this page once carried were answered by the operator on 2026-11-14 and are recorded as the rules below.
+that writes settings is the first-use wizard (below), for the chat's model and the name. The design questions this page once carried were answered by the operator on 2026-11-14 and are recorded as the rules below.
 
 ## Rules
 
@@ -50,12 +50,10 @@ then the pack's own default. `GET /ui/fieldvm/active` with no `m` uses `map.wind
 
 Live host limits (a verb for the command timeout, the worker count, the memory lines), minting tokens, recording who changed a value, and the minds' settings that nothing reads. They return only when something reads them.
 
-## The first-run window (`membrane/apps/barest.c1f/firstrun_view.c1f`)
+## First use: the wizard, not a window of the page
 
-The feed `GET /ui/settings` says per row whether it is `chosen` (`Setting.chosen`: the chat's model is in force; the name was set by a person, by `--fact seat_name` or by an imported old name: the default Bob is not a choice). The page reads it at every load and opens a window
-while the model or the name is not chosen (a function of those two values, no "first run" flag): a dropdown of the listed models and a name field (prefilled when a name is chosen already; an empty name keeps the window open). One submit writes both
-through the rows' own door (`entity_write` of `Setting:model.chat.set` and `Setting:chat.name.set`); the seat's reason for a refusal is shown in the window. With no model listed it says how to pull one (`ollama pull <name>`) and has *Refresh*.
-Tests: `tests/js/firstrun_view.test.mjs` (the page side), `seat-tests/tests/ollama_default_1143.rs` (the seat side).
+The seat asks for its model and its name once, with the first-use wizard (`membrane/packs/wizard.c1f`, docs/messenger.md "The first-use wizard"): `Form:wizard` sits in `Chat:main.input`, so any client that draws the chat's input slot shows it, and on the barest page, whose centre is the chat, it is the home until the seat is configured. The page has no first-run window of its own and reads nothing at load for it. The feed `GET /ui/settings` stays (it carries `chosen` per row and the model row's `choices`); no page pack reads it now.
+Tests: `tests/js/now_form.test.mjs` (the page draws the form in the input slot and has no first-run pack), `tests/specs/wizard.json` (the seat asks), `seat-tests/tests/ollama_default_1143.rs` (`chosen`, `choices`).
 
 ## Components (Phase 1a, read-only; `membrane/packs/components.c1f`)
 

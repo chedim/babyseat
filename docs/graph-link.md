@@ -7,8 +7,8 @@ Where I disagree with the operator's sketch I say so in a line starting "Challen
 
 The seat and the page run the SAME engine (`cliffvm:src/web.rs` is the wasm binding of `vm::Core` + `fields::Fields`) as two separate graphs. The bridge is one-way:
 the page fetches ONE snapshot (`GET /ui/fieldvm`, `membrane/packs/door_fieldvm.c1f` `FieldVm.snapshot`; `membrane/apps/barest.c1f/ui/boot.js:36-40` feeds it with
-`feed(..., mirror = true)`) and then polls (`Fetch:firstrun` -> `/ui/settings`, `firstrun_view.c1f`; `/ui/fieldvm/active`, `field_view.c1f:108`;
-`/membrane/chat/messages`, `now_view.c1f`). The page already writes the other way through the model's own door: one `POST /mcp` `entity_write` (`firstrun_view.c1f`).
+`feed(..., mirror = true)`) and then polls (`/ui/fieldvm/active`, `field_view.c1f:108`;
+`/membrane/chat/messages`, `now_view.c1f`). The page already writes the other way through the model's own door: one `POST /mcp` `entity_write` (`link_view.c1f`, `now_view.c1f`).
 The seat cannot see the page: `Shell:main.load_errors` (`boot.js:39`) and `Conn:page.hidden` (`fieldvm.js` `track_hidden`) exist only in the browser, which is why Memo
 reports no UI entities.
 

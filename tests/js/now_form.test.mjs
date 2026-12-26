@@ -69,4 +69,10 @@ assert.equal(get('NowView:main').who, 'Bob');
 answerRead(null, 'Bobzard');
 assert.equal(get('NowView:main').who, 'Bobzard');
 assert.equal(get('DomNode:now:bar:n').text, 'Bobzard');
+// the wizard (Form:wizard in Chat:main.input, membrane/packs/wizard.c1f) is the only first-run ask: the page has no first-run window of its own
+import { existsSync, readdirSync } from 'node:fs';
+const app = fileURLToPath(new URL('../../membrane/apps/barest.c1f/', import.meta.url));
+assert.equal(existsSync(app + 'firstrun_view.c1f'), false, 'no first-run window pack');
+assert.ok(!readdirSync(app).some((x) => /firstrun/.test(x)), 'no first-run file in the app');
+assert.ok(!/frwin|frback|firstrun/.test(read('../../membrane/apps/barest.c1f/ui/app.css')), 'no first-run css');
 console.log('ok now_form');

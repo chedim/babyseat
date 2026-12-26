@@ -39,7 +39,7 @@ Setting.current getter:
   ELSE WHEN this.fact_val != None: this.fact_val
   ELSE: this.default
 
--- IS IT CHOSEN (the page's first-run window reads it, one per row, no flag of its own): the chat's model is chosen when a model is in force; the name only when a person or a launch fact named it (the default Bob is not a
+-- IS IT CHOSEN (the feed's `chosen`, one per row, no flag of its own): the chat's model is chosen when a model is in force; the name only when a person or a launch fact named it (the default Bob is not a
 -- choice). The window is open exactly while one of the two is not chosen.
 Setting.chosen getter:
   WHEN this.eid == 'Setting:model.chat': (this.current or '') != ''
@@ -142,10 +142,10 @@ Boot.started on-setter settings-seed:
       FOR kv IN [x for x in pairs if ${'Setting:' + id}[x[0]] != x[1]]:
         ('Setting:' + id).[kv[0]] = kv[1]
 
--- ---- the page's read feed: GET /ui/settings (#1143, read by the first-run window apps/barest.c1f/firstrun_view.c1f and by the page's own tests) ------------------------------------------
+-- ---- the page's read feed: GET /ui/settings (#1143, read by the seat tests; no page pack reads it now) ------------------------------------------
 -- The browser VM cannot read entities by itself, so the seat tells it: `{settings: [row, ...]}`, every row in the window's order (`order` runs through the groups: Model, Chat, Map, Home, Import, Access, Limits), each
 -- row its descriptor (id, group, key, label, help, kind, live, order, default, min, max, whole, unit, how, hidden) and what is true now (`current`, `refused` as text, `applied` as a time). A row with `hidden` is listed so
--- the view can say it leaves it out. `chosen` (the chat model and the name: set by a person or a launch fact, so the first-run window knows to open), `choices` (the chat model row only) is the seat's list of models, when it has one. Nothing here is a secret: a row's `current` is the seat's own value (the key rows hold only an
+-- the view can say it leaves it out. `chosen` (the chat model and the name: set by a person or a launch fact, so a client can tell what is still to choose), `choices` (the chat model row only) is the seat's list of models, when it has one. Nothing here is a secret: a row's `current` is the seat's own value (the key rows hold only an
 -- environment variable's NAME). Every verified token reads it, and a write is the same door for everyone (POST /mcp entity_write).
 Request.o_settings getter: this.route == '/ui/settings'
 Request.m_settings getter: ['GET']

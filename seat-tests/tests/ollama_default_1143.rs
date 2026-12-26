@@ -1,6 +1,6 @@
 //! The seat's default model backend is the local Ollama (#1143, operator 2026-11-16): with no model facts the chat's model is UNSET until the person picks one from what the backend lists;
 //! the `claude` CLI is a developer mode told with `--fact seat_default=claude`. In-process (no seat process, no real model): the launcher's defaults, the settings feed (`GET /ui/settings`:
-//! the model row's choices, `chosen` for the first-run window), the model row's refusals and the turn that has no model to run.
+//! the model row's choices, `chosen` per row), the model row's refusals and the turn that has no model to run.
 mod common;
 use cliffvm::fields::Fields;
 use cliffvm::store::Store;
@@ -210,5 +210,5 @@ fn the_launch_fact_seat_default_alone_counts_as_a_chosen_model_on_a_seat_with_no
     f.react(&mut c, &H, boot, 2.0, &mut s);
     let r = feed(&mut c, &mut f, 1);
     assert_eq!(row(&r, "model.chat")["current"], json!("claude"));
-    assert_eq!(row(&r, "model.chat")["chosen"], json!(true), "the first-run window stays closed");
+    assert_eq!(row(&r, "model.chat")["chosen"], json!(true), "chosen is true");
 }
