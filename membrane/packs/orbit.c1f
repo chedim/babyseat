@@ -15,9 +15,13 @@ Orbit.pointer getter: 'render::Pointer:' + this.name
 Orbit.surface getter: 'render::Surface:' + this.name
 Orbit.camera getter: ${this.surface}['camera']
 Orbit.unit getter: this.wheel_unit or 100
--- the pointer as one value, null while the peer shows none
+-- the camera's three numbers, read by getters: a getter holds its subscription to the peer from the moment an Orbit exists, a read made only inside a setter is pending the first time it is made and lands later
+Orbit.cam_yaw getter: ${this.camera}['yaw']
+Orbit.cam_pitch getter: ${this.camera}['pitch']
+Orbit.cam_dist getter: ${this.camera}['dist']
+-- the pointer as one value, null until the peer shows it whole (`down` and `wheel` are never null in the peer's entity; `x` and `y` are, outside the window, so they cannot say whether it is whole)
 Orbit.sample getter:
-  WHEN ${this.pointer}['seq'] != None: {'seq': ${this.pointer}['seq'], 'x': ${this.pointer}['x'], 'y': ${this.pointer}['y'], 'down': ${this.pointer}['down'], 'wheel': ${this.pointer}['wheel']}
+  WHEN ${this.pointer}['seq'] != None and ${this.pointer}['down'] != None and ${this.pointer}['wheel'] != None: {'seq': ${this.pointer}['seq'], 'x': ${this.pointer}['x'], 'y': ${this.pointer}['y'], 'down': ${this.pointer}['down'], 'wheel': ${this.pointer}['wheel']}
   ELSE: None
 
 -- a sample: the state of the drag, the previous sample, and the plans (a turn, a zoom). The peer writes `seq` LAST: a sample whose `seq` is the one already taken is half written (a prop arrived, `seq` not yet) and is left; a `seq` below the previous one is a peer that started again: the old sample and drag are forgotten.
@@ -32,14 +36,17 @@ Orbit.sample on-setter orbit-drag:
     this.drag = (None if not held else ({'x0': s['x'], 'y0': s['y'], 'px': s['x'], 'py': s['y'], 'moved': False} if d == None else {'x0': d['x0'], 'y0': d['y0'], 'px': (s['x'] if moved else d['px']), 'py': (s['y'] if moved else d['py']), 'moved': moved}))
     this.turn = ({'dx': s['x'] - d['px'], 'dy': s['y'] - d['py'], 'seq': s['seq']} if moved else None)
     this.zoom = ({'d': s['wheel'] - this.last['wheel'], 'seq': s['seq']} if (ok and inside and s['wheel'] != this.last['wheel']) else None)
-    this.home = this.home or ${this.camera}['dist']
     this.last = s
+-- the home of the zoom range: the camera's distance as soon as it is known (not at a sample: the camera may be shown after the first one)
+Orbit.cam_dist on-setter orbit-home:
+  WHEN this.home == None and this.cam_dist is Num:
+    this.home = this.cam_dist
 -- the turn: the camera's yaw and pitch
 Orbit.turn on-setter orbit-yaw:
-  WHEN this.turn != None and ${this.camera}['yaw'] is Num and ${this.camera}['pitch'] is Num:
-    (this.camera).yaw = ${this.camera}['yaw'] - this.turn['dx'] * 0.008
-    (this.camera).pitch = max(0.08, min(1.45, ${this.camera}['pitch'] + this.turn['dy'] * 0.006))
+  WHEN this.turn != None and this.cam_yaw is Num and this.cam_pitch is Num:
+    (this.camera).yaw = this.cam_yaw - this.turn['dx'] * 0.008
+    (this.camera).pitch = max(0.08, min(1.45, this.cam_pitch + this.turn['dy'] * 0.006))
 -- the zoom: the camera's distance, in the range of the home
 Orbit.zoom on-setter orbit-zoom:
-  WHEN this.zoom != None and ${this.camera}['dist'] is Num and this.home is Num:
-    (this.camera).dist = max(0.3 * this.home, min(3 * this.home, ${this.camera}['dist'] * exp(0 - this.zoom['d'] * this.unit * 0.001)))
+  WHEN this.zoom != None and this.cam_dist is Num and this.home is Num:
+    (this.camera).dist = max(0.3 * this.home, min(3 * this.home, this.cam_dist * exp(0 - this.zoom['d'] * this.unit * 0.001)))

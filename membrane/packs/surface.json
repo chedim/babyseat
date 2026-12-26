@@ -1200,7 +1200,7 @@
     "classes": [
       "Orbit"
     ],
-    "members": 8,
+    "members": 11,
     "writes": [
       "*.dist",
       "*.pitch",

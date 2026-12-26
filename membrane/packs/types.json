@@ -1966,6 +1966,9 @@
   },
   "orbit": {
     "getters": {
+      "Orbit.cam_dist": "Any",
+      "Orbit.cam_pitch": "Any",
+      "Orbit.cam_yaw": "Any",
       "Orbit.camera": "Any",
       "Orbit.name": "Text",
       "Orbit.pointer": "Text",
