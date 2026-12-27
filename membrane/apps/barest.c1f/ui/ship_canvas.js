@@ -566,11 +566,7 @@ export class ShipCanvas {
     t.style.left = Math.max(4, Math.min(VW - w - 4, x)) + 'px'; t.style.top = Math.max(4, Math.min(VH - h - 4, y)) + 'px';
   }
   hideTip() { if (this.tip) this.tip.hidden = true; if (this.cv.removeAttribute) this.cv.removeAttribute('aria-describedby'); }
-  /** the width of the left column the panels cover (the canvas's left padding in CSS: the layout stays in the stylesheet) */
-  colX() { const cs = this.cv.nodeType && globalThis.getComputedStyle ? globalThis.getComputedStyle(this.cv) : null; return this.ox = cs ? Math.max(0, parseFloat(cs.paddingLeft) || 0) : 0; }
-  /** the width of the picture: the canvas less the column */
-  vw() { return (this.cv.clientWidth || 800) - (this.ox || 0); }
-  xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left - (this.ox || 0), e.clientY - r.top]; }
+  xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
     const was = this.v && this.v.sel, oldB = this.built, oldV = this.v, oldMenu = this.menu; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
     this.passing = false; this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if (!(v && v.sel) || lv !== was0 || (this.dep && !this.depTarget())) this.dep = null;
@@ -609,7 +605,7 @@ export class ShipCanvas {
   stepUncover() {
     const p = this.built && this.v && this.built.parts.find((x) => x.m.n === this.v.sel);
     if (!p || !this.unc || this.unc-- < 0 || this.inside()) { this.unc = 0; return; }   // no pan inside: moving does not hide a room behind the panel there
-    const W = this.vw(), H = this.cv.clientHeight || 500, c = this.cam, B = basis(c), s = project(c, W, H, p.top, B), R = contentRect(W, H);
+    const W = (this.cv.clientWidth || 800), H = this.cv.clientHeight || 500, c = this.cam, B = basis(c), s = project(c, W, H, p.top, B), R = contentRect(W, H);
     if (!s || s[0] < R[0] || s[0] > R[2] || s[1] < R[1] || s[1] > R[3]) { this.unc = 0; return; }
     const d = [[s[0] - R[0], -1, 0], [R[2] - s[0], 1, 0], [s[1] - R[1], 0, -1], [R[3] - s[1], 0, 1]].sort((a, b) => a[0] - b[0])[0], k = (H / 2) / Math.tan(c.fov / 2) / s[2], px = 18;
     const f = Math.hypot(B.F[0], B.F[2]) || 1, g = [B.F[0] / f, B.F[2] / f];   // the ground direction the camera looks along
@@ -629,9 +625,9 @@ export class ShipCanvas {
   }
   invalidate() { this.dirty = true; if (!this.pending) { this.pending = true; this.raf(() => { this.pending = false; this.draw(); }); } }
   size() {
-    const cv = this.cv, dpr = Math.min(2, globalThis.devicePixelRatio || 1), CW = cv.clientWidth || 800, H = cv.clientHeight || 500, ox = this.colX(), W = CW - ox;
-    if (cv.width !== Math.round(CW * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(CW * dpr); cv.height = Math.round(H * dpr); }
-    if (this.ctx.setTransform) { this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0); this.ctx.fillStyle = '#0a0f16'; this.ctx.fillRect(0, 0, CW, H); this.ctx.setTransform(dpr, 0, 0, dpr, ox * dpr, 0); }   // the canvas is the whole window; the picture is centred in the area right of the column (its left padding), and its walls run on under the panels
+    const cv = this.cv, dpr = Math.min(2, globalThis.devicePixelRatio || 1), W = cv.clientWidth || 800, H = cv.clientHeight || 500;
+    if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+    if (this.ctx.setTransform) this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);   // the canvas is the whole window and so is the picture: the chat, the details and the strip float over it
     return [W, H];
   }
   draw() {
@@ -708,7 +704,7 @@ export class ShipCanvas {
   }
   /** the pixels of one tile (the list) or one page (the tape) on the screen, from what was last drawn */
   dragPx(axis) {
-    const t = (this.hits || []).find((h) => (axis === 'v' ? h.grp !== undefined : h.mi >= 0 && this.built.lay && this.built.lay[this.built.parts[h.mi].m.n])); if (!t) return axis === 'v' ? 60 : this.vw() * 0.5;
+    const t = (this.hits || []).find((h) => (axis === 'v' ? h.grp !== undefined : h.mi >= 0 && this.built.lay && this.built.lay[this.built.parts[h.mi].m.n])); if (!t) return axis === 'v' ? 60 : (this.cv.clientWidth || 800) * 0.5;
     const q = []; for (let i = 0; i < t.poly.length; i += 2) q.push([t.poly[i], t.poly[i + 1]]); const xs = q.map((a) => a[0]), ys = q.map((a) => a[1]);
     return Math.max(20, axis === 'v' ? Math.max(...ys) - Math.min(...ys) : (Math.max(...xs) - Math.min(...xs)) * NC);
   }
@@ -754,7 +750,7 @@ export class ShipCanvas {
   /** the wheel (docs/babyide.md, "Navigation", the table of the wheel by pointer position): scroll UP (deltaY < 0) is zoom IN, DOWN is zoom out; at level 1 it is position-dependent: over a tile of the front or right wall up enters it, over the group list or empty space (ceiling, floor, bare wall) up/down are the previous/next group, horizontal (deltaX or shift) the page; inside a part up over a tile enters it, down goes back one level; outside the cage it zooms the camera */
   wheel(dy, dx = 0, shift = false, pt = null) {
     if (!(this.built && this.built.cage && this.inside())) { this.zoom(dy); return; }
-    const M = this.built.menu, horiz = shift || Math.abs(dx) > Math.abs(dy), p = pt || this.ptr || [this.vw() / 2, (this.cv.clientHeight || 500) / 2], n = this.name(this.pickAt(p[0], p[1])), onTile = n && (!M || (this.built.lay && this.built.lay[n])), o = this.opt;
+    const M = this.built.menu, horiz = shift || Math.abs(dx) > Math.abs(dy), p = pt || this.ptr || [(this.cv.clientWidth || 800) / 2, (this.cv.clientHeight || 500) / 2], n = this.name(this.pickAt(p[0], p[1])), onTile = n && (!M || (this.built.lay && this.built.lay[n])), o = this.opt;
     if (horiz || (M && !onTile)) {   // groups and pages: a notch (WHEEL) is a step, as it always was
       if (this.peel || this.tape) { this.wacc = 0; return; } if (horiz && !M) return;
       this.wacc = (this.wacc || 0) + (horiz ? dx || dy : dy); if (Math.abs(this.wacc) < WHEEL) return; const dir = Math.sign(this.wacc); this.wacc = 0; if (horiz) this.pageStep(dir); else this.groupStep(dir); return;
