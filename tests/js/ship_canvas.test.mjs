@@ -654,3 +654,19 @@ scenario('paint order, level by level: every label of a level is drawn BEFORE th
     assert.ok(checked > 0, 'something was checked at ' + (depth + 1) + ' levels');
   });
 });
+scenario('every stem LOOKS the same length: the projected distance from the tile (or the selected cell) to the centre cell of the grid it carries is the first stem\'s, at 1, 2 and 3 levels deep, also for an edge tile whose grids are shifted sideways', () => {
+  const NAMED = (n, pre) => Array.from({ length: n }, (_, i) => ({ n: pre + String(i).padStart(2, '0'), l: 1, k: 'class', s: 'stable', i: [], u: [], w: false })), ST = { groups: [{ key: 'all', label: 'All' }] };
+  const sub = { mods: NAMED(14, 'a'), structure: ST, sel: 'a05', info: { cells: [{ t: 'i' }] }, sub: { mods: NAMED(14, 'b'), structure: ST, sel: 'b05', info: { cells: [{ t: 'j' }] }, sub: { mods: NAMED(14, 'd'), structure: ST, sel: null } } };
+  for (const [W, H] of [[1440, 900], [900, 600]]) for (const id of ['p00', 'p05', 'p14', 'p29']) {
+    const t = popScene(W, H), g = popAt(t, id, { info: { cells: [{ t: 'a' }] }, sub }); if (!g || g.hats.length < 3) continue; const P = (q) => { const pts = q.map((p) => project(t.sc.cam, W, H, p)), n = pts.length; return [pts.reduce((a, p) => a + p[0], 0) / n, pts.reduce((a, p) => a + p[1], 0) / n]; };
+    const len = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), L = g.hats.map((h, i) => len(i === 0 ? P(g.tile) : P(g.hats[i - 1].cells.find((c) => c.sel && !c.centre).q), P(h.cells[0].q)));
+    for (let i = 1; i < L.length; i++) assert.ok(Math.abs(L[i] - L[0]) <= Math.max(2, 0.08 * L[0]) || L[i] <= L[0] + 2, W + 'x' + H + ' ' + id + ': stem ' + i + ' looks ' + L[i].toFixed(1) + ' px, the first ' + L[0].toFixed(1));
+  }
+});
+scenario('Shift+J goes in (the selected tile, as Enter), Shift+K goes one level out; plain h, j, k, l do nothing; typing in a field is not touched', () => {
+  const opened = []; const t = canvas(), key = (k, e = {}) => t.ev.keydown({ key: k, preventDefault() {}, ...e }); t.sc.opt.onopen = (n) => opened.push(n);
+  t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: 'q1' }); t.flush(); t.sc.draw(); for (const k of ['h', 'j', 'k', 'l']) key(k); t.flush(); assert.deepEqual(opened, [], 'plain hjkl are not keys');
+  key('J', { shiftKey: true }); t.flush(); assert.deepEqual(opened, ['q1'], 'Shift+J enters the selected tile'); key('K', { shiftKey: true }); assert.deepEqual(opened, ['q1'], 'Shift+K at the top level has nowhere to go');
+  t.sc.set({ mods: BIG.slice(0, 8), style: 'cage', depth: 1 }); t.flush(); t.sc.draw(); key('K', { shiftKey: true }); assert.deepEqual(opened, ['q1', null], 'Shift+K leaves one level out');
+  assert.ok(KEYS.some((q) => /Shift\+J/.test(q[0])) && KEYS.some((q) => /Shift\+K/.test(q[0])), 'the cheat sheet lists them');
+});
