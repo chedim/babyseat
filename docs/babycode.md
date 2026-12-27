@@ -301,3 +301,30 @@ Found on the live seat (real `Input.dispatchKeyEvent` against the page, a part w
 - **What it looks like.** A tile whose state is `under construction` or `being rebuilt` (the two "being worked on" states; PROPOSAL: both, the operator named only "being worked on") draws as a vertical progress bar: the whole tile is the state's colour (the "negative", the red tone the tile already has) and the filled part grows from the BOTTOM up in the regular tile background. Paint order in the one tile component: the face, the bar, the image overlay (if any), the icon and the name; so the bar is under both. Raised-grid tiles use the same component. Other states are unaffected.
 - **Progress source (OPEN QUESTION for the operator).** Built: (a) a plain optional `progress` number, 0..1, on the part (`IdeModule.progress`, written through the door by him or an agent; unset = 0 = all red, as the tile is today; values outside 0..1 are clamped). NOT built: (b) derived from the part's `IdePlan` entities (done plans / all plans for that location) once plans have a done flag; (c) derived from git (not proposed). No number is invented: nothing computes a progress.
 - **Readability.** The icon keeps its state colour and the name stays light; both are drawn over either fill. To be judged by eye on a real screen (flagged).
+
+## Keys: the vim set (one keymap, as data)
+
+- **Where the table lives.** ONE plain data object, `IdeBoard.keymap` in `ide.c1f` (key sequence -> action name), travels with the board data to the page as `keys` (`ide_view.c1f` -> the ship value root). The canvas only maps events to the ACTION NAMES and runs the geometry-side actions; which key does what is the table, so it can be rebound by writing the getter (by him or the agent). `KEYMAP` in `ship_canvas.js` is the same table as a fallback (standalone use, tests); if the two differ the board's wins. No new pack: `IdeKeys:<key>` entities were not used because wiring them through the ship value is bigger than one object (said here as asked). A sequence is tokens joined by a space; a token is the key as typed (`G` is Shift+g), `C-d` is Ctrl+d.
+- **Rules.** All ignored while a text field has focus and with Meta/Alt; Ctrl only for the `C-` keys. A pending state (`g`, `z`, a count) has NO timeout; it is cancelled by Escape, by a key that does not continue it (which is then handled normally), and by a level change. Shift+arrows (block mode), Shift+J / Shift+K (enter / leave) keep their meaning; Shift+H / M / L are page motions: no conflict (they are different letters). The pending prefix is shown on the floor ("pending: 12", "pending: g").
+- **Counts.** A numeric prefix repeats a motion (`5j`, `3w`, `2}`); `12G` / `12gg` go to the 12th member of the group (display order). `0` is "first column" only when no count is pending. A count before a non-motion key is dropped.
+- **Scope.** The frame's scope as everywhere: while the list has the frame, `gg` / `G` are the first / last group and `j` / `k` walk groups; in a raised grid `gg` / `G` / `0` / `$` act on the ring's order and rows; otherwise on the wall's page.
+
+| key | action | status |
+| --- | --- | --- |
+| h j k l, arrows | left / down / up / right | BUILT |
+| gg / G | first / last member of the level (count: the Nth) | BUILT |
+| H / M / L | top / middle / bottom row of the current page | BUILT |
+| 0 or ^ / $ | first / last column of the row | BUILT |
+| w / b | next / previous GROUP (left-face list entry), frame stays in the grid | BUILT |
+| } / { | next / previous page (the tape) | BUILT |
+| Ctrl-f / Ctrl-b | next / previous page | BUILT |
+| Ctrl-d / Ctrl-u | half a page of rows down / up | BUILT |
+| zz | centre the frame's page / row | NOT BUILT: the wall has no scroll offset, the frame is always where it is (nothing to centre) |
+| v / V | visual mode / select the row | NOT BUILT (next group) |
+| / ? n N * | search forward / back / repeat / name under frame | `/`, `n`, `N` BUILT earlier; `?` and `*` NOT BUILT (next group) |
+| m{a-z} '{a-z} '' Ctrl-o Ctrl-i | marks and the jump list | NOT BUILT (next group) |
+| : | command line | NOT BUILT (next group) |
+| i | open the chat | BUILT |
+| u . registers macros | undo, repeat, registers, macros | NOT BUILT (need chat-driven edits; not trivial) |
+
+PROPOSALS (where vim is ambiguous in a 2D tiled grid): `w` / `b` walk groups, not words; `H` / `M` / `L` are rows of the page, not of a window; Ctrl-d / Ctrl-u move the frame by half the rows (2) and stop at the page's edge (no page flip); `{` / `}` are pages, not paragraphs.
