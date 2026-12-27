@@ -26,8 +26,8 @@ let n = 0; const scenario = (name, f) => { f(); n++; };
 scenario('hidden by default: only an icon in the corner, the box away, no counter', () => {
   const { root, ch } = rig(); assert.equal(ch.shown, false); assert.ok(root.cls.has('nv-chat-away')); assert.equal(ch.icon.tag, 'button'); assert.equal(ch.icon.text, '', 'no text label: the glyph is drawn'); assert.equal(ch.icon.attrs.tabindex, '-1', 'it never takes the focus'); assert.ok(ch.icon.cls.has('nv-chat-icon')); assert.equal(ch.count.textContent, '', 'no count at 0');
 });
-scenario('a typed letter shows the box first (the existing auto-focus then puts it in the input); the canvas keys do not', () => {
-  const { root, ch, doc } = rig(); doc.fire('keydown', { key: ' ' }); doc.fire('keydown', { key: '?' }); doc.fire('keydown', { key: 'ArrowUp' }); doc.fire('keydown', { key: 'i' }); assert.equal(ch.shown, false, 'space, i, ?, arrows are the canvas keys (the canvas opens the chat on i)'); doc.fire('keydown', { key: 'h' }); assert.equal(ch.shown, true); assert.ok(!root.cls.has('nv-chat-away'));
+scenario('no typed letter opens the chat (only the canvas\'s `i` does, through talk()); the canvas keys do not', () => {
+  const { root, ch, doc } = rig(); doc.fire('keydown', { key: ' ' }); doc.fire('keydown', { key: '?' }); doc.fire('keydown', { key: 'ArrowUp' }); doc.fire('keydown', { key: 'i' }); assert.equal(ch.shown, false, 'space, i, ?, arrows are the canvas keys (the canvas opens the chat on i)'); for (const l of ['h', 'j', 'k', 'l', 'q', 'a']) doc.fire('keydown', { key: l }); assert.equal(ch.shown, false, 'no letter opens it'); assert.ok(root.cls.has('nv-chat-away'));
 });
 scenario('typing in an input of the page does not open the chat', () => {
   const { ch, doc } = rig(); doc.activeElement = { closest: () => ({}) }; doc.fire('keydown', { key: 'h' }); assert.equal(ch.shown, false);
@@ -48,14 +48,11 @@ scenario('the chat does not hide on a timer: no idle time hides it; Escape and s
 scenario('keys typed in the chat do not reach the canvas', () => {
   const { root, ch } = rig(); ch.talk(); let stopped = false; root.main.fire('keydown', { key: 'x', stopPropagation() { stopped = true; } }); assert.ok(stopped);
 });
-scenario('sending closes the chat at once (Enter with text, or the send button); Shift+Enter, Enter on an empty input do not; replies then only count; a typed letter opens it again', () => {
+scenario('sending closes the chat at once (Enter with text, or the send button); Shift+Enter, Enter on an empty input do not; replies then only count; talk() opens it again', () => {
   const { root, ch, agent, doc } = rig(); ch.talk(); root.input.value = 'hi'; root.main.fire('keydown', { key: 'Enter', shiftKey: true }); assert.equal(ch.shown, true, 'Shift+Enter is a newline');
   root.input.value = ''; root.main.fire('keydown', { key: 'Enter' }); assert.equal(ch.shown, true, 'nothing to send');
-  root.input.value = 'hi'; root.main.fire('keydown', { key: 'Enter' }); assert.equal(ch.shown, false, 'Enter sends and hides'); root.input.value = ''; agent(); assert.equal(ch.count.textContent, '1', 'the reply raises the counter'); doc.fire('keydown', { key: 'q' }); assert.equal(ch.shown, true, 'a letter opens it again'); assert.equal(ch.count.textContent, '');
+  root.input.value = 'hi'; root.main.fire('keydown', { key: 'Enter' }); assert.equal(ch.shown, false, 'Enter sends and hides'); root.input.value = ''; agent(); assert.equal(ch.count.textContent, '1', 'the reply raises the counter'); doc.fire('keydown', { key: 'q' }); assert.equal(ch.shown, false, 'a letter does not open it'); ch.talk(); assert.equal(ch.shown, true, 'talk opens it again'); assert.equal(ch.count.textContent, '');
   ch.talk(); root.input.value = 'again'; root.main.fire('submit'); assert.equal(ch.shown, false, 'the send button hides');
-});
-scenario('opening by a typed letter moves the REAL focus into the input (caret at the end) once it is shown, even if nothing else would', () => {
-  const { root, ch, doc, laters } = rig(); root.input.value = 'q'; let caret = null; root.input.setSelectionRange = (a, b) => { caret = [a, b]; }; doc.fire('keydown', { key: 'q' }); assert.equal(ch.shown, true); laters.splice(0).forEach((f) => f()); assert.equal(root.input.focused, true, 'focus is in the input'); assert.deepEqual(caret, [1, 1], 'the caret is after the letter');
 });
 scenario('hiding gives the focus back to the canvas', () => {
   let back = 0; const r = rig(); r.ch.refocus = () => back++; r.ch.talk(); r.ch.hide(); assert.equal(back, 1);

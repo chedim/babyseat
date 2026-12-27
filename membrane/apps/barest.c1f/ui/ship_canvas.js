@@ -721,9 +721,10 @@ function makeLive(cv) {
 /** the cheat-sheet of the keys (`?`): one data list */
 /** the arrows as data: key -> [dx, dy] over a grid (y grows downward on the screen) */
 export const DIR = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-export const KEYS = [['Arrows', 'move the frame over what is on screen at the deepest level (the raised grid of a selected part; else the page: the edges flip pages, left of page 1 goes to the list)'], ['Tab', 'walk the floor\'s dependency cells (Enter jumps)'], ['Enter', 'pick the framed tile (again: enter it)'], ['Scroll over the list or empty wall', 'previous (up) / next (down) group'], ['Scroll down over a tile', 'push in: enter it (up: back out)'], ['Scroll left / right, shift+scroll', 'previous / next page'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter, Shift+J', 'enter the selected part'], ['Shift+K', 'leave: one level out'], ['Escape', 'retract the raised grid, then unselect (close the details); with nothing selected, back one level'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['Backspace', 'home of this level'], ['Space', 'add / remove the framed tile in the bulk selection of this level (Escape clears it)'], ['Shift + arrows', 'block mode: the bulk selection is the rectangle between where the frame was and the frame'], ['i', 'open the chat'], ['any letter', 'type to the chat'], ['?', 'this list']];
+export const KEYS = [['Arrows', 'move the frame over what is on screen at the deepest level (the raised grid of a selected part; else the page: the edges flip pages, left of page 1 goes to the list)'], ['Tab', 'walk the floor\'s dependency cells (Enter jumps)'], ['Enter', 'pick the framed tile (again: enter it)'], ['Scroll over the list or empty wall', 'previous (up) / next (down) group'], ['Scroll down over a tile', 'push in: enter it (up: back out)'], ['Scroll left / right, shift+scroll', 'previous / next page'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter, Shift+J', 'enter the selected part'], ['Shift+K', 'leave: one level out'], ['Escape', 'retract the raised grid, then unselect (close the details); with nothing selected, back one level'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['Backspace', 'home of this level'], ['Space', 'add / remove the framed tile in the bulk selection of this level (Escape clears it)'], ['Shift + arrows', 'block mode: the bulk selection is the rectangle between where the frame was and the frame'], ['i', 'open the chat (the only letter that does)'], ['h j k l', 'the arrows: left, down, up, right'], ['?', 'this list']];
 
 /** is a text field that is shown the focus owner (then the keys are its, not the canvas's)? */
+const HJKL = { h: 'ArrowLeft', j: 'ArrowDown', k: 'ArrowUp', l: 'ArrowRight' };
 const typedIn = () => { const a = globalThis.document && globalThis.document.activeElement; return !!(a && a.closest && a.closest('input, textarea, select, [contenteditable]') && (!a.getClientRects || a.getClientRects().length)); };
 /** the grid (columns, page size, camera numbers) is module state set by `setGrid(W, H)`: every entry of a canvas first sets ITS OWN window's grid, so two canvases of different sizes never see each other's (`ShipCanvas.prototype.grid`) */
 export class ShipCanvas {
@@ -1039,7 +1040,8 @@ export class ShipCanvas {
     const to = h.cells.find((x) => x.rc.c === f.c + d[0] && x.rc.r === f.r + d[1]); if (to) { f.c = to.rc.c; f.r = to.rc.r; } this.invalidate(); return true;
   }
   key(e) {
-    const k = e.key, c = this.cam; if (typedIn()) return;   // the canvas never takes a key while a text field has the focus (Backspace is the chat's, not home)
+    const k = e.key, c = this.cam; if (typedIn()) return;
+    if (HJKL[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) return this.key({ key: HJKL[e.key], shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault() { if (e.preventDefault) e.preventDefault(); } });   /* h j k l are the arrows */   // the canvas never takes a key while a text field has the focus (Backspace is the chat's, not home)
     if (k === 'Backspace' && this.built && this.built.menu && this.inside()) { this.menu = { g: 0, p: 0 }; this.tape = null; this.invalidate(); return; }   // home: the first group, page 1 (the host clears the selection)
     if (k === 'i' && !e.ctrlKey && !e.metaKey && !e.altKey && this.opt.ontalk) { if (e.preventDefault) e.preventDefault(); this.opt.ontalk(); return true; }   // i opens the chat on demand (the host: ui/chat_hide.js)
     if (this.built && this.built.cage && this.inside()) {
@@ -1053,7 +1055,7 @@ export class ShipCanvas {
       if (this.built.menu && (k.startsWith('Arrow') || k === 'Enter' || k === ' ' || (k === 'Escape' && this.listFocus))) return this.gridKey(k, e);   // the FRAME: arrows move it over the tiles of the page, the edges flip pages, left of the first column is the group list
     }
     if (k === 'ArrowLeft') c.yaw += 0.1; else if (k === 'ArrowRight') c.yaw -= 0.1; else if (k === 'ArrowUp') c.pitch = Math.min(1.45, c.pitch + 0.06); else if (k === 'ArrowDown') c.pitch = Math.max(this.inside() ? -1.45 : 0.08, c.pitch - 0.06);
-    else if (k === '+' || k === '=') { this.wheel(-WHEEL); return; } else if (k === '-') { this.wheel(WHEEL); return; } else return;
+    else if (k === '+' || k === '=') { this.wheel(-WHEEL); return; } else if (k === '-') { this.wheel(WHEEL); return; } else { if (k.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) { if (e.preventDefault) e.preventDefault(); return true; } return; }   /* a plain letter is swallowed: the shell's typing hand-off must not write it into a draft */
     this.touched = true;
     if (e.preventDefault) e.preventDefault();
     this.invalidate();

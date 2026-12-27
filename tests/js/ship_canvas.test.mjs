@@ -755,3 +755,11 @@ scenario('the lens is one relation over every part kind: LENSES are contents / u
   t.ev.keydown({ key: 'Tab', preventDefault() {} }); t.sc.draw(); assert.equal(t.sc.popGeo.hats[0].cells.filter((c) => !c.centre).length, 0, 'an empty ring'); assert.ok(t.sc.built.flat.floor.some((c) => c.t === NO_LENS_DATA), 'and the honest line on the floor');
   const m2 = [mod('a', { i: ['b'] }), mod('b')], u = canvas(); u.sc.set({ mods: m2, style: 'cage', depth: 0, sel: 'a', info: { cells: [{ t: 'a' }] } }); u.sc.popId = 'a'; u.sc.popK = 1; u.sc.invalidate(); u.sc.draw(); u.sc.draw(); u.ev.keydown({ key: 'Tab', preventDefault() {} }); u.sc.draw(); assert.ok(!u.sc.built.flat.floor.some((c) => c.t === NO_LENS_DATA), 'a module has data: no such line');
 });
+scenario('h j k l are the arrows (not with Ctrl/Meta/Alt or in a text field), a plain letter is swallowed, Shift+J / Shift+K still enter / leave', () => {
+  const mk = () => { const t = canvas(); t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.sc.menu = { g: 1, p: 0 }; t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); t.sc.frame = { c: 2, r: 2 }; t.sc.ptr = [2, 2]; return t; };
+  const t = mk(), key = (k, e = {}) => { let pd = 0; const r = t.ev.keydown({ key: k, preventDefault() { pd++; }, ...e }); return pd; };
+  key('h'); assert.deepEqual(t.sc.frame, { c: 1, r: 2 }, 'h is Left'); key('l'); assert.deepEqual(t.sc.frame, { c: 2, r: 2 }, 'l is Right'); key('j'); assert.deepEqual(t.sc.frame, { c: 2, r: 3 }, 'j is Down'); key('k'); assert.deepEqual(t.sc.frame, { c: 2, r: 2 }, 'k is Up');
+  key('h', { ctrlKey: true }); key('j', { metaKey: true }); key('k', { altKey: true }); assert.deepEqual(t.sc.frame, { c: 2, r: 2 }, 'with a modifier they are not keys');
+  assert.ok(key('q') > 0, 'a plain letter is swallowed (the shell hand-off must not type it)');
+  const opened = [], u = mk(); u.sc.opt.onopen = (n) => opened.push(n); u.sc.opt.onpick = () => {}; u.sc.frame = { c: 0, r: 0 }; u.ev.keydown({ key: 'J', shiftKey: true, preventDefault() {} }); assert.deepEqual(u.sc.frame, { c: 0, r: 0 }, 'Shift+J does not move the frame like j');
+});

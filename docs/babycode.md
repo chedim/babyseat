@@ -87,7 +87,7 @@ Three verbs. LOOK moves the view: it never selects or enters. PICK selects: it n
 
 - **PICK.** A single click on a tile selects it (a click on the selected tile or on empty space unselects, as before); hover shows the tooltip. With a part selected the arrow keys are the DEPENDENCY NAVIGATION mode (below), so there is no framed tile at this level: tiles are reached by clicking them (the focus frame of the arrow keys is for the inner levels).
 - **GO.** A double-click on a tile, or Enter with a part selected, ENTERS it (its classes are the faces of the inner cage). Escape: with a part selected ONE press leaves the dependency mode, unselects (the selected part's drawer retracts; inside a part the same press clears the selected tile); with nothing selected it comes out one level. ENTER ON A FRAMED TILE: it PICKS a tile that is not selected and GOES into one that already is (the ring pattern's centre cell included); Enter never deselects (deselecting is Escape, a click on empty space, Backspace).
-- **Typing** (a letter) and the key **i** open the chat (typing: the first typed character is in its input; `i`: the input is empty and the `i` is not typed; `i` inside a text field types an `i`); **Space** toggles the framed tile in the bulk selection (below); **Backspace** is home.
+- **Only `i` opens the chat** (the input is empty and the `i` is not typed; `i` inside a text field types an `i`). No other letter opens it: on the cage a plain letter is swallowed (the shell's typing hand-off does not see it), so a stray key never writes into a draft. **h j k l** are the arrows (Left, Down, Up, Right; the same frame rules); **Space** toggles the framed tile in the bulk selection (below); **Backspace** is home.
 - **`?`** shows a cheat-sheet overlay of these keys (one data list, `KEYS` in `ship_canvas.js`); any key closes it.
 
 ### The station
@@ -245,3 +245,9 @@ The wheel acts in the scope the FRAME is in, as the arrow keys do: once a frame 
 ### The lens is one relation over every part kind
 
 `uses(part)` and `used_by(part)` are the two relations the lens shows (`usesOf`, `usedByOf` in `ship_canvas.js`), with one SOURCE per kind (`lensSource`). A module's source is its import data (`m.i`, `m.u`), as before. Classes, getters, lazy getters and setters have NO source yet: the engine does not expose a getter's inputs or body classes (`structure(cls)` has names only; `reads(eid)` is per instance and the last evaluation only; file text is the only source and no text scan is written). Those kinds show an EMPTY ring and the floor line `not available yet`. FLAG, NEEDS AN ENGINE READ (the operator decides): proposal A, `structure(cls)` returns each getter's expression text; proposal B, a builtin `body(cls, prop)` giving the classes, reads and writes of a member. Until one exists the lens on a member says so and invents nothing. The card's rows `Imports` / `Imported by` are the module card, not the lens, and are unchanged.
+
+## Vim keys: only `i` and h j k l (operator, terminal)
+
+- Typing no longer opens the chat; only `i` does (or a click on the chat icon). The chat's own handler for typed letters is gone.
+- Plain `h`, `j`, `k`, `l` are Left, Down, Up, Right, with the arrows' frame rules and queueing; they are ignored while a text field has the focus (there they type) and with Ctrl, Meta, Alt or Shift held. Shift+J enters and Shift+K leaves, as decided.
+- No other vim keys now. The queued ones (marks `m` + letter, `'` + letter, `''`, `/` search with `n` / `N`) come with their own commits. OPEN QUESTION, not guessed: which others "the rest" means (`gg` / `G`, `w` / `b`, counts, `:`, `u`).

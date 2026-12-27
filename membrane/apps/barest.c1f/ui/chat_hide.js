@@ -1,6 +1,5 @@
 // The cage's chat is hidden by default and comes on demand (docs/babycode.md, "The chat is on demand"). Hidden: only an icon in the bottom-left corner with a counter of the unread messages from the agent;
 // shown: the chat box floats in the centre. The class `nv-chat-away` on the root hides the box (app.css). CONSTANTS ARE PROPOSALS, NOT APPROVED.
-const PRINTABLE_NOT_TYPING = new Set([' ', 'i', '?', '+', '=']);   // the canvas's own keys: they are not a start of typing
 
 export class ChatHide {
   /** root: the `.nowview` element; opt: doc (default document), observe(el, fn) (default MutationObserver) */
@@ -24,8 +23,7 @@ export class ChatHide {
       m.addEventListener('submit', () => this.hide());   // the send button
     }
     this.docDown = (e) => { const t = e && e.target; if (this.shown && !(m && m.contains(t)) && !(this.icon.contains && this.icon.contains(t))) this.hide(); };
-    this.typed = (e) => { const a = doc && doc.activeElement; if (!this.shown && e.key && e.key.length === 1 && !PRINTABLE_NOT_TYPING.has(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !(a && a.closest && a.closest('input, textarea, select, [contenteditable]'))) { this.show(); this.later(() => this.focusInput()); } };   // the page's hand-off writes the letter into the draft; the REAL focus (caret, Backspace) is ours to move: the graph's `focused` may already be true, and a same-value write does not refire
-    if (doc && doc.addEventListener) { doc.addEventListener('pointerdown', this.docDown, true); doc.addEventListener('keydown', this.typed, true); }   // the typing itself is the existing auto-focus (fieldvm track_typing + now_view.c1f): this only shows the box first, so the focus is not on a hidden element
+    if (doc && doc.addEventListener) { doc.addEventListener('pointerdown', this.docDown, true); }   // only `i` (the canvas) opens the chat: typed letters do not
     const ex = root.querySelector('.nv-exchange'); if (ex) (opt.observe || ((el, f) => new MutationObserver(f).observe(el, { childList: true, subtree: true })))(ex, () => this.arrive());
     this.paint();
   }
