@@ -426,7 +426,7 @@ function ringHat(faces, geo, T, centre, cx0, cy0, cz, cw, ch, node, col, st, lvl
   const cells = cellsOver || subCells(node) || [], ord = ringOrder();   // the centre cell sits at (cx0, cy0)
   const rect = (c, r, k) => { const x = cx0 + c * cw, y = cy0 - r * ch, gx = 0.04 * cw, gy = 0.04 * ch; return [[x - cw / 2 + gx, y - ch / 2 + gy, cz + k], [x + cw / 2 - gx, y - ch / 2 + gy, cz + k], [x + cw / 2 - gx, y + ch / 2 - gy, cz + k], [x - cw / 2 + gx, y + ch / 2 - gy, cz + k]]; };
   const C = rect(0, 0, 0.02), ctr = T.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4, a[2] + q[2] / 4], [0, 0, 0]), inner = [(ctr[0] + cx0) / 2, (ctr[1] + cy0) / 2, (ctr[2] + cz) / 2];
-  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(faces, inner, [T[i], T[j], C[j], C[i]], col.map((x) => x * 0.8), { mi: -1, leg: true, layer: 3 }); }   // the extrusion of the centre tile only: no outline
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(faces, inner, [T[i], T[j], C[j], C[i]], col.map((x) => x * 0.8), { mi: -1, leg: true, layer: 3, lvl }); }   // the extrusion of the centre tile only: no outline
   const out = [];
   const at = (q) => (f, t) => [[q[0][0], q[0][1] + (q[3][1] - q[0][1]) * f, q[0][2]], [q[1][0], q[1][1] + (q[3][1] - q[1][1]) * f, q[1][2]], [q[1][0], q[1][1] + (q[3][1] - q[1][1]) * t, q[1][2]], [q[0][0], q[0][1] + (q[3][1] - q[0][1]) * t, q[0][2]]].map((p, i) => (i < 2 ? p : p)), ctr0 = [cx0, cy0, cz - 1 + lvl * 0.01];
   tileFaces(faces, ctr0, at(C), cm || { n: centre, k: '', s: st }, { mi: -1, cell: lvl * 1000, lvl, layer: 3, ring: true });
@@ -579,21 +579,26 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   built.popGeo = null; let popMi = -1;
   if (built.cage && v && v.pop && v.pop.k > 0 && built.lay && built.lay[v.pop.id]) { const g = popOf(built, v, v.pop, { W, H, project: (p) => project(cam, W, H, p, B), ppu: (H / 2) / Math.tan(cam.fov / 2) / (CAGE * 0.97) }); if (g) { built.popGeo = g.geo; popMi = built.parts.findIndex((p) => p.m.n === v.pop.id); for (const f of g.faces) take(f, f.leg ? popMi : -1, 0); } }
   draw.sort((p, q) => p.layer - q.layer || q.z - p.z);   // a layer is drawn over the one below whatever the depth of their centres (the sub-menu's panel over the list, the hat over everything)
-  const hits = [], tiles = [], legs = [], rings = []; let nf = 0;
+  const hits = [], tiles = []; let nf = 0;
   ctx.lineJoin = 'round';
-  for (const d of draw) {
+  const paint = (items) => {   /* one level of the raised grids (0 = the wall): its faces, then its rings; the caller draws its names and icons next, and only then the next level (docs/babycode.md, "Paint order") */
+    const mine = [], rg = [];
+  for (const d of items) {
     const f = d.f, shade = f.em ? 1 : 0.38 + 0.62 * Math.max(0, dot(f.n, LIGHT)), hot = d.mi === hover && hover >= 0 ? 1.3 : 1, isSel = d.mi === si && si >= 0;
     ctx.beginPath(); ctx.moveTo(d.pts[0][0], d.pts[0][1]);
     for (let i = 1; i < d.pts.length; i++) ctx.lineTo(d.pts[i][0], d.pts[i][1]);
     ctx.closePath();
     ctx.fillStyle = rgb(f.col, shade * hot * (isSel ? 1.25 : 1), d.dm); ctx.fill(); nf++;
     if (f.st) { const pl = built.cage && d.mi >= 0 && built.parts[d.mi].m.p; ctx.strokeStyle = pl ? '#7d8da1' : rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; if (ctx.setLineDash) ctx.setLineDash(pl ? [6, 4] : []); ctx.stroke(); if (pl && ctx.setLineDash) ctx.setLineDash([]); }   // a planned part is a blueprint: a dashed outline (6 on, 4 off: PROPOSALS) else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
-    if (f.tile) tiles.push({ mi: d.mi, pts: d.pts, m: f.m && d.mi < 0 ? f.m : undefined });
-    if (f.ring) rings.push(d.pts);
-    if (f.leg) legs.push(d.pts.flatMap((p) => [p[0], p[1]]));
+    if (f.tile) { const t = { mi: d.mi, pts: d.pts, m: f.m && d.mi < 0 ? f.m : undefined }; mine.push(t); if (!t.m) tiles.push(t); }
+    if (f.ring) rg.push(d.pts);
     if (d.mi >= 0 && !f.pod && !f.accent) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi }); else if (f.tab !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, tab: f.tab }); else if (f.row !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, grp: f.row }); else if (f.hat) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: popMi, hat: true }); else if (f.cell !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: f.dep || f.sub ? -1 : popMi, cell: f.cell, dep: f.dep, sub: f.sub, hat: f.lvl !== undefined }); else if (f.floor) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, cell: -1 });
   }
-  for (const q of rings) { ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); }   // the selected tile of a raised grid carries the same white ring as the selected tile of the wall
+  for (const q of rg) { ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); }   // the selected tile of a raised grid carries the same white ring as the selected tile of the wall
+    return mine;
+  };
+  const byLevel = new Map(); for (const d of draw) { const L = d.f.lvl !== undefined && (d.f.leg || d.f.cell !== undefined || d.f.accent && d.f.lvl !== undefined) ? d.f.lvl + 1 : 0; if (!byLevel.has(L)) byLevel.set(L, []); byLevel.get(L).push(d); }
+  const level0 = paint(byLevel.get(0) || []);
   ctx.lineWidth = 0.6;   // the glass: faint, over the rooms, with its lines
   for (const d of ghosts) { ctx.beginPath(); ctx.moveTo(d.pts[0][0], d.pts[0][1]); for (let i = 1; i < d.pts.length; i++) ctx.lineTo(d.pts[i][0], d.pts[i][1]); ctx.closePath(); ctx.fillStyle = 'rgba(150,200,230,.07)'; ctx.fill(); ctx.strokeStyle = 'rgba(170,210,240,.28)'; ctx.stroke(); nf++; }
   const seg = (a, b, col, w, alpha) => {
@@ -626,16 +631,19 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     for (const t of tabs) { const pts = t.poly.map((q) => project(cam, W, H, q, B)); if (!pts.every(Boolean)) continue; const sc = textBasis(pts, 0.25).w / 100, words = String(t.label).split(/(?<=[ ._-])/), lines = ['']; ctx.font = 12 / sc + 'px system-ui, sans-serif'; for (const wd of words) { const cur = lines[lines.length - 1]; if (cur && ctx.measureText(cur + wd).width > 94) lines.push(wd); else lines[lines.length - 1] = cur + wd; } skewText(ctx, pts, 0.25, lines.map((t2) => ({ t: t2, col: t.cur ? '#ffffff' : '#9fb0c4' }))); }
     ctx.textAlign = 'left';
   }
-  built.legs = legs; const hatC = hits.filter((h) => h.hat), hatX = hatC.flatMap((h) => h.poly.filter((_, i) => !(i % 2))), hatY = hatC.flatMap((h) => h.poly.filter((_, i) => i % 2)), underHat = (x, y) => legs.some((q) => pointIn(q, x, y)) || hatC.length > 0 && x >= Math.min(...hatX) && x <= Math.max(...hatX) && y >= Math.min(...hatY) && y <= Math.max(...hatY);   // the menu's text is not drawn through the hat
   if (built.menu) {   // the menu's own text: the group rows on the left wall, the page badges, the labels of the previous and the next group
     ctx.font = '13px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     const at = (p) => project(cam, W, H, p, B), put = (t, p, col) => { const q = at(p); if (q) { ctx.fillStyle = col; ctx.fillText(t, q[0], q[1]); } };
-    for (const r of built.subE > 0 ? [] : built.rows) { const pts = r.poly.map((q) => at(q)); if (!pts.every(Boolean) || underHat(pts.reduce((a2, q) => a2 + q[0], 0) / pts.length, pts.reduce((a2, q) => a2 + q[1], 0) / pts.length)) continue; skewText(ctx, pts, 1, [{ t: r.label, col: r.cur ? '#ffffff' : '#c8d4e2' }, { t: String(r.n), col: '#9fb0c4' }]); if (r.cur) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); } }
+    for (const r of built.subE > 0 ? [] : built.rows) { const pts = r.poly.map((q) => at(q)); if (!pts.every(Boolean)) continue; skewText(ctx, pts, 1, [{ t: r.label, col: r.cur ? '#ffffff' : '#c8d4e2' }, { t: String(r.n), col: '#9fb0c4' }]); if (r.cur) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); } }
     for (const r of built.subRows || []) { const pts = r.poly.map((q) => at(q)); if (!pts.every(Boolean)) continue; skewText(ctx, pts, 1, [{ t: r.label, col: '#ffffff' }, { t: String(r.n), col: '#b9c8da' }]); }
-    for (const b of built.badges) { const a = Math.max(b.a - CAGE + 0.5, -CAGE + 0.3), P = stripPt(a, b.v); { const q0 = at(P); if (q0 && underHat(q0[0], q0[1])) continue; } const P2 = stripPt(a + 0.4, b.v), ex = [P2[0] - P[0], P2[1] - P[1], P2[2] - P[2]].map((c) => c / 0.4); wallLine(ctx, cam, W, H, B, b.t, P, ex, [0, 1, 0], 14, '#7cc4ff'); }
+    for (const b of built.badges) { const a = Math.max(b.a - CAGE + 0.5, -CAGE + 0.3), P = stripPt(a, b.v); const P2 = stripPt(a + 0.4, b.v), ex = [P2[0] - P[0], P2[1] - P[1], P2[2] - P[2]].map((c) => c / 0.4); wallLine(ctx, cam, W, H, B, b.t, P, ex, [0, 1, 0], 14, '#7cc4ff'); }
     ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
-  if (built.cage) { const hatT = tiles.filter((t) => t.m), clear = (hatC.length ? tiles.filter((t) => !t.m).filter((t) => { const q = t.pts, cx = q.reduce((a2, b) => a2 + b[0], 0) / q.length, cy = q.reduce((a2, b) => a2 + b[1], 0) / q.length; return !underHat(cx, cy); }) : tiles.filter((t) => !t.m)).concat(hatT), names = tileNames(ctx, clear, built, si, hover); /* a parent tile under the raised grid is drawn without its name and icon */ const icons = drawIcons(ctx, clear, built); if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles: tiles.filter((t) => !t.m), icons }; }
+  if (built.cage) {   /* the names and icons of the wall, then every raised grid level by level: its faces, its names and icons, then the next (a higher level covers whatever of the lower one lies under it) */
+    const names = tileNames(ctx, level0, built, si, hover).slice(), icons = drawIcons(ctx, level0, built).slice();
+    for (const L of [...byLevel.keys()].filter((x) => x > 0).sort((a, b) => a - b)) { const mine = paint(byLevel.get(L)); names.push(...tileNames(ctx, mine, built, si, hover)); icons.push(...drawIcons(ctx, mine, built)); }
+    if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles, icons };
+  }
   // the names: the rooms near the camera, the selected and the hovered one (the hovered one says its state)
   ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'alphabetic';
   const taken = [contentRect(W, H, 0.8), cornerRect(W, H)], order = labelsOf(built, cam, v, hover, NEAR_NAMES * 3, W, H).sort((a, b) => (b === hover) - (a === hover) || (b === si) - (a === si));   // the hovered and the selected first; a name that would sit on another one is left out

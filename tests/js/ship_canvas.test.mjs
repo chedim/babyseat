@@ -575,7 +575,7 @@ scenario('keys in the raised grid: with a part selected the arrows move the fram
 });
 scenario('the frame ring is exactly the framed cell and every label of the raised grid sits inside its own cell', () => {
   const log = [], st = { fillStyle: '', strokeStyle: '', lineWidth: 1 }; let path = [], M = [1, 0, 0, 1, 0, 0]; const stack = [];
-  const rec = new Proxy(st, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'beginPath') return () => { path = []; }; if (p === 'moveTo' || p === 'lineTo') return (x, y) => path.push([x, y]); if (p === 'stroke') return () => log.push({ k: 'stroke', col: o.strokeStyle, w: o.lineWidth, path: path.slice() });
+  const rec = new Proxy(st, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'fill') return () => log.push({ k: 'fill' }); if (p === 'beginPath') return () => { path = []; }; if (p === 'moveTo' || p === 'lineTo') return (x, y) => path.push([x, y]); if (p === 'stroke') return () => log.push({ k: 'stroke', col: o.strokeStyle, w: o.lineWidth, path: path.slice() });
     if (p === 'save') return () => stack.push(M.slice()); if (p === 'restore') return () => { M = stack.pop() || [1, 0, 0, 1, 0, 0]; }; if (p === 'transform') return (a, b, c, d, e, f) => { M = [M[0] * a + M[2] * b, M[1] * a + M[3] * b, M[0] * c + M[2] * d, M[1] * c + M[3] * d, M[0] * e + M[2] * f + M[4], M[1] * e + M[3] * f + M[5]]; };
     if (p === 'fillText') return (t, x, y) => log.push({ k: 'text', t, at: [M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]] }); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } });
   const t = popScene(); t.sc.ctx = rec; const sub = { mods: SUB(40), structure: SUBST, sel: null }; popAt(t, 'p03', { info: { cells: [{ t: 'x' }] }, sub }); const key = (k) => t.ev.keydown({ key: k, preventDefault() {} }), W = t.sc.cv.clientWidth, H = t.sc.cv.clientHeight;
@@ -583,7 +583,7 @@ scenario('the frame ring is exactly the framed cell and every label of the raise
   for (const k of ['ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight']) { key(k); log.length = 0; t.sc.draw(); const h = t.sc.popGeo.hats[0], cell = h.cells.find((c) => c.rc.c === t.sc.rf.c && c.rc.r === t.sc.rf.r), q = cell.q.map((p) => project(t.sc.cam, W, H, p)), ring = log.filter((l) => l.k === 'stroke' && l.col === '#7cc4ff' && l.w === 3.5).pop();
     assert.ok(ring, 'the frame ring is drawn'); assert.equal(ring.path.length, q.length); ring.path.forEach((p, i) => assert.ok(Math.abs(p[0] - q[i][0]) < 1e-6 && Math.abs(p[1] - q[i][1]) < 1e-6, 'the ring is the framed cell\'s own quad')); }
   log.length = 0; t.sc.draw(); const h = t.sc.popGeo.hats[0], polys = h.cells.map((c) => ({ t: c.t, p: c.q.map((p) => project(t.sc.cam, W, H, p)) })); let seen = 0;
-  for (const c of polys) for (const l of log.filter((x) => x.k === 'text' && x.t && c.t.startsWith(x.t.replace('…', '')) && x.t.length > 1)) { seen++; assert.ok(inP(c.p, l.at[0] + 3, l.at[1]) || inP(c.p, l.at[0] + 10, l.at[1]), 'the label "' + l.t + '" of cell "' + c.t + '" sits inside it'); }
+  const lastFill = log.map((x) => x.k).lastIndexOf('fill'); for (const c of polys) for (const l of log.filter((x, ix) => ix > lastFill && x.k === 'text' && x.t && c.t.startsWith(x.t.replace('…', '')) && x.t.length > 1)) { seen++; assert.ok(inP(c.p, l.at[0] + 3, l.at[1]) || inP(c.p, l.at[0] + 10, l.at[1]), 'the label "' + l.t + '" of cell "' + c.t + '" sits inside it'); }
   assert.ok(seen >= 5, 'labels were drawn: ' + seen);
 });
 scenario('the wheel over the raised grid PAGES its members and never changes the depth; off the grid it is the depth as before', () => {
@@ -600,18 +600,6 @@ scenario('selecting a part of the group you are in (being worked on, page 2) kee
   t.sc.set(V('m000')); t.flush(); assert.equal(t.sc.menu.g, 0, 'a part that is not in the shown group goes to a group that has it');
 });
 function PAGE_OF(t) { return 5 * t.sc.cols(); }
-scenario('the stem of the raised grid is drawn above the parent grid: no parent label or icon shows through the stem', () => {
-  let covered = 0; for (const id of ['p03', 'p10', 'p11', 'p12', 'p13', 'p14', 'p17', 'p19', 'p20', 'p27', 'p30', 'p35']) {
-  const t = popScene(); popAt(t, id, { info: { cells: [{ t: 'x' }] }, sub: { mods: SUB(20), structure: SUBST, sel: null } });
-  const texts = [], stack = []; let M = [1, 0, 0, 1, 0, 0]; const st = {};
-  t.sc.ctx = new Proxy(st, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'save') return () => stack.push(M.slice()); if (p === 'restore') return () => { M = stack.pop() || [1, 0, 0, 1, 0, 0]; };
-    if (p === 'setTransform') return (a, b, c, d, e, f) => { M = [a, b, c, d, e, f]; }; if (p === 'transform') return (a, b, c, d, e, f) => { M = [M[0] * a + M[2] * b, M[1] * a + M[3] * b, M[0] * c + M[2] * d, M[1] * c + M[3] * d, M[0] * e + M[2] * f + M[4], M[1] * e + M[3] * f + M[5]]; };
-    if (p === 'translate') return (x, y) => { M = [M[0], M[1], M[2], M[3], M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]]; }; if (p === 'fillText') return (x, X, Y) => texts.push([x, M[0] * X + M[2] * Y + M[4], M[1] * X + M[3] * Y + M[5]]); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } });
-  t.sc.draw(); const r = t.sc.built.legs || []; if (!r.length) continue;
-  const W = t.sc.cv.clientWidth, H = t.sc.cv.clientHeight, cells = t.sc.popGeo.hats[0].cells.map((c) => c.q.map((p) => project(t.sc.cam, W, H, p)).flatMap((p) => [p[0], p[1]]));
-  const hid = texts.filter((x) => [0, 8, 16, 24, 32, 40].some((dx) => [-3, -9].some((dy) => r.some((q) => pointIn(q, x[1] + dx, x[2] + dy)) && !cells.some((c) => pointIn(c, x[1] + dx, x[2] + dy)))));
-  assert.deepEqual(hid, [], id + ': every text inside a stem face belongs to the raised grid itself (no parent label shows through)'); }
-});
 scenario('the lens: the ring of a selected part shows its contents, what it imports, what imports it; Tab cycles; arrows move the frame over what the ring shows; Enter on a tile in imports / imported by jumps (a push); the floor holds details only, plus Back', () => {
   const picks = [], mods = [mod('a', { i: ['b', 'c'], u: ['x', 'y', 'z'] }), mod('b'), mod('c'), mod('x'), mod('y'), mod('z')], t = canvas(); t.sc.opt.onpick = (n, push) => picks.push([n, push]);
   t.sc.set({ mods, style: 'cage', depth: 0, sel: 'a', info: { cells: [{ t: 'a · pack' }] } }); t.sc.popId = 'a'; t.sc.popK = 1; t.sc.invalidate(); t.sc.draw(); t.sc.draw();
@@ -649,4 +637,20 @@ scenario('ONE tile component: a member of a raised grid is the same tile as a me
   assert.ok(ops.some((o) => o[0] === 'text' && o[1] === 'cm1') && ops.some((o) => o[0] === 'text' && o[1] === 'cm2'), 'names come from the one name code');
   const fills = ops.filter((o) => o[0] === 'fill').map((o) => String(o[1])); for (const state of ['under construction', 'parked']) assert.ok(fills.some((f) => f.startsWith('rgb') && f.includes(String(Math.round(parseInt(ACCENT[state].slice(1, 3), 16) * 1))) ), 'the state strip of a member is in the ' + state + ' colour of the main grid');
   const hat = t.sc.hits.filter((h) => h.hat); assert.ok(hat.length >= 2, 'the members are hits'); assert.equal(t.sc.hits.some((h) => h.hat && !h.cell && h.cell !== 0), false);
+});
+scenario('paint order, level by level: every label of a level is drawn BEFORE the face of any cell of a higher level that covers it (the stem and the hat cover everything of the parent beneath them), at 1, 2 and 3 levels deep, from the real draw sequence', () => {
+  const NAMED = (n, pre) => Array.from({ length: n }, (_, i) => ({ n: pre + String(i).padStart(2, '0'), l: 1, k: 'class', s: 'stable', i: [], u: [], w: false })), ST = { groups: [{ key: 'all', label: 'All' }] };
+  const chains = [{ mods: NAMED(14, 'a'), structure: ST, sel: null }, { mods: NAMED(14, 'a'), structure: ST, sel: 'a03', info: { cells: [{ t: 'i' }] }, sub: { mods: NAMED(14, 'b'), structure: ST, sel: null } }, { mods: NAMED(14, 'a'), structure: ST, sel: 'a03', info: { cells: [{ t: 'i' }] }, sub: { mods: NAMED(14, 'b'), structure: ST, sel: 'b03', info: { cells: [{ t: 'j' }] }, sub: { mods: NAMED(14, 'd'), structure: ST, sel: null } } }];
+  chains.forEach((sub, depth) => {
+    const ops = []; let path = [], M = [1, 0, 0, 1, 0, 0]; const stack = [], st = {};
+    const t = popScene(); t.sc.ctx = new Proxy(st, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'beginPath') return () => { path = []; }; if (p === 'moveTo' || p === 'lineTo') return (x, y) => path.push([x, y]); if (p === 'fill') return () => ops.push({ k: 'fill', path: path.slice() });
+      if (p === 'save') return () => stack.push(M.slice()); if (p === 'restore') return () => { M = stack.pop() || [1, 0, 0, 1, 0, 0]; }; if (p === 'transform') return (a, b, c, d, e, f) => { M = [M[0] * a + M[2] * b, M[1] * a + M[3] * b, M[0] * c + M[2] * d, M[1] * c + M[3] * d, M[0] * e + M[2] * f + M[4], M[1] * e + M[3] * f + M[5]]; };
+      if (p === 'fillText') return (x, X, Y) => ops.push({ k: 'text', t: x, at: [M[0] * X + M[2] * Y + M[4], M[1] * X + M[3] * Y + M[5]] }); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } });
+    const g = popAt(t, 'p14', { info: { cells: [{ t: 'a' }] }, sub }); assert.equal(g.hats.length, depth + 1, depth + 1 + ' levels'); ops.length = 0; t.sc.draw();
+    const W = t.sc.cv.clientWidth, H = t.sc.cv.clientHeight, inP = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+    const lvlOf = (n) => ({ p: 0, a: 1, b: 2, d: 3 }[n[0]] ?? -1), near = (a, b) => a.length === b.length && a.every((q, i) => Math.abs(q[0] - b[i][0]) < 0.6 && Math.abs(q[1] - b[i][1]) < 0.6);
+    let checked = 0; g.hats.forEach((h, hi) => { for (const c of h.cells) { const P = c.q.map((q) => project(t.sc.cam, W, H, q)), fi = ops.findIndex((o) => o.k === 'fill' && near(o.path, P)); if (fi < 0) continue;
+      ops.forEach((o, i) => { if (o.k !== 'text' || !o.t || o.t === c.t || lvlOf(o.t) < 0 || lvlOf(o.t) > hi) return;   /* a centre cell carries the name of the part it stands for */ if ([0, 6, 14, 24].some((dx) => inP(P, o.at[0] + dx, o.at[1] - 3)) && i > fi) assert.fail('level ' + lvlOf(o.t) + ' label "' + o.t + '" is drawn over the level ' + (hi + 1) + ' cell "' + c.t + '" (op ' + i + ' after its face ' + fi + ')'); checked++; }); } });
+    assert.ok(checked > 0, 'something was checked at ' + (depth + 1) + ' levels');
+  });
 });
