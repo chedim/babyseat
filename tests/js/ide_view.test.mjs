@@ -339,3 +339,7 @@ scenario('Escape order at the top level: (1) a bulk set clears alone, then (2) a
   esc(); assert.equal(V().psel || null, null, '(3) the class (its grid) closes'); assert.equal(V().sel, 'a');
   esc(); assert.equal(V().sel || null, null, '(4) the part unselects');
 });
+scenario('a part\'s image (SVG text) rides in the ship value as img, none without', () => {
+  const w = home(), d2 = JSON.parse(JSON.stringify(DATA)); d2.modules.find((m) => m.name === 'a').image = '<svg>x</svg>'; w.tick(31); w.reply(d2); w.tick(0.1); const ms = w.n(SHIP).ship.mods;
+  assert.equal(ms.find((m) => m.n === 'a').img, '<svg>x</svg>'); assert.ok(!ms.find((m) => m.n !== 'a').img, 'a part with none has none');
+});

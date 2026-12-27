@@ -335,8 +335,8 @@ export function flatLayout(cells, r) {
 }
 /** THE TILE (docs/babycode.md, "One tile component"): the face of a member and its state strip along the bottom, the one builder for the main grid and for every raised grid; `rectAt(f, t)` is the quad from the fraction f to t of the tile's height; `m` is {n, k, s} (name, kind, state: the icon, the name and the colours come from it) and `props` the face flags of the caller (its part, its cell) */
 function tileFaces(out, ctr, rectAt, m, props) {
-  const st = m.s || 'stable', col = HULL[st] || HULL.stable, acc = hexRgb(ACCENT[st] || ACCENT.stable);
-  face(out, ctr, rectAt(0, 1), col, { ...props, st: BG, tile: true, m }); face(out, ctr, rectAt(0, STRIP), acc, { mi: props.mi, em: true, ...(props.n ? { n: props.n } : {}), accent: true, layer: props.layer, lvl: props.lvl });   // the state strip is part of the tile: no hit of its own
+  const st = m.s || 'stable', col = HULL[st] || HULL.stable;
+  face(out, ctr, rectAt(0, 1), col, { ...props, st: BG, tile: true, m });   // no strip: the state colour is the icon's (docs/babycode.md, "Tile: icon colour and image")
 }
 export function layMenu(built, ms, ex = {}) {
   const M = built.menu, w = (2 * CAGE) / NC, G = M.groups, gi = Math.max(0, Math.min(G.length - 1, ms.g | 0)), lay = {}, rows = [], badges = [];
@@ -553,12 +553,25 @@ export function cornersOf(q) {
 /** where the icon's 20-unit box (at 6, 6 of the tile's 100-unit box) lies on the tile: the tile-local frame is anchored at the tile's own top-left corner, with its edges as axes, so the icon sits at the same place of every tile on every wall */
 export const iconBox = (q) => { const c = cornersOf(q), at = (u, v) => [c.tl[0] + (c.tr[0] - c.tl[0]) * u + (c.bl[0] - c.tl[0]) * v, c.tl[1] + (c.tr[1] - c.tl[1]) * u + (c.bl[1] - c.tl[1]) * v]; return [at(0.06, 0.06), at(0.26, 0.06), at(0.26, 0.26), at(0.06, 0.26)]; };
 /** the icon or mark of each tile in view, drawn through the tile's own corner frame (so it follows the wall) */
+/** tile images (docs/babycode.md, "Tile: icon colour and image"): the SVG text of a part's `image`, made into an Image once per text (the browser's SVG path), redrawn when it loads; `setImageMaker` is the test's seam */
+let imageMaker = (svg) => { if (typeof Image === 'undefined') return null; const im = new Image(); im.onload = () => { for (const f of imageWatch) f(); }; im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg); return im; };
+const imageCache = new Map(), imageWatch = new Set();
+export const setImageMaker = (f) => { imageMaker = f; imageCache.clear(); };
+export const IMG_DIM = 0.35;   /* PROPOSAL, NOT APPROVED: the alpha of the dark overlay under a tile's text */
+const imageOf = (svg) => { if (!svg) return null; if (!imageCache.has(svg)) imageCache.set(svg, imageMaker(svg)); const im = imageCache.get(svg); return im && im.complete !== false && (im.naturalWidth || im.width) ? im : null; };
+/** the tile's image, clipped to the tile and cover-fitted, with a dark overlay so the text stays readable */
+function drawTileImage(ctx, pts, svg) {
+  const im = imageOf(svg); if (!im || pts.length < 4 || !ctx.transform) return;
+  const c = cornersOf(pts), ex = [(c.tr[0] - c.tl[0]) / 100, (c.tr[1] - c.tl[1]) / 100], ey = [(c.bl[0] - c.tl[0]) / 100, (c.bl[1] - c.tl[1]) / 100], iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = Math.max(100 / iw, 100 / ih), dw = iw * k, dh = ih * k;
+  ctx.save(); ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.clip();
+  ctx.transform(ex[0], ex[1], ey[0], ey[1], c.tl[0], c.tl[1]); ctx.drawImage(im, (100 - dw) / 2, (100 - dh) / 2, dw, dh); ctx.fillStyle = 'rgba(0,0,0,' + IMG_DIM + ')'; ctx.fillRect(0, 0, 100, 100); ctx.restore();
+}
 function drawIcons(ctx, tiles, built) {
   const out = [];
   for (const tl of tiles) {
-    const k = (tl.m || built.parts[tl.mi].m).k, ic = ICONS[k], mk = MARKS[k]; if (!(ic || mk) || tl.pts.length < 4 || !ctx.transform) continue;
+    const tm = tl.m || built.parts[tl.mi].m, k = tm.k, ic = ICONS[k], mk = MARKS[k], icol = ACCENT[tm.s || 'stable'] || ACCENT.stable; if (!(ic || mk) || tl.pts.length < 4 || !ctx.transform) continue;
     const c = cornersOf(tl.pts), ex = [(c.tr[0] - c.tl[0]) / 100, (c.tr[1] - c.tl[1]) / 100], ey = [(c.bl[0] - c.tl[0]) / 100, (c.bl[1] - c.tl[1]) / 100]; if (Math.hypot(ex[0], ex[1]) * 100 < 20) continue;
-    ctx.save(); ctx.transform(ex[0], ex[1], ey[0], ey[1], c.tl[0], c.tl[1]); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    ctx.save(); ctx.transform(ex[0], ex[1], ey[0], ey[1], c.tl[0], c.tl[1]); ctx.strokeStyle = icol; ctx.fillStyle = icol; ctx.lineWidth = 2.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     if (ic) ic(ctx, 6, 6); else { ctx.font = '700 13px system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.fillText(mk, 6, 6); }
     ctx.restore(); out.push({ mi: tl.mi, kind: k, box: iconBox(tl.pts) });
   }
@@ -593,6 +606,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   const hits = [], tiles = []; let nf = 0;
   ctx.lineJoin = 'round';
   const base = ctx.globalAlpha;
+  const imgByName = new Map(built.parts.filter((p) => p.m.img).map((p) => [p.m.n, p.m.img]));
   const bulkSet = new Set(v && v.bulk ? v.bulk : []);
   const fq = v && v.find ? String(v.find).toLowerCase() : '';
   const paint = (items, al = 1) => {   /* one level of the raised grids (0 = the wall): its faces, then its rings; the caller draws its names and icons next, and only then the next level (docs/babycode.md, "Paint order") */
@@ -605,6 +619,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     ctx.globalAlpha = base * (isSel ? 1 : al); ctx.fillStyle = rgb(f.col, shade * hot * (isSel ? 1.25 : 1), d.dm); ctx.fill(); nf++;
     if (f.st) { const pl = built.cage && d.mi >= 0 && built.parts[d.mi].m.p; ctx.strokeStyle = pl ? '#7d8da1' : rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; if (ctx.setLineDash) ctx.setLineDash(pl ? [6, 4] : []); ctx.stroke(); if (pl && ctx.setLineDash) ctx.setLineDash([]); }   // a planned part is a blueprint: a dashed outline (6 on, 4 off: PROPOSALS) else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
     if (f.tile) { const t = { mi: d.mi, pts: d.pts, m: f.m && d.mi < 0 ? f.m : undefined }; mine.push(t); if (!t.m) tiles.push(t); }
+    if (f.tile && f.m) { const sv = f.m.img || imgByName.get(f.sub !== undefined ? f.sub : f.m.n); if (sv) drawTileImage(ctx, d.pts, sv); }   /* the tile's image under the icon, name and ring */
     if (f.ring) rg.push(d.pts);
     if (fq && f.tile && f.m && String(f.sub !== undefined ? f.sub : f.m.n).toLowerCase().includes(fq)) fd.push(d.pts);   /* a match of the search */
     if (f.tile && f.m && bulkSet.has(f.sub !== undefined ? f.sub : f.m.n)) bk.push(d.pts);   /* a tile in the bulk set */
@@ -746,7 +761,7 @@ const typedIn = () => { const a = globalThis.document && globalThis.document.act
 export class ShipCanvas {
   constructor(cv, opt = {}) {
     this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.menu = { g: 0, p: 0 }; this.tape = null; this.help = false; this.wacc = 0; this.lm = []; this.dr = null; this.clock = opt.now || (() => (globalThis.performance ? performance.now() : Date.now())); this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
-    this.finder = opt.finder !== undefined ? opt.finder : makeFinder(cv); this.fq = ''; if (this.finder) this.finder.on = { input: (q) => this.findSet(q), enter: () => this.findAccept(), escape: () => this.findClose(true, true) };
+    imageWatch.add(() => this.invalidate()); this.finder = opt.finder !== undefined ? opt.finder : makeFinder(cv); this.fq = ''; if (this.finder) this.finder.on = { input: (q) => this.findSet(q), enter: () => this.findAccept(), escape: () => this.findClose(true, true) };
     this.tip = opt.tip !== undefined ? opt.tip : makeTip(cv);   // the tooltip of the room under the pointer: a div beside the canvas, role=tooltip, never takes the pointer
     if (this.tip) { this.tip.hidden = true; this.tip.style.pointerEvents = 'none'; Object.assign(this.tip.style, { position: 'fixed', whiteSpace: 'pre', background: 'rgba(10,15,22,.92)', color: '#e8eef5', font: '12px/1.4 system-ui, sans-serif', padding: '6px 9px', borderRadius: '6px', border: '1px solid #2c3a4a', zIndex: '50' }); if (this.tip.setAttribute) this.tip.setAttribute('role', 'tooltip'); } this.down = null; this.last = null; this.sel = undefined;
     this.live = opt.live !== undefined ? opt.live : makeLive(cv);   // a polite live region that says the framed tile's name

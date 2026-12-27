@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, FIND_COL, NO_PLANNED, LENSES, lensSource, usesOf, usedByOf, NO_LENS_DATA, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, setImageMaker, FIND_COL, NO_PLANNED, LENSES, lensSource, usesOf, usedByOf, NO_LENS_DATA, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -620,14 +620,14 @@ scenario('every raised grid has the SAME stem as the first: the depth between a 
   const z = g.hats.map((h) => h.hat[0][2]); const steps = [z[0] - (g.tile ? g.tile[0][2] : 0)]; const legs = [g.leg, ...g.hats.slice(1).map((h, i) => h.hat[0][2] - g.hats[i].hat[0][2])];
   for (let i = 1; i < legs.length; i++) assert.ok(Math.abs(legs[i] - legs[0]) < 1e-6, 'hat ' + i + ' is raised by ' + legs[i].toFixed(4) + ', the first stem is ' + legs[0].toFixed(4)); void steps;
 });
-scenario('ONE tile component: a member of a raised grid is the same tile as a member of the main grid (the same builder: face, state strip in the state colour, kind icon, name, white ring when selected), nothing of its own', () => {
+scenario('ONE tile component: a member of a raised grid is the same tile as a member of the main grid (the same builder: face, kind icon in the state colour, name, white ring when selected; no strip), nothing of its own', () => {
   const sub = { mods: [{ n: 'cm1', l: 1, k: 'pack', s: 'under construction', i: [], u: [], w: false }, { n: 'cm2', l: 1, k: 'app', s: 'parked', i: [], u: [], w: false }], structure: { groups: [{ key: 'all', label: 'All' }] }, sel: null };
-  const t = popScene(); const ops = []; const st = {}; t.sc.ctx = new Proxy(st, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'fill') return () => ops.push(['fill', o.fillStyle]); if (p === 'fillText') return (x) => ops.push(['text', x]); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } });
+  const t = popScene(); const ops = []; const st = {}; t.sc.ctx = new Proxy(st, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'fill') return () => ops.push(['fill', o.fillStyle]); if (p === 'stroke') return () => ops.push(['stroke', o.strokeStyle]); if (p === 'fillText') return (x) => ops.push(['text', x]); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } });
   popAt(t, 'p03', { info: { cells: [{ t: 'a' }] }, sub }); t.sc.draw();
   const col = (s, k) => { const m = /rgb\((\d+),(\d+),(\d+)\)/.exec(s); return m ? [m[1], m[2], m[3]].join() : s; };
   assert.ok(t.sc.icons.some((i) => i.mi < 0 && i.kind === 'pack') && t.sc.icons.some((i) => i.mi < 0 && i.kind === 'app'), 'the kind icon of a member of the raised grid is drawn by the tile\'s own icon code');
   assert.ok(ops.some((o) => o[0] === 'text' && o[1] === 'cm1') && ops.some((o) => o[0] === 'text' && o[1] === 'cm2'), 'names come from the one name code');
-  const fills = ops.filter((o) => o[0] === 'fill').map((o) => String(o[1])); for (const state of ['under construction', 'parked']) assert.ok(fills.some((f) => f.startsWith('rgb') && f.includes(String(Math.round(parseInt(ACCENT[state].slice(1, 3), 16) * 1))) ), 'the state strip of a member is in the ' + state + ' colour of the main grid');
+  for (const state of ['under construction', 'parked']) assert.ok(ops.some((o) => (o[0] === 'stroke' || o[0] === 'fill') && o[1] === ACCENT[state]), 'the icon of a member is drawn in the ' + state + ' colour of the main grid'); assert.ok(!t.sc.built.parts.some((p) => p.faces.some((f) => f.accent)), 'no state strip remains on the main grid tiles');
   const hat = t.sc.hits.filter((h) => h.hat); assert.ok(hat.length >= 2, 'the members are hits'); assert.equal(t.sc.hits.some((h) => h.hat && !h.cell && h.cell !== 0), false);
 });
 scenario('paint order, level by level: every label of a level is drawn BEFORE the face of any cell of a higher level that covers it (the stem and the hat cover everything of the parent beneath them), at 1, 2 and 3 levels deep, from the real draw sequence', () => {
@@ -818,4 +818,11 @@ scenario('search is incremental: the frame follows the first match of the text f
   t.sc.findSet('al'); assert.equal(nmAt(), 'alpha', 'al: the first match'); t.sc.findSet('ab'); assert.equal(nmAt(), 'abc', 'ab: the first match of the new text'); t.sc.findSet('a_l'); assert.equal(nmAt(), 'zzz_a_late', 'a later match, on another page when the tape has one: p=' + t.sc.menu.p);
   t.sc.findSet('qqq'); assert.deepEqual(t.sc.frame, start, 'no match: the frame is back at the start'); assert.equal(t.sc.menu.p, 0);
   t.sc.findSet('a_l'); t.sc.findClose(true, true); assert.deepEqual(t.sc.frame, start, 'Escape in the field restores the start'); assert.equal(t.sc.menu.p, 0); assert.equal(t.sc.fq, '');
+});
+scenario('tile image: a part with an `img` (SVG text) has it drawn clipped to the tile, cover-fitted, under a dark overlay; without one the flat fill only; the image is made once per text', () => {
+  const made = [], im = { complete: true, naturalWidth: 200, naturalHeight: 100 }; setImageMaker((svg) => { made.push(svg); return im; });
+  const mods = [mod('a', { img: '<svg>A</svg>' }), mod('b')], t = canvas(), ops = []; t.sc.ctx = new Proxy({ globalAlpha: 1 }, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (['clip', 'drawImage', 'save', 'restore'].includes(p)) return (...a) => ops.push([p, ...a]); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } });
+  t.sc.set({ mods, style: 'cage', depth: 0 }); t.sc.menu = { g: 0, p: 0 }; t.sc.set({ mods, style: 'cage', depth: 0 }); t.flush(); ops.length = 0; t.sc.draw();
+  const di = ops.filter((o) => o[0] === 'drawImage'); assert.equal(di.length, 1, 'one tile has an image'); assert.equal(di[0][1], im); assert.ok(ops.findIndex((o) => o[0] === 'clip') >= 0 && ops.findIndex((o) => o[0] === 'clip') < ops.findIndex((o) => o[0] === 'drawImage'), 'clipped to the tile first'); assert.equal(di[0][4] / di[0][5], 2, 'cover-fit keeps the aspect (the 200 x 100 image fills the square, overflowing sideways)'); assert.ok(di[0][4] >= 100 && di[0][5] >= 100, 'covers the tile');
+  t.sc.draw(); assert.equal(made.length, 1, 'made once per text'); setImageMaker(() => null);
 });
