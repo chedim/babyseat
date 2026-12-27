@@ -9,7 +9,7 @@ RESIDENT Call
 RESIDENT Made
 -- THE MIND PACK, first slice (docs/mind.md, #1143; the name `mind` is a proposal, not approved). A model woken only by CASES, which edits the graph with `define`, `remove` and `say`. It sits next to the reactor and changes nothing of it.
 -- `Case:<key>` is a thing that needs the model: an entity whose property failed (`error`), a Future that ended `failed` (`future`), a write that was refused and left `refused` on its target (`refused`), a person's message nobody has answered (`message`).
--- `Mind:main` asks the model about the oldest open case, one request at a time; `Call:<rid>-<i>` is each call the model made, with what came of it; `Made:<class>` is a class the model made; `Tomb:<class>-<ms>` is what `remove` leaves.
+-- `Mind:main` asks the model about one open case, the one asked fewest times and among equals the oldest, one request at a time; `Call:<rid>-<i>` is each call the model made, with what came of it; `Made:<class>` is a class the model made; `Tomb:<class>-<ms>` is what `remove` leaves.
 
 -- ---- the cases --------------------------------------------------------------------------------------------------------------------------
 Mind.tick getter: num(words(replace(str(clock / 60), '.', ' '))[0])
@@ -143,8 +143,9 @@ Mind.base_packs getter: [p for p in distinct(concat([lower(str(g.pack)) for g in
 Mind.rid getter: 'mind-' + str(this.n)
 Mind.nextrid getter: 'mind-' + str((this.n or 0) + 1)
 Mind.open getter: this.rid if (this.n != None and this.fin != this.n and ${'membrane::LlmRequest:' + this.rid}['server'] != None) else None
--- the oldest open case whose view is not the one last shown for it
-Mind.cand getter: ([q for q in this.queue if len([s for s in (this.sent or []) if s['c'] == q and s['v'] == ${q}['view']]) == 0] or [None])[0]
+-- the case asked fewest times goes first, among equals the oldest (`queue` is by age and the sort keeps it): a case the model keeps failing does not hold the others back
+Mind.fresh_q getter: [q for q in this.queue if len([s for s in (this.sent or []) if s['c'] == q and s['v'] == ${q}['view']]) == 0]
+Mind.cand getter: ([d['k'] for d in sort_by([{'k': q, 'n': len([s for s in (this.sent or []) if s['c'] == q])} for q in this.fresh_q], 'n', False)] or [None])[0]
 Mind.pause getter: [1, 2, 4, 8, 16, 32, 64, 128, 256][this.fails - 1] if (this.fails or 0) > 0 and this.fails < 10 else 900
 Mind.same_fail getter: this.fview != None and this.cand != None and this.fview['c'] == this.cand and this.fview['v'] == ${this.cand}['view']
 Mind.retry_wait getter: this.retry_at != None and this.same_fail and clock < this.retry_at
@@ -181,7 +182,7 @@ Mind.got on-setter mind-got:
     this.fview = this.asked if bad else None
     this.lasterr = ${this.got}['error']
     this.retry_at = (clock + ([1, 2, 4, 8, 16, 32, 64, 128, 256][t] if t < 9 else 900)) if bad else None
-    this.sent = this.sent if bad else concat([s for s in (this.sent or []) if s['c'] != this.asked['c']], [this.asked])
+    this.sent = this.sent if bad else concat(this.sent or [], [this.asked])
     FOR c IN fold([], [concat(acc, [[len(acc), x]]) for x in (${this.got}['calls'] or [])]):
       ('Call:' + this.rid + '-' + str(c[0])) = Call(name: str(c[1]['name']), raw: c[1]['arguments'], case: this.asked['c'], rid: this.rid, seq: this.n * 1000 + c[0], at: clock)
     FOR mid IN (${this.req}['messages'] or []):

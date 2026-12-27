@@ -282,3 +282,21 @@ fn an_ask_whose_request_is_gone_is_not_open_and_the_model_is_asked_again() {
     answer(&h, "mind-2", vec![("define", json!({"class": "Fixed", "text": "Fixed.price getter: 5", "adopt": ["Box:1"]}))]);
     assert_eq!(open_of(&h), J::Null, "the answer closes the ask");
 }
+
+/// a case the model keeps failing must not hold the others back (Memo, 12-27: a small model repeated one refused define seventeen times, and a message from the person would have waited behind it): the case asked fewest times goes first, and among equals the oldest
+#[test]
+fn a_case_never_asked_goes_before_a_case_that_was_asked_and_stays_open() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer(&h, "mind-1", vec![("define", json!({"class": "Half", "text": "Half.other getter: 8\n", "adopt": ["Box:1"]}))]);
+    assert_eq!(open_of(&h), json!("mind-2"), "alone, the open case is asked again with what came of the define");
+    answer(&h, "mind-2", vec![("define", json!({"class": "Half", "text": "Half.other getter: ((\n"}))]);
+    assert_eq!(open_of(&h), json!("mind-3"));
+    let m = "membrane::Chat:main:message:100-q1";
+    h.born(m, "ChatMessage", props(json!({"text": "are you there?", "at": T0 - 1.0, "speaker": "person"})), "person");
+    h.write(CHAT, "waiting", json!([m]), "person");
+    h.pump();
+    answer(&h, "mind-3", vec![("define", json!({"class": "Half", "text": "Half.other getter: ((\n"}))]);
+    assert_eq!(open_of(&h), json!("mind-4"));
+    assert!(shown(&h, 4).contains("are you there?"), "the message is asked before the case that was asked three times: {}", shown(&h, 4));
+}
