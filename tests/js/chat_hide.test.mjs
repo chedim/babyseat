@@ -49,4 +49,10 @@ scenario('hides after a quiet pause; never with text or the pointer over it; a k
 scenario('keys typed in the chat do not reach the canvas', () => {
   const { root, ch } = rig(); ch.talk(); let stopped = false; root.main.fire('keydown', { key: 'x', stopPropagation() { stopped = true; } }); assert.ok(stopped);
 });
+scenario('sending closes the chat at once (Enter with text, or the send button); Shift+Enter, Enter on an empty input do not; replies then only count; a typed letter opens it again', () => {
+  const { root, ch, agent, doc } = rig(); ch.talk(); root.input.value = 'hi'; root.main.fire('keydown', { key: 'Enter', shiftKey: true }); assert.equal(ch.shown, true, 'Shift+Enter is a newline');
+  root.input.value = ''; root.main.fire('keydown', { key: 'Enter' }); assert.equal(ch.shown, true, 'nothing to send');
+  root.input.value = 'hi'; root.main.fire('keydown', { key: 'Enter' }); assert.equal(ch.shown, false, 'Enter sends and hides'); root.input.value = ''; agent(); assert.equal(ch.count.textContent, '1', 'the reply raises the counter'); doc.fire('keydown', { key: 'q' }); assert.equal(ch.shown, true, 'a letter opens it again'); assert.equal(ch.count.textContent, '');
+  ch.talk(); root.input.value = 'again'; root.main.fire('submit'); assert.equal(ch.shown, false, 'the send button hides');
+});
 console.log(n + ' scenarios passed');

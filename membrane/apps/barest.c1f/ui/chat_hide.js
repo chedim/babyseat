@@ -15,7 +15,9 @@ export class ChatHide {
     const m = root.querySelector('.nv-main'); if (m) {
       m.addEventListener('pointerenter', () => { this.over = true; });
       m.addEventListener('pointerleave', () => { this.over = false; this.rearm(); });
-      m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { this.hide(); return; } this.rearm(); });
+      m.addEventListener('keydown', (e) => { this.had = !!(this.input() && this.input().value); }, true);   // before the page's own handler sends and clears the draft
+      m.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Escape') { this.hide(); return; } if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && this.had) { this.hide(); return; } this.rearm(); });   // Enter sends: the chat closes at once (Shift+Enter is a newline)
+      m.addEventListener('submit', () => this.hide());   // the send button
     }
     this.docDown = (e) => { const t = e && e.target; if (this.shown && !(m && m.contains(t)) && !(this.icon.contains && this.icon.contains(t))) this.hide(); };
     this.typed = (e) => { const a = doc && doc.activeElement; if (!this.shown && e.key && e.key.length === 1 && !PRINTABLE_NOT_TYPING.has(e.key) && !e.ctrlKey && !e.metaKey && !e.altKey && !(a && a.closest && a.closest('input, textarea, select, [contenteditable]'))) this.show(); };
