@@ -18,6 +18,7 @@ try {
   const host = await start(document.getElementById('mount'), { packs });
   window.__host = host; res.errors = host.errors; host.schedule = (fn) => setTimeout(fn, 0);
   const pack = (eid, prop, v) => { host.f.write(eid, prop, JSON.stringify(v), 1); host.pending.push({ eid, prop, new: v }); host.flush(); };
+  host.track_typing();   // as boot.js: a printable key with nothing to take it goes to the composer
   host.feed('Shell:main', 'Shell', { tz: 0 }, true);
   host.feed('Conn:page', 'Conn', { hidden: false }, true);
   pack('Shell:main', 'open', true);

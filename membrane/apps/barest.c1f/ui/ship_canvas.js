@@ -521,7 +521,7 @@ function makeLive(cv) {
 }
 
 /** the cheat-sheet of the keys (`?`): one data list */
-export const KEYS = [['Up / Down', 'previous / next group'], ['Left / Right', 'previous / next page'], ['Scroll over the list or empty wall', 'previous (up) / next (down) group'], ['Scroll down over a tile', 'push in: enter it (up: back out)'], ['Scroll left / right, shift+scroll', 'previous / next page'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter', 'enter the selected part'], ['Escape', 'unselect (and leave the dependency mode, close the details); with nothing selected, back one level'], ['Space', 'home: first group, page 1'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['?', 'this list']];
+export const KEYS = [['Up / Down', 'previous / next group'], ['Left / Right', 'previous / next page'], ['Scroll over the list or empty wall', 'previous (up) / next (down) group'], ['Scroll down over a tile', 'push in: enter it (up: back out)'], ['Scroll left / right, shift+scroll', 'previous / next page'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter', 'enter the selected part'], ['Escape', 'unselect (and leave the dependency mode, close the details); with nothing selected, back one level'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['Backspace', 'home of this level'], ['Space', 'open the chat'], ['any letter', 'type to the chat'], ['?', 'this list']];
 
 export class ShipCanvas {
   constructor(cv, opt = {}) {
@@ -790,7 +790,8 @@ export class ShipCanvas {
   depTarget() { const d = this.dep, L = this.v && Array.isArray(this.v.links) ? this.v.links.filter((l) => l.d === d.g) : []; return L.length ? L[d.i % L.length].n : null; }
   key(e) {
     const k = e.key, c = this.cam;
-    if (k === ' ' && this.built && this.built.menu && this.inside()) { this.menu = { g: 0, p: 0 }; this.tape = null; this.invalidate(); return; }   // home: the first group, page 1 (the host unwinds the rest)
+    if (k === 'Backspace' && this.built && this.built.menu && this.inside()) { this.menu = { g: 0, p: 0 }; this.tape = null; this.invalidate(); return; }   // home: the first group, page 1 (the host clears the selection)
+    if (k === ' ' && this.opt.ontalk) { if (e.preventDefault) e.preventDefault(); this.opt.ontalk(); return true; }   // Space opens the chat on demand (the host: ui/chat_hide.js)
     if (this.built && this.built.cage && this.inside()) {
       if (this.help) { this.help = false; this.invalidate(); return true; }   // any key closes the cheat-sheet
       if (k === '?') { this.help = true; this.invalidate(); return true; }

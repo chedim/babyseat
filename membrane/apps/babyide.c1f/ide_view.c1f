@@ -174,6 +174,10 @@ NowView.surround_style getter:
 NowView.surround_style on-setter ide-surround-attr:
   WHEN this.surround_style != None:
     ('DomNode:now:root').data-surround = this.surround_style
+NowView.surround_style on-setter ide-topic-home:
+  WHEN this.surround_style != None and ${'DomNode:ide:topic'}['tag'] == 'section':
+    ('DomNode:ide:topic').parent = 'DomNode:now:root' if this.surround_style == 'cage' else 'DomNode:now:main'
+    ('DomNode:ide:topic').before = None if this.surround_style == 'cage' else 'DomNode:now:note'
 
 -- the grid (the building's slabs, facade and parapet) is its own switch, `NowView:main.grid`, for both styles; the button toggles it
 IdeView.gridp getter: 'true' if ${'NowView:main'}['grid'] == True else 'false'
@@ -348,8 +352,8 @@ DomNode.key on-setter ide-ship-esc:
     ('Shell:main').push = {'view': 'now', 'topic': 'IdeIn:' + str(${'IdeView:main'}['sel']), 'at': ${this.key}['time']}
   ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] in ['+', '=']:
     ('IdeView:main').plan = ${this.key}['time']
-  ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == ' ':
-    ('IdeView:main').sel = None   -- Space is home of THIS level: the canvas goes to its first group and page; the host only clears the selection
+  ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Backspace':
+    ('IdeView:main').sel = None   -- Backspace is home of THIS level: the canvas goes to its first group and page; the host only clears the selection
 
 -- a part, opened from the ship or from its list of parts: it is the topic of an activity pushed on the shell's stack (the Now page, the chat); empty space clears the selection
 IdeView.hit on-setter ide-hit:
@@ -395,8 +399,9 @@ IdeView.tp getter:
   ELSE: {'on': True, 'mod': this.tmod, 'title': str(${this.trow}['name']), 'sub': str(${this.trow}['kind']), 'rows': [{'k': 'DomNode:ide:topic:r:k0', 't': 'State: ' + str(${this.trow}['state'])}, {'k': 'DomNode:ide:topic:r:k1', 't': 'Note: ' + str(${this.trow}['note'] or '-')}, {'k': 'DomNode:ide:topic:r:k2', 't': 'Branch: ' + str(${this.trow}['branch'] or '-')}, {'k': 'DomNode:ide:topic:r:k3', 't': 'Imports: ' + (join(${this.trow}['imports'] or [], ' ') or '-')}, {'k': 'DomNode:ide:topic:r:k4', 't': 'Imported by: ' + (join(${this.trow}['used_by'] or [], ' ') or '-')}, {'k': 'DomNode:ide:topic:r:k5', 't': 'Docs: ' + str(${this.trow}['doc'] or '-')}, {'k': 'DomNode:ide:topic:r:k6', 't': 'Working here: ' + (join(${this.trow}['worked_by'] or [], ' ') or '-')}, {'k': 'DomNode:ide:topic:r:k7', 't': 'Last commits: ' + (join([str(${c}['h']) + ' ' + str(${c}['s']) for c in (${this.trow}['commits'] or [])], ' · ') or '-')}]}
 IdeView.tp on-setter ide-topic:
   WHEN ${this.tp}['on'] == True:
-    ('DomNode:ide:topic').parent = 'DomNode:now:main'
-    ('DomNode:ide:topic').before = 'DomNode:now:note'
+    -- in the cage the details are not in the chat box (the box hides and moves; the details stay top-left); the other looks keep them in the chat
+    ('DomNode:ide:topic').parent = 'DomNode:now:root' if (this.surround_style or 'cage') == 'cage' else 'DomNode:now:main'
+    ('DomNode:ide:topic').before = None if (this.surround_style or 'cage') == 'cage' else 'DomNode:now:note'
     ('DomNode:ide:topic').tag = 'section'
     ('DomNode:ide:topic').class = 'ide-topic'
     ('DomNode:ide:topic').hidden = ${this.tp}['mod'] == None

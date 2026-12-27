@@ -153,7 +153,7 @@ scenario('a click on a part pushes the Now page with the module as its topic: th
   const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 });
   const sh = w.n('Shell:main'); assert.equal(sh.view, 'now'); assert.deepEqual(sh.stack, [{ view: 'now', topic: 'IdeModule:a' }]); assert.equal(sh.topic, 'IdeModule:a');
   assert.equal(w.n(SHIP).ship.sel, 'a', 'the ship keeps the selection');
-  const t = w.n('DomNode:ide:topic'); assert.equal(t.parent, 'DomNode:now:main'); assert.equal(t.hidden, false); assert.match(w.n('DomNode:ide:topic:head').text, /^a\b/);
+  const t = w.n('DomNode:ide:topic'); assert.equal(t.parent, 'DomNode:now:root', 'the details are not inside the chat box'); assert.equal(t.hidden, false); assert.match(w.n('DomNode:ide:topic:head').text, /^a\b/);
   const rows = ['k0', 'k1', 'k2', 'k3', 'k4', 'k5', 'k6', 'k7'].map((k) => w.n('DomNode:ide:topic:r:' + k).text);
   assert.equal(rows[0], 'State: stable'); assert.equal(rows[3], 'Imports: cliffvm'); assert.equal(rows[4], 'Imported by: b x'); assert.equal(rows[5], 'Docs: docs/a.md'); assert.match(rows[7], /c2 x gets a view · c1 first a/);
   assert.ok(!w.n('DomNode:now:input').value, 'a click on a part writes nothing into the composer'); assert.ok(!w.n('NowComposer:main').draft, 'nor into the draft'); assert.equal(w.n('IdeView:main').sel, 'a'); assert.equal(w.n('Shell:main').topic, 'IdeModule:a');
@@ -247,7 +247,7 @@ scenario('select, move the selection, and unselect in every way: a tile click se
 });
 scenario('space on the canvas is home of THIS level: the host clears the selection and leaves the level where it is (the canvas goes to its first group and page)', () => {
   const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.write(SHIP, 'opened', { id: 'a', time: w.t + 2 }); assert.equal(w.n('Shell:main').topic, 'IdeIn:a');
-  w.write(SHIP, 'key', { key: ' ', time: w.t + 3 }); assert.equal(w.n('Shell:main').topic, 'IdeIn:a', 'the level stays'); assert.equal(w.n(SHIP).ship.sel, null); assert.equal(w.n(SHIP).ship.depth, 1);
+  w.write(SHIP, 'key', { key: 'Backspace', time: w.t + 3 }); assert.equal(w.n('Shell:main').topic, 'IdeIn:a', 'the level stays'); assert.equal(w.n(SHIP).ship.sel, null); assert.equal(w.n(SHIP).ship.depth, 1);
 });
 scenario('Escape: one press unselects and closes the details (a part selected); inside a part with a tile selected it clears the tile, the next press goes back one level', () => {
   const w = home(), esc = () => w.write(SHIP, 'key', { key: 'Escape', time: w.t + (esc.c = (esc.c || 0) + 1) });
