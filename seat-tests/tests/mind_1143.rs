@@ -78,14 +78,14 @@ fn a_failing_property_opens_a_case_and_wakes_the_model_with_the_case_and_nothing
     assert_eq!(h.get(&req(1), "server"), json!("claude"));
     assert_eq!(h.get(&req(1), "settings"), json!({"max_new": 7}), "the chat's settings go on the request");
     let tools: Vec<String> = h.get(&req(1), "tools").as_array().unwrap().iter().map(|t| h.get(t.as_str().unwrap(), "spec")["function"]["name"].as_str().unwrap().to_string()).collect();
-    assert_eq!(tools, vec!["define", "remove", "say"], "exactly these tools");
+    assert_eq!(tools, vec!["define", "remove", "say", "query", "read", "write", "run"], "exactly these tools");
     assert_eq!(h.get(&req(1), "messages").as_array().unwrap().len(), 2, "the system text and the case: no history");
     let s = shown(&h, 1);
     for want in ["Box:1", "price", "division by zero", "100 / this.n", "cls:box"] { assert!(s.contains(want), "the case shows {want}: {s}"); }
     assert!(!s.contains("Case:") || s.contains("e-Box-1-price"), "it names its own case only: {s}");
     let sys = system(&h, 1);
     for bad in ["history", "earlier", "previous conversation", "no memory", "cannot remember"] { assert!(!sys.to_lowercase().contains(bad), "the system text never mentions {bad}: {sys}"); }
-    for tool in ["define", "remove", "say"] { assert!(sys.contains(tool), "the system text names {tool}"); }
+    for tool in ["define", "remove", "say", "query", "read", "write", "run"] { assert!(sys.contains(tool), "the system text names {tool}"); }
     assert_eq!(h.get("Mind:main", "sent").as_object().map(|o| o.len()), None, "nothing is recorded as shown before an answer");
 }
 
@@ -350,4 +350,74 @@ fn a_message_case_does_not_show_the_neighbouring_messages_of_the_chat() {
     let s = shown(&h, 1);
     assert!(s.contains("what is the price of box one?"), "the message itself is shown: {s}");
     for bad in ["how are you doing", "Fine, thank you.", "1799999900000-q0", "1799999910000-mind-0"] { assert!(!s.contains(bad), "the case does not show {bad}: {s}"); }
+}
+
+/// the four tools of the door's field ops, under shorter names (docs/mind.md, "query, read, write, run"): what a call did is a line of the NEXT ask of the case, whole
+#[test]
+fn query_lists_the_entities_of_a_kind_and_the_next_ask_shows_every_row() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    h.born("Box:2", "Box", props(json!({"n": 1})), "person");
+    h.born("Box:3", "Box", props(json!({"n": 2})), "person");
+    h.pump();
+    answer(&h, "mind-1", vec![("query", json!({"q": "kind:Box"}))]);
+    assert_eq!(open_of(&h), json!("mind-2"), "the case is still open and the model is asked again");
+    let s = shown(&h, 2);
+    for want in ["query", "Box:1 (Box)", "Box:2 (Box)", "Box:3 (Box)"] { assert!(s.contains(want), "the page shows {want}: {s}"); }
+    answer(&h, "mind-2", vec![("query", json!({"q": "name~:Box:2"}))]);
+    let s = shown(&h, 3);
+    assert!(s.contains("Box:2 (Box)") && !s.contains("name~:Box:2: Box:1"), "a name prefix narrows the rows: {s}");
+    answer(&h, "mind-3", vec![("query", json!({"q": "kind:Box", "count": true}))]);
+    assert!(shown(&h, 4).contains("3 entity(ies)"), "count says how many: {}", shown(&h, 4));
+}
+
+#[test]
+fn read_shows_the_index_of_an_entity_in_the_next_ask() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer(&h, "mind-1", vec![("read", json!({"spec": "Box:1"}))]);
+    let s = shown(&h, 2);
+    for want in ["read Box:1", "price", "other"] { assert!(s.contains(want), "the page shows {want}: {s}"); }
+}
+
+#[test]
+fn write_sets_a_property_and_what_reacts_to_it_runs() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer(&h, "mind-1", vec![("write", json!({"spec": "Box:1", "prop": "n", "value": 4}))]);
+    assert_eq!(h.get("Box:1", "n"), json!(4));
+    assert_eq!(h.get("Box:1", "price"), json!(25), "the getter reads the new value");
+    assert_eq!(open_of(&h), J::Null, "the case closed: the property does not fail now");
+}
+
+#[test]
+fn write_to_the_text_of_a_pack_is_refused_with_its_reason_and_the_pack_is_as_it_was() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    let before = h.get("Pack:shop", "text");
+    answer(&h, "mind-1", vec![("write", json!({"spec": "Pack:shop", "prop": "text", "value": "PACK shop 1\nBox.price getter: 1\n"}))]);
+    assert_eq!(h.get("Pack:shop", "text"), before, "the pack is as it was");
+    assert_eq!(h.get("Box:1", "other"), json!(7));
+    let p = h.get("Call:mind-1-0", "problem");
+    assert!(p.as_str().unwrap_or("").contains("pack") && p.as_str().unwrap_or("").contains("define"), "the model is told why and what to do: {p:?}");
+    answer(&h, "mind-2", vec![("write", json!({"spec": "membrane::Pack:shop", "prop": "text", "value": "PACK shop 1\nBox.price getter: 1\n"}))]);
+    assert_eq!(h.get("Pack:shop", "text"), before, "the namespaced spelling is refused too");
+    assert!(h.get("Call:mind-2-0", "problem").as_str().unwrap_or("").contains("pack"));
+}
+
+#[test]
+fn run_runs_a_block_of_c1f_and_the_next_ask_shows_its_value_and_a_failed_block_its_reason() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer(&h, "mind-1", vec![("run", json!({"code": "x = 20\nx + 22"}))]);
+    assert!(shown(&h, 2).contains("run") && shown(&h, 2).contains("42"), "the value of the block: {}", shown(&h, 2));
+    answer(&h, "mind-2", vec![("run", json!({"code": "('Box:1').n = 5\n('Box:1').price"}))]);
+    assert_eq!(h.get("Box:1", "n"), json!(5), "a block writes");
+    assert_eq!(open_of(&h), J::Null, "and the case closed");
+    h.write("Box:1", "n", json!(0), "person");
+    h.pump();
+    let n = h.get("Mind:main", "n").as_u64().unwrap();
+    answer(&h, &format!("mind-{n}"), vec![("run", json!({"code": "((("}))]);
+    let s = shown(&h, (n + 1) as u32);
+    assert!(s.contains("run") && s.contains("refused"), "a block that does not parse is refused with the engine's reason: {s}");
 }
