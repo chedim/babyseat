@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { pointIn, cageOf, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { poseOf, pointIn, cageOf, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -389,6 +389,18 @@ scenario('cage: the wheel un-layers in steps (one notch, one level step; never a
   t.sc.set({ ...CAGEV, depth: 1 }); t.sc.pickAt = () => -1; W(-WHEEL); assert.equal(opened.length, 1, 'in on empty space: nothing'); W(WHEEL); assert.deepEqual(opened.slice(1), [null], 'out from a deeper level: one Back');
   t.sc.set({ ...CAGEV, depth: 1 }); W(WHEEL); assert.equal(opened.length, 3, 'the next level (a set) allows the next step'); t.sc.pickAt = pk;
   const o = canvas(); o.sc.set({ mods: MODS }); o.flush(); const f0 = o.sc.cam.fov; o.ev.wheel({ deltaY: -200, preventDefault() {}, clientX: 450, clientY: 300 }); assert.ok(o.sc.cam.fov < f0, 'the station keeps its smooth wheel zoom');
+});
+scenario('cage names: every tile in view draws its own name inside the tile (no cap), a long name wraps to two lines and a name that still does not fit is clipped with an ellipsis, all within the tile width', () => {
+  const mods = [mod('base', { k: 'engine', i: [] }), ...Array.from({ length: 30 }, (_, i) => mod('pack_' + i, { k: 'peer', i: ['base'], u: [] })), mod('a_very_long_module_name_that_cannot_fit_in_one_tile', { k: 'peer', i: ['base'], u: [] })], V = { mods, style: 'cage' }, { sc } = canvas(); sc.set(V); sc.cam = { ...sc.cam, ...poseOf('ceiling', 'front') };
+  const texts = [], ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? (t) => ({ width: t.length * 6 }) : k === 'fillText' ? (t, x, y) => texts.push([t, x, y]) : () => {}), set: () => true });
+  const W = 900, H = 600, r = render(ctx, sc.built, V, sc.cam, W, H); const lay = sc.built.lay, front = sc.built.parts.filter((p) => lay[p.m.n].face === 'ceiling');
+  assert.ok(front.length >= 25, 'a face with many tiles: ' + front.length);
+  const drawn = (n) => texts.filter((t) => n.startsWith(t[0].replace(/…$/, '')) || n.replace(/[_.-]/g, '').startsWith(t[0].replace(/…$/, '').replace(/[_.-]/g, ''))).length;
+  for (const p of front) assert.ok(drawn(p.m.n) >= 1, p.m.n + ' has its name drawn');
+  assert.ok(r.names.length >= front.length, 'no cap of 14: ' + r.names.length);
+  const long = r.names.filter((n) => n.t.length > 1 && n.i === 'a_very_long_module_name_that_cannot_fit_in_one_tile' || false); for (const n of r.names) assert.ok(n.w <= n.tw + 1e-6, n.t + ' fits the tile: ' + n.w + ' <= ' + n.tw);
+  const lg = sc.built.parts.findIndex((p) => p.m.n.startsWith('a_very_long')); const l = r.names.filter((n) => n.mi === lg); if (l.length) { assert.ok(l.length <= 2, 'two lines at most'); assert.ok(l.some((n) => n.t.endsWith('…')), 'and clipped with an ellipsis'); }
+  const st = { mods: MODS, style: 'station' }, c2 = canvas(); c2.sc.set(st); OUT(c2.sc); const r2 = render(ctx, c2.sc.built, st, c2.sc.cam, W, H); assert.equal(r2.names, undefined, 'the station keeps its own name rule');
 });
 scenario('cage: cables are straight lines between tiles; a selection lights its own', () => {
   const b = buildParts(CAGEV), sel = pipesOf(b, { ...CAGEV, sel: 'pack_3' });

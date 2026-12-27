@@ -297,7 +297,7 @@ function buildCage(v, mods) {
   const { lay, R, fov } = cageOf(mods), radius = CAGE * Math.sqrt(3), parts = mods.map((m, mi) => {
     const t = lay[m.n], st = m.s || 'stable', col = HULL[st] || HULL.stable, acc = hexRgb(ACCENT[st] || ACCENT.stable), ctr = [t.x * 2, t.y * 2, t.z * 2], faces = [];
     const quad = (v0, v1) => [FACE[t.face](t.u0, v0), FACE[t.face](t.u1, v0), FACE[t.face](t.u1, v1), FACE[t.face](t.u0, v1)], cut = t.v0 + (t.v1 - t.v0) * STRIP;
-    face(faces, ctr, quad(t.v0, t.v1), col, { mi, st: BG });   // a dark seam round the tile tells the tiles apart (no gap: the tiles still cover the face)
+    face(faces, ctr, quad(t.v0, t.v1), col, { mi, st: BG, tile: true });   // a dark seam round the tile tells the tiles apart (no gap: the tiles still cover the face)
     face(faces, ctr, quad(t.v0, cut), acc, { mi, em: true });
     return { m, mi, marks: marksOf(v, m.n), faces, lines: [], top: [t.x, t.y, t.z], h: 0 };
   });
@@ -373,7 +373,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
   for (const f of built.frame.faces) take(f, -1, 0);
   for (const p of built.parts) { const dm = dim(p.m); for (const f of p.faces) take(f, p.mi, dm); }
   draw.sort((p, q) => q.z - p.z);
-  const hits = []; let nf = 0;
+  const hits = [], tiles = []; let nf = 0;
   ctx.lineJoin = 'round';
   for (const d of draw) {
     const f = d.f, shade = f.em ? 1 : 0.38 + 0.62 * Math.max(0, dot(f.n, LIGHT)), hot = d.mi === hover && hover >= 0 ? 1.3 : 1, isSel = d.mi === si && si >= 0;
@@ -382,6 +382,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
     ctx.closePath();
     ctx.fillStyle = rgb(f.col, shade * hot * (isSel ? 1.25 : 1), d.dm); ctx.fill(); nf++;
     if (f.st) { ctx.strokeStyle = rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; ctx.stroke(); } else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
+    if (f.tile) tiles.push({ mi: d.mi, pts: d.pts });
     if (d.mi >= 0 && !f.pod) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi });
   }
   ctx.lineWidth = 0.6;   // the glass: faint, over the rooms, with its lines
@@ -409,6 +410,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
       }
     }
   }
+  if (built.cage) return { hits, faces: nf, lines: nl, names: tileNames(ctx, tiles, built, si, hover) };
   // the names: the rooms near the camera, the selected and the hovered one (the hovered one says its state)
   ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'alphabetic';
   const taken = [contentRect(W, H, 0.8), cornerRect(W, H)], order = labelsOf(built, cam, v, hover, NEAR_NAMES * 3, W, H).sort((a, b) => (b === hover) - (a === hover) || (b === si) - (a === si));   // the hovered and the selected first; a name that would sit on another one is left out
@@ -423,6 +425,22 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
     ctx.fillStyle = hot ? '#ffffff' : '#c8d4e2'; ctx.fillText(t, s[0] - w / 2 + 5, s[1] - 9);
   }
   return { hits, faces: nf, lines: nl };
+}
+
+/** the cage's names (docs/babyide.md, "Names: every tile says its name"): each tile in view draws its own name centred in the tile, wrapped to two lines and clipped with an ellipsis to the tile's projected width */
+function tileNames(ctx, tiles, built, si, hover) {
+  const out = []; ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  const wid = (t) => (ctx.measureText ? ctx.measureText(t).width : t.length * 6.5);
+  const clip = (t, w) => { if (wid(t) <= w) return t; let k = t.length; while (k > 1 && wid(t.slice(0, k) + '…') > w) k--; return t.slice(0, k) + '…'; };
+  for (const tl of tiles) {
+    const xs = tl.pts.map((p) => p[0]), ys = tl.pts.map((p) => p[1]), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2, w = Math.max(...xs) - Math.min(...xs) - 8, name = built.parts[tl.mi].m.n;
+    let lines = [name];
+    if (wid(name) > w) { const cut = [...name.matchAll(/[_.-]/g)].map((m) => m.index + 1).sort((a, b) => Math.abs(a - name.length / 2) - Math.abs(b - name.length / 2))[0] || Math.ceil(name.length / 2); lines = [name.slice(0, cut), name.slice(cut)].map((l) => clip(l, w)); }
+    const hot = tl.mi === hover || tl.mi === si; ctx.fillStyle = hot ? '#ffffff' : '#c8d4e2';
+    lines.forEach((t, i) => { const ly = y + (i - (lines.length - 1) / 2) * 14; ctx.fillText(t, x, ly); out.push({ t, mi: tl.mi, x, y: ly, w: wid(t), tw: Math.max(w, 1) }); });
+  }
+  ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+  return out;
 }
 
 /** the tooltip's element beside the canvas (none where there is no document) */
