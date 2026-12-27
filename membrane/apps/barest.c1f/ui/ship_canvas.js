@@ -521,7 +521,7 @@ function makeLive(cv) {
 }
 
 /** the cheat-sheet of the keys (`?`): one data list */
-export const KEYS = [['Up / Down', 'previous / next group'], ['Left / Right', 'previous / next page'], ['Scroll over the list or empty wall', 'previous (up) / next (down) group'], ['Scroll up over a tile', 'zoom in: enter it (down: back out)'], ['Scroll left / right, shift+scroll', 'previous / next page'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter', 'enter the selected part'], ['Escape', 'unselect (and leave the dependency mode, close the details); with nothing selected, back one level'], ['Space', 'home: first group, page 1'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['?', 'this list']];
+export const KEYS = [['Up / Down', 'previous / next group'], ['Left / Right', 'previous / next page'], ['Scroll over the list or empty wall', 'previous (up) / next (down) group'], ['Scroll down over a tile', 'push in: enter it (up: back out)'], ['Scroll left / right, shift+scroll', 'previous / next page'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter', 'enter the selected part'], ['Escape', 'unselect (and leave the dependency mode, close the details); with nothing selected, back one level'], ['Space', 'home: first group, page 1'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['?', 'this list']];
 
 export class ShipCanvas {
   constructor(cv, opt = {}) {
@@ -649,7 +649,7 @@ export class ShipCanvas {
       this.drawAnc(W, H, nu && !pl.flat ? 1 : 0, true);
       const a = zoom(L[0][2], () => render(c, L[0][0], L[0][1], this.cam, W, H, -1, { alpha: L[0][3], clear: false })), b = zoom(L[1][2], () => render(c, L[1][0], L[1][1], this.cam, W, H, -1, { alpha: L[1][3], clear: false })); r = L[0][0] === this.built ? a : b;
     } else {
-      const pull = this.dacc ? PULL_LIMIT * (1 - Math.exp(-Math.abs(this.dacc) / PULL_K)) * (this.dacc < 0 ? 1 : -1) : 0, c = this.ctx, O = (this.dtile && this.tileCentre(this.dtile, this.built)) || [W / 2, H / 2];   // the elastic pull: the view leans toward the next level with a resistance that grows (the rubber band)
+      const pull = this.dacc ? PULL_LIMIT * (1 - Math.exp(-Math.abs(this.dacc) / PULL_K)) * (this.dacc > 0 ? 1 : -1) : 0, c = this.ctx, O = (this.dtile && this.tileCentre(this.dtile, this.built)) || [W / 2, H / 2];   // the elastic pull: the view leans toward the next level with a resistance that grows (the rubber band)
       if (pull) { c.save(); c.translate(O[0], O[1]); c.scale(1 + pull, 1 + pull); c.translate(-O[0], -O[1]); this.pullNow = pull; } else this.pullNow = 0;
       this.drawAnc(W, H, 0, true); r = render(this.ctx, this.built, vv, this.cam, W, H, this.hover, this.anc.length ? { alpha: 1, clear: false } : null);
       if (pull) c.restore();
@@ -750,7 +750,7 @@ export class ShipCanvas {
   }
   pleave() { this.down = null; this.ptr = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
   /** the wheel: inside a cage it UN-LAYERS in steps (docs/babyide.md, "The wheel un-layers"); anywhere else it zooms */
-  /** the wheel (docs/babyide.md, "Navigation", the table of the wheel by pointer position): scroll UP (deltaY < 0) is zoom IN, DOWN is zoom out; at level 1 it is position-dependent: over a tile of the front or right wall up enters it, over the group list or empty space (ceiling, floor, bare wall) up/down are the previous/next group, horizontal (deltaX or shift) the page; inside a part up over a tile enters it, down goes back one level; outside the cage it zooms the camera */
+  /** the wheel (docs/babyide.md, "Navigation", the table of the wheel by pointer position): scroll DOWN (deltaY > 0, I push the content away) goes IN, UP goes back OUT; at level 1 it is position-dependent: over a tile of the front or right wall down enters it, over the group list or empty space (ceiling, floor, bare wall) up/down are the previous/next group, horizontal (deltaX or shift) the page; inside a part down over a tile enters it, up goes back one level; outside the cage it zooms the camera */
   wheel(dy, dx = 0, shift = false, pt = null) {
     if (!(this.built && this.built.cage && this.inside())) { this.zoom(dy); return; }
     const M = this.built.menu, horiz = shift || Math.abs(dx) > Math.abs(dy), p = pt || this.ptr || [(this.cv.clientWidth || 800) / 2, (this.cv.clientHeight || 500) / 2], n = this.name(this.pickAt(p[0], p[1])), onTile = n && (!M || (this.built.lay && this.built.lay[n])), o = this.opt;
@@ -761,12 +761,12 @@ export class ShipCanvas {
     // DEPTH (docs/babyide.md, the wheel table): a higher threshold, a pause (WHEEL_GAP ms) is a new gesture, the tail of a gesture after a step is ignored, the tile under the pointer shows the resistance
     const t = this.clock(); if (t - this.wlast > WHEEL_GAP) { this.dacc = 0; this.wlatch = false; this.dprog = 0; } this.wlast = t;
     if (this.wlatch || this.peel || this.passing) { this.dacc = 0; this.wlatch = true; return; }
-    if (M && dy > 0 && !this.built.depth) return;   // level 1 over a tile: down does nothing
-    const canIn = dy < 0 && this.built.depth < 2 && n && (!this.v || !Array.isArray(this.v.enter) || this.v.enter.includes(n)), canOut = dy > 0 && this.built.depth > 0; if (!canIn && !canOut) return;
+    if (M && dy < 0 && !this.built.depth) return;   // level 1 over a tile: up (out) does nothing: there is no level to leave
+    const canIn = dy > 0 && this.built.depth < 2 && n && (!this.v || !Array.isArray(this.v.enter) || this.v.enter.includes(n)), canOut = dy < 0 && this.built.depth > 0; if (!canIn && !canOut) return;
     this.dacc = (this.dacc || 0) + dy; if (Math.abs(this.dacc) < WHEEL_DEPTH) { this.dprog = Math.abs(this.dacc) / WHEEL_DEPTH; this.dtile = n; this.invalidate(); this.armReset(); return; }
     const dir = Math.sign(this.dacc); this.dacc = 0; this.dprog = 0; this.wlatch = true;
     const latch = () => { this.passing = true; this.raf(() => { this.passing = false; }); };
-    if (dir < 0 && o.onopen) { this.opened = n; o.onopen(n); latch(); } else if (dir > 0 && o.onopen) { o.onopen(null); latch(); }
+    if (dir > 0 && o.onopen) { this.opened = n; o.onopen(n); latch(); } else if (dir < 0 && o.onopen) { o.onopen(null); latch(); }
   }
   /** the feedback of an unfinished depth gesture is cleared once the wheel has been quiet for WHEEL_GAP ms: checked on frames, only while a gesture is unfinished and the clock moves (no timer) */
   armReset() { if (this.wchk) return; this.wchk = 1; this.wchkT = null; const f = () => { const t = this.clock(); if (t - this.wlast >= WHEEL_GAP) { this.wchk = 0; this.dacc = 0; this.dprog = 0; this.wlatch = false; this.invalidate(); return; } if (t === this.wchkT) { this.wchk = 0; return; } this.wchkT = t; this.raf(f); }; this.raf(f); }
