@@ -142,15 +142,19 @@ IdeView.pmembers getter: [{'n': ${g}['n'], 'l': 1, 'k': ${g}['k'], 's': 'stable'
 IdeView.cmembers getter: [{'n': ${g}['n'], 'l': 1, 'k': ${g}['k'], 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${g}['n']) + ' · ' + str(${g}['k'])]} for g in (${this.cclass}['m'] or [])] if this.cclass != None else []
 IdeView.sub getter:
   WHEN not this.son: None
-  ELSE WHEN this.inn == None and len(this.subclasses) > 0: {'mods': this.subclasses, 'structure': ${this.d}['structures']['part'], 'sel': this.psel if this.pclass != None else None, 'info': {'cells': [{'t': str(this.psel) + ' · class'}, {'t': 'Members: ' + str(len(this.pmembers))}]}, 'sub': ({'mods': this.pmembers, 'structure': ${this.d}['structures']['class'], 'sel': None} if this.pclass != None else None)}
+  ELSE WHEN this.inn == None and len(this.subclasses) > 0: {'mods': this.subclasses, 'structure': ${this.d}['structures']['part'], 'sel': this.psel if this.pclass != None else None, 'info': {'cells': [{'t': str(this.psel) + ' · class'}, {'t': 'Members: ' + str(len(this.pmembers))}]}, 'sub': ({'mods': this.pmembers, 'structure': ${this.d}['structures']['class'], 'sel': this.msel if this.msel in [g['n'] for g in this.pmembers] else None, 'info': {'cells': [{'t': str(this.msel) + ' · ' + str(([g['k'] for g in this.pmembers if g['n'] == this.msel] or [''])[0])}]}} if this.pclass != None else None)}
   ELSE WHEN this.inn != None and this.cclass != None: {'mods': this.cmembers, 'structure': ${this.d}['structures']['class'], 'sel': None}
   ELSE: None
 IdeView.sel on-setter ide-psel-clear:
   ALWAYS:
     this.psel = None
+    this.msel = None
 -- a sub-tile chosen inside the hat selects that class under the selected part (a second click on it clears it)
 DomNode.subpicked on-setter ide-ship-sub:
-  WHEN this.eid == 'DomNode:ide:ship' and this.subpicked != None and ${this.subpicked}['id'] != None:
+  WHEN this.eid == 'DomNode:ide:ship' and this.subpicked != None and ${this.subpicked}['id'] != None and ${this.subpicked}['id'] in [str(g['n']) for g in ${'IdeView:main'}['pmembers']]:
+    ('IdeView:main').msel = None if ${'IdeView:main'}['msel'] == ${this.subpicked}['id'] else ${this.subpicked}['id']   -- a leaf of the selected class: selected here, nothing is entered, the class stays
+  ELSE WHEN this.eid == 'DomNode:ide:ship' and this.subpicked != None and ${this.subpicked}['id'] != None:
+    ('IdeView:main').msel = None
     ('IdeView:main').psel = None if ${'IdeView:main'}['psel'] == ${this.subpicked}['id'] else ${this.subpicked}['id']
 
 IdeView.shipv getter:
@@ -361,6 +365,8 @@ DomNode.opened on-setter ide-ship-open:
 DomNode.key on-setter ide-ship-esc:
   WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] != None and ${'IdeView:main'}['csel'] != None:
     ('IdeView:main').hit = {'n': None, 't': ${this.key}['time'], 'push': False}
+  ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] == None and ${'IdeView:main'}['msel'] != None:
+    ('IdeView:main').msel = None
   ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] == None and ${'IdeView:main'}['psel'] != None:
     ('IdeView:main').psel = None
   ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] != None:

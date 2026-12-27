@@ -308,3 +308,12 @@ scenario('the floor Back cell is the shell\'s Back', () => {
   const w = home(), st = () => w.n('Shell:main'); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.write(SHIP, 'picked', { id: 'b', time: w.t + 2, push: true }); assert.equal(st().topic, 'IdeModule:b');
   assert.ok(w.n(SHIP).ship.info.cells.some((c) => c.back), 'a Back cell while there is something to go back to'); w.write(SHIP, 'picked', { id: '#back', time: w.t + 3 }); assert.equal(st().topic, 'IdeModule:a', 'the Back cell goes back');
 });
+scenario('a LEAF (a getter or a setter) picked in a class\'s raised grid is selected there and its details are shown; the grid stays open, the class stays selected, nothing is entered', () => {
+  const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.tick(0.1); w.write(SHIP, 'subpicked', { id: 'Alpha', time: w.t + 2 }); w.tick(0.1);
+  for (const [leaf, at] of [['one', 3], ['two · setter', 5]]) {
+    w.write(SHIP, 'subpicked', { id: leaf, time: w.t + at }); w.tick(0.1); const v = w.n(SHIP).ship;
+    assert.equal(v.sel, 'a', 'the part stays selected'); assert.equal(v.sub.sel, 'Alpha', 'the class stays selected: the grid stays open'); assert.ok(v.sub.sub, 'its members are still there'); assert.equal(v.sub.sub.sel, leaf, 'the leaf is selected'); assert.ok(v.sub.sub.info.cells.some((c) => c.t.includes(leaf)), 'its details are on the floor: ' + JSON.stringify(v.sub.sub.info));
+    w.write(SHIP, 'subpicked', { id: leaf, time: w.t + at + 1 }); w.tick(0.1); assert.equal(w.n(SHIP).ship.sub.sub.sel, null, 'picked again it is unselected, the grid still open'); assert.equal(w.n(SHIP).ship.sub.sel, 'Alpha');
+  }
+  w.write(SHIP, 'subpicked', { id: 'one', time: w.t + 9 }); w.tick(0.1); w.write(SHIP, 'key', { key: 'Escape', time: w.t + 10 }); w.tick(0.1); const v = w.n(SHIP).ship; assert.equal(v.sub.sub.sel, null, 'Escape unselects the leaf first'); assert.equal(v.sub.sel, 'Alpha', 'the class is still selected');
+});
