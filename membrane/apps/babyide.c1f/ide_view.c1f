@@ -134,11 +134,30 @@ IdeView.inrow getter: ([m for m in this.mods if ${m}['name'] == this.inn] or [No
 IdeView.inn on-setter ide-in-leave:
   WHEN this.inn == None:
     this.csel = None
+-- the PREVIEW of the next level under the selection (docs/babyide.md, "Selecting a part previews the next level"): a selected part previews its classes, a class chosen inside that hat (`psel`) previews its members, and inside a part the selected class previews its members; one nested value {mods, structure, sel, info, sub}
+IdeView.subclasses getter: [{'n': ${c}['n'], 'l': 1, 'k': 'class', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${c}['n']) + ' · class', 'Properties: ' + str(len(${c}['g'] or []))]} for c in (${this.selrow}['classes'] or [])] if this.selrow != None and this.inn == None else []
+IdeView.pclass getter: ([c for c in (${this.selrow}['classes'] or []) if ${c}['n'] == this.psel] or [None])[0] if this.selrow != None and this.psel != None and this.inn == None else None
+IdeView.cclass getter: ([c for c in (${this.inrow}['classes'] or []) if ${c}['n'] == this.csel] or [None])[0] if this.inrow != None and this.csel != None and this.incl == None else None
+IdeView.pmembers getter: [{'n': ${g}['n'], 'l': 1, 'k': ${g}['k'], 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${g}['n']) + ' · ' + str(${g}['k'])]} for g in (${this.pclass}['m'] or [])] if this.pclass != None else []
+IdeView.cmembers getter: [{'n': ${g}['n'], 'l': 1, 'k': ${g}['k'], 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${g}['n']) + ' · ' + str(${g}['k'])]} for g in (${this.cclass}['m'] or [])] if this.cclass != None else []
+IdeView.sub getter:
+  WHEN not this.son: None
+  ELSE WHEN this.inn == None and len(this.subclasses) > 0: {'mods': this.subclasses, 'structure': ${this.d}['structures']['part'], 'sel': this.psel if this.pclass != None else None, 'info': {'cells': [{'t': str(this.psel) + ' · class'}, {'t': 'Members: ' + str(len(this.pmembers))}]}, 'sub': ({'mods': this.pmembers, 'structure': ${this.d}['structures']['class'], 'sel': None} if this.pclass != None else None)}
+  ELSE WHEN this.inn != None and this.cclass != None: {'mods': this.cmembers, 'structure': ${this.d}['structures']['class'], 'sel': None}
+  ELSE: None
+IdeView.sel on-setter ide-psel-clear:
+  ALWAYS:
+    this.psel = None
+-- a sub-tile chosen inside the hat selects that class under the selected part (a second click on it clears it)
+DomNode.subpicked on-setter ide-ship-sub:
+  WHEN this.eid == 'DomNode:ide:ship' and this.subpicked != None and ${this.subpicked}['id'] != None:
+    ('IdeView:main').psel = None if ${'IdeView:main'}['psel'] == ${this.subpicked}['id'] else ${this.subpicked}['id']
+
 IdeView.shipv getter:
   WHEN not this.son: None
   ELSE WHEN this.inn != None and this.inrow != None and this.incl != None: {'mods': [{'n': g['n'], 'l': 1, 'k': g['k'], 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(g['n']) + ' · ' + str(g['k']), str(this.incl) + ' · ' + str(this.inn)]} for g in (([${c}['m'] for c in (${this.inrow}['classes'] or []) if ${c}['n'] == this.incl] or [[]])[0])], 'structure': ${this.d}['structures']['class'], 'sel': None, 'pick': None, 'trail': this.trail, 'enter': this.enter, 'depth': 2, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
-  ELSE WHEN this.inn != None and this.inrow != None: {'mods': [{'n': ${c}['n'], 'l': 1, 'k': 'class', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${c}['n']) + ' · class', 'Properties: ' + str(len(${c}['g'] or [])), join(${c}['g'] or [], ' ')]} for c in (${this.inrow}['classes'] or [])], 'sel': this.csel, 'pick': None, 'trail': this.trail, 'structure': ${this.d}['structures']['part'], 'enter': this.enter, 'depth': 1, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
-  ELSE: {'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0, 'p': ${m}['planned'] == True} for m in this.mods], 'sel': this.sel, 'pick': this.pick, 'links': this.links, 'info': this.info, 'structure': ${this.d}['structures']['project'], 'trail': this.trail, 'enter': this.enter, 'depth': 0, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
+  ELSE WHEN this.inn != None and this.inrow != None: {'mods': [{'n': ${c}['n'], 'l': 1, 'k': 'class', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${c}['n']) + ' · class', 'Properties: ' + str(len(${c}['g'] or [])), join(${c}['g'] or [], ' ')]} for c in (${this.inrow}['classes'] or [])], 'sel': this.csel, 'pick': None, 'trail': this.trail, 'structure': ${this.d}['structures']['part'], 'sub': this.sub, 'enter': this.enter, 'depth': 1, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
+  ELSE: {'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0, 'p': ${m}['planned'] == True} for m in this.mods], 'sel': this.sel, 'pick': this.pick, 'links': this.links, 'info': this.info, 'sub': this.sub, 'structure': ${this.d}['structures']['project'], 'trail': this.trail, 'enter': this.enter, 'depth': 0, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
 IdeView.shipv on-setter ide-ship-value:
   WHEN this.son:
     ('DomNode:ide:ship').ship = this.shipv
@@ -340,6 +359,8 @@ DomNode.opened on-setter ide-ship-open:
 DomNode.key on-setter ide-ship-esc:
   WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] != None and ${'IdeView:main'}['csel'] != None:
     ('IdeView:main').hit = {'n': None, 't': ${this.key}['time'], 'push': False}
+  ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] == None and ${'IdeView:main'}['psel'] != None:
+    ('IdeView:main').psel = None
   ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] != None:
     ('Shell:main').pop = (${'Shell:main'}['pop'] or 0) + 1
   ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['sel'] != None:

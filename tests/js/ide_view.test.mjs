@@ -298,3 +298,10 @@ scenario('the legend names the shipping state (a ring), and a shipping module is
 });
 
 console.log(n + ' scenarios passed');
+scenario('selecting a part previews its next level: the ship carries `sub` (its classes), a class picked in the hat previews its members (with kinds), Escape clears the innermost first, a new selection clears it', () => {
+  const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.tick(0.1); let v = w.n(SHIP).ship; assert.equal(v.sel, 'a'); assert.deepEqual(v.sub.mods.map((m) => m.n), ['Alpha', 'Beta'], 'a selected part previews its classes'); assert.equal(v.sub.sel, null); assert.equal(v.sub.sub, null);
+  w.write(SHIP, 'subpicked', { id: 'Alpha', time: w.t + 2 }); w.tick(0.1); v = w.n(SHIP).ship; assert.equal(v.sub.sel, 'Alpha', 'a class picked inside the hat'); assert.deepEqual(v.sub.sub.mods.map((m) => [m.n, m.k]), [['one', 'getter'], ['two · getter', 'getter'], ['two · setter', 'setter']], 'previews its members with their kinds'); assert.ok(v.sub.info.cells.length >= 1, 'with its details');
+  w.write(SHIP, 'key', { key: 'Escape', time: w.t + 3 }); w.tick(0.1); v = w.n(SHIP).ship; assert.equal(v.sel, 'a', 'Escape retracts the innermost first'); assert.equal(v.sub.sel, null);
+  w.write(SHIP, 'subpicked', { id: 'Beta', time: w.t + 4 }); w.tick(0.1); w.write(SHIP, 'picked', { id: 'b', time: w.t + 5 }); w.tick(0.1); v = w.n(SHIP).ship; assert.equal(v.sel, 'b'); assert.equal(v.sub, null, 'a part with no classes previews nothing');
+  w.write(SHIP, 'picked', { id: 'a', time: w.t + 6 }); w.tick(0.1); assert.equal(w.n(SHIP).ship.sub.sel, null, 'a new selection starts with no class chosen'); w.write(SHIP, 'key', { key: 'Escape', time: w.t + 7 }); w.tick(0.1); assert.equal(w.n(SHIP).ship.sel, null, 'then Escape retracts the part');
+});

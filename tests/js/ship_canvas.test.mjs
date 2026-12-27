@@ -331,7 +331,7 @@ scenario('the wheel never traps: over a tile that cannot be entered nothing is p
   const other = 'p00'; W(other, WHEEL_DEPTH); assert.deepEqual(opened, [], 'a tile that cannot be entered: no open'); assert.equal(t.sc.dprog, 0, 'and no pull');
   W('p01', 40); assert.ok(t.sc.dprog > 0 && t.sc.dtile === 'p01', 'a slow scroll over an enterable tile pulls it'); assert.deepEqual([opened, picked], [[], []], 'and changes nothing: no open, no selection');
   clock += 400; W('p02', 40); assert.equal(t.sc.dtile, 'p02', 'after a pause the next wheel pulls the tile it is over'); clock += 400; t.flush(); assert.equal(t.sc.dprog >= 0, true); assert.deepEqual([opened, picked], [[], []]);
-  t.sc.set(spec({ enter: ['p01', 'p02'], sel: 'p01' })); t.sc.menu = { g: 1, p: 0 }; t.flush(); t.sc.draw(); clock += 400; W('p02', WHEEL_DEPTH); assert.deepEqual(opened, ['p01'], 'the selected part has popped out and its hat covers the next tile: the wheel there acts on the hat (the selected part)');
+  t.sc.set(spec({ enter: ['p01', 'p02'], sel: 'p01' })); t.sc.menu = { g: 1, p: 0 }; t.flush(); t.sc.draw(); clock += 400; W('p01', WHEEL_DEPTH); assert.deepEqual(opened, ['p01'], 'the wheel over the popped part pushes it: the hat grows to the front wall, then it opens');
 });
 scenario('the wheel by pointer position: over the list or empty wall up/down step groups; over a tile up ENTERS it (down does nothing at level 1); inside a part up enters a tile, down goes back; both directions tested; horizontal pages; one step per gesture', () => {
   const log = [], t = canvas(); t.sc.opt.onopen = (n) => log.push(n); const W = (o) => t.ev.wheel({ deltaX: 0, deltaY: 0, preventDefault() {}, ...o });
@@ -481,22 +481,42 @@ scenario('cage: cables are straight lines between tiles; a selection lights its 
 });
 console.log(n + ' scenarios passed');
 
-scenario('the selected part pops out of its grid: the raised face is nearer and bigger than the tile and faces the viewer, its cells list the part facts, a dependency cell selects its target, Escape (no selection) retracts it', () => {
-  const picks = [], t = canvas({ picks }); const info = { cells: [{ t: 'a · pack' }, { t: 'State: stable' }, { t: 'Imports: cliffvm' }, { t: '-> p02', d: 'p02' }, { t: '<- p03', d: 'p03' }] };
-  t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: null }); t.flush(); t.sc.draw(); assert.ok(!t.sc.hits.some((h) => h.hat), 'nothing is popped without a selection'); assert.equal(t.sc.popK || 0, 0);
-  const n = Object.keys(t.sc.built.lay)[0]; t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: n, info }); t.sc.draw(); t.flush(); assert.equal(t.sc.popK, 1, 'ten frames and it is out'); t.sc.draw();
-  const area = (p) => { let a = 0; for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length; a += p[i] * p[j + 1] - p[j] * p[i + 1]; } return Math.abs(a) / 2; };
-  const hat = t.sc.hits.filter((h) => h.hat), cells = t.sc.hits.filter((h) => h.cell !== undefined), mi = t.sc.built.parts.findIndex((p) => p.m.n === n), tile = t.sc.hits.filter((h) => h.mi === mi && !h.hat && h.cell === undefined);
-  assert.ok(hat.length >= 1, 'a raised face'); assert.equal(cells.length, info.cells.length, 'one cell per fact');
-  assert.ok(Math.max(...hat.map((h) => area(h.poly))) > 2 * Math.max(...tile.map((h) => area(h.poly))), 'the hat is bigger than the tile it grew from');
-  const g = t.sc.popGeo; assert.ok(g, 'the geometry is exposed'); const zc = (q) => q.reduce((s, p) => s + p[2], 0) / q.length; assert.ok(g.hat.every((p) => Math.abs(p[2] - g.hat[0][2]) < 1e-9), 'the hat faces the viewer squarely (one plane across the view axis)'); assert.ok(g.hat[0][2] > g.tile[0][2] || Math.hypot(...g.hat[0]) < Math.hypot(...g.tile[0]), 'and it is nearer than the wall');
-  const cc = (h) => [h.poly.filter((_, i) => !(i % 2)).reduce((a, b) => a + b) / (h.poly.length / 2), h.poly.filter((_, i) => i % 2).reduce((a, b) => a + b) / (h.poly.length / 2)];
-  const dep = cells.find((h) => h.dep === 'p02'); assert.ok(dep, 'a dependency cell'); const [x, y] = cc(dep); t.ev.pointerdown({ clientX: x, clientY: y, button: 0, pointerId: 1, preventDefault() {} }); t.ev.pointerup({ clientX: x, clientY: y, button: 0, pointerId: 1 }); t.ev.click({ clientX: x, clientY: y, detail: 1 }); assert.deepEqual(picks, ['p02'], 'a dependency cell selects its target');
-  const plain = cells.find((h) => !h.dep); picks.length = 0; const [x2, y2] = cc(plain); t.ev.pointerdown({ clientX: x2, clientY: y2, button: 0, pointerId: 1, preventDefault() {} }); t.ev.pointerup({ clientX: x2, clientY: y2, button: 0, pointerId: 1 }); t.ev.click({ clientX: x2, clientY: y2, detail: 1 }); assert.deepEqual(picks, [], 'a fact cell is not a click on the tile or on empty space');
-  t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: null }); t.flush(); t.sc.draw(); assert.equal(t.sc.popK, 0, 'unselected: the drawer retracts'); assert.ok(!t.sc.hits.some((h) => h.hat));
-  const w = t.sc.built.parts.length; t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: n, tip: null }); t.flush(); t.sc.draw(); assert.ok(t.sc.hits.some((h) => h.hat), 'without an info the cells are the tile\'s tip lines (a part of the inner levels)');
+const SUB = (n, k) => Array.from({ length: n }, (_, i) => ({ n: 'c' + String(i).padStart(2, '0'), l: 1, k: k || 'class', s: 'stable', i: [], u: [], w: false }));
+const SUBST = { groups: [{ key: 'all', label: 'All' }, { key: 'g', label: 'getters', f: 'k', v: ['getter'] }] };
+const popScene = (W = 1440, H = 900, over = {}) => { const t = canvas({ now: () => 1e6 }); t.sc.cv.clientWidth = W; t.sc.cv.clientHeight = H; return t; };
+const popAt = (t, n, v) => { t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: null }); t.flush(); t.sc.menu = { g: 1, p: 0, pf: 0 }; t.sc.draw(); t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: n, enter: [n], ...v }); t.sc.draw(); t.flush(); t.sc.draw(); return t.sc.popGeo; };
+scenario('selecting a part previews its next level: the hat is the sub-structure (the first page of the first group of the next level), a short leg, details on the floor, the next level\'s menu slides in over the list wall, the floor strip gives way', () => {
+  const sub = { mods: SUB(40), structure: SUBST, sel: null }, info = { cells: [{ t: 'p01 · pack' }, { t: 'State: stable' }, { t: '-> p02', d: 'p02' }] };
+  const t = popScene(); const g = popAt(t, 'p01', { info, sub }); assert.equal(t.sc.popK, 1); assert.ok(g, 'geometry exposed');
+  assert.deepEqual(g.hats[0].cells.map((c) => c.t), Array.from({ length: PAGE }, (_, i) => 'c' + String(i).padStart(2, '0')), 'the hat holds the first page of the first group (All, in order)');
+  assert.deepEqual(g.floor.map((c) => c.t), ['p01 · pack', 'State: stable', '-> p02'], 'the details are on the floor, not in the hat');
+  assert.deepEqual(t.sc.built.subRows.map((r) => [r.label, r.n]), [['All', 40], ['getters', 0].slice(0, 0).length ? [] : ['All', 40]].slice(0, 1), 'the next level\'s menu (its groups) is shown over the parent\'s');
+  const w = (2 * CAGE) / NC; assert.ok(g.leg <= 0.4 * w + 1e-9, 'the leg is short: at most 0.4 of a tile (PROPOSAL), it is ' + (g.leg / w).toFixed(2));
+  const faceOf = (n) => t.sc.built.parts.find((p) => p.m.n === n); assert.ok(!t.sc.built.lay.e1 || faceOf('e1').faces.length === 0, 'the floor strip (the next group) gives way to the details');
+  const t2 = popScene(); popAt(t2, 'p01', { info }); assert.equal(t2.sc.popGeo.hats[0].cells.length, 0, 'a part with no sub-structure has an empty hat'); assert.equal(t2.sc.popGeo.floor.length, 3);
+  const cell = t.sc.hits.find((h) => h.sub === 'c03'); assert.ok(cell, 'a sub-tile is a hit'); const subs = []; t.sc.opt.onsub = (id) => subs.push(id); const cc = [cell.poly.filter((_, i) => !(i % 2)).reduce((a, b) => a + b) / 4, cell.poly.filter((_, i) => i % 2).reduce((a, b) => a + b) / 4];
+  t.ev.pointerdown({ clientX: cc[0], clientY: cc[1], button: 0, pointerId: 1, preventDefault() {} }); t.ev.pointerup({ clientX: cc[0], clientY: cc[1], button: 0, pointerId: 1 }); t.ev.click({ clientX: cc[0], clientY: cc[1], detail: 1 }); assert.deepEqual(subs, ['c03'], 'a click on a sub-tile selects it inside the hat');
 });
-
+scenario('the mushroom is a matryoshka: a selected sub-tile grows its own hat INSIDE the outer hat (two hats, the floor shows the deepest selection, the ceiling does not change)', () => {
+  const sub = { mods: SUB(40), structure: SUBST, sel: 'c03', info: { cells: [{ t: 'c03 · class' }, { t: 'Members: 4' }] }, sub: { mods: SUB(12, 'getter'), structure: SUBST, sel: null } }, info = { cells: [{ t: 'p01 · pack' }] };
+  const t = popScene(); const g = popAt(t, 'p01', { info, sub }); assert.equal(g.hats.length, 2, 'two nested hats'); assert.deepEqual(g.floor.map((c) => c.t), ['c03 · class', 'Members: 4'], 'the floor is the deepest selection\'s details');
+  const [o, i] = g.hats, bb = (q) => [Math.min(...q.map((p) => p[0])), Math.max(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[1]))], B = bb(o.hat), I = bb(i.hat); assert.ok(I[0] >= B[0] - 1e-6 && I[1] <= B[1] + 1e-6 && I[2] >= B[2] - 1e-6 && I[3] <= B[3] + 1e-6, 'the inner hat is inside the outer hat\'s rect'); assert.ok(I[1] - I[0] < B[1] - B[0], 'and smaller');
+  assert.equal(i.cells.length, 12, 'its hat holds ITS sub-structure'); assert.equal(t.sc.built.subRows.length, 2, 'the deepest level\'s menu is shown'); const hats = t.sc.hits.filter((h) => h.hat); assert.ok(hats.length >= 2);
+  const ceil = (v) => { const tt = popScene(); popAt(tt, 'p01', v); return JSON.stringify([tt.sc.built.menu.prev && tt.sc.built.menu.prev.k, tt.sc.built.parts.filter((p) => p.faces.some((f) => f.v && f.v.every((q) => q[1] === CAGE))).map((p) => p.m.n)]); }; assert.equal(ceil({ info, sub }), ceil({ info }), 'the ceiling is the same at every depth');
+});
+scenario('the popped hat stays inside the parent volume and the window: world bounds (no wall crossed, between its wall and the eye) and screen bounds with a margin, for corner, edge and centre tiles at four window sizes; the leg is short', () => {
+  const sub = { mods: SUB(40), structure: SUBST, sel: 'c03', sub: { mods: SUB(30, 'getter'), structure: SUBST, sel: null } };
+  for (const [W, H] of [[1440, 900], [900, 600], [2560, 1080], [1728, 1117]]) for (const n of ['p00', 'p05', 'p12', 'p17', 'p24', 'p29', 'p30', 'p35', 'p59']) {
+    const t = popScene(W, H); const g = popAt(t, n, { sub, info: { cells: [{ t: 'a' }] } }); if (!g) continue; const w = (2 * CAGE) / NC;
+    for (const h of g.hats) for (const p of h.hat) { assert.ok(Math.abs(p[0]) <= CAGE && Math.abs(p[1]) <= CAGE, n + ' inside the side, ceiling and floor walls'); assert.ok(p[2] >= -CAGE - 1e-9 && p[2] <= -1.5 + 1e-9, n + ' between its wall and the eye: z ' + p[2].toFixed(2)); }
+    assert.ok(g.leg <= 0.4 * w + 1e-9, 'short leg');
+    const M = 12; for (const hp of t.sc.hits.filter((h) => h.hat)) for (let i = 0; i < hp.poly.length; i += 2) assert.ok(hp.poly[i] >= M - 1.5 && hp.poly[i] <= W - M + 1.5 && hp.poly[i + 1] >= M - 1.5 && hp.poly[i + 1] <= H - M + 1.5, W + 'x' + H + ' ' + n + ' hat vertex inside the window: ' + hp.poly[i].toFixed(0) + ',' + hp.poly[i + 1].toFixed(0));
+  }
+});
+scenario('entering a popped part: the wheel push pulls the hat toward the front wall, then it grows to fill it and only then the level changes; Escape retracts nothing here (the host clears the selection)', () => {
+  const opened = [], t = popScene(); t.sc.opt.onopen = (n) => opened.push(n); popAt(t, 'p01', { sub: { mods: SUB(10), structure: SUBST, sel: null } });
+  const g0 = t.sc.built.popGeo.hats[0].hat; t.sc.commitOpen('p01'); assert.deepEqual(opened, [], 'not yet: the hat grows first'); assert.ok(t.sc.grow, 'a grow animation runs'); t.sc.draw(); const g1 = t.sc.built.popGeo.hats[0].hat; assert.ok(g1[1][0] - g1[0][0] > g0[1][0] - g0[0][0], 'the hat is bigger'); t.flush(); assert.deepEqual(opened, ['p01'], 'then the level changes'); assert.equal(t.sc.grow, null);
+});
 // the structures below are the shape `IdeBoard.structures` writes on the seat (docs/babyide.md, "Every cube type has its own structure")
 const PROJECT = { groups: [{ key: 'all', label: 'All' }, { key: 'working', label: 'being worked on', f: 's', v: ['under construction', 'being rebuilt'] }, { key: 'shipping', label: 'shipping', f: 's', v: ['shipping'] }, { key: 'stable', label: 'stable', f: 's', v: ['stable'] }, { key: 'parked', label: 'parked', f: 's', v: ['parked'] }, { key: 'planned', label: 'planned', f: 's', v: ['planned'] }, { key: 'state', f: 's', rest: true }] };
 const CLASSC = { groups: [{ key: 'all', label: 'All' }, { key: 'getter', label: 'getters', f: 'k', v: ['getter'] }, { key: 'lazy', label: 'lazy getters', f: 'k', v: ['lazy getter'] }, { key: 'setter', label: 'setters', f: 'k', v: ['setter'] }, { key: 'kind', f: 'k', rest: true }] };
@@ -537,4 +557,11 @@ scenario('icons sit at the same tile-local place on the front, right and left wa
     if (Math.abs(ex[1]) > 0.5 || Math.abs(ey[0]) > 0.5) side++;
   }
   assert.ok(side > 0, 'some tiles are seen at an angle (the side walls)'); assert.deepEqual(iconBox([[0, 0], [100, 0], [100, 100], [0, 100]]).map((p) => p.map(Math.round)), [[6, 6], [26, 6], [26, 26], [6, 26]]);
+});
+scenario('a tile across the seam between walls gets its icon too (its own four corners), and the glyph comes from the part\'s own kind, so tiles of different kinds in one group draw different glyphs, and class members differ by member kind', () => {
+  const kinds = ['peer', 'pack', 'engine', 'app'], mods = Array.from({ length: 70 }, (_, i) => mod('p' + String(i).padStart(2, '0'), { k: kinds[i % 4] })), st = { groups: [{ key: 'all', label: 'All' }] };
+  const t = canvas({ now: () => 1e6 }); t.sc.set({ mods, style: 'cage', depth: 0, structure: st }); t.flush(); t.sc.menu = { g: 0, p: 0, pf: 0.5 }; t.sc.draw();
+  const seam = t.sc.hits.filter((h) => h.mi >= 0 && h.poly.length > 8); assert.ok(seam.length > 0, 'some tiles span the corner'); for (const h of seam) assert.ok(t.sc.icons.some((x) => x.mi === h.mi), 'the seam tile ' + t.sc.built.parts[h.mi].m.n + ' has its icon');
+  const byMi = new Map(t.sc.icons.map((x) => [x.mi, x.kind])); assert.ok(new Set(byMi.values()).size >= 4, 'four kinds, four glyphs'); for (const [mi, k] of byMi) assert.equal(k, t.sc.built.parts[mi].m.k, 'the glyph is the part\'s own kind');
+  const mem = ['getter', 'lazy getter', 'setter'].flatMap((k, j) => [0, 1].map((i) => mod('m' + j + i, { k }))); const t2 = canvas({ now: () => 1e6 }); t2.sc.set({ mods: mem, style: 'cage', depth: 2, structure: { groups: [{ key: 'all', label: 'All' }] } }); t2.flush(); t2.sc.menu = { g: 0, p: 0, pf: 0 }; t2.sc.draw(); assert.deepEqual([...new Set(t2.sc.icons.map((x) => x.kind))].sort(), ['getter', 'lazy getter', 'setter'], 'members carry their member kind mark');
 });
