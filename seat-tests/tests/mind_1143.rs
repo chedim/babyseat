@@ -437,3 +437,13 @@ fn among_cases_asked_equally_often_a_message_goes_before_the_older_cases() {
     assert_eq!(open_of(&h), json!("mind-2"));
     assert!(shown(&h, 2).contains("are you there?"), "the message is asked before Box:2, which is older and was not asked either: {}", shown(&h, 2));
 }
+
+
+/// the model finds how a thing is done in the graph's own help (`Help:<topic>` entities, `Help:index` lists them) and reads a topic with `run`: the system text says so and names the two topics that cover what a person asks most (a program, a file) (Memo, 12-27: asked to run `uname -a` it answered in words that it cannot, and never looked)
+#[test]
+fn the_system_text_points_at_the_help_entities_and_says_how_to_read_one() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    let sys = system(&h, 1);
+    for want in ["Help:index", "Help:os", "Help:files", "[text]"] { assert!(sys.contains(want), "the system text names {want}: {sys}"); }
+}
