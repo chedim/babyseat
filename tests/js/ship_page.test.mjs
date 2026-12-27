@@ -134,9 +134,9 @@ try {
   assert.equal(await call('api.ship().built.style'), 'cage'); assert.equal(await call('api.ship().inside()'), true, 'the cage starts at the centre');
   const cu = await call(`(() => { const s = api.ship(); return { ms: s.last.ms, faces: s.last.faces, n: s.built.parts.length }; })()`); console.log(`    cage: ${cu.n} parts, ${cu.faces} faces, a frame ${cu.ms.toFixed(1)} ms`); assert.ok(cu.ms < 40);
   await shot('cage1.png');
-  await call(`(() => { const s = api.ship(); s.rafKeep = s.raf; s.raf = () => {}; s.set({ ...s.v, mods: s.v.mods.slice(0, 12), depth: 1 }); s.peel.i = 6; s.draw(); })()`); await sleep(100); await shot('peel.png');
-  assert.equal(await call('(() => { const s = api.ship(); return [s.cam.dist, s.cam.fov === s.built.fov]; })()').then((x) => JSON.stringify(x)), '[0,true]', 'mid-step the eye is at the origin and the field of view is the wall-fitting one');
-  await call(`(() => { const s = api.ship(); s.raf = s.rafKeep; s.peel = null; s.set({ ...s.v, mods: s.v.mods, depth: 0 }); })()`);
+  await call(`(() => { const s = api.ship(); s.set({ ...s.v, mods: s.v.mods.slice(0, 12), depth: 1 }); s.draw(); })()`); assert.equal(await call('api.ship().peel'), null, 'a level step has no peel (the old depth view is gone)');
+
+  await call(`(() => { const s = api.ship(); s.set({ ...s.v, mods: s.v.mods, depth: 0 }); })()`);
   await call(`document.querySelector('.ide-plus').click()`); await sleep(300);
   assert.equal(await call(`(() => { const d = document.querySelector('.ide-dlg-bg'); const r = d.querySelector('[role=dialog]').getBoundingClientRect(); return [d.hidden, Math.abs(r.left + r.width / 2 - innerWidth / 2) < 4]; })()`).then((x) => JSON.stringify(x)), '[false,true]', 'the + button opens the dialog, centred'); await sleep(150); await shot('plus.png');
   await call(`document.querySelector('.ide-dlg-bg [role=dialog] button').click()`); await sleep(300); assert.equal(await call(`document.querySelector('.ide-dlg-bg').hidden`), true, 'cancel closes it');

@@ -270,7 +270,7 @@ function buildShell(parts, lay) {
 
 // ---- the cage style (docs/babycode.md, "The cage style"): every part is a tile on an inner face of a cage around the eye; the faces are covered exactly ----
 export const CAGE = 10;   // PROPOSAL, NOT APPROVED: the half-edge of the cage (it only scales the picture: the radius is the corner's distance)
-export const AXIS_LOCK = 6, FRICTION = 0.94, VSAMPLE = 80, SNAP_EASE = 0.35, RUBBER = 0.4, RMIN = 4, WHEEL = 100, WHEEL_DEPTH = 300, WHEEL_GAP = 150, SWELL = 0.05, PULL_LIMIT = 0.08, PULL_K = 150, EASE = 12, PEEL_FRAMES = 18, PEEL_OUT = 1.8, PEEL_IN = 0.55, ANCESTOR_SCALE = [0.55, 0.3], ANCESTOR_ALPHA = 0.2;   // PROPOSALS, NOT APPROVED: the fewest cells to a face's edge, the wheel delta of one step (a notch), the frames of a step's move
+export const AXIS_LOCK = 6, FRICTION = 0.94, VSAMPLE = 80, SNAP_EASE = 0.35, RUBBER = 0.4, RMIN = 4, WHEEL = 100, EASE = 12;   // PROPOSALS, NOT APPROVED: the fewest cells to a face's edge, the wheel delta of one step (a notch), the frames of a step's move
 const PANEL = [14, 22, 36], STRIP = 0.1;   // PROPOSAL, NOT APPROVED: the state strip along the bottom of a tile, as a share of its height
 /** LEVEL 1, the GROUP MENU CAGE (docs/babycode.md, "Level 1 is the GROUP MENU CAGE"): the left wall lists the groups (kinds), the front wall holds the members of the current group, the right wall continues them (a tape of pages), the ceiling is the previous group, the floor the next */
 const KCOL = { peer: '#6ee7a0', pack: '#7cc4ff', engine: '#ff7a70', app: '#b79cff' };   // a kind's colour mark (PROPOSALS)
@@ -703,7 +703,7 @@ const typedIn = () => { const a = globalThis.document && globalThis.document.act
 /** the grid (columns, page size, camera numbers) is module state set by `setGrid(W, H)`: every entry of a canvas first sets ITS OWN window's grid, so two canvases of different sizes never see each other's (`ShipCanvas.prototype.grid`) */
 export class ShipCanvas {
   constructor(cv, opt = {}) {
-    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.menu = { g: 0, p: 0 }; this.tape = null; this.help = false; this.wacc = 0; this.passing = false; this.anc = []; this.opened = null; this.wlast = -1e9; this.wlatch = false; this.dr = null; this.dacc = 0; this.dprog = 0; this.dtile = null; this.clock = opt.now || (() => (globalThis.performance ? performance.now() : Date.now())); this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
+    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.menu = { g: 0, p: 0 }; this.tape = null; this.help = false; this.wacc = 0; this.lm = []; this.dr = null; this.clock = opt.now || (() => (globalThis.performance ? performance.now() : Date.now())); this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
     this.tip = opt.tip !== undefined ? opt.tip : makeTip(cv);   // the tooltip of the room under the pointer: a div beside the canvas, role=tooltip, never takes the pointer
     if (this.tip) { this.tip.hidden = true; this.tip.style.pointerEvents = 'none'; Object.assign(this.tip.style, { position: 'fixed', whiteSpace: 'pre', background: 'rgba(10,15,22,.92)', color: '#e8eef5', font: '12px/1.4 system-ui, sans-serif', padding: '6px 9px', borderRadius: '6px', border: '1px solid #2c3a4a', zIndex: '50' }); if (this.tip.setAttribute) this.tip.setAttribute('role', 'tooltip'); } this.down = null; this.last = null; this.sel = undefined;
     this.live = opt.live !== undefined ? opt.live : makeLive(cv);   // a polite live region that says the framed tile's name
@@ -753,8 +753,8 @@ export class ShipCanvas {
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
     setGrid(this.cv.clientWidth || 800, this.cv.clientHeight || 500); this.gw = this.cv.clientWidth || 800; this.gh = this.cv.clientHeight || 500; const was = this.v && this.v.sel, oldB = this.built, oldV = this.v, oldMenu = this.menu; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
-    this.passing = false; this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if (!(v && v.sel) || lv !== was0 || (v.sel || null) !== (was || null)) { this.rf = null; this.hatOff = 0; this.lens = 0; }
-    if (this.built && lv !== was0 && was0 !== undefined) { if (lv > was0) this.menu = { g: 0, p: 0 }; else { const e = this.anc[this.anc.length - 1]; this.menu = e && e.menu ? { ...e.menu } : { g: 0, p: 0 }; } }   // a level of its own: a new one starts at its first group, coming back restores the one left
+    this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if (!(v && v.sel) || lv !== was0 || (v.sel || null) !== (was || null)) { this.rf = null; this.hatOff = 0; this.lens = 0; }
+    if (this.built && lv !== was0 && was0 !== undefined) { if (lv > was0) { this.lm.push({ ...oldMenu }); this.menu = { g: 0, p: 0 }; } else { const e = this.lm.pop(); this.menu = e ? { ...e } : { g: 0, p: 0 }; } if (lv === 0) this.lm = []; }   // a level of its own: a new one starts at its first group, coming back restores the one left
     if (this.built && this.built.menu) { const M = this.built.menu, g = Math.max(0, Math.min(M.groups.length - 1, this.menu.g)); this.menu = { g, p: M.groups.length ? Math.min(this.menu.p, pagesOf(M.groups[g]) - 1) : 0 }; this.tape = null;
       if (this.v.sel && this.v.sel !== was) {   // a newly selected part (a name chip, a dependency) that is not on the walls: the menu goes to its group and page
         const has = (g) => g.ids.some((id) => this.built.parts[id].m.n === this.v.sel), gi = M.groups[this.menu.g] && has(M.groups[this.menu.g]) ? this.menu.g : M.groups.findIndex(has);   // the group you are in keeps the part (selection is by module name, never by position)
@@ -763,24 +763,15 @@ export class ShipCanvas {
       }
     }
     if (this.built) { this.fit = this.built.cam;
-    if (!this.touched || (this.style && this.style !== this.built.style) || (this.built.cage && lv !== was0)) { this.cam = this.centre(); this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; if (this.built.cage && oldB && oldB.cage && was0 !== undefined && lv !== was0 && this.inside()) { { const dirn = lv > was0 ? 'in' : 'out', mv0 = { ...oldV, menu: { g: oldMenu.g, pf: oldMenu.p } }; let origin = null;
-      if (dirn === 'in') { origin = this.tileCentre(this.opened || (oldV && oldV.sel), oldB); this.anc.push({ built: oldB, v: mv0, origin, menu: { ...oldMenu } }); } else { const e = this.anc.pop(); origin = e ? e.origin : null; }
-      if (lv === 0) this.anc = []; this.opened = null; this.peel = { old: oldB, oldV: mv0, dir: dirn, i: 0, origin }; } this.invalidate(); this.raf(() => this.stepPeel()); } }   // the camera is derived from the cells; a person's own orbit or zoom is kept
+    if (!this.touched || (this.style && this.style !== this.built.style) || (this.built.cage && lv !== was0)) { this.cam = this.centre(); this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; }   /* the camera is derived from the cells; a person's own orbit or zoom is kept; a level has no transition of its own: the raised grid grows to the front wall, then the level is the grid */
     this.draw();
     if (this.built && (this.v.sel || null) !== (was || null) && (this.opt.raf || globalThis.requestAnimationFrame)) {
       if (this.v.sel) { this.back = 0; this.unc = 120; this.stepUncover(); }
       if (!this.unc) this.goBack();
     }
   }
-  /** the ancestor levels behind the current one: dim, smaller (docs/babycode.md, "Depth cues"); `skip` leaves out the nearest while it is the outer layer of a step */
-  drawAnc(W, H, skip, clear) {
-    const c = this.ctx, n = this.anc.length - skip; if (clear) { c.fillStyle = '#0a0f16'; c.fillRect(0, 0, W, H); }
-    for (let i = 0; i < n; i++) { const j = n - 1 - i, e = this.anc[i], s = ANCESTOR_SCALE[Math.min(j, ANCESTOR_SCALE.length - 1)]; c.save(); c.translate(W / 2, H / 2); c.scale(s, s); c.translate(-W / 2, -H / 2); render(c, e.built, e.v, this.cam, W, H, -1, { alpha: ANCESTOR_ALPHA, clear: false }); c.restore(); }
-  }
-  /** the screen centre of the tile of a part in the last drawn picture (the origin the next level grows from) */
-  tileCentre(name, B) { const mi = B ? B.parts.findIndex((p) => p.m.n === name) : -1, h = (this.hits || []).find((q) => q.mi === mi); if (!h) return null; const xs = h.poly.filter((_, i) => !(i % 2)), ys = h.poly.filter((_, i) => i % 2); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; }
   /** a step between levels is ONE short animation: the layers peel (docs/babycode.md): frames only while it runs */
-  stepPeel() { const p = this.peel; if (!p) return; p.i++; if (p.i >= (p.flat ? EASE : PEEL_FRAMES)) this.peel = null; this.invalidate(); if (this.peel) this.raf(() => this.stepPeel()); }
+  stepPeel() { const p = this.peel; if (!p) return; p.i++; if (p.i >= EASE) this.peel = null; this.invalidate(); if (this.peel) this.raf(() => this.stepPeel()); }
   /** the default camera: standing in the centre (the pivot is the eye), looking out, at the starting field of view */
   centre() { if (this.built.cage) { const m = menuCam(this.cv.clientWidth || 800, this.cv.clientHeight || 500); return { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: m.ty, tz: m.tz, u: 0, dist: 0, fov: m.fov }; }
     const u = (FOV0 - FOV_MIN) / (FOV_MAX - FOV_MIN), c = { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, u }; return { ...c, ...zoomOf(u, this.fit.dist, this.built.radius) }; }
@@ -824,25 +815,19 @@ export class ShipCanvas {
     if (!this.built) { this.ctx.clearRect(0, 0, W, H); this.hits = []; return; }
     let r; const pl = this.peel, vv = this.mv();
     if (pl) {   // a level step: the inner layer first, the outer on top (it peels away / comes back); the hits are the new layer's
-      const c = this.ctx, nu = pl.dir === 'in', k = pl.i / (pl.flat ? EASE : PEEL_FRAMES), eIn = k * k, eOut = 1 - (1 - k) * (1 - k), sm = k * k * (3 - 2 * k), O = pl.origin || [W / 2, H / 2], zoom = (s, f) => { c.save(); c.translate(O[0], O[1]); c.scale(s, s); c.translate(-O[0], -O[1]); try { return f(); } finally { c.restore(); } };
+      const c = this.ctx, k = pl.i / EASE, sm = k * k * (3 - 2 * k), O = [W / 2, H / 2], zoom = (s, f) => { c.save(); c.translate(O[0], O[1]); c.scale(s, s); c.translate(-O[0], -O[1]); try { return f(); } finally { c.restore(); } };
       let L;   // [built, view, scale, alpha] of the inner and then the outer layer
-      if (pl.flat) L = [[this.built, vv, 1, sm], [pl.old, pl.oldV, 1, 1 - sm]];
-      else if (nu) L = [[this.built, vv, PEEL_IN + (1 - PEEL_IN) * eOut, eOut], [pl.old, pl.oldV, 1 + (PEEL_OUT - 1) * eIn, 1 - eIn]];
-      else L = [[pl.old, pl.oldV, 1 - (1 - PEEL_IN) * eIn, 1 - eIn], [this.built, vv, 1 + (PEEL_OUT - 1) * (1 - eOut), eOut]];
-      this.drawAnc(W, H, nu && !pl.flat ? 1 : 0, true);
+      L = [[this.built, vv, 1, sm], [pl.old, pl.oldV, 1, 1 - sm]];
+      c.fillStyle = '#0a0f16'; c.fillRect(0, 0, W, H);
       const a = zoom(L[0][2], () => render(c, L[0][0], L[0][1], this.cam, W, H, -1, { alpha: L[0][3], clear: false })), b = zoom(L[1][2], () => render(c, L[1][0], L[1][1], this.cam, W, H, -1, { alpha: L[1][3], clear: false })); r = L[0][0] === this.built ? a : b;
     } else {
-      const pull = this.dacc ? PULL_LIMIT * (1 - Math.exp(-Math.abs(this.dacc) / PULL_K)) * (this.dacc > 0 ? 1 : -1) : 0, c = this.ctx, O = (this.dtile && this.tileCentre(this.dtile, this.built)) || [W / 2, H / 2];   // the elastic pull: the view leans toward the next level with a resistance that grows (the rubber band)
-      if (pull) { c.save(); c.translate(O[0], O[1]); c.scale(1 + pull, 1 + pull); c.translate(-O[0], -O[1]); this.pullNow = pull; } else this.pullNow = 0;
-      this.drawAnc(W, H, 0, true); this.built.avoid = this.opt.avoid ? this.opt.avoid() : []; r = render(this.ctx, this.built, vv, this.cam, W, H, this.hover, this.anc.length ? { alpha: 1, clear: false } : null);
-      if (pull) c.restore();
+      this.built.avoid = this.opt.avoid ? this.opt.avoid() : []; r = render(this.ctx, this.built, vv, this.cam, W, H, this.hover, null);
     }
     this.popTick(); this.popGeo = this.built.popGeo || null;
     if (this.built.cage && this.v && this.v.sel && r.tiles && !pl) {   // the selected part is ALWAYS ringed; the dependency mode lights its target and the line to it
       const c = this.ctx, ring = (n, col, w, fill) => { const t = r.tiles.find((q) => this.built.parts[q.mi].m.n === n); if (!t) return null; c.beginPath(); c.moveTo(t.pts[0][0], t.pts[0][1]); for (let i = 1; i < t.pts.length; i++) c.lineTo(t.pts[i][0], t.pts[i][1]); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } c.strokeStyle = col; c.lineWidth = w; c.stroke(); return t; };
       if (this.popK <= 0.2) ring(this.v.sel, '#ffffff', 3);   // a popped part has its raised grid instead of the ring
     }
-    if (this.dprog > 0 && this.dtile && r.tiles) { const t = r.tiles.find((q) => this.built.parts[q.mi].m.n === this.dtile); if (t) { const c = this.ctx, g = 1 + SWELL * this.dprog, cx = t.pts.reduce((a, q) => a + q[0], 0) / t.pts.length, cy = t.pts.reduce((a, q) => a + q[1], 0) / t.pts.length; c.beginPath(); t.pts.forEach((q, i) => { const x = cx + (q[0] - cx) * g, y = cy + (q[1] - cy) * g; if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); c.fillStyle = 'rgba(255,255,255,.10)'; c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.stroke(); this.swell = g; } }   // the resistance: the tile under the pointer grows up to SWELL (5%) with accumulated / WHEEL_DEPTH
     if (this.built.cage && this.popGeo && this.popGeo.hats.length) {   // the frame in the raised grid: a bright ring on the framed cell of the deepest pattern
       const c = this.ctx, h = this.popGeo.hats[this.popGeo.hats.length - 1], rf = this.ringFrame(h), cell = h.cells.find((x) => x.rc.c === rf.c && x.rc.r === rf.r);
       if (cell) { const q = cell.q.map((p) => project(this.cam, W, H, p)); if (q.every(Boolean)) { c.beginPath(); q.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); c.strokeStyle = '#7cc4ff'; c.lineWidth = 3.5; c.stroke(); } }
@@ -936,22 +921,11 @@ export class ShipCanvas {
       const deep = this.popGeo.hats[this.popGeo.hats.length - 1], pg = hatPaging(deep.node); this.wacc = (this.wacc || 0) + (horiz ? dx || dy : dy); if (Math.abs(this.wacc) < WHEEL) return; const dir = Math.sign(this.wacc); this.wacc = 0;
       const to = Math.max(0, Math.min(pg.max, (this.hatOff | 0) + dir * pg.step)); if (to !== (this.hatOff | 0)) { this.hatOff = to; this.rf = null; this.invalidate(); } return;
     }
-    if (horiz || (M && !onTile)) {   // groups and pages: a notch (WHEEL) is a step, as it always was
+    if (horiz || M) {   // groups and pages: a notch (WHEEL) is a step; over a tile too (there is no depth wheel any more: a part is entered by double-click or Enter)
       if (this.peel || this.tape) { this.wacc = 0; return; } if (horiz && !M) return;
       this.wacc = (this.wacc || 0) + (horiz ? dx || dy : dy); if (Math.abs(this.wacc) < WHEEL) return; const dir = Math.sign(this.wacc); this.wacc = 0; if (horiz) this.pageStep(dir); else this.groupStep(dir); return;
     }
-    // DEPTH (docs/babycode.md, the wheel table): a higher threshold, a pause (WHEEL_GAP ms) is a new gesture, the tail of a gesture after a step is ignored, the tile under the pointer shows the resistance
-    const t = this.clock(); if (t - this.wlast > WHEEL_GAP) { this.dacc = 0; this.wlatch = false; this.dprog = 0; } this.wlast = t;
-    if (this.wlatch || this.peel || this.passing) { this.dacc = 0; this.wlatch = true; return; }
-    if (M && dy < 0 && !this.built.depth) return;   // level 1 over a tile: up (out) does nothing: there is no level to leave
-    const canIn = dy > 0 && this.built.depth < 2 && n && (!this.v || !Array.isArray(this.v.enter) || this.v.enter.includes(n)), canOut = dy < 0 && this.built.depth > 0; if (!canIn && !canOut) return;
-    this.dacc = (this.dacc || 0) + dy; if (Math.abs(this.dacc) < WHEEL_DEPTH) { this.dprog = Math.abs(this.dacc) / WHEEL_DEPTH; this.dtile = n; this.invalidate(); this.armReset(); return; }
-    const dir = Math.sign(this.dacc); this.dacc = 0; this.dprog = 0; this.wlatch = true;
-    const latch = () => { this.passing = true; this.raf(() => { this.passing = false; }); };
-    if (dir > 0 && o.onopen) { this.opened = n; this.commitOpen(n); latch(); } else if (dir < 0 && o.onopen) { o.onopen(null); latch(); }
   }
-  /** the feedback of an unfinished depth gesture is cleared once the wheel has been quiet for WHEEL_GAP ms: checked on frames, only while a gesture is unfinished and the clock moves (no timer) */
-  armReset() { if (this.wchk) return; this.wchk = 1; this.wchkT = null; const f = () => { const t = this.clock(); if (t - this.wlast >= WHEEL_GAP) { this.wchk = 0; this.dacc = 0; this.dprog = 0; this.wlatch = false; this.invalidate(); return; } if (t === this.wchkT) { this.wchk = 0; return; } this.wchkT = t; this.raf(f); }; this.raf(f); }
   /** the FRAME (docs/babycode.md, "Keyboard: the frame"): a cursor tile on the front wall's grid; arrows move it one tile, only the EDGES flip: right at the last column goes to the next page (first column, same row), left at the first column to the previous page (last column), left of page 1 column 1 focuses the group LIST (up/down there step the group, right returns to the grid), up at the top row and down at the bottom row do nothing; Enter picks the framed tile (Enter again enters it); Escape leaves the list */
   cols() { return NC; }   // the columns of the grid for this window (the test reads it)
   frameName() { const M = this.built && this.built.menu; if (!M || !M.groups.length) return null; const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], f = this.frame || { c: 0, r: 0 }, id = g.ids[this.menu.p * PAGE + f.r * NC + f.c]; return id === undefined ? null : this.built.parts[id].m.n; }
@@ -996,9 +970,9 @@ export class ShipCanvas {
   }
   mv() { const t = this.tape, k = t ? t.i / EASE : 0; let pf = t ? t.from + (t.to - t.from) * k * k * (3 - 2 * k) : this.menu.p; const dr = this.dr; if (dr && dr.axis === 'h') pf += dr.off; return { ...this.v, menu: { g: this.menu.g, pf, gs: dr && dr.axis === 'v' ? dr.off : 0 }, pop: this.popId && this.popK > 0 ? { id: this.popId, k: this.popK, g: this.growG(), off: this.hatOff | 0, lens: this.lens | 0 } : null }; }
   /** how far the popped hat has grown toward the front wall: the wheel's push (up to 0.45 of the way, the elastic pull) and then the grow animation to the wall (docs/babycode.md) */
-  growG() { if (this.grow) return 0.45 + 0.55 * (this.grow.i / GROW_FRAMES); return this.dtile && this.dtile === this.popId && this.dprog ? 0.45 * this.dprog : 0; }
+  growG() { return this.grow ? 0.45 + 0.55 * (this.grow.i / GROW_FRAMES) : 0; }
   /** entering a part: its hat GROWS to the front wall and then the level changes (the host's `opened`); a part that is not popped yet opens at once */
-  commitOpen(n) { const o = this.opt; if (this.grow) return; if (n && n === this.popId && this.popK > 0.5 && this.built && this.built.cage && this.built.depth === 0) { this.grow = { i: 0, n }; this.dprog = 0; this.invalidate(); this.raf(() => this.stepGrow()); } else if (o.onopen) o.onopen(n); }
+  commitOpen(n) { const o = this.opt; if (this.grow) return; if (n && this.built && this.built.cage && this.built.depth === 0 && n !== this.popId) { this.popId = n; this.popK = 1; this.draw(); } if (n && n === this.popId && this.popK > 0.5 && this.built && this.built.cage && this.built.depth === 0) { this.grow = { i: 0, n }; this.invalidate(); this.raf(() => this.stepGrow()); } else if (o.onopen) o.onopen(n); }
   stepGrow() { const g = this.grow; if (!g) return; g.i++; if (g.i >= GROW_FRAMES) { this.grow = null; if (this.opt.onopen) this.opt.onopen(g.n); this.invalidate(); return; } this.invalidate(); this.raf(() => this.stepGrow()); }
   zoom(dy) { this.touched = true; const c = this.cam, u = Math.max(0, Math.min(2, (c.u ?? 0) + dy * STEP)); Object.assign(c, { u }, zoomOf(u, this.fit.dist, this.built.radius)); this.invalidate(); }
   /** the lens of the raised grid (contents, imports, imported by): Tab, or a click on the floor's lens cell; the frame starts on the centre again */
