@@ -46,6 +46,9 @@ The model looks at the graph and changes it with the same four operations the do
 - `write(spec, prop, value)`: sets one property, and what reacts to the write runs (a setter, a peer's graph). A write the engine refuses leaves `refused` on its target and the case system opens a case for it as for any write. A `spec` that is a `Pack:<name>` (a pack's whole text) is refused with its reason: a pack of the seat is never written, the model extends by `define`.
 - `run(code)`: runs a block of c1f as the door's `run_cliff` does (`eval`): a value, or writes, the last line is the value. A block that fails is refused with the engine's reason, and the run is undone whole. `run` is not filtered: it reaches whatever the pack's privilege reaches (docs/c1f-layers.md, "Privilege"): any class, `Pack:*` texts, the peers' graphs. What it may reach is the owner's decision, not a text filter's.
 
+### Stages
+A case can be taken by a stage (docs/stage.md): a class that says which cases it takes (`when`), what the model is shown (`page`), what the answer does (a setter on `answer`) and whether the step worked (`done`). `Mind.stage` is the stage that takes the case in hand; its `page` replaces the plain case page in the ask, and the answer is written to its `answer`. With no stage the ask is as above.
+
 ## Not built
 - Auto-death. A class that fails shows up as a case (its target carries `Error`, its definition is the model's class and its writer is shown with it), and the MODEL decides whether to fix or `remove` it. Zero tolerance is the design; nothing here kills a class by itself.
 - The reactor's replacement in Memo, and any switch of Memo to this pack.
