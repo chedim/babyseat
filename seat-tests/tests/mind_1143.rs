@@ -421,3 +421,19 @@ fn run_runs_a_block_of_c1f_and_the_next_ask_shows_its_value_and_a_failed_block_i
     let s = shown(&h, (n + 1) as u32);
     assert!(s.contains("run") && s.contains("not an expression"), "a block that does not parse comes back with the engine's reason: {s}");
 }
+
+/// among cases asked equally often a person's message goes first: the person is waiting, and cases that nobody can act on pile up (Memo, 12-27: fifty never-asked refused writes stood in front of the newest message)
+#[test]
+fn among_cases_asked_equally_often_a_message_goes_before_the_older_cases() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    assert_eq!(open_of(&h), json!("mind-1"), "the first case is asked and its request is out");
+    failing_box(&h, "Box:2");
+    let m = "membrane::Chat:main:message:100-q1";
+    h.born(m, "ChatMessage", props(json!({"text": "are you there?", "at": T0 - 1.0, "speaker": "person"})), "person");
+    h.write(CHAT, "waiting", json!([m]), "person");
+    h.pump();
+    answer(&h, "mind-1", vec![("define", json!({"class": "Half", "text": "Half.other getter: 8\n", "adopt": ["Box:1"]}))]);
+    assert_eq!(open_of(&h), json!("mind-2"));
+    assert!(shown(&h, 2).contains("are you there?"), "the message is asked before Box:2, which is older and was not asked either: {}", shown(&h, 2));
+}
