@@ -324,7 +324,7 @@ export function layMenu(built, ms) {
     });
     for (let q = 0; q < pagesOf(cur); q++) { const sl = q - ms.pf; if (sl > -0.7 && sl < 1.7) badges.push({ a: sl * 2 * CAGE, v: VTOP + 0.9, t: (q === 0 || sl < 0.5 ? (cur.label || plural(cur.k)).toUpperCase() : '(cont.)') + ' page ' + (q + 1) + ' / ' + pagesOf(cur) + ' · ' + (q * PAGE + 1) + '-' + Math.min(cur.n, (q + 1) * PAGE) + ' of ' + cur.n }); }
     const strip = (g, up) => g && g.ids.slice(0, NC).forEach((id, j) => { const u0 = -CAGE + j * w, u1 = u0 + w, y = up ? CAGE : -CAGE, P = (u, v) => [u, y, -v], mid = P(u0 + w / 2, 8.3); tile(built.parts[id], (f, t) => { const v0 = 6.6 + (3.4) * f, v1 = 6.6 + 3.4 * t; return [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)]; }, [0, up ? -1 : 1, 0], mid); });
-    strip(G[gi - 1], true); if (!built.floorBusy) strip(G[gi + 1], false);   // the floor shows the selection's details while a part is selected
+    strip(G[gi - 1], true); strip(G[gi + 1], false);
     M.prev = G[gi - 1] || null; M.next = G[gi + 1] || null;
   }
   // the list wall: a backing and one SQUARE TILE per group on the same grid as the members (the same cell, filled from the top-left: a column of NR, then the next column)
@@ -367,9 +367,9 @@ function hatOf(faces, geo, T, c, hw, hh, node, col, st, lvl) {
   const [cx, cy, cz] = c, sg = [[-1, -1], [1, -1], [1, 1], [-1, 1]], Hq = sg.map(([a, b]) => [cx + a * hw, cy + b * hh, cz]), ctr = T.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4, a[2] + q[2] / 4], [0, 0, 0]), inner = [(ctr[0] + cx) / 2, (ctr[1] + cy) / 2, (ctr[2] + cz) / 2];
   for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(faces, inner, [T[i], T[j], Hq[j], Hq[i]], col.map((x) => x * 0.8), { mi: -1, leg: true, st: BG }); }
   face(faces, [cx, cy, cz - 1 + lvl * 0.01], Hq, [20, 30, 48], { mi: -1, hat: true, lvl, st: hexRgb(ACCENT[st] || ACCENT.stable), em: true });
-  const cells = subCells(node) || [], rows = Math.max(1, Math.ceil(cells.length / POP_HC)), m = 0.04 * hw, cw = (2 * hw - 2 * m) / POP_HC, ch = (2 * hh - 2 * m) / Math.max(rows, 1), out = [];
+  const cells = subCells(node) || [], cols = Math.max(1, Math.min(POP_HC, cells.length)), rows = Math.max(1, Math.ceil(cells.length / cols)), m = 0.04 * hw, cw = (2 * hw - 2 * m) / cols, ch = (2 * hh - 2 * m) / Math.max(rows, 1), out = [];
   cells.forEach((cl, i) => {
-    const a = i % POP_HC, b = Math.floor(i / POP_HC), gx = 0.06 * cw, gy = 0.08 * ch, x0 = cx - hw + m + a * cw + gx, x1 = x0 + cw - 2 * gx, y1 = cy + hh - m - b * ch - gy, y0 = y1 - ch + 2 * gy, q = [[x0, y0, cz + 0.02], [x1, y0, cz + 0.02], [x1, y1, cz + 0.02], [x0, y1, cz + 0.02]], sel = node.sel === cl.id;
+    const a = i % cols, b = Math.floor(i / cols), gx = 0.06 * cw, gy = 0.08 * ch, x0 = cx - hw + m + a * cw + gx, x1 = x0 + cw - 2 * gx, y1 = cy + hh - m - b * ch - gy, y0 = y1 - ch + 2 * gy, q = [[x0, y0, cz + 0.02], [x1, y0, cz + 0.02], [x1, y1, cz + 0.02], [x0, y1, cz + 0.02]], sel = node.sel === cl.id;
     face(faces, [cx, cy, cz - 1 + lvl * 0.01], q, sel ? [52, 92, 150] : KCOLS[cl.k] || KCOLS.class, { mi: -1, cell: i + lvl * 1000, sub: cl.id, lvl, em: true });
     out.push({ q, t: cl.t, id: cl.id, k: cl.k, asp: (y1 - y0) / (x1 - x0), sel });
   });
@@ -379,7 +379,7 @@ function hatOf(faces, geo, T, c, hw, hh, node, col, st, lvl) {
 function popOf(built, v, pop, scr) {
   const L = built.lay[pop.id], part = built.parts.find((p) => p.m.n === pop.id); if (!L || !part) return null;
   const w = (2 * CAGE) / NC, k = pop.k, e = k * k * (3 - 2 * k), g = pop.g || 0, chain = subChain(v), node = chain[0] || null, am = (L.u0 + L.u1) / 2, N = wallN(am), mid = [L.x, L.y, L.z], D = POP_DEPTH_TILES * w * e;
-  const ppu = scr ? scr.ppu : 40, need = node ? (POP_HC * POP_MINCELL) / ppu / 0.92 : 0, hw0 = Math.max(w / 2, (w / 2) * (1 + 0.15 * e), (need / 2) * e + (w / 2) * (1 - e)), rows = node ? Math.max(1, Math.ceil((subCells(node) || []).length / POP_HC)) : 1, hh0 = node ? Math.max(w / 2 * (1 + 0.15 * e), (hw0 / POP_HC) * 0.75 * rows + 0.04 * hw0) : (w / 2) * (1 + 0.15 * e);
+  const ppu = scr ? scr.ppu : 40, nc = node ? (subCells(node) || []).length : 0, cols = Math.max(1, Math.min(POP_HC, nc)), need = (cols * POP_MINCELL) / ppu / 0.78, hw0 = Math.max(w / 2, (w / 2) * (1 + 0.15 * e), (need / 2) * e + (w / 2) * (1 - e)), rows = Math.max(1, Math.ceil(nc / cols)), hh0 = nc ? ((hw0 * 2) / cols) * 0.75 * rows / 2 + 0.04 * hw0 + (w / 2) * 0.1 * (1 - e) : (w / 2) * (1 + 0.15 * e);
   let cx = mid[0] + N[0] * D, cy = mid[1] + N[1] * D, cz = mid[2] + N[2] * D; const lim = CAGE - 0.3; let hw = hw0, hh = hh0; if (mid[2] > -POP_EYE) return null;   // a tile behind the eye line is not popped
   cx = Math.max(-lim + hw, Math.min(lim - hw, cx)); cy = Math.max(-lim + hh, Math.min(lim - hh, cy)); cz = Math.max(-CAGE + 0.02, Math.min(-POP_EYE, cz));
   if (scr && !g) for (let it = 0; it < 14; it++) {   // the SCREEN rect stays inside the window with a margin: the hat shifts inward (its tile stays: the leg leans)
@@ -387,7 +387,7 @@ function popOf(built, v, pop, scr) {
     const fw2 = (scr.W - 2 * M) / (Math.max(...xs) - Math.min(...xs)), fh2 = (scr.H - 2 * M) / (Math.max(...ys) - Math.min(...ys)); if (fw2 < 1 || fh2 < 1) { const f = Math.min(fw2, fh2); hw *= f; hh *= f; continue; }   // still larger than the window: its cells shrink
     const dx = Math.max(0, M - Math.min(...xs)) - Math.max(0, Math.max(...xs) - (scr.W - M)), dy = Math.max(0, M - Math.min(...ys)) - Math.max(0, Math.max(...ys) - (scr.H - M)); if (!dx && !dy) break; cx += dx / ppx; cy -= dy / ppx;
   }   // inside the parent's volume: the hat shifts inward rather than cross a wall, and stays between its own wall and the eye
-  const T = [stripPt(L.u0, L.v0), stripPt(L.u1, L.v0), stripPt(L.u1, L.v1), stripPt(L.u0, L.v1)], st = part.m.s || 'stable', col = HULL[st] || HULL.stable, faces = [], geo = { tile: T, hats: [], floor: [] };
+  const T = [stripPt(L.u0, L.v0), stripPt(L.u1, L.v0), stripPt(L.u1, L.v1), stripPt(L.u0, L.v1)], st = part.m.s || 'stable', col = HULL[st] || HULL.stable, faces = [], geo = { tile: T, hats: [], details: [] };
   const gg = g * g * (3 - 2 * g), fx = cx + (0 - cx) * gg, fy = cy + (0 - cy) * gg, fz = cz + (-CAGE + 0.02 - cz) * gg, fw = hw + (lim - hw) * gg, fh = hh + (VTOP - hh) * gg;
   geo.leg = D; const o = hatOf(faces, geo, T, [fx, fy, fz], fw, fh, node, col, st, 0); geo.hat = o.Hq; geo.cells = o.cells;
   let outer = { c: [fx, fy, fz], hw: fw, hh: fh, cells: o.cells }, prevNode = node;
@@ -396,14 +396,7 @@ function popOf(built, v, pop, scr) {
     const icx = Math.max(outer.c[0] - outer.hw + ihw, Math.min(outer.c[0] + outer.hw - ihw, qx)), icy = Math.max(outer.c[1] - outer.hh + ihh, Math.min(outer.c[1] + outer.hh - ihh, qy)), icz = Math.min(-POP_EYE, outer.c[2] + 0.6);
     const o2 = hatOf(faces, geo, q, [icx, icy, icz], ihw, ihh, nn, col, st, d); outer = { c: [icx, icy, icz], hw: ihw, hh: ihh, cells: o2.cells }; prevNode = nn;
   }
-  // the DETAILS of the deepest selected thing, on the floor panel in front of the floor's near edge
-  const dc = deepInfo(v, part.m), fl = -CAGE, z0 = -CAGE + 0.15, z1 = -CAGE + 3.6, u0 = -CAGE + 1.2, u1 = CAGE - 1.2, fr = [[u0, fl, z1], [u1, fl, z1], [u1, fl, z0], [u0, fl, z0]];
-  if (e > 0.3) {
-    face(faces, [0, fl - 1, (z0 + z1) / 2], fr, [18, 28, 44], { mi: -1, floor: true, em: true });
-    const FC = 5, FR = Math.max(1, Math.ceil(dc.length / FC)), cw = (u1 - u0) / FC, cd = (z1 - z0) / Math.max(3, FR);
-    dc.forEach((c, i) => { const a = i % FC, b = Math.floor(i / FC), ga = 0.05 * cw, gb = 0.1 * cd, x0 = u0 + a * cw + ga, x1 = x0 + cw - 2 * ga, za = z0 + b * cd + gb, zb = za + cd - 2 * gb, q = [[x0, fl, zb], [x1, fl, zb], [x1, fl, za], [x0, fl, za]];
-      face(faces, [0, fl - 1, (za + zb) / 2], q, c.d ? (c.o === 'in' ? [30, 56, 96] : [28, 78, 66]) : [38, 54, 82], { mi: -1, cell: 100 + i, dep: c.d, em: true }); geo.floor.push({ q, t: c.t, d: c.d, asp: Math.abs(zb - za) / (x1 - x0) }); });
-  }
+  geo.details = deepInfo(v, part.m);   // the DETAILS of the deepest selected thing: a row of rectangles along the bottom of the window (drawn in screen space by `detailsRow`)
   geo.chain = chain.length; geo.deep = prevNode;
   return { faces, geo };
 }
@@ -490,9 +483,21 @@ function drawIcons(ctx, tiles, built) {
   }
   return out;
 }
+export const DET_MAX = 7, DET_H = 34, DET_GAP = 6;   // PROPOSALS, NOT APPROVED: up to seven detail rectangles in a row, 34 px high, 6 px apart
+/** THE DETAILS ROW (docs/babyide.md): the deepest selected thing's facts as translucent rectangles along the bottom edge, centred between the chat tile and the right-now strip, wrapping to a second row in a narrow window; returns [{x, y, w, h, t, d}] and writes their hits */
+export function detailsRow(ctx, cells, W, H, hits, alpha = 1) {
+  let c = cells.slice(); if (c.length > DET_MAX) c = [...c.slice(0, DET_MAX - 1), { t: '+' + (c.length - DET_MAX + 1) + ' more' }];
+  const left = 96, right = Math.max(left + 200, W - 340), usable = right - left, per = Math.max(1, Math.min(c.length, Math.floor((usable + DET_GAP) / (110 + DET_GAP)))), rows = Math.ceil(c.length / per), cw = Math.min(200, (usable - (per - 1) * DET_GAP) / per), out = [];
+  c.forEach((cl, i) => { const a = i % per, b = Math.floor(i / per), n = Math.min(per, c.length - b * per), x0 = left + (usable - (n * cw + (n - 1) * DET_GAP)) / 2, x = x0 + a * (cw + DET_GAP), y = H - 16 - DET_H - (rows - 1 - b) * (DET_H + DET_GAP);
+    ctx.globalAlpha = alpha; ctx.fillStyle = cl.d ? (cl.o === 'in' ? 'rgba(30,56,96,.78)' : 'rgba(28,78,66,.78)') : 'rgba(10,15,22,.72)'; ctx.fillRect(x, y, cw, DET_H); ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, cw - 1, DET_H - 1);
+    ctx.fillStyle = '#dfe8f2'; ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; let t = String(cl.t); const wid = (q) => (ctx.measureText ? ctx.measureText(q).width : q.length * 6.5); while (t.length > 1 && wid(t) > cw - 14) t = t.slice(0, -2) + '…'; ctx.fillText(t, x + 8, y + DET_H / 2); ctx.globalAlpha = 1;
+    out.push({ x, y, w: cw, h: DET_H, t: cl.t, d: cl.d }); hits.push({ poly: [x, y, x + cw, y, x + cw, y + DET_H, x, y + DET_H], mi: -1, cell: 100 + i, dep: cl.d });
+  });
+  ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; return out;
+}
 /** one frame of a built station on a 2D context; returns {hits: [{poly, mi}] in draw order, faces, lines} */
 export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   // `peel` {alpha, clear}: one layer of a level step (docs/babyide.md, the wheel un-layers)
-  built.floorBusy = !!(v && v.pop && v.pop.k > 0.05); built.subNode = v && v.pop && v.pop.k > 0 ? subChain(v).slice(-1)[0] || null : null; built.popK = v && v.pop ? v.pop.k : 0;
+  built.subNode = v && v.pop && v.pop.k > 0 ? subChain(v).slice(-1)[0] || null : null; built.popK = v && v.pop ? v.pop.k : 0;
   if (built.menu) layMenu(built, (v && v.menu) || { g: 0, pf: 0 });
   const B = basis(cam), sel = v && v.sel, mods = built.parts.map((p) => p.m), si = mods.findIndex((m) => m.n === sel), S = si >= 0 ? mods[si] : null;
   const near = (m) => !S || m.n === S.n || (v.depn ? m.n === v.depn : (S.i || []).includes(m.n) || (S.u || []).includes(m.n));
@@ -514,7 +519,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   const tabs = tabsOf(built, v); for (const t of tabs) { const fs = []; face(fs, [t.mid[0] * 2, t.mid[1] * 2, -2 * CAGE], t.poly, t.cur ? [52, 92, 150] : [26, 38, 60].map((c) => c * t.dim * 1.6), { mi: -1, n: [0, 0, 1], tab: t.i, st: BG }); take(fs[0], -1, 0); }
   for (const p of built.parts) { const dm = dim(p.m); for (const f of p.faces) take(f, p.mi, dm); }
   built.popGeo = null; let popMi = -1;
-  if (built.cage && v && v.pop && v.pop.k > 0 && built.lay && built.lay[v.pop.id]) { const g = popOf(built, v, v.pop, { W, H, project: (p) => project(cam, W, H, p, B), ppu: (H / 2) / Math.tan(cam.fov / 2) / (CAGE * 0.8) }); if (g) { built.popGeo = g.geo; popMi = built.parts.findIndex((p) => p.m.n === v.pop.id); for (const f of g.faces) take(f, f.leg ? popMi : -1, 0); } }
+  if (built.cage && v && v.pop && v.pop.k > 0 && built.lay && built.lay[v.pop.id]) { const g = popOf(built, v, v.pop, { W, H, project: (p) => project(cam, W, H, p, B), ppu: (H / 2) / Math.tan(cam.fov / 2) / (CAGE * 0.97) }); if (g) { built.popGeo = g.geo; popMi = built.parts.findIndex((p) => p.m.n === v.pop.id); for (const f of g.faces) take(f, f.leg ? popMi : -1, 0); } }
   draw.sort((p, q) => q.z - p.z);
   const hits = [], tiles = []; let nf = 0;
   ctx.lineJoin = 'round';
@@ -555,7 +560,6 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   }
   if (built.popGeo && v.pop.k > 0.85) {   // the hat's sub-tiles and the floor's details: flat labels on the squarely-facing hat and on the floor panel
     for (const h of built.popGeo.hats) for (const c of h.cells) { const q = c.q.map((p) => project(cam, W, H, p, B)); if (q.every(Boolean)) skewText(ctx, q, c.asp, [{ t: c.t, col: c.sel ? '#ffffff' : '#dfe8f2' }], { left: true }); }
-    for (const c of built.popGeo.floor) { const q = c.q.map((p) => project(cam, W, H, p, B)); if (q.every(Boolean)) skewText(ctx, q, c.asp, [{ t: c.t, col: c.d ? '#e6f3ee' : '#dfe8f2' }], { left: true }); }
   }
   if (tabs.length) {   // the tabs' labels: the full name of the level, wrapped to the tab's width on up to two lines
     ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
@@ -573,6 +577,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     if (built.menu.next) wallLine(ctx, cam, W, H, B, 'NEXT: ' + (built.menu.next.label || plural(built.menu.next.k)) + ' · ' + built.menu.next.n, [-CAGE + 0.5, -CAGE, -6.2], [1, 0, 0], [0, 0, 1], 14, '#9fb0c4');
     ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
+  if (built.popGeo && v.pop && v.pop.k > 0.5 && built.popGeo.details.length) built.popGeo.rects = detailsRow(ctx, built.popGeo.details, W, H, hits, Math.min(1, (v.pop.k - 0.5) * 2));
   if (built.cage) { const hatH = hits.find((h) => h.hat), names = tileNames(ctx, hatH ? tiles.filter((t) => { const q = t.pts, cx = q.reduce((a2, b) => a2 + b[0], 0) / q.length, cy = q.reduce((a2, b) => a2 + b[1], 0) / q.length; return !pointIn(hatH.poly, cx, cy); }) : tiles, built, si, hover); const icons = drawIcons(ctx, hatH ? tiles.filter((t) => { const q = t.pts, cx = q.reduce((a2, b) => a2 + b[0], 0) / q.length, cy = q.reduce((a2, b) => a2 + b[1], 0) / q.length; return !pointIn(hatH.poly, cx, cy); }) : tiles, built); if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles, icons }; }
   // the names: the rooms near the camera, the selected and the hovered one (the hovered one says its state)
   ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'alphabetic';
@@ -614,12 +619,11 @@ function tileNames(ctx, tiles, built, si, hover) {
   const wid = (t) => (ctx.measureText ? ctx.measureText(t).width : t.length * 6.5);
   const clip = (t, w) => { if (wid(t) <= w) return t; let k = t.length; while (k > 1 && wid(t.slice(0, k) + '…') > w) k--; return t.slice(0, k) + '…'; };
   for (const tl of tiles) {
-    const xs = tl.pts.map((p) => p[0]), ys = tl.pts.map((p) => p[1]), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2, w = (tl.pts.length === 4 ? textBasis(tl.pts.map((q) => [q[0], q[1]])).w : Math.max(...xs) - Math.min(...xs)) - 8, name = built.parts[tl.mi].m.n;
+    const xs = tl.pts.map((p) => p[0]), ys = tl.pts.map((p) => p[1]), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2, quad = tl.pts.length === 4 ? tl.pts : ((c) => [c.tl, c.tr, c.br, c.bl])(cornersOf(tl.pts)), w = textBasis(quad.map((q) => [q[0], q[1]])).w - 8, name = built.parts[tl.mi].m.n;
     let lines = [name];
     if (wid(name) > w) { const cut = [...name.matchAll(/[_.-]/g)].map((m) => m.index + 1).sort((a, b) => Math.abs(a - name.length / 2) - Math.abs(b - name.length / 2))[0] || Math.ceil(name.length / 2); lines = [name.slice(0, cut), name.slice(cut)].map((l) => clip(l, w)); }
     const hot = tl.mi === hover || tl.mi === si; ctx.fillStyle = hot ? '#ffffff' : '#c8d4e2';
-    if (tl.pts.length === 4) { const col = ctx.fillStyle; for (const o of skewText(ctx, tl.pts.map((q) => [q[0], q[1]]), 1, lines.map((t) => ({ t, col })))) out.push({ ...o, mi: tl.mi, tw: Math.max(w, 1) }); continue; }
-    lines.forEach((t, i) => { const ly = y + (i - (lines.length - 1) / 2) * 14; ctx.fillText(t, x, ly); out.push({ t, mi: tl.mi, x, y: ly, w: wid(t), tw: Math.max(w, 1) }); });
+    { const col = ctx.fillStyle; for (const o of skewText(ctx, quad.map((q) => [q[0], q[1]]), 1, lines.map((t) => ({ t, col })))) out.push({ ...o, mi: tl.mi, tw: Math.max(w, 1) }); continue; }
   }
   ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   return out;
@@ -637,7 +641,7 @@ function makeLive(cv) {
 }
 
 /** the cheat-sheet of the keys (`?`): one data list */
-export const KEYS = [['Up / Down', 'previous / next group'], ['Left / Right', 'previous / next page'], ['Scroll over the list or empty wall', 'previous (up) / next (down) group'], ['Scroll down over a tile', 'push in: enter it (up: back out)'], ['Scroll left / right, shift+scroll', 'previous / next page'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter', 'enter the selected part'], ['Escape', 'unselect (and leave the dependency mode, close the details); with nothing selected, back one level'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['Backspace', 'home of this level'], ['Space', 'open the chat'], ['any letter', 'type to the chat'], ['?', 'this list']];
+export const KEYS = [['Arrows', 'move the frame over the tiles (the edges flip pages; left of page 1 goes to the list)'], ['Enter', 'pick the framed tile (again: enter it)'], ['Scroll over the list or empty wall', 'previous (up) / next (down) group'], ['Scroll down over a tile', 'push in: enter it (up: back out)'], ['Scroll left / right, shift+scroll', 'previous / next page'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter', 'enter the selected part'], ['Escape', 'unselect (and leave the dependency mode, close the details); with nothing selected, back one level'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['Backspace', 'home of this level'], ['Space', 'open the chat'], ['any letter', 'type to the chat'], ['?', 'this list']];
 
 /** is a text field that is shown the focus owner (then the keys are its, not the canvas's)? */
 const typedIn = () => { const a = globalThis.document && globalThis.document.activeElement; return !!(a && a.closest && a.closest('input, textarea, select, [contenteditable]') && (!a.getClientRects || a.getClientRects().length)); };
@@ -781,6 +785,11 @@ export class ShipCanvas {
       if (tg && a) { const b = ring(tg, '#ffd166', 6, 'rgba(255,209,102,.18)'), ca = this.built.lay[this.v.sel], cb = this.built.lay[tg]; if (ca && cb) { const P = [ca, cb].map((q) => project(this.cam, W, H, [q.x, q.y, q.z])); if (P[0] && P[1]) { c.beginPath(); c.moveTo(P[0][0], P[0][1]); c.lineTo(P[1][0], P[1][1]); c.strokeStyle = '#ffd166'; c.lineWidth = 6; c.stroke(); } } }
     }
     if (this.dprog > 0 && this.dtile && r.tiles) { const t = r.tiles.find((q) => this.built.parts[q.mi].m.n === this.dtile); if (t) { const c = this.ctx, g = 1 + SWELL * this.dprog, cx = t.pts.reduce((a, q) => a + q[0], 0) / t.pts.length, cy = t.pts.reduce((a, q) => a + q[1], 0) / t.pts.length; c.beginPath(); t.pts.forEach((q, i) => { const x = cx + (q[0] - cx) * g, y = cy + (q[1] - cy) * g; if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); c.fillStyle = 'rgba(255,255,255,.10)'; c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.stroke(); this.swell = g; } }   // the resistance: the tile under the pointer grows up to SWELL (5%) with accumulated / WHEEL_DEPTH
+    if (this.built.menu && r.tiles) {   // the frame: a bright ring on the framed tile, or on the focused group of the list
+      const c = this.ctx, poly = (pts) => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); c.strokeStyle = '#7cc4ff'; c.lineWidth = 3.5; c.stroke(); };
+      if (this.listFocus) { const h = (r.hits || []).find((q) => q.grp === this.menu.g); if (h) poly(h.poly.reduce((a, v, i) => (i % 2 ? (a[a.length - 1].push(v), a) : (a.push([v]), a)), [])); this.framed = null; }
+      else { const fn = this.frameName(), t = fn && r.tiles.find((q) => this.built.parts[q.mi].m.n === fn); if (t) poly(t.pts); this.framed = fn; }
+    }
     if (this.help) { const c = this.ctx, w = 520, h = 40 + KEYS.length * 24, x = (W - w) / 2, y = (H - h) / 2; c.fillStyle = 'rgba(10,15,22,.96)'; c.fillRect(x, y, w, h); c.strokeStyle = '#7cc4ff'; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); c.font = '13px system-ui, sans-serif'; c.textBaseline = 'middle'; c.fillStyle = '#ffffff'; c.fillText('Keys', x + 16, y + 20); KEYS.forEach((q, i) => { c.fillStyle = '#ffd166'; c.fillText(q[0], x + 16, y + 48 + i * 24); c.fillStyle = '#c8d4e2'; c.fillText(q[1], x + 190, y + 48 + i * 24); }); c.textBaseline = 'alphabetic'; }
     this.icons = r.icons || []; this.hits = r.hits; this.last = { ms: now() - t0, faces: r.faces, lines: r.lines, W, H };
   }
@@ -851,7 +860,7 @@ export class ShipCanvas {
     { const p = this.xy(e), h = (this.hits || []).slice().reverse().find((q) => (q.hat || q.cell !== undefined) && pointIn(q.poly, p[0], p[1])); if (h) { if (h.dep && this.opt.onpick) this.opt.onpick(h.dep, true); else if (h.sub !== undefined && this.opt.onsub) this.opt.onsub(h.sub); return; } }   // the hat: a dependency cell selects its target, the rest is no click on empty space
     { const p = this.xy(e), tb = (this.hits || []).slice().reverse().find((h) => h.tab !== undefined && pointIn(h.poly, p[0], p[1])); if (tb) { const up = (this.built.depth | 0) - tb.tab; for (let i = 0; i < up && this.opt.onopen; i++) this.opt.onopen(null); return; } }   // a click on an older tab pops the stack to that level
     { const p = this.xy(e), row = (this.hits || []).slice().reverse().find((h) => h.grp !== undefined && pointIn(h.poly, p[0], p[1])); if (row) { this.goGroup(row.grp); return; } }   // a click on a group's row: go to that group
-    const n = this.name(this.pickAt(...this.xy(e))); if (this.opt.onpick) this.opt.onpick(n && this.v && n === this.v.sel ? null : n);
+    const n = this.name(this.pickAt(...this.xy(e))); this.frameTo(n); if (this.opt.onpick) this.opt.onpick(n && this.v && n === this.v.sel ? null : n);
   }
   pleave() { this.down = null; this.ptr = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
   /** the wheel: inside a cage it UN-LAYERS in steps (docs/babyide.md, "The wheel un-layers"); anywhere else it zooms */
@@ -875,15 +884,33 @@ export class ShipCanvas {
   }
   /** the feedback of an unfinished depth gesture is cleared once the wheel has been quiet for WHEEL_GAP ms: checked on frames, only while a gesture is unfinished and the clock moves (no timer) */
   armReset() { if (this.wchk) return; this.wchk = 1; this.wchkT = null; const f = () => { const t = this.clock(); if (t - this.wlast >= WHEEL_GAP) { this.wchk = 0; this.dacc = 0; this.dprog = 0; this.wlatch = false; this.invalidate(); return; } if (t === this.wchkT) { this.wchk = 0; return; } this.wchkT = t; this.raf(f); }; this.raf(f); }
+  /** the FRAME (docs/babyide.md, "Keyboard: the frame"): a cursor tile on the front wall's grid; arrows move it one tile, only the EDGES flip: right at the last column goes to the next page (first column, same row), left at the first column to the previous page (last column), left of page 1 column 1 focuses the group LIST (up/down there step the group, right returns to the grid), up at the top row and down at the bottom row do nothing; Enter picks the framed tile (Enter again enters it); Escape leaves the list */
+  frameName() { const M = this.built && this.built.menu; if (!M || !M.groups.length) return null; const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], f = this.frame || { c: 0, r: 0 }, id = g.ids[this.menu.p * PAGE + f.r * NC + f.c]; return id === undefined ? null : this.built.parts[id].m.n; }
+  frameTo(n) { const M = this.built && this.built.menu; if (!M || !M.groups.length || n == null) return; const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], i = g.ids.findIndex((x) => this.built.parts[x].m.n === n); if (i < 0 || Math.floor(i / PAGE) !== this.menu.p) return; const k = i % PAGE; this.frame = { c: k % NC, r: Math.floor(k / NC) }; this.listFocus = false; }
+  gridKey(k, e) {
+    const M = this.built.menu; if (!M.groups.length) return;
+    if (k !== 'Enter' && e.preventDefault) e.preventDefault();
+    const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], pages = pagesOf(g), p = this.menu.p, f = this.frame || (this.frame = { c: 0, r: 0 }), onPage = Math.min(PAGE, g.n - p * PAGE), has = (c, r) => r * NC + c < onPage;
+    if (k === 'Escape') { this.listFocus = false; this.invalidate(); return true; }
+    if (k === 'Enter') { if (this.listFocus) { this.listFocus = false; this.invalidate(); return true; } const n = this.frameName(); if (!n) return; const v = this.v; if (v && v.sel === n && v.depth !== undefined && !v.depth && Array.isArray(v.enter) && v.enter.includes(n) && this.popId === n) { this.commitOpen(n); return true; } if (v && v.sel === n && v.depth) { this.commitOpen(n); return true; } if (this.opt.onpick) this.opt.onpick(n); return true; }
+    if (this.listFocus) {
+      if (k === 'ArrowDown') this.groupStep(1); else if (k === 'ArrowUp') this.groupStep(-1); else if (k === 'ArrowRight') { this.listFocus = false; f.c = 0; f.r = Math.min(f.r, Math.max(0, Math.ceil(onPage / NC) - 1)); } this.invalidate(); return true;
+    }
+    if (k === 'ArrowRight') { if (f.c < NC - 1 && has(f.c + 1, f.r)) f.c++; else if (p < pages - 1) { if (this.tape || this.peel) return true; this.pageStep(1); const on2 = Math.min(PAGE, g.n - (p + 1) * PAGE); this.frame = { c: 0, r: Math.min(f.r, Math.max(0, Math.ceil(on2 / NC) - 1)) }; } }
+    else if (k === 'ArrowLeft') { if (f.c > 0) f.c--; else if (p > 0) { if (this.tape || this.peel) return true; this.pageStep(-1); this.frame = { c: NC - 1, r: f.r }; } else this.listFocus = true; }
+    else if (k === 'ArrowDown') { if (has(f.c, f.r + 1)) f.r++; else if (f.r < NR - 1 && f.r * NC + NC < onPage) f.r++; }
+    else if (k === 'ArrowUp') { if (f.r > 0) f.r--; }
+    this.invalidate(); return true;
+  }
   /** the menu's steps: a group is one cross-fade (the layer peel), a page is the tape sliding */
   groupStep(d) {
-    const M = this.built && this.built.menu; if (!M || this.peel || this.tape) return;
+    const M = this.built && this.built.menu; if (!M || this.peel || this.tape) return; this.frame = { c: 0, r: 0 };
     const g = Math.max(0, Math.min(M.groups.length - 1, this.menu.g + d)); if (g === this.menu.g) return;
     this.peel = { old: this.built, oldV: this.mv(), dir: 'in', i: 0, flat: true }; this.menu = { g, p: 0 }; this.hover = -1; this.invalidate(); this.raf(() => this.stepPeel());
   }
   goGroup(i) { this.groupStep(i - this.menu.g); }
   pageStep(d) {
-    const M = this.built && this.built.menu; if (!M || this.peel || this.tape || !M.groups.length) return;
+    const M = this.built && this.built.menu; if (!M || this.peel || this.tape || !M.groups.length) return; this.frame = { c: 0, r: 0 };
     const p = Math.max(0, Math.min(pagesOf(M.groups[this.menu.g]) - 1, this.menu.p + d)); if (p === this.menu.p) return;
     this.tape = { from: this.menu.p, to: p, i: 0 }; this.invalidate(); this.raf(() => this.stepTape());
   }
@@ -927,7 +954,7 @@ export class ShipCanvas {
         }
         return;
       }
-      if (k.startsWith('Arrow') && this.built.menu) { if (this.v && this.v.sel) return; if (e.preventDefault) e.preventDefault(); if (k === 'ArrowUp') this.groupStep(-1); else if (k === 'ArrowDown') this.groupStep(1); else this.pageStep(k === 'ArrowLeft' ? -1 : 1); return true; }
+      if (this.built.menu && (k.startsWith('Arrow') || k === 'Enter' || (k === 'Escape' && this.listFocus))) return this.gridKey(k, e);   // the FRAME: arrows move it over the tiles of the page, the edges flip pages, left of the first column is the group list
     }
     if (k === 'ArrowLeft') c.yaw += 0.1; else if (k === 'ArrowRight') c.yaw -= 0.1; else if (k === 'ArrowUp') c.pitch = Math.min(1.45, c.pitch + 0.06); else if (k === 'ArrowDown') c.pitch = Math.max(this.inside() ? -1.45 : 0.08, c.pitch - 0.06);
     else if (k === '+' || k === '=') { this.wheel(-WHEEL); return; } else if (k === '-') { this.wheel(WHEEL); return; } else return;
