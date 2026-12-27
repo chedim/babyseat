@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -693,4 +693,23 @@ scenario('wheel direction: a trackpad frame follows the FINGERS (deltaY > 0 up, 
     assert.equal(run({ ...f, deltaY: 7.5 }).r, 0, 'trackpad deltaY > 0: the frame goes up (flag ' + flag + ')'); assert.equal(run({ ...f, deltaY: -7.5 }).r, 2, 'deltaY < 0: down');
     assert.equal(run({ ...f, deltaX: 7.5 }).c, 0, 'deltaX > 0: left'); assert.equal(run({ ...f, deltaX: -7.5 }).c, 2, 'deltaX < 0: right');
     assert.equal(run({ ...f, deltaY: 120 }).r, 2, 'a mouse notch: down'); assert.equal(run({ ...f, deltaY: -120 }).r, 0, 'up'); }
+});
+scenario('parent grids fade when a child opens: a level\'s alpha is lower the deeper the open child is below it (POP_DIM per distance, PROPOSAL), the child is at full alpha, it fades with the raise progress and is back to 1 when the child closes', () => {
+  const rec = (t) => { const out = []; t.sc.ctx = new Proxy({ globalAlpha: 1 }, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'fill') return () => out.push(o.globalAlpha); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } }); return out; };
+  assert.equal(dimAlpha(0, 1), 1); assert.equal(dimAlpha(1, 1), POP_DIM[1]); assert.equal(dimAlpha(2, 1), POP_DIM[2]); assert.equal(dimAlpha(5, 1), POP_DIM[2], 'the last value repeats'); assert.equal(dimAlpha(1, 0), 1, 'no raise, no dimming'); assert.ok(dimAlpha(1, 0.5) < 1 && dimAlpha(1, 0.5) > POP_DIM[1], 'half raised, half dimmed');
+  const sub = { mods: SUB(40), structure: SUBST, sel: 'c03', info: { cells: [{ t: 'c03 · class' }] }, sub: { mods: SUB(12, 'getter'), structure: SUBST, sel: null } }, info = { cells: [{ t: 'p01 · pack' }] };
+  const t = popScene(); popAt(t, 'p01', { info, sub }); const out = rec(t); t.sc.draw();
+  const set = [...new Set(out.map((a) => +a.toFixed(4)))].sort((a, b) => a - b);
+  assert.ok(set.includes(+POP_DIM[2].toFixed(4)), 'the wall is two levels below the child: ' + set); assert.ok(set.includes(+POP_DIM[1].toFixed(4)), 'the first hat is one level below: ' + set); assert.equal(set[set.length - 1], 1, 'the child is at full alpha');
+  assert.equal(t.sc.ctx.globalAlpha, 1, 'the alpha is restored after the frame');
+  const t2 = popScene(); popAt(t2, 'p01', { info, sub: { mods: SUB(12), structure: SUBST, sel: null } }); const o2 = rec(t2); t2.sc.draw(); assert.ok(Math.min(...o2) < 1 && Math.min(...o2) === POP_DIM[1], 'one hat: the wall is one level below');
+  t2.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: null }); t2.flush(); for (let i = 0; i < 30; i++) t2.sc.draw(); const o3 = rec(t2); t2.sc.draw(); assert.equal(Math.min(...o3), 1, 'closed: every fill at alpha 1');
+});
+scenario('the wheel moves the scope the FRAME is in, not the pointer\'s: scrolling left from column 0 enters the list (first group), vertical steps then walk the groups and the frame stays in the list, a right step returns to the grid; the pointer stays over the front grid all the time', () => {
+  const t = canvas(); t.sc.clock = () => 0; t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.sc.menu = { g: 1, p: 0 }; t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); t.sc.draw();
+  const q = t.sc.built.lay.p00, p = project(t.sc.cam, t.sc.cv.clientWidth, t.sc.cv.clientHeight, [q.x, q.y, q.z]); t.sc.ptr = p; t.sc.frame = { c: 0, r: 0 };
+  const w = (o) => { t.ev.wheel({ deltaX: 0, deltaY: 0, clientX: p[0], clientY: p[1], preventDefault() {}, ...o }); t.flush(); t.sc.draw(); };
+  w({ deltaX: -120 }); assert.ok(t.sc.listFocus, 'a notch left from column 0 focuses the list'); const g0 = t.sc.menu.g;
+  w({ deltaY: 120 }); assert.ok(t.sc.listFocus, 'a notch down stays in the list'); assert.equal(t.sc.menu.g, g0 + 1, 'and steps the group'); w({ deltaY: 120 }); assert.equal(t.sc.menu.g, g0 + 2); assert.ok(t.sc.listFocus); w({ deltaY: -120 }); assert.equal(t.sc.menu.g, g0 + 1, 'up steps back'); assert.ok(t.sc.listFocus);
+  w({ deltaX: 120 }); assert.ok(!t.sc.listFocus, 'a notch right returns to the grid');
 });

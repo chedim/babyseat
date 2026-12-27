@@ -377,6 +377,8 @@ export function layMenu(built, ms, ex = {}) {
   for (const y of [-VTOP, VTOP]) face(built.extra, [0, y * 2, 0], [[-CAGE, y, -CAGE], [CAGE, y, -CAGE], [CAGE, y, CAGE], [-CAGE, y, CAGE]], [16, 24, 38], { mi: -1, n: [0, y > 0 ? -1 : 1, 0], em: true, layer: 0 });
   built.lay = lay; built.rows = rows; built.badges = badges; built.gi = gi;
 }
+export const POP_DIM = [1, 0.55, 0.35];   /* PROPOSAL, NOT APPROVED: alpha of a level by its distance below the open child (0 = the child itself); the last value repeats */
+export const dimAlpha = (dist, k) => 1 - (1 - POP_DIM[Math.min(dist, POP_DIM.length - 1)]) * k;
 export const POP_FRAMES = 10, POP_DEPTH_TILES = 0.35, POP_MARGIN = 12, POP_EYE = 1.5, POP_INNER = 0.62, GROW_FRAMES = 8;   // PROPOSALS, NOT APPROVED: ten eased frames, 0.35 tile edges out (a short leg), a hat that is the parent grid minus one tile on every side (4 x 3 cells of the parent's own size), kept 12 px inside the window, never nearer to the eye than 1.5 units, an inner hat 0.62 of its outer hat, eight frames for the hat to grow to the front wall
 /** the cells of the DETAILS (the floor): the host's `info.cells` ({t, d?}) or, without it, the tile's name and tip lines; cut to the floor's 12 cells (6 x 2) with a last cell `+N more` */
 export function popCells(v, m) {
@@ -581,24 +583,26 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   draw.sort((p, q) => p.layer - q.layer || q.z - p.z);   // a layer is drawn over the one below whatever the depth of their centres (the sub-menu's panel over the list, the hat over everything)
   const hits = [], tiles = []; let nf = 0;
   ctx.lineJoin = 'round';
-  const paint = (items) => {   /* one level of the raised grids (0 = the wall): its faces, then its rings; the caller draws its names and icons next, and only then the next level (docs/babycode.md, "Paint order") */
+  const base = ctx.globalAlpha;
+  const paint = (items, al = 1) => {   /* one level of the raised grids (0 = the wall): its faces, then its rings; the caller draws its names and icons next, and only then the next level (docs/babycode.md, "Paint order") */
     const mine = [], rg = [];
   for (const d of items) {
     const f = d.f, shade = f.em ? 1 : 0.38 + 0.62 * Math.max(0, dot(f.n, LIGHT)), hot = d.mi === hover && hover >= 0 ? 1.3 : 1, isSel = d.mi === si && si >= 0;
     ctx.beginPath(); ctx.moveTo(d.pts[0][0], d.pts[0][1]);
     for (let i = 1; i < d.pts.length; i++) ctx.lineTo(d.pts[i][0], d.pts[i][1]);
     ctx.closePath();
-    ctx.fillStyle = rgb(f.col, shade * hot * (isSel ? 1.25 : 1), d.dm); ctx.fill(); nf++;
+    ctx.globalAlpha = base * (isSel ? 1 : al); ctx.fillStyle = rgb(f.col, shade * hot * (isSel ? 1.25 : 1), d.dm); ctx.fill(); nf++;
     if (f.st) { const pl = built.cage && d.mi >= 0 && built.parts[d.mi].m.p; ctx.strokeStyle = pl ? '#7d8da1' : rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; if (ctx.setLineDash) ctx.setLineDash(pl ? [6, 4] : []); ctx.stroke(); if (pl && ctx.setLineDash) ctx.setLineDash([]); }   // a planned part is a blueprint: a dashed outline (6 on, 4 off: PROPOSALS) else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
     if (f.tile) { const t = { mi: d.mi, pts: d.pts, m: f.m && d.mi < 0 ? f.m : undefined }; mine.push(t); if (!t.m) tiles.push(t); }
     if (f.ring) rg.push(d.pts);
     if (d.mi >= 0 && !f.pod && !f.accent) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi }); else if (f.tab !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, tab: f.tab }); else if (f.row !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, grp: f.row }); else if (f.hat) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: popMi, hat: true }); else if (f.cell !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: f.dep || f.sub ? -1 : popMi, cell: f.cell, dep: f.dep, sub: f.sub, hat: f.lvl !== undefined }); else if (f.floor) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, cell: -1 });
   }
   for (const q of rg) { ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); }   // the selected tile of a raised grid carries the same white ring as the selected tile of the wall
-    return mine;
+    ctx.globalAlpha = base; return mine;
   };
   const byLevel = new Map(); for (const d of draw) { const L = d.f.lvl !== undefined && (d.f.leg || d.f.cell !== undefined || d.f.accent && d.f.lvl !== undefined) ? d.f.lvl + 1 : 0; if (!byLevel.has(L)) byLevel.set(L, []); byLevel.get(L).push(d); }
-  const level0 = paint(byLevel.get(0) || []);
+  const top = Math.max(0, ...byLevel.keys()), pk = v && v.pop ? v.pop.k : 0, alphaOf = (L) => (top > 0 ? dimAlpha(top - L, pk) : 1);   /* the fade of a level: dimAlpha by its distance below the deepest open grid */
+  const level0 = paint(byLevel.get(0) || [], alphaOf(0));
   ctx.lineWidth = 0.6;   // the glass: faint, over the rooms, with its lines
   for (const d of ghosts) { ctx.beginPath(); ctx.moveTo(d.pts[0][0], d.pts[0][1]); for (let i = 1; i < d.pts.length; i++) ctx.lineTo(d.pts[i][0], d.pts[i][1]); ctx.closePath(); ctx.fillStyle = 'rgba(150,200,230,.07)'; ctx.fill(); ctx.strokeStyle = 'rgba(170,210,240,.28)'; ctx.stroke(); nf++; }
   const seg = (a, b, col, w, alpha) => {
@@ -640,8 +644,9 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
   if (built.cage) {   /* the names and icons of the wall, then every raised grid level by level: its faces, its names and icons, then the next (a higher level covers whatever of the lower one lies under it) */
-    const names = tileNames(ctx, level0, built, si, hover).slice(), icons = drawIcons(ctx, level0, built).slice();
-    for (const L of [...byLevel.keys()].filter((x) => x > 0).sort((a, b) => a - b)) { const mine = paint(byLevel.get(L)); names.push(...tileNames(ctx, mine, built, si, hover)); icons.push(...drawIcons(ctx, mine, built)); }
+    const lay = (L, fn) => { ctx.globalAlpha = base * alphaOf(L); const r = fn(); ctx.globalAlpha = base; return r; };
+    const names = lay(0, () => tileNames(ctx, level0, built, si, hover)).slice(), icons = lay(0, () => drawIcons(ctx, level0, built)).slice();
+    for (const L of [...byLevel.keys()].filter((x) => x > 0).sort((a, b) => a - b)) { const mine = paint(byLevel.get(L), alphaOf(L)); names.push(...lay(L, () => tileNames(ctx, mine, built, si, hover))); icons.push(...lay(L, () => drawIcons(ctx, mine, built))); }
     if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles, icons };
   }
   // the names: the rooms near the camera, the selected and the hovered one (the hovered one says its state)
@@ -940,7 +945,7 @@ export class ShipCanvas {
     const key = horiz ? (dir > 0 ? 'ArrowRight' : 'ArrowLeft') : (dir > 0 ? 'ArrowDown' : 'ArrowUp'), e = { key, preventDefault() {} };
     for (let n = 0; n < steps; n++) {
       if (hit && hit.hat && this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) this.ringKey(key, e);   /* the frame of the raised grid under the pointer */
-      else if (this.built.menu) { this.listFocus = !!(hit && hit.grp !== undefined); this.gridKey(key, e); }   /* the list: over a group tile; else the wall's grid */
+      else if (this.built.menu) { if (!this.listFocus && !this.frame) this.listFocus = !!(hit && hit.grp !== undefined); this.gridKey(key, e); }   /* the scope of the FRAME (the list while it is there, else the grid, as the arrow keys); the pointer decides only while no frame exists */
     }
   }
   /** the FRAME (docs/babycode.md, "Keyboard: the frame"): a cursor tile on the front wall's grid; arrows move it one tile, only the EDGES flip: right at the last column goes to the next page (first column, same row), left at the first column to the previous page (last column), left of page 1 column 1 focuses the group LIST (up/down there step the group, right returns to the grid), up at the top row and down at the bottom row do nothing; Enter picks the framed tile (Enter again enters it); Escape leaves the list */
