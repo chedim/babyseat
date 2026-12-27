@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -240,6 +240,12 @@ scenario('a dblclick (the browser\'s own event: no timer, no threshold here) on 
   t.ev.dblclick({ clientX: a[0], clientY: a[1] }); assert.deepEqual(opened, [P.m.n]); t.ev.dblclick({ clientX: 2, clientY: 2 }); assert.deepEqual(opened, [P.m.n]);
   const nm = t.vis[1].m.n, mods = MODS.map((m) => (m.n === nm ? { ...m, tip: [nm + ' · class', 'Properties: 2', 'one two'] } : m)); t.sc.set({ mods, style: 'station' }); t.sc.cam = { ...t.sc.cam, pitch: 1.45, yaw: 0 }; t.sc.draw();
   const k = t.sc.built.parts.findIndex((p) => p.m.n === nm), s = t.at(t.sc.built.parts[k]); t.ev.pointermove({ clientX: s[0], clientY: s[1] }); assert.equal(t.sc.hover, k); assert.equal(t.tip.textContent, nm + ' · class\nProperties: 2\none two');
+});
+scenario('shipping (released): lit like stable, with a ring of lines round the roof in its own accent; the other states have no ring; its tooltip says the state', () => {
+  const at = layoutOf([mod('p', {})], 'station').p, mk = (st) => buildPart(mod('p', { s: st }), at, { mi: 0 });
+  const sh = mk('shipping'), stb = mk('stable'); assert.ok(sh.faces.some((f) => f.win), 'lit windows'); assert.ok(ACCENT.shipping && ACCENT.shipping !== ACCENT.stable, 'its own accent');
+  const ring = (p) => p.lines.filter((l) => l.ring); assert.ok(ring(sh).length >= 4, 'a ring of four edges'); assert.equal(ring(stb).length, 0);
+  assert.equal(sh.faces.length, stb.faces.length, 'otherwise the same room');
 });
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; t.sc.cam = { ...t.sc.cam, tx: p.top[0], tz: p.top[2] }; t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };

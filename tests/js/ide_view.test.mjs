@@ -250,4 +250,10 @@ scenario('the grid is its own switch: a button (aria-pressed) writes NowView:mai
   w.write(G, 'clicked', w.t + 4); assert.ok(!w.n(SHIP).ship.grid, 'a press toggles it back');
 });
 
+scenario('the legend names the shipping state (a ring), and a shipping module is a state like the others: its chip, its room, its tooltip', () => {
+  const w = home(); assert.match(w.n('DomNode:ide:slegt').text, /ring = shipping/);
+  const d = { ...DATA, states: ['shipping', ...DATA.states], modules: DATA.modules.map((m) => (m.name === 'a' ? { ...m, state: 'shipping' } : m)) }; w.tick(); w.reply(d); w.tick(0.1);
+  assert.equal(w.n(SHIP).ship.mods.find((m) => m.n === 'a').s, 'shipping'); assert.ok(w.n('DomNode:ide:sc:shipping').text.startsWith('shipping'));
+});
+
 console.log(n + ' scenarios passed');

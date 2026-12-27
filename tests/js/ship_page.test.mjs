@@ -24,7 +24,7 @@ for (const d of readdirSync(path.join(repo, 'membrane/apps')).filter((x) => x.en
   mods.push({ name: n, kind: 'app', layer: 2, imports: imports(src), classes: classesOf(src) });
 }
 for (const n of ['cliffvm', 'graphlink-fs', 'graphlink-os', 'graphlink-http']) { names.add(n); mods.push({ name: n, kind: n === 'cliffvm' ? 'engine' : 'peer', layer: 0, imports: [] }); }
-const STATES = ['stable', 'stable', 'stable', 'under construction', 'being rebuilt', 'parked'];
+const STATES = ['shipping', 'shipping', 'stable', 'stable', 'under construction', 'being rebuilt', 'parked'];
 for (const [i, m] of mods.entries()) { m.imports = [...new Set(m.imports.map((x) => (names.has(x) ? x : 'cliffvm')).filter((x) => x !== m.name))]; m.state = STATES[i % STATES.length]; m.note = ''; m.branch = ''; m.since = null; m.doc = null; m.commits = [{ h: 'abc123', s: 'a commit of ' + m.name, at: 1 }]; m.worked_by = []; }
 for (const m of mods) m.used_by = mods.filter((x) => x.imports.includes(m.name)).map((x) => x.name);
 mods.find((m) => m.name === 'babyide').worked_by = ['babyclaude'];

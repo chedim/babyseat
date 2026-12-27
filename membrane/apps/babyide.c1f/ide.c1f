@@ -60,6 +60,18 @@ IdeCommit.mods getter: distinct([nm for nm in [((split(after(f, 'membrane/packs/
 -- the modules that have a change not committed (`git status --porcelain`: two letters, a space, the path)
 IdeRepo.dirty getter: distinct([nm for nm in [((split(after(f, 'membrane/packs/'), '.'))[0] if startswith(f, 'membrane/packs/') else ((split(after(f, 'membrane/apps/'), '.'))[0] if startswith(f, 'membrane/apps/') else '')) for f in [tail(l, len(l) - 3) for l in lines(this.st_raw) if len(l) > 3]] if nm != ''])
 
+-- SHIPPING (docs/babyide.md): the latest release tag (`git describe --tags --abbrev=0`) and the files that differ from it (`git diff --name-only <tag>`); a module none of whose files differ and that has no uncommitted change is what was released
+IdeRepo.tag_raw getter: strip(str(this.tag_text or ${'os::Process:ide-tag-' + str(this.run)}['output'] or ''))
+IdeRepo.rel_raw getter: str(this.rel_text or ${'os::Process:ide-rel-' + str(this.run)}['output'] or '')
+IdeRepo.since_tag getter: distinct([nm for nm in [((split(after(f, 'membrane/packs/'), '.'))[0] if startswith(f, 'membrane/packs/') else ((split(after(f, 'membrane/apps/'), '.'))[0] if startswith(f, 'membrane/apps/') else '')) for f in lines(this.rel_raw)] if nm != ''])
+
+-- the tag is known only when `git describe` has answered: then the diff against it is asked (once for a run)
+IdeRepo.tag_raw on-setter ide-rel-ask:
+  WHEN this.tag_raw != '' and this.root != None and this.run != None and this.rel_text == None:
+    ('os::Process:ide-rel-' + str(this.run)).argv = ['git', 'diff', '--name-only', this.tag_raw]
+    ('os::Process:ide-rel-' + str(this.run)).cwd = this.root
+    ('os::Processes:running').members = concat(${'os::Processes:running'}['members'] or [], ['ide-rel-' + str(this.run)])
+
 IdeRepo.refresh on-setter ide-refresh:
   WHEN this.refresh != None and this.root != None:
     k = str(this.refresh)
@@ -67,7 +79,9 @@ IdeRepo.refresh on-setter ide-refresh:
     ('os::Process:ide-log-' + k).cwd = this.root
     ('os::Process:ide-st-' + k).argv = ['git', 'status', '--porcelain']
     ('os::Process:ide-st-' + k).cwd = this.root
-    ('os::Processes:running').members = concat(${'os::Processes:running'}['members'] or [], ['ide-log-' + k, 'ide-st-' + k])
+    ('os::Process:ide-tag-' + k).argv = ['git', 'describe', '--tags', '--abbrev=0']
+    ('os::Process:ide-tag-' + k).cwd = this.root
+    ('os::Processes:running').members = concat(${'os::Processes:running'}['members'] or [], ['ide-log-' + k, 'ide-st-' + k, 'ide-tag-' + k])
     this.run = k
 
 -- ---- a module ----
@@ -90,7 +104,8 @@ IdeModule.commits getter: sort_by([{'h': c.hash, 'at': c.at, 's': c.subject, 'k'
 IdeModule.last getter: head(this.commits, 5)
 IdeModule.dirty getter: this.name in ${'IdeRepo:main'}['dirty']
 -- the state: what was written wins (`status`: stable, under construction, being rebuilt, parked), else a change not committed says under construction
-IdeModule.auto getter: 'under construction' if this.dirty else 'stable'
+IdeModule.shipping getter: this.path != '' and ${'IdeRepo:main'}['tag_raw'] != '' and not this.dirty and not (this.name in ${'IdeRepo:main'}['since_tag'])
+IdeModule.auto getter: 'under construction' if this.dirty else ('shipping' if this.shipping else 'stable')
 IdeModule.state getter: this.status or this.auto
 IdeModule.first getter: this.commits[len(this.commits) - 1]['at'] if len(this.commits) > 0 else None
 IdeModule.born getter: this.since if this.since != None else this.first
@@ -108,4 +123,4 @@ Boot.started on-setter ide-board-born:
 
 -- ---- what the page reads ----
 IdeBoard.rows getter: [{'id': m.name, 'name': m.name, 'kind': m.kind, 'layer': m.layer, 'state': m.state, 'note': str(m.note or ''), 'branch': str(m.branch or ''), 'since': m.born, 'imports': m.imports, 'used_by': m.used_by, 'worked_by': m.worked_by, 'doc': m.doc, 'dirty': m.dirty, 'commits': m.last, 'classes': m.classes} for m in instances('IdeModule')]
-IdeBoard.data getter: {'modules': sort_by(this.rows, 'name'), 'workers': [{'name': str(w.name or w.key), 'on': w.at} for w in instances('IdeWorker')], 'states': ['stable', 'under construction', 'being rebuilt', 'parked']}
+IdeBoard.data getter: {'modules': sort_by(this.rows, 'name'), 'workers': [{'name': str(w.name or w.key), 'on': w.at} for w in instances('IdeWorker')], 'states': ['shipping', 'stable', 'under construction', 'being rebuilt', 'parked']}

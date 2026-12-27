@@ -16,8 +16,8 @@ export const styleOf = (x) => (Object.prototype.hasOwnProperty.call(STYLES, x) ?
 const PULL = 2.4;   // PROPOSAL: the pull of one cell towards a module imported by one other module
 export const CELL = 3.2, HMAX = 3.0, FLOOR = 3.4, SPAN = 20, NEAR_PIPES = 24, NEAR_NAMES = 14;
 export const REF = { W: 1200, H: 800, pw: 700, ph: 544, pad: 4, core: 1 };   // core: the part of the panel that is reserved (PROPOSAL, NOT APPROVED: all of it, no room behind the panel; it was the middle 50%)   // the reference screen and the centre panel on it (700 x 68vh), with the margin of the hole
-export const ACCENT = { stable: '#6ee7a0', 'under construction': '#f2b45a', 'being rebuilt': '#ff7a70', parked: '#8a97a8' };
-const HULL = { stable: [88, 112, 138], 'under construction': [118, 124, 134], 'being rebuilt': [108, 96, 98], parked: [40, 46, 54] };
+export const ACCENT = { shipping: '#b79cff', stable: '#6ee7a0', 'under construction': '#f2b45a', 'being rebuilt': '#ff7a70', parked: '#8a97a8' };
+const HULL = { shipping: [88, 112, 138], stable: [88, 112, 138], 'under construction': [118, 124, 134], 'being rebuilt': [108, 96, 98], parked: [40, 46, 54] };
 const LIGHT = (() => { const l = [-0.4, 0.8, 0.45], n = Math.hypot(...l); return l.map((c) => c / n); })();
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const KINDS = { engine: ['base', 's'], peer: ['peers', 'n'], pack: ['packs', 'e'], app: ['apps', 'w'] };
@@ -182,17 +182,18 @@ const sideToward = (dx, dz) => (dx > 0 ? 'e' : dx < 0 ? 'w' : dz > 0 ? 's' : 'n'
 /** every face and line of one module's room at its place: the box, the window strip, the door toward its corridor, a vent, then what its state does to the hull */
 export function buildPart(m, at, flags = {}) {
   const sp = partOf(m), st = m.s || 'stable', hull = HULL[st] || HULL.stable, mi = flags.mi, acc = hexRgb(ACCENT[st] || ACCENT.stable);
-  const faces = [], lines = [], { x, z } = at, y0 = at.y || 0, { w, d, h } = sp, lit = st === 'stable' || st === 'under construction';
+  const faces = [], lines = [], { x, z } = at, y0 = at.y || 0, { w, d, h } = sp, lit = st === 'stable' || st === 'shipping' || st === 'under construction';
   const hv = hull.map((c) => c * (0.9 + (sp.hash % 20) / 100)), toward = sideToward((at.pi ?? at.i) - at.i, (at.pj ?? at.j) - at.j);
   box(faces, x, y0, z, w, h, d, hv, {});
   for (const s of ['n', 's', 'e', 'w']) {   // the window strip, on every wall that is not the door's
     const len = (s === 'n' || s === 's' ? w : d) * 0.74;
-    if (s !== toward && lit) onWall(faces, x, z, w, d, s, 0, y0 + h * 0.55, y0 + h * (st === 'stable' ? 0.78 : 0.68), len, st === 'stable' ? [255, 226, 150] : [255, 160, 60], { em: true, win: true });
+    if (s !== toward && lit) onWall(faces, x, z, w, d, s, 0, y0 + h * 0.55, y0 + h * (st === 'stable' || st === 'shipping' ? 0.78 : 0.68), len, st === 'stable' || st === 'shipping' ? [255, 226, 150] : [255, 160, 60], { em: true, win: true });
   }
   const dl = (toward === 'n' || toward === 's' ? w : d);
   onWall(faces, x, z, w, d, toward, 0, y0, y0 + Math.min(h * 0.55, 1.4), Math.min(0.8, dl * 0.4), [14, 18, 24], { door: true });
   box(faces, x - w * 0.28, y0 + h, z + d * 0.22, 0.38, 0.28, 0.38, hv.map((c) => c * 1.1), {});   // a vent
   if (sp.engine) { const [sx, sz] = SIDE[toward]; for (const k of [-1, 1]) box(faces, x - sx * (w / 2 + 0.3) + (sz ? k * w * 0.25 : 0), y0 + 0.2, z - sz * (d / 2 + 0.3) + (sx ? k * d * 0.25 : 0), sz ? 0.55 : 0.6, 0.9, sx ? 0.55 : 0.6, lit ? [150, 200, 240] : [40, 46, 54], { em: lit }); }
+  if (st === 'shipping') { const a = w * 0.52, b = d * 0.52, C = [[-a, -b], [a, -b], [a, b], [-a, b]], rc = hexRgb(ACCENT.shipping); for (let i = 0; i < 4; i++) { const p = C[i], q = C[(i + 1) % 4]; lines.push({ a: [x + p[0], y0 + h + 0.05, z + p[1]], b: [x + q[0], y0 + h + 0.05, z + q[1]], col: rc, w: 1.6, ring: true }); } }   // released: a ring round the roof
   if (st === 'under construction') {   // scaffolding: a cage of lines around and above, a crane with an orange lamp
     const a = w * 0.62, b = d * 0.62, H = h + 0.8, C = [[-a, -b], [a, -b], [a, b], [-a, b]], ac = [242, 180, 90];
     for (let i = 0; i < 4; i++) { const p = C[i], q = C[(i + 1) % 4]; lines.push({ a: [x + p[0], y0, z + p[1]], b: [x + p[0], y0 + H, z + p[1]], col: ac, w: 1 }, { a: [x + p[0], y0 + H, z + p[1]], b: [x + q[0], y0 + H, z + q[1]], col: ac, w: 1 }, { a: [x + p[0], y0 + H * 0.5, z + p[1]], b: [x + q[0], y0 + H * 0.5, z + q[1]], col: ac, w: 0.6 }); }

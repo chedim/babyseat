@@ -113,7 +113,7 @@ fn the_board_is_one_read_with_the_modules_the_workers_and_the_states() {
     assert_eq!(b["kind"], "pack"); assert_eq!(b["state"], "stable"); assert_eq!(b["layer"], 1); assert_eq!(b["commits"][0]["s"], "rebuild b");
     assert_eq!(names(b["imports"].clone()), ["a", "cliffvm"]); assert_eq!(names(b["used_by"].clone()), ["x"]);
     assert_eq!(d["workers"][0]["name"], "babyclaude");
-    assert_eq!(d["states"].as_array().unwrap().len(), 4);
+    assert_eq!(d["states"].as_array().unwrap().len(), 5);
 }
 
 #[test]
@@ -138,4 +138,43 @@ fn a_module_lists_its_classes_and_their_getters_and_setters_from_its_own_text() 
     assert_eq!(h.get("IdeModule:a", "classes"), json!([]), "a pack with no declaration has none");
     let d = h.get("IdeBoard:main", "data");
     assert_eq!(d["modules"].as_array().unwrap().iter().find(|r| r["id"] == "b").unwrap()["classes"][0]["n"], "Bee", "the board carries them");
+}
+
+/// a real git repository over the fixture: a tag, then a commit that touches `a`, then an uncommitted change to `b`; the app `x` is untouched since the tag
+fn git(root: &std::path::Path, args: &[&str]) -> String {
+    let o = std::process::Command::new("git").args(["-c", "user.name=t", "-c", "user.email=t@t"]).args(args).current_dir(root).output().unwrap();
+    assert!(o.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&o.stderr));
+    String::from_utf8_lossy(&o.stdout).to_string()
+}
+
+#[test]
+fn a_module_untouched_since_the_latest_release_tag_is_shipping_and_what_changed_since_is_not() {
+    let root = fixture();
+    git(&root, &["init", "-q"]); git(&root, &["add", "-A"]); git(&root, &["commit", "-q", "-m", "first"]); git(&root, &["tag", "v1.0.0"]);
+    std::fs::write(root.join("membrane/packs/a.c1f"), "PACK a 1\nIMPORT boot 1\n-- changed\n").unwrap(); git(&root, &["commit", "-q", "-am", "a changes"]);
+    std::fs::write(root.join("membrane/packs/b.c1f"), "PACK b 1\nIMPORT a 1\n-- not committed\n").unwrap();
+    let h = host();
+    w(&h, "IdeRepo:main", "root", json!(root.to_string_lossy()));
+    until(&h, "the modules", || h.get("IdeModule:x", "imports") != J::Null && h.get("IdeModule:x", "imports") != json!([]));
+    w(&h, "IdeRepo:main", "status_text", json!(git(&root, &["status", "--porcelain"])));
+    w(&h, "IdeRepo:main", "tag_text", json!(git(&root, &["describe", "--tags", "--abbrev=0"])));
+    w(&h, "IdeRepo:main", "rel_text", json!(git(&root, &["diff", "--name-only", "v1.0.0"])));
+    until(&h, "the states", || h.get("IdeModule:x", "state") == json!("shipping"));
+    assert_eq!(h.get("IdeModule:x", "state"), json!("shipping"), "untouched since the tag and clean");
+    assert_eq!(h.get("IdeModule:a", "state"), json!("stable"), "committed since the tag: not shipping");
+    assert_eq!(h.get("IdeModule:b", "state"), json!("under construction"), "an uncommitted change wins");
+    assert_eq!(h.get("IdeModule:cliffvm", "state"), json!("stable"), "the engine has no file here: unmarked");
+    assert_eq!(h.get("IdeModule:graphlink-fs", "state"), json!("stable"), "a peer too");
+    w(&h, "IdeModule:x", "status", json!("parked")); assert_eq!(h.get("IdeModule:x", "state"), json!("parked"), "a written status wins");
+    let d = h.get("IdeBoard:main", "data"); assert!(d["states"].as_array().unwrap().iter().any(|x| x == "shipping"), "the board lists the state");
+}
+
+#[test]
+fn with_no_release_tag_nothing_is_shipping() {
+    let root = fixture();
+    git(&root, &["init", "-q"]); git(&root, &["add", "-A"]); git(&root, &["commit", "-q", "-m", "first"]);
+    let h = host(); w(&h, "IdeRepo:main", "root", json!(root.to_string_lossy()));
+    until(&h, "the modules", || h.get("IdeModule:x", "imports") != J::Null && h.get("IdeModule:x", "imports") != json!([]));
+    w(&h, "IdeRepo:main", "status_text", json!("")); w(&h, "IdeRepo:main", "tag_text", json!("")); w(&h, "IdeRepo:main", "rel_text", json!(""));
+    assert_eq!(h.get("IdeModule:x", "state"), json!("stable"));
 }
