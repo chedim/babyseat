@@ -1,12 +1,12 @@
 #!/bin/sh
 # Deploys the packs and apps of a commit to a running seat (docs/memo-deploy.md): backup, only the files that differ, ONE restart, the checks, a rollback when one fails.
-#   MEMO_HOST=<ssh host> MEMO_UNIT=<systemd unit> MEMO_DIR=<the seat's folder on the target: dist/ and data/> MEMO_PORT=<the door's port> \
+#   MEMO_HOST=<ssh host> MEMO_UNIT=<systemd unit> MEMO_DIR=<the seat's folder on the target: dist/ and data/> MEMO_PORT=<the door's port> MEMO_DOOR_HOST=<the address the seat binds> \
 #     scripts/memo_deploy.sh <commit> --wait <s> --quiet-for <s> --min-gap <min> --boot-wait <s> [--dry-run]
 # Nothing has a default: the owner passes every number. The target needs sh, python3 (sqlite3 module), curl, systemctl, journalctl, ps.
 set -eu
 root=$(cd "$(dirname "$0")/.." && pwd)
 die() { echo "memo_deploy: $1" >&2; exit 1; }
-: "${MEMO_HOST:?MEMO_HOST: the ssh host}"; : "${MEMO_UNIT:?MEMO_UNIT}"; : "${MEMO_DIR:?MEMO_DIR}"; : "${MEMO_PORT:?MEMO_PORT}"
+: "${MEMO_HOST:?MEMO_HOST: the ssh host}"; : "${MEMO_UNIT:?MEMO_UNIT}"; : "${MEMO_DIR:?MEMO_DIR}"; : "${MEMO_PORT:?MEMO_PORT}"; : "${MEMO_DOOR_HOST:?MEMO_DOOR_HOST: the address the seat binds}"
 commit=${1:?usage: memo_deploy.sh <commit> --wait <s> --quiet-for <s> --min-gap <min> --boot-wait <s> [--dry-run]}; shift
 wait=; qfor=; gap=; boot=; dry=0
 while [ $# -gt 0 ]; do
@@ -53,7 +53,7 @@ fail=
 check() { [ -n "$fail" ] || { eval "$2" || fail=$1; }; }
 t0=$(date +%s); code=000
 while [ $(( $(date +%s) - t0 )) -lt "$boot" ]; do
-  code=$(r "curl -s -o /dev/null -w %{http_code} http://127.0.0.1:$MEMO_PORT/" || true)
+  code=$(r "curl -s -o /dev/null -w %{http_code} http://$MEMO_DOOR_HOST:$MEMO_PORT/" || true)
   case $code in 200|401) break;; esac; sleep 1
 done
 qc() { r "python3 -I -c \"import sqlite3; print(sqlite3.connect('$MEMO_DIR/data/seat.sqlite').execute('pragma quick_check').fetchone()[0])\""; }

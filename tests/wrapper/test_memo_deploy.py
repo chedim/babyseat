@@ -11,7 +11,7 @@ STUBS = {
     "sudo": 'shift; exec "$@"',
     "systemctl": 'echo "systemctl $*" >> "$FAKE/calls"\ncase "$1" in cat) echo "Environment=${UNIT_ENV:-PYTHONSAFEPATH=1}";; show) case "$*" in *MainPID*) echo 4242;; *) echo 0;; esac;; is-active) echo active;; esac',
     "ps": 'case "$*" in *etimes*) echo "${AGE:-100000}";; *) echo " 1000 1.5";; esac',
-    "curl": 'echo 401',
+    "curl": 'echo "$*" >> "$FAKE/curl"; echo 401',
     "journalctl": 'echo "${JOURNAL:-started}"',
     "sleep": 'if [ -n "${BUSY:-}" ]; then python3 -I -c "import sqlite3,sys; c=sqlite3.connect(sys.argv[1]); c.execute(\'insert into c_journal(k,body) values (hex(randomblob(4)),1)\'); c.commit()" "$FAKE/data/seat.sqlite"; fi',
 }
@@ -32,7 +32,7 @@ def fake(t: Path, drift: bool = True) -> dict:
     if drift:
         (memo / "dist" / "packs" / "boot.c1f").write_text("old\n")
         (memo / "dist" / "packs" / "extra_on_target.c1f").write_text("x\n")
-    return {**os.environ, "PATH": f"{t / 'bin'}:{os.environ['PATH']}", "FAKE": str(memo), "MEMO_HOST": "h", "MEMO_UNIT": "u", "MEMO_DIR": str(memo), "MEMO_PORT": "1"}
+    return {**os.environ, "PATH": f"{t / 'bin'}:{os.environ['PATH']}", "FAKE": str(memo), "MEMO_HOST": "h", "MEMO_UNIT": "u", "MEMO_DIR": str(memo), "MEMO_PORT": "1", "MEMO_DOOR_HOST": "192.0.2.7"}
 
 
 def run(script, env, *a):
@@ -113,3 +113,17 @@ def test_scopes_two_and_three_are_refused_as_undecided_and_scope_one_removes_the
         assert r.returncode == 0 and "no backup" in r.stdout and calls(env).count("stop u") == 1 and calls(env).count("start u") == 1, r.stderr
         c = sqlite3.connect(Path(env["FAKE"]) / "data" / "seat.sqlite")
         assert c.execute("select count(*) from sqlite_master").fetchone()[0] == 0
+
+
+def test_the_door_is_checked_at_the_address_the_owner_names_never_at_loopback():
+    # the seat binds the LAN address (--bind), so 127.0.0.1 never answers on Memo: a deploy rolled back a good boot on it (12-27)
+    for what in ("wipe", "deploy"):
+        with tempfile.TemporaryDirectory() as t:
+            env = fake(Path(t))
+            r = run("memo_wipe.sh", env, "1", "--boot-wait", "2", "--yes-wipe") if what == "wipe" else deploy(env)
+            assert r.returncode == 0, r.stderr
+            urls = (Path(env["FAKE"]) / "curl").read_text()
+            assert "http://192.0.2.7:1/" in urls and "127.0.0.1" not in urls, (what, urls)
+            env.pop("MEMO_DOOR_HOST")
+            r = run("memo_wipe.sh", env, "1", "--boot-wait", "2", "--yes-wipe") if what == "wipe" else deploy(env)
+            assert r.returncode != 0 and "MEMO_DOOR_HOST" in r.stderr, (what, r.stderr)

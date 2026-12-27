@@ -2,7 +2,7 @@
 
 Two commands, run from a checkout, against a seat on another machine over ssh. Both are shell (the deploy is host-side); the behaviour of the seat stays in c1f. Nothing has a default: the target and every number come from the owner. No token is read by the scripts and nothing of the chat is printed (counts, ids, paths and codes only).
 
-Target, by environment: `MEMO_HOST` (an ssh host or alias), `MEMO_UNIT` (the systemd unit), `MEMO_DIR` (the seat's folder: `dist/` the program with `packs/` and `apps/`, `data/` the store `seat.sqlite`), `MEMO_PORT` (the door). The target needs `sh`, `python3` (its `sqlite3` module: there is no sqlite3 command), `curl`, `systemctl`, `journalctl`, `ps`, and `sudo -n` for stop, start and restart. The machine that runs the scripts needs `git`.
+Target, by environment: `MEMO_HOST` (an ssh host or alias), `MEMO_UNIT` (the systemd unit), `MEMO_DIR` (the seat's folder: `dist/` the program with `packs/` and `apps/`, `data/` the store `seat.sqlite`), `MEMO_PORT` (the door) at `MEMO_DOOR_HOST` (the address the seat binds with `--bind`: a seat bound to the LAN address does not answer on 127.0.0.1). The target needs `sh`, `python3` (its `sqlite3` module: there is no sqlite3 command), `curl`, `systemctl`, `journalctl`, `ps`, and `sudo -n` for stop, start and restart. The machine that runs the scripts needs `git`.
 
 ## `scripts/memo_deploy.sh <commit> --wait <s> --quiet-for <s> --min-gap <min> --boot-wait <s> [--dry-run]`
 
@@ -13,7 +13,7 @@ Target, by environment: `MEMO_HOST` (an ssh host or alias), `MEMO_UNIT` (the sys
 5. Backups, before the first byte is changed: `dist` is copied to `dist.pre-<HHMMSS>` (`cp -a`), the store to `data/backups/seat-<HHMMSS>.sqlite` (the sqlite3 module's `backup`, consistent while the seat runs).
 6. Each changed file is written as `<name>.new`, then moved over.
 7. Exactly one `systemctl restart <unit>`.
-8. Checks, within `--boot-wait` seconds for the door: the door answers 200 (401 without a token counts as up); `PRAGMA quick_check` is `ok`; the target's files match the commit's; the unit is `active`; the journal since the restart has no `SIGSEGV`, `SIGABRT` or `Traceback`; `NRestarts` is 0. RSS and CPU of the main process are printed.
+8. Checks, within `--boot-wait` seconds for the door: the door answers 200 at `MEMO_DOOR_HOST:MEMO_PORT` (401 without a token counts as up); `PRAGMA quick_check` is `ok`; the target's files match the commit's; the unit is `active`; the journal since the restart has no `SIGSEGV`, `SIGABRT` or `Traceback`; `NRestarts` is 0. RSS and CPU of the main process are printed.
 9. A failed check rolls back: `dist` moves to `dist.failed-<HHMMSS>`, `dist.pre-<HHMMSS>` moves back, the unit is stopped and started. The store is NOT restored (a failed boot may not have touched it; the backup path is printed): that is the owner's call.
 
 ## `scripts/memo_wipe.sh <1|2|3> --boot-wait <s> [--yes-wipe]`
