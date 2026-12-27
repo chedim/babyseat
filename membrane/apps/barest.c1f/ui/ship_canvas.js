@@ -329,17 +329,20 @@ export function faceRect(cam, W, H, B, up, M = FLAT_MARGIN) {
   return r.x1 - r.x0 > 0 && r.y1 - r.y0 >= FLAT_ROW ? r : null;
 }
 /** cells laid flat in a rectangle: NC columns, rows of at least FLAT_ROW px (at most 2), a last `+N more` cell when they do not fit; returns [{x, y, w, h, t, d, o}] */
-export function flatLayout(cells, r0, avoid = []) {
-  let r = r0 && { ...r0 }; for (const o of avoid) if (r && o.y0 < r.y1 && o.y1 > r.y0 && o.x1 > r.x0 && o.x0 < r.x1) { if ((o.x0 + o.x1) / 2 < (r.x0 + r.x1) / 2) r.x0 = Math.max(r.x0, o.x1 + FLAT_MARGIN); else r.x1 = Math.min(r.x1, o.x0 - FLAT_MARGIN); }   // the page's own panels (the status bar) are not covered: the cells take the rest of the rectangle
+export function flatLayout(cells, r) {
   if (!r || r.x1 - r.x0 < NC * 40 || !cells.length) return []; const rows = Math.max(1, Math.min(2, Math.floor((r.y1 - r.y0) / FLAT_ROW))), rh = Math.min(44, (r.y1 - r.y0) / rows), cw = (r.x1 - r.x0) / NC, cap = rows * NC, list = cells.length > cap ? [...cells.slice(0, cap - 1), { t: '+' + (cells.length - cap + 1) + ' more' }] : cells;
   return list.map((c, i) => ({ x: r.x0 + (i % NC) * cw, y: r.y0 + Math.floor(i / NC) * rh, w: cw, h: rh, t: c.t, back: c.back, lens: c.lens }));
+}
+/** THE TILE (docs/babycode.md, "One tile component"): the face of a member and its state strip along the bottom, the one builder for the main grid and for every raised grid; `rectAt(f, t)` is the quad from the fraction f to t of the tile's height; `m` is {n, k, s} (name, kind, state: the icon, the name and the colours come from it) and `props` the face flags of the caller (its part, its cell) */
+function tileFaces(out, ctr, rectAt, m, props) {
+  const st = m.s || 'stable', col = HULL[st] || HULL.stable, acc = hexRgb(ACCENT[st] || ACCENT.stable);
+  face(out, ctr, rectAt(0, 1), col, { ...props, st: BG, tile: true, m }); face(out, ctr, rectAt(0, STRIP), acc, { mi: props.mi, em: true, ...(props.n ? { n: props.n } : {}), accent: true, layer: props.layer, lvl: props.lvl });   // the state strip is part of the tile: no hit of its own
 }
 export function layMenu(built, ms, ex = {}) {
   const M = built.menu, w = (2 * CAGE) / NC, G = M.groups, gi = Math.max(0, Math.min(G.length - 1, ms.g | 0)), lay = {}, rows = [], badges = [];
   for (const p of built.parts) p.faces = [];
   const tile = (p, poly, n, mid) => {
-    const m = p.m, st = m.s || 'stable', col = HULL[st] || HULL.stable, acc = hexRgb(ACCENT[st] || ACCENT.stable), ctr = mid.map((c) => c * 2);
-    face(p.faces, ctr, poly(0, 1), col, { mi: p.mi, st: BG, tile: true, n }); face(p.faces, ctr, poly(0, STRIP), acc, { mi: p.mi, em: true, n, accent: true });   // the state strip is part of the tile: no hit of its own
+    tileFaces(p.faces, mid.map((c) => c * 2), poly, p.m, { mi: p.mi, n });
   };
   if (G.length) {
     const cur = G[gi];
@@ -370,7 +373,7 @@ export function layMenu(built, ms, ex = {}) {
     sg.forEach((g, i) => { const r = i; if (r >= NR) return; const a1 = -CAGE - off, a0 = a1 - LISTW, v1 = VTOP - r * w, v0 = v1 - w, poly = stripPoly(a0, a1, v0, v1), kc = hexRgb(KCOL[g.k] || '#8a97a8');
       built.subRows.push({ i, label: g.label || plural(g.k), n: g.n, poly }); face(built.extra, [-31, 0, 0], poly, i === 0 ? [60, 104, 170] : [36, 56, 92], { mi: -1, n: [1, 0, 0], subrow: i, st: BG, layer: 2 }); face(built.extra, [-31, 0, 0], stripPoly(a0, a1, v0, v0 + (v1 - v0) * STRIP), kc, { mi: -1, n: [1, 0, 0], em: true, layer: 2 }); }); built.subE = e; } else built.subE = 0;
   // the FLOOR and the CEILING are surfaces of the cage; what they hold (the selection's details, the global status feed) is laid FLAT over them at render (`flatLayout`), never through their perspective
-  built.floorSrc = ex.details || []; built.ceilSrc = ex.feed || [];
+  built.floorSrc = ex.details || [];
   for (const y of [-VTOP, VTOP]) face(built.extra, [0, y * 2, 0], [[-CAGE, y, -CAGE], [CAGE, y, -CAGE], [CAGE, y, CAGE], [-CAGE, y, CAGE]], [16, 24, 38], { mi: -1, n: [0, y > 0 ? -1 : 1, 0], em: true, layer: 0 });
   built.lay = lay; built.rows = rows; built.badges = badges; built.gi = gi;
 }
@@ -395,7 +398,7 @@ export function ringOrder(cols = POP_COLS, rows = POP_ROWS, mirror = false) {
 export function subCells(node, cap = POP_COLS * POP_ROWS - 1, off = 0) {
   if (!node || !Array.isArray(node.mods) || !node.mods.length) return null;
   const g = groupsOf(node.mods, node.structure)[0]; if (!g) return [];
-  const rest = g.ids.slice(off), all = rest.slice(0, cap).map((i) => ({ t: node.mods[i].n, k: node.mods[i].k, id: node.mods[i].n })); if (rest.length <= cap) return all;
+  const rest = g.ids.slice(off), all = rest.slice(0, cap).map((i) => ({ t: node.mods[i].n, k: node.mods[i].k, s: node.mods[i].s, id: node.mods[i].n })); if (rest.length <= cap) return all;
   return [...all.slice(0, cap - 1), { t: '+' + (rest.length - cap + 1) + ' more', k: 'more', id: null }];
 }
 /** the members the raised grid shows per page (the wheel over it moves the window by this many) and how many there are */
@@ -406,7 +409,7 @@ export function subChain(v) { const out = []; for (let n = v && v.sub; n && Arra
 export const LENSES = ['contents', 'imports', 'imported by'];
 /** the cells of a lens other than contents: the modules the part imports (m.i) or is imported by (m.u), each a jump */
 export function lensCells(built, m, lens, cap = POP_COLS * POP_ROWS - 1, off = 0) {
-  const by = new Map(built.parts.map((p) => [p.m.n, p.m])), names = [...new Set((lens === 1 ? m.i : m.u) || [])], rest = names.slice(off), all = rest.slice(0, cap).map((n) => ({ t: n, k: (by.get(n) || {}).k, id: n }));
+  const by = new Map(built.parts.map((p) => [p.m.n, p.m])), names = [...new Set((lens === 1 ? m.i : m.u) || [])], rest = names.slice(off), all = rest.slice(0, cap).map((n) => ({ t: n, k: (by.get(n) || {}).k, s: (by.get(n) || {}).s, id: n }));
   return rest.length <= cap ? all : [...all.slice(0, cap - 1), { t: '+' + (rest.length - cap + 1) + ' more', k: 'more', id: null }];
 }
 /** the deepest selected thing's details: the info of the last previewed level that has a selection, else the part's own */
@@ -419,17 +422,18 @@ export function wrapName(t, per) {
 /** the window of the ring pattern around its centre cell, in cells: how far it reaches left, right, up and down of the centre's middle */
 const KCOLS = { getter: [30, 78, 96], 'lazy getter': [60, 70, 110], setter: [90, 62, 70], class: [38, 54, 82], more: [30, 40, 60] };
 /** one raised grid over the tile `T`: a LEG up from the tile to the CENTRE cell (the selected component, highlighted) and the ring pattern of `cells` around it on a plane facing the viewer; the cells are `cw` wide and `ch` high (the parent's own tile size at full growth) with a small gap; the pattern's window is POP_COLS x POP_ROWS cells with the centre at column 1, row 1; returns the window's half sizes and each cell's quad */
-function ringHat(faces, geo, T, centre, cx0, cy0, cz, cw, ch, node, col, st, lvl, cellsOver) {
+function ringHat(faces, geo, T, centre, cx0, cy0, cz, cw, ch, node, col, st, lvl, cellsOver, cm) {
   const cells = cellsOver || subCells(node) || [], ord = ringOrder();   // the centre cell sits at (cx0, cy0)
   const rect = (c, r, k) => { const x = cx0 + c * cw, y = cy0 - r * ch, gx = 0.04 * cw, gy = 0.04 * ch; return [[x - cw / 2 + gx, y - ch / 2 + gy, cz + k], [x + cw / 2 - gx, y - ch / 2 + gy, cz + k], [x + cw / 2 - gx, y + ch / 2 - gy, cz + k], [x - cw / 2 + gx, y + ch / 2 - gy, cz + k]]; };
   const C = rect(0, 0, 0.02), ctr = T.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4, a[2] + q[2] / 4], [0, 0, 0]), inner = [(ctr[0] + cx0) / 2, (ctr[1] + cy0) / 2, (ctr[2] + cz) / 2];
   for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(faces, inner, [T[i], T[j], C[j], C[i]], col.map((x) => x * 0.8), { mi: -1, leg: true, layer: 3 }); }   // the extrusion of the centre tile only: no outline
   const out = [];
-  face(faces, [cx0, cy0, cz - 1 + lvl * 0.01], C, [52, 92, 150], { mi: -1, cell: lvl * 1000, lvl, em: true, layer: 3 });
-  out.push({ q: C, t: centre, id: centre, k: 'centre', asp: ch / cw, sel: true, centre: true, rc: { c: 0, r: 0 } });
+  const at = (q) => (f, t) => [[q[0][0], q[0][1] + (q[3][1] - q[0][1]) * f, q[0][2]], [q[1][0], q[1][1] + (q[3][1] - q[1][1]) * f, q[1][2]], [q[1][0], q[1][1] + (q[3][1] - q[1][1]) * t, q[1][2]], [q[0][0], q[0][1] + (q[3][1] - q[0][1]) * t, q[0][2]]].map((p, i) => (i < 2 ? p : p)), ctr0 = [cx0, cy0, cz - 1 + lvl * 0.01];
+  tileFaces(faces, ctr0, at(C), cm || { n: centre, k: '', s: st }, { mi: -1, cell: lvl * 1000, lvl, layer: 3, ring: true });
+  out.push({ q: C, t: centre, id: centre, k: 'centre', s: (cm && cm.s) || st, asp: ch / cw, sel: true, centre: true, rc: { c: 0, r: 0 } });
   cells.forEach((cl, i) => { const o = ord[i + 1]; if (!o) return; const q = rect(o.c, o.r, 0.02), sel = node && node.sel === cl.id;
-    face(faces, [cx0, cy0, cz - 1 + lvl * 0.01], q, sel ? [52, 92, 150] : KCOLS[cl.k] || KCOLS.class, { mi: -1, cell: i + 1 + lvl * 1000, ...(cl.id == null ? {} : { sub: cl.id }), lvl, em: true, layer: 3 });
-    out.push({ q, t: cl.t, id: cl.id, k: cl.k, asp: ch / cw, sel, rc: { c: o.c, r: o.r } });
+    tileFaces(faces, ctr0, at(q), { n: cl.t, k: cl.k, s: cl.s }, { mi: -1, cell: i + 1 + lvl * 1000, ...(cl.id == null ? {} : { sub: cl.id }), lvl, layer: 3, ring: !!sel });
+    out.push({ q, t: cl.t, id: cl.id, k: cl.k, s: cl.s, asp: ch / cw, sel, rc: { c: o.c, r: o.r } });
   });
   geo.hats.push({ lvl, cells: out, node, hat: [[cx0 - WIN.l * cw, cy0 - WIN.d * ch, cz], [cx0 + WIN.r * cw, cy0 - WIN.d * ch, cz], [cx0 + WIN.r * cw, cy0 + WIN.u * ch, cz], [cx0 - WIN.l * cw, cy0 + WIN.u * ch, cz]], rect: { cx0, cy0, cw, ch } }); return { cells: out, cw, ch };
 }
@@ -456,12 +460,12 @@ function popOf(built, v, pop, scr) {
   const T = [stripPt(L.u0, L.v0), stripPt(L.u1, L.v0), stripPt(L.u1, L.v1), stripPt(L.u0, L.v1)], st = part.m.s || 'stable', col = HULL[st] || HULL.stable, faces = [], geo = { tile: T, hats: [] };
   const gg = g * g * (3 - 2 * g), fx = cx + (0 - cx) * gg, fy = cy + (0 - cy) * gg, fz = cz + (-CAGE + 0.02 - cz) * gg, grow = 1 + gg * ((NC * w) / ((WIN.l + WIN.r) * cw0 * sc) - 1);   // growth: the pattern's window becomes the whole front grid
   geo.leg = D;
-  const deep = chain.length - 1, o = ringHat(faces, geo, T, pop.id, fx, fy, fz, cw0 * sc * grow, ch0 * sc * grow, node, col, st, 0, deep <= 0 && pop.lens ? lensCells(built, part.m, pop.lens, POP_COLS * POP_ROWS - 1, pop.off | 0) : deep === 0 && pop.off ? subCells(node, POP_COLS * POP_ROWS - 1, pop.off) : null);
+  const deep = chain.length - 1, o = ringHat(faces, geo, T, pop.id, fx, fy, fz, cw0 * sc * grow, ch0 * sc * grow, node, col, st, 0, deep <= 0 && pop.lens ? lensCells(built, part.m, pop.lens, POP_COLS * POP_ROWS - 1, pop.off | 0) : deep === 0 && pop.off ? subCells(node, POP_COLS * POP_ROWS - 1, pop.off) : null, { n: pop.id, k: part.m.k, s: part.m.s });
   let outer = { c: [fx, fy, fz], cw: cw0 * sc * grow, ch: ch0 * sc * grow, cells: o.cells };
   for (let d = 1; d < chain.length && !g; d++) {   // a nested grid: the selected cell of the grid outside is ITS centre, its members around it, smaller, inside that grid's rect and a little nearer
     const cell = outer.cells.find((c) => c.sel && !c.centre); if (!cell) break; const nn = chain[d], q = cell.q, qx = (q[0][0] + q[1][0]) / 2, qy = (q[0][1] + q[3][1]) / 2, cw1 = outer.cw * POP_INNER, ch1 = outer.ch * POP_INNER;
     let icx = Math.max(outer.c[0] - WIN.l * outer.cw + WIN.l * cw1, Math.min(outer.c[0] + WIN.r * outer.cw - WIN.r * cw1, qx)), icy = Math.max(outer.c[1] - WIN.d * outer.ch + WIN.d * ch1, Math.min(outer.c[1] + WIN.u * outer.ch - WIN.u * ch1, qy)); const icz = Math.min(-POP_EYE, outer.c[2] + D);   /* the stem of every grid is the SAME length as the first one's (D): a constant, not a fraction of the shrinking nested size */ let cwn = cw1, chn = ch1; if (scr && !g) { const [fx2, fy2, sc2] = fitScreen(scr, icx, icy, icz, cw1, ch1); icx = fx2; icy = fy2; cwn = cw1 * sc2; chn = ch1 * sc2; }   /* a nested grid is nearer than its parent: it is fitted to the window too */
-    if (pop.lens) break; const o2 = ringHat(faces, geo, q, cell.id, icx, icy, icz, cwn, chn, nn, col, st, d, d === deep && pop.off ? subCells(nn, POP_COLS * POP_ROWS - 1, pop.off) : null); outer = { c: [icx, icy, icz], cw: cwn, ch: chn, cells: o2.cells };
+    if (pop.lens) break; const o2 = ringHat(faces, geo, q, cell.id, icx, icy, icz, cwn, chn, nn, col, st, d, d === deep && pop.off ? subCells(nn, POP_COLS * POP_ROWS - 1, pop.off) : null, { n: cell.id, k: cell.k, s: cell.s }); outer = { c: [icx, icy, icz], cw: cwn, ch: chn, cells: o2.cells };
   }
   geo.details = deepInfo(v, part.m); geo.chain = chain.length;
   return { faces, geo };
@@ -541,7 +545,7 @@ export const iconBox = (q) => { const c = cornersOf(q), at = (u, v) => [c.tl[0] 
 function drawIcons(ctx, tiles, built) {
   const out = [];
   for (const tl of tiles) {
-    const k = built.parts[tl.mi].m.k, ic = ICONS[k], mk = MARKS[k]; if (!(ic || mk) || tl.pts.length < 4 || !ctx.transform) continue;
+    const k = (tl.m || built.parts[tl.mi].m).k, ic = ICONS[k], mk = MARKS[k]; if (!(ic || mk) || tl.pts.length < 4 || !ctx.transform) continue;
     const c = cornersOf(tl.pts), ex = [(c.tr[0] - c.tl[0]) / 100, (c.tr[1] - c.tl[1]) / 100], ey = [(c.bl[0] - c.tl[0]) / 100, (c.bl[1] - c.tl[1]) / 100]; if (Math.hypot(ex[0], ex[1]) * 100 < 20) continue;
     ctx.save(); ctx.transform(ex[0], ex[1], ey[0], ey[1], c.tl[0], c.tl[1]); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     if (ic) ic(ctx, 6, 6); else { ctx.font = '700 13px system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.fillText(mk, 6, 6); }
@@ -552,7 +556,7 @@ function drawIcons(ctx, tiles, built) {
 /** one frame of a built station on a 2D context; returns {hits: [{poly, mi}] in draw order, faces, lines} */
 export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   // `peel` {alpha, clear}: one layer of a level step (docs/babycode.md, the wheel un-layers)
   built.subNode = v && v.pop && v.pop.k > 0 ? subChain(v).slice(-1)[0] || null : null; built.popK = v && v.pop ? v.pop.k : 0;
-  { const pm = v && v.pop && v.pop.k > 0.05 ? built.parts.find((p) => p.m.n === v.pop.id) : null; if (built.menu) layMenu(built, (v && v.menu) || { g: 0, pf: 0 }, { details: pm ? [{ t: 'Lens: ' + LENSES[(v.pop.lens | 0) % 3] + '  (Tab)', lens: true }, ...deepInfo(v, pm.m)] : null, feed: v && Array.isArray(v.ceil) ? v.ceil : null }); }
+  { const pm = v && v.pop && v.pop.k > 0.05 ? built.parts.find((p) => p.m.n === v.pop.id) : null; if (built.menu) layMenu(built, (v && v.menu) || { g: 0, pf: 0 }, { details: pm ? [{ t: 'Lens: ' + LENSES[(v.pop.lens | 0) % 3] + '  (Tab)', lens: true }, ...deepInfo(v, pm.m)] : null}); }
   const B = basis(cam), sel = v && v.sel, mods = built.parts.map((p) => p.m), si = mods.findIndex((m) => m.n === sel), S = si >= 0 ? mods[si] : null;
   const near = (m) => !S || m.n === S.n || (v.depn ? m.n === v.depn : (S.i || []).includes(m.n) || (S.u || []).includes(m.n));
   const dim = (m) => (near(m) && (v.pick == null || m.s === v.pick) ? 0 : 0.62);
@@ -575,7 +579,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   built.popGeo = null; let popMi = -1;
   if (built.cage && v && v.pop && v.pop.k > 0 && built.lay && built.lay[v.pop.id]) { const g = popOf(built, v, v.pop, { W, H, project: (p) => project(cam, W, H, p, B), ppu: (H / 2) / Math.tan(cam.fov / 2) / (CAGE * 0.97) }); if (g) { built.popGeo = g.geo; popMi = built.parts.findIndex((p) => p.m.n === v.pop.id); for (const f of g.faces) take(f, f.leg ? popMi : -1, 0); } }
   draw.sort((p, q) => p.layer - q.layer || q.z - p.z);   // a layer is drawn over the one below whatever the depth of their centres (the sub-menu's panel over the list, the hat over everything)
-  const hits = [], tiles = [], legs = []; let nf = 0;
+  const hits = [], tiles = [], legs = [], rings = []; let nf = 0;
   ctx.lineJoin = 'round';
   for (const d of draw) {
     const f = d.f, shade = f.em ? 1 : 0.38 + 0.62 * Math.max(0, dot(f.n, LIGHT)), hot = d.mi === hover && hover >= 0 ? 1.3 : 1, isSel = d.mi === si && si >= 0;
@@ -584,10 +588,12 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     ctx.closePath();
     ctx.fillStyle = rgb(f.col, shade * hot * (isSel ? 1.25 : 1), d.dm); ctx.fill(); nf++;
     if (f.st) { const pl = built.cage && d.mi >= 0 && built.parts[d.mi].m.p; ctx.strokeStyle = pl ? '#7d8da1' : rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; if (ctx.setLineDash) ctx.setLineDash(pl ? [6, 4] : []); ctx.stroke(); if (pl && ctx.setLineDash) ctx.setLineDash([]); }   // a planned part is a blueprint: a dashed outline (6 on, 4 off: PROPOSALS) else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
-    if (f.tile) tiles.push({ mi: d.mi, pts: d.pts });
+    if (f.tile) tiles.push({ mi: d.mi, pts: d.pts, m: f.m && d.mi < 0 ? f.m : undefined });
+    if (f.ring) rings.push(d.pts);
     if (f.leg) legs.push(d.pts.flatMap((p) => [p[0], p[1]]));
     if (d.mi >= 0 && !f.pod && !f.accent) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi }); else if (f.tab !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, tab: f.tab }); else if (f.row !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, grp: f.row }); else if (f.hat) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: popMi, hat: true }); else if (f.cell !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: f.dep || f.sub ? -1 : popMi, cell: f.cell, dep: f.dep, sub: f.sub, hat: f.lvl !== undefined }); else if (f.floor) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, cell: -1 });
   }
+  for (const q of rings) { ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); }   // the selected tile of a raised grid carries the same white ring as the selected tile of the wall
   ctx.lineWidth = 0.6;   // the glass: faint, over the rooms, with its lines
   for (const d of ghosts) { ctx.beginPath(); ctx.moveTo(d.pts[0][0], d.pts[0][1]); for (let i = 1; i < d.pts.length; i++) ctx.lineTo(d.pts[i][0], d.pts[i][1]); ctx.closePath(); ctx.fillStyle = 'rgba(150,200,230,.07)'; ctx.fill(); ctx.strokeStyle = 'rgba(170,210,240,.28)'; ctx.stroke(); nf++; }
   const seg = (a, b, col, w, alpha) => {
@@ -613,11 +619,8 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
       }
     }
   }
-  built.flat = { floor: flatLayout(built.floorSrc || [], faceRect(cam, W, H, B, false)), ceil: flatLayout(built.ceilSrc || [], faceRect(cam, W, H, B, true), built.avoid || []) };
-  for (const [list, tag] of [[built.flat.floor, 100], [built.flat.ceil, 200]]) list.forEach((c, i) => { ctx.fillStyle = c.back ? 'rgb(60,48,22)' : c.lens ? 'rgb(28,70,96)' : 'rgb(24,36,56)'; ctx.fillRect(c.x + 1, c.y + 1, c.w - 2, c.h - 2); ctx.save(); ctx.beginPath(); ctx.rect(c.x + 1, c.y + 1, c.w - 2, c.h - 2); ctx.clip(); ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = '#dfe8f2'; const ls = wrapName(c.t, Math.max(3, Math.floor((c.w - 12) / 6.3))); ls.forEach((t, k) => ctx.fillText(t, c.x + 6, c.y + c.h / 2 + (k - (ls.length - 1) / 2) * 13)); ctx.restore(); hits.push({ poly: [c.x, c.y, c.x + c.w, c.y, c.x + c.w, c.y + c.h, c.x, c.y + c.h], mi: -1, cell: tag + i, back: c.back, lens: c.lens }); });
-  if (built.popGeo && v.pop.k > 0.85) {   // the hat's sub-tiles and the floor's details: flat labels on the squarely-facing hat and on the floor panel
-    for (const h of built.popGeo.hats) for (const c of h.cells) { const q = c.q.map((p) => project(cam, W, H, p, B)); if (q.every(Boolean)) { const wpx = Math.abs(q[1][0] - q[0][0]), per = Math.max(3, Math.floor((wpx - 8) / 6.3)); skewText(ctx, q, c.asp, wrapName(c.t, per).map((t) => ({ t, col: c.sel ? '#ffffff' : '#dfe8f2' })), { left: true }); } }
-  }
+  built.flat = { floor: flatLayout(built.floorSrc || [], faceRect(cam, W, H, B, false)) };
+  for (const [list, tag] of [[built.flat.floor, 100]]) list.forEach((c, i) => { ctx.fillStyle = c.back ? 'rgb(60,48,22)' : c.lens ? 'rgb(28,70,96)' : 'rgb(24,36,56)'; ctx.fillRect(c.x + 1, c.y + 1, c.w - 2, c.h - 2); ctx.save(); ctx.beginPath(); ctx.rect(c.x + 1, c.y + 1, c.w - 2, c.h - 2); ctx.clip(); ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = '#dfe8f2'; const ls = wrapName(c.t, Math.max(3, Math.floor((c.w - 12) / 6.3))); ls.forEach((t, k) => ctx.fillText(t, c.x + 6, c.y + c.h / 2 + (k - (ls.length - 1) / 2) * 13)); ctx.restore(); hits.push({ poly: [c.x, c.y, c.x + c.w, c.y, c.x + c.w, c.y + c.h, c.x, c.y + c.h], mi: -1, cell: tag + i, back: c.back, lens: c.lens }); });
   if (tabs.length) {   // the tabs' labels: the full name of the level, wrapped to the tab's width on up to two lines
     ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
     for (const t of tabs) { const pts = t.poly.map((q) => project(cam, W, H, q, B)); if (!pts.every(Boolean)) continue; const sc = textBasis(pts, 0.25).w / 100, words = String(t.label).split(/(?<=[ ._-])/), lines = ['']; ctx.font = 12 / sc + 'px system-ui, sans-serif'; for (const wd of words) { const cur = lines[lines.length - 1]; if (cur && ctx.measureText(cur + wd).width > 94) lines.push(wd); else lines[lines.length - 1] = cur + wd; } skewText(ctx, pts, 0.25, lines.map((t2) => ({ t: t2, col: t.cur ? '#ffffff' : '#9fb0c4' }))); }
@@ -632,7 +635,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     for (const b of built.badges) { const a = Math.max(b.a - CAGE + 0.5, -CAGE + 0.3), P = stripPt(a, b.v); { const q0 = at(P); if (q0 && underHat(q0[0], q0[1])) continue; } const P2 = stripPt(a + 0.4, b.v), ex = [P2[0] - P[0], P2[1] - P[1], P2[2] - P[2]].map((c) => c / 0.4); wallLine(ctx, cam, W, H, B, b.t, P, ex, [0, 1, 0], 14, '#7cc4ff'); }
     ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
-  if (built.cage) { const clear = hatC.length ? tiles.filter((t) => { const q = t.pts, cx = q.reduce((a2, b) => a2 + b[0], 0) / q.length, cy = q.reduce((a2, b) => a2 + b[1], 0) / q.length; return !underHat(cx, cy); }) : tiles, names = tileNames(ctx, clear, built, si, hover); /* a parent tile under the raised grid is drawn without its name and icon */ const icons = drawIcons(ctx, clear, built); if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles, icons }; }
+  if (built.cage) { const hatT = tiles.filter((t) => t.m), clear = (hatC.length ? tiles.filter((t) => !t.m).filter((t) => { const q = t.pts, cx = q.reduce((a2, b) => a2 + b[0], 0) / q.length, cy = q.reduce((a2, b) => a2 + b[1], 0) / q.length; return !underHat(cx, cy); }) : tiles.filter((t) => !t.m)).concat(hatT), names = tileNames(ctx, clear, built, si, hover); /* a parent tile under the raised grid is drawn without its name and icon */ const icons = drawIcons(ctx, clear, built); if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles: tiles.filter((t) => !t.m), icons }; }
   // the names: the rooms near the camera, the selected and the hovered one (the hovered one says its state)
   ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'alphabetic';
   const taken = [contentRect(W, H, 0.8), cornerRect(W, H)], order = labelsOf(built, cam, v, hover, NEAR_NAMES * 3, W, H).sort((a, b) => (b === hover) - (a === hover) || (b === si) - (a === si));   // the hovered and the selected first; a name that would sit on another one is left out
@@ -673,10 +676,10 @@ function tileNames(ctx, tiles, built, si, hover) {
   const wid = (t) => (ctx.measureText ? ctx.measureText(t).width : t.length * 6.5);
   const clip = (t, w) => { if (wid(t) <= w) return t; let k = t.length; while (k > 1 && wid(t.slice(0, k) + '…') > w) k--; return t.slice(0, k) + '…'; };
   for (const tl of tiles) {
-    const xs = tl.pts.map((p) => p[0]), ys = tl.pts.map((p) => p[1]), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2, quad = tl.pts.length === 4 ? tl.pts : ((c) => [c.tl, c.tr, c.br, c.bl])(cornersOf(tl.pts)), w = textBasis(quad.map((q) => [q[0], q[1]])).w - 8, name = built.parts[tl.mi].m.n;
+    const xs = tl.pts.map((p) => p[0]), ys = tl.pts.map((p) => p[1]), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2, quad = tl.pts.length === 4 ? tl.pts : ((c) => [c.tl, c.tr, c.br, c.bl])(cornersOf(tl.pts)), w = textBasis(quad.map((q) => [q[0], q[1]])).w - 8, name = (tl.m || built.parts[tl.mi].m).n;
     let lines = [name];
     if (wid(name) > w) { const cut = [...name.matchAll(/[_.-]/g)].map((m) => m.index + 1).sort((a, b) => Math.abs(a - name.length / 2) - Math.abs(b - name.length / 2))[0] || Math.ceil(name.length / 2); lines = [name.slice(0, cut), name.slice(cut)].map((l) => clip(l, w)); }
-    const hot = tl.mi === hover || tl.mi === si; ctx.fillStyle = hot ? '#ffffff' : '#c8d4e2';
+    const hot = tl.mi >= 0 && (tl.mi === hover || tl.mi === si); ctx.fillStyle = hot ? '#ffffff' : '#c8d4e2';
     { const col = ctx.fillStyle; for (const o of skewText(ctx, quad.map((q) => [q[0], q[1]]), 1, lines.map((t) => ({ t, col })))) out.push({ ...o, mi: tl.mi, tw: Math.max(w, 1) }); continue; }
   }
   ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
@@ -822,7 +825,7 @@ export class ShipCanvas {
       c.fillStyle = '#0a0f16'; c.fillRect(0, 0, W, H);
       const a = zoom(L[0][2], () => render(c, L[0][0], L[0][1], this.cam, W, H, -1, { alpha: L[0][3], clear: false })), b = zoom(L[1][2], () => render(c, L[1][0], L[1][1], this.cam, W, H, -1, { alpha: L[1][3], clear: false })); r = L[0][0] === this.built ? a : b;
     } else {
-      this.built.avoid = this.opt.avoid ? this.opt.avoid() : []; r = render(this.ctx, this.built, vv, this.cam, W, H, this.hover, null);
+      r = render(this.ctx, this.built, vv, this.cam, W, H, this.hover, null);
     }
     this.popTick(); this.popGeo = this.built.popGeo || null;
     if (this.built.cage && this.v && this.v.sel && r.tiles && !pl) {   // the selected part is ALWAYS ringed; the dependency mode lights its target and the line to it

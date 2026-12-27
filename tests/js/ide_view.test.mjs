@@ -304,9 +304,6 @@ scenario('selecting a part previews its next level: the ship carries `sub` (its 
   w.write(SHIP, 'subpicked', { id: 'Beta', time: w.t + 4 }); w.tick(0.1); w.write(SHIP, 'picked', { id: 'b', time: w.t + 5 }); w.tick(0.1); v = w.n(SHIP).ship; assert.equal(v.sel, 'b'); assert.equal(v.sub, null, 'a part with no classes previews nothing');
   w.write(SHIP, 'picked', { id: 'a', time: w.t + 6 }); w.tick(0.1); assert.equal(w.n(SHIP).ship.sub.sel, null, 'a new selection starts with no class chosen'); w.write(SHIP, 'key', { key: 'Escape', time: w.t + 7 }); w.tick(0.1); assert.equal(w.n(SHIP).ship.sel, null, 'then Escape retracts the part');
 });
-scenario('the ceiling is the status feed: the ship value carries `ceil`, the right-now events (what runs, waits, is next) as cells, not the done ones', () => {
-  const w = home(); const ev = w.n('NowView:main').events, c = w.n(SHIP).ship.ceil; assert.ok(Array.isArray(c), 'ceil is a list'); assert.deepEqual(c.map((x) => x.t), ev.filter((e) => e.c !== 'done').map((e) => e.t), 'the events but the done ones, in order');
-});
 scenario('the floor Back cell is the shell\'s Back', () => {
   const w = home(), st = () => w.n('Shell:main'); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.write(SHIP, 'picked', { id: 'b', time: w.t + 2, push: true }); assert.equal(st().topic, 'IdeModule:b');
   assert.ok(w.n(SHIP).ship.info.cells.some((c) => c.back), 'a Back cell while there is something to go back to'); w.write(SHIP, 'picked', { id: '#back', time: w.t + 3 }); assert.equal(st().topic, 'IdeModule:a', 'the Back cell goes back');
