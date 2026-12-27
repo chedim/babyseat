@@ -63,6 +63,7 @@ fn host_at(d: &std::path::Path, c: &Clock, boot: bool) -> Host {
     for n in ["entity", "boot", "cron", "time"] { h.load_pack(n, &pack(n)).unwrap_or_else(|e| panic!("pack {n}: {e}")); }
     // a pack of another owner: a class `time` does not import, so a payload write to it is refused (rule B)
     h.load_pack("lamp", "PACK lamp 1\nPROP Lamp.power: text\nLamp.label getter: 'lamp ' + str(this.power)\n").unwrap();
+    h.write("Pack:boot", "privileged", J::Bool(true), "person");   // the host marks the first app's `boot` pack: the root of trust, which grants `time` at the start
     h.set_linked("cron", true);
     h.load_stored_entities();
     h.rebuild();
@@ -213,13 +214,14 @@ fn a_payload_may_write_a_class_the_pack_neither_owns_nor_imports() {
 fn a_write_that_is_refused_fails_the_future_with_the_reason_and_the_entity_stays() {
     let mut w = start("fail");
     // `Lamp.power` is declared text: a number is refused by the engine whoever writes it
+    w.put("Lamp:desk", "Lamp", json!({"power": "off"}));
     w.put("Future:f", "Future", json!({"offset": "1s", "after": T0, "do": {"entity": "Lamp:desk", "prop": "power", "value": 7}}));
     w.go(T0 + 1.0);
     assert_eq!(w.g("f", "state"), json!("failed"));
     let r = w.g("f", "reason");
     assert!(r.as_str().map_or(false, |t| t.contains("power")), "the reason is the engine's refusal, not swallowed: {r}");
     assert!(w.h.snapshot().contains_key("Future:f"), "a failed hypothesis is a record");
-    assert!(w.h.get("Lamp:desk", "power").is_null(), "nothing was written");
+    assert_eq!(w.h.get("Lamp:desk", "power"), json!("off"), "nothing was written");
     w.go(T0 + 100.0);
     assert_eq!(w.g("f", "state"), json!("failed"), "it never runs again");
 }

@@ -103,7 +103,8 @@
       "Pack:door_tools.privileged",
       "Pack:head.privileged",
       "Pack:reactor.privileged",
-      "Pack:settings.privileged"
+      "Pack:settings.privileged",
+      "Pack:time.privileged"
     ],
     "claims": [],
     "boot_facts": [

@@ -54,11 +54,11 @@ Future.at getter:
 -- ---- the state -------------------------------------------------------------------------------------------------------------------------
 Future.state getter:
   WHEN this.ran != None: 'done'
-  ELSE WHEN (this.fired != None and this.refused != None) or this.missed != None: 'failed'
+  ELSE WHEN (this.go != None and this.ran == None) or this.missed != None: 'failed'
   ELSE WHEN this.cancelled == True: 'cancelled'
   ELSE: 'pending'
 Future.reason getter:
-  WHEN this.state == 'failed': (this.refused if this.missed == None else str(why(this.at)))
+  WHEN this.state == 'failed': (str(this.refused or ${this.do['entity']}['refused'] or 'the write was not accepted') if this.missed == None else str(why(this.at)))
   ELSE WHEN this.state == 'pending' and this.at == None: str(why(this.at))
   ELSE WHEN this.state == 'cancelled': 'cancelled before it fired'
   ELSE: None
@@ -81,7 +81,7 @@ Future.rang on-setter future-fire:
   WHEN this.rang is Num and this.state == 'pending':
     this.fired = {'at': this.armed, 'seen': this.rang}
     this.go = this.armed
--- the payload, a setter run of its own: a write that is refused undoes the run whole (`ran` is not set) and leaves the receipt `refused` on this Future, which `state` reads as failed
+-- the payload, a setter run of its own: a write that is refused undoes the run whole (`ran` is not set), which `state` reads as failed; the receipt is `refused` on this Future (rule B) or on the target (a type)
 Future.go on-setter future-run:
   WHEN this.go != None and this.ran == None:
     (this.do['entity']).[this.do['prop']] = this.do['value']
