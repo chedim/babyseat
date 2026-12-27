@@ -136,7 +136,7 @@ scenario('the station is the surround of the home panel: a canvas under the chat
   assert.equal(w.log.slice(k).filter((e) => e.eid.startsWith('DomNode:ide:') && e.prop !== 'request').length, 0, 'the same data writes nothing to the canvas');
 });
 scenario('the style of the surround is chosen from the graph: the list is held by NowView, writing the prop redraws the canvas value without a restart, the selection stays, an unknown value is the station', () => {
-  const w = home(); assert.deepEqual(w.n('NowView:main').surrounds, ['station', 'building']); assert.equal(w.n('NowView:main').surround_style, 'station'); assert.equal(w.n(SHIP).ship.style, 'station'); assert.equal(w.n('DomNode:now:root')['data-surround'], 'station');
+  const w = home(); assert.deepEqual(w.n('NowView:main').surrounds, ['station', 'building', 'cube']); assert.equal(w.n('NowView:main').surround_style, 'station'); assert.equal(w.n(SHIP).ship.style, 'station'); assert.equal(w.n('DomNode:now:root')['data-surround'], 'station');
   w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); assert.equal(w.n(SHIP).ship.sel, 'a');
   w.write('NowView:main', 'surround', 'building'); assert.equal(w.n('NowView:main').surround_style, 'building'); assert.equal(w.n(SHIP).ship.style, 'building', 'the canvas is told the new style'); assert.equal(w.n(SHIP).ship.sel, 'a', 'the selection stays'); assert.equal(w.n('DomNode:now:root')['data-surround'], 'building');
   assert.equal(w.n(SHIP).ship.mods.length, 5, 'the same data'); assert.equal(w.n(SHIP).tag, 'canvas', 'the same canvas');
@@ -206,7 +206,7 @@ scenario('the hovered part is written to Station:main.hover (its name, none on l
 });
 
 scenario('the Look group holds the Grid chip and no style chips (the page has no control for the style: the styles stay graph-held)', () => {
-  const w = home(); assert.deepEqual(w.n('NowView:main').surrounds, ['station', 'building']); assert.equal(w.n('DomNode:ide:styl').text, 'Look'); assert.equal(w.n('DomNode:ide:sty').role, 'group');
+  const w = home(); assert.deepEqual(w.n('NowView:main').surrounds, ['station', 'building', 'cube']); assert.equal(w.n('DomNode:ide:styl').text, 'Look'); assert.equal(w.n('DomNode:ide:sty').role, 'group');
   assert.equal(w.n('DomNode:ide:grid').parent, 'DomNode:ide:sty', 'the Grid chip is in the Look group'); assert.ok(!w.log.some((e) => String(e.eid).startsWith('DomNode:ide:sty:')), 'no style chip is made');
 });
 

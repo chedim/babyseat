@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { pointIn, cubeOf, CUBE, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -72,7 +72,7 @@ scenario('the building style: the same parts and rules, up to 5 floors by import
   assert.equal(new Set(Object.values(a).map(cellOf)).size, BR.length, 'no two rooms in one cell');
   for (const m of BR) assert.equal(a[m.n].k, Math.min(4, dep.get(m.n)), m.n + ' is on the floor of its import depth (at most 5 floors)');
   assert.ok(Math.max(...Object.values(a).map((p) => p.k)) === 4 && Math.max(...Object.values(bl(BR, 'station')).map((p) => p.k)) === 2, 'the building is taller than the station');
-  assert.deepEqual(Object.keys(STYLES).sort(), ['building', 'station']); assert.equal(styleOf('nope'), 'station'); assert.equal(styleOf(undefined), 'station'); assert.equal(styleOf('building'), 'building');
+  assert.deepEqual(Object.keys(STYLES).sort(), ['building', 'cube', 'station']); assert.equal(styleOf('nope'), 'station'); assert.equal(styleOf(undefined), 'station'); assert.equal(styleOf('building'), 'building');
   assert.deepEqual(planOf(BR, 'nope').lay, planOf(BR, 'station').lay, 'an unknown style falls back to the station'); assert.deepEqual(planOf(BR).lay, planOf(BR, 'station').lay, 'and the default is the station');
   const built = buildParts({ mods: BR, style: 'building' }), { W, H, pw, ph } = REF, rect = [W / 2 - (pw * REF.core) / 2, H / 2 - (ph * REF.core) / 2, W / 2 + (pw * REF.core) / 2, H / 2 + (ph * REF.core) / 2];
   for (const p of built.parts) { const xs = [], ys = []; for (const f of p.faces) for (const q of f.v) { const s = project(built.cam, W, H, q); xs.push(s[0]); ys.push(s[1]); } assert.ok(!(Math.min(...xs) < rect[2] && Math.max(...xs) > rect[0] && Math.min(...ys) < rect[3] && Math.max(...ys) > rect[1]), p.m.n + ' is behind the middle of the panel (the atrium is empty)'); }
@@ -328,5 +328,51 @@ scenario('a hidden page draws nothing; it draws once when shown; at rest no time
   const u = canvas(); u.sc.set({ mods: MODS }); u.sc.set({ mods: MODS, sel: 'pack_3' }); const ms = u.sc.last.ms; console.log('    a frame of', MODS.length, 'parts:', u.sc.last.faces, 'faces,', ms.toFixed(1), 'ms (fake context)');
   assert.ok(ms < 50, 'under a long task'); let g = 0; while (u.raf.length && g++ < 300) u.flush();   // a selection may uncover its room: frames only while that runs
   assert.equal(u.raf.length, 0, 'at rest nothing is scheduled');
+});
+
+// ---- the cube style: the parts tiled on the inner faces around the viewer (docs/babyide.md, "The cube style") ----
+const CUBEV = { mods: MODS, style: 'cube' };
+scenario('cube placement: deterministic, one tile per part, the face by the rule (top = ceiling, foundation = floor, the rest by kind), and the tiles of a face cover it exactly', () => {
+  const a = cubeOf(MODS), b = cubeOf([...MODS].reverse());
+  assert.deepEqual(a, b, 'the order of the list does not matter'); assert.deepEqual(cubeOf(MODS), a, 'deterministic');
+  assert.equal(Object.keys(a.lay).length, MODS.length, 'every part has its tile');
+  const used = new Set(MODS.flatMap((m) => m.i));
+  for (const m of MODS) {
+    const f = a.lay[m.n].face, top = !used.has(m.n) && m.i.length > 0, base = used.has(m.n) && m.i.length === 0;
+    if (top) assert.equal(f, 'ceiling', m.n + ' is nobody\'s import: ceiling'); else if (base) assert.equal(f, 'floor', m.n + ' imports nothing and is used: floor');
+    else assert.ok(['front', 'right', 'back', 'left'].includes(f), m.n + ' is on a wall');
+  }
+  const walls = ['front', 'right', 'back', 'left'], cnt = walls.map((w) => Object.values(a.lay).filter((c) => c.face === w).length);
+  assert.ok(Math.max(...cnt) - Math.min(...cnt) <= 1, 'the walls hold an equal share: ' + cnt);
+  const ko = { peer: 0, pack: 1, engine: 2, app: 3 }, wall = MODS.filter((m) => walls.includes(a.lay[m.n].face)).sort((p, q) => walls.indexOf(a.lay[p.n].face) - walls.indexOf(a.lay[q.n].face) || a.lay[p.n].v0 - a.lay[q.n].v0 || a.lay[p.n].u0 - a.lay[q.n].u0);
+  const front = wall.filter((m) => a.lay[m.n].face === 'front'); assert.ok(front.every((m) => (ko[m.k] ?? 1) <= ko[wall[wall.length - 1].k] ), 'the kinds run in order round the walls');
+  const E = 2 * a.H, by = {}; for (const [n, c] of Object.entries(a.lay)) (by[c.face] = by[c.face] || []).push(c);
+  for (const [f, tiles] of Object.entries(by)) {
+    assert.ok(Math.abs(tiles.reduce((s, c) => s + (c.u1 - c.u0) * (c.v1 - c.v0), 0) - E * E) < 1e-6, f + ': the tiles cover the whole face');
+    for (const c of tiles) { assert.ok(c.u0 >= -a.H - 1e-9 && c.u1 <= a.H + 1e-9 && c.v0 >= -a.H - 1e-9 && c.v1 <= a.H + 1e-9, f + ': inside the face'); assert.ok(c.u1 > c.u0 && c.v1 > c.v0); }
+    for (let i = 0; i < tiles.length; i++) for (let j = i + 1; j < tiles.length; j++) { const p = tiles[i], q = tiles[j]; assert.ok(p.u1 <= q.u0 + 1e-9 || q.u1 <= p.u0 + 1e-9 || p.v1 <= q.v0 + 1e-9 || q.v1 <= p.v0 + 1e-9, f + ': no two tiles overlap'); }
+  }
+});
+scenario('cube build: the style is its own, the tiles face the centre, the eye is the origin, the radius derives from the edge, and an unknown style is still the station', () => {
+  const b = buildParts(CUBEV); assert.equal(b.style, 'cube'); assert.equal(b.parts.length, MODS.length); assert.equal(buildParts({ mods: MODS, style: 'nope' }).style, 'station');
+  assert.ok(Math.abs(b.radius - CUBE * Math.sqrt(3)) < 1e-9);
+  for (const p of b.parts) for (const f of p.faces) { const mid = f.v.reduce((s, q) => s.map((c, i) => c + q[i] / f.v.length), [0, 0, 0]); assert.ok(f.n[0] * -mid[0] + f.n[1] * -mid[1] + f.n[2] * -mid[2] > 0, p.m.n + ': the tile faces the centre'); assert.equal(f.mi, p.mi); }
+  const { sc } = canvas(); sc.set(CUBEV); assert.ok(sc.inside(), 'the default camera stands in the cube'); assert.equal(basis(sc.cam).eye[0], 0); assert.equal(basis(sc.cam).eye[2], 0);
+});
+scenario('cube: the tiles fill the view from the centre (no empty dark) and every part is reached by turning and is the pick at the crosshair', () => {
+  const { sc } = canvas(); sc.set(CUBEV);
+  const W = 900, H = 600, ctx = new Proxy({}, { get: (_, p) => (p === 'measureText' ? (t) => ({ width: t.length * 6 }) : () => {}), set: () => true });
+  const r = render(ctx, sc.built, CUBEV, sc.cam, W, H); let miss = 0, tot = 0;
+  for (let x = 20; x < W; x += 40) for (let y = 20; y < H; y += 40) { tot++; if (!r.hits.some((h) => pointIn(h.poly, x, y))) miss++; }
+  assert.ok(miss / tot < 0.05, 'the walls cover the view: ' + miss + ' of ' + tot + ' samples are empty');
+  for (const p of sc.built.parts) {
+    const e = basis(sc.cam).eye, t = p.top.map((c, i) => c - e[i]), l = Math.hypot(...t), cam = { ...sc.cam, yaw: Math.atan2(t[0], t[2]) + Math.PI, pitch: Math.asin(-t[1] / l) };
+    const q = render(ctx, sc.built, CUBEV, cam, W, H), hit = [...q.hits].reverse().find((h) => pointIn(h.poly, W / 2, H / 2));
+    assert.ok(hit && hit.mi === p.mi, p.m.n + ' is the pick at the crosshair when turned to it');
+  }
+});
+scenario('cube: cables are straight lines between tiles; a selection lights its own', () => {
+  const b = buildParts(CUBEV), sel = pipesOf(b, { ...CUBEV, sel: 'pack_3' });
+  assert.ok(sel.length >= 2 && sel.every((c) => c.pts.length === 2), 'two points each'); assert.ok(sel.some((c) => c.kind === 'out') && sel.some((c) => c.kind === 'in'));
 });
 console.log(n + ' scenarios passed');

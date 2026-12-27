@@ -11,7 +11,7 @@
 const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 // PROPOSALS, NOT APPROVED (docs/babyide.md): a grid cell, the tallest room, the lane of the cables, how many cables and names are drawn at rest
 /** the styles of the surround (docs/babyide.md, "The styles of the surround"): the floors a style has (PROPOSALS) and whether it wraps the rooms in a facade; an unknown style is the station */
-export const STYLES = { station: { levels: 3 }, building: { levels: 5 } };   // the styles differ only by the floors; the grid (slabs, facade, parapet) is its own switch, `v.grid`
+export const STYLES = { station: { levels: 3 }, building: { levels: 5 }, cube: { cube: true } };   // the styles differ only by the floors; the grid (slabs, facade, parapet) is its own switch, `v.grid`
 export const styleOf = (x) => (Object.prototype.hasOwnProperty.call(STYLES, x) ? x : 'station');
 const PULL = 2.4;   // PROPOSAL: the pull of one cell towards a module imported by one other module
 export const CELL = 3.2, HMAX = 3.0, FLOOR = 3.4, SPAN = 20, NEAR_PIPES = 24, NEAR_NAMES = 14;
@@ -267,9 +267,44 @@ function buildShell(parts, lay) {
   return out;
 }
 
+
+// ---- the cube style (docs/babyide.md, "The cube style"): every part is a tile on an inner face of a cube around the eye; the faces are covered exactly ----
+export const CUBE = 10;   // PROPOSAL, NOT APPROVED: the half-edge of the cube (it only scales the picture: the radius is the corner's distance)
+const STRIP = 0.1;   // PROPOSAL, NOT APPROVED: the state strip along the bottom of a tile, as a share of its height
+/** the face of a point (u, v in -H..H) of each cube face: u runs to the viewer's right, v up (floor and ceiling: v runs away from the viewer standing at the front) */
+const FACE = { front: (u, v) => [u, v, -CUBE], right: (u, v) => [CUBE, v, u], back: (u, v) => [-u, v, CUBE], left: (u, v) => [-CUBE, v, -u], floor: (u, v) => [u, -CUBE, -v], ceiling: (u, v) => [u, CUBE, -v] };
+/** where each part's tile is: the face by the rule (nobody imports it and it imports: ceiling; it imports nothing and is imported: floor; else the wall of its kind), the order by import depth then name, the rows share the height and the tiles of a row its width */
+export function cubeOf(mods) {
+  const { dep } = depthsOf(mods), used = new Set(mods.flatMap((m) => m.i || [])), on = {}, lay = {}, rest = [], KO = ['n', 'e', 's', 'w'], walls = ['front', 'right', 'back', 'left'];
+  for (const m of mods) { const imp = (m.i || []).length > 0, f = !used.has(m.n) && imp ? 'ceiling' : used.has(m.n) && !imp ? 'floor' : null; if (f) (on[f] = on[f] || []).push(m); else rest.push(m); }
+  rest.sort((a, b) => KO.indexOf(wingOf(a)[1]) - KO.indexOf(wingOf(b)[1]) || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));   // the rest in the kind order (peers, packs, engine, apps), cut into four runs of equal count: the walls are even and a kind stays together
+  rest.forEach((m, i) => { const f = walls[Math.floor((i * 4) / rest.length)]; (on[f] = on[f] || []).push(m); });
+  for (const [f, ms] of Object.entries(on)) {
+    ms.sort((a, b) => dep.get(a.n) - dep.get(b.n) || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));
+    const N = ms.length, R = Math.ceil(Math.sqrt(N)); let at = 0;
+    for (let r = 0; r < R; r++) {
+      const k = Math.floor((N * (r + 1)) / R) - Math.floor((N * r) / R), v0 = -CUBE + (2 * CUBE * r) / R, v1 = -CUBE + (2 * CUBE * (r + 1)) / R;
+      for (let c = 0; c < k; c++) { const m = ms[at++], u0 = -CUBE + (2 * CUBE * c) / k, u1 = -CUBE + (2 * CUBE * (c + 1)) / k; lay[m.n] = { face: f, u0, u1, v0, v1, ...centreOf(f, u0, u1, v0, v1) }; }
+    }
+  }
+  return { lay, H: CUBE };
+}
+const centreOf = (f, u0, u1, v0, v1) => { const [x, y, z] = FACE[f]((u0 + u1) / 2, (v0 + v1) / 2); return { x, y, z }; };
+function buildCube(v, mods) {
+  const { lay } = cubeOf(mods), radius = CUBE * Math.sqrt(3), parts = mods.map((m, mi) => {
+    const t = lay[m.n], st = m.s || 'stable', col = HULL[st] || HULL.stable, acc = hexRgb(ACCENT[st] || ACCENT.stable), ctr = [t.x * 2, t.y * 2, t.z * 2], faces = [];
+    const quad = (v0, v1) => [FACE[t.face](t.u0, v0), FACE[t.face](t.u1, v0), FACE[t.face](t.u1, v1), FACE[t.face](t.u0, v1)], cut = t.v0 + (t.v1 - t.v0) * STRIP;
+    face(faces, ctr, quad(t.v0, t.v1), col, { mi, st: BG });   // a dark seam round the tile tells the tiles apart (no gap: the tiles still cover the face)
+    face(faces, ctr, quad(t.v0, cut), acc, { mi, em: true });
+    return { m, mi, marks: marksOf(v, m.n), faces, lines: [], top: [t.x, t.y, t.z], h: 0 };
+  });
+  return { parts, lay, style: 'cube', radius, cam: { ...CAM0, dist: radius / Math.tan(FOV_MIN / 2), inb: INSIDE * radius }, core: null, cube: true, frame: { rooms: parts.length, corridors: 0, supports: [], faces: [] } };
+}
+
 /** the rooms of a value: one per module, with its faces and lines at its place; the corridors in `frame`; the derived camera and the hole */
 export function buildParts(v) {
-  const mods = (v && v.mods) || [], style = styleOf(v && v.style), plan = planOf(mods, style), lay = plan.lay;
+  const mods = (v && v.mods) || [], style = styleOf(v && v.style); if (STYLES[style].cube) return buildCube(v, mods);
+  const plan = planOf(mods, style), lay = plan.lay;
   const parts = mods.map((m, mi) => ({ m, mi, marks: marksOf(v, m.n), ...buildPart(m, lay[m.n], { mi, pod: !!m.w }) }));
   const cor = corridors(parts, lay), supports = new Set(), occ = new Set(parts.map((p) => lay[p.m.n].i + ',' + lay[p.m.n].j + ',' + lay[p.m.n].k)), blocks = [];
   for (const p of parts) { const a = lay[p.m.n]; for (let k = 0; k < a.k; k++) { const key = a.i + ',' + a.j + ',' + k; if (!occ.has(key) && !supports.has(key)) { supports.add(key); box(blocks, a.x, k * FLOOR, a.z, CELL * 0.62, FLOOR - 0.3, CELL * 0.62, [36, 46, 60], { support: true }); } } }   // a dim block of structure under an upper room where no room is
@@ -293,10 +328,10 @@ const pathLen = (pts) => pts.reduce((s, p, k) => (k ? s + Math.hypot(...sub(p, p
 /** the cables to draw: {from, to, kind: out|in|rest|hover, pts, w, alpha, arrow}; an arrow points at the module that is imported, only for the selected room's own cables */
 export function pipesOf(built, v, hover = -1, N = NEAR_PIPES) {
   const by = new Map(built.parts.map((p) => [p.m.n, p])), sel = v && v.sel, hv = hover >= 0 && built.parts[hover] ? built.parts[hover].m.n : null, links = [], seen = new Set(), top = Math.max(0, ...built.parts.map((p) => p.top[1]));
-  for (const p of built.parts) for (const t of p.m.i || []) { const q = by.get(t), k = p.m.n + '>' + t; if (q && !seen.has(k)) { seen.add(k); links.push({ p, q, len: pathLen(route(p, q, top, built.core)) }); } }
+  for (const p of built.parts) for (const t of p.m.i || []) { const q = by.get(t), k = p.m.n + '>' + t; if (q && !seen.has(k)) { seen.add(k); links.push({ p, q, len: pathLen(built.cube ? [p.top, q.top] : route(p, q, top, built.core)) }); } }
   const rest = [], out = [];
   for (const l of links) {
-    const from = l.p.m.n, to = l.q.m.n, mine = sel && (from === sel || to === sel), pts = route(l.p, l.q, top, built.core, mine ? out.length * 0.35 : null);   // each of the selected room's cables has its own lane
+    const from = l.p.m.n, to = l.q.m.n, mine = sel && (from === sel || to === sel), pts = built.cube ? [l.p.top, l.q.top] : route(l.p, l.q, top, built.core, mine ? out.length * 0.35 : null);   // each of the selected room's cables has its own lane
     if (sel && from === sel) out.push({ from, to, kind: 'out', pts, w: 3.2, alpha: 0.95, arrow: true });
     else if (sel && to === sel) out.push({ from, to, kind: 'in', pts, w: 3.2, alpha: 0.95, arrow: true });
     else if (hv && (from === hv || to === hv)) out.push({ from, to, kind: 'hover', pts, w: 1.5, alpha: 0.5, arrow: false });
@@ -378,7 +413,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
   for (const i of order) {
     const p = built.parts[i], s = project(cam, W, H, [p.top[0], p.top[1] + 0.2, p.top[2]], B); if (!s) continue;
     const t = p.m.n, w = (ctx.measureText ? ctx.measureText(t).width : t.length * 6.5) + 10, hot = i === hover || i === si;
-    if (!hot && shown >= NEAR_NAMES) continue;
+    if (!hot && shown >= NEAR_NAMES && !built.cube) continue;   // in the cube every tile in view says its name
     if (!hot && taken.some((r) => s[0] - w / 2 < r[2] && s[0] + w / 2 > r[0] && s[1] - 22 < r[3] && s[1] - 5 > r[1])) continue;
     taken.push([s[0] - w / 2, s[1] - 22, s[0] + w / 2, s[1] - 5]); if (!hot) shown++;
     ctx.fillStyle = hot ? 'rgba(10,15,22,.95)' : 'rgba(10,15,22,.7)'; ctx.fillRect(s[0] - w / 2, s[1] - 22, w, 17);

@@ -124,6 +124,10 @@ try {
   assert.equal(await call('api.ship().v.style'), 'building'); assert.equal(await call('api.ship().built.style'), 'building'); assert.equal(await call('api.ship().v.sel'), at.name, 'the selection stays'); assert.equal((await call('api.state()')).topic, 'IdeModule:' + at.name, 'and the component page stays');
   const bi = await call(`(() => { const s = api.ship(); return { ms: s.last.ms, faces: s.last.faces, floors: Math.max(...s.built.parts.map((p) => s.built.lay[p.m.n].k)) + 1 }; })()`); console.log(`    building: ${bi.faces} faces, a frame ${bi.ms.toFixed(1)} ms, ${bi.floors} floors`);
   await shot('building.png');
+  await call(`(() => api.pack('NowView:main', 'surround', 'cube'))()`); await sleep(500);
+  assert.equal(await call('api.ship().built.style'), 'cube'); assert.equal(await call('api.ship().inside()'), true, 'the cube starts at the centre');
+  const cu = await call(`(() => { const s = api.ship(); return { ms: s.last.ms, faces: s.last.faces, n: s.built.parts.length }; })()`); console.log(`    cube: ${cu.n} parts, ${cu.faces} faces, a frame ${cu.ms.toFixed(1)} ms`); assert.ok(cu.ms < 40);
+  await shot('cube1.png');
   await call(`(() => api.pack('NowView:main', 'surround', 'nonsense'))()`); await sleep(400); assert.equal(await call('api.ship().built.style'), 'station', 'an unknown style is the station');
   ltFeed = await call('window.__lt.slice()'); assert.ok(ltFeed.every((x) => x < 400), 'laying out another style is one task under 400 ms: ' + ltFeed);
   const main2 = await call(`(() => { const r = document.querySelector('.nv-main').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`); assert.deepEqual(main2, main, 'the panel is the same box');

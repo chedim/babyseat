@@ -153,7 +153,7 @@ IdeView.shipui on-setter ide-ship-ui:
       (j.eid).retire = True
 
 -- THE STYLES OF THE SURROUND (docs/babyide.md): the graph holds the list and the style in force; `NowView:main.surround` picks one by being written (no restart); a value that is not in the list is the station
-NowView.surrounds getter: ['station', 'building']
+NowView.surrounds getter: ['station', 'building', 'cube']
 NowView.surround_style getter:
   WHEN this.surround in this.surrounds: this.surround
   ELSE: 'station'
