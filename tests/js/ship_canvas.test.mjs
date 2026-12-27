@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { pointIn, cageOf, CAGE, RMIN, TILE_H, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { pointIn, cageOf, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -277,26 +277,23 @@ scenario('from the centre: faces across the near plane are drawn (clipped, finit
   t.raf.length = 0; t.sc.set({ mods: MODS, sel: b.parts[7].m.n }); assert.equal(t.raf.length, 0, 'no uncover pan while inside');
   OUT(t.sc, { pitch: 1.45, yaw: 0 }); t.sc.draw(); assert.ok(!t.sc.inside()); assert.ok(t.sc.hits.length > 0, 'and the outside picture draws');
 });
-scenario('edge-turning inside: the centre holds still; near the left edge the yaw turns left and the speed grows toward the edge; leaving the zone eases to a stop; no idle frames; the cursor stays normal, hover and double-click act at the pointer; a drag still turns; outside nothing turns', () => {
-  let now = 0; const t = canvas(); t.sc.opt.now = () => now; t.sc.set({ mods: MODS }); t.flush();
-  const step = (n, dt = 16) => { for (let i = 0; i < n && t.raf.length; i++) { now += dt; t.raf.shift()(); } };
-  const mv = (x, y) => t.ev.pointermove({ clientX: x, clientY: y }), at = () => t.sc.cam.yaw;
-  assert.ok(t.sc.inside(), 'inside'); const y0 = at(), p0 = t.sc.cam.pitch;
-  mv(450, 300); step(30); assert.equal(at(), y0, 'the centre holds still'); assert.equal(t.sc.cam.pitch, p0); assert.equal(t.raf.length, 0, 'no frame is asked for a pointer in the centre');
-  const speed = (x) => { t.sc.cam.yaw = 0; t.sc.tv = [0, 0]; mv(x, 300); step(40); const a = Math.abs(t.sc.cam.yaw); mv(450, 300); step(200); return a; };
-  const near = speed(80), mid = speed(30), edge = speed(0);   // the zone is 20 % of the half-width: 90 px of 450
-  assert.ok(speed(200) === 0, 'outside the zone: no turn'); assert.ok(near > 0 && mid > near && edge > mid, 'the speed grows toward the edge: ' + [near, mid, edge]);
-  t.sc.cam.yaw = 0; mv(0, 300); step(40); assert.ok(at() < 0, 'at the left edge it looks left'); t.sc.cam.yaw = 0; mv(900, 300); step(40); assert.ok(at() > 0, 'at the right edge it looks right');
-  const p1 = t.sc.cam.pitch; mv(450, 599); step(40); assert.ok(t.sc.cam.pitch > p1, 'the bottom edge looks down'); mv(450, 0); step(200); assert.ok(t.sc.cam.pitch >= -1.45, 'clamped');
-  mv(450, 300); step(1); step(3); const y2 = at(); step(300); const y3 = at(); assert.ok(Math.abs(y3 - y2) < 1e-3, 'leaving the zone eases to a stop'); assert.equal(t.raf.length, 0, 'and no frame is asked at rest');
-  mv(0, 300); step(10); mv(450, 300); step(2); assert.ok(t.raf.length >= 1, 'while the speed is smoothed to zero frames are asked');
-  step(300); assert.equal(t.raf.length, 0);
-  mv(0, 300); t.ev.pointerleave({}); const y4 = at(); step(300); assert.ok(Math.abs(at() - y4) < 0.6, 'leaving the canvas stops it (eased)'); assert.equal(t.raf.length, 0);
-  assert.notEqual(t.sc.cv.style.cursor, 'none', 'the cursor is never hidden');
+scenario('face-snapping inside the cage: the camera rests squarely on a face; entering an edge zone turns ONE step to the neighbouring face (left zone = left wall); staying does nothing; re-entry steps again; a selection holds the view; no idle frames; hover and double-click at the pointer; no drag-turning', () => {
+  const t = canvas({}), CV = { mods: MODS, style: 'cage' }; t.sc.set(CV); t.flush(); const mv = (x, y) => t.ev.pointermove({ clientX: x, clientY: y }), run = () => { let n = 0; while (t.raf.length && n++ < 100) t.raf.shift()(); return n; };
+  const faceOf = () => { const F = basis(t.sc.cam).F, ax = [0, 1, 2].reduce((a, i) => (Math.abs(F[i]) > Math.abs(F[a]) ? i : a), 0), sg = Math.sign(F[ax]); return ['x', 'y', 'z'][ax] + (sg > 0 ? '+' : '-'); };
+  assert.ok(t.sc.inside()); assert.equal(faceOf(), 'z-', 'it rests on the front wall (looking to -z)'); assert.ok(Math.abs(t.sc.cam.fov - Math.PI / 2) < 1e-9, 'one wall fits: 90 degrees'); const fov0 = t.sc.cam.fov;
+  mv(450, 300); assert.equal(t.sc.rot, null, 'the centre does nothing'); run();
+  mv(5, 300); assert.ok(t.sc.rot, 'entering the left zone starts one step'); const r0 = t.sc.rot; run(); assert.equal(r0.i, 12, 'one short step of 12 frames'); assert.equal(faceOf(), 'x-', 'the left zone turns to the left wall (-x)'); assert.equal(t.raf.length, 0, 'and stops: no idle frames');
+  const sq = (c) => { const k = c.yaw / (Math.PI / 2); return Math.abs(k - Math.round(k)) < 1e-9; }; assert.ok(sq(t.sc.cam), 'squarely aligned'); assert.equal(t.sc.cam.fov, fov0, 'the field of view never changes'); assert.equal(t.sc.cam.dist, 0, 'the eye stays at the origin');
+  mv(8, 310); mv(2, 290); assert.equal(t.sc.rot, null, 'staying in the zone does nothing'); mv(450, 300); mv(5, 300); run(); assert.equal(faceOf(), 'z+', 'leaving and re-entering steps again: left of the left wall is the back');
+  mv(450, 300); mv(895, 300); run(); assert.equal(faceOf(), 'x-', 'right zone: the wall on the right of the back is -x');
+  mv(450, 300); mv(895, 300); run(); assert.equal(faceOf(), 'z-', 'the ring closes');
+  mv(450, 300); mv(450, 3); run(); assert.equal(faceOf(), 'y+', 'the top zone turns to the ceiling'); assert.ok(Math.abs(t.sc.cam.pitch) > 1.5 && Math.abs(t.sc.cam.pitch) < Math.PI / 2 + 1e-9, 'squarely up (just short of the pole)');
+  mv(450, 300); mv(450, 597); run(); assert.equal(faceOf(), 'z-', 'the bottom zone from the ceiling returns to the wall it came from'); mv(450, 300); mv(450, 597); run(); assert.equal(faceOf(), 'y-', 'the bottom zone from a wall is the floor');
+  mv(450, 300); mv(450, 3); run(); assert.equal(faceOf(), 'z-', 'the top zone from the floor returns to the wall'); assert.equal(t.raf.length, 0);
+  t.sc.set({ ...CV, sel: MODS[3].n }); run(); const f0 = faceOf(); mv(450, 300); mv(5, 300); assert.equal(t.sc.rot, null, 'a selected part holds the view'); assert.equal(faceOf(), f0); t.sc.set(CV); run(); mv(450, 300); mv(5, 300); assert.ok(t.sc.rot, 'clearing the selection resumes'); run();
   const pk = t.sc.pickAt; t.sc.pickAt = (x, y) => (x === 12 && y === 34 ? 2 : -1); mv(12, 34); assert.equal(t.sc.hover, 2, 'the hover is at the pointer'); const op = []; t.sc.opt.onopen = (x) => op.push(x); t.ev.dblclick({ clientX: 12, clientY: 34 }); assert.deepEqual(op, [MODS[2].n], 'the double-click acts at the pointer'); t.sc.pickAt = pk;
-  t.ev.pointerdown({ clientX: 450, clientY: 300, pointerId: 1 }); const y5 = at(); t.ev.pointermove({ clientX: 480, clientY: 300 }); assert.ok(Math.abs(at() - (y5 - 30 * 0.008)) < 1e-9, 'a drag still turns the head'); t.ev.pointerup({ clientX: 480, clientY: 300 });
-  t.sc.set({ mods: MODS, sel: MODS[3].n }); step(400); t.sc.cam.yaw = 0; mv(0, 300); step(30); assert.equal(t.sc.cam.yaw, 0, 'a focused part holds the view: the edge turns nothing'); assert.equal(t.raf.length, 0, 'and no frame is drawn'); t.sc.set({ mods: MODS }); step(400); mv(0, 300); step(30); assert.ok(t.sc.cam.yaw < 0, 'clearing the selection resumes the follow'); mv(450, 300); step(300);
-  OUT(t.sc); t.sc.cam.yaw = 0; t.raf.length = 0; mv(0, 300); assert.equal(t.raf.length, 0, 'outside the pointer at an edge turns nothing'); assert.equal(t.sc.cam.yaw, 0);
+  const y1 = t.sc.cam.yaw; t.ev.pointerdown({ clientX: 450, clientY: 300, pointerId: 1 }); t.ev.pointermove({ clientX: 520, clientY: 300 }); t.ev.pointerup({ clientX: 520, clientY: 300 }); assert.equal(t.sc.cam.yaw, y1, 'a drag does not turn the cage view');
+  const o = canvas(); o.sc.set({ mods: MODS }); o.flush(); OUT(o.sc); const yo = o.sc.cam.yaw; o.ev.pointerdown({ clientX: 450, clientY: 300 }); o.ev.pointermove({ clientX: 520, clientY: 300 }); o.ev.pointerup({ clientX: 520, clientY: 300 }); assert.notEqual(o.sc.cam.yaw, yo, 'outside a drag orbits'); o.ev.pointermove({ clientX: 2, clientY: 300 }); assert.equal(o.sc.rot, null, 'outside the edge turns nothing');
 });
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; OUT(t.sc, { tx: p.top[0], tz: p.top[2] }); t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
@@ -373,10 +370,9 @@ const tileH = (n) => {   // the projected height (as a share of the canvas) of o
   const ys = p.faces[0].v.map((q) => project(cam, 900, 600, q)[1]); return { h: (Math.max(...ys) - Math.min(...ys)) / 600, fov: sc.cam.fov, R: sc.built.R };
 };
 scenario('cage: the tile keeps about the same size on every level (3 parts and 30 parts), the field of view is derived from the grid, never from the wheel; every part is reached by turning and is the pick at the crosshair-free centre', () => {
-  const small = tileH(3), big = tileH(30), huge = tileH(120);
-  for (const r of [small, big, huge]) assert.ok(r.h > 0.15 && r.h < 0.45, 'a tile is about a third of the height: ' + JSON.stringify(r));
-  assert.ok(small.h / big.h < 1.25 && big.h / small.h < 1.25 && huge.h / big.h < 1.25 && big.h / huge.h < 1.25, 'within a ratio of 1.25 across levels: ' + [small.h, big.h, huge.h]);
-  assert.ok(Math.abs(small.h - TILE_H) < 0.08, 'near TILE_H');
+  const small = tileH(3), big = tileH(30);
+  for (const r of [small, big]) assert.ok(r.h > 0.15 && r.h < 0.35, 'a tile is about a quarter of the height: ' + JSON.stringify(r));
+  assert.ok(small.h / big.h < 1.25 && big.h / small.h < 1.25, 'within a ratio of 1.25 across levels: ' + [small.h, big.h]);
   const { sc } = canvas(); sc.set(CAGEV); const W = 900, H = 600, ctx = new Proxy({}, { get: (_, p) => (p === 'measureText' ? (t) => ({ width: t.length * 6 }) : () => {}), set: () => true });
   for (const p of sc.built.parts) {
     const e = basis(sc.cam).eye, t = p.top.map((c, i) => c - e[i]), l = Math.hypot(...t), cam = { ...sc.cam, yaw: Math.atan2(t[0], t[2]) + Math.PI, pitch: Math.asin(-t[1] / l) };

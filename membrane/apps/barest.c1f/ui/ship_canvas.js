@@ -37,7 +37,7 @@ export const CAM0 = { yaw: 0, pitch: 0.95, dist: 150, fov: 0.4, tx: 0, ty: 0, tz
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const FOV_MIN = 0.4, FOV_MAX = 1.9, FOV0 = 1.2, STEP = 0.0005;   // PROPOSALS, NOT APPROVED: the field of view runs from FOV_MIN to FOV_MAX and starts at FOV0; one wheel unit moves the zoom `u` by STEP
-export const EDGE = 0.2, TOP = 1.5, TAU = 0.15;   // PROPOSALS, NOT APPROVED (docs/babyide.md, edge-turning): the edge zone as a share of the canvas's half-size, the top turning speed (rad/s) and the smoothing time (s)
+export const EDGE = 0.2;   // PROPOSAL, NOT APPROVED (docs/babyide.md, face-snapping): the edge zone as a share of the canvas's half-size
 export const NEAR = 0.5, INSIDE = 0.5, CLOSEST = 0.03, EYE = 1.4;   // PROPOSALS, NOT APPROVED (docs/babyide.md, "One camera"): the near plane; inside = under this fraction of the radius; the closest distance is this fraction; the eye height at the closest
 export function basis(cam) {
   const ty = cam.ty + (cam.inb ? EYE * Math.max(0, 1 - cam.dist / cam.inb) : 0);   // inside, the look-at (and so the eye) rises to eye height
@@ -271,7 +271,10 @@ function buildShell(parts, lay) {
 
 // ---- the cage style (docs/babyide.md, "The cage style"): every part is a tile on an inner face of a cage around the eye; the faces are covered exactly ----
 export const CAGE = 10;   // PROPOSAL, NOT APPROVED: the half-edge of the cage (it only scales the picture: the radius is the corner's distance)
-export const RMIN = 4, TILE_H = 1 / 3, WHEEL = 100, EASE = 12;   // PROPOSALS, NOT APPROVED: the fewest cells to a face's edge, a tile's height as a share of the canvas, the wheel delta of one step (a notch), the frames of a step's move
+export const RMIN = 4, WHEEL = 100, EASE = 12;   // PROPOSALS, NOT APPROVED: the fewest cells to a face's edge, the wheel delta of one step (a notch), the frames of a step's move
+const YAW = { front: 0, right: -Math.PI / 2, back: Math.PI, left: Math.PI / 2 }, POLE = Math.PI / 2 - 0.01;
+/** the resting pose that looks squarely at a face (the ceiling and the floor keep the heading of the wall they came from) */
+export const poseOf = (face, heading = 'front') => (face === 'ceiling' ? { yaw: YAW[heading], pitch: -POLE } : face === 'floor' ? { yaw: YAW[heading], pitch: POLE } : { yaw: YAW[face], pitch: 0 });
 const STRIP = 0.1;   // PROPOSAL, NOT APPROVED: the state strip along the bottom of a tile, as a share of its height
 /** the face of a point (u, v in -H..H) of each cage face: u runs to the viewer's right, v up (floor and ceiling: v runs away from the viewer standing at the front) */
 const FACE = { front: (u, v) => [u, v, -CAGE], right: (u, v) => [CAGE, v, u], back: (u, v) => [-u, v, CAGE], left: (u, v) => [-CAGE, v, -u], floor: (u, v) => [u, -CAGE, -v], ceiling: (u, v) => [u, CAGE, -v] };
@@ -287,7 +290,7 @@ export function cageOf(mods) {
     const rows = Math.ceil(ms.length / R), r0 = (R - rows) / 2;
     ms.forEach((m, i) => { const r = Math.floor(i / R), k = r === rows - 1 ? ms.length - r * R : R, c = i % R, u0 = -CAGE + w * (c + (R - k) / 2), v0 = -CAGE + w * (r0 + r); lay[m.n] = { face: f, u0, u1: u0 + w, v0, v1: v0 + w, ...centreOf(f, u0, u0 + w, v0, v0 + w) }; });
   }
-  return { lay, H: CAGE, R, fov: Math.max(FOV_MIN, Math.min(FOV_MAX, 2 * Math.atan(1 / (R * TILE_H)))) };
+  return { lay, H: CAGE, R, fov: Math.PI / 2 };   // one wall fits the view
 }
 const centreOf = (f, u0, u1, v0, v1) => { const [x, y, z] = FACE[f]((u0 + u1) / 2, (v0 + v1) / 2); return { x, y, z }; };
 function buildCage(v, mods) {
@@ -430,7 +433,7 @@ function makeTip(cv) {
 
 export class ShipCanvas {
   constructor(cv, opt = {}) {
-    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.tv = [0, 0]; this.ptr = null; this.turning = false; this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
+    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.face = 'front'; this.heading = 'front'; this.zone = null; this.rot = null; this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
     this.tip = opt.tip !== undefined ? opt.tip : makeTip(cv);   // the tooltip of the room under the pointer: a div beside the canvas, role=tooltip, never takes the pointer
     if (this.tip) { this.tip.hidden = true; this.tip.style.pointerEvents = 'none'; Object.assign(this.tip.style, { position: 'fixed', whiteSpace: 'pre', background: 'rgba(10,15,22,.92)', color: '#e8eef5', font: '12px/1.4 system-ui, sans-serif', padding: '6px 9px', borderRadius: '6px', border: '1px solid #2c3a4a', zIndex: '50' }); if (this.tip.setAttribute) this.tip.setAttribute('role', 'tooltip'); } this.down = null; this.last = null; this.sel = undefined;
     this.raf = opt.raf || ((f) => globalThis.requestAnimationFrame(f));
@@ -474,8 +477,9 @@ export class ShipCanvas {
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
     const was = this.v && this.v.sel; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
-    this.passing = false; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv;
-    if (this.built) { this.fit = this.built.cam; if (!this.touched || (this.style && this.style !== this.built.style)) { this.cam = this.centre(); this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; if (this.built.cage && was0 !== undefined && lv !== was0 && this.inside()) this.startEase(lv > was0 ? FOV_MIN : FOV_MAX); }   // the camera is derived from the cells; a person's own orbit or zoom is kept
+    this.passing = false; this.rot = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv;
+    if (this.built) { this.fit = this.built.cam; if (this.built.cage && this.level !== undefined && lv !== was0) { this.face = this.heading = 'front'; }
+    if (!this.touched || (this.style && this.style !== this.built.style) || (this.built.cage && lv !== was0)) { this.cam = this.centre(); this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; if (this.built.cage && was0 !== undefined && lv !== was0 && this.inside()) this.startEase(lv > was0 ? FOV_MIN : FOV_MAX); }   // the camera is derived from the cells; a person's own orbit or zoom is kept
     this.draw();
     if (this.built && (this.v.sel || null) !== (was || null) && (this.opt.raf || globalThis.requestAnimationFrame)) {
       if (this.v.sel) { this.back = 0; this.unc = 120; this.stepUncover(); }
@@ -490,7 +494,7 @@ export class ShipCanvas {
     this.invalidate(); if (this.ease) this.raf(() => this.stepEase());
   }
   /** the default camera: standing in the centre (the pivot is the eye), looking out, at the starting field of view */
-  centre() { if (this.built.cage) return { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, u: 0, dist: 0, fov: this.built.fov };
+  centre() { if (this.built.cage) return { ...this.fit, ...poseOf(this.face, this.heading), tx: 0, ty: 0, tz: 0, u: 0, dist: 0, fov: this.built.fov };
     const u = (FOV0 - FOV_MIN) / (FOV_MAX - FOV_MIN), c = { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, u }; return { ...c, ...zoomOf(u, this.fit.dist, this.built.radius) }; }
   /** the camera is inside the building: under the inside bound (a fraction of its radius) */
   inside() { return !!(this.cam.inb && this.cam.dist < this.cam.inb); }
@@ -548,27 +552,33 @@ export class ShipCanvas {
     const d = globalThis.document;
     if (this.sel !== undefined && d && d.body && d.body.style) { d.body.style.userSelect = this.sel; this.sel = undefined; }
   }
-  /** edge-turning (docs/babyide.md, "Inside, the head turns by the edges"): the target angular speed from the pointer's depth in the edge zone, smoothed over frames */
-  edge(p) { this.ptr = p; this.kick(); }
-  target() {
-    if (!this.ptr || this.down || !this.inside() || (this.v && this.v.sel)) return [0, 0];   // a focused part holds the view still
-    const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500, ax = (x, h) => { const n = Math.abs(x - h) / h, d = Math.max(0, Math.min(1, (n - (1 - EDGE)) / EDGE)); return Math.sign(x - h) * TOP * d * d * (3 - 2 * d); };
-    return [ax(this.ptr[0], W / 2), ax(this.ptr[1], H / 2)];
+  /** face-snapping (docs/babyide.md, "The camera always rests squarely on ONE FACE"): entering an edge zone turns one eased step to the neighbouring face */
+  edge(p) {
+    this.ptr = p; if (!(this.built && this.built.cage && this.inside())) { this.zone = null; return; }
+    const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500, z = p[0] < (EDGE * W) / 2 ? 'left' : p[0] > W - (EDGE * W) / 2 ? 'right' : p[1] < (EDGE * H) / 2 ? 'up' : p[1] > H - (EDGE * H) / 2 ? 'down' : null, prev = this.zone; this.zone = z;
+    if (z && z !== prev && !this.rot && !this.down && !(this.v && this.v.sel)) this.snap(z);
   }
-  kick() { if (!this.turning && (this.target().some((x) => x) || this.tv.some((x) => Math.abs(x) > 1e-4))) { this.turning = true; this.tt = this.clock(); this.raf(() => this.turnStep()); } }
-  clock() { return this.opt.now ? this.opt.now() : (globalThis.performance ? performance.now() : 0); }
-  turnStep() {
-    const t = this.clock(), dt = Math.max(0, Math.min(0.1, (t - this.tt) / 1000)) || 1 / 60, tg = this.target(), k = 1 - Math.exp(-dt / TAU); this.tt = t;
-    this.tv = this.tv.map((v, i) => v + (tg[i] - v) * k); const c = this.cam;
-    if (this.inside()) { c.yaw += this.tv[0] * dt; c.pitch = Math.max(-1.45, Math.min(1.45, c.pitch + this.tv[1] * dt)); this.touched = true; this.setHover(-1); this.invalidate(); }
-    if (tg.some((x) => x) || this.tv.some((x) => Math.abs(x) > 1e-3)) this.raf(() => this.turnStep()); else { this.turning = false; this.tv = [0, 0]; }
+  snap(dir) {
+    const W = ['front', 'right', 'back', 'left'], f = this.face, h = this.heading; let to;
+    if (W.includes(f)) { const i = W.indexOf(f); to = dir === 'right' ? W[(i + 1) % 4] : dir === 'left' ? W[(i + 3) % 4] : dir === 'up' ? 'ceiling' : 'floor'; this.heading = W.includes(to) ? to : f; }
+    else { const i = W.indexOf(h); to = dir === 'left' ? W[(i + 3) % 4] : dir === 'right' ? W[(i + 1) % 4] : (f === 'ceiling') === (dir === 'down') ? h : W[(i + 2) % 4]; this.heading = to; }
+    this.turnTo(to);
+  }
+  turnTo(face) {
+    const to = poseOf(face, this.heading), c = this.cam; this.face = face; this.rot = { from: { yaw: c.yaw, pitch: c.pitch }, to, i: 0 }; this.setHover(-1); this.raf(() => this.stepRot());
+  }
+  stepRot() {
+    const r = this.rot; if (!r) return; r.i++; const k = Math.min(1, r.i / EASE), e = k * k * (3 - 2 * k), dy = ((r.to.yaw - r.from.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+    this.cam.yaw = r.i >= EASE ? r.to.yaw : r.from.yaw + dy * e; this.cam.pitch = r.from.pitch + (r.to.pitch - r.from.pitch) * e; if (r.i >= EASE) this.rot = null;
+    this.invalidate(); if (this.rot) this.raf(() => this.stepRot());
   }
   pdown(p) { this.down = { x: p[0], y: p[1], moved: false, px: p[0], py: p[1] }; }
   pmove(p) {
     const d = this.down;
     if (d) {
       if (!d.moved && Math.hypot(p[0] - d.x, p[1] - d.y) > 4) d.moved = true;   // within 4 px it is still a click
-      if (d.moved) { this.touched = true; this.cam.yaw -= (p[0] - d.px) * 0.008; this.cam.pitch = Math.max(this.inside() ? -1.45 : 0.08, Math.min(1.45, this.cam.pitch + (p[1] - d.py) * 0.006)); d.px = p[0]; d.py = p[1]; this.setHover(-1); this.invalidate(); }
+      if (d.moved && this.built && this.built.cage && this.inside()) { d.px = p[0]; d.py = p[1]; }   // the cage view rests on a face: a drag turns nothing
+      else if (d.moved) { this.touched = true; this.cam.yaw -= (p[0] - d.px) * 0.008; this.cam.pitch = Math.max(this.inside() ? -1.45 : 0.08, Math.min(1.45, this.cam.pitch + (p[1] - d.py) * 0.006)); d.px = p[0]; d.py = p[1]; this.setHover(-1); this.invalidate(); }
       return;
     }
     const h = this.pickAt(p[0], p[1]);
@@ -578,7 +588,7 @@ export class ShipCanvas {
   pup(p) {
     const d = this.down; this.down = null;
   }
-  pleave() { this.down = null; this.ptr = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
+  pleave() { this.down = null; this.ptr = null; this.zone = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
   /** the wheel: inside a cage it UN-LAYERS in steps (docs/babyide.md, "The wheel un-layers"); anywhere else it zooms */
   wheel(dy) {
     if (!(this.built && this.built.cage && this.inside())) { this.zoom(dy); return; }
@@ -593,6 +603,7 @@ export class ShipCanvas {
   zoom(dy) { this.touched = true; const c = this.cam, u = Math.max(0, Math.min(2, (c.u ?? 0) + dy * STEP)); Object.assign(c, { u }, zoomOf(u, this.fit.dist, this.built.radius)); this.invalidate(); }
   key(e) {
     const k = e.key, c = this.cam;
+    if (this.built && this.built.cage && this.inside() && k.startsWith('Arrow')) return;   // the cage view rests on a face (the arrow keys move the frame: a later step)
     if (k === 'ArrowLeft') c.yaw += 0.1; else if (k === 'ArrowRight') c.yaw -= 0.1; else if (k === 'ArrowUp') c.pitch = Math.min(1.45, c.pitch + 0.06); else if (k === 'ArrowDown') c.pitch = Math.max(this.inside() ? -1.45 : 0.08, c.pitch - 0.06);
     else if (k === '+' || k === '=') { this.wheel(-WHEEL); return; } else if (k === '-') { this.wheel(WHEEL); return; } else return;
     this.touched = true;
