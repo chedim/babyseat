@@ -408,11 +408,15 @@ export function subCells(node, cap = POP_COLS * POP_ROWS - 1, off = 0) {
 export function hatPaging(node) { const g = node && Array.isArray(node.mods) && node.mods.length ? groupsOf(node.mods, node.structure)[0] : null, cap = POP_COLS * POP_ROWS - 1; return { step: cap - 1, n: g ? g.n : 0, max: g ? Math.max(0, g.n - (cap - 1)) : 0 }; }
 /** the previewed levels under the selection, outermost first: [{mods, structure, sel, info}, ...] (the host's `sub`, nested) */
 export function subChain(v) { const out = []; for (let n = v && v.sub; n && Array.isArray(n.mods); n = n.sub) out.push(n); return out; }
-/** the three views of the raised grid (docs/babycode.md, "The lens"): its contents, what the part imports, what imports it */
-export const LENSES = ['contents', 'imports', 'imported by'];
-/** the cells of a lens other than contents: the modules the part imports (m.i) or is imported by (m.u), each a jump */
+/** the three views of the raised grid (docs/babycode.md, "The lens"): its contents, what the part uses, what uses it */
+export const LENSES = ['contents', 'uses', 'used by'];
+/** the source of `uses(part)` and `used_by(part)` PER KIND: a module's come from its import data (m.i / m.u); the kinds with no source yet (classes and their getters, lazy getters and setters: the engine does not expose a getter's inputs or body) give null, and the lens shows an empty ring with the floor line NO_LENS_DATA (a proposal for the engine read is in the docs: the operator decides) */
+export const NO_SOURCE = ['class', 'getter', 'lazy getter', 'setter'], NO_LENS_DATA = 'not available yet';
+export const lensSource = (m) => (NO_SOURCE.includes(m.k) ? null : { uses: m.i || [], used_by: m.u || [] });
+export const usesOf = (m) => (lensSource(m) || { uses: [] }).uses, usedByOf = (m) => (lensSource(m) || { used_by: [] }).used_by;
+/** the cells of a lens other than contents: the parts the part uses or is used by, each a jump */
 export function lensCells(built, m, lens, cap = POP_COLS * POP_ROWS - 1, off = 0) {
-  const by = new Map(built.parts.map((p) => [p.m.n, p.m])), names = [...new Set((lens === 1 ? m.i : m.u) || [])], rest = names.slice(off), all = rest.slice(0, cap).map((n) => ({ t: n, k: (by.get(n) || {}).k, s: (by.get(n) || {}).s, id: n }));
+  const by = new Map(built.parts.map((p) => [p.m.n, p.m])), names = [...new Set(lens === 1 ? usesOf(m) : usedByOf(m))], rest = names.slice(off), all = rest.slice(0, cap).map((n) => ({ t: n, k: (by.get(n) || {}).k, s: (by.get(n) || {}).s, id: n }));
   return rest.length <= cap ? all : [...all.slice(0, cap - 1), { t: '+' + (rest.length - cap + 1) + ' more', k: 'more', id: null }];
 }
 /** the deepest selected thing's details: the info of the last previewed level that has a selection, else the part's own */
@@ -559,7 +563,7 @@ function drawIcons(ctx, tiles, built) {
 /** one frame of a built station on a 2D context; returns {hits: [{poly, mi}] in draw order, faces, lines} */
 export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   // `peel` {alpha, clear}: one layer of a level step (docs/babycode.md, the wheel un-layers)
   built.subNode = v && v.pop && v.pop.k > 0 ? subChain(v).slice(-1)[0] || null : null; built.popK = v && v.pop ? v.pop.k : 0;
-  { const pm = v && v.pop && v.pop.k > 0.05 ? built.parts.find((p) => p.m.n === v.pop.id) : null; if (built.menu) layMenu(built, (v && v.menu) || { g: 0, pf: 0 }, { details: ((d0, nb) => (nb ? [...(d0 || []), { t: nb + ' in the bulk selection' }] : d0))(pm ? [{ t: 'Lens: ' + LENSES[(v.pop.lens | 0) % 3] + '  (Tab)', lens: true }, ...deepInfo(v, pm.m)] : null, v && v.bulk ? v.bulk.length : 0)}); }
+  { const pm = v && v.pop && v.pop.k > 0.05 ? built.parts.find((p) => p.m.n === v.pop.id) : null; if (built.menu) layMenu(built, (v && v.menu) || { g: 0, pf: 0 }, { details: ((d0, nb) => (nb ? [...(d0 || []), { t: nb + ' in the bulk selection' }] : d0))(pm ? [{ t: 'Lens: ' + LENSES[(v.pop.lens | 0) % 3] + '  (Tab)', lens: true }, ...(v.pop.lens && !lensSource(pm.m) ? [{ t: NO_LENS_DATA }] : []), ...deepInfo(v, pm.m)] : null, v && v.bulk ? v.bulk.length : 0)}); }
   const B = basis(cam), sel = v && v.sel, mods = built.parts.map((p) => p.m), si = mods.findIndex((m) => m.n === sel), S = si >= 0 ? mods[si] : null;
   const near = (m) => !S || m.n === S.n || (v.depn ? m.n === v.depn : (S.i || []).includes(m.n) || (S.u || []).includes(m.n));
   const dim = (m) => (near(m) && (v.pick == null || m.s === v.pick) ? 0 : 0.62);
@@ -1019,7 +1023,7 @@ export class ShipCanvas {
   commitOpen(n) { const o = this.opt; if (this.grow) return; if (n && this.built && this.built.cage && this.built.depth === 0 && n !== this.popId) { this.popId = n; this.popK = 1; this.draw(); } if (n && n === this.popId && this.popK > 0.5 && this.built && this.built.cage && this.built.depth === 0) { this.grow = { i: 0, n }; this.invalidate(); this.raf(() => this.stepGrow()); } else if (o.onopen) o.onopen(n); }
   stepGrow() { const g = this.grow; if (!g) return; g.i++; if (g.i >= GROW_FRAMES) { this.grow = null; if (this.opt.onopen) this.opt.onopen(g.n); this.invalidate(); return; } this.invalidate(); this.raf(() => this.stepGrow()); }
   zoom(dy) { this.touched = true; const c = this.cam, u = Math.max(0, Math.min(2, (c.u ?? 0) + dy * STEP)); Object.assign(c, { u }, zoomOf(u, this.fit.dist, this.built.radius)); this.invalidate(); }
-  /** the lens of the raised grid (contents, imports, imported by): Tab, or a click on the floor's lens cell; the frame starts on the centre again */
+  /** the lens of the raised grid (contents, uses, used by): Tab, or a click on the floor's lens cell; the frame starts on the centre again */
   cycleLens(dir) { if (!(this.popGeo && this.popGeo.hats.length)) return; this.lens = (((this.lens | 0) + dir) % 3 + 3) % 3; this.rf = null; this.hatOff = 0; this.invalidate(); }
   /** a point of the cage on the screen (for tests and hosts) */
   project(p) { return project(this.cam, this.cv.clientWidth || 800, this.cv.clientHeight || 500, p); }

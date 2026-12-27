@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, LENSES, lensSource, usesOf, usedByOf, NO_LENS_DATA, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -592,12 +592,12 @@ scenario('selecting a part of the group you are in (being worked on, page 2) kee
   t.sc.set(V('m000')); t.flush(); assert.equal(t.sc.menu.g, 0, 'a part that is not in the shown group goes to a group that has it');
 });
 function PAGE_OF(t) { return 5 * t.sc.cols(); }
-scenario('the lens: the ring of a selected part shows its contents, what it imports, what imports it; Tab cycles; arrows move the frame over what the ring shows; Enter on a tile in imports / imported by jumps (a push); the floor holds details only, plus Back', () => {
+scenario('the lens: the ring of a selected part shows its contents, what it uses, what uses it; Tab cycles; arrows move the frame over what the ring shows; Enter on a tile in uses / used by jumps (a push); the floor holds details only, plus Back', () => {
   const picks = [], mods = [mod('a', { i: ['b', 'c'], u: ['x', 'y', 'z'] }), mod('b'), mod('c'), mod('x'), mod('y'), mod('z')], t = canvas(); t.sc.opt.onpick = (n, push) => picks.push([n, push]);
   t.sc.set({ mods, style: 'cage', depth: 0, sel: 'a', info: { cells: [{ t: 'a · pack' }] } }); t.sc.popId = 'a'; t.sc.popK = 1; t.sc.invalidate(); t.sc.draw(); t.sc.draw();
   const ring = () => t.sc.popGeo.hats[0].cells.filter((c) => !c.centre).map((c) => c.t), key = (k, e = {}) => t.ev.keydown({ key: k, preventDefault() {}, ...e });
-  assert.equal(t.sc.lens | 0, 0); key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 1); assert.deepEqual(ring(), ['b', 'c'], 'imports'); key('Tab'); t.sc.draw(); assert.deepEqual(ring().sort(), ['x', 'y', 'z'], 'imported by'); key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 0, 'and round again'); key('Tab', { shiftKey: true }); t.sc.draw(); assert.equal(t.sc.lens, 2, 'Shift+Tab goes back');
-  assert.ok(t.sc.built.flat.floor[0].lens && /imported by/.test(t.sc.built.flat.floor[0].t), 'the floor says which lens'); assert.ok(t.sc.built.flat.floor.every((c) => !c.d), 'details only: no dependency cells');
+  assert.equal(t.sc.lens | 0, 0); key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 1); assert.deepEqual(ring(), ['b', 'c'], 'uses'); key('Tab'); t.sc.draw(); assert.deepEqual(ring().sort(), ['x', 'y', 'z'], 'used by'); key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 0, 'and round again'); key('Tab', { shiftKey: true }); t.sc.draw(); assert.equal(t.sc.lens, 2, 'Shift+Tab goes back');
+  assert.ok(t.sc.built.flat.floor[0].lens && /used by/.test(t.sc.built.flat.floor[0].t), 'the floor says which lens'); assert.ok(t.sc.built.flat.floor.every((c) => !c.d), 'details only: no dependency cells');
   key('ArrowRight'); key('Enter'); assert.equal(picks.length, 1, 'Enter on a tile in a dependency lens jumps'); assert.equal(picks[0][1], true, 'as a push (a Back entry)'); assert.ok(['x', 'y', 'z'].includes(picks[0][0]));
   t.sc.set({ mods, style: 'cage', depth: 0, sel: 'b', info: { cells: [{ t: 'b' }] } }); assert.equal(t.sc.lens, 0, 'a new selection starts on contents');
 });
@@ -746,4 +746,12 @@ scenario('Shift+click selects the block between the anchor (the last clicked or 
   click(nm(0, 0)); assert.deepEqual(picks, [nm(0, 0)], 'a plain click picks as before'); assert.deepEqual(t.sc.frame, { c: 0, r: 0 }, 'and takes the frame');
   click(nm(2, 1), { shiftKey: true }); assert.equal(picks.length, 1, 'Shift+click picks nothing'); assert.deepEqual([...set].sort(), [nm(0, 0), nm(1, 0), nm(2, 0), nm(0, 1), nm(1, 1), nm(2, 1)].sort(), 'the 3x2 block from the clicked anchor'); assert.deepEqual(t.sc.frame, { c: 2, r: 1 });
   click(nm(4, 4), { ctrlKey: true }); assert.ok(set.has(nm(4, 4)), 'Ctrl+click toggles one tile'); click(nm(4, 4), { metaKey: true }); assert.ok(!set.has(nm(4, 4)), 'again removes it'); assert.equal(picks.length, 1);
+});
+scenario('the lens is one relation over every part kind: LENSES are contents / uses / used by; uses and used_by of a module are its imports and importers; a getter, setter or class has no source yet: an empty ring and the honest floor line', () => {
+  assert.deepEqual(LENSES, ['contents', 'uses', 'used by']);
+  assert.deepEqual(usesOf({ k: 'pack', i: ['b'], u: ['x'] }), ['b']); assert.deepEqual(usedByOf({ k: 'pack', i: ['b'], u: ['x'] }), ['x']);
+  for (const k of ['getter', 'lazy getter', 'setter', 'class']) { assert.equal(lensSource({ k, i: ['b'], u: ['x'] }), null, k + ' has no source'); assert.deepEqual(usesOf({ k, i: ['b'] }), []); assert.deepEqual(usedByOf({ k, u: ['x'] }), []); }
+  const mods = [mod('g', { k: 'getter', i: ['b'], u: ['x'] }), mod('b'), mod('x')], t = canvas(); t.sc.set({ mods, style: 'cage', depth: 0, sel: 'g', info: { cells: [{ t: 'g · getter' }] } }); t.sc.popId = 'g'; t.sc.popK = 1; t.sc.invalidate(); t.sc.draw(); t.sc.draw();
+  t.ev.keydown({ key: 'Tab', preventDefault() {} }); t.sc.draw(); assert.equal(t.sc.popGeo.hats[0].cells.filter((c) => !c.centre).length, 0, 'an empty ring'); assert.ok(t.sc.built.flat.floor.some((c) => c.t === NO_LENS_DATA), 'and the honest line on the floor');
+  const m2 = [mod('a', { i: ['b'] }), mod('b')], u = canvas(); u.sc.set({ mods: m2, style: 'cage', depth: 0, sel: 'a', info: { cells: [{ t: 'a' }] } }); u.sc.popId = 'a'; u.sc.popK = 1; u.sc.invalidate(); u.sc.draw(); u.sc.draw(); u.ev.keydown({ key: 'Tab', preventDefault() {} }); u.sc.draw(); assert.ok(!u.sc.built.flat.floor.some((c) => c.t === NO_LENS_DATA), 'a module has data: no such line');
 });
