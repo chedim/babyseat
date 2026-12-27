@@ -445,6 +445,7 @@ export class ShipCanvas {
     on('lostpointercapture', (e) => this.release(e));
     on('pointerleave', () => this.pleave());
     on('pointerlockchange', () => this.lockChanged()); if (globalThis.document && globalThis.document.addEventListener) globalThis.document.addEventListener('pointerlockchange', () => this.lockChanged());
+    on('click', (e) => { if (!this.locked || e.detail !== 2) return; const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500, n = this.name(this.pickAt(W / 2, H / 2)); if (n && this.opt.onopen) this.opt.onopen(n); });   // under the lock the second press of a double (the browser's own count, no timer) acts like the double-click
     on('dblclick', (e) => { const n = this.name(this.pickAt(...this.xy(e))); if (n && this.opt.onopen) this.opt.onopen(n); });   // the browser's own double-click: it enters the part (no timer, no threshold here)
     on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.zoom(e.deltaY); }, { passive: false });
     on('keydown', (e) => this.key(e));
@@ -561,6 +562,7 @@ export class ShipCanvas {
   }
   pup(p) {
     const d = this.down; this.down = null;
+    if (d && !d.moved && !this.locked && this.inside() && this.pickAt(p[0], p[1]) < 0) { this.lockAsk(); return; }   // a click on empty space asks for the lock (a click on a part never does: the double-click stays possible)
     if (d && !d.moved && this.locked) { const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500; if (this.opt.onpick) this.opt.onpick(this.name(this.pickAt(W / 2, H / 2))); return; }   // locked (no double-click under a lock): the press picks what is under the crosshair
   }
   pleave() { this.down = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }

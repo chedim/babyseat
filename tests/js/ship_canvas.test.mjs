@@ -277,9 +277,11 @@ scenario('from the centre: faces across the near plane are drawn (clipped, finit
   t.raf.length = 0; t.sc.set({ mods: MODS, sel: b.parts[7].m.n }); assert.equal(t.raf.length, 0, 'no uncover pan while inside');
   OUT(t.sc, { pitch: 1.45, yaw: 0 }); t.sc.draw(); assert.ok(!t.sc.inside()); assert.ok(t.sc.hits.length > 0, 'and the outside picture draws');
 });
-scenario('pointer lock (the L key) inside: it asks for it; while locked movementX/Y aim (yaw += dx*0.008, pitch += dy*0.006, looking up allowed), with a crosshair; a click never asks; outside L does nothing; pointerlockchange sets the state', () => {
+scenario('pointer lock (the L key) inside: it asks for it; while locked movementX/Y aim (yaw += dx*0.008, pitch += dy*0.006, looking up allowed), with a crosshair; a click on a part never asks and one on empty space does; outside L does nothing; pointerlockchange sets the state', () => {
   let locked = false, asked = 0; const t = canvas({ lock: { request: () => { asked++; }, active: () => locked } });
-  t.sc.set({ mods: MODS }); t.flush(); t.ev.pointerdown({ clientX: 450, clientY: 300, pointerId: 1 }); t.ev.pointerup({ clientX: 450, clientY: 300 }); assert.equal(asked, 0, 'a click does not ask for the lock');
+  t.sc.set({ mods: MODS }); t.flush(); const spot = (f) => { for (let x = 10; x < 900; x += 15) for (let y = 10; y < 600; y += 15) if (f(t.sc.pickAt(x, y))) return [x, y]; };
+  const onPart = spot((i) => i >= 0), empty = spot((i) => i < 0), tap = (q) => { t.ev.pointerdown({ clientX: q[0], clientY: q[1], pointerId: 1 }); t.ev.pointerup({ clientX: q[0], clientY: q[1] }); };
+  assert.ok(onPart && empty); tap(onPart); tap(onPart); assert.equal(asked, 0, 'a click on a part (twice: a double-click) does not ask for the lock'); tap(empty); assert.equal(asked, 1, 'a click on empty space asks for the lock inside'); asked = 0;
   t.sc.cam = { ...t.sc.cam, yaw: 0.3, pitch: 0.2 }; const y0 = t.sc.cam.yaw, p0 = t.sc.cam.pitch;
   t.ev.pointermove({ clientX: 500, clientY: 320, movementX: 50, movementY: 20 }); assert.equal(t.sc.cam.yaw, y0, 'not locked: a move aims nothing');
   t.ev.keydown({ key: 'l' }); assert.equal(asked, 1, 'inside, L asks for the lock');
@@ -288,8 +290,11 @@ scenario('pointer lock (the L key) inside: it asks for it; while locked movement
   t.ev.pointermove({ clientX: 450, clientY: 300, movementX: 0, movementY: -400 }); assert.ok(t.sc.cam.pitch < 0 && t.sc.cam.pitch >= -1.45, 'looking up is allowed: ' + t.sc.cam.pitch);
   t.ev.pointermove({ clientX: 450, clientY: 300, movementX: 0, movementY: -4000 }); assert.equal(t.sc.cam.pitch, -1.45, 'and clamped');
   t.flush(); const cx = []; const ctx2 = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 1 }) : (...a) => { if (k === 'moveTo') cx.push(a); }), set: () => true }); t.sc.ctx = ctx2; t.sc.draw(); assert.ok(cx.some((a) => Math.abs(a[0] - 450) <= 12 && Math.abs(a[1] - 300) <= 12), 'a crosshair at the centre while locked');
+  const opened = []; t.sc.opt.onopen = (x) => opened.push(x); const pk = t.sc.pickAt; t.sc.pickAt = () => 0;
+  t.ev.click({ detail: 1, clientX: 450, clientY: 300 }); assert.deepEqual(opened, [], 'locked: the first press only picks'); t.ev.click({ detail: 2, clientX: 450, clientY: 300 }); assert.deepEqual(opened, [MODS[0].n], 'locked: the second press of a double (click detail 2) at the crosshair opens the part');
+  t.sc.pickAt = () => -1; t.ev.click({ detail: 2 }); assert.equal(opened.length, 1, 'on empty space it does nothing'); t.sc.pickAt = pk;
   locked = false; t.ev.pointerlockchange({}); assert.equal(t.sc.locked, false); const y1 = t.sc.cam.yaw; t.ev.pointermove({ clientX: 450, clientY: 300, movementX: 50, movementY: 0 }); assert.equal(t.sc.cam.yaw, y1, 'unlocked: no aim');
-  OUT(t.sc); asked = 0; t.ev.keydown({ key: 'L' }); assert.equal(asked, 0, 'outside: no lock');
+  OUT(t.sc); asked = 0; t.ev.keydown({ key: 'L' }); assert.equal(asked, 0, 'outside: no lock'); t.sc.pickAt = () => -1; tap([5, 5]); assert.equal(asked, 0, 'outside: a click on empty space does not lock');
 });
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; OUT(t.sc, { tx: p.top[0], tz: p.top[2] }); t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
