@@ -24,7 +24,7 @@ function rig() {
 let n = 0; const scenario = (name, f) => { f(); n++; };
 
 scenario('hidden by default: only an icon in the corner, the box away, no counter', () => {
-  const { root, ch } = rig(); assert.equal(ch.shown, false); assert.ok(root.cls.has('nv-chat-away')); assert.equal(ch.icon.tag, 'button'); assert.ok(ch.icon.cls.has('nv-chat-icon')); assert.equal(ch.count.textContent, '', 'no count at 0');
+  const { root, ch } = rig(); assert.equal(ch.shown, false); assert.ok(root.cls.has('nv-chat-away')); assert.equal(ch.icon.tag, 'button'); assert.equal(ch.icon.text, '', 'no text label: the glyph is drawn'); assert.equal(ch.icon.attrs.tabindex, '-1', 'it never takes the focus'); assert.ok(ch.icon.cls.has('nv-chat-icon')); assert.equal(ch.count.textContent, '', 'no count at 0');
 });
 scenario('a typed letter shows the box first (the existing auto-focus then puts it in the input); the canvas keys do not', () => {
   const { root, ch, doc } = rig(); doc.fire('keydown', { key: ' ' }); doc.fire('keydown', { key: '?' }); doc.fire('keydown', { key: 'ArrowUp' }); assert.equal(ch.shown, false, 'space, ?, arrows are the canvas keys'); doc.fire('keydown', { key: 'h' }); assert.equal(ch.shown, true); assert.ok(!root.cls.has('nv-chat-away'));
@@ -57,5 +57,8 @@ scenario('sending closes the chat at once (Enter with text, or the send button);
 });
 scenario('opening by a typed letter moves the REAL focus into the input (caret at the end) once it is shown, even if nothing else would', () => {
   const { root, ch, doc, laters } = rig(); root.input.value = 'q'; let caret = null; root.input.setSelectionRange = (a, b) => { caret = [a, b]; }; doc.fire('keydown', { key: 'q' }); assert.equal(ch.shown, true); laters.splice(0).forEach((f) => f()); assert.equal(root.input.focused, true, 'focus is in the input'); assert.deepEqual(caret, [1, 1], 'the caret is after the letter');
+});
+scenario('hiding gives the focus back to the canvas', () => {
+  let back = 0; const r = rig(); r.ch.refocus = () => back++; r.ch.talk(); r.ch.hide(); assert.equal(back, 1);
 });
 console.log(n + ' scenarios passed');

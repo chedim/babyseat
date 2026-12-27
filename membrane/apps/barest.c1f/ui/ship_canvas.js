@@ -577,7 +577,9 @@ export class ShipCanvas {
     on('click', (e) => this.click(e));
     on('dblclick', (e) => { const n = this.name(this.pickAt(...this.xy(e))); if (n && this.opt.onopen) this.opt.onopen(n); });   // the browser's own double-click: it enters the part (no timer, no threshold here)
     on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.wheel(e.deltaY, e.deltaX || 0, !!e.shiftKey, e.clientX !== undefined ? this.xy(e) : null); }, { passive: false });
-    on('keydown', (e) => { if (this.key(e) && e.stopImmediatePropagation) e.stopImmediatePropagation(); }, { capture: true });   // the canvas takes its keys before the host does (docs/babyide.md, dependency navigation)
+    // the canvas takes its keys before the host does, WHICHEVER element has the focus (docs/babyide.md, dependency navigation): the focus is lost to the body after a click on an overlay, a restart or a chat that hides; the one exception is a text field that is SHOWN and has the focus
+    const keyH = (e) => { if (typedIn()) return; if (this.key(e) && e.stopImmediatePropagation) e.stopImmediatePropagation(); }, doc0 = globalThis.document;
+    if (doc0 && doc0.addEventListener) doc0.addEventListener('keydown', keyH, true); else on('keydown', keyH, { capture: true });
     if (globalThis.document && globalThis.document.addEventListener) globalThis.document.addEventListener('visibilitychange', () => { if (this.hidden()) this.release(); else if (this.dirty) this.draw(); });
     if (globalThis.addEventListener) globalThis.addEventListener('blur', () => this.release());
     if (typeof ResizeObserver !== 'undefined' && cv.nodeType) new ResizeObserver(() => this.invalidate()).observe(cv);
@@ -588,6 +590,8 @@ export class ShipCanvas {
     if (n !== this.hn) { this.hn = n; if (this.opt.onhover) this.opt.onhover(n); }
     if (i < 0) this.hideTip(); else this.showTip(i);
   }
+/** is a text field that is shown the focus owner (then the keys are its, not the canvas's)? */
+const typedIn = () => { const a = globalThis.document && globalThis.document.activeElement; return !!(a && a.closest && a.closest('input, textarea, select, [contenteditable]') && (!a.getClientRects || a.getClientRects().length)); };
   showTip(i) {
     const t = this.tip, p = this.built && this.built.parts[i]; if (!t || !p) return;
     const m = p.m; t.textContent = Array.isArray(m.tip) ? m.tip.join('\n') : `${m.n} · ${m.k || ''}\nState: ${m.s || 'stable'}\nImports: ${(m.i || []).length}\nImported by: ${(m.u || []).length}`; t.hidden = false;
@@ -703,7 +707,7 @@ export class ShipCanvas {
   name(i) { return i >= 0 && this.built && this.built.parts[i] ? this.built.parts[i].m.n : null; }
   /** a press owns the pointer until it ends: captured, not left to the browser, no selection for the length of the drag */
   grab(e) {
-    if (e.preventDefault) e.preventDefault();
+    if (e.preventDefault) e.preventDefault(); if (this.cv.focus) this.cv.focus();   // a press gives the canvas the focus
     if (this.cv.setPointerCapture && e.pointerId !== undefined) try { this.cv.setPointerCapture(e.pointerId); } catch (_) { /* a pointer that is already gone */ }
     const d = globalThis.document;
     if (d && d.body && d.body.style) { if (this.sel === undefined) this.sel = d.body.style.userSelect || ''; d.body.style.userSelect = 'none'; }
@@ -815,7 +819,7 @@ export class ShipCanvas {
   /** the name the dependency mode is on (the list is the order of the value's links) */
   depTarget() { const d = this.dep, L = this.v && Array.isArray(this.v.links) ? this.v.links.filter((l) => l.d === d.g) : []; return L.length ? L[d.i % L.length].n : null; }
   key(e) {
-    const k = e.key, c = this.cam, ae = globalThis.document && globalThis.document.activeElement; if (ae && ae.closest && ae.closest('input, textarea, select, [contenteditable]')) return;   // the canvas never takes a key while a text field has the focus (Backspace is the chat's, not home)
+    const k = e.key, c = this.cam; if (typedIn()) return;   // the canvas never takes a key while a text field has the focus (Backspace is the chat's, not home)
     if (k === 'Backspace' && this.built && this.built.menu && this.inside()) { this.menu = { g: 0, p: 0 }; this.tape = null; this.invalidate(); return; }   // home: the first group, page 1 (the host clears the selection)
     if (k === ' ' && this.opt.ontalk) { if (e.preventDefault) e.preventDefault(); this.opt.ontalk(); return true; }   // Space opens the chat on demand (the host: ui/chat_hide.js)
     if (this.built && this.built.cage && this.inside()) {

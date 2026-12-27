@@ -7,10 +7,15 @@ export class ChatHide {
   /** root: the `.nowview` element; opt: after(ms, fn) -> cancel (default setTimeout), doc (default document), observe(el, fn) (default MutationObserver) */
   constructor(root, opt = {}) {
     this.root = root; this.shown = false; this.over = false; this.cancel = null; this.unread = 0; this.seen = this.seatCount();
-    this.later = opt.later || ((f) => setTimeout(f, 0));
+    this.refocus = opt.refocus || (() => {}); this.later = opt.later || ((f) => setTimeout(f, 0));
     this.after = opt.after || ((ms, f) => { const t = setTimeout(f, ms); return () => clearTimeout(t); });
     const doc = opt.doc || (typeof document !== 'undefined' ? document : null), d = root.ownerDocument;
-    this.icon = d.createElement('button'); this.icon.setAttribute('type', 'button'); this.icon.setAttribute('aria-label', 'Chat'); this.icon.className = 'nv-chat-icon'; this.icon.classList.add('nv-chat-icon'); this.icon.textContent = 'Chat';
+    this.icon = d.createElement('button'); this.icon.setAttribute('type', 'button'); this.icon.setAttribute('aria-label', 'Chat'); this.icon.setAttribute('tabindex', '-1'); this.icon.className = 'nv-chat-icon'; this.icon.classList.add('nv-chat-icon');
+    if (d.createElementNS) {   // the glyph: a speech bubble drawn as SVG, no text label
+      const NS = 'http://www.w3.org/2000/svg', svg = d.createElementNS(NS, 'svg'), path = d.createElementNS(NS, 'path'); svg.setAttribute('viewBox', '0 0 24 24'); svg.setAttribute('aria-hidden', 'true');
+      path.setAttribute('d', 'M4 4h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H10l-5 4v-4H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1z'); svg.appendChild(path); this.icon.appendChild(svg);
+    }
+    this.icon.addEventListener('pointerdown', (e) => { if (e.preventDefault) e.preventDefault(); });   // a press on the icon does not move the focus: Space still reaches the canvas
     this.count = d.createElement('span'); this.count.className = 'nv-chat-count'; this.icon.appendChild(this.count); root.appendChild(this.icon);
     this.icon.addEventListener('click', () => this.talk());
     const m = root.querySelector('.nv-main'); if (m) {
@@ -32,7 +37,7 @@ export class ChatHide {
     this.root.classList.toggle('nv-chat-away', !this.shown); this.count.textContent = this.unread > 0 ? String(this.unread) : ''; this.icon.classList.toggle('nv-chat-new', this.unread > 0);
   }
   show() { this.shown = true; this.unread = 0; this.seen = this.seatCount(); this.paint(); this.rearm(); }
-  hide() { if (this.cancel) { this.cancel(); this.cancel = null; } this.shown = false; this.over = false; const i = this.input(); if (i && i.blur) i.blur(); this.seen = this.seatCount(); this.paint(); }
+  hide() { if (this.cancel) { this.cancel(); this.cancel = null; } this.shown = false; this.over = false; const i = this.input(); if (i && i.blur) i.blur(); this.refocus(); this.seen = this.seatCount(); this.paint(); }   // the focus goes back to the canvas
   /** Space on the canvas, or the icon: open the chat on demand (the input has the focus) */
   talk() { this.show(); this.focusInput(); this.later(() => this.focusInput()); }
   /** focus the input (it is rendered now) with the caret after what is in it */
