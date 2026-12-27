@@ -804,8 +804,18 @@ scenario('search: / opens the field, the matches are ringed and counted M of T, 
   key('/'); assert.ok(fld.opened !== undefined, '/ opens the field'); assert.equal(t.sc.fopen, true);
   t.sc.findSet('ALP'); const hits = t.sc.findHits(); assert.deepEqual(hits.at.map((i) => nm(i)).sort(), ['Alpine', 'alps', 'alpha', 'the_alp_last'].sort(), 'case-insensitive substring of the name'); assert.equal(fld.txt, hits.at.length + ' of ' + hits.all.length, 'counted M of T');
   const strokes = []; t.sc.ctx = new Proxy({ globalAlpha: 1 }, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'stroke') return () => strokes.push(o.strokeStyle); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } }); t.sc.draw(); assert.ok(strokes.filter((c) => c === FIND_COL).length >= 1, 'the matches on screen are ringed');
-  t.sc.frame = { c: 0, r: 0 }; t.sc.menu = { ...t.sc.menu, p: 0 }; fld.on.enter && 0; t.sc.findAccept(); assert.equal(fld.closed, true, 'Enter closes the field'); const first = hits.at[0]; assert.equal(at(), nm(first), 'the frame is on the first match at or after it');
+  t.sc.findSet(''); t.sc.frame = { c: 0, r: 0 }; t.sc.menu = { ...t.sc.menu, p: 0 }; key('/'); t.sc.findSet('ALP'); assert.equal(at(), nm(hits.at[0]), 'the frame is on the first match while typing'); t.sc.findAccept(); assert.equal(fld.closed, true, 'Enter closes the field'); assert.equal(at(), nm(hits.at[0]), 'with the frame on that hit');
   const seen = []; for (let i = 0; i < hits.at.length; i++) { key('n'); seen.push(at()); } assert.deepEqual(seen.slice(0, 3).concat(seen[3]), [nm(hits.at[1]), nm(hits.at[2]), nm(hits.at[3]), nm(hits.at[0])], 'n goes on in the order and wraps (across pages: ' + t.sc.menu.p + ')'); key('N'); assert.equal(at(), nm(hits.at[hits.at.length - 1]), 'N goes back and wraps');
   assert.ok(t.sc.fq, 'the search stays active'); key('Escape'); assert.equal(t.sc.fq, '', 'the first Escape clears it');
   assert.ok(key('n') > 0, 'a plain n without a search is swallowed, not a key');
+});
+scenario('search is incremental: the frame follows the first match of the text from where it began (the page too), no match keeps the start, Escape in the field restores the start', () => {
+  const fld = { open() {}, close() {}, text() {}, on: {} }, t = canvas({}); t.sc.finder = fld;
+  const names = ['alpha', 'abc', 'beta', 'gamma', 'delta'].concat(Array.from({ length: 40 }, (_, i) => 'zz' + i), ['zzz_a_late']), mods = names.map((n) => mod(n));
+  t.sc.set({ mods, style: 'cage', depth: 0 }); t.sc.menu = { g: 0, p: 0 }; t.sc.set({ mods, style: 'cage', depth: 0 }); t.flush(); t.sc.draw();
+  const PAGE_ = t.sc.cols() * 5, nmAt = () => { const g = t.sc.built.menu.groups[0]; return t.sc.built.parts[g.ids[t.sc.menu.p * PAGE_ + t.sc.frame.r * t.sc.cols() + t.sc.frame.c]].m.n; };
+  t.sc.frame = { c: 0, r: 0 }; t.ev.keydown({ key: '/', preventDefault() {} }); const start = { ...t.sc.frame };
+  t.sc.findSet('al'); assert.equal(nmAt(), 'alpha', 'al: the first match'); t.sc.findSet('ab'); assert.equal(nmAt(), 'abc', 'ab: the first match of the new text'); t.sc.findSet('a_l'); assert.equal(nmAt(), 'zzz_a_late', 'a later match, on another page when the tape has one: p=' + t.sc.menu.p);
+  t.sc.findSet('qqq'); assert.deepEqual(t.sc.frame, start, 'no match: the frame is back at the start'); assert.equal(t.sc.menu.p, 0);
+  t.sc.findSet('a_l'); t.sc.findClose(true, true); assert.deepEqual(t.sc.frame, start, 'Escape in the field restores the start'); assert.equal(t.sc.menu.p, 0); assert.equal(t.sc.fq, '');
 });

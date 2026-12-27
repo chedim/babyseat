@@ -746,7 +746,7 @@ const typedIn = () => { const a = globalThis.document && globalThis.document.act
 export class ShipCanvas {
   constructor(cv, opt = {}) {
     this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.menu = { g: 0, p: 0 }; this.tape = null; this.help = false; this.wacc = 0; this.lm = []; this.dr = null; this.clock = opt.now || (() => (globalThis.performance ? performance.now() : Date.now())); this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
-    this.finder = opt.finder !== undefined ? opt.finder : makeFinder(cv); this.fq = ''; if (this.finder) this.finder.on = { input: (q) => this.findSet(q), enter: () => this.findAccept(), escape: () => this.findClose(true) };
+    this.finder = opt.finder !== undefined ? opt.finder : makeFinder(cv); this.fq = ''; if (this.finder) this.finder.on = { input: (q) => this.findSet(q), enter: () => this.findAccept(), escape: () => this.findClose(true, true) };
     this.tip = opt.tip !== undefined ? opt.tip : makeTip(cv);   // the tooltip of the room under the pointer: a div beside the canvas, role=tooltip, never takes the pointer
     if (this.tip) { this.tip.hidden = true; this.tip.style.pointerEvents = 'none'; Object.assign(this.tip.style, { position: 'fixed', whiteSpace: 'pre', background: 'rgba(10,15,22,.92)', color: '#e8eef5', font: '12px/1.4 system-ui, sans-serif', padding: '6px 9px', borderRadius: '6px', border: '1px solid #2c3a4a', zIndex: '50' }); if (this.tip.setAttribute) this.tip.setAttribute('role', 'tooltip'); } this.down = null; this.last = null; this.sel = undefined;
     this.live = opt.live !== undefined ? opt.live : makeLive(cv);   // a polite live region that says the framed tile's name
@@ -999,13 +999,14 @@ export class ShipCanvas {
   /** search (docs/babycode.md, "Search"): `/` opens the field, the matches (a case-insensitive substring of the part's name) are ringed live and counted `M of T` over the group; Enter jumps the frame to the first match at or after it and closes the field; n / N step through the matches of the group in its order (wrapping, across pages) while the search is active; the first Escape clears it */
   findNames() { const M = this.built && this.built.menu, g = M && M.groups[Math.min(this.menu.g, M.groups.length - 1)]; return g ? g.ids.map((id) => this.built.parts[id].m.n) : []; }
   findHits() { const all = this.findNames(), q = this.fq.toLowerCase(); return { all, at: q ? all.map((n, i) => (n.toLowerCase().includes(q) ? i : -1)).filter((i) => i >= 0) : [] }; }
-  findOpen() { if (!this.finder) return; this.finder.open(this.fq); this.fopen = true; this.findSet(this.fq); }
-  findSet(q) { this.fq = q || ''; const h = this.findHits(); if (this.finder) this.finder.text(this.fq ? h.at.length + ' of ' + h.all.length : ''); this.invalidate(); }
-  findClose(clear) { this.fopen = false; if (clear) this.fq = ''; if (this.finder) { this.finder.close(); if (clear) this.finder.text(''); } if (this.cv.focus) this.cv.focus(); this.invalidate(); }
+  findOpen() { if (!this.finder) return; this.fstart = { menu: { ...this.menu }, frame: { ...(this.frame || { c: 0, r: 0 }) }, i: this.findCur() }; this.finder.open(this.fq); this.fopen = true; this.findSet(this.fq); }
+  findSet(q) { this.fq = q || ''; const h = this.findHits(), st = this.fopen && this.fstart; if (st) { if (this.fq && h.at.length) this.findGo(h.at.find((x) => x >= st.i) ?? h.at[0]); else { this.menu = { ...this.menu, p: st.menu.p }; this.frame = { ...st.frame }; } }   /* incremental: the frame follows the first match from where the search began (the page too); no match: back where it began */
+    if (this.finder) this.finder.text(this.fq ? h.at.length + ' of ' + h.all.length : ''); this.invalidate(); }
+  findClose(clear, restore) { if (restore && this.fstart) { this.menu = { ...this.menu, p: this.fstart.menu.p }; this.frame = { ...this.fstart.frame }; } this.fopen = false; if (clear) this.fq = ''; if (this.finder) { this.finder.close(); if (clear) this.finder.text(''); } if (this.cv.focus) this.cv.focus(); this.invalidate(); }
   /** put the frame on the tile at group position i (the page too) */
   findGo(i) { if (i < 0) return; this.menu = { ...this.menu, g: this.menu.g, p: Math.floor(i / PAGE) }; this.frame = { c: (i % PAGE) % NC, r: Math.floor((i % PAGE) / NC) }; this.listFocus = false; this.invalidate(); }
   findCur() { const f = this.frame || { c: 0, r: 0 }; return this.menu.p * PAGE + f.r * NC + f.c; }
-  findAccept() { const h = this.findHits(), c = this.findCur(), i = h.at.find((x) => x >= c); this.findClose(false); this.findGo(i !== undefined ? i : h.at.length ? h.at[0] : -1); }
+  findAccept() { this.findClose(false); }   /* the frame is already on the hit */
   findStep(dir) { const h = this.findHits(); if (!h.at.length) return; const c = this.findCur(); this.findGo(dir > 0 ? (h.at.find((x) => x > c) ?? h.at[0]) : ([...h.at].reverse().find((x) => x < c) ?? h.at[h.at.length - 1])); }
   cols() { return NC; }   // the columns of the grid for this window (the test reads it)
   frameName() { const M = this.built && this.built.menu; if (!M || !M.groups.length) return null; const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], f = this.frame || { c: 0, r: 0 }, id = g.ids[this.menu.p * PAGE + f.r * NC + f.c]; return id === undefined ? null : this.built.parts[id].m.n; }
