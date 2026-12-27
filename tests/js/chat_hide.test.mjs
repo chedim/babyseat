@@ -18,8 +18,8 @@ function rig() {
   let now = 0; const timers = []; const after = (ms, f) => { const t = { at: now + ms, f }; timers.push(t); return () => { t.dead = true; }; };
   const advance = (ms) => { const end = now + ms; for (;;) { const t = timers.filter((x) => !x.dead && x.at <= end).sort((a, b) => a.at - b.at)[0]; if (!t) break; now = t.at; t.dead = true; t.f(); } now = end; };
   const agent = () => { root.seat.push(new El()); root.ex.arrived(); };
-  const ch = new ChatHide(root, { after, doc, observe: (el, f) => { el.arrived = f; } });
-  return { root, ch, advance, agent, doc, icon: ch.icon };
+  const laters = []; const ch = new ChatHide(root, { after, doc, later: (f) => laters.push(f), observe: (el, f) => { el.arrived = f; } });
+  return { root, ch, advance, agent, doc, icon: ch.icon, laters };
 }
 let n = 0; const scenario = (name, f) => { f(); n++; };
 
@@ -54,5 +54,8 @@ scenario('sending closes the chat at once (Enter with text, or the send button);
   root.input.value = ''; root.main.fire('keydown', { key: 'Enter' }); assert.equal(ch.shown, true, 'nothing to send');
   root.input.value = 'hi'; root.main.fire('keydown', { key: 'Enter' }); assert.equal(ch.shown, false, 'Enter sends and hides'); root.input.value = ''; agent(); assert.equal(ch.count.textContent, '1', 'the reply raises the counter'); doc.fire('keydown', { key: 'q' }); assert.equal(ch.shown, true, 'a letter opens it again'); assert.equal(ch.count.textContent, '');
   ch.talk(); root.input.value = 'again'; root.main.fire('submit'); assert.equal(ch.shown, false, 'the send button hides');
+});
+scenario('opening by a typed letter moves the REAL focus into the input (caret at the end) once it is shown, even if nothing else would', () => {
+  const { root, ch, doc, laters } = rig(); root.input.value = 'q'; let caret = null; root.input.setSelectionRange = (a, b) => { caret = [a, b]; }; doc.fire('keydown', { key: 'q' }); assert.equal(ch.shown, true); laters.splice(0).forEach((f) => f()); assert.equal(root.input.focused, true, 'focus is in the input'); assert.deepEqual(caret, [1, 1], 'the caret is after the letter');
 });
 console.log(n + ' scenarios passed');

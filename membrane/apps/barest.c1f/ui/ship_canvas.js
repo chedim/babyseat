@@ -789,7 +789,7 @@ export class ShipCanvas {
   /** the name the dependency mode is on (the list is the order of the value's links) */
   depTarget() { const d = this.dep, L = this.v && Array.isArray(this.v.links) ? this.v.links.filter((l) => l.d === d.g) : []; return L.length ? L[d.i % L.length].n : null; }
   key(e) {
-    const k = e.key, c = this.cam;
+    const k = e.key, c = this.cam, ae = globalThis.document && globalThis.document.activeElement; if (ae && ae.closest && ae.closest('input, textarea, select, [contenteditable]')) return;   // the canvas never takes a key while a text field has the focus (Backspace is the chat's, not home)
     if (k === 'Backspace' && this.built && this.built.menu && this.inside()) { this.menu = { g: 0, p: 0 }; this.tape = null; this.invalidate(); return; }   // home: the first group, page 1 (the host clears the selection)
     if (k === ' ' && this.opt.ontalk) { if (e.preventDefault) e.preventDefault(); this.opt.ontalk(); return true; }   // Space opens the chat on demand (the host: ui/chat_hide.js)
     if (this.built && this.built.cage && this.inside()) {
