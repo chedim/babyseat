@@ -274,7 +274,7 @@ export const AXIS_LOCK = 6, FRICTION = 0.94, VSAMPLE = 80, SNAP_EASE = 0.35, RUB
 const PANEL = [14, 22, 36], STRIP = 0.1;   // PROPOSAL, NOT APPROVED: the state strip along the bottom of a tile, as a share of its height
 /** LEVEL 1, the GROUP MENU CAGE (docs/babyide.md, "Level 1 is the GROUP MENU CAGE"): the left wall lists the groups (kinds), the front wall holds the members of the current group, the right wall continues them (a tape of pages), the ceiling is the previous group, the floor the next */
 const KCOL = { peer: '#6ee7a0', pack: '#7cc4ff', engine: '#ff7a70', app: '#b79cff' };   // a kind's colour mark (PROPOSALS)
-export const NC = 6, NR = 5, PAGE = NC * NR, MENUFOV = (94 * Math.PI) / 180;   // PROPOSALS, NOT APPROVED: 6 x 5 tiles per page wall, a 94 degree (vertical) view: the front wall (16.7 of 20 units tall at 10 units away) is about 78% of the window height, the side walls are oblique strips
+export const NC = 6, NR = 5, PAGE = NC * NR, MENUFOV = (70 * Math.PI) / 180, MENUPITCH = (2 * Math.PI) / 180, MENUTZ = 10;   // PROPOSALS, NOT APPROVED: 6 x 5 tiles per page wall, a 70 degree (vertical) view from an eye 10 units behind the cube's centre, tilted 2 degrees down: the front wall is about 60% of the window height (17% to 77%), the ceiling about 11% above it and the floor about 17% below it, each tall enough for a row or two of cells; the side walls are oblique strips
 const GORDER = ['peer', 'pack', 'engine', 'app'], VTOP = (NR * (2 * CAGE)) / NC / 2;
 export function groupsOf(mods, structure) {
   const { dep } = depthsOf(mods), cmp = (x, y) => dep.get(mods[x].n) - dep.get(mods[y].n) || (mods[x].n < mods[y].n ? -1 : mods[x].n > mods[y].n ? 1 : 0);
@@ -307,7 +307,7 @@ export const stripPt = (a, v) => (a <= -CAGE ? [-CAGE, v, -2 * CAGE - a] : a >= 
 const wallN = (a) => (a < -CAGE ? [1, 0, 0] : a > CAGE ? [-1, 0, 0] : [0, 0, 1]);
 const stripPoly = (a0, a1, v0, v1) => { const top = [], bot = [], mid = a0 < CAGE && a1 > CAGE ? [CAGE] : []; for (const a of [a0, ...mid, a1]) { top.push(stripPt(a, v1)); bot.unshift(stripPt(a, v0)); } return [...top, ...bot]; };
 /** the faces of the menu for a state {g, pf} (pf: the page at the front, fractional during the tape): sets each part's faces and the `lay` of the visible tiles; pure of the canvas */
-export function layMenu(built, ms) {
+export function layMenu(built, ms, ex = {}) {
   const M = built.menu, w = (2 * CAGE) / NC, G = M.groups, gi = Math.max(0, Math.min(G.length - 1, ms.g | 0)), lay = {}, rows = [], badges = [];
   for (const p of built.parts) p.faces = [];
   const tile = (p, poly, n, mid) => {
@@ -323,8 +323,6 @@ export function layMenu(built, ms) {
       tile(p, (f, t) => stripPoly(c0, c1, v0 + (v1 - v0) * f, v0 + (v1 - v0) * t), wallN((c0 + c1) / 2), mid); lay[p.m.n] = { face: 'front', u0: c0, u1: c1, v0, v1, x: mid[0], y: mid[1], z: mid[2] };
     });
     for (let q = 0; q < pagesOf(cur); q++) { const sl = q - ms.pf; if (sl > -0.7 && sl < 1.7) badges.push({ a: sl * 2 * CAGE, v: VTOP + 0.9, t: (q === 0 || sl < 0.5 ? (cur.label || plural(cur.k)).toUpperCase() : '(cont.)') + ' page ' + (q + 1) + ' / ' + pagesOf(cur) + ' · ' + (q * PAGE + 1) + '-' + Math.min(cur.n, (q + 1) * PAGE) + ' of ' + cur.n }); }
-    const strip = (g, up) => g && g.ids.slice(0, NC).forEach((id, j) => { const u0 = -CAGE + j * w, u1 = u0 + w, y = up ? CAGE : -CAGE, P = (u, v) => [u, y, -v], mid = P(u0 + w / 2, 8.3); tile(built.parts[id], (f, t) => { const v0 = 6.6 + (3.4) * f, v1 = 6.6 + 3.4 * t; return [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)]; }, [0, up ? -1 : 1, 0], mid); });
-    strip(G[gi - 1], true); strip(G[gi + 1], false);
     M.prev = G[gi - 1] || null; M.next = G[gi + 1] || null;
   }
   // the list wall: a backing and one SQUARE TILE per group on the same grid as the members (the same cell, filled from the top-left: a column of NR, then the next column)
@@ -344,79 +342,96 @@ export function layMenu(built, ms) {
     face(built.extra, [-31, 0, 0], stripPoly(-3 * CAGE - off, -CAGE - 0.5 - off, -VTOP, VTOP), PANEL, { mi: -1, n: [1, 0, 0], em: true, layer: 1 });   // an OPAQUE panel over the parent's list (its tab edge, 0.5 wide, stays)
     sg.forEach((g, i) => { const c = Math.floor(i / NR), r = i % NR, a1 = -CAGE - c * w - off, a0 = a1 - w, v1 = VTOP - r * w, v0 = v1 - w, poly = stripPoly(a0, a1, v0, v1), kc = hexRgb(KCOL[g.k] || '#8a97a8');
       built.subRows.push({ i, label: g.label || plural(g.k), n: g.n, poly }); face(built.extra, [-31, 0, 0], poly, i === 0 ? [60, 104, 170] : [36, 56, 92], { mi: -1, n: [1, 0, 0], subrow: i, st: BG, layer: 2 }); face(built.extra, [-31, 0, 0], stripPoly(a0, a1, v0, v0 + (v1 - v0) * STRIP), kc, { mi: -1, n: [1, 0, 0], em: true, layer: 2 }); }); built.subE = e; } else built.subE = 0;
+  // the FLOOR holds the selection's details and the CEILING the global status feed: grid rectangles of the wall's own cell size laid ON those faces (two rows on the floor, one on the ceiling), drawn in their own perspective
+  built.floorCells = []; built.ceilCells = [];
+  const onFace = (list, cells, y, rowsN, n, tag) => cells.slice(0, rowsN * NC).forEach((cl, i) => { const c = i % NC, r = Math.floor(i / NC), u0 = -CAGE + c * w, u1 = u0 + w, z0 = -CAGE + r * w, z1 = z0 + w, gx = 0.04 * w, q = [[u0 + gx, y, z1 - gx], [u1 - gx, y, z1 - gx], [u1 - gx, y, z0 + gx], [u0 + gx, y, z0 + gx]];
+    face(built.extra, [0, y * 2, (z0 + z1) / 2], q, cl.d ? (cl.o === 'in' ? [30, 56, 96] : [28, 78, 66]) : [24, 36, 56], { mi: -1, n, em: true, layer: 1, cell: tag + i, dep: cl.d }); list.push({ q, t: cl.t, d: cl.d, asp: 1 }); });
+  onFace(built.floorCells, ex.details || [], -CAGE, 2, [0, 1, 0], 100); onFace(built.ceilCells, ex.feed || [], CAGE, 1, [0, -1, 0], 200);
   built.lay = lay; built.rows = rows; built.badges = badges; built.gi = gi;
 }
-export const POP_FRAMES = 10, POP_DEPTH_TILES = 0.35, POP_MINCELL = 28, POP_MARGIN = 12, POP_COLS = 3, POP_MAXCELLS = 15, POP_HATW = 3.6, POP_HC = 6, POP_MAXSUB = 18, POP_CELLH = 34, POP_CELLMAX = 120, POP_HATPX = 300, POP_EYE = 1.5, POP_INNER = 0.62, GROW_FRAMES = 8;   // PROPOSALS, NOT APPROVED: ten eased frames, 0.35 tile edges out (a short leg), a hat that is the tile's size unless its 6 columns of sub-tiles need more (each at least 28 px wide), kept 12 px inside the window, never nearer to the eye than 1.5 units, an inner hat 0.62 of its outer hat, eight frames for the hat to grow to the front wall
-/** the cells of the DETAILS (the floor): the host's `info.cells` ({t, d?}) or, without it, the tile's name and tip lines; cut to POP_MAXCELLS with a last cell `+N more` */
+export const POP_FRAMES = 10, POP_DEPTH_TILES = 0.35, POP_MARGIN = 12, POP_EYE = 1.5, POP_INNER = 0.62, GROW_FRAMES = 8, POP_COLS = NC - 2, POP_ROWS = NR - 2;   // PROPOSALS, NOT APPROVED: ten eased frames, 0.35 tile edges out (a short leg), a hat that is the parent grid minus one tile on every side (4 x 3 cells of the parent's own size), kept 12 px inside the window, never nearer to the eye than 1.5 units, an inner hat 0.62 of its outer hat, eight frames for the hat to grow to the front wall
+/** the cells of the DETAILS (the floor): the host's `info.cells` ({t, d?}) or, without it, the tile's name and tip lines; cut to the floor's 12 cells (6 x 2) with a last cell `+N more` */
+export const FLOOR_CELLS = 2 * NC;
 export function popCells(v, m) {
   let c = v && v.info && Array.isArray(v.info.cells) ? v.info.cells : [{ t: m.n + ' · ' + (m.k || '') }, ...((m.tip || []).slice(1).map((t) => ({ t })))];
-  if (c.length > POP_MAXCELLS) c = [...c.slice(0, POP_MAXCELLS - 1), { t: '+' + (c.length - POP_MAXCELLS + 1) + ' more' }];
+  if (c.length > FLOOR_CELLS) c = [...c.slice(0, FLOOR_CELLS - 1), { t: '+' + (c.length - FLOOR_CELLS + 1) + ' more' }];
   return c;
 }
-/** the sub-structure a hat shows (docs/babyide.md, "Selecting a part previews the next level"): the first page of the first group of the previewed level `node` ({mods, structure, sel, info, sub}); null when the part has none */
-export function subCells(node, cap = POP_MAXSUB) {
+/** the RING PATTERN of a hat (docs/babyide.md, "Selecting a part previews the next level"): the selected component is the CENTRE cell and its sub-members grow around it in concentric square rings (ring 1 = the 8 neighbours, ring 2 the next 16, ...), each ring clockwise from its top-left, clipped to a window of POP_COLS x POP_ROWS cells (the parent grid minus one tile on each side) in which the centre sits at column 1, row 1; returns [{c, r}] (column and row relative to the centre) in filling order, the centre first */
+export function ringOrder(cols = POP_COLS, rows = POP_ROWS) {
+  const cx = Math.floor((cols - 1) / 2), cy = Math.floor((rows - 1) / 2), out = [{ c: 0, r: 0 }], inside = (c, r) => c + cx >= 0 && c + cx < cols && r + cy >= 0 && r + cy < rows;
+  for (let k = 1; k <= Math.max(cols, rows); k++) {
+    const ring = []; for (let c = -k; c <= k; c++) ring.push({ c, r: -k }); for (let r = -k + 1; r <= k; r++) ring.push({ c: k, r }); for (let c = k - 1; c >= -k; c--) ring.push({ c, r: k }); for (let r = k - 1; r > -k; r--) ring.push({ c: -k, r });   // clockwise from the top-left
+    for (const q of ring) if (inside(q.c, q.r)) out.push(q);
+  }
+  return out;
+}
+/** the cells of a previewed level around its centre: the first group's members (in order), as many as the ring capacity leaves after the centre, the last one a `+N more` cell when there are more */
+export function subCells(node, cap = POP_COLS * POP_ROWS - 1) {
   if (!node || !Array.isArray(node.mods) || !node.mods.length) return null;
   const g = groupsOf(node.mods, node.structure)[0]; if (!g) return [];
   const all = g.ids.slice(0, cap).map((i) => ({ t: node.mods[i].n, k: node.mods[i].k, id: node.mods[i].n })); if (g.n <= cap) return all;
-  return [...all.slice(0, cap - 1), { t: '+' + (g.n - cap + 1) + ' more', k: 'more', id: null }];   // the hat holds at most 6 x 3 cells; the rest is a last `+N more` cell
+  return [...all.slice(0, cap - 1), { t: '+' + (g.n - cap + 1) + ' more', k: 'more', id: null }];
 }
 /** the previewed levels under the selection, outermost first: [{mods, structure, sel, info}, ...] (the host's `sub`, nested) */
 export function subChain(v) { const out = []; for (let n = v && v.sub; n && Array.isArray(n.mods); n = n.sub) out.push(n); return out; }
 /** the deepest selected thing's details: the info of the last previewed level that has a selection, else the part's own */
 export function deepInfo(v, m) { const ch = subChain(v); for (let i = ch.length - 1; i >= 0; i--) if (ch[i].sel != null && ch[i].info) return popCells({ info: ch[i].info }, { n: ch[i].sel, k: '' }); return popCells(v, m); }
-/** how a level's sub-tiles lay out in a hat: a cell is as wide as the longest name needs on TWO lines (28 px at least, POP_CELLMAX at most), as many columns as fit POP_HATPX (2 to 6), three rows, so the cap is columns x 3 (a long level ends in a `+N more` cell) */
-export function hatLayout(node) {
-  const all = subCells(node) || [], longest = Math.max(0, ...all.map((c) => String(c.t).length)), cellPx = Math.min(POP_CELLMAX, Math.max(POP_MINCELL, Math.ceil(Math.min(longest, 40) / 2) * 6.5 + 10)), cols = Math.max(2, Math.min(POP_HC, Math.floor(POP_HATPX / cellPx))), cells = subCells(node, cols * 3) || [];
-  return { cells, cols: Math.max(1, Math.min(cols, cells.length)), cellPx };
-}
 /** a name on up to two lines of `per` characters (broken after a `_ . -` or a space near the middle), the end cut with an ellipsis; the whole name is in the tooltip */
 export function wrapName(t, per) {
   t = String(t); if (t.length <= per) return [t]; const cut = [...t.matchAll(/[_.\- ·]/g)].map((m) => m.index + 1).filter((i) => i <= per && i >= per / 2).pop() || per, a = t.slice(0, cut).trimEnd(), b = t.slice(cut);
   return [a, b.length > per ? b.slice(0, Math.max(1, per - 1)) + '…' : b];
 }
-const KCOLS = { getter: [30, 78, 96], 'lazy getter': [60, 70, 110], setter: [90, 62, 70], class: [38, 54, 82] };
-/** one raised face over `T` (the four corners it rises from): the LEG (its four sides), the HAT facing the viewer and, when the level has sub-structure, its sub-tiles on the 6-column grid; returns the hat's corners and each cell's quad */
-function hatOf(faces, geo, T, c, hw, hh, node, col, st, lvl, lay) {
-  const [cx, cy, cz] = c, sg = [[-1, -1], [1, -1], [1, 1], [-1, 1]], Hq = sg.map(([a, b]) => [cx + a * hw, cy + b * hh, cz]), ctr = T.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4, a[2] + q[2] / 4], [0, 0, 0]), inner = [(ctr[0] + cx) / 2, (ctr[1] + cy) / 2, (ctr[2] + cz) / 2];
-  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(faces, inner, [T[i], T[j], Hq[j], Hq[i]], col.map((x) => x * 0.8), { mi: -1, leg: true, st: BG, layer: 3 }); }
-  face(faces, [cx, cy, cz - 1 + lvl * 0.01], Hq, [20, 30, 48], { mi: -1, hat: true, lvl, st: hexRgb(ACCENT[st] || ACCENT.stable), em: true, layer: 3 });
-  const cells = lay ? lay.cells : subCells(node) || [], cols = lay ? lay.cols : Math.max(1, Math.min(POP_HC, cells.length)), rows = Math.max(1, Math.ceil(cells.length / cols)), m = 0.04 * hw, cw = (2 * hw - 2 * m) / cols, ch = (2 * hh - 2 * m) / Math.max(rows, 1), out = [];
-  cells.forEach((cl, i) => {
-    const a = i % cols, b = Math.floor(i / cols), gx = 0.06 * cw, gy = 0.08 * ch, x0 = cx - hw + m + a * cw + gx, x1 = x0 + cw - 2 * gx, y1 = cy + hh - m - b * ch - gy, y0 = y1 - ch + 2 * gy, q = [[x0, y0, cz + 0.02], [x1, y0, cz + 0.02], [x1, y1, cz + 0.02], [x0, y1, cz + 0.02]], sel = node.sel === cl.id;
-    face(faces, [cx, cy, cz - 1 + lvl * 0.01], q, sel ? [52, 92, 150] : KCOLS[cl.k] || KCOLS.class, { mi: -1, cell: i + lvl * 1000, ...(cl.id == null ? {} : { sub: cl.id }), lvl, em: true, layer: 3 });
-    out.push({ q, t: cl.t, id: cl.id, k: cl.k, asp: (y1 - y0) / (x1 - x0), sel });
+/** the window of the ring pattern around its centre cell, in cells: how far it reaches left, right, up and down of the centre's middle */
+const CXI = Math.floor((POP_COLS - 1) / 2), CYI = Math.floor((POP_ROWS - 1) / 2), WIN = { l: CXI + 0.5, r: POP_COLS - CXI - 0.5, u: CYI + 0.5, d: POP_ROWS - CYI - 0.5 };
+const KCOLS = { getter: [30, 78, 96], 'lazy getter': [60, 70, 110], setter: [90, 62, 70], class: [38, 54, 82], more: [30, 40, 60] };
+/** one raised grid over the tile `T`: a LEG up from the tile to the CENTRE cell (the selected component, highlighted) and the ring pattern of `cells` around it on a plane facing the viewer; the cells are `cw` wide and `ch` high (the parent's own tile size at full growth) with a small gap; the pattern's window is POP_COLS x POP_ROWS cells with the centre at column 1, row 1; returns the window's half sizes and each cell's quad */
+function ringHat(faces, geo, T, centre, cx0, cy0, cz, cw, ch, node, col, st, lvl, cellsOver) {
+  const cells = cellsOver || subCells(node) || [], ord = ringOrder();   // the centre cell sits at (cx0, cy0)
+  const rect = (c, r, k) => { const x = cx0 + c * cw, y = cy0 - r * ch, gx = 0.04 * cw, gy = 0.04 * ch; return [[x - cw / 2 + gx, y - ch / 2 + gy, cz + k], [x + cw / 2 - gx, y - ch / 2 + gy, cz + k], [x + cw / 2 - gx, y + ch / 2 - gy, cz + k], [x - cw / 2 + gx, y + ch / 2 - gy, cz + k]]; };
+  const C = rect(0, 0, 0.02), ctr = T.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4, a[2] + q[2] / 4], [0, 0, 0]), inner = [(ctr[0] + cx0) / 2, (ctr[1] + cy0) / 2, (ctr[2] + cz) / 2];
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(faces, inner, [T[i], T[j], C[j], C[i]], col.map((x) => x * 0.8), { mi: -1, leg: true, st: BG, layer: 3 }); }
+  const out = [];
+  face(faces, [cx0, cy0, cz - 1 + lvl * 0.01], [[cx0 - WIN.l * cw, cy0 - WIN.d * ch, cz], [cx0 + WIN.r * cw, cy0 - WIN.d * ch, cz], [cx0 + WIN.r * cw, cy0 + WIN.u * ch, cz], [cx0 - WIN.l * cw, cy0 + WIN.u * ch, cz]], [20, 30, 48], { mi: -1, hat: true, lvl, st: hexRgb(ACCENT[st] || ACCENT.stable), em: true, layer: 3 });   // the raised grid's backing
+  face(faces, [cx0, cy0, cz - 1 + lvl * 0.01], C, [52, 92, 150], { mi: -1, cell: lvl * 1000, lvl, em: true, layer: 3 });
+  out.push({ q: C, t: centre, id: centre, k: 'centre', asp: ch / cw, sel: true, centre: true });
+  cells.forEach((cl, i) => { const o = ord[i + 1]; if (!o) return; const q = rect(o.c, o.r, 0.02), sel = node && node.sel === cl.id;
+    face(faces, [cx0, cy0, cz - 1 + lvl * 0.01], q, sel ? [52, 92, 150] : KCOLS[cl.k] || KCOLS.class, { mi: -1, cell: i + 1 + lvl * 1000, ...(cl.id == null ? {} : { sub: cl.id }), lvl, em: true, layer: 3 });
+    out.push({ q, t: cl.t, id: cl.id, k: cl.k, asp: ch / cw, sel });
   });
-  geo.hats.push({ lvl, hat: Hq, cells: out, node }); return { Hq, cells: out };
+  geo.hats.push({ lvl, cells: out, node, hat: [[cx0 - WIN.l * cw, cy0 - WIN.d * ch, cz], [cx0 + WIN.r * cw, cy0 - WIN.d * ch, cz], [cx0 + WIN.r * cw, cy0 + WIN.u * ch, cz], [cx0 - WIN.l * cw, cy0 + WIN.u * ch, cz]], rect: { cx0, cy0, cw, ch } }); return { cells: out, cw, ch };
 }
-/** keep a hat's SCREEN rect (projected, margin POP_MARGIN) inside the window: shift it inward (its tile stays, the leg leans); a hat still larger than the window shrinks its half sizes; returns [cx, cy, hw, hh] */
-function fitScreen(scr, cx, cy, cz, hw, hh) {
+/** keep a hat's SCREEN rect (projected, margin POP_MARGIN) inside the window: shift it inward (its tile stays, the leg leans); a hat still larger than the window shrinks its half sizes; returns [cx, cy, scale] */
+function fitScreen(scr, cx, cy, cz, cw, ch) {
+  let sc = 1;
   for (let it = 0; it < 14; it++) {
-    const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => scr.project([cx + a * hw, cy + b * hh, cz])); if (!q.every(Boolean)) break; const xs = q.map((t) => t[0]), ys = q.map((t) => t[1]), ppx = (Math.max(...xs) - Math.min(...xs)) / (2 * hw) || 1, M = POP_MARGIN;
-    const fw2 = (scr.W - 2 * M) / (Math.max(...xs) - Math.min(...xs)), fh2 = (scr.H - 2 * M) / (Math.max(...ys) - Math.min(...ys)); if (fw2 < 1 || fh2 < 1) { const f = Math.min(fw2, fh2); hw *= f; hh *= f; continue; }
+    const pts = [[-WIN.l, -WIN.d], [WIN.r, -WIN.d], [WIN.r, WIN.u], [-WIN.l, WIN.u]].map(([a, b]) => scr.project([cx + a * cw * sc, cy + b * ch * sc, cz])); if (!pts.every(Boolean)) break;
+    const xs = pts.map((t) => t[0]), ys = pts.map((t) => t[1]), ppx = (Math.max(...xs) - Math.min(...xs)) / ((WIN.l + WIN.r) * cw * sc) || 1, M = POP_MARGIN, fw2 = (scr.W - 2 * M) / (Math.max(...xs) - Math.min(...xs)), fh2 = (scr.H - 2 * M) / (Math.max(...ys) - Math.min(...ys));
+    if (fw2 < 1 || fh2 < 1) { sc *= Math.min(fw2, fh2); continue; }
     const dx = Math.max(0, M - Math.min(...xs)) - Math.max(0, Math.max(...xs) - (scr.W - M)), dy = Math.max(0, M - Math.min(...ys)) - Math.max(0, Math.max(...ys) - (scr.H - M)); if (!dx && !dy) break; cx += dx / ppx; cy -= dy / ppx;
   }
-  return [cx, cy, hw, hh];
+  return [cx, cy, sc];
 }
-/** the drawer of the selected tile (docs/babyide.md, "Selecting a part previews the next level"): the LEG up from the wall's tile, the HAT with the part's SUB-STRUCTURE (the first page of the first group of its next level), a hat nested INSIDE it for a selected sub-tile (a matryoshka: each hat within the rect of the one outside it), and the DETAILS of the deepest selection on the FLOOR; `k` 0..1 is the eased progress, `g` 0..1 the hat's growth to the front wall (the push of a level); bounded by the cage: never past the eye margin, never through the walls */
+/** the drawer of the selected tile (docs/babyide.md, "Selecting a part previews the next level"): a LEG up from the wall's tile and a raised GRID in rings around the selected part (its sub-structure), a grid nested INSIDE it for a selected sub-tile (a matryoshka), the deepest selection's details on the FLOOR (drawn by `layMenu`); `k` 0..1 is the eased progress, `g` 0..1 the growth to the front wall; bounded by the cage: never past the eye margin, never through the walls, kept inside the window */
 function popOf(built, v, pop, scr) {
   const L = built.lay[pop.id], part = built.parts.find((p) => p.m.n === pop.id); if (!L || !part) return null;
   const w = (2 * CAGE) / NC, k = pop.k, e = k * k * (3 - 2 * k), g = pop.g || 0, chain = subChain(v), node = chain[0] || null, am = (L.u0 + L.u1) / 2, N = wallN(am), mid = [L.x, L.y, L.z], D = POP_DEPTH_TILES * w * e;
-  const ppu = scr ? scr.ppu : 40, lay0 = node ? hatLayout(node) : { cells: [], cols: 1, cellPx: POP_MINCELL }, nc = lay0.cells.length, cols = lay0.cols, need = (cols * lay0.cellPx) / ppu / 0.88, hw0 = Math.max(w / 2, (w / 2) * (1 + 0.15 * e), (need / 2) * e + (w / 2) * (1 - e)), rows = Math.max(1, Math.ceil(nc / cols)), hh0 = nc ? ((rows * POP_CELLH) / ppu / 0.88) / 2 * e + (w / 2) * (1 - e) : (w / 2) * (1 + 0.15 * e);
-  let cx = mid[0] + N[0] * D, cy = mid[1] + N[1] * D, cz = mid[2] + N[2] * D; const lim = CAGE - 0.3; let hw = hw0, hh = hh0; if (mid[2] > -POP_EYE) return null;   // a tile behind the eye line is not popped
-  cx = Math.max(-lim + hw, Math.min(lim - hw, cx)); cy = Math.max(-lim + hh, Math.min(lim - hh, cy)); cz = Math.max(-CAGE + 0.02, Math.min(-POP_EYE, cz));
-  if (scr && !g) [cx, cy, hw, hh] = fitScreen(scr, cx, cy, cz, hw, hh);   // the SCREEN rect stays inside the window with a margin
-   // inside the parent's volume: the hat shifts inward rather than cross a wall, and stays between its own wall and the eye
-  const T = [stripPt(L.u0, L.v0), stripPt(L.u1, L.v0), stripPt(L.u1, L.v1), stripPt(L.u0, L.v1)], st = part.m.s || 'stable', col = HULL[st] || HULL.stable, faces = [], geo = { tile: T, hats: [], details: [] };
-  const gg = g * g * (3 - 2 * g), fx = cx + (0 - cx) * gg, fy = cy + (0 - cy) * gg, fz = cz + (-CAGE + 0.02 - cz) * gg, fw = hw + (lim - hw) * gg, fh = hh + (VTOP - hh) * gg;
-  geo.leg = D; const o = hatOf(faces, geo, T, [fx, fy, fz], fw, fh, node, col, st, 0, lay0); geo.hat = o.Hq; geo.cells = o.cells;
-  let outer = { c: [fx, fy, fz], hw: fw, hh: fh, cells: o.cells }, prevNode = node;
-  for (let d = 1; d < chain.length && !g; d++) {   // a nested hat: over the selected cell of the hat outside, inside that hat's rect and a little nearer
-    const cell = outer.cells.find((c) => c.sel); if (!cell) break; const nn = chain[d], q = cell.q, qx = (q[0][0] + q[1][0]) / 2, qy = (q[0][1] + q[3][1]) / 2, ihw = outer.hw * POP_INNER, lay1 = hatLayout(nn), cols1 = Math.min(3, lay1.cols), cells1 = subCells(nn, cols1 * 3) || [], rowsN = Math.max(1, Math.ceil(cells1.length / cols1)), ihh = Math.min(outer.hh * 0.9, (ihw / cols1) * 0.8 * rowsN + 0.04 * ihw);
-    let icx = Math.max(outer.c[0] - outer.hw + ihw, Math.min(outer.c[0] + outer.hw - ihw, qx)), icy = Math.max(outer.c[1] - outer.hh + ihh, Math.min(outer.c[1] + outer.hh - ihh, qy)), icz = Math.min(-POP_EYE, outer.c[2] + 0.3); let ihw2 = ihw, ihh2 = ihh; if (scr && !g) [icx, icy, ihw2, ihh2] = fitScreen(scr, icx, icy, icz, ihw, ihh);
-    const o2 = hatOf(faces, geo, q, [icx, icy, icz], ihw2, ihh2, nn, col, st, d, { cells: cells1, cols: Math.max(1, Math.min(cols1, cells1.length)) }); outer = { c: [icx, icy, icz], hw: ihw2, hh: ihh2, cells: o2.cells }; prevNode = nn;
+  if (mid[2] > -POP_EYE) return null;   // a tile behind the eye line is not popped
+  const cw0 = w * e, ch0 = cw0;
+  let cx = mid[0] + N[0] * D, cy = mid[1] + N[1] * D, cz = mid[2] + N[2] * D; const lim = CAGE - 0.3;
+  cx = Math.max(-lim + WIN.l * cw0, Math.min(lim - WIN.r * cw0, cx)); cy = Math.max(-lim + WIN.d * ch0, Math.min(lim - WIN.u * ch0, cy)); cz = Math.max(-CAGE + 0.02, Math.min(-POP_EYE, cz));   // inside the parent's volume: the pattern shifts inward rather than cross a wall, and stays between its own wall and the eye
+  let sc = 1; if (scr && !g) [cx, cy, sc] = fitScreen(scr, cx, cy, cz, cw0, ch0);
+  const T = [stripPt(L.u0, L.v0), stripPt(L.u1, L.v0), stripPt(L.u1, L.v1), stripPt(L.u0, L.v1)], st = part.m.s || 'stable', col = HULL[st] || HULL.stable, faces = [], geo = { tile: T, hats: [] };
+  const gg = g * g * (3 - 2 * g), fx = cx + (0 - cx) * gg, fy = cy + (0 - cy) * gg, fz = cz + (-CAGE + 0.02 - cz) * gg, grow = 1 + gg * ((NC * w) / ((WIN.l + WIN.r) * cw0 * sc) - 1);   // growth: the pattern's window becomes the whole front grid
+  geo.leg = D;
+  const o = ringHat(faces, geo, T, pop.id, fx, fy, fz, cw0 * sc * grow, ch0 * sc * grow, node, col, st, 0);
+  let outer = { c: [fx, fy, fz], cw: cw0 * sc * grow, ch: ch0 * sc * grow, cells: o.cells };
+  for (let d = 1; d < chain.length && !g; d++) {   // a nested grid: the selected cell of the grid outside is ITS centre, its members around it, smaller, inside that grid's rect and a little nearer
+    const cell = outer.cells.find((c) => c.sel && !c.centre); if (!cell) break; const nn = chain[d], q = cell.q, qx = (q[0][0] + q[1][0]) / 2, qy = (q[0][1] + q[3][1]) / 2, cw1 = outer.cw * POP_INNER, ch1 = outer.ch * POP_INNER;
+    let icx = Math.max(outer.c[0] - WIN.l * outer.cw + WIN.l * cw1, Math.min(outer.c[0] + WIN.r * outer.cw - WIN.r * cw1, qx)), icy = Math.max(outer.c[1] - WIN.d * outer.ch + WIN.d * ch1, Math.min(outer.c[1] + WIN.u * outer.ch - WIN.u * ch1, qy)); const icz = Math.min(-POP_EYE, outer.c[2] + 0.3);
+    const o2 = ringHat(faces, geo, q, cell.id, icx, icy, icz, cw1, ch1, nn, col, st, d); outer = { c: [icx, icy, icz], cw: cw1, ch: ch1, cells: o2.cells };
   }
-  geo.details = deepInfo(v, part.m);   // the DETAILS of the deepest selected thing: a row of rectangles along the bottom of the window (drawn in screen space by `detailsRow`)
-  geo.chain = chain.length; geo.deep = prevNode;
+  geo.details = deepInfo(v, part.m); geo.chain = chain.length;
   return { faces, geo };
 }
 function buildCage(v, mods) {   // every level is the menu cage: the members laid by `layMenu` at each frame
@@ -502,22 +517,10 @@ function drawIcons(ctx, tiles, built) {
   }
   return out;
 }
-export const DET_MAX = 7, DET_H = 34, DET_GAP = 6;   // PROPOSALS, NOT APPROVED: up to seven detail rectangles in a row, 34 px high, 6 px apart
-/** THE DETAILS ROW (docs/babyide.md): the deepest selected thing's facts as translucent rectangles along the bottom edge, centred between the chat tile and the right-now strip, wrapping to a second row in a narrow window; returns [{x, y, w, h, t, d}] and writes their hits */
-export function detailsRow(ctx, cells, W, H, hits, alpha = 1) {
-  let c = cells.slice(); if (c.length > DET_MAX) c = [...c.slice(0, DET_MAX - 1), { t: '+' + (c.length - DET_MAX + 1) + ' more' }];
-  const left = 96, right = Math.max(left + 200, W - 340), usable = right - left, per = Math.max(1, Math.min(c.length, Math.floor((usable + DET_GAP) / (110 + DET_GAP)))), rows = Math.ceil(c.length / per), cw = Math.min(200, (usable - (per - 1) * DET_GAP) / per), out = [];
-  c.forEach((cl, i) => { const a = i % per, b = Math.floor(i / per), n = Math.min(per, c.length - b * per), x0 = left + (usable - (n * cw + (n - 1) * DET_GAP)) / 2, x = x0 + a * (cw + DET_GAP), y = H - 16 - DET_H - (rows - 1 - b) * (DET_H + DET_GAP);
-    ctx.globalAlpha = alpha; ctx.fillStyle = cl.d ? (cl.o === 'in' ? 'rgba(30,56,96,.78)' : 'rgba(28,78,66,.78)') : 'rgba(10,15,22,.72)'; ctx.fillRect(x, y, cw, DET_H); ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.strokeRect(x + 0.5, y + 0.5, cw - 1, DET_H - 1);
-    ctx.fillStyle = '#dfe8f2'; ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; let t = String(cl.t); const wid = (q) => (ctx.measureText ? ctx.measureText(q).width : q.length * 6.5); while (t.length > 1 && wid(t) > cw - 14) t = t.slice(0, -2) + '…'; ctx.fillText(t, x + 8, y + DET_H / 2); ctx.globalAlpha = 1;
-    out.push({ x, y, w: cw, h: DET_H, t: cl.t, d: cl.d }); hits.push({ poly: [x, y, x + cw, y, x + cw, y + DET_H, x, y + DET_H], mi: -1, cell: 100 + i, dep: cl.d });
-  });
-  ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic'; return out;
-}
 /** one frame of a built station on a 2D context; returns {hits: [{poly, mi}] in draw order, faces, lines} */
 export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   // `peel` {alpha, clear}: one layer of a level step (docs/babyide.md, the wheel un-layers)
   built.subNode = v && v.pop && v.pop.k > 0 ? subChain(v).slice(-1)[0] || null : null; built.popK = v && v.pop ? v.pop.k : 0;
-  if (built.menu) layMenu(built, (v && v.menu) || { g: 0, pf: 0 });
+  { const pm = v && v.pop && v.pop.k > 0.05 ? built.parts.find((p) => p.m.n === v.pop.id) : null; if (built.menu) layMenu(built, (v && v.menu) || { g: 0, pf: 0 }, { details: pm ? deepInfo(v, pm.m) : null, feed: v && Array.isArray(v.ceil) ? v.ceil : null }); }
   const B = basis(cam), sel = v && v.sel, mods = built.parts.map((p) => p.m), si = mods.findIndex((m) => m.n === sel), S = si >= 0 ? mods[si] : null;
   const near = (m) => !S || m.n === S.n || (v.depn ? m.n === v.depn : (S.i || []).includes(m.n) || (S.u || []).includes(m.n));
   const dim = (m) => (near(m) && (v.pick == null || m.s === v.pick) ? 0 : 0.62);
@@ -577,6 +580,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
       }
     }
   }
+  for (const list of [built.floorCells || [], built.ceilCells || []]) for (const c of list) { const q = c.q.map((p) => project(cam, W, H, p, B)); if (q.every(Boolean)) { const wpx = Math.abs(q[1][0] - q[0][0]), per = Math.max(3, Math.floor((wpx - 8) / 6.3)); skewText(ctx, q, c.asp, wrapName(c.t, per).map((t) => ({ t, col: c.d ? '#e6f3ee' : '#dfe8f2' })), { left: true }); } }
   if (built.popGeo && v.pop.k > 0.85) {   // the hat's sub-tiles and the floor's details: flat labels on the squarely-facing hat and on the floor panel
     for (const h of built.popGeo.hats) for (const c of h.cells) { const q = c.q.map((p) => project(cam, W, H, p, B)); if (q.every(Boolean)) { const wpx = Math.abs(q[1][0] - q[0][0]), per = Math.max(3, Math.floor((wpx - 8) / 6.3)); skewText(ctx, q, c.asp, wrapName(c.t, per).map((t) => ({ t, col: c.sel ? '#ffffff' : '#dfe8f2' })), { left: true }); } }
   }
@@ -592,11 +596,8 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     for (const r of built.subE > 0 ? [] : built.rows) { const pts = r.poly.map((q) => at(q)); if (!pts.every(Boolean) || underHat(pts.reduce((a2, q) => a2 + q[0], 0) / pts.length, pts.reduce((a2, q) => a2 + q[1], 0) / pts.length)) continue; skewText(ctx, pts, 1, [{ t: r.label, col: r.cur ? '#ffffff' : '#c8d4e2' }, { t: String(r.n), col: '#9fb0c4' }]); if (r.cur) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); } }
     for (const r of built.subRows || []) { const pts = r.poly.map((q) => at(q)); if (!pts.every(Boolean)) continue; skewText(ctx, pts, 1, [{ t: r.label, col: '#ffffff' }, { t: String(r.n), col: '#b9c8da' }]); }
     for (const b of built.badges) { const a = Math.max(b.a - CAGE + 0.5, -CAGE + 0.3), P = stripPt(a, b.v); { const q0 = at(P); if (q0 && underHat(q0[0], q0[1])) continue; } const P2 = stripPt(a + 0.4, b.v), ex = [P2[0] - P[0], P2[1] - P[1], P2[2] - P[2]].map((c) => c / 0.4); wallLine(ctx, cam, W, H, B, b.t, P, ex, [0, 1, 0], 14, '#7cc4ff'); }
-    if (built.menu.prev) wallLine(ctx, cam, W, H, B, 'PREVIOUS: ' + (built.menu.prev.label || plural(built.menu.prev.k)) + ' · ' + built.menu.prev.n, [-CAGE + 0.5, CAGE, -6.2], [1, 0, 0], [0, 0, -1], 14, '#9fb0c4');
-    if (built.menu.next) wallLine(ctx, cam, W, H, B, 'NEXT: ' + (built.menu.next.label || plural(built.menu.next.k)) + ' · ' + built.menu.next.n, [-CAGE + 0.5, -CAGE, -6.2], [1, 0, 0], [0, 0, 1], 14, '#9fb0c4');
     ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
-  if (built.popGeo && v.pop && v.pop.k > 0.5 && built.popGeo.details.length) built.popGeo.rects = detailsRow(ctx, built.popGeo.details, W, H, hits, Math.min(1, (v.pop.k - 0.5) * 2));
   if (built.cage) { const hatH = hits.find((h) => h.hat), names = tileNames(ctx, hatH ? tiles.filter((t) => { const q = t.pts, cx = q.reduce((a2, b) => a2 + b[0], 0) / q.length, cy = q.reduce((a2, b) => a2 + b[1], 0) / q.length; return !pointIn(hatH.poly, cx, cy); }) : tiles, built, si, hover); const icons = drawIcons(ctx, hatH ? tiles.filter((t) => { const q = t.pts, cx = q.reduce((a2, b) => a2 + b[0], 0) / q.length, cy = q.reduce((a2, b) => a2 + b[1], 0) / q.length; return !pointIn(hatH.poly, cx, cy); }) : tiles, built); if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles, icons }; }
   // the names: the rooms near the camera, the selected and the hovered one (the hovered one says its state)
   ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'alphabetic';
@@ -744,7 +745,7 @@ export class ShipCanvas {
   /** a step between levels is ONE short animation: the layers peel (docs/babyide.md): frames only while it runs */
   stepPeel() { const p = this.peel; if (!p) return; p.i++; if (p.i >= (p.flat ? EASE : PEEL_FRAMES)) this.peel = null; this.invalidate(); if (this.peel) this.raf(() => this.stepPeel()); }
   /** the default camera: standing in the centre (the pivot is the eye), looking out, at the starting field of view */
-  centre() { if (this.built.cage) return { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, u: 0, dist: 0, fov: this.built.fov };
+  centre() { if (this.built.cage) return { ...this.fit, yaw: 0, pitch: MENUPITCH, tx: 0, ty: -EYE, tz: MENUTZ, u: 0, dist: 0, fov: this.built.fov };
     const u = (FOV0 - FOV_MIN) / (FOV_MAX - FOV_MIN), c = { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, u }; return { ...c, ...zoomOf(u, this.fit.dist, this.built.radius) }; }
   /** the camera is inside the building: under the inside bound (a fraction of its radius) */
   inside() { return !!(this.cam.inb && this.cam.dist < this.cam.inb); }
@@ -914,7 +915,8 @@ export class ShipCanvas {
     if (k !== 'Enter' && e.preventDefault) e.preventDefault();
     const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], pages = pagesOf(g), p = this.menu.p, f = this.frame || (this.frame = { c: 0, r: 0 }), onPage = Math.min(PAGE, g.n - p * PAGE), has = (c, r) => r * NC + c < onPage;
     if (k === 'Escape') { this.listFocus = false; this.invalidate(); return true; }
-    if (k === 'Enter') { if (this.listFocus) { this.listFocus = false; this.invalidate(); return true; } const n = this.frameName(); if (!n) return; const v = this.v; if (v && v.sel === n && v.depth !== undefined && !v.depth && Array.isArray(v.enter) && v.enter.includes(n) && this.popId === n) { this.commitOpen(n); return true; } if (v && v.sel === n && v.depth) { this.commitOpen(n); return true; } if (this.opt.onpick) this.opt.onpick(n); return true; }
+    if (k === 'Enter') { if (this.listFocus) { this.listFocus = false; this.invalidate(); return true; } const n = this.frameName(); if (!n) return; const v = this.v; if (v && v.sel === n) { this.commitOpen(n); return true; }   // Enter never deselects: on the selected tile it GOES (the hat grows to the front wall; a part with no next level opens its page)
+      if (this.opt.onpick) this.opt.onpick(n); return true; }
     if (this.listFocus) {
       if (k === 'ArrowDown') this.groupStep(1); else if (k === 'ArrowUp') this.groupStep(-1); else if (k === 'ArrowRight') { this.listFocus = false; f.c = 0; f.r = Math.min(f.r, Math.max(0, Math.ceil(onPage / NC) - 1)); } this.invalidate(); return true;
     }
