@@ -271,7 +271,7 @@ function buildShell(parts, lay) {
 
 // ---- the cage style (docs/babyide.md, "The cage style"): every part is a tile on an inner face of a cage around the eye; the faces are covered exactly ----
 export const CAGE = 10;   // PROPOSAL, NOT APPROVED: the half-edge of the cage (it only scales the picture: the radius is the corner's distance)
-export const RMIN = 4, WHEEL = 100, WHEEL_DEPTH = 300, WHEEL_GAP = 150, SWELL = 0.05, PULL_LIMIT = 0.08, PULL_K = 150, EASE = 12, PEEL_FRAMES = 18, PEEL_OUT = 1.8, PEEL_IN = 0.55, ANCESTOR_SCALE = [0.55, 0.3], ANCESTOR_ALPHA = 0.2;   // PROPOSALS, NOT APPROVED: the fewest cells to a face's edge, the wheel delta of one step (a notch), the frames of a step's move
+export const AXIS_LOCK = 6, FRICTION = 0.94, VSAMPLE = 80, SNAP_EASE = 0.35, RUBBER = 0.4, RMIN = 4, WHEEL = 100, WHEEL_DEPTH = 300, WHEEL_GAP = 150, SWELL = 0.05, PULL_LIMIT = 0.08, PULL_K = 150, EASE = 12, PEEL_FRAMES = 18, PEEL_OUT = 1.8, PEEL_IN = 0.55, ANCESTOR_SCALE = [0.55, 0.3], ANCESTOR_ALPHA = 0.2;   // PROPOSALS, NOT APPROVED: the fewest cells to a face's edge, the wheel delta of one step (a notch), the frames of a step's move
 const YAW = { front: 0, right: -Math.PI / 2, back: Math.PI, left: Math.PI / 2 }, POLE = Math.PI / 2 - 0.01;
 /** the resting pose that looks squarely at a face (the ceiling and the floor keep the heading of the wall they came from) */
 export const poseOf = (face, heading = 'front') => (face === 'ceiling' ? { yaw: YAW[heading], pitch: -POLE } : face === 'floor' ? { yaw: YAW[heading], pitch: POLE } : { yaw: YAW[face], pitch: 0 });
@@ -339,7 +339,7 @@ export function layMenu(built, ms) {
   const wall = [stripPt(-3 * CAGE, CAGE), stripPt(-CAGE, CAGE), stripPt(-CAGE, -CAGE), stripPt(-3 * CAGE, -CAGE)];
   built.extra = []; face(built.extra, [-3 * CAGE, 0, 0], wall, [14, 20, 34], { mi: -1, n: [1, 0, 0], list: true });
   G.forEach((g, i) => {
-    const c = Math.floor(i / NR), r = i % NR, a1 = -CAGE - c * w, a0 = a1 - w, v1 = VTOP - r * w, v0 = v1 - w, cur = i === gi, poly = stripPoly(a0, a1, v0, v1), kc = hexRgb(KCOL[g.k] || '#8a97a8');
+    const c = Math.floor(i / NR), r = i % NR, a1 = -CAGE - c * w, a0 = a1 - w, v1 = VTOP - r * w + (ms.gs || 0) * w, v0 = v1 - w, cur = i === gi, poly = stripPoly(a0, a1, v0, v1), kc = hexRgb(KCOL[g.k] || '#8a97a8');
     rows.push({ i, k: g.k, n: g.n, poly, cur, mid: [(a0 + a1) / 2, (v0 + v1) / 2] });
     face(built.extra, [-30, 0, 0], poly, cur ? [52, 92, 150] : [26, 38, 60], { mi: -1, n: [1, 0, 0], row: i, st: BG }); face(built.extra, [-30, 0, 0], stripPoly(a0, a1, v0, v0 + (v1 - v0) * STRIP), kc, { mi: -1, n: [1, 0, 0], em: true });
   });
@@ -550,7 +550,7 @@ export const KEYS = [['Up / Down', 'previous / next group'], ['Left / Right', 'p
 
 export class ShipCanvas {
   constructor(cv, opt = {}) {
-    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.focus = null; this.dep = null; this.menu = { g: 0, p: 0 }; this.tape = null; this.help = false; this.wacc = 0; this.passing = false; this.anc = []; this.opened = null; this.wlast = -1e9; this.wlatch = false; this.dacc = 0; this.dprog = 0; this.dtile = null; this.clock = opt.now || (() => (globalThis.performance ? performance.now() : Date.now())); this.face = 'front'; this.heading = 'front'; this.zone = null; this.rot = null; this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
+    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.focus = null; this.dep = null; this.menu = { g: 0, p: 0 }; this.tape = null; this.help = false; this.wacc = 0; this.passing = false; this.anc = []; this.opened = null; this.wlast = -1e9; this.wlatch = false; this.dr = null; this.dacc = 0; this.dprog = 0; this.dtile = null; this.clock = opt.now || (() => (globalThis.performance ? performance.now() : Date.now())); this.face = 'front'; this.heading = 'front'; this.zone = null; this.rot = null; this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
     this.tip = opt.tip !== undefined ? opt.tip : makeTip(cv);   // the tooltip of the room under the pointer: a div beside the canvas, role=tooltip, never takes the pointer
     if (this.tip) { this.tip.hidden = true; this.tip.style.pointerEvents = 'none'; Object.assign(this.tip.style, { position: 'fixed', whiteSpace: 'pre', background: 'rgba(10,15,22,.92)', color: '#e8eef5', font: '12px/1.4 system-ui, sans-serif', padding: '6px 9px', borderRadius: '6px', border: '1px solid #2c3a4a', zIndex: '50' }); if (this.tip.setAttribute) this.tip.setAttribute('role', 'tooltip'); } this.down = null; this.last = null; this.sel = undefined;
     this.live = opt.live !== undefined ? opt.live : makeLive(cv);   // a polite live region that says the framed tile's name
@@ -559,10 +559,11 @@ export class ShipCanvas {
     this.ctx = cv.getContext && cv.getContext('2d');
     if (!this.ctx && opt.onfail) opt.onfail('no 2d context');
     const on = (t, f, o) => cv.addEventListener && cv.addEventListener(t, f, o);
-    on('pointerdown', (e) => this.grab(e));
-    on('pointermove', (e) => { this.cl = [e.clientX, e.clientY]; this.pmove(this.xy(e)); this.edge(this.xy(e)); });
-    on('pointerup', (e) => { this.release(e); this.pup(this.xy(e)); });
-    on('pointercancel', (e) => { this.release(e); this.down = null; });
+    if (cv.style) cv.style.touchAction = 'none';   // a touch drives the canvas, never scrolls or zooms the page
+    on('pointerdown', (e) => { if (this.pid != null && e.pointerId != null && e.pointerId !== this.pid) return; this.pid = e.pointerId == null ? null : e.pointerId; this.grab(e); });   // only the first pointer drives
+    on('pointermove', (e) => { if (this.pid != null && e.pointerId != null && e.pointerId !== this.pid) return; this.cl = [e.clientX, e.clientY]; this.pmove(this.xy(e)); this.edge(this.xy(e)); });
+    on('pointerup', (e) => { if (this.pid != null && e.pointerId != null && e.pointerId !== this.pid) return; this.pid = null; this.release(e); this.pup(this.xy(e)); });
+    on('pointercancel', (e) => { if (this.pid != null && e.pointerId != null && e.pointerId !== this.pid) return; this.pid = null; this.release(e); this.pup(this.xy(e), true); this.down = null; });   // a cancel is a release with the momentum so far
     on('lostpointercapture', (e) => this.release(e));
     on('pointerleave', () => this.pleave());
     on('click', (e) => this.click(e));
@@ -766,11 +767,39 @@ export class ShipCanvas {
     this.cam.yaw = r.i >= EASE ? r.to.yaw : r.from.yaw + dy * e; this.cam.pitch = r.from.pitch + (r.to.pitch - r.from.pitch) * e; if (r.i >= EASE) this.rot = null;
     this.invalidate(); if (this.rot) this.raf(() => this.stepRot());
   }
-  pdown(p) { this.down = { x: p[0], y: p[1], moved: false, px: p[0], py: p[1] }; }
+  pdown(p) { this.down = { x: p[0], y: p[1], moved: false, px: p[0], py: p[1] }; if (this.dr && this.dr.mom) { this.dr.mom = false; this.dr.vel = 0; this.down.grab = true; this.dr.base = this.dr.off; } }   // a press during momentum stops it (a grab)
+  /** the drag of the menu (docs/babyide.md, "Drag and flick"): the axis is locked by the first AXIS_LOCK px; the list (vertical) or the tape (horizontal) follows the pointer 1:1 in tiles / pages and the release carries its velocity */
+  dragMenu(p) {
+    const d = this.down, dx = p[0] - d.x, dy = p[1] - d.y; let dr = this.dr;
+    if (!dr || !dr.axis) { if (Math.hypot(dx, dy) < AXIS_LOCK) return true; dr = this.dr = { axis: Math.abs(dy) > Math.abs(dx) ? 'v' : 'h', off: 0, base: 0, vel: 0, mom: false, S: [] }; const px = this.dragPx(dr.axis); dr.px = px; }
+    const M = this.built.menu, gi = this.menu.g, G = M.groups.length, mx = dr.axis === 'v' ? [-gi, G - 1 - gi] : [-this.menu.p, pagesOf(M.groups[gi]) - 1 - this.menu.p];
+    let o = dr.base + (dr.axis === 'v' ? -dy : -dx) / dr.px; if (o < mx[0]) o = mx[0] + (o - mx[0]) * RUBBER; else if (o > mx[1]) o = mx[1] + (o - mx[1]) * RUBBER;   // no wrap: an elastic pull past the ends
+    dr.off = o; dr.mx = mx; dr.S.push([this.clock(), o]); while (dr.S.length > 2 && dr.S[0][0] < dr.S[dr.S.length - 1][0] - VSAMPLE) dr.S.shift(); this.hover = -1; this.invalidate(); return true;
+  }
+  /** the pixels of one tile (the list) or one page (the tape) on the screen, from what was last drawn */
+  dragPx(axis) {
+    const t = (this.hits || []).find((h) => (axis === 'v' ? h.grp !== undefined : h.mi >= 0 && this.built.lay && this.built.lay[this.built.parts[h.mi].m.n])); if (!t) return axis === 'v' ? 60 : (this.cv.clientWidth || 800) * 0.5;
+    const q = []; for (let i = 0; i < t.poly.length; i += 2) q.push([t.poly[i], t.poly[i + 1]]); const xs = q.map((a) => a[0]), ys = q.map((a) => a[1]);
+    return Math.max(20, axis === 'v' ? Math.max(...ys) - Math.min(...ys) : (Math.max(...xs) - Math.min(...xs)) * NC);
+  }
+  /** after the release: momentum (the velocity over the last VSAMPLE ms, FRICTION per frame), an elastic spring at the ends, then the snap to the nearest group / page; one frame state, no timers */
+  flick() {
+    const dr = this.dr; if (!dr || !dr.axis) { this.dr = null; return; } const S = dr.S, a = S[0], b = S[S.length - 1], dt = b[0] - a[0]; dr.vel = dt > 0 ? ((b[1] - a[1]) / dt) * 16 : 0; dr.mom = true; this.invalidate(); this.raf(() => this.stepMom());
+  }
+  stepMom() {
+    const dr = this.dr; if (!dr || !dr.mom) return; const [lo, hi] = dr.mx;
+    if (dr.off < lo || dr.off > hi) { const bd = dr.off < lo ? lo : hi; dr.vel = dr.vel * 0.8 + (bd - dr.off) * 0.25; dr.off += dr.vel; if ((bd === lo ? dr.off >= lo : dr.off <= hi) || (Math.abs(bd - dr.off) < 0.01 && Math.abs(dr.vel) < 0.01)) { dr.off = bd; dr.vel = 0; } }   // back at the end: it rests there
+    else if (Math.abs(dr.vel) > 0.01) { dr.off += dr.vel; dr.vel *= FRICTION; }
+    else { const tg = Math.max(lo, Math.min(hi, Math.round(dr.off))); dr.off += (tg - dr.off) * SNAP_EASE; if (Math.abs(tg - dr.off) < 0.01) { dr.off = tg; this.landDrag(tg); return; } }
+    this.invalidate(); this.raf(() => this.stepMom());
+  }
+  /** the drag came to rest on a whole group / page: the menu state takes it (a group: the cross-fade; a page: no more slide, it is already there) */
+  landDrag(n) { const dr = this.dr; this.dr = null; if (dr.axis === 'v') { if (n) this.groupStep(n); } else if (n) this.menu = { g: this.menu.g, p: this.menu.p + n }; this.invalidate(); }
   pmove(p) {
     const d = this.down;
     if (d) {
       if (!d.moved && Math.hypot(p[0] - d.x, p[1] - d.y) > 4) d.moved = true;   // within 4 px it is still a click
+      if (d.moved && this.built && this.built.menu && this.inside() && !this.peel && !this.tape && this.dragMenu(p)) return;
       if (d.moved && this.built && this.built.cage && this.inside()) { d.px = p[0]; d.py = p[1]; }   // the cage view rests on a face: a drag turns nothing
       else if (d.moved) { this.touched = true; this.cam.yaw -= (p[0] - d.px) * 0.008; this.cam.pitch = Math.max(this.inside() ? -1.45 : 0.08, Math.min(1.45, this.cam.pitch + (p[1] - d.py) * 0.006)); d.px = p[0]; d.py = p[1]; this.setHover(-1); this.invalidate(); }
       return;
@@ -779,8 +808,8 @@ export class ShipCanvas {
     if (h !== this.hover) { this.setHover(h); if (this.cv.style) this.cv.style.cursor = h >= 0 ? 'pointer' : 'grab'; this.invalidate(); }   // redrawn only when the part under the pointer changes
     else if (h >= 0) this.placeTip(this.cl[0], this.cl[1]);   // the same room: its tooltip follows the pointer, nothing is drawn
   }
-  pup(p) {
-    const d = this.down; this.down = null; this.wasClick = !!d && !d.moved;
+  pup(p, cancel) {
+    const d = this.down; this.down = null; this.wasClick = !!d && !d.moved && !cancel; if (this.dr) { if (this.dr.axis) this.flick(); else this.dr = null; if (d && d.grab) this.wasClick = false; }
   }
   /** the click (the browser's `click` with detail 1 after a press that was not a drag): it selects the part under the pointer, unselects it when it is the selected one, and clears on empty space */
   click(e) {
@@ -827,7 +856,7 @@ export class ShipCanvas {
   }
   stepTape() { const t = this.tape; if (!t) return; t.i++; if (t.i >= EASE) { this.menu.p = t.to; this.tape = null; } this.invalidate(); if (this.tape) this.raf(() => this.stepTape()); }
   /** the view the renderer gets: the value with the menu state (the page at the front is fractional while the tape slides) */
-  mv() { const t = this.tape, k = t ? t.i / EASE : 0, pf = t ? t.from + (t.to - t.from) * k * k * (3 - 2 * k) : this.menu.p; return { ...this.v, menu: { g: this.menu.g, pf }, ...(this.dep ? { depn: this.depTarget() } : {}) }; }
+  mv() { const t = this.tape, k = t ? t.i / EASE : 0; let pf = t ? t.from + (t.to - t.from) * k * k * (3 - 2 * k) : this.menu.p; const dr = this.dr; if (dr && dr.axis === 'h') pf += dr.off; return { ...this.v, menu: { g: this.menu.g, pf, gs: dr && dr.axis === 'v' ? dr.off : 0 }, ...(this.dep ? { depn: this.depTarget() } : {}) }; }
   zoom(dy) { this.touched = true; const c = this.cam, u = Math.max(0, Math.min(2, (c.u ?? 0) + dy * STEP)); Object.assign(c, { u }, zoomOf(u, this.fit.dist, this.built.radius)); this.invalidate(); }
   /** the name the dependency mode is on (the list is the order of the value's links) */
   depTarget() { const d = this.dep, L = this.v && Array.isArray(this.v.links) ? this.v.links.filter((l) => l.d === d.g) : []; return L.length ? L[d.i % L.length].n : null; }
