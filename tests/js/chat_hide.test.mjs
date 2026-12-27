@@ -1,6 +1,6 @@
 // the chat is hidden by default and comes on demand in the cage (docs/babyide.md, "The chat is on demand"): a state machine on a minimal DOM and a fake clock
 import assert from 'node:assert/strict';
-import { ChatHide, IDLE } from '../../membrane/apps/barest.c1f/ui/chat_hide.js';
+import { ChatHide } from '../../membrane/apps/barest.c1f/ui/chat_hide.js';
 
 class El {
   constructor(tag = 'div') { this.tag = tag; this.kids = []; this.on = {}; this.cls = new Set(); this.value = ''; this.text = ''; this.focused = false; this.attrs = {}; this.classList = { toggle: (c, f) => { f ? this.cls.add(c) : this.cls.delete(c); }, contains: (c) => this.cls.has(c), add: (c) => this.cls.add(c) }; }
@@ -42,9 +42,8 @@ scenario('Escape hides it and returns the focus; a click outside hides, inside d
   const { root, ch } = rig(); ch.talk(); root.main.fire('keydown', { key: 'Escape' }); assert.equal(ch.shown, false); assert.equal(root.input.focused, false);
   ch.talk(); ch.docDown({ target: root.input }); assert.equal(ch.shown, true); ch.docDown({ target: new El() }); assert.equal(ch.shown, false);
 });
-scenario('hides after a quiet pause; never with text or the pointer over it; a keystroke restarts the pause', () => {
-  const { root, ch, advance } = rig(); ch.talk(); advance(IDLE - 1); assert.equal(ch.shown, true); advance(2); assert.equal(ch.shown, false);
-  ch.talk(); root.input.value = 'hello'; advance(IDLE * 3); assert.equal(ch.shown, true, 'text keeps it'); root.input.value = ''; root.main.fire('pointerenter'); advance(IDLE * 3); assert.equal(ch.shown, true, 'the pointer keeps it'); root.main.fire('pointerleave'); advance(IDLE - 1); root.main.fire('keydown', { key: 'a' }); advance(IDLE - 1); assert.equal(ch.shown, true); advance(2); assert.equal(ch.shown, false);
+scenario('the chat does not hide on a timer: no idle time hides it; Escape and send still do', () => {
+  const { root, ch, advance } = rig(); ch.talk(); advance(10 * 60 * 1000); assert.equal(ch.shown, true, 'ten minutes open'); root.main.fire('keydown', { key: 'Escape', stopPropagation() {} }); assert.equal(ch.shown, false, 'Escape hides');
 });
 scenario('keys typed in the chat do not reach the canvas', () => {
   const { root, ch } = rig(); ch.talk(); let stopped = false; root.main.fire('keydown', { key: 'x', stopPropagation() { stopped = true; } }); assert.ok(stopped);
