@@ -53,7 +53,7 @@ Case.definition getter:
   ELSE: None
 -- the classes this case names: the target's and the definition's
 Case.named getter: concat([lower(c) for c in this.classes], [lower(str(this.definition['pack']))] if this.gid != None else [])
-Case.rprops getter: [p for p in (meta(this.target)['properties'] if meta(this.target) is Dict else []) if p != 'parents' and p != 'failed' and p != 'refused' and not (p in keys(this.failed))]
+Case.rprops getter: [p for p in (meta(this.target)['properties'] if meta(this.target) is Dict else []) if p != 'parents' and p != 'failed' and p != 'refused' and not (p in keys(this.failed)) and not (this.kind == 'message' and (p == 'prev' or p == 'next'))]
 Case.values getter: dict([[p, ${this.target}[p]] for p in this.rprops])
 Case.record getter: {'opened': this.at, 'values': this.values}
 -- the entities named by the target's values and the reason: ids that exist
@@ -127,7 +127,7 @@ Call.plan on-setter call-run:
       ('Tomb:' + this.klass + '-' + words(replace(str(clock * 1000), '.', ' '))[0]) = Tomb(klass: this.klass, text: made['text'], adopters: made['adopters'] or [], case: (this.case if c in ${this.case}['named'] else None), named: c in ${this.case}['named'], in_flight: this.case, at: clock)
       ('Made:' + this.klass).retire = True
     FOR s IN ([1] if this.name == 'say' else []):
-      membrane::Chat:main.report = {'id': this.rid + '-' + str(this.seq), 'text': str(this.args['text']), 'since': ${'Mind:main'}['asked_at'], 'back': False}
+      membrane::Chat:main.report = {'id': words(replace(str(${'Mind:main'}['asked_at'] * 1000), '.', ' '))[0] + '-' + this.rid + '-' + str(this.seq), 'text': str(this.args['text']), 'since': ${'Mind:main'}['asked_at'], 'back': False}
 
 -- ---- the classes the model made ---------------------------------------------------------------------------------------------------------
 Made.klass getter: replace(this.eid, 'Made:', '')

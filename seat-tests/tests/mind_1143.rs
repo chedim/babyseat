@@ -316,3 +316,38 @@ fn say_outside_a_message_case_is_refused_and_reaches_no_one() {
     assert!(h.get(CHAT, "unanswered").as_array().map(|a| a.len()).unwrap_or(0) == 1, "the message is still unanswered: {:?}", h.get(CHAT, "unanswered"));
     assert!(h.get("Call:mind-1-0", "problem").as_str().unwrap_or("").contains("message"), "the model is told why: {:?}", h.get("Call:mind-1-0", "problem"));
 }
+
+/// the chat and the page order messages by id, and an id starts with its time in milliseconds (the person's `<ms>-…`, the reactor's `<ms>-r<n>`): a reply of `mind` that was named by the request (`mind-103-…`) sorted after every message of the person, so the person's newest message stood ABOVE the answer before it and the page did not clear the older exchange (Memo, 12-27)
+#[test]
+fn a_reply_of_the_mind_is_named_by_the_time_of_its_ask_so_it_orders_between_the_messages() {
+    let (h, c) = world(Some("claude"));
+    let m1 = "membrane::Chat:main:message:1799999990000-q1";
+    h.born(m1, "ChatMessage", props(json!({"text": "first?", "at": 1_799_999_990.0, "speaker": "person"})), "person");
+    h.write(CHAT, "waiting", json!([m1]), "person");
+    at_time(&c, 1_800_000_010.0);
+    h.pump();
+    answer(&h, "mind-1", vec![("say", json!({"text": "one."}))]);
+    let said: Vec<String> = h.get(CHAT, "members").as_array().cloned().unwrap_or_default().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+    assert_eq!(said.len(), 1, "one reply: {said:?}");
+    let id = said[0].rsplit(":message:").next().unwrap().to_string();
+    let ms: u64 = id.split('-').next().unwrap().parse().unwrap_or_else(|_| panic!("the reply's id starts with its time in milliseconds: {id}"));
+    assert!(ms > 1_799_999_990_000 && ms <= 1_800_000_010_000, "after the message it answers, not after the clock: {id}");
+    assert!(id.as_str() < "1800000020000-q2", "the reply sorts before the person's next message: {id}");
+}
+
+/// a message case shows the message and what is needed to answer it, never the messages it is linked to (`prev`, `next`): through them the model read its own earlier replies and the questions they answered, and answered the old question again with every new reply (Memo, 12-27)
+#[test]
+fn a_message_case_does_not_show_the_neighbouring_messages_of_the_chat() {
+    let (h, _c) = world(Some("claude"));
+    let old = "membrane::Chat:main:message:1799999900000-q0";
+    let rep = "membrane::Chat:main:message:1799999910000-mind-0";
+    let new = "membrane::Chat:main:message:1799999990000-q1";
+    h.born(old, "ChatMessage", props(json!({"text": "how are you doing", "at": 1_799_999_900.0, "speaker": "person", "next": rep})), "person");
+    h.born(rep, "ChatMessage", props(json!({"text": "Fine, thank you.", "at": 1_799_999_910.0, "speaker": "reactor", "prev": old, "next": new})), "person");
+    h.born(new, "ChatMessage", props(json!({"text": "what is the price of box one?", "at": 1_799_999_990.0, "speaker": "person", "prev": rep})), "person");
+    h.write(CHAT, "waiting", json!([new]), "person");
+    h.pump();
+    let s = shown(&h, 1);
+    assert!(s.contains("what is the price of box one?"), "the message itself is shown: {s}");
+    for bad in ["how are you doing", "Fine, thank you.", "1799999900000-q0", "1799999910000-mind-0"] { assert!(!s.contains(bad), "the case does not show {bad}: {s}"); }
+}
