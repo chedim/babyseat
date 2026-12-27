@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { PULSE_FRAMES, wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, setImageMaker, FIND_COL, NO_PLANNED, LENSES, lensSource, usesOf, usedByOf, NO_LENS_DATA, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf , WORKING, progressOf} from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { ACT_COL, actText, PULSE_FRAMES, wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, setImageMaker, FIND_COL, NO_PLANNED, LENSES, lensSource, usesOf, usedByOf, NO_LENS_DATA, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf , WORKING, progressOf} from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -922,4 +922,27 @@ scenario('the agent\'s teleport: a focus request {n, seq} is taken when he is id
   t.sc.set({ ...V, focus: { n: 'm077', seq: 1 } }); go(); assert.equal(asked.length, 1, 'the same seq does not fire again'); 
   t.sc.pulse = { n: 'm077', i: 0, at: false }; t.sc.set({ ...V, sel: 'm077', info: { cells: [{ t: 'm077' }] }, focus: { n: 'm077', seq: 1 } }); go(); assert.equal(t.sc.frameName(), 'm077', 'the frame is on the part'); t.sc.fmsg = true; t.sc.invalidate(); go(); assert.ok(t.sc.built.flat.floor.some((c) => c.t === 'moved here by the agent'), 'the cue is on the floor');
   for (let i = 0; i < 500; i++) { t.sc.draw(); t.flush(); } t.sc.pulse = { n: 'm077', i: PULSE_FRAMES, at: true }; t.sc.fmsg = true; for (let i = 0; i < 500; i++) go(); assert.ok(t.sc.pulse && t.sc.mv().moved && t.sc.mv().pulse.a === 1, 'a cue never expires or re-fires by time alone: a settled ring stays, no re-ask'); assert.equal(asked.length, 1, 'and nothing was asked again'); t.ev.keydown({ key: 'x', preventDefault() {} }); go(); assert.equal(t.sc.mv().moved, false, 'his next key dismisses the cue'); assert.equal(t.sc.pulse, null); t.sc.set({ ...V, sel: 'm077', focus: { n: 'm020', seq: 2 } }); go(); assert.deepEqual(asked, ['m077', 'm020'], 'a new seq fires');
+});
+scenario('the agent works on a part (docs/babycode.md, "Tile cues while the agent works"): its tile carries a ring (ACT_COL) for as long as the activity is set and only that long; the floor line and the tooltip say the five W\'s; clearing it ends the beat; nothing expires by time', () => {
+  const act = { who: 'fork-7', what: 'per-chat stamps', when: 1798358400, why: 'he asked', where: 'p01' };
+  const line = actText(act); assert.ok(line.startsWith('fork-7 · per-chat stamps · since '), line); assert.ok(line.includes('why: he asked') && line.endsWith('where: p01'), line); assert.equal(actText(null), '', 'no activity, no line');
+  const rec = (t) => { const out = []; t.sc.ctx = new Proxy({ globalAlpha: 1, strokeStyle: '' }, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'stroke') return () => out.push(o.strokeStyle); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } }); return out; };
+  const withAct = (a) => BIG.map((m) => (m.n === 'p01' ? { ...m, act: a } : m));
+  const t = canvas({ now: () => 1e6 }); t.sc.set({ mods: withAct(null), style: 'cage', depth: 0, sel: null }); t.flush(); t.sc.menu = { g: 1, p: 0, pf: 0 }; t.sc.draw();
+  let out = rec(t); t.sc.draw(); assert.ok(!out.includes(ACT_COL), 'no activity: no ring');
+  t.sc.set({ mods: withAct(act), style: 'cage', depth: 0, sel: null }); out = rec(t); t.sc.draw(); assert.ok(out.includes(ACT_COL), 'the tile of the part carries the ring');
+  for (let i = 0; i < 400; i++) { assert.ok(t.raf.length > 0, 'the beat goes on while the activity is set (frame ' + i + ')'); t.raf.shift()(); }
+  out = rec(t); t.sc.draw(); assert.ok(out.includes(ACT_COL), 'after many beats the ring is still there: nothing expires by time');
+  const ta = popScene(), step = (n) => { for (let i = 0; i < n; i++) { const f = ta.raf.shift(); if (f) f(); } };   /* a bounded flush: the beat never ends while the activity is set */
+  ta.sc.set({ mods: withAct(act), style: 'cage', depth: 0, sel: null }); step(5); ta.sc.menu = { g: 1, p: 0, pf: 0 }; ta.sc.draw(); ta.sc.set({ mods: withAct(act), style: 'cage', depth: 0, sel: 'p01', enter: ['p01'], info: { cells: [{ t: 'p01 · pack' }] } }); ta.sc.draw(); step(120); ta.sc.draw(); const fl = ta.c.texts.join(' '); assert.ok(fl.includes('fork-7 · per-chat') && fl.includes('since ') && fl.includes('he asked'), 'the floor says who, what, since when and why: ' + fl.slice(-300));
+  t.sc.set({ mods: withAct(null), style: 'cage', depth: 0, sel: null }); t.flush(); out = rec(t); t.sc.draw(); assert.ok(!out.includes(ACT_COL), 'cleared: no ring'); assert.equal(t.raf.length, 0, 'and no beat is asked any more');
+});
+scenario('the tooltip of a tile whose part has an activity says the five W\'s', () => {
+  globalThis.innerWidth = 900; globalThis.innerHeight = 600;
+  try {
+    const t = tipCanvas('station'), P = t.vis[0], a = t.at(P), act = { who: 'fork-7', what: 'per-chat stamps', when: 1798358400, why: 'he asked', where: P.m.n };
+    t.sc.set({ mods: MODS.map((m) => (m.n === P.m.n ? { ...m, act } : m)), style: 'station' }); t.sc.draw();
+    t.ev.pointermove({ clientX: a[0], clientY: a[1] }); const x = t.tip.textContent;
+    for (const w of ['Who: fork-7', 'What: per-chat stamps', 'When: ', 'Why: he asked', 'Where: ' + P.m.n]) assert.ok(x.includes(w), w + ' in ' + x);
+  } finally { delete globalThis.innerWidth; delete globalThis.innerHeight; }
 });
