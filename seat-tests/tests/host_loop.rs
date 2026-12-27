@@ -78,14 +78,10 @@ fn the_stamping_rules_are_fields_lives() {
     assert!(is_outside("host:door") && is_outside("person") && !is_outside("trigger:field:answer"));
 }
 
-/// what the engine and the rows hold, minus the drivers' receipts (an effect's answer is not re-derivable: replay runs no effects)
+/// what the engine and the rows hold, as they are: a driver's receipt is journalled, so a replay has it too. Only the `changed` map of a row (the store's per-property change time, read from the host's clock) is left out
 fn state(h: &Host) -> (std::collections::BTreeMap<String, J>, std::collections::BTreeMap<String, J>) {
-    let skip = |k: &str| k.ends_with("_result") || k.ends_with("_rc");
-    let clean = |mut v: J| {
-        for key in ["props", "writers"] { if let Some(m) = v.get_mut(key).and_then(|p| p.as_object_mut()) { m.retain(|k, _| !skip(k)); } }
-        v
-    };
-    (h.snapshot().into_iter().map(|(k, v)| (k, clean(v))).collect(), h.rows().into_iter().map(|(k, v)| (k, clean(v))).collect())
+    let clean = |mut v: J| { if let Some(m) = v.as_object_mut() { m.remove("changed"); } v };
+    (h.snapshot().into_iter().collect(), h.rows().into_iter().map(|(k, v)| (k, clean(v))).collect())
 }
 
 #[test]
