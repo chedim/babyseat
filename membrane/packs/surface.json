@@ -1056,24 +1056,6 @@
       "LogViews"
     ]
   },
-  "machine": {
-    "imports": [
-      "boot"
-    ],
-    "classes": [
-      "Boot",
-      "Machine"
-    ],
-    "members": 14,
-    "writes": [
-      "membrane::Machine:self=Machine()"
-    ],
-    "claims": [],
-    "boot_facts": [],
-    "resident": [
-      "Machine"
-    ]
-  },
   "mcp": {
     "imports": [],
     "classes": [

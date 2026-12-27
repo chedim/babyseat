@@ -82,6 +82,10 @@ What changed is listed above the question, one line for each value: `entity.prop
 
     [["Thing:a", "n", "5", ""], ["Thing:a", "m", "[1, 2]", ""]]
 
+**A fact you verified.** When a program has answered a question about the world (the vendor of this computer, a path, a version), the answer is yours to keep: write ONE note, a `Memory:<name>`, with the question, the `argv` that was run, the answer copied from the Process's `output`, whether `rc` was 0, and when it was `finished`. The Process keeps its `output` only while the program is there, so the note holds a copy, and the copy is what lasts. A question with a note is closed: before you run a program for a question, look in your notes (`think` with the words of the question) and use the note you find; run the program again only when the note is missing or the thing it tells may have changed. Example, after `os::Process:hn1` ran `hostnamectl` and ended with `rc` 0:
+
+    [["Memory:this-computer-vendor", "text", "Question: who made this computer? Ran: [\"hostnamectl\"] (os::Process:hn1, rc 0, finished 1798300000). Its output said: Hardware Vendor: LENOVO, Hardware Model: Legion 5 15ACH6.", ""]]
+
 You never speak to the person with `edit`: when someone is owed an answer you are asked a separate question, `chat`, and you answer it in plain words, which are posted as your message. What you started and what came of it is listed in that question; say only what it shows. Writing a `Chat:` entity here is refused (except `sleep` of `Chat:main`).
 
 To run a program, write `argv` of a new `os::Process:<key>`, where `<key>` is a name you choose, then write `members` of `os::Processes:running`: the keys it has, and the new key (the `<key>` of `os::Process:<key>`, as `uname1`: every build of the peer takes a key, an older one refuses the id `os::Process:uname1`). To run `uname -a`:

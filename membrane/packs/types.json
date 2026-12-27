@@ -1826,39 +1826,6 @@
       "LogViews"
     ]
   },
-  "machine": {
-    "getters": {
-      "Machine.argvs": "List(List(Any))",
-      "Machine.cand": "List(Any)",
-      "Machine.decided": "List(Any)",
-      "Machine.done": "List(Dict)",
-      "Machine.info_files": "List(Text)",
-      "Machine.info_programs": "List(Text)",
-      "Machine.known": "List(Text)",
-      "Machine.members": "Any",
-      "Machine.reads": "List(Dict)",
-      "Machine.rows": "List(Dict)",
-      "Machine.rows0": "List(Dict)",
-      "Machine.tell": "List(Dict)",
-      "Machine.written": "List(Text)"
-    },
-    "writes": {
-      "Machine.at": "Any",
-      "Machine.cpu": "Any",
-      "Machine.kernel": "Any",
-      "Machine.model": "Any",
-      "Machine.os": "Any",
-      "Machine.proved_by": "Any",
-      "Machine.ram": "Any",
-      "Machine.seen": "List(Any)",
-      "Machine.vendor": "Any",
-      "Machine.watch": "List(Any)"
-    },
-    "findings": [],
-    "resident": [
-      "Machine"
-    ]
-  },
   "mcp": {
     "getters": {
       "McpPrompt.kind": "Text",
