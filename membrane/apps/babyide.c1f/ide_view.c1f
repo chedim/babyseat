@@ -284,6 +284,9 @@ DomNode.key on-setter ide-ship-esc:
     ('IdeView:main').hit = {'n': None, 't': ${this.key}['time']}
   ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Enter' and ${'IdeView:main'}['inn'] == None and ${'IdeView:main'}['sel'] in ${'IdeView:main'}['enterable']:
     ('Shell:main').push = {'view': 'now', 'topic': 'IdeIn:' + str(${'IdeView:main'}['sel']), 'at': ${this.key}['time']}
+  ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == ' ':
+    ('DomNode:shell:nav:home').clicked = ${this.key}['time']
+    ('IdeView:main').sel = None
 
 -- a part, opened from the ship or from its list of parts: it is the topic of an activity pushed on the shell's stack (the Now page, the chat); empty space clears the selection
 IdeView.hit on-setter ide-hit:

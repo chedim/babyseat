@@ -142,6 +142,10 @@ try {
   await send('Emulation.setDeviceMetricsOverride', { width: 900, height: 600, deviceScaleFactor: 1, mobile: false }); await sleep(300);
   { const m9 = await call(`(() => { const b = document.querySelector('.nv-main').getBoundingClientRect(); return [b.width, b.height, innerWidth, innerHeight]; })()`); assert.ok(m9[0] >= 0.3 * m9[2] && m9[1] >= 0.4 * m9[3], 'the chat box in proportion at 900x600: ' + m9); }
   await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+  { const key = async (k, text) => { await send('Input.dispatchKeyEvent', { type: 'keyDown', key: k, text }); await send('Input.dispatchKeyEvent', { type: 'keyUp', key: k }); await sleep(250); };
+    await call(`(() => { const s = api.ship(); s.snap('right'); })()`); await sleep(500); assert.equal(await call('api.ship().face'), 'right');
+    await call(`document.querySelector('.nv-box textarea').focus()`); await key(' ', ' '); assert.equal(await call('api.ship().face'), 'right', 'a space in the composer moves nothing'); assert.equal(await call(`document.querySelector('.nv-box textarea').value`), ' ', 'and types a space'); await call(`(() => { const t = document.querySelector('.nv-box textarea'); t.value = ''; t.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await call(`document.querySelector('canvas.ide-station').focus()`); await key(' ', ' '); await sleep(500); assert.equal(await call('api.ship().face'), 'front', 'a space on the focused canvas returns to the front face'); }
   await call(`(() => api.pack('NowView:main', 'surround', 'nonsense'))()`); await sleep(400);
   assert.equal(await call('api.ship().built.style'), 'cage', 'an unknown style is the default, the cage'); await call(`(() => api.pack('NowView:main', 'surround', 'station'))()`); await sleep(500);
   { const fsS = await call(`getComputedStyle(document.querySelector('.nv-box textarea')).fontSize`); assert.equal(fsS, cageFs, 'the chat text is the same size in the cage and in the station'); }

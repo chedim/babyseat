@@ -553,7 +553,17 @@ export class ShipCanvas {
     this.dirty = false;
     if (!this.built) { this.ctx.clearRect(0, 0, W, H); this.hits = []; return; }
     const r = render(this.ctx, this.built, this.v, this.cam, W, H, this.hover);
+    if (this.zone && !(this.v && this.v.sel) && !this.rot) this.hint(W, H);
     this.hits = r.hits; this.last = { ms: now() - t0, faces: r.faces, lines: r.lines, W, H };
+  }
+  /** the hover hint of an edge zone: a soft highlight along that edge and a chevron pointing to the neighbouring face */
+  hint(W, H) {
+    const c = this.ctx, z = this.zone, zw = (EDGE * W) / 2, zh = (EDGE * H) / 2, v = z === 'left' || z === 'right', g = v ? c.createLinearGradient(z === 'left' ? 0 : W, 0, z === 'left' ? zw : W - zw, 0) : c.createLinearGradient(0, z === 'up' ? 0 : H, 0, z === 'up' ? zh : H - zh);
+    if (g && g.addColorStop) { g.addColorStop(0, 'rgba(160,200,255,.28)'); g.addColorStop(1, 'rgba(160,200,255,0)'); c.fillStyle = g; } else c.fillStyle = 'rgba(160,200,255,.12)';
+    c.fillRect(z === 'right' ? W - zw : 0, z === 'down' ? H - zh : 0, v ? zw : W, v ? H : zh);
+    const cx = z === 'left' ? 22 : z === 'right' ? W - 22 : W / 2, cy = z === 'up' ? 22 : z === 'down' ? H - 22 : H / 2, d = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[z];
+    c.strokeStyle = 'rgba(220,235,255,.85)'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath();
+    c.moveTo(cx - d[0] * 6 - d[1] * 9, cy - d[1] * 6 - d[0] * 9); c.lineTo(cx + d[0] * 6, cy + d[1] * 6); c.lineTo(cx - d[0] * 6 + d[1] * 9, cy - d[1] * 6 + d[0] * 9); c.stroke();
   }
   /** the module under a point (an index into the parts, -1 for none): the front-most face drawn there */
   pickAt(x, y) { for (let i = this.hits.length - 1; i >= 0; i--) if (pointIn(this.hits[i].poly, x, y)) return this.hits[i].mi; return -1; }
@@ -572,10 +582,10 @@ export class ShipCanvas {
     if (this.sel !== undefined && d && d.body && d.body.style) { d.body.style.userSelect = this.sel; this.sel = undefined; }
   }
   /** face-snapping (docs/babyide.md, "The camera always rests squarely on ONE FACE"): entering an edge zone turns one eased step to the neighbouring face */
+  zoneAt(p) { const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500; return p[0] < (EDGE * W) / 2 ? 'left' : p[0] > W - (EDGE * W) / 2 ? 'right' : p[1] < (EDGE * H) / 2 ? 'up' : p[1] > H - (EDGE * H) / 2 ? 'down' : null; }
   edge(p) {
-    this.ptr = p; if (!(this.built && this.built.cage && this.inside())) { this.zone = null; return; }
-    const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500, z = p[0] < (EDGE * W) / 2 ? 'left' : p[0] > W - (EDGE * W) / 2 ? 'right' : p[1] < (EDGE * H) / 2 ? 'up' : p[1] > H - (EDGE * H) / 2 ? 'down' : null, prev = this.zone; this.zone = z;
-    if (z && z !== prev && !this.rot && !this.down && !(this.v && this.v.sel)) this.snap(z);
+    this.ptr = p; const z = this.built && this.built.cage && this.inside() ? this.zoneAt(p) : null;
+    if (z !== this.zone) { this.zone = z; this.invalidate(); }   // the hint is drawn when the pointer moves into or out of a zone
   }
   snap(dir) {
     const W = ['front', 'right', 'back', 'left'], f = this.face, h = this.heading; let to;
@@ -610,6 +620,7 @@ export class ShipCanvas {
   /** the click (the browser's `click` with detail 1 after a press that was not a drag): it selects the part under the pointer, unselects it when it is the selected one, and clears on empty space */
   click(e) {
     if (!this.wasClick || e.detail > 1) return; this.wasClick = false;
+    if (this.built && this.built.cage && this.inside() && !(this.v && this.v.sel)) { const z = this.zoneAt(this.xy(e)); if (z) { if (!this.rot) this.snap(z); return; } }   // a click in an edge zone turns one step to that face
     const n = this.name(this.pickAt(...this.xy(e))); if (this.opt.onpick) this.opt.onpick(n && this.v && n === this.v.sel ? null : n);
   }
   pleave() { this.down = null; this.ptr = null; this.zone = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
@@ -627,6 +638,7 @@ export class ShipCanvas {
   zoom(dy) { this.touched = true; const c = this.cam, u = Math.max(0, Math.min(2, (c.u ?? 0) + dy * STEP)); Object.assign(c, { u }, zoomOf(u, this.fit.dist, this.built.radius)); this.invalidate(); }
   key(e) {
     const k = e.key, c = this.cam;
+    if (k === ' ' && this.built && this.built.cage && this.inside()) { if (e.preventDefault) e.preventDefault(); this.heading = 'front'; if (!this.rot && this.face !== 'front') this.turnTo('front'); return; }   // back to the start (the host unwinds the levels)
     if (this.built && this.built.cage && this.inside() && k.startsWith('Arrow')) return;   // the cage view rests on a face (the arrow keys move the frame: a later step)
     if (k === 'ArrowLeft') c.yaw += 0.1; else if (k === 'ArrowRight') c.yaw -= 0.1; else if (k === 'ArrowUp') c.pitch = Math.min(1.45, c.pitch + 0.06); else if (k === 'ArrowDown') c.pitch = Math.max(this.inside() ? -1.45 : 0.08, c.pitch - 0.06);
     else if (k === '+' || k === '=') { this.wheel(-WHEEL); return; } else if (k === '-') { this.wheel(WHEEL); return; } else return;
