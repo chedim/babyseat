@@ -612,7 +612,7 @@ fn what_the_seat_reads_of_a_page_is_asked_of_the_page_and_the_pages_answer_is_th
     let t0 = std::time::Instant::now();
     let (s, r) = frame(run.port, &ns, 2, 1, &[], &[], false);
     assert_eq!(s, 200, "{r}");
-    assert_eq!(r["want"], json!([{"eid": "Shell:main", "props": ["n", "view"]}]), "what the seat reads of the page: {r}");
+    assert_eq!(r["want"], json!([{"eid": "Shell:main", "props": ["n", "parents", "view"]}]), "what the seat reads of the page: {r}");
     assert!(t0.elapsed() < Duration::from_secs(2), "answered at once, not after the poll hold: {:?}", t0.elapsed());
     assert!(read(run.port, "Probe:a", "view").contains("pending"), "until the page answers: {}", read(run.port, "Probe:a", "view"));
     // the page answers: its values, and the getter reads them
@@ -703,7 +703,7 @@ fn a_hidden_page_is_still_reached_by_what_the_seat_reads_and_writes() {
     let t0 = std::time::Instant::now();
     let (s, r) = frame(run.port, &ns, 2, 0, &[], &[], true);                      // a hidden poll, held until something is owed
     assert_eq!(s, 200, "{r}");
-    assert_eq!(r["want"], json!([{"eid": "Shell:main", "props": ["view"]}]), "what the seat reads of the hidden page releases its poll: {r}");
+    assert_eq!(r["want"], json!([{"eid": "Shell:main", "props": ["parents", "view"]}]), "what the seat reads of the hidden page releases its poll: {r}");
     assert!(t0.elapsed() < Duration::from_secs(5), "released at once, not after the hold: {:?}", t0.elapsed());
     let (_, w) = frame_vals(run.port, &ns, 3, r["n"].as_u64().unwrap(), json!([{"id": "Shell:main", "prop": "view", "value": "chat"}]));
     let _ = w;
