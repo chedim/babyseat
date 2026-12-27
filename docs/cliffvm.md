@@ -424,8 +424,8 @@ for a message. The reactor (the `graphlink-react` peer program, docs/graph-link.
 
 **Routes** (every one needs a verified token but the page's shell: docs/auth.md; one chat `membrane::Chat:main`):
 - `POST /mcp`: MCP over plain HTTP, JSON-RPC 2.0, one JSON answer per request: `initialize` (echoes the client's `protocolVersion`, else 2025-03-26), `notifications/*` and any request with no id (202, no body), `ping`,
-  `tools/list`, `tools/call`; `-32700` / `-32600` / `-32601` errors; a GET is a 405 (`allow: POST`: there is no SSE stream). The tools are the FIELD ops only, seven: `run_cliff`, `entity_query`, `entity_read`,
-  `entity_write`, `entity_create`, `entity_update`, `entity_delete` (`door_tools.c1f`; there is no agent tool and no watch tool: not built).
+  `tools/list`, `tools/call`; `-32700` / `-32600` / `-32601` errors; a GET is a 405 (`allow: POST`: there is no SSE stream). The field ops are seven: `run_cliff`, `entity_query`, `entity_read`,
+  `entity_write`, `entity_create`, `entity_update`, `entity_delete` (`door_tools.c1f`; there is no agent tool and no watch tool: not built). Four more named ones are BabyCode's, for the agent working on the project from outside the seat: `teleport`, `set_state`, `chat_read`, `chat_post` (`door_tools.c1f` `bc_*`; docs/babycode.md, "The agent's door tools").
   - `entity_query {q, k, offset, props, full, count}` (`props: [names]` adds only those stored properties to each row; `full` adds all of them and stays an explicit opt-in): `kind:<Class>`, `kind!:<Class>` and `name~:<eid prefix>` joined by `&`, rows `eid (Class)`,
     k default 20 at most 100; reads the store's rows (`c_field`).
   - `entity_read {spec, props}`: with no `props`, the entity's index (class, parents, the names of its properties, getters and setters: no value); with `props` those values, one line each, a getter's too: a value over 4,000 characters is cut and its line says its full length, a property with no value says `null: <reason>` (`door_tools.c1f` `mc_r_*`; test `entity_tools_1143.rs`).
