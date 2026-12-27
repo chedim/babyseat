@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, NO_PLANNED, LENSES, lensSource, usesOf, usedByOf, NO_LENS_DATA, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, FIND_COL, NO_PLANNED, LENSES, lensSource, usesOf, usedByOf, NO_LENS_DATA, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -793,4 +793,19 @@ scenario('Escape (the selection cleared) while the hat is growing cancels the en
   const opened = [], t = popScene(); t.sc.opt.onopen = (n) => opened.push(n); popAt(t, 'p01', { info: { cells: [{ t: 'p01' }] }, sub: { mods: SUB(6), structure: SUBST, sel: null } });
   t.sc.commitOpen('p01'); assert.ok(t.sc.grow, 'the hat grows'); t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: null }); assert.equal(t.sc.grow, null, 'the host unselected: the grow is cancelled'); t.flush(); t.flush(); assert.deepEqual(opened, [], 'and nothing is entered afterwards');
   const o2 = [], u = popScene(); u.sc.opt.onopen = (n) => o2.push(n); popAt(u, 'p01', { info: { cells: [{ t: 'p01' }] }, sub: { mods: SUB(6), structure: SUBST, sel: null } }); u.sc.commitOpen('p01'); u.flush(); u.flush(); u.flush(); assert.deepEqual(o2, ['p01'], 'an uninterrupted grow still enters');
+});
+scenario('search: / opens the field, the matches are ringed and counted M of T, Enter jumps the frame to the first match at or after it, n / N cycle with wrap across pages, the first Escape clears it, a plain letter without a search is still swallowed', () => {
+  const fld = { open(q) { this.opened = q; }, close() { this.closed = true; }, text(x) { this.txt = x; }, on: {} }, t = canvas({}); t.sc.finder = fld;
+  const names = ['alpha', 'beta', 'gamma', 'alps', 'delta', 'Alpine'].concat(Array.from({ length: 40 }, (_, i) => 'zz' + i), ['the_alp_last']);
+  const mods = names.map((n) => mod(n)); t.sc.set({ mods, style: 'cage', depth: 0 }); t.sc.menu = { g: 0, p: 0 }; t.sc.set({ mods, style: 'cage', depth: 0 }); t.flush(); t.sc.draw();
+  const key = (k, e = {}) => { let pd = 0; t.ev.keydown({ key: k, preventDefault() { pd++; }, ...e }); return pd; };
+  const g = () => t.sc.built.menu.groups[Math.min(t.sc.menu.g, t.sc.built.menu.groups.length - 1)], nm = (i) => t.sc.built.parts[g().ids[i]].m.n, at = () => nm(t.sc.menu.p * PAGE_() + t.sc.frame.r * t.sc.cols() + t.sc.frame.c);
+  const PAGE_ = () => t.sc.cols() * 5;
+  key('/'); assert.ok(fld.opened !== undefined, '/ opens the field'); assert.equal(t.sc.fopen, true);
+  t.sc.findSet('ALP'); const hits = t.sc.findHits(); assert.deepEqual(hits.at.map((i) => nm(i)).sort(), ['Alpine', 'alps', 'alpha', 'the_alp_last'].sort(), 'case-insensitive substring of the name'); assert.equal(fld.txt, hits.at.length + ' of ' + hits.all.length, 'counted M of T');
+  const strokes = []; t.sc.ctx = new Proxy({ globalAlpha: 1 }, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'stroke') return () => strokes.push(o.strokeStyle); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } }); t.sc.draw(); assert.ok(strokes.filter((c) => c === FIND_COL).length >= 1, 'the matches on screen are ringed');
+  t.sc.frame = { c: 0, r: 0 }; t.sc.menu = { ...t.sc.menu, p: 0 }; fld.on.enter && 0; t.sc.findAccept(); assert.equal(fld.closed, true, 'Enter closes the field'); const first = hits.at[0]; assert.equal(at(), nm(first), 'the frame is on the first match at or after it');
+  const seen = []; for (let i = 0; i < hits.at.length; i++) { key('n'); seen.push(at()); } assert.deepEqual(seen.slice(0, 3).concat(seen[3]), [nm(hits.at[1]), nm(hits.at[2]), nm(hits.at[3]), nm(hits.at[0])], 'n goes on in the order and wraps (across pages: ' + t.sc.menu.p + ')'); key('N'); assert.equal(at(), nm(hits.at[hits.at.length - 1]), 'N goes back and wraps');
+  assert.ok(t.sc.fq, 'the search stays active'); key('Escape'); assert.equal(t.sc.fq, '', 'the first Escape clears it');
+  assert.ok(key('n') > 0, 'a plain n without a search is swallowed, not a key');
 });

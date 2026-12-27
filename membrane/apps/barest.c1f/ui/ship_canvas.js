@@ -377,6 +377,7 @@ export function layMenu(built, ms, ex = {}) {
   for (const y of [-VTOP, VTOP]) face(built.extra, [0, y * 2, 0], [[-CAGE, y, -CAGE], [CAGE, y, -CAGE], [CAGE, y, CAGE], [-CAGE, y, CAGE]], [16, 24, 38], { mi: -1, n: [0, y > 0 ? -1 : 1, 0], em: true, layer: 0 });
   built.lay = lay; built.rows = rows; built.badges = badges; built.gi = gi;
 }
+export const FIND_COL = '#5ad1ff';   /* PROPOSAL, NOT APPROVED: the ring of a search match */
 export const BULK_COL = '#ffd24a';   /* PROPOSAL, NOT APPROVED: the ring of a tile in the bulk set */
 export const POP_DIM = [1, 0.55, 0.35];   /* PROPOSAL, NOT APPROVED: alpha of a level by its distance below the open child (0 = the child itself); the last value repeats */
 export const dimAlpha = (dist, k) => 1 - (1 - POP_DIM[Math.min(dist, POP_DIM.length - 1)]) * k;
@@ -593,8 +594,9 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   ctx.lineJoin = 'round';
   const base = ctx.globalAlpha;
   const bulkSet = new Set(v && v.bulk ? v.bulk : []);
+  const fq = v && v.find ? String(v.find).toLowerCase() : '';
   const paint = (items, al = 1) => {   /* one level of the raised grids (0 = the wall): its faces, then its rings; the caller draws its names and icons next, and only then the next level (docs/babycode.md, "Paint order") */
-    const mine = [], rg = [], bk = [];
+    const mine = [], rg = [], bk = [], fd = [];
   for (const d of items) {
     const f = d.f, shade = f.em ? 1 : 0.38 + 0.62 * Math.max(0, dot(f.n, LIGHT)), hot = d.mi === hover && hover >= 0 ? 1.3 : 1, isSel = d.mi === si && si >= 0;
     ctx.beginPath(); ctx.moveTo(d.pts[0][0], d.pts[0][1]);
@@ -604,10 +606,12 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     if (f.st) { const pl = built.cage && d.mi >= 0 && built.parts[d.mi].m.p; ctx.strokeStyle = pl ? '#7d8da1' : rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; if (ctx.setLineDash) ctx.setLineDash(pl ? [6, 4] : []); ctx.stroke(); if (pl && ctx.setLineDash) ctx.setLineDash([]); }   // a planned part is a blueprint: a dashed outline (6 on, 4 off: PROPOSALS) else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
     if (f.tile) { const t = { mi: d.mi, pts: d.pts, m: f.m && d.mi < 0 ? f.m : undefined }; mine.push(t); if (!t.m) tiles.push(t); }
     if (f.ring) rg.push(d.pts);
+    if (fq && f.tile && f.m && String(f.sub !== undefined ? f.sub : f.m.n).toLowerCase().includes(fq)) fd.push(d.pts);   /* a match of the search */
     if (f.tile && f.m && bulkSet.has(f.sub !== undefined ? f.sub : f.m.n)) bk.push(d.pts);   /* a tile in the bulk set */
     if (d.mi >= 0 && !f.pod && !f.accent) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi }); else if (f.tab !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, tab: f.tab }); else if (f.row !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, grp: f.row }); else if (f.hat) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: popMi, hat: true }); else if (f.cell !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: f.dep || f.sub ? -1 : popMi, cell: f.cell, dep: f.dep, sub: f.sub, hat: f.lvl !== undefined }); else if (f.floor) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, cell: -1 });
   }
   for (const q of rg) { ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); }   // the selected tile of a raised grid carries the same white ring as the selected tile of the wall
+    for (const q of fd) { ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); ctx.strokeStyle = FIND_COL; ctx.lineWidth = 3; ctx.stroke(); }   // PROPOSAL, NOT APPROVED: a cyan ring
     for (const q of bk) { ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); ctx.strokeStyle = BULK_COL; ctx.lineWidth = 3; ctx.stroke(); }   // PROPOSAL, NOT APPROVED: a gold ring
     ctx.globalAlpha = base; return mine;
   };
@@ -716,6 +720,15 @@ function makeTip(cv) {
   const e = d.createElement('div'); e.className = 'ide-tip'; cv.parentNode.appendChild(e); return e;
 }
 
+/** the search field (docs/babycode.md, "Search"): a small input beside the canvas; its events go to the canvas through `on` {input(text), enter(), escape()} */
+function makeFinder(cv) {
+  const d = globalThis.document; if (!d || !d.createElement || !cv.parentNode) return null;
+  const box = d.createElement('div'), input = d.createElement('input'), count = d.createElement('span'); box.className = 'ide-find'; input.type = 'text'; input.setAttribute('aria-label', 'Search'); input.setAttribute('autocomplete', 'off'); box.appendChild(input); box.appendChild(count); box.hidden = true;
+  Object.assign(box.style, { position: 'absolute', top: '10px', left: '50%', transform: 'translateX(-50%)', zIndex: 5, display: 'flex', gap: '8px', alignItems: 'center', background: 'rgba(10,15,22,.92)', color: '#e8eef5', padding: '4px 8px', border: '1px solid #4a6a8a', borderRadius: '4px', font: '13px system-ui, sans-serif' });
+  const f = { box, input, count, on: {}, open(q) { box.hidden = false; input.value = q || ''; input.focus(); }, close() { box.hidden = true; }, text(t) { count.textContent = t; } };
+  input.addEventListener('input', () => f.on.input && f.on.input(input.value)); input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); f.on.enter && f.on.enter(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); f.on.escape && f.on.escape(); } });
+  cv.parentNode.appendChild(box); return f;
+}
 function makeLive(cv) {
   const d = globalThis.document; if (!d || !d.createElement || !cv.parentNode) return null;
   const e = d.createElement('div'); e.setAttribute('role', 'status'); e.setAttribute('aria-live', 'polite'); Object.assign(e.style, { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }); cv.parentNode.appendChild(e); return e;
@@ -733,6 +746,7 @@ const typedIn = () => { const a = globalThis.document && globalThis.document.act
 export class ShipCanvas {
   constructor(cv, opt = {}) {
     this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.menu = { g: 0, p: 0 }; this.tape = null; this.help = false; this.wacc = 0; this.lm = []; this.dr = null; this.clock = opt.now || (() => (globalThis.performance ? performance.now() : Date.now())); this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
+    this.finder = opt.finder !== undefined ? opt.finder : makeFinder(cv); this.fq = ''; if (this.finder) this.finder.on = { input: (q) => this.findSet(q), enter: () => this.findAccept(), escape: () => this.findClose(true) };
     this.tip = opt.tip !== undefined ? opt.tip : makeTip(cv);   // the tooltip of the room under the pointer: a div beside the canvas, role=tooltip, never takes the pointer
     if (this.tip) { this.tip.hidden = true; this.tip.style.pointerEvents = 'none'; Object.assign(this.tip.style, { position: 'fixed', whiteSpace: 'pre', background: 'rgba(10,15,22,.92)', color: '#e8eef5', font: '12px/1.4 system-ui, sans-serif', padding: '6px 9px', borderRadius: '6px', border: '1px solid #2c3a4a', zIndex: '50' }); if (this.tip.setAttribute) this.tip.setAttribute('role', 'tooltip'); } this.down = null; this.last = null; this.sel = undefined;
     this.live = opt.live !== undefined ? opt.live : makeLive(cv);   // a polite live region that says the framed tile's name
@@ -785,6 +799,7 @@ export class ShipCanvas {
     if (this.grow && !(v && v.sel && v.sel === this.grow.n)) this.grow = null;   /* Escape (or any unselect) during the grow cancels the entering: it is applied, not dropped */
     this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if (!(v && v.sel) || lv !== was0 || (v.sel || null) !== (was || null)) { this.rf = null; this.hatOff = 0; this.lens = 0; }
     if (lv !== was0 && was0 !== undefined && this.cv.focus && typeof document !== 'undefined' && (!document.activeElement || document.activeElement === document.body)) this.cv.focus();   /* a level change re-draws the page and the focus can fall to the body: then Escape never reaches the page (the key is written by the focused element); the canvas takes it back */
+    if (lv !== was0 && was0 !== undefined && this.fq) { this.fq = ''; this.fopen = false; if (this.finder) { this.finder.close(); this.finder.text(''); } }   /* a new level, a new search */
     if (this.built && lv !== was0 && was0 !== undefined) { if (lv > was0) { this.lm.push({ ...oldMenu }); this.menu = { g: 0, p: 0 }; } else { const e = this.lm.pop(); this.menu = e ? { ...e } : { g: 0, p: 0 }; } if (lv === 0) this.lm = []; }   // a level of its own: a new one starts at its first group, coming back restores the one left
     if (this.built && this.built.menu) { const M = this.built.menu, g = Math.max(0, Math.min(M.groups.length - 1, this.menu.g)); this.menu = { g, p: M.groups.length ? Math.min(this.menu.p, pagesOf(M.groups[g]) - 1) : 0 }; this.tape = null;
       if (this.v.sel && this.v.sel !== was) {   // a newly selected part (a name chip, a dependency) that is not on the walls: the menu goes to its group and page
@@ -981,6 +996,17 @@ export class ShipCanvas {
   }
   /** the tile (tape column, row) of a part in the current group, or null */
   tileOf(mi) { const M = this.built.menu, g = M && M.groups[Math.min(this.menu.g, M.groups.length - 1)], i = g ? g.ids.indexOf(mi) : -1; return i < 0 ? null : { X: Math.floor(i / PAGE) * NC + (i % PAGE) % NC, r: Math.floor((i % PAGE) / NC) }; }
+  /** search (docs/babycode.md, "Search"): `/` opens the field, the matches (a case-insensitive substring of the part's name) are ringed live and counted `M of T` over the group; Enter jumps the frame to the first match at or after it and closes the field; n / N step through the matches of the group in its order (wrapping, across pages) while the search is active; the first Escape clears it */
+  findNames() { const M = this.built && this.built.menu, g = M && M.groups[Math.min(this.menu.g, M.groups.length - 1)]; return g ? g.ids.map((id) => this.built.parts[id].m.n) : []; }
+  findHits() { const all = this.findNames(), q = this.fq.toLowerCase(); return { all, at: q ? all.map((n, i) => (n.toLowerCase().includes(q) ? i : -1)).filter((i) => i >= 0) : [] }; }
+  findOpen() { if (!this.finder) return; this.finder.open(this.fq); this.fopen = true; this.findSet(this.fq); }
+  findSet(q) { this.fq = q || ''; const h = this.findHits(); if (this.finder) this.finder.text(this.fq ? h.at.length + ' of ' + h.all.length : ''); this.invalidate(); }
+  findClose(clear) { this.fopen = false; if (clear) this.fq = ''; if (this.finder) { this.finder.close(); if (clear) this.finder.text(''); } if (this.cv.focus) this.cv.focus(); this.invalidate(); }
+  /** put the frame on the tile at group position i (the page too) */
+  findGo(i) { if (i < 0) return; this.menu = { ...this.menu, g: this.menu.g, p: Math.floor(i / PAGE) }; this.frame = { c: (i % PAGE) % NC, r: Math.floor((i % PAGE) / NC) }; this.listFocus = false; this.invalidate(); }
+  findCur() { const f = this.frame || { c: 0, r: 0 }; return this.menu.p * PAGE + f.r * NC + f.c; }
+  findAccept() { const h = this.findHits(), c = this.findCur(), i = h.at.find((x) => x >= c); this.findClose(false); this.findGo(i !== undefined ? i : h.at.length ? h.at[0] : -1); }
+  findStep(dir) { const h = this.findHits(); if (!h.at.length) return; const c = this.findCur(); this.findGo(dir > 0 ? (h.at.find((x) => x > c) ?? h.at[0]) : ([...h.at].reverse().find((x) => x < c) ?? h.at[h.at.length - 1])); }
   cols() { return NC; }   // the columns of the grid for this window (the test reads it)
   frameName() { const M = this.built && this.built.menu; if (!M || !M.groups.length) return null; const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], f = this.frame || { c: 0, r: 0 }, id = g.ids[this.menu.p * PAGE + f.r * NC + f.c]; return id === undefined ? null : this.built.parts[id].m.n; }
   frameTo(n) { const M = this.built && this.built.menu; if (!M || !M.groups.length || n == null) return; const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], i = g.ids.findIndex((x) => this.built.parts[x].m.n === n); if (i < 0 || Math.floor(i / PAGE) !== this.menu.p) return; const k = i % PAGE; this.frame = { c: k % NC, r: Math.floor(k / NC) }; this.listFocus = false; }
@@ -1023,7 +1049,7 @@ export class ShipCanvas {
     else if (this.popK > 0) this.popK = Math.max(0, this.popK - 1 / POP_FRAMES); else this.popId = want;
     if ((want === this.popId && want && this.popK < 1) || (want !== this.popId) || (!want && this.popK > 0)) this.invalidate();
   }
-  mv() { const t = this.tape, k = t ? t.i / EASE : 0; let pf = t ? t.from + (t.to - t.from) * k * k * (3 - 2 * k) : this.menu.p; const dr = this.dr; if (dr && dr.axis === 'h') pf += dr.off; return { ...this.v, menu: { g: this.menu.g, pf, gs: dr && dr.axis === 'v' ? dr.off : 0 }, pop: this.popId && this.popK > 0 ? { id: this.popId, k: this.popK, g: this.growG(), off: this.hatOff | 0, lens: this.lens | 0, show: this.planShow || null } : null }; }
+  mv() { const t = this.tape, k = t ? t.i / EASE : 0; let pf = t ? t.from + (t.to - t.from) * k * k * (3 - 2 * k) : this.menu.p; const dr = this.dr; if (dr && dr.axis === 'h') pf += dr.off; return { ...this.v, menu: { g: this.menu.g, pf, gs: dr && dr.axis === 'v' ? dr.off : 0 }, pop: this.popId && this.popK > 0 ? { id: this.popId, k: this.popK, g: this.growG(), off: this.hatOff | 0, lens: this.lens | 0, show: this.planShow || null } : null, find: this.fq || '' }; }
   /** how far the popped hat has grown toward the front wall: the wheel's push (up to 0.45 of the way, the elastic pull) and then the grow animation to the wall (docs/babycode.md) */
   growG() { return this.grow ? 0.45 + 0.55 * (this.grow.i / GROW_FRAMES) : 0; }
   /** entering a part: its hat GROWS to the front wall and then the level changes (the host's `opened`); a part that is not popped yet opens at once */
@@ -1055,6 +1081,9 @@ export class ShipCanvas {
       if (this.help) { this.help = false; this.invalidate(); return true; }   // any key closes the cheat-sheet
       if (k === '?') { this.help = true; this.invalidate(); return true; }
       if (e.shiftKey && (k === 'J' || k === 'K')) { if (k === 'J') { const en = { ...e, key: 'Enter' }; if (this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) this.ringKey('Enter', en); else if (this.built.menu) this.gridKey('Enter', en); }   /* exactly Enter, on the frame */ else if (this.built.depth > 0 && this.opt.onopen) { if (e.preventDefault) e.preventDefault(); this.opt.onopen(null); } return true; }   /* Shift+J goes in (as Enter on the selected tile), Shift+K goes one level out; plain h j k l are not keys */
+      if (k === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && this.built.menu) { if (e.preventDefault) e.preventDefault(); this.findOpen(); return true; }
+      if (this.fq && !this.fopen && (k === 'n' || k === 'N') && !e.ctrlKey && !e.metaKey && !e.altKey) { if (e.preventDefault) e.preventDefault(); this.findStep(k === 'N' ? -1 : 1); return true; }
+      if (this.fq && k === 'Escape') { this.findClose(true); return true; }   /* the first Escape clears the search, then the usual order */
       if (k.startsWith('Arrow') && e.shiftKey && this.built.menu && !(this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) && !this.listFocus) { this.blockKey(k, e); return true; }   /* Shift+arrow: the block mode (bulk set) */
       if (!(k === 'Shift')) this.anch = null;   /* any other key ends a block: the set is kept */
       if (k === '+' || k === '=') return;   // the host opens the planned-part dialog (docs/babycode.md, "Planned parts")
