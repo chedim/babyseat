@@ -419,6 +419,13 @@ export const NO_SOURCE = ['class', 'getter', 'lazy getter', 'setter'], NO_LENS_D
 export const lensSource = (m) => (NO_SOURCE.includes(m.k) ? null : { uses: m.i || [], used_by: m.u || [] });
 export const usesOf = (m) => (lensSource(m) || { uses: [] }).uses, usedByOf = (m) => (lensSource(m) || { used_by: [] }).used_by;
 /** the cells of a lens other than contents: the parts the part uses or is used by, each a jump */
+/** the names a lens lists for a part (all of them: the ring shows what fits, the sub-cage shows every one) */
+export function lensNames(built, m, lens) { return [...new Set(lens === 3 ? plannedOf(built, m).map((x) => x.n) : lens === 1 ? usesOf(m) : usedByOf(m))]; }
+/** the view of a lens SUB-CAGE (docs/babycode.md, "The ring or the cage"): a cage level one deeper whose members are the lens's items, one group, the lens named in the trail; canvas-local, flagged */
+export function lensCageView(v, lc) {
+  const m = (v.mods || []).find((x) => x.n === lc.of); if (!m) return v; const by = new Map(v.mods.map((x) => [x.n, x])), names = lensNames(buildParts({ ...v, depth: v.depth | 0 }), m, lc.lens), mods = names.map((n) => by.get(n)).filter(Boolean);
+  return { ...v, mods, structure: { groups: [{ key: 'all', label: LENSES[lc.lens] + ' (' + mods.length + ')' }] }, depth: (v.depth | 0) + 1, sel: null, pick: null, info: null, sub: null, enter: [], trail: [...(v.trail || []), LENSES[lc.lens] + ' of ' + lc.of], lensCage: { lens: lc.lens, of: lc.of } };
+}
 export function lensCells(built, m, lens, cap = POP_COLS * POP_ROWS - 1, off = 0) {
   const by = new Map(built.parts.map((p) => [p.m.n, p.m])), names = [...new Set(lens === 3 ? plannedOf(built, m).map((x) => x.n) : lens === 1 ? usesOf(m) : usedByOf(m))], rest = names.slice(off), all = rest.slice(0, cap).map((n) => ({ t: n, k: (by.get(n) || {}).k, s: (by.get(n) || {}).s, id: n }));
   return rest.length <= cap ? all : [...all.slice(0, cap - 1), { t: '+' + (rest.length - cap + 1) + ' more', k: 'more', id: null }];
@@ -443,7 +450,7 @@ function ringHat(faces, geo, T, centre, cx0, cy0, cz, cw, ch, node, col, st, lvl
   tileFaces(faces, ctr0, at(C), cm || { n: centre, k: '', s: st }, { mi: -1, cell: lvl * 1000, lvl, layer: 3, ring: true });
   out.push({ q: C, t: centre, id: centre, k: 'centre', s: (cm && cm.s) || st, asp: ch / cw, sel: true, centre: true, rc: { c: 0, r: 0 } });
   cells.forEach((cl, i) => { const o = ord[i + 1]; if (!o) return; const q = rect(o.c, o.r, 0.02), sel = node && node.sel === cl.id;
-    tileFaces(faces, ctr0, at(q), { n: cl.t, k: cl.k, s: cl.s }, { mi: -1, cell: i + 1 + lvl * 1000, ...(cl.id == null ? {} : { sub: cl.id }), lvl, layer: 3, ring: !!sel });
+    tileFaces(faces, ctr0, at(q), { n: cl.t, k: cl.k, s: cl.s }, { mi: -1, cell: i + 1 + lvl * 1000, ...(cl.id == null ? {} : { sub: cl.id }), ...(cl.k === 'more' ? { more: true } : {}), lvl, layer: 3, ring: !!sel });
     out.push({ q, t: cl.t, id: cl.id, k: cl.k, s: cl.s, asp: ch / cw, sel, rc: { c: o.c, r: o.r } });
   });
   geo.hats.push({ lvl, cells: out, node, hat: [[cx0 - win.l * cw, cy0 - win.d * ch, cz], [cx0 + win.r * cw, cy0 - win.d * ch, cz], [cx0 + win.r * cw, cy0 + win.u * ch, cz], [cx0 - win.l * cw, cy0 + win.u * ch, cz]], rect: { cx0, cy0, cw, ch } }); return { cells: out, cw, ch };
@@ -818,9 +825,10 @@ export class ShipCanvas {
   hideTip() { if (this.tip) this.tip.hidden = true; if (this.cv.removeAttribute) this.cv.removeAttribute('aria-describedby'); }
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
+    this.raw = v; if (this.lc) { if (v && typeof v === 'object' && v.sel === this.lc.of && (v.depth | 0) === this.lc.depth) v = lensCageView(v, this.lc); else this.lc = null; }   /* an open lens sub-cage lasts while its part stays selected at its level */
     setGrid(this.cv.clientWidth || 800, this.cv.clientHeight || 500); this.gw = this.cv.clientWidth || 800; this.gh = this.cv.clientHeight || 500; const was = this.v && this.v.sel, oldB = this.built, oldV = this.v, oldMenu = this.menu; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
     if (this.grow && !(v && v.sel && v.sel === this.grow.n)) this.grow = null;   /* Escape (or any unselect) during the grow cancels the entering: it is applied, not dropped */
-    this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if (!(v && v.sel) || lv !== was0 || (v.sel || null) !== (was || null)) { this.rf = null; this.hatOff = 0; this.lens = 0; }
+    this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if (!(v && v.sel) || lv !== was0 || (v.sel || null) !== (was || null)) { this.rf = null; this.hatOff = 0; this.lens = this.lc ? this.lc.lens : 0; }
     if (lv !== was0 && was0 !== undefined && this.cv.focus && typeof document !== 'undefined' && (!document.activeElement || document.activeElement === document.body)) this.cv.focus();   /* a level change re-draws the page and the focus can fall to the body: then Escape never reaches the page (the key is written by the focused element); the canvas takes it back */
     if (lv !== was0 || !(v && v.sel) !== !was) this.listFocus = false;   /* a new level or a new selection starts on the grid: the list focus is not carried over */
     if (lv !== was0 && was0 !== undefined && this.fq) { this.fq = ''; this.fopen = false; if (this.finder) { this.finder.close(); this.finder.text(''); } }   /* a new level, a new search */
@@ -976,7 +984,7 @@ export class ShipCanvas {
   /** the click (the browser's `click` with detail 1 after a press that was not a drag): it selects the part under the pointer, unselects it when it is the selected one, and clears on empty space */
   click(e) {
     if (!this.wasClick || e.detail > 1) return; this.wasClick = false;
-    { const p = this.xy(e), h = (this.hits || []).slice().reverse().find((q) => (q.hat || q.cell !== undefined) && pointIn(q.poly, p[0], p[1])); if (h) { if (h.back && this.opt.onpick) this.opt.onpick('#back', false); else if (h.lens) this.cycleLens(1); else if (h.sub !== undefined && this.opt.onsub) this.opt.onsub(h.sub); return; } }   // the hat: a dependency cell selects its target, the rest is no click on empty space
+    { const p = this.xy(e), h = (this.hits || []).slice().reverse().find((q) => (q.hat || q.cell !== undefined) && pointIn(q.poly, p[0], p[1])); if (h) { if (h.back && this.opt.onpick) this.opt.onpick('#back', false); else if (h.lens) this.cycleLens(1); else if (h.more) this.enterMore(); else if (h.sub !== undefined && this.opt.onsub) this.opt.onsub(h.sub); return; } }   // the hat: a dependency cell selects its target, the rest is no click on empty space
     if (this.popGeo && this.popGeo.hats.length && this.v && this.v.sel && this.opt.onclose) { const mi = this.pickAt(...this.xy(e)); if (this.name(mi) !== this.v.sel) { this.opt.onclose(); return; } }   /* a click OUTSIDE the open raised grids (not on a cell, the stem or the selected tile): one layer closes, like Escape; nothing is selected */
     { const p = this.xy(e), tb = (this.hits || []).slice().reverse().find((h) => h.tab !== undefined && pointIn(h.poly, p[0], p[1])); if (tb) { const up = (this.built.depth | 0) - tb.tab; for (let i = 0; i < up && this.opt.onopen; i++) this.opt.onopen(null); return; } }   // a click on an older tab pops the stack to that level
     { const p = this.xy(e), row = (this.hits || []).slice().reverse().find((h) => h.grp !== undefined && pointIn(h.poly, p[0], p[1])); if (row) { this.goGroup(row.grp); return; } }   // a click on a group's row: go to that group
@@ -1082,6 +1090,14 @@ export class ShipCanvas {
   stepGrow() { const g = this.grow; if (!g) return; g.i++; if (g.i >= GROW_FRAMES) { this.grow = null; if (this.opt.onopen) this.opt.onopen(g.n); this.invalidate(); return; } this.invalidate(); this.raf(() => this.stepGrow()); }
   zoom(dy) { this.touched = true; const c = this.cam, u = Math.max(0, Math.min(2, (c.u ?? 0) + dy * STEP)); Object.assign(c, { u }, zoomOf(u, this.fit.dist, this.built.radius)); this.invalidate(); }
   /** the lens of the raised grid (contents, uses, used by): Tab, or a click on the floor's lens cell; the frame starts on the centre again */
+  /** the '+N more' cell: Enter / click / Shift+J enter the part as a sub-cage (the part's own level, or the lens's items) */
+  enterMore() { const v = this.raw || this.v; if (!v || !v.sel) return; if (this.lens) { this.lc = { lens: this.lens, of: v.sel, depth: v.depth | 0 }; this.frame = null; this.set(this.raw); this.invalidate(); } else if (this.popGeo && this.popGeo.hats.length === 1) this.commitOpen(v.sel); }
+  lensCageKey(k, e) {   // inside a lens sub-cage: Escape closes it (back to the ring), Tab changes the lens and the cage stays open, Enter on an item jumps to it (a push)
+    if (k === 'Escape' && !this.fq && !this.help && !(this.listFocus)) { const l = this.lc.lens; this.lc = null; this.set(this.raw); this.lens = l; this.invalidate(); return true; }   /* back to the ring on the same lens */
+    if (k === 'Tab') { if (e.preventDefault) e.preventDefault(); const L = [1, 2, 3], i = L.indexOf(this.lc.lens), j = (i + (e.shiftKey ? -1 : 1) + L.length) % L.length; this.lc = { ...this.lc, lens: L[j] }; this.set(this.raw); this.invalidate(); return true; }
+    if (k === 'Enter' && !this.listFocus && this.built && this.built.menu) { const n = this.frameName(); if (!n) return true; this.lc = null; if (this.opt.onpick) this.opt.onpick(n, true); return true; }
+    return false;
+  }
   cycleLens(dir) { if (!(this.popGeo && this.popGeo.hats.length)) return; this.lens = (((this.lens | 0) + dir) % LENSES.length + LENSES.length) % LENSES.length; this.planShow = null; this.rf = null; this.hatOff = 0; this.invalidate(); }
   /** a point of the cage on the screen (for tests and hosts) */
   project(p) { return project(this.cam, this.cv.clientWidth || 800, this.cv.clientHeight || 500, p); }
@@ -1091,14 +1107,14 @@ export class ShipCanvas {
   ringKey(k, e) {
     const h = this.popGeo.hats[this.popGeo.hats.length - 1], f = this.ringFrame(h), d = DIR[k];
     if (k === 'Tab') { if (e.preventDefault) e.preventDefault(); this.cycleLens(e.shiftKey ? -1 : 1); return true; }
-    if (k === 'Enter') { const cell = h.cells.find((x) => x.rc.c === f.c && x.rc.r === f.r); if (!cell) return false; if (this.lens === 3) { if (!cell.centre && cell.id != null) { this.planShow = cell.id; this.invalidate(); } return true; }   /* a planned part: its description on the floor, nothing to enter */
+    if (k === 'Enter') { const cell = h.cells.find((x) => x.rc.c === f.c && x.rc.r === f.r); if (!cell) return false; if (cell.k === 'more' && this.popGeo.hats.length === 1) { this.enterMore(); return true; } if (this.lens === 3) { if (!cell.centre && cell.id != null) { this.planShow = cell.id; this.invalidate(); } return true; }   /* a planned part: its description on the floor, nothing to enter */
       if (this.lens) { if (!cell.centre && cell.id != null && this.opt.onpick) this.opt.onpick(cell.id, true); return true; } if (cell.centre) { if (this.v.sel && this.popGeo.hats.length === 1) this.commitOpen(this.v.sel); } else if (cell.id != null && this.opt.onsub) this.opt.onsub(cell.id); return true; }
     if (k === ' ') { if (e.preventDefault) e.preventDefault(); const cell = h.cells.find((x) => x.rc.c === f.c && x.rc.r === f.r); if (cell && !cell.centre && !this.lens && cell.id != null && this.opt.onbulk) this.opt.onbulk(cell.id); return true; }   /* Space toggles the framed member in the bulk set, nothing more */
     if (!d) return false; if (e.preventDefault) e.preventDefault(); 
     const to = h.cells.find((x) => x.rc.c === f.c + d[0] && x.rc.r === f.r + d[1]); if (to) { f.c = to.rc.c; f.r = to.rc.r; } this.invalidate(); return true;
   }
   key(e) {
-    const k = e.key, c = this.cam; if (typedIn()) return;
+    const k = e.key, c = this.cam; if (typedIn()) return; if (this.lc && !e.ctrlKey && !e.metaKey && !e.altKey && this.lensCageKey(k, e)) return true;
     if (HJKL[e.key] && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) return this.key({ key: HJKL[e.key], shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, preventDefault() { if (e.preventDefault) e.preventDefault(); } });   /* h j k l are the arrows */   // the canvas never takes a key while a text field has the focus (Backspace is the chat's, not home)
     if (k === 'Backspace' && this.built && this.built.menu && this.inside()) { this.menu = { g: 0, p: 0 }; this.tape = null; this.invalidate(); return; }   // home: the first group, page 1 (the host clears the selection)
     if (k === 'i' && !e.ctrlKey && !e.metaKey && !e.altKey && this.opt.ontalk) { if (e.preventDefault) e.preventDefault(); this.opt.ontalk(); return true; }   // i opens the chat on demand (the host: ui/chat_hide.js)
