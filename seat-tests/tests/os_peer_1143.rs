@@ -83,6 +83,28 @@ fn a_program_is_run_by_its_key_as_the_help_says() {
     until(30, &format!("the output of the program never came: {}", read(run.port, "os::Process:k1", "output")), || read(run.port, "os::Process:k1", "output").contains("from the help"));
 }
 
+/// a machine-info program the REAL peer ran is read into `Machine:self` (docs/machine.md): the fact is there after the peer is done with it, and the banner says it
+#[test]
+fn a_machine_info_program_the_real_peer_ran_is_kept_in_machine_self() {
+    let dir = tmp("seat3");
+    let name = format!("m{}x{}", std::process::id() % 100000, common::unique().rsplit('-').next().unwrap());
+    let _names = Names(name.clone());
+    let run = seat(&dir, &name);
+    until(120, "the os peer never came up", || probe(run.port, "Vm:os", "link").contains("up"));
+    let r = call(run.port, "entity_write", json!({"spec": "os::Process:un1", "prop": "argv", "value": ["uname", "-a"]}));
+    assert!(!r.contains("refused"), "{r}");
+    let r = call(run.port, "entity_write", json!({"spec": "os::Processes:running", "prop": "members", "value": ["un1"]}));
+    assert!(!r.contains("refused"), "{r}");
+    // the edit stage of a reactor records what the model wrote this turn in `sedit` (the seat may never see a short program in the running list)
+    let r = call(run.port, "entity_write", json!({"spec": "Reactor:t1", "prop": "sedit", "value": ["os::Process:un1"]}));
+    assert!(r.starts_with("wrote") || r.starts_with("reactions"), "{r}");
+    let want = String::from_utf8(Command::new("uname").arg("-s").output().unwrap().stdout).unwrap().trim().to_string();
+    until(60, &format!("Machine:self.os never came: seeded {} members {} seen {} argvs {} cand {} watch {} proc {} {}", read(run.port, "Machine:self", "seeded"), read(run.port, "Machine:self", "members"), read(run.port, "Machine:self", "seen"), read(run.port, "Machine:self", "argvs"), read(run.port, "Machine:self", "cand"), read(run.port, "Machine:self", "watch"), read(run.port, "os::Process:un1", "status"), read(run.port, "os::Process:un1", "output")), || read(run.port, "Machine:self", "os").contains(&want));
+    assert!(read(run.port, "Machine:self", "proved_by").contains("os::Process:un1"));
+    let banner = read(run.port, "membrane::Banner:admin:main", "text");
+    assert!(banner.contains("This machine:") && banner.contains(&want) && banner.contains("os::Process:un1"), "{banner}");
+}
+
 /// the help says the peer REFUSES the entity id in `members` (the pinned peer takes keys only): so the help never tells the model to write one, and nothing runs
 #[test]
 fn the_entity_id_in_the_running_list_is_refused_as_the_help_says() {

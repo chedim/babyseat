@@ -1,0 +1,57 @@
+PACK machine 1
+IMPORT boot 1
+RESIDENT Machine
+-- THE MACHINE THE SEAT RUNS ON (docs/machine.md): `Machine:self` keeps what a machine-info program the os peer ran told: vendor, model, os, kernel, ram, cpu, and `proved_by` (the `os::Process` that printed it) and `at` (when it finished).
+-- The peer's Process entities are the peer's: the seat keeps no more than their names, and the peer drops a finished one after its keep window. So the facts are read from `output` while the Process is there and written here, where they are kept.
+-- The model may write the same properties; a program read later overwrites only what that program tells.
+
+Machine.members getter: ${'os::Processes:running'}['members'] or []
+-- the programs that tell about the machine: by the program, and for `cat` by the file
+Machine.info_programs getter: ['hostnamectl', 'uname', 'lscpu', 'dmidecode']
+Machine.info_files getter: ['/proc/meminfo', '/sys/class/dmi/id/sys_vendor', '/sys/class/dmi/id/product_name']
+-- the Processes the seat knows: those the peer lists as running, and those the model wrote this turn (`Reactor.sedit`): a short program is listed for a moment, and the seat may never see the list with it
+Machine.written getter: [str(t) for t in fold([], [concat(acc, r.sedit or []) for r in instances('Reactor')]) if startswith(str(t), 'os::Process:') and len(split(str(t), ':')) == 4]
+Machine.known getter: distinct(concat(['os::Process:' + str(k) for k in this.members], this.written))
+-- an id is kept from the moment it is known until its `argv` is: the argv may come after the program has left the running ones
+Machine.known on-setter machine-seen:
+  WHEN len([k for k in this.known if not (k in (this.seen or []))]) > 0:
+    this.seen = distinct(concat(this.seen or [], this.known))
+Machine.argvs getter: [[k, ${k}['argv']] for k in (this.seen or [])]
+Machine.decided getter: [a[0] for a in this.argvs if a[1] is List or startswith(str(why(a[1])), 'absent')]
+Machine.decided on-setter machine-forget:
+  WHEN len(this.decided) > 0 and len([c for c in this.cand if not (c in (this.watch or []))]) == 0:
+    this.seen = [k for k in (this.seen or []) if not (k in this.decided)]
+Machine.cand getter: [a[0] for a in this.argvs if a[1] is List and len(a[1]) > 0 and (len([n for n in this.info_programs if str(a[1][0]) == n or endswith(str(a[1][0]), '/' + n)]) > 0 or (str(a[1][0]) == 'cat' and len([f for f in a[1] if str(f) in this.info_files]) > 0))]
+-- a program is watched from the moment the peer runs it: the id is kept, so the read is made when it has finished
+Machine.cand on-setter machine-watch:
+  WHEN len([c for c in this.cand if not (c in (this.watch or []))]) > 0:
+    this.watch = distinct(concat(this.watch or [], this.cand))
+Machine.reads getter: [{'id': p, 'argv': ${p}['argv'], 'out': ${p}['output'], 'rc': ${p}['rc'], 'st': ${p}['status'], 'at': ${p}['finished']} for p in (this.watch or [])]
+Machine.done getter: [r for r in this.reads if ${r}['st'] == 'exited' and ${r}['rc'] == 0 and ${r}['out'] != None and ${r}['argv'] is List]
+-- what one finished program printed: `Key: value` lines as a table, and what a bare value stands for by the program that printed it
+Machine.rows0 getter: [{'id': ${r}['id'], 'at': ${r}['at'], 'argv': [str(a) for a in ${r}['argv']], 'out': strip(str(${r}['out'])), 'kv': dict([[strip(before(l, ':')), strip(after(l, ':'))] for l in lines(str(${r}['out'])) if replace(l, ':', '@@') != l])} for r in this.done]
+Machine.rows getter: [{'id': ${r}['id'], 'at': ${r}['at'], 'argv': ${r}['argv'], 'out': ${r}['out'], 'kv': ${r}['kv'], 'single': ('vendor' if len([a for a in ${r}['argv'] if a == 'system-manufacturer' or endswith(a, '/sys_vendor')]) > 0 else ('model' if len([a for a in ${r}['argv'] if a == 'system-product-name' or endswith(a, '/product_name')]) > 0 else ('kernel' if (len([a for a in ${r}['argv'] if a == '-r']) > 0 and endswith(${r}['argv'][0], 'uname')) else ('os' if (len([a for a in ${r}['argv'] if a == '-s']) > 0 and endswith(${r}['argv'][0], 'uname')) else ''))))} for r in this.rows0]
+Machine.tell getter: [{'id': ${r}['id'], 'at': ${r}['at'], 'vendor': (${${r}['kv']}['Hardware Vendor'] or ${${r}['kv']}['System Manufacturer'] or ${${r}['kv']}['Manufacturer'] or (${r}['out'] if ${r}['single'] == 'vendor' else None)), 'model': (${${r}['kv']}['Hardware Model'] or ${${r}['kv']}['Product Name'] or (${r}['out'] if ${r}['single'] == 'model' else None)), 'os': (${${r}['kv']}['Operating System'] or (words(${r}['out'])[0] if (len([a for a in ${r}['argv'] if a == '-a']) > 0 and endswith(${r}['argv'][0], 'uname')) else None) or (${r}['out'] if ${r}['single'] == 'os' else None)), 'kernel': (${${r}['kv']}['Kernel'] or (words(${r}['out'])[2] if (len([a for a in ${r}['argv'] if a == '-a']) > 0 and endswith(${r}['argv'][0], 'uname') and len(words(${r}['out'])) > 2) else None) or (${r}['out'] if ${r}['single'] == 'kernel' else None)), 'cpu': ${${r}['kv']}['Model name'], 'ram': ((before(str(num(words(${${r}['kv']}['MemTotal'])[0]) / 1048576 + 0.5), '.') + ' GB') if ${${r}['kv']}['MemTotal'] != None else None)} for r in this.rows]
+
+-- what a finished program told is written once: the newest value of each fact among the programs read, and the program that was read last
+Machine.tell on-setter machine-fact:
+  WHEN len(this.tell) > 0:
+    FOR v IN tail([${t}['vendor'] for t in this.tell if ${t}['vendor'] != None], 1):
+      this.vendor = v
+    FOR v IN tail([${t}['model'] for t in this.tell if ${t}['model'] != None], 1):
+      this.model = v
+    FOR v IN tail([${t}['os'] for t in this.tell if ${t}['os'] != None], 1):
+      this.os = v
+    FOR v IN tail([${t}['kernel'] for t in this.tell if ${t}['kernel'] != None], 1):
+      this.kernel = v
+    FOR v IN tail([${t}['cpu'] for t in this.tell if ${t}['cpu'] != None], 1):
+      this.cpu = v
+    FOR v IN tail([${t}['ram'] for t in this.tell if ${t}['ram'] != None], 1):
+      this.ram = v
+    FOR t IN tail(this.tell, 1):
+      this.proved_by = ${t}['id']
+      this.at = ${t}['at']
+
+Boot.started on-setter seed-machine:
+  WHEN ${'membrane::Machine:self'}['seeded'] != True:
+    membrane::Machine:self = Machine(seeded: True)

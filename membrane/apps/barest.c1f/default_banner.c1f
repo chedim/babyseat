@@ -14,9 +14,13 @@ Banner.now_parts getter: localtime(clock)
 Banner.now_line getter: 'NOW (for reference, not an event): ' + ${this.now_parts}['date'] + ' ' + ${this.now_parts}['clock'] + ' ' + ${this.now_parts}['zone']
 Banner.conv_header getter: this.header_label + ': ' + str(this.chat or 'main')
 -- ANOTHER BANNER (operator 2026-11-14): a `Banner:<name>` instance with its own `words` shows exactly those; the main banner has none and shows the computed lines.
+-- THE MACHINE (docs/machine.md): what `Machine:self` holds, said as what the seat has: the parts that are known, and the program that printed them
+Banner.machine_facts getter: [str(x) for x in [join([str(v) for v in [${'Machine:self'}['vendor'], ${'Machine:self'}['model']] if v != None], ' '), ${'Machine:self'}['os'], ${'Machine:self'}['ram']] if x != None and str(x) != '']
+Banner.machine_proof getter: (' (read by ' + str(${'Machine:self'}['proved_by']) + ' at ' + ${localtime(${'Machine:self'}['at'] or 0)}['date'] + ' ' + ${localtime(${'Machine:self'}['at'] or 0)}['clock'] + ')') if (${'Machine:self'}['proved_by'] != None and ${'Machine:self'}['at'] != None) else ''
+Banner.machine_line getter: ('This machine: ' + join(this.machine_facts, ', ') + this.machine_proof) if len(this.machine_facts) > 0 else None
 Banner.text getter:
   WHEN this.words != None: this.words
-  ELSE: join([this.now_line, this.conv_header], '\n')
+  ELSE: join([x for x in [this.now_line, this.conv_header, this.machine_line] if x != None], '\n')
 
 Boot.started on-setter seed-banner:
   WHEN ${'membrane::Banner:admin:main'}['seeded'] != True:

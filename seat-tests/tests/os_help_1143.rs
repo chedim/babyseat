@@ -52,3 +52,12 @@ fn the_os_help_says_the_peers_flag_is_link_a_started_process_is_refused_and_a_ne
     assert!(t.contains("a write to a Process that has started is refused"), "a started Process is refused a write");
     assert!(t.contains("use a NEW key and attach it in the same `edit`"), "the way out");
 }
+
+/// the peer publishes `output` (never `stdout`): the examples of a prediction on a Process read what exists, or they never come true
+#[test]
+fn the_prediction_examples_read_the_output_the_peer_publishes() {
+    for f in ["membrane/packs/reactor.c1f", "membrane/apps/barest.c1f/help/staged.md", "docs/reactor.md"] {
+        let t = text(f);
+        assert!(!t.contains("uname-a'}['stdout']") && !t.contains("uname-a\\'}[\\'stdout") && !t.contains("uname-a.stdout"), "{f} reads `stdout` of a Process");
+    }
+}
