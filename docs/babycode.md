@@ -251,3 +251,7 @@ The wheel acts in the scope the FRAME is in, as the arrow keys do: once a frame 
 - Typing no longer opens the chat; only `i` does (or a click on the chat icon). The chat's own handler for typed letters is gone.
 - Plain `h`, `j`, `k`, `l` are Left, Down, Up, Right, with the arrows' frame rules and queueing; they are ignored while a text field has the focus (there they type) and with Ctrl, Meta, Alt or Shift held. Shift+J enters and Shift+K leaves, as decided.
 - No other vim keys now. The queued ones (marks `m` + letter, `'` + letter, `''`, `/` search with `n` / `N`) come with their own commits. OPEN QUESTION, not guessed: which others "the rest" means (`gg` / `G`, `w` / `b`, counts, `:`, `u`).
+
+## Clicking out closes one layer
+
+A click OUTSIDE the open raised grid (on a parent level's tile or label, the group list, a tab, empty wall: anywhere that is not the grid, its stem or the selected tile) closes only the INNERMOST open raised grid, like one press of Escape: it writes the same `Escape` key for the page's layered rule (the leaf, then the class, then the part). It does NOT select the clicked tile and it does not touch the selection or the frame of any remaining level; the next click outside closes the next layer, until the top level is plain. Only a click with no raised grid open selects the clicked tile, as before. A click on the grid's cells, its stem or the selected tile keeps its meaning (select a member, or unselect the part). Doubt: Escape clears the bulk set first, so a click-out does too, when a set exists.

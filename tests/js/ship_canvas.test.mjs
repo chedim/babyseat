@@ -763,3 +763,20 @@ scenario('h j k l are the arrows (not with Ctrl/Meta/Alt or in a text field), a 
   assert.ok(key('q') > 0, 'a plain letter is swallowed (the shell hand-off must not type it)');
   const opened = [], u = mk(); u.sc.opt.onopen = (n) => opened.push(n); u.sc.opt.onpick = () => {}; u.sc.frame = { c: 0, r: 0 }; u.ev.keydown({ key: 'J', shiftKey: true, preventDefault() {} }); assert.deepEqual(u.sc.frame, { c: 0, r: 0 }, 'Shift+J does not move the frame like j');
 });
+scenario('a click outside the raised grids closes ONE layer (like Escape), never selects the clicked parent tile, leaves the frame and the other selections; with no grid open a click selects', () => {
+  const closes = [], picks = [];
+  for (const depth of [1, 2, 3]) {
+    const m3 = SUB(6, 'getter'), m2 = SUB(12), sub = { mods: SUB(40), structure: SUBST, sel: depth > 1 ? 'c03' : null, info: { cells: [{ t: 'c03 · class' }] }, sub: depth > 1 ? { mods: m2, structure: SUBST, sel: depth > 2 ? m2[0].n : null, info: { cells: [{ t: 'x' }] }, sub: depth > 2 ? { mods: m3, structure: SUBST, sel: null } : undefined } : undefined };
+    const t = popScene(); t.sc.opt.onclose = () => closes.push(depth); t.sc.opt.onpick = (n) => picks.push(n); popAt(t, 'p01', { info: { cells: [{ t: 'p01' }] }, sub }); t.sc.draw(); t.sc.frame = { c: 3, r: 1 };
+    assert.equal(t.sc.popGeo.hats.length, depth, 'the hats open: ' + depth);
+    const cen = (h) => { const xs = h.poly.filter((_, i) => !(i % 2)), ys = h.poly.filter((_, i) => i % 2); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; };
+    const under = (p) => t.sc.hits.some((h) => (h.hat || h.cell !== undefined || h.sub !== undefined || h.mi === t.sc.built.parts.findIndex((q) => q.m.n === 'p01')) && pointIn(h.poly, p[0], p[1]));
+    const wall = t.sc.hits.slice().reverse().find((h) => h.mi >= 0 && !h.hat && h.cell === undefined && !under(cen(h))); assert.ok(wall, 'a parent tile that is outside every grid exists (' + depth + ')'); const p = cen(wall);
+    const n0 = closes.length; t.ev.pointerdown({ clientX: p[0], clientY: p[1] }); t.ev.pointerup({ clientX: p[0], clientY: p[1] }); t.ev.click({ detail: 1, clientX: p[0], clientY: p[1] });
+    assert.equal(closes.length, n0 + 1, 'one close per outside click (' + depth + ' grids)'); assert.deepEqual(picks, [], 'the clicked parent tile is not selected'); assert.deepEqual(t.sc.frame, { c: 3, r: 1 }, 'the frame is unchanged');
+  }
+  const u = canvas(); u.sc.opt.onclose = () => closes.push('none'); u.sc.opt.onpick = (n) => picks.push(n); u.sc.set({ mods: BIG, style: 'cage', depth: 0 }); u.sc.menu = { g: 1, p: 0 }; u.sc.set({ mods: BIG, style: 'cage', depth: 0 }); u.flush(); u.sc.draw();
+  const q = u.sc.built.lay.p00, pj = project(u.sc.cam, u.sc.cv.clientWidth, u.sc.cv.clientHeight, [q.x, q.y, q.z]); u.ev.pointerdown({ clientX: pj[0], clientY: pj[1] }); u.ev.pointerup({ clientX: pj[0], clientY: pj[1] }); u.ev.click({ detail: 1, clientX: pj[0], clientY: pj[1] });
+  assert.deepEqual(picks, ['p00'], 'with no grid open a click selects'); assert.ok(!closes.includes('none'));
+  assert.ok(closes.length >= 1, 'at least one depth was exercised');
+});
