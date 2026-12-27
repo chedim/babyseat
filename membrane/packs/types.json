@@ -2616,6 +2616,40 @@
       "Store"
     ]
   },
+  "time": {
+    "getters": {
+      "Future.afterid": "Text?",
+      "Future.anchor": "Any",
+      "Future.at": "Any",
+      "Future.chain": "Any",
+      "Future.cycle": "Bool",
+      "Future.id": "Text",
+      "Future.on": "Num?",
+      "Future.osecs": "Num?",
+      "Future.otext": "Text",
+      "Future.ou": "Text?",
+      "Future.peer": "Text",
+      "Future.problem": "Text?",
+      "Future.rang": "Any",
+      "Future.reason": "Any",
+      "Future.state": "Text"
+    },
+    "writes": {
+      "*.[this.do['prop']]": "Any",
+      "*.at": "Any",
+      "Future.armed": "Any",
+      "Future.boot": "Num",
+      "Future.cancelled": "Bool",
+      "Future.fired": "Dict",
+      "Future.go": "Any",
+      "Future.missed": "Num?",
+      "Future.ran": "Any"
+    },
+    "findings": [],
+    "resident": [
+      "Future"
+    ]
+  },
   "turn": {
     "getters": {
       "Ctx.depth": "Int",

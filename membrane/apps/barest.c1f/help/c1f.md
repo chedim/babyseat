@@ -350,6 +350,11 @@ Cron.fired on-setter nightly-note:
 
 A second SQLite file is a sql peer's (`Help:sql`): a `SqlQuery:<name>` handle with its `sql`, then `send = {id, args}` and read `rows`.
 
+
+## Future: one write that waits for its time
+
+`Future:<id>` holds one write until a second comes and then runs it once. Write `offset` (a whole number and a unit `s`, `m`, `h` or `d`: `4s`, `10m`, `1h`), `after` (the anchor: an epoch second, or the id of another Future such as `Future:a`, whose time is the anchor) and `do` (the write: a dict `{entity, prop, value}`). The Future is armed for the anchor's time plus the offset: read `at` (that epoch second; a null with a reason while the anchor has no time yet) and `state` (`pending`, `done`, `failed`, `cancelled`) and `reason`. A pending Future follows its anchor when the anchor's time moves; one that has fired keeps its time. Anchors that lead back to the Future itself are refused: `problem` names the ring. Write `state = 'cancelled'` to cancel a pending Future: it stays as a record and never fires. A write the engine refuses (a class the pack `time` neither owns nor imports) makes the Future `failed`, and `reason` is the refusal. A Future whose time passed while the seat was down is `failed` with that reason and is not run late; the others are armed again at the start.
+
 ## A pattern: `match`
 
 A join over links is a `match`, written as in Cypher (GQL): nodes in parentheses, an edge as `-[:property]->` (the property holds the other entity, or a list of them) or `<-[:property]-` (the entities whose property holds this one).

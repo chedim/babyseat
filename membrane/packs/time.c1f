@@ -1,0 +1,98 @@
+PACK time 1
+IMPORT boot 1
+IMPORT cron 1
+RESIDENT Future
+-- THE time PACK (#1143, docs/time.md): a `Future:<id>` is a write held until its time, then run once.
+--   offset  how long after the anchor: a whole number and a unit s, m, h or d (`4s`, `10m`, `1h`)
+--   after   the anchor: an epoch second, or the id of another Future (`Future:a`), whose time is the anchor
+--   do      the payload, one write: {entity, prop, value}
+-- Getters: `at` (the one epoch second it is armed for: the anchor's time + offset; null with a reason while it has none; a Future that has fired never moves), `state`
+-- (pending, done, failed, cancelled), `reason` (why it failed, was cancelled or is not armed), `problem` (why it can never be armed: a text, else null).
+-- Writing `state = 'cancelled'` cancels a pending Future; the entity stays as the record. A pending Future follows its anchor when the anchor's time changes.
+-- The timer is the cron peer's (`graphlink-cron`, namespace `cron`; docs/graph-link.md 18d), as cron.c1f uses it: this pack writes `at` of the peer's `cron::Cron:future:<id>`, and the
+-- peer's `fired` comes back as the event. A run that came due while the seat was down is SKIPPED (no catch-up): the Future is `failed` and says so.
+
+Future.id getter: replace(str(this.eid), 'membrane::', '')
+
+-- ---- the offset, read ------------------------------------------------------------------------------------------------------------------
+Future.otext getter: strip(str(this.offset or ''))
+Future.on getter: num(head(this.otext, len(this.otext) - 1)) if len(this.otext) > 1 else None
+Future.ou getter: tail(this.otext, 1) if len(this.otext) > 1 else None
+Future.osecs getter:
+  WHEN this.on is Int and this.on >= 0 and this.ou in ['s', 'm', 'h', 'd']: this.on * (1 if this.ou == 's' else (60 if this.ou == 'm' else (3600 if this.ou == 'h' else 86400)))
+  ELSE: None
+
+-- ---- the anchor ------------------------------------------------------------------------------------------------------------------------
+-- the id of the Future this one hangs on, else null
+Future.afterid getter: str(this.after) if (this.after != None and not (this.after is Num)) else None
+-- every Future the anchors lead to (the walk is as long as there are Futures, never longer)
+Future.chain getter: fold([this.afterid] if this.afterid != None else [], [distinct(concat(acc, [${e}['afterid'] for e in acc if ${e}['afterid'] != None])) for k in instances('Future')])
+Future.cycle getter: this.id in this.chain
+Future.problem getter:
+  WHEN this.osecs == None: 'offset needs a whole number and a unit s, m, h or d (4s, 10m, 1h), this one is ' + str(this.offset)
+  ELSE WHEN this.after == None: 'after needs an anchor: an epoch second, or the id of another Future'
+  ELSE WHEN this.afterid != None and not startswith(this.afterid, 'Future:'): 'after is an epoch second or the id of a Future (Future:a), not ' + this.afterid
+  ELSE WHEN this.cycle: 'the anchors of ' + this.id + ' lead back to it: ' + this.id + ' -> ' + join(this.chain, ' -> ')
+  ELSE WHEN not (this.do is Dict) or this.do['entity'] == None or this.do['prop'] == None: 'do needs the write to run: {entity, prop, value}'
+  ELSE: None
+
+-- the time of the anchor: the number, or the other Future's `at`; null while it has none
+Future.anchor getter:
+  WHEN this.after is Num: this.after
+  ELSE WHEN this.problem != None or this.afterid == None: None
+  ELSE: ${this.afterid}['at']
+
+-- ---- the time --------------------------------------------------------------------------------------------------------------------------
+Future.at getter:
+  WHEN this.fired != None: this.fired['at']
+  ELSE WHEN this.cancelled == True: None('cancelled: it is kept as a record and never fires')
+  ELSE WHEN this.missed != None: None('its time passed while the seat was down: the run is skipped, never caught up')
+  ELSE WHEN this.problem != None: None(this.problem)
+  ELSE WHEN this.anchor == None: None('the anchor ' + str(this.after) + ' has no time yet: ' + str(why(${this.afterid}['at'])))
+  ELSE: this.anchor + this.osecs
+
+-- ---- the state -------------------------------------------------------------------------------------------------------------------------
+Future.state getter:
+  WHEN this.ran != None: 'done'
+  ELSE WHEN (this.fired != None and this.refused != None) or this.missed != None: 'failed'
+  ELSE WHEN this.cancelled == True: 'cancelled'
+  ELSE: 'pending'
+Future.reason getter:
+  WHEN this.state == 'failed': (this.refused if this.missed == None else str(why(this.at)))
+  ELSE WHEN this.state == 'pending' and this.at == None: str(why(this.at))
+  ELSE WHEN this.state == 'cancelled': 'cancelled before it fired'
+  ELSE: None
+-- writing `state = 'cancelled'` cancels; a Future that has already fired is a record and stays as it ended
+Future.state on-write future-cancel:
+  WHEN this.state == 'cancelled' and this.fired == None:
+    this.cancelled = True
+
+-- ---- arming ----------------------------------------------------------------------------------------------------------------------------
+-- the peer's entity of this Future
+Future.peer getter: 'cron::Cron:future:' + after(this.id, 'Future:')
+-- `at` changed (the anchor moved, the Future was written, cancelled): the one timer is armed again for it; null disarms. (A Future that has fired never changes `at`.)
+Future.at on-setter future-arm:
+  ALWAYS:
+    this.armed = this.at
+    (this.peer).at = this.at
+-- the timer answered: the peer's `fired` on the entity armed for the time being waited for
+Future.rang getter: ${this.peer}['fired'] if (this.armed != None and this.fired == None and ${this.peer}['at'] == this.armed) else None
+Future.rang on-setter future-fire:
+  WHEN this.rang is Num and this.state == 'pending':
+    this.fired = {'at': this.armed, 'seen': this.rang}
+    this.go = this.armed
+-- the payload, a setter run of its own: a write that is refused undoes the run whole (`ran` is not set) and leaves the receipt `refused` on this Future, which `state` reads as failed
+Future.go on-setter future-run:
+  WHEN this.go != None and this.ran == None:
+    (this.do['entity']).[this.do['prop']] = this.do['value']
+    this.ran = this.go
+
+-- the seat started: the timers are the peer's RAM and are gone. A Future whose time has passed is skipped; the others are armed again.
+Boot.started on-setter future-boot:
+  ALWAYS:
+    FOR f IN instances('Future'):
+      f.boot = clock
+Future.boot on-setter future-rearm:
+  WHEN this.fired == None and this.cancelled != True and this.at != None:
+    this.missed = clock if this.at <= clock else None
+    (this.peer).at = (this.at if this.at > clock else None)

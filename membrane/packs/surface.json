@@ -1522,6 +1522,26 @@
       "Store"
     ]
   },
+  "time": {
+    "imports": [
+      "boot",
+      "cron"
+    ],
+    "classes": [
+      "Boot",
+      "Future"
+    ],
+    "members": 18,
+    "writes": [
+      "*.[]",
+      "*.at"
+    ],
+    "claims": [],
+    "boot_facts": [],
+    "resident": [
+      "Future"
+    ]
+  },
   "turn": {
     "imports": [],
     "classes": [

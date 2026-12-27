@@ -32,7 +32,7 @@ After loading it, `edit Lamp:desk` and `return {power: "on"}` makes `Lamp:desk` 
   that wants to add to a class another pack owns writes `IMPORT <owner> <major>`. A getter on a class another pack owns, without that import, is refused with `add IMPORT <owner>`.
 
 - Rule B: a pack WRITES only entities of the classes it owns or imports (or of a class no pack owns yet).
-- The shipped packs of this seat, which you may import, are the names in its pack lists: `boot` (Boot facts), `entity`, `stats`, `environment`, `fs` (File, Dir), `edit`, `cron`, `fetch`, `router`, `sql`, `store`, `semtext`, `mentions`, `chat`, `llm`, `llm_peer`, `vector`, `embed`, `field`, `mood`, `window`, `link`, `components`, `settings`, `logview`, `placement`, `voice_room`, `reactor` and the packs of the page and its doors (`door`, `door_auth`, `door_tools`, `door_fieldvm`, `door_state`, `door_models`, `link_route`).
+- The shipped packs of this seat, which you may import, are the names in its pack lists: `boot` (Boot facts), `entity`, `stats`, `environment`, `fs` (File, Dir), `edit`, `cron`, `time`, `fetch`, `router`, `sql`, `store`, `semtext`, `mentions`, `chat`, `llm`, `llm_peer`, `vector`, `embed`, `field`, `mood`, `window`, `link`, `components`, `settings`, `logview`, `placement`, `voice_room`, `reactor` and the packs of the page and its doors (`door`, `door_auth`, `door_tools`, `door_fieldvm`, `door_state`, `door_models`, `link_route`).
 
 ## Layers
 
