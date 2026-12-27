@@ -259,3 +259,9 @@ A click OUTSIDE the open raised grid (on a parent level's tile or label, the gro
 ### The Planned lens
 
 The fourth lens, `planned` (Tab cycles contents / uses / used by / planned), shows the planned CHILDREN of the selected part: the `IdePlan` entities whose `location` is the part (the rows the `+` dialog makes, `IdeRepo:main.plan` {name, kind, description, location, at}; the data shape is unchanged, add-by-chat will write the same entities later). They are tiles of the one tile component with the `planned` state (its blueprint dashed outline). The arrows and the frame rule are the same. Enter on a planned tile shows its description on the floor (nothing is entered, nothing jumps). A part with no plans shows an empty ring and the floor line `no planned parts here`. The ship value carries `loc` and `dsc` for planned parts only. NOT BUILT: the Docs lens (queued).
+
+## Escape and Shift+K always get through (fixes)
+
+- **Focus after a level change.** Entering or leaving a level re-draws the page and the focus fell to the body; then Escape (written by the FOCUSED element) never reached the page, while Shift+J / Shift+K (read on the document) still did. The canvas now takes the focus back on a level change when nothing else holds it (it never takes it from the chat or another field). Real-Chrome test: Shift+K leaves the level, Shift+J enters it again, Escape leaves it.
+- **A press during a transition is applied, not dropped.** Escape (the selection cleared) while the hat is growing cancels the entering; before, the grow ran to the end and entered the level after the Escape.
+- Not yet covered by a real-Chrome stress run (open question): Escape after Tab to the lens, after a floor click, after wheel scrolling, with the frame in the left list, with the chat opened and closed, at 2 and 3 nested grids.

@@ -789,3 +789,8 @@ scenario('the Planned lens: the plans whose location is the selected part are it
   key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 0, 'and round again to contents');
   open('b'); for (let i = 0; i < 3; i++) key('Tab'); t.sc.draw(); assert.equal(ring().length, 0, 'none at b'); assert.ok(t.sc.built.flat.floor.some((c) => c.t === NO_PLANNED), 'the honest line');
 });
+scenario('Escape (the selection cleared) while the hat is growing cancels the entering: the level is not entered afterwards; a press during the grow is not dropped', () => {
+  const opened = [], t = popScene(); t.sc.opt.onopen = (n) => opened.push(n); popAt(t, 'p01', { info: { cells: [{ t: 'p01' }] }, sub: { mods: SUB(6), structure: SUBST, sel: null } });
+  t.sc.commitOpen('p01'); assert.ok(t.sc.grow, 'the hat grows'); t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: null }); assert.equal(t.sc.grow, null, 'the host unselected: the grow is cancelled'); t.flush(); t.flush(); assert.deepEqual(opened, [], 'and nothing is entered afterwards');
+  const o2 = [], u = popScene(); u.sc.opt.onopen = (n) => o2.push(n); popAt(u, 'p01', { info: { cells: [{ t: 'p01' }] }, sub: { mods: SUB(6), structure: SUBST, sel: null } }); u.sc.commitOpen('p01'); u.flush(); u.flush(); u.flush(); assert.deepEqual(o2, ['p01'], 'an uninterrupted grow still enters');
+});

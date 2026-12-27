@@ -329,3 +329,13 @@ scenario('a block (Shift+arrows) adds its names to the bulk set and gives back o
   const w = home(); w.write(SHIP, 'bulked', { id: 'x', time: w.t + 1 }); w.tick(0.1); w.write(SHIP, 'bulkblock', { add: ['a', 'b'], drop: [], time: w.t + 2 }); w.tick(0.1);
   assert.deepEqual(w.n('IdeView:main').bulk, ['x', 'a', 'b']); w.write(SHIP, 'bulkblock', { add: [], drop: ['b'], time: w.t + 3 }); w.tick(0.1); assert.deepEqual(w.n('IdeView:main').bulk, ['x', 'a'], 'shrinking drops the block\'s own tile; the earlier one stays');
 });
+scenario('Escape order at the top level: (1) a bulk set clears alone, then (2) a selected leaf, (3) the class (its grid), (4) the part unselects; each press one step, a block (Shift+arrows) is a bulk set', () => {
+  const w = home(); let tt = 1; const esc = () => { w.write(SHIP, 'key', { key: 'Escape', time: w.t + (tt++) }); w.tick(0.1); }, V = () => w.n('IdeView:main');
+  w.write(SHIP, 'picked', { id: 'a', time: w.t + 90 }); w.tick(0.1); w.write(SHIP, 'subpicked', { id: 'Alpha', time: w.t + 91 }); w.tick(0.1); w.write(SHIP, 'subpicked', { id: 'one', time: w.t + 92 }); w.tick(0.1);
+  w.write(SHIP, 'bulkblock', { add: ['p', 'q'], drop: [], time: w.t + 93 }); w.tick(0.1); w.write(SHIP, 'bulked', { id: 'r', time: w.t + 94 }); w.tick(0.1);
+  assert.deepEqual(V().bulk, ['p', 'q', 'r']);
+  esc(); assert.deepEqual(V().bulk || [], [], '(1) the bulk set clears alone'); assert.equal(V().sel, 'a'); assert.equal(V().psel, 'Alpha'); assert.equal(V().msel, 'one', 'nothing else changed');
+  esc(); assert.equal(V().msel || null, null, '(2) the leaf unselects'); assert.equal(V().psel, 'Alpha');
+  esc(); assert.equal(V().psel || null, null, '(3) the class (its grid) closes'); assert.equal(V().sel, 'a');
+  esc(); assert.equal(V().sel || null, null, '(4) the part unselects');
+});
