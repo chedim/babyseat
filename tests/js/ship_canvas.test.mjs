@@ -343,6 +343,11 @@ scenario('the stepped wheel works notch after notch: one step per notch even whe
   log.length = 0; t.sc.set(L({ sel: 'pack_3' })); t.flush(); t.sc.name = () => null; notch(-WHEEL); assert.deepEqual(log, [['open', 'pack_3']], 'in with a selection enters it');
   log.length = 0; t.sc.set(L({})); t.flush(); t.sc.name = () => 'pack_3'; t.ev.wheel({ deltaY: -WHEEL, preventDefault() {} }); t.ev.wheel({ deltaY: -WHEEL, preventDefault() {} }); assert.equal(log.length, 1, 'one gesture, one step: a second notch in the same frame is not another step'); t.flush(); notch(-WHEEL); assert.equal(log.length, 2, 'a new notch after the frame works');
 });
+scenario('cage: a planned part is a faint blueprint tile with a dashed outline; the key + (and =) is not a level step in the cage (the host opens the dialog)', () => {
+  const dash = [], opened = [], t = canvas(); t.sc.opt.onopen = (n) => opened.push(n); t.sc.ctx = new Proxy(t.sc.ctx, { get: (o, k) => (k === 'setLineDash' ? (d) => dash.push(d) : o[k]), set: (o, k, v) => { o[k] = v; return true; } });
+  t.sc.set({ mods: [mod('alpha', { s: 'planned', p: true })], style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); assert.ok(dash.some((d) => d.length > 0), 'a dashed outline is drawn for the planned part'); assert.ok(dash.at(-1).length === 0, 'and reset after it'); dash.length = 0; t.sc.set({ mods: [mod('alpha')], style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); assert.ok(dash.length > 0 && dash.every((d) => d.length === 0), 'no dash for a built part');
+  t.sc.ptr = [450, 300]; t.sc.name = () => 'pack_3'; for (const k of ['+', '=']) t.ev.keydown({ key: k, preventDefault() {} }); t.flush(); assert.deepEqual(opened, [], 'no step from + or =');
+});
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; OUT(t.sc, { tx: p.top[0], tz: p.top[2] }); t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
   const run = (t) => { let n = 0; while (t.raf.length && n++ < 400) t.flush(); return n; };

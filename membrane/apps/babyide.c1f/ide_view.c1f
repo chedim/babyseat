@@ -1,5 +1,6 @@
 PACK ide_view 1
 IMPORT dom 1
+IMPORT fetch 1
 IMPORT shell_view 1
 IMPORT now_view 1
 IMPORT ide_data 1
@@ -133,7 +134,7 @@ IdeView.shipv getter:
   WHEN not this.son: None
   ELSE WHEN this.inn != None and this.inrow != None and this.incl != None: {'mods': [{'n': g, 'l': 1, 'k': 'prop', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(g) + ' · property', str(this.incl) + ' · ' + str(this.inn)]} for g in (([${c}['g'] for c in (${this.inrow}['classes'] or []) if ${c}['n'] == this.incl] or [[]])[0])], 'sel': None, 'pick': None, 'depth': 2, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
   ELSE WHEN this.inn != None and this.inrow != None: {'mods': [{'n': ${c}['n'], 'l': 1, 'k': 'class', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${c}['n']) + ' · class', 'Properties: ' + str(len(${c}['g'] or [])), join(${c}['g'] or [], ' ')]} for c in (${this.inrow}['classes'] or [])], 'sel': this.csel, 'pick': None, 'depth': 1, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
-  ELSE: {'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0} for m in this.mods], 'sel': this.sel, 'pick': this.pick, 'links': this.links, 'depth': 0, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
+  ELSE: {'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0, 'p': ${m}['planned'] == True} for m in this.mods], 'sel': this.sel, 'pick': this.pick, 'links': this.links, 'depth': 0, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
 IdeView.shipv on-setter ide-ship-value:
   WHEN this.son:
     ('DomNode:ide:ship').ship = this.shipv
@@ -210,6 +211,60 @@ NowView.on on-setter station-draw:
     ('DomNode:ide:crumb').aria-label = 'Back to the whole project'
     ('DomNode:ide:crumb').class = 'ide-crumb'
     ('DomNode:ide:crumb').text = 'Project'
+    ('DomNode:ide:plus').parent = 'DomNode:now:root'
+    ('DomNode:ide:plus').tag = 'button'
+    ('DomNode:ide:plus').type = 'button'
+    ('DomNode:ide:plus').aria-label = 'Plan a new component'
+    ('DomNode:ide:plus').class = 'ide-plus'
+    ('DomNode:ide:plus').text = '+'
+    ('DomNode:ide:dlg').parent = 'DomNode:now:root'
+    ('DomNode:ide:dlg').tag = 'div'
+    ('DomNode:ide:dlg').class = 'ide-dlg-bg'
+    ('DomNode:ide:dlg').hidden = True
+    ('DomNode:ide:dlg:box').parent = 'DomNode:ide:dlg'
+    ('DomNode:ide:dlg:box').tag = 'div'
+    ('DomNode:ide:dlg:box').role = 'dialog'
+    ('DomNode:ide:dlg:box').aria-modal = 'true'
+    ('DomNode:ide:dlg:box').aria-label = 'Plan a component'
+    ('DomNode:ide:dlg:box').class = 'ide-dlg'
+    ('DomNode:ide:dlg:s0').parent = 'DomNode:ide:dlg:box'
+    ('DomNode:ide:dlg:s0').tag = 'div'
+    ('DomNode:ide:dlg:s0').tabindex = '0'
+    ('DomNode:ide:dlg:h').parent = 'DomNode:ide:dlg:box'
+    ('DomNode:ide:dlg:h').tag = 'h2'
+    ('DomNode:ide:dlg:h').text = 'Plan a component'
+    ('DomNode:ide:dlg:name').parent = 'DomNode:ide:dlg:box'
+    ('DomNode:ide:dlg:name').tag = 'input'
+    ('DomNode:ide:dlg:name').aria-label = 'Name'
+    ('DomNode:ide:dlg:name').placeholder = 'Name'
+    ('DomNode:ide:dlg:desc').parent = 'DomNode:ide:dlg:box'
+    ('DomNode:ide:dlg:desc').tag = 'input'
+    ('DomNode:ide:dlg:desc').aria-label = 'Description'
+    ('DomNode:ide:dlg:desc').placeholder = 'Description'
+    ('DomNode:ide:dlg:type').parent = 'DomNode:ide:dlg:box'
+    ('DomNode:ide:dlg:type').tag = 'select'
+    ('DomNode:ide:dlg:type').aria-label = 'Type'
+    ('DomNode:ide:dlg:loc').parent = 'DomNode:ide:dlg:box'
+    ('DomNode:ide:dlg:loc').tag = 'input'
+    ('DomNode:ide:dlg:loc').aria-label = 'Location (a folder of the repository)'
+    ('DomNode:ide:dlg:loc').placeholder = 'Location'
+    ('DomNode:ide:dlg:tpl').parent = 'DomNode:ide:dlg:box'
+    ('DomNode:ide:dlg:tpl').tag = 'pre'
+    ('DomNode:ide:dlg:tpl').class = 'ide-tpl'
+    ('DomNode:ide:dlg:err').parent = 'DomNode:ide:dlg:box'
+    ('DomNode:ide:dlg:err').tag = 'div'
+    ('DomNode:ide:dlg:err').role = 'alert'
+    ('DomNode:ide:dlg:cancel').parent = 'DomNode:ide:dlg:box'
+    ('DomNode:ide:dlg:cancel').tag = 'button'
+    ('DomNode:ide:dlg:cancel').type = 'button'
+    ('DomNode:ide:dlg:cancel').text = 'Cancel'
+    ('DomNode:ide:dlg:ok').parent = 'DomNode:ide:dlg:box'
+    ('DomNode:ide:dlg:ok').tag = 'button'
+    ('DomNode:ide:dlg:ok').type = 'button'
+    ('DomNode:ide:dlg:ok').text = 'Plan it'
+    ('DomNode:ide:dlg:s1').parent = 'DomNode:ide:dlg:box'
+    ('DomNode:ide:dlg:s1').tag = 'div'
+    ('DomNode:ide:dlg:s1').tabindex = '0'
     ('DomNode:ide:styl').parent = 'DomNode:ide:sroot'
     ('DomNode:ide:styl').tag = 'span'
     ('DomNode:ide:styl').class = 'ide-leg'
@@ -284,6 +339,8 @@ DomNode.key on-setter ide-ship-esc:
     ('IdeView:main').hit = {'n': None, 't': ${this.key}['time'], 'push': False}
   ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Enter' and ${'IdeView:main'}['inn'] == None and ${'IdeView:main'}['sel'] in ${'IdeView:main'}['enterable']:
     ('Shell:main').push = {'view': 'now', 'topic': 'IdeIn:' + str(${'IdeView:main'}['sel']), 'at': ${this.key}['time']}
+  ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] in ['+', '=']:
+    ('IdeView:main').plan = ${this.key}['time']
   ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == ' ':
     ('DomNode:shell:nav:home').clicked = ${this.key}['time']
     ('IdeView:main').sel = None
@@ -355,3 +412,71 @@ IdeView.tp on-setter ide-topic:
 DomNode.clicked on-setter ide-topic-close:
   WHEN this.eid == 'DomNode:ide:topic:x' and this.clicked != None:
     ('Shell:main').pop = (${'Shell:main'}['pop'] or 0) + 1
+
+
+-- ---- THE + DIALOG: a planned part (docs/babyide.md, "Planned parts") ----
+IdeView.kinds getter: ${this.d}['kinds'] or []
+IdeView.kinds on-setter ide-dlg-types:
+  ALWAYS:
+    FOR k IN this.kinds:
+      ('DomNode:ide:dlg:opt:' + str(${k}['kind'])).parent = 'DomNode:ide:dlg:type'
+      ('DomNode:ide:dlg:opt:' + str(${k}['kind'])).tag = 'option'
+      ('DomNode:ide:dlg:opt:' + str(${k}['kind'])).value = str(${k}['kind'])
+      ('DomNode:ide:dlg:opt:' + str(${k}['kind'])).text = str(${k}['kind'])
+IdeView.pname getter: str(${'DomNode:ide:dlg:name'}['value'] or '')
+IdeView.pdesc getter: str(${'DomNode:ide:dlg:desc'}['value'] or '')
+IdeView.pkind getter: str(${'DomNode:ide:dlg:type'}['value'] or '')
+IdeView.ploc getter: str(${'DomNode:ide:dlg:loc'}['value'] or '')
+IdeView.ptpl getter:
+  t = str(([${k}['template'] for k in this.kinds if ${k}['kind'] == this.pkind] or [''])[0])
+  replace(replace(t, '<name>', this.pname if this.pname != '' else '<name>'), '<description>', this.pdesc)
+IdeView.ptpl on-setter ide-dlg-tpl:
+  ALWAYS:
+    ('DomNode:ide:dlg:tpl').text = this.ptpl
+IdeView.perr getter:
+  WHEN this.pname == '': 'Give it a name.'
+  ELSE WHEN len(replace(this.pname, ' ', '')) != len(this.pname) or len(replace(this.pname, '/', '')) != len(this.pname): 'A name has no spaces or slashes.'
+  ELSE WHEN this.pname in [${m}['name'] for m in this.mods]: 'A part called ' + this.pname + ' exists.'
+  ELSE: ''
+IdeView.plan on-setter ide-dlg-show:
+  WHEN this.plan != None:
+    ('DomNode:ide:dlg').hidden = False
+    ('DomNode:ide:dlg:name').value = ''
+    ('DomNode:ide:dlg:desc').value = ''
+    ('DomNode:ide:dlg:type').value = str(${this.kinds[0]}['kind']) if len(this.kinds) > 0 else ''
+    ('DomNode:ide:dlg:loc').value = str(${this.inrow}['path'] or '') if this.inn != None and this.inrow != None else (str(${this.kinds[0]}['dir'] or '') if len(this.kinds) > 0 else '')
+    ('DomNode:ide:dlg:err').text = ''
+    ('DomNode:ide:dlg:name').focused = True
+  ELSE:
+    ('DomNode:ide:dlg').hidden = True
+    ('DomNode:ide:dlg:name').focused = False
+    ('DomNode:ide:ship').focused = True
+DomNode.value on-setter ide-dlg-type:
+  WHEN this.eid == 'DomNode:ide:dlg:type' and this.value != None and ${'IdeView:main'}['plan'] != None:
+    ('DomNode:ide:dlg:loc').value = str(${${'IdeView:main'}['inrow']}['path'] or '') if ${'IdeView:main'}['inn'] != None and ${'IdeView:main'}['inrow'] != None else str(([${k}['dir'] for k in ${'IdeView:main'}['kinds'] if ${k}['kind'] == this.value] or [''])[0])
+DomNode.clicked on-setter ide-dlg-click:
+  WHEN this.eid == 'DomNode:ide:plus' and this.clicked != None:
+    ('IdeView:main').plan = this.clicked
+  ELSE WHEN this.eid == 'DomNode:ide:dlg:cancel' and this.clicked != None:
+    ('IdeView:main').plan = None
+  ELSE WHEN this.eid == 'DomNode:ide:dlg:ok' and this.clicked != None:
+    ('IdeView:main').plok = this.clicked
+IdeView.plok on-setter ide-plan-make:
+  WHEN this.plok != None and this.perr != '':
+    ('DomNode:ide:dlg:err').text = this.perr
+  ELSE WHEN this.plok != None:
+    n = (this.pseq or 0) + 1
+    this.pseq = n
+    ('Fetch:ide:plan').request = {'timeout_s': 20, 'id': 'ide-p-' + str(n), 'url': '/mcp', 'method': 'POST', 'headers': {'content-type': 'application/json'}, 'body': str({'jsonrpc': '2.0', 'id': n, 'method': 'tools/call', 'params': {'name': 'run_cliff', 'arguments': {'code': "('IdeRepo:main').plan = {'name': '" + this.pname + "', 'kind': '" + this.pkind + "', 'description': '" + replace(this.pdesc, "'", '’') + "', 'location': '" + replace(this.ploc, "'", '’') + "', 'at': " + str(this.plok) + "}"}}})}
+    this.plan = None
+    ('IdeData:main').last = 0
+DomNode.key on-setter ide-dlg-key:
+  WHEN startswith(this.eid, 'DomNode:ide:dlg') and ${this.key}['key'] == 'Escape':
+    ('IdeView:main').plan = None
+  ELSE WHEN this.eid in ['DomNode:ide:dlg:name', 'DomNode:ide:dlg:desc', 'DomNode:ide:dlg:loc'] and ${this.key}['key'] == 'Enter':
+    ('IdeView:main').plok = ${this.key}['time']
+DomNode.focused on-setter ide-dlg-trap:
+  WHEN this.eid == 'DomNode:ide:dlg:s1' and this.focused == True:
+    ('DomNode:ide:dlg:name').focused = True
+  ELSE WHEN this.eid == 'DomNode:ide:dlg:s0' and this.focused == True:
+    ('DomNode:ide:dlg:ok').focused = True

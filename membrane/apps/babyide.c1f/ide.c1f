@@ -6,12 +6,15 @@ RESIDENT IdeCommit
 RESIDENT IdeWorker
 RESIDENT IdeRepo
 RESIDENT IdeBoard
+RESIDENT IdePlan
 -- BABYIDE, THE MAP OF THE PROJECT (docs/babyide.md, #1143): `IdeModule:<name>` is one part of the ship (a pack, an app, a peer, the engine), `IdeCommit:<hash>` a commit of the repository's log, `IdeWorker:<key>` somebody working on a module.
 -- Nothing is a tracker: the modules and the edges are READ from the repository (`Dir:`/`File:` of the fs pack: the `IMPORT` lines), the commits from the text of `git log` and `git status` that the os peer's Process prints,
 -- and what a person or an agent WRITES on a module (`status`, `note`, `branch`, `since`) wins over what was derived. Every number is a PROPOSAL (docs/babyide.md, "Proposals").
 --   IdeRepo:main   {root}: the repository's folder; `refresh` (any value) asks for `git log` and `git status`; `log_text`/`status_text` may be written instead of asked (a test, a copy).
 --   IdeModule      {kind, path, status?, note?, branch?, since?}; getters: state, layer, imports, used_by, worked_by, commits, doc
 --   IdeWorker      {name, on?}: `on` is the module the worker is at (written by the worker).
+
+--   IdePlan        {kind, description, location, created}: a PLANNED part (the `+` dialog; docs/babyide.md, "Planned parts"): made by writing `IdeRepo:main.plan` {name, kind, description, location, at}; no file is written; `template` is the text the type's template gives, kept for the later step that starts the part
 
 IdeModule.name getter: after(replace(this.eid, 'membrane::', ''), 'IdeModule:')
 IdeCommit.hash getter: after(replace(this.eid, 'membrane::', ''), 'IdeCommit:')
@@ -122,5 +125,16 @@ Boot.started on-setter ide-board-born:
     ('IdeBoard:main').seq = 0
 
 -- ---- what the page reads ----
-IdeBoard.rows getter: [{'id': m.name, 'name': m.name, 'kind': m.kind, 'layer': m.layer, 'state': m.state, 'note': str(m.note or ''), 'branch': str(m.branch or ''), 'since': m.born, 'imports': m.imports, 'used_by': m.used_by, 'worked_by': m.worked_by, 'doc': m.doc, 'dirty': m.dirty, 'commits': m.last, 'classes': m.classes} for m in instances('IdeModule')]
-IdeBoard.data getter: {'modules': sort_by(this.rows, 'name'), 'workers': [{'name': str(w.name or w.key), 'on': w.at} for w in instances('IdeWorker')], 'states': ['shipping', 'stable', 'under construction', 'being rebuilt', 'parked']}
+IdeBoard.rows getter: concat([{'id': m.name, 'name': m.name, 'kind': m.kind, 'layer': m.layer, 'state': m.state, 'note': str(m.note or ''), 'branch': str(m.branch or ''), 'since': m.born, 'imports': m.imports, 'used_by': m.used_by, 'worked_by': m.worked_by, 'doc': m.doc, 'dirty': m.dirty, 'commits': m.last, 'classes': m.classes, 'path': m.path} for m in instances('IdeModule')], [{'id': p.name, 'name': p.name, 'kind': p.kind, 'layer': 1, 'state': 'planned', 'planned': True, 'note': str(p.description or ''), 'branch': '', 'since': p.created, 'imports': [], 'used_by': [], 'worked_by': [], 'doc': None, 'dirty': False, 'commits': [], 'classes': [], 'path': str(p.location or '')} for p in instances('IdePlan')])
+IdeBoard.data getter: {'modules': sort_by(this.rows, 'name'), 'workers': [{'name': str(w.name or w.key), 'on': w.at} for w in instances('IdeWorker')], 'states': ['shipping', 'stable', 'under construction', 'being rebuilt', 'parked', 'planned'], 'kinds': this.kinds}
+
+
+-- ---- planned parts: made by the `+` dialog, shown as blueprint tiles, no file ----
+IdePlan.name getter: after(replace(this.eid, 'membrane::', ''), 'IdePlan:')
+IdeRepo.plan on-setter ide-plan-add:
+  WHEN this.plan != None and ${this.plan}['name'] != None and ${this.plan}['name'] != '':
+    ('IdePlan:' + str(${this.plan}['name'])) = IdePlan(kind: ${this.plan}['kind'], description: ${this.plan}['description'], location: ${this.plan}['location'], created: ${this.plan}['at'])
+-- the template of a type, as data: `<name>` and `<description>` are filled in (the repository's minimal examples)
+IdeBoard.templates getter: {'pack': 'PACK <name> 1\n-- <description>\n', 'app': '<name>.c1f/\n  <name>.c1f   PACK <name> 1 (-- <description>)\n  help/\n', 'peer': 'graphlink-<name>/\n  Cargo.toml\n  README.md   (<description>)\n  src/main.rs\n'}
+IdeBoard.kinds getter: [{'kind': k, 'dir': ([join(head(split(m.path, '/'), len(split(m.path, '/')) - 1), '/') for m in instances('IdeModule') if m.kind == k and m.path != ''] or [''])[0], 'template': str(${this.templates}[k] or '')} for k in distinct([m.kind for m in instances('IdeModule')])]
+IdePlan.template getter: replace(replace(str(${${'IdeBoard:main'}['templates']}[this.kind] or ''), '<name>', this.name), '<description>', str(this.description or ''))

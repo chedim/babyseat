@@ -38,7 +38,8 @@ function world() {
 }
 const mod = (name, o) => ({ id: name, name, kind: 'pack', layer: 1, state: 'stable', note: '', branch: '', since: T0 - 30 * DAY, imports: [], used_by: [], worked_by: [], doc: null, dirty: false, commits: [], ...o });
 const DATA = {
-  states: ['stable', 'under construction', 'being rebuilt', 'parked'],
+  states: ['stable', 'under construction', 'being rebuilt', 'parked', 'planned'],
+  kinds: [{ kind: 'pack', dir: 'membrane/packs', template: 'PACK <name> 1\n-- <description>\n' }, { kind: 'app', dir: 'membrane/apps', template: '<name>.c1f/\n  help/\n' }, { kind: 'peer', dir: '', template: '' }, { kind: 'engine', dir: '', template: '' }],
   workers: [{ name: 'babyclaude', on: 'IdeModule:b' }],
   modules: [
     mod('cliffvm', { kind: 'engine', layer: 0, used_by: ['a', 'b', 'x'] }),
@@ -254,6 +255,21 @@ scenario('dependency labels: a selected part carries its links; a label click (p
   w.write(SHIP, 'picked', { id: 'b', time: w.t + 2, push: true }); assert.equal(selOf(), 'b'); assert.equal(st().stack.length, 2, 'a label click is one more focus step'); assert.equal(st().topic, 'IdeModule:b');
   w.write('DomNode:shell:back', 'clicked', w.t + 3); assert.equal(st().topic, 'IdeModule:a'); assert.equal(selOf(), 'a', 'Back returns to the previous selection');
   w.write('DomNode:shell:back', 'clicked', w.t + 4); assert.equal(selOf(), null); assert.ok(w.n(SHIP).ship.links == null, 'no links without a selection');
+});
+scenario('the + dialog: + (or =) on the canvas opens a centred dialog that asks name, description, type, location with a template preview; confirm records a planned part (one request, no file); cancel records nothing; typing in the chat does not open it', () => {
+  let c = 100; const w = home(), D = (k) => w.n('DomNode:ide:dlg' + k), open = () => w.write(SHIP, 'key', { key: c % 2 ? '+' : '=', time: w.t + (c++) });
+  assert.equal(D('').hidden, true, 'closed at first'); w.write('DomNode:now:input', 'key', { key: '+', time: w.t + (c++) }); assert.equal(D('').hidden, true, 'a + typed in the chat opens nothing');
+  open(); assert.equal(D('').hidden, false); assert.equal(D(':box').role, 'dialog'); assert.equal(D(':box')['aria-modal'], 'true'); assert.equal(D(':name').focused, true, 'the focus goes to the first field');
+  assert.deepEqual(['name', 'desc', 'type', 'loc'].map((k) => D(':' + k).tag), ['input', 'input', 'select', 'input']);
+  assert.deepEqual(w.get('IdeView:main').kinds.map((x) => x.kind), ['pack', 'app', 'peer', 'engine']); assert.deepEqual(['pack', 'app', 'peer', 'engine'].map((k) => w.n('DomNode:ide:dlg:opt:' + k).value), ['pack', 'app', 'peer', 'engine'], 'the types are the data kinds');
+  assert.equal(D(':loc').value, 'membrane/packs', 'the location is the folder of the type'); w.write('DomNode:ide:dlg:type', 'value', 'app'); assert.equal(D(':loc').value, 'membrane/apps', 'a new type refills it');
+  w.write('DomNode:ide:dlg:type', 'value', 'pack'); w.write('DomNode:ide:dlg:name', 'value', 'zeta'); w.write('DomNode:ide:dlg:desc', 'value', "it's a test"); assert.match(D(':tpl').text, /^PACK zeta 1\n-- it.s a test/, 'the preview is the template of the type');
+  const k = w.log.length; w.write('DomNode:ide:dlg:cancel', 'clicked', w.t + (c++)); assert.equal(D('').hidden, true); assert.equal(w.log.slice(k).filter((e) => e.eid === 'Fetch:ide:plan').length, 0, 'cancel records nothing');
+  open(); w.write('DomNode:ide:dlg:name', 'value', 'a'); w.write('DomNode:ide:dlg:ok', 'clicked', w.t + (c++)); assert.equal(D('').hidden, false, 'a name that is taken does not confirm'); assert.ok(D(':err').text.length > 0);
+  w.write('DomNode:ide:dlg:name', 'value', 'zeta'); w.write('DomNode:ide:dlg:desc', 'value', "it's a test"); w.write('DomNode:ide:dlg:ok', 'clicked', w.t + (c++)); assert.equal(D('').hidden, true, 'confirm closes');
+  const rq = w.n('Fetch:ide:plan').request; assert.ok(rq && /IdeRepo:main/.test(rq.body) && /zeta/.test(rq.body) && /membrane\/packs/.test(rq.body) && /'kind': 'pack'/.test(rq.body) && !/it's/.test(rq.body), 'ONE request to the seat carries the part, the quote of the text replaced');
+  open(); w.write('DomNode:ide:dlg', 'key', { key: 'Escape', time: w.t + (c++) }); assert.equal(D('').hidden, true, 'Escape cancels'); open(); w.write('DomNode:ide:dlg:s1', 'focused', true); assert.equal(D(':name').focused, true, 'the focus is trapped');
+  const d2 = JSON.parse(JSON.stringify(DATA)); d2.modules.push({ ...mod('zeta', { kind: 'pack', state: 'planned', note: 'it', planned: true }) }); w.tick(31); w.reply(d2); w.tick(0.1); const z = w.n(SHIP).ship.mods.find((m) => m.n === 'zeta'); assert.deepEqual([z.s, z.p], ['planned', true], 'a planned part is a blueprint tile');
 });
 scenario('a click on the part whose page is already in front pushes nothing again (a double-click is two clicks and an enter)', () => {
   const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.write(SHIP, 'picked', { id: 'a', time: w.t + 2 }); w.write(SHIP, 'picked', { id: 'a', time: w.t + 3 });

@@ -16,8 +16,8 @@ export const styleOf = (x) => (Object.prototype.hasOwnProperty.call(STYLES, x) ?
 const PULL = 2.4;   // PROPOSAL: the pull of one cell towards a module imported by one other module
 export const CELL = 3.2, HMAX = 3.0, FLOOR = 3.4, SPAN = 20, NEAR_PIPES = 24, NEAR_NAMES = 14;
 export const REF = { W: 1200, H: 800, pw: 700, ph: 544, pad: 4, core: 1 };   // core: the part of the panel that is reserved (PROPOSAL, NOT APPROVED: all of it, no room behind the panel; it was the middle 50%)   // the reference screen and the centre panel on it (700 x 68vh), with the margin of the hole
-export const ACCENT = { shipping: '#b79cff', stable: '#6ee7a0', 'under construction': '#f2b45a', 'being rebuilt': '#ff7a70', parked: '#8a97a8' };
-const HULL = { shipping: [88, 112, 138], stable: [88, 112, 138], 'under construction': [118, 124, 134], 'being rebuilt': [108, 96, 98], parked: [40, 46, 54] };
+export const ACCENT = { shipping: '#b79cff', stable: '#6ee7a0', 'under construction': '#f2b45a', 'being rebuilt': '#ff7a70', parked: '#8a97a8', planned: '#7d8da1' };
+const HULL = { shipping: [88, 112, 138], stable: [88, 112, 138], 'under construction': [118, 124, 134], 'being rebuilt': [108, 96, 98], parked: [40, 46, 54], planned: [26, 32, 40] };
 const LIGHT = (() => { const l = [-0.4, 0.8, 0.45], n = Math.hypot(...l); return l.map((c) => c / n); })();
 const hexRgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
 const KINDS = { engine: ['base', 's'], peer: ['peers', 'n'], pack: ['packs', 'e'], app: ['apps', 'w'] };
@@ -382,7 +382,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     for (let i = 1; i < d.pts.length; i++) ctx.lineTo(d.pts[i][0], d.pts[i][1]);
     ctx.closePath();
     ctx.fillStyle = rgb(f.col, shade * hot * (isSel ? 1.25 : 1), d.dm); ctx.fill(); nf++;
-    if (f.st) { ctx.strokeStyle = rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; ctx.stroke(); } else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
+    if (f.st) { const pl = built.cage && d.mi >= 0 && built.parts[d.mi].m.p; ctx.strokeStyle = pl ? '#7d8da1' : rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; if (ctx.setLineDash) ctx.setLineDash(pl ? [6, 4] : []); ctx.stroke(); if (pl && ctx.setLineDash) ctx.setLineDash([]); }   // a planned part is a blueprint: a dashed outline (6 on, 4 off: PROPOSALS) else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
     if (f.tile) tiles.push({ mi: d.mi, pts: d.pts });
     if (d.mi >= 0 && !f.pod) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi });
   }
@@ -684,6 +684,7 @@ export class ShipCanvas {
     const k = e.key, c = this.cam;
     if (k === ' ' && this.built && this.built.cage && this.inside()) { if (e.preventDefault) e.preventDefault(); this.heading = 'front'; if (!this.rot && this.face !== 'front') this.turnTo('front'); return; }   // back to the start (the host unwinds the levels)
     if (this.built && this.built.cage && this.inside()) {
+      if (k === '+' || k === '=') return;   // the host opens the planned-part dialog (docs/babyide.md, "Planned parts")
       if (k.startsWith('Arrow')) { if (this.v && this.v.sel) return; if (e.preventDefault) e.preventDefault(); this.frameKey(k); return; }
       if (k === 'Enter' && this.focus && !(this.v && this.v.sel)) { const n = this.focus; this.focus = null; this.invalidate(); if (this.opt.onpick) this.opt.onpick(n); return; }
       if (k === 'Escape' && this.focus) { this.focus = null; this.say(''); this.invalidate(); return; }

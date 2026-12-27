@@ -113,7 +113,23 @@ fn the_board_is_one_read_with_the_modules_the_workers_and_the_states() {
     assert_eq!(b["kind"], "pack"); assert_eq!(b["state"], "stable"); assert_eq!(b["layer"], 1); assert_eq!(b["commits"][0]["s"], "rebuild b");
     assert_eq!(names(b["imports"].clone()), ["a", "cliffvm"]); assert_eq!(names(b["used_by"].clone()), ["x"]);
     assert_eq!(d["workers"][0]["name"], "babyclaude");
-    assert_eq!(d["states"].as_array().unwrap().len(), 5);
+    assert_eq!(d["states"].as_array().unwrap().len(), 6);
+}
+
+#[test]
+fn a_planned_part_is_recorded_as_a_row_with_its_template_and_no_file_is_written() {
+    let (h, root) = loaded();
+    let before: Vec<_> = std::fs::read_dir(root.join("membrane/packs")).unwrap().count().to_string().into_bytes();
+    w(&h, "IdeRepo:main", "plan", json!({"name": "zeta", "kind": "pack", "description": "it works", "location": "membrane/packs", "at": 1800000500}));
+    until(&h, "the planned part", || h.get("IdePlan:zeta", "kind") == json!("pack"));
+    let d = h.get("IdeBoard:main", "data");
+    let z = d["modules"].as_array().unwrap().iter().find(|r| r["id"] == "zeta").expect("a row for the planned part");
+    assert_eq!(z["state"], "planned"); assert_eq!(z["planned"], true); assert_eq!(z["kind"], "pack"); assert_eq!(z["path"], "membrane/packs");
+    let k = d["kinds"].as_array().unwrap(); let pk = k.iter().find(|x| x["kind"] == "pack").unwrap();
+    assert_eq!(pk["dir"], "membrane/packs"); assert_eq!(pk["template"], "PACK <name> 1\n-- <description>\n"); assert!(k.iter().any(|x| x["kind"] == "app" && x["dir"] == "membrane/apps"));
+    assert_eq!(h.get("IdePlan:zeta", "template"), json!("PACK zeta 1\n-- it works\n"));
+    assert!(!root.join("membrane/packs/zeta.c1f").exists(), "no file is written");
+    assert_eq!(std::fs::read_dir(root.join("membrane/packs")).unwrap().count().to_string().into_bytes(), before);
 }
 
 #[test]
