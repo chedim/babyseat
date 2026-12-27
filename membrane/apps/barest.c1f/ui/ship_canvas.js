@@ -411,7 +411,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
       }
     }
   }
-  if (built.cage) { const names = tileNames(ctx, tiles, built, si, hover); if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names }; }
+  if (built.cage) { const names = tileNames(ctx, tiles, built, si, hover); if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles }; }
   // the names: the rooms near the camera, the selected and the hovered one (the hovered one says its state)
   ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'alphabetic';
   const taken = [contentRect(W, H, 0.8), cornerRect(W, H)], order = labelsOf(built, cam, v, hover, NEAR_NAMES * 3, W, H).sort((a, b) => (b === hover) - (a === hover) || (b === si) - (a === si));   // the hovered and the selected first; a name that would sit on another one is left out
@@ -450,11 +450,17 @@ function makeTip(cv) {
   const e = d.createElement('div'); e.className = 'ide-tip'; cv.parentNode.appendChild(e); return e;
 }
 
+function makeLive(cv) {
+  const d = globalThis.document; if (!d || !d.createElement || !cv.parentNode) return null;
+  const e = d.createElement('div'); e.setAttribute('role', 'status'); e.setAttribute('aria-live', 'polite'); Object.assign(e.style, { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }); cv.parentNode.appendChild(e); return e;
+}
+
 export class ShipCanvas {
   constructor(cv, opt = {}) {
-    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.face = 'front'; this.heading = 'front'; this.zone = null; this.rot = null; this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
+    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.focus = null; this.face = 'front'; this.heading = 'front'; this.zone = null; this.rot = null; this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
     this.tip = opt.tip !== undefined ? opt.tip : makeTip(cv);   // the tooltip of the room under the pointer: a div beside the canvas, role=tooltip, never takes the pointer
     if (this.tip) { this.tip.hidden = true; this.tip.style.pointerEvents = 'none'; Object.assign(this.tip.style, { position: 'fixed', whiteSpace: 'pre', background: 'rgba(10,15,22,.92)', color: '#e8eef5', font: '12px/1.4 system-ui, sans-serif', padding: '6px 9px', borderRadius: '6px', border: '1px solid #2c3a4a', zIndex: '50' }); if (this.tip.setAttribute) this.tip.setAttribute('role', 'tooltip'); } this.down = null; this.last = null; this.sel = undefined;
+    this.live = opt.live !== undefined ? opt.live : makeLive(cv);   // a polite live region that says the framed tile's name
     this.raf = opt.raf || ((f) => globalThis.requestAnimationFrame(f));
     this.hidden = opt.hidden || (() => !!(globalThis.document && globalThis.document.hidden));
     this.ctx = cv.getContext && cv.getContext('2d');
@@ -497,7 +503,7 @@ export class ShipCanvas {
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
     const was = this.v && this.v.sel, oldB = this.built, oldV = this.v; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
-    this.passing = false; this.rot = null; this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv;
+    this.passing = false; this.rot = null; this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if ((v && v.sel) || lv !== was0) this.focus = null;
     if (this.built) { this.fit = this.built.cam; if (this.built.cage && this.level !== undefined && lv !== was0) { this.face = this.heading = 'front'; }
     if (!this.touched || (this.style && this.style !== this.built.style) || (this.built.cage && lv !== was0)) { this.cam = this.centre(); this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; if (this.built.cage && oldB && oldB.cage && was0 !== undefined && lv !== was0 && this.inside()) { this.peel = { old: oldB, oldV, dir: lv > was0 ? 'in' : 'out', i: 0 }; this.invalidate(); this.raf(() => this.stepPeel()); } }   // the camera is derived from the cells; a person's own orbit or zoom is kept
     this.draw();
@@ -554,6 +560,7 @@ export class ShipCanvas {
       const a = render(this.ctx, inn[0], inn[1], this.cam, W, H, -1, { alpha: inn[2], scale: inn[3], clear: true }), b = render(this.ctx, out[0], out[1], this.cam, W, H, -1, { alpha: out[2], scale: out[3], clear: false }); r = nu ? a : b;
     } else r = render(this.ctx, this.built, this.v, this.cam, W, H, this.hover);
     if (this.zone && !(this.v && this.v.sel) && !this.rot) this.hint(W, H);
+    if (this.focus && r.tiles) { const t = r.tiles.find((q) => this.built.parts[q.mi].m.n === this.focus); if (t) { const c = this.ctx; c.beginPath(); c.moveTo(t.pts[0][0], t.pts[0][1]); for (let i = 1; i < t.pts.length; i++) c.lineTo(t.pts[i][0], t.pts[i][1]); c.closePath(); c.strokeStyle = '#ffd166'; c.lineWidth = 4; c.stroke(); } }   // the focus frame (docs/babyide.md): colour and width are PROPOSALS
     this.chipsDraw(W, H);
     this.hits = r.hits; this.last = { ms: now() - t0, faces: r.faces, lines: r.lines, W, H };
   }
@@ -603,11 +610,27 @@ export class ShipCanvas {
     this.ptr = p; const z = this.built && this.built.cage && this.inside() ? this.zoneAt(p) : null;
     if (z !== this.zone) { this.zone = z; this.invalidate(); }   // the hint is drawn when the pointer moves into or out of a zone
   }
+  /** the arrow keys of the cage overview (docs/babyide.md, "The arrow keys move a focus frame") */
+  frameKey(k) {
+    const lay = this.built.lay, names = Object.keys(lay).sort(), dir = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[k], cu = (q) => (q.u0 + q.u1) / 2, cv = (q) => (q.v0 + q.v1) / 2, by = (a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1);
+    const here = this.focus && lay[this.focus]; let to = null;
+    if (!here) { const on = names.filter((n) => lay[n].face === this.face); to = (on.length ? on : names).map((n) => [on.length ? Math.hypot(cu(lay[n]), cv(lay[n])) : Math.hypot(lay[n].x - FACE[this.face](0, 0)[0], lay[n].y - FACE[this.face](0, 0)[1], lay[n].z - FACE[this.face](0, 0)[2]), n]).sort(by)[0][1]; }
+    else {
+      const [dx, dy] = { left: [-1, 0], right: [1, 0], up: [0, 1], down: [0, -1] }[dir], cand = names.filter((n) => n !== this.focus && lay[n].face === here.face).map((n) => { const a = (cu(lay[n]) - cu(here)) * dx + (cv(lay[n]) - cv(here)) * dy, l = Math.abs((cu(lay[n]) - cu(here)) * dy) + Math.abs((cv(lay[n]) - cv(here)) * dx); return [a + 2 * l, n, a]; }).filter((x) => x[2] > 1e-6).sort(by);
+      if (cand.length) to = cand[0][1];
+      else if (!this.rot) { const nx = this.nextFace(dir), on = names.filter((n) => lay[n].face === nx.to); if (on.length) { to = on.map((n) => [Math.hypot(lay[n].x - here.x, lay[n].y - here.y, lay[n].z - here.z), n]).sort(by)[0][1]; this.heading = nx.heading; this.turnTo(nx.to); } }
+    }
+    if (to && to !== this.focus) { this.focus = to; this.say(to); this.invalidate(); }
+  }
+  say(t) { if (this.live) this.live.textContent = t; }
+  nextFace(dir) {
+    const W = ['front', 'right', 'back', 'left'], f = this.face, h = this.heading; let to, heading;
+    if (W.includes(f)) { const i = W.indexOf(f); to = dir === 'right' ? W[(i + 1) % 4] : dir === 'left' ? W[(i + 3) % 4] : dir === 'up' ? 'ceiling' : 'floor'; heading = W.includes(to) ? to : f; }
+    else { const i = W.indexOf(h); to = dir === 'left' ? W[(i + 3) % 4] : dir === 'right' ? W[(i + 1) % 4] : (f === 'ceiling') === (dir === 'down') ? h : W[(i + 2) % 4]; heading = to; }
+    return { to, heading };
+  }
   snap(dir) {
-    const W = ['front', 'right', 'back', 'left'], f = this.face, h = this.heading; let to;
-    if (W.includes(f)) { const i = W.indexOf(f); to = dir === 'right' ? W[(i + 1) % 4] : dir === 'left' ? W[(i + 3) % 4] : dir === 'up' ? 'ceiling' : 'floor'; this.heading = W.includes(to) ? to : f; }
-    else { const i = W.indexOf(h); to = dir === 'left' ? W[(i + 3) % 4] : dir === 'right' ? W[(i + 1) % 4] : (f === 'ceiling') === (dir === 'down') ? h : W[(i + 2) % 4]; this.heading = to; }
-    this.turnTo(to);
+    const nx = this.nextFace(dir); this.heading = nx.heading; this.turnTo(nx.to);
   }
   turnTo(face) {
     const to = poseOf(face, this.heading), c = this.cam; this.face = face; this.rot = { from: { yaw: c.yaw, pitch: c.pitch }, to, i: 0 }; this.setHover(-1); this.raf(() => this.stepRot());
@@ -656,7 +679,11 @@ export class ShipCanvas {
   key(e) {
     const k = e.key, c = this.cam;
     if (k === ' ' && this.built && this.built.cage && this.inside()) { if (e.preventDefault) e.preventDefault(); this.heading = 'front'; if (!this.rot && this.face !== 'front') this.turnTo('front'); return; }   // back to the start (the host unwinds the levels)
-    if (this.built && this.built.cage && this.inside() && k.startsWith('Arrow')) return;   // the cage view rests on a face (the arrow keys move the frame: a later step)
+    if (this.built && this.built.cage && this.inside()) {
+      if (k.startsWith('Arrow')) { if (this.v && this.v.sel) return; if (e.preventDefault) e.preventDefault(); this.frameKey(k); return; }
+      if (k === 'Enter' && this.focus && !(this.v && this.v.sel)) { const n = this.focus; this.focus = null; this.invalidate(); if (this.opt.onpick) this.opt.onpick(n); return; }
+      if (k === 'Escape' && this.focus) { this.focus = null; this.say(''); this.invalidate(); return; }
+    }
     if (k === 'ArrowLeft') c.yaw += 0.1; else if (k === 'ArrowRight') c.yaw -= 0.1; else if (k === 'ArrowUp') c.pitch = Math.min(1.45, c.pitch + 0.06); else if (k === 'ArrowDown') c.pitch = Math.max(this.inside() ? -1.45 : 0.08, c.pitch - 0.06);
     else if (k === '+' || k === '=') { this.wheel(-WHEEL); return; } else if (k === '-') { this.wheel(WHEEL); return; } else return;
     this.touched = true;

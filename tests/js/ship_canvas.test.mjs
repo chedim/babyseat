@@ -319,6 +319,20 @@ scenario('cage labels: while a part is selected its dependencies are name chips 
   const pk = t.sc.opt.onpick; t.sc.opt.onpick = (n, push) => picks.push([n, push]); t.ev.pointerdown({ clientX: cx, clientY: cy }); t.ev.pointerup({ clientX: cx, clientY: cy }); t.ev.click({ detail: 1, clientX: cx, clientY: cy }); assert.deepEqual(picks, [['pack_4', true]], 'a chip click selects with a push');
   texts.length = 0; t.sc.set({ ...V, sel: null, links: undefined }); t.sc.draw(); assert.ok(!texts.some((x) => x.includes('->')), 'no chips without a selection'); assert.deepEqual(t.sc.chips, []);
 });
+scenario('arrow keys frame tiles: the first arrow frames the centre tile of the face, arrows walk the face deterministically, the edge jumps to the neighbouring face and turns, Enter picks the frame, Escape clears it, nothing with a selection', () => {
+  const picks = [], t = canvas({ picks }), L = { mods: MODS, style: 'cage', depth: 0 }; t.sc.set(L); t.flush();
+  const key = (k) => t.ev.keydown({ key: k, preventDefault() {} }), lay = t.sc.built.lay, at = () => t.sc.focus, tilesOn = (f) => Object.entries(lay).filter(([, q]) => q.face === f);
+  assert.equal(at() == null, true); key('ArrowRight'); const first = at(); assert.ok(first && lay[first].face === 'front', 'the first arrow frames a tile of the face in front: ' + first);
+  const c0 = tilesOn('front').map(([n, q]) => [Math.hypot((q.u0 + q.u1) / 2, (q.v0 + q.v1) / 2), n]).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1))[0][1]; assert.equal(first, c0, 'the centre tile');
+  const u = (n) => (lay[n].u0 + lay[n].u1) / 2; key('ArrowRight'); assert.ok(u(at()) > u(first) || at() === first || t.sc.rot, 'right moves right'); key('ArrowLeft'); key('ArrowLeft');
+  const run = () => { const t2 = canvas({}); t2.sc.set(L); t2.flush(); const out = []; for (const k of ['ArrowUp', 'ArrowRight', 'ArrowRight', 'ArrowDown', 'ArrowLeft']) { t2.ev.keydown({ key: k, preventDefault() {} }); t2.flush(); out.push(t2.sc.focus); } return out; };
+  assert.deepEqual(run(), run(), 'deterministic');
+  const e = canvas({}); e.sc.set(L); e.flush(); const k2 = (k) => { e.ev.keydown({ key: k, preventDefault() {} }); e.flush(); }; k2('ArrowLeft'); for (let i = 0; i < 12 && e.sc.face === 'front'; i++) k2('ArrowRight');
+  assert.equal(e.sc.face, 'right', 'past the edge: the neighbouring face'); assert.equal(e.sc.built.lay[e.sc.focus].face, 'right', 'the frame is on the new face'); assert.equal(e.sc.cam.yaw, poseOf('right', 'right').yaw, 'the view turned to it');
+  t.sc.focus = first; key('Enter'); assert.deepEqual(picks, [first], 'Enter picks the framed tile'); assert.equal(t.sc.focus, null);
+  key('ArrowDown'); assert.ok(t.sc.focus); key('Escape'); assert.equal(t.sc.focus, null, 'Escape clears the frame');
+  t.sc.set({ ...L, sel: first }); key('ArrowRight'); assert.equal(t.sc.focus, null, 'with a part selected the arrows do not frame');
+});
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; OUT(t.sc, { tx: p.top[0], tz: p.top[2] }); t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
   const run = (t) => { let n = 0; while (t.raf.length && n++ < 400) t.flush(); return n; };
