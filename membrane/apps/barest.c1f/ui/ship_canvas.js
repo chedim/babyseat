@@ -508,11 +508,11 @@ function makeLive(cv) {
 }
 
 /** the cheat-sheet of the keys (`?`): one data list */
-export const KEYS = [['Up / Down', 'previous / next group (scroll up / down too)'], ['Left / Right', 'previous / next page (scroll left / right, shift+wheel)'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter', 'enter the selected part'], ['Escape', 'come out one step'], ['Space', 'home: first group, page 1'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['?', 'this list']];
+export const KEYS = [['Up / Down', 'previous / next group'], ['Left / Right', 'previous / next page'], ['Scroll over the list or empty wall', 'previous (up) / next (down) group'], ['Scroll up over a tile', 'zoom in: enter it (down: back out)'], ['Scroll left / right, shift+scroll', 'previous / next page'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter', 'enter the selected part'], ['Escape', 'come out one step'], ['Space', 'home: first group, page 1'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['?', 'this list']];
 
 export class ShipCanvas {
   constructor(cv, opt = {}) {
-    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.focus = null; this.dep = null; this.menu = { g: 0, p: 0 }; this.tape = null; this.help = false; this.wacc = 0; this.face = 'front'; this.heading = 'front'; this.zone = null; this.rot = null; this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
+    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.focus = null; this.dep = null; this.menu = { g: 0, p: 0 }; this.tape = null; this.help = false; this.wacc = 0; this.passing = false; this.face = 'front'; this.heading = 'front'; this.zone = null; this.rot = null; this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
     this.tip = opt.tip !== undefined ? opt.tip : makeTip(cv);   // the tooltip of the room under the pointer: a div beside the canvas, role=tooltip, never takes the pointer
     if (this.tip) { this.tip.hidden = true; this.tip.style.pointerEvents = 'none'; Object.assign(this.tip.style, { position: 'fixed', whiteSpace: 'pre', background: 'rgba(10,15,22,.92)', color: '#e8eef5', font: '12px/1.4 system-ui, sans-serif', padding: '6px 9px', borderRadius: '6px', border: '1px solid #2c3a4a', zIndex: '50' }); if (this.tip.setAttribute) this.tip.setAttribute('role', 'tooltip'); } this.down = null; this.last = null; this.sel = undefined;
     this.live = opt.live !== undefined ? opt.live : makeLive(cv);   // a polite live region that says the framed tile's name
@@ -529,7 +529,7 @@ export class ShipCanvas {
     on('pointerleave', () => this.pleave());
     on('click', (e) => this.click(e));
     on('dblclick', (e) => { const n = this.name(this.pickAt(...this.xy(e))); if (n && this.opt.onopen) this.opt.onopen(n); });   // the browser's own double-click: it enters the part (no timer, no threshold here)
-    on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.wheel(e.deltaY, e.deltaX || 0, !!e.shiftKey); }, { passive: false });
+    on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.wheel(e.deltaY, e.deltaX || 0, !!e.shiftKey, e.clientX !== undefined ? this.xy(e) : null); }, { passive: false });
     on('keydown', (e) => { if (this.key(e) && e.stopImmediatePropagation) e.stopImmediatePropagation(); }, { capture: true });   // the canvas takes its keys before the host does (docs/babyide.md, dependency navigation)
     if (globalThis.document && globalThis.document.addEventListener) globalThis.document.addEventListener('visibilitychange', () => { if (this.hidden()) this.release(); else if (this.dirty) this.draw(); });
     if (globalThis.addEventListener) globalThis.addEventListener('blur', () => this.release());
@@ -558,7 +558,7 @@ export class ShipCanvas {
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
     const was = this.v && this.v.sel, oldB = this.built, oldV = this.v; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
-    this.rot = null; this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if ((v && v.sel) || lv !== was0) this.focus = null; if (!(v && v.sel) || lv !== was0 || (this.dep && !this.depTarget())) this.dep = null;
+    this.passing = false; this.rot = null; this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if ((v && v.sel) || lv !== was0) this.focus = null; if (!(v && v.sel) || lv !== was0 || (this.dep && !this.depTarget())) this.dep = null;
     if (this.built && this.built.menu) { const M = this.built.menu, g = Math.max(0, Math.min(M.groups.length - 1, this.menu.g)); this.menu = { g, p: M.groups.length ? Math.min(this.menu.p, pagesOf(M.groups[g]) - 1) : 0 }; this.tape = null;
       if (this.v.sel && this.v.sel !== was) {   // a newly selected part (a name chip, a dependency) that is not on the walls: the menu goes to its group and page
         const gi = M.groups.findIndex((g) => g.ids.some((id) => this.built.parts[id].m.n === this.v.sel));
@@ -734,13 +734,17 @@ export class ShipCanvas {
   }
   pleave() { this.down = null; this.ptr = null; this.zone = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
   /** the wheel: inside a cage it UN-LAYERS in steps (docs/babyide.md, "The wheel un-layers"); anywhere else it zooms */
-  /** the wheel (docs/babyide.md, "Navigation"): at level 1 up/down is the previous/next GROUP and left/right (or shift) the previous/next PAGE, one step per notch; inside a part it does nothing; outside the cage it zooms */
-  wheel(dy, dx = 0, shift = false) {
+  /** the wheel (docs/babyide.md, "Navigation", the table of the wheel by pointer position): scroll UP (deltaY < 0) is zoom IN, DOWN is zoom out; at level 1 it is position-dependent: over a tile of the front or right wall up enters it, over the group list or empty space (ceiling, floor, bare wall) up/down are the previous/next group, horizontal (deltaX or shift) the page; inside a part up over a tile enters it, down goes back one level; outside the cage it zooms the camera */
+  wheel(dy, dx = 0, shift = false, pt = null) {
     if (!(this.built && this.built.cage && this.inside())) { this.zoom(dy); return; }
-    if (this.peel || this.tape) { this.wacc = 0; return; }   // notches during a step are dropped; the next notch after it works
-    if (!this.built.menu) return;
-    const horiz = shift || Math.abs(dx) > Math.abs(dy); this.wacc = (this.wacc || 0) + (horiz ? dx || dy : dy); if (Math.abs(this.wacc) < WHEEL) return;
-    const dir = Math.sign(this.wacc); this.wacc = 0; if (horiz) this.pageStep(dir); else this.groupStep(dir);
+    if (this.peel || this.tape || this.passing) { this.wacc = 0; return; }   // notches during a step are dropped; the next notch after it works
+    const horiz = shift || Math.abs(dx) > Math.abs(dy); if (horiz && !this.built.menu) return;
+    this.wacc = (this.wacc || 0) + (horiz ? dx || dy : dy); if (Math.abs(this.wacc) < WHEEL) return;
+    const dir = Math.sign(this.wacc); this.wacc = 0; if (horiz) { this.pageStep(dir); return; }
+    const p = pt || this.ptr || [(this.cv.clientWidth || 800) / 2, (this.cv.clientHeight || 500) / 2], n = this.name(this.pickAt(p[0], p[1])), M = this.built.menu, onTile = n && (!M || (this.built.lay && this.built.lay[n])), o = this.opt;
+    const latch = () => { this.passing = true; this.raf(() => { this.passing = false; }); };
+    if (M) { if (onTile && dir < 0 && o.onopen) { o.onopen(n); latch(); } else if (!onTile) this.groupStep(dir); return; }   // level 1
+    if (dir < 0 && this.built.depth < 2 && n && o.onopen) { o.onopen(n); latch(); } else if (dir > 0 && this.built.depth > 0 && o.onopen) { o.onopen(null); latch(); }
   }
   /** the menu's steps: a group is one cross-fade (the layer peel), a page is the tape sliding */
   groupStep(d) {
