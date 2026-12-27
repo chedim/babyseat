@@ -179,3 +179,18 @@ fn plan_done_marks_a_plan_done_and_stamps_when_and_refuses_an_unknown_or_finishe
     assert!(e && t.starts_with("refused") && t.contains("already"), "{t}");
     assert_eq!(read(port, "${'IdePlan:zeta'}['done_at']"), at, "a refused call changed nothing");
 }
+
+#[test]
+fn presence_says_whether_he_is_here_and_since_when_and_his_last_input_when_away() {
+    let (_run, port) = seat("bc-pres");
+    let (t, e) = call(port, "presence", json!({}));
+    assert!(!e && t.contains("unknown"), "{t}");
+    let (t, e) = call(port, "entity_create", json!({"spec": "IdePresence:main", "props": {"here": true, "since": 100.5}}));
+    assert!(!e, "{t}");
+    let t = wait("here", || { let (t, _) = call(port, "presence", json!({})); if t.contains("here=true") { Some(t) } else { None } });
+    assert!(t.contains("since=100.5") && !t.contains("away_since"), "{t}");
+    let (t, e) = call(port, "entity_update", json!({"spec": "IdePresence:main", "props": {"here": false, "since": 200.5, "last_input_at": 190.25}}));
+    assert!(!e, "{t}");
+    let t = wait("away", || { let (t, _) = call(port, "presence", json!({})); if t.contains("here=false") { Some(t) } else { None } });
+    assert!(t.contains("since=200.5") && t.contains("away_since=190.25"), "{t}");
+}

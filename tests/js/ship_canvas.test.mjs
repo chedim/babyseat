@@ -17,7 +17,7 @@ const OUT = (sc, o = {}) => { const d1 = 0.03 * sc.built.radius, u = 1 + Math.lo
 function canvas(opt = {}) {
   const { ctx, c } = stats(), ev = {}, raf = [], caught = [];
   const cv = { clientWidth: 900, clientHeight: 600, width: 0, height: 0, style: {}, getContext: () => ctx, addEventListener: (t, f) => { ev[t] = f; }, setPointerCapture: (id) => caught.push(id) };
-  const sc = new ShipCanvas(cv, { now: opt.now || (() => (globalThis.__t = (globalThis.__t || 0) + 1000)), timer: () => 0, raf: (f) => raf.push(f), hidden: () => opt.hidden && opt.hidden.v, onpick: (x) => opt.picks && opt.picks.push(x) });
+  const sc = new ShipCanvas(cv, { now: opt.now || (() => (globalThis.__t = (globalThis.__t || 0) + 1000)), timer: () => 0, raf: (f) => raf.push(f), hidden: () => opt.hidden && opt.hidden.v, onpick: (x) => opt.picks && opt.picks.push(x), idle: opt.idle, epoch: opt.epoch, onpresence: opt.onpresence });
   let sized = false, cw = 900, ch = 600; Object.defineProperty(cv, 'clientWidth', { get: () => cw, set: (x) => { sized = true; cw = x; } }); Object.defineProperty(cv, 'clientHeight', { get: () => ch, set: (x) => { sized = true; ch = x; } });
   const set0 = sc.set.bind(sc); sc.set = (v) => { if (v && v.style === 'cage' && !sized) { cw = 1200; ch = 900; } return set0(v); };   // the cage's columns follow the window: the tests of the 6-column grid use 1200 x 900
   return { sc, c, ev, raf, caught, flush: () => { while (raf.length) raf.shift()(); } };
@@ -956,4 +956,18 @@ scenario('plans: the selected part says "N plans left, since <date>" on the floo
   const rec = (t) => { const out = []; t.sc.ctx = new Proxy({ globalAlpha: 1, strokeStyle: '' }, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'stroke') return () => out.push(o.strokeStyle); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } }); return out; };
   const pl = (dn) => [mod('a'), mod('z1', { p: true, loc: 'a', dn, s: 'planned' })];
   for (const [dn, want] of [[false, false], [true, true]]) { const t = canvas({ now: () => 1e6 }); t.sc.set({ mods: pl(dn), style: 'cage', depth: 0, sel: null }); t.flush(); t.sc.menu = { g: 1, p: 0, pf: 0 }; t.sc.set({ mods: pl(dn), style: 'cage', depth: 0, sel: null }); t.sc.menu = { g: 0, p: 0, pf: 0 }; const out = rec(t); t.sc.draw(); assert.equal(out.includes(DONE_COL), want, 'a done plan is struck, an open one is not (dn=' + dn + ')'); }
+});
+scenario('presence (docs/babycode.md, "Awareness"): the page tells the host only when he goes away or comes back; away = the window unfocused / hidden, or no input for the host\'s idle seconds (one timer, reset on every input, no heartbeat); the seconds come from the host, the page has no default', () => {
+  const log = [], timers = []; let now = 1000, id = 0;
+  const idle = { set: (f, ms) => { const h = ++id; timers.push({ h, f, ms }); return h; }, clear: (h) => { const i = timers.findIndex((x) => x.h === h); if (i >= 0) timers.splice(i, 1); } };
+  const t = canvas({ idle, epoch: () => now, onpresence: (here, last) => log.push([here, last]) });
+  t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); assert.deepEqual(log, [[true, undefined]].slice(0, 0), 'no host seconds: no idle timer and nothing is written for it'); assert.equal(timers.length, 0, 'no timer without the host\'s seconds');
+  const t2 = canvas({ idle, epoch: () => now, onpresence: (here, last) => log.push([here, last]) });
+  t2.sc.set({ mods: BIG, style: 'cage', depth: 0, presence: { after: 60 } }); assert.equal(log.length, 1, 'the first look at the page is a transition (here)'); assert.equal(log[0][0], true); assert.equal(timers.length, 1); assert.equal(timers[0].ms, 60000, 'one timer, the host\'s 60 s');
+  now = 1010; t2.ev.pointermove({ clientX: 10, clientY: 10 }); assert.equal(timers.length, 1, 'an input resets the one timer, it does not add one'); assert.equal(log.length, 1, 'an input while here writes nothing');
+  now = 1020; t2.ev.wheel({ deltaX: 0, deltaY: 1, clientX: 5, clientY: 5, preventDefault() {} }); assert.equal(timers.length, 1); assert.equal(log.length, 1);
+  const f = timers.shift().f; now = 1080; f(); assert.deepEqual(log[1], [false, 1020], 'the timer ran out: away, with the last input\'s time'); assert.equal(timers.length, 0, 'no timer while away');
+  now = 1090; t2.ev.pointermove({ clientX: 12, clientY: 12 }); assert.deepEqual(log[2], [true, 1090], 'an input brings him back'); assert.equal(timers.length, 1);
+  now = 1095; t2.sc.setHere(false); assert.deepEqual(log[3], [false, 1090], 'the window lost the focus: away at once'); assert.equal(timers.length, 0); t2.sc.setHere(false); assert.equal(log.length, 4, 'the same state is no write');
+  now = 1200; for (let i = 0; i < 50; i++) t2.raf.shift && t2.raf.length && t2.raf.shift()(); assert.equal(log.length, 4, 'time alone changes nothing');
 });

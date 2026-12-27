@@ -350,3 +350,12 @@ scenario('the agent\'s teleport: IdeFocus:main.target rides in the ship value as
   w.write(SHIP, 'focused', { id: 'b', time: w.t + 1 }); w.tick(0.1); assert.equal(w.n('IdeView:main').sel, 'b', 'the canvas asked: the part is selected'); assert.equal(w.n('Shell:main').stack.length, 1, 'with a Back entry');
   w.write(SHIP, 'opened', { id: 'a', time: w.t + 3 }); w.tick(0.1); assert.equal(w.n('IdeView:main').inn, 'a', 'inside a part'); w.write(SHIP, 'focused', { id: 'b', time: w.t + 5 }); w.tick(0.1); assert.equal(w.n('IdeView:main').inn || null, null, 'the page left to the project level'); assert.equal(w.n('IdeView:main').sel, 'b', 'and selected the part'); assert.equal(w.n('Shell:main').topic, 'IdeModule:b');
 });
+scenario('presence: the ship value carries the host\'s idle seconds (one place: IdePresence.idle_after, his 60 s); the canvas\'s `presence` transitions are written to IdePresence:main (here, since from the clock, last_input_at only when here turns false); nothing else is written', () => {
+  const w = home(); const ship = () => w.n(SHIP).ship || {}; w.f.load('IdePresence:main', 'IdePresence', '{}'); w.tick(0.1);
+  assert.deepEqual(ship().presence, { after: 60 }, 'the one constant, from the host');
+  w.write(SHIP, 'presence', { here: true, last: undefined, time: w.t + 1 }); w.tick(0.1); const p = () => w.n('IdePresence:main');
+  assert.equal(p().here, true); assert.equal(typeof p().since, 'number', 'since is stamped by the host\'s clock'); assert.equal(p().last_input_at ?? null, null, 'coming back writes no last_input_at');
+  w.write(SHIP, 'presence', { here: false, last: 1234.5, time: w.t + 2 }); w.tick(0.1); assert.equal(p().here, false); assert.equal(p().last_input_at, 1234.5, 'written when here turns false');
+  const since = p().since; w.tick(300); assert.equal(p().since, since, 'time alone writes nothing'); assert.equal(p().here, false);
+  w.write(SHIP, 'presence', { here: true, last: 1300, time: w.t + 3 }); w.tick(0.1); assert.equal(p().here, true); assert.equal(p().last_input_at, 1234.5, 'the last input before leaving stays');
+});

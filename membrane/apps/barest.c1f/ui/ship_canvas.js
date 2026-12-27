@@ -813,20 +813,20 @@ export class ShipCanvas {
     if (!this.ctx && opt.onfail) opt.onfail('no 2d context');
     const on = (t, f, o) => cv.addEventListener && cv.addEventListener(t, f, o);
     if (cv.style) cv.style.touchAction = 'none';   // a touch drives the canvas, never scrolls or zooms the page
-    on('pointerdown', (e) => { if (this.pid != null && e.pointerId != null && e.pointerId !== this.pid) return; this.pid = e.pointerId == null ? null : e.pointerId; this.grab(e); });   // only the first pointer drives
-    on('pointermove', (e) => { if (this.pid != null && e.pointerId != null && e.pointerId !== this.pid) return; this.cl = [e.clientX, e.clientY]; this.pmove(this.xy(e)); this.ptr = this.xy(e); });
+    on('pointerdown', (e) => { this.touch(); if (this.pid != null && e.pointerId != null && e.pointerId !== this.pid) return; this.pid = e.pointerId == null ? null : e.pointerId; this.grab(e); });   // only the first pointer drives
+    on('pointermove', (e) => { this.touch(); if (this.pid != null && e.pointerId != null && e.pointerId !== this.pid) return; this.cl = [e.clientX, e.clientY]; this.pmove(this.xy(e)); this.ptr = this.xy(e); });
     on('pointerup', (e) => { if (this.pid != null && e.pointerId != null && e.pointerId !== this.pid) return; this.pid = null; this.release(e); this.pup(this.xy(e)); });
     on('pointercancel', (e) => { if (this.pid != null && e.pointerId != null && e.pointerId !== this.pid) return; this.pid = null; this.release(e); this.pup(this.xy(e), true); this.down = null; });   // a cancel is a release with the momentum so far
     on('lostpointercapture', (e) => this.release(e));
     on('pointerleave', () => this.pleave());
     on('click', (e) => this.click(e));
     on('dblclick', (e) => { const n = this.name(this.pickAt(...this.xy(e))); if (n) this.commitOpen(n); });   // the browser's own double-click: it enters the part (no timer, no threshold here)
-    on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.wheel(e.deltaY, e.deltaX || 0, !!e.shiftKey, e.clientX !== undefined ? this.xy(e) : null, e.deltaMode || 0); }, { passive: false });
+    on('wheel', (e) => { this.touch(); if (e.preventDefault) e.preventDefault(); this.wheel(e.deltaY, e.deltaX || 0, !!e.shiftKey, e.clientX !== undefined ? this.xy(e) : null, e.deltaMode || 0); }, { passive: false });
     // the canvas takes its keys before the host does, WHICHEVER element has the focus (docs/babycode.md, dependency navigation): the focus is lost to the body after a click on an overlay, a restart or a chat that hides; the one exception is a text field that is SHOWN and has the focus
-    const keyH = (e) => { if (typedIn()) return; if (this.key(e) && e.stopImmediatePropagation) e.stopImmediatePropagation(); }, doc0 = globalThis.document;
+    const keyH = (e) => { this.touch(); if (typedIn()) return; if (this.key(e) && e.stopImmediatePropagation) e.stopImmediatePropagation(); }, doc0 = globalThis.document;
     if (doc0 && doc0.addEventListener) doc0.addEventListener('keydown', keyH, true); else on('keydown', keyH, { capture: true });
-    if (globalThis.document && globalThis.document.addEventListener) globalThis.document.addEventListener('visibilitychange', () => { if (this.hidden()) this.release(); else if (this.dirty) this.draw(); });
-    if (globalThis.addEventListener) globalThis.addEventListener('blur', () => this.release());
+    if (globalThis.document && globalThis.document.addEventListener) globalThis.document.addEventListener('visibilitychange', () => { if (this.hidden()) { this.release(); this.setHere(false); } else { this.setHere(true); if (this.dirty) this.draw(); } });
+    if (globalThis.addEventListener) { globalThis.addEventListener('blur', () => { this.release(); this.setHere(false); }); globalThis.addEventListener('focus', () => this.setHere(true)); }
     if (typeof ResizeObserver !== 'undefined' && cv.nodeType) new ResizeObserver(() => this.invalidate()).observe(cv);
   }
   /** the room under the pointer (an index into the parts, -1 for none): lit by the next frame, its tooltip shown at once, and the module's name handed to `onhover` only when it CHANGES */
@@ -852,7 +852,7 @@ export class ShipCanvas {
   hideTip() { if (this.tip) this.tip.hidden = true; if (this.cv.removeAttribute) this.cv.removeAttribute('aria-describedby'); }
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
-    this.raw = v; this.actWatch(v); if (v && v.keys) this.keys = v.keys; if (v && v.focus && v.focus.seq !== this.fseq) { this.fseq = v.focus.seq; this.fwant = v.focus.n; } if (this.pulse && v && v.sel === this.pulse.n && !this.pulse.at) { this.pulse.at = true; this.jumpTo(this.pulse.n); } if (this.lc) { if (v && typeof v === 'object' && v.sel === this.lc.of && (v.depth | 0) === this.lc.depth) v = lensCageView(v, this.lc); else this.lc = null; }   /* an open lens sub-cage lasts while its part stays selected at its level */
+    this.raw = v; this.actWatch(v); this.pres = (v && v.presence) || null; if (this.pres && this.here == null) this.setHere(!this.hidden()); else if (this.here && this.idleT == null) this.idleReset(); if (v && v.keys) this.keys = v.keys; if (v && v.focus && v.focus.seq !== this.fseq) { this.fseq = v.focus.seq; this.fwant = v.focus.n; } if (this.pulse && v && v.sel === this.pulse.n && !this.pulse.at) { this.pulse.at = true; this.jumpTo(this.pulse.n); } if (this.lc) { if (v && typeof v === 'object' && v.sel === this.lc.of && (v.depth | 0) === this.lc.depth) v = lensCageView(v, this.lc); else this.lc = null; }   /* an open lens sub-cage lasts while its part stays selected at its level */
     setGrid(this.cv.clientWidth || 800, this.cv.clientHeight || 500); this.gw = this.cv.clientWidth || 800; this.gh = this.cv.clientHeight || 500; const was = this.v && this.v.sel, oldB = this.built, oldV = this.v, oldMenu = this.menu; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
     if (this.grow && !(v && v.sel && v.sel === this.grow.n)) this.grow = null;   /* Escape (or any unselect) during the grow cancels the entering: it is applied, not dropped */
     this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if (lv !== was0) { this.pend = null; this.visual = false; } if (!(v && v.sel) || lv !== was0 || (v.sel || null) !== (was || null)) { this.rf = null; this.hatOff = 0; this.lens = this.lc ? this.lc.lens : 0; }
@@ -1143,6 +1143,11 @@ export class ShipCanvas {
   /** the beat of a tile whose part has an activity: a frame loop that runs only while some part has one (and the page is visible); the activity is the host's, so only the host's clearing ends it */
   actWatch(v) { this.actAny = !!(v && Array.isArray(v.mods) && v.mods.some((m) => m && m.act)); if (this.actAny && !this.actRun) { this.actRun = true; this.raf(() => this.actStep()); } }
   actStep() { if (!this.actAny || (this.opt.hidden && this.opt.hidden())) { this.actRun = false; return; } this.ab = (this.ab | 0) + 1; this.invalidate(); this.raf(() => this.actStep()); }
+  /** presence (docs/babycode.md, "Awareness"): `here` is false when the window is unfocused or hidden, or when no input came for the host's idle seconds (`v.presence.after`: the page has no default); ONE timer (the host's: `opt.idle` {set, clear}; this file owns none), reset on every input, set only while he is here; the host is told only when `here` changes, with the time of his last input */
+  epoch() { return this.opt.epoch ? this.opt.epoch() : Date.now() / 1000; }
+  setHere(h) { if (!this.pres) return; if (h === this.here) { if (h) this.idleReset(); return; } this.here = h; this.idleReset(); if (this.opt.onpresence) this.opt.onpresence(h, this.lastIn); }
+  touch() { if (!this.pres) return; this.lastIn = this.epoch(); if (this.here !== true) this.setHere(true); else this.idleReset(); }
+  idleReset() { const I = this.opt.idle, after = this.pres && this.pres.after; if (!I) return; if (this.idleT != null) { I.clear(this.idleT); this.idleT = null; } if (this.here && after > 0) this.idleT = I.set(() => { this.idleT = null; this.setHere(false); }, after * 1000); }
   pulseStep() { const p = this.pulse; if (!p) return; p.i = Math.min(PULSE_FRAMES, p.i + 1); this.invalidate(); if (p.i < PULSE_FRAMES) this.raf(() => this.pulseStep()); }   /* the beat ends after PULSE_FRAMES but the ring STAYS (a settled ring) until he acts: a cue never expires by time (docs/babycode.md, "No presence checks") */
   /** the jump list (Ctrl-O back, Ctrl-I forward) and the marks: positions are part NAMES of the level; a jump goes to the first group that holds the name; the list is per canvas and kept across levels (a name not on this level is skipped) */
   pushJump() { const cur = this.frameName(), jl = this.jl || (this.jl = []); if (this.ji !== undefined && this.ji < jl.length) jl.length = this.ji + 1; if (cur && jl[jl.length - 1] !== cur) jl.push(cur); this.ji = jl.length; }
