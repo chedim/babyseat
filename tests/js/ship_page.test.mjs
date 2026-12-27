@@ -98,7 +98,12 @@ try {
   const bp = await call(`(() => { const r = [...document.querySelectorAll('.ide-corner [role=group] button')][1].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
   await mouse('mouseMoved', bp[0], bp[1], { buttons: 0 }); await mouse('mousePressed', bp[0], bp[1]); await mouse('mouseReleased', bp[0], bp[1]); await sleep(500);
   assert.equal(await call('api.ship().built.style'), 'building', 'a click on the switch draws the building'); assert.equal(await call('api.ship().v.sel'), at.name, 'the selection stays');
-  await shot('switch.png'); await call(`(() => api.pack('NowView:main', 'surround', 'station'))()`); await sleep(400);
+  await shot('switch.png');
+  const gp = await call(`(() => { const b = document.querySelector('.ide-corner button[aria-pressed]:not([role]):not(.on)'); const g = [...document.querySelectorAll('.ide-corner button')].find((x) => x.textContent === 'Grid'); const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, p: g.getAttribute('aria-pressed') }; })()`); assert.equal(gp.p, 'false');
+  assert.equal(await call('api.ship().built.frame.faces.some((f) => f.ghost)'), false, 'the grid is off by default, in the building too');
+  await mouse('mouseMoved', gp.x, gp.y, { buttons: 0 }); await mouse('mousePressed', gp.x, gp.y); await mouse('mouseReleased', gp.x, gp.y); await sleep(400);
+  assert.equal(await call('api.ship().built.frame.faces.some((f) => f.ghost)'), true, 'a click on Grid draws it'); await shot('grid.png');
+  await mouse('mousePressed', gp.x, gp.y); await mouse('mouseReleased', gp.x, gp.y); await sleep(300); assert.equal(await call('api.ship().built.frame.faces.some((f) => f.ghost)'), false, 'and a second click takes it off'); await call(`(() => api.pack('NowView:main', 'surround', 'station'))()`); await sleep(400);
   // the style of the surround is chosen from the graph: writing NowView:main.surround redraws the same canvas as the building, with no restart and the selection kept; an unknown value is the station
   await call(`(() => api.pack('NowView:main', 'surround', 'building'))()`); await sleep(500);
   assert.equal(await call('api.ship().v.style'), 'building'); assert.equal(await call('api.ship().built.style'), 'building'); assert.equal(await call('api.ship().v.sel'), at.name, 'the selection stays'); assert.equal((await call('api.state()')).topic, 'IdeModule:' + at.name, 'and the component page stays');

@@ -75,8 +75,13 @@ scenario('the building style: the same parts and rules, up to 5 floors by import
   assert.deepEqual(planOf(BR, 'nope').lay, planOf(BR, 'station').lay, 'an unknown style falls back to the station'); assert.deepEqual(planOf(BR).lay, planOf(BR, 'station').lay, 'and the default is the station');
   const built = buildParts({ mods: BR, style: 'building' }), { W, H, pw, ph } = REF, rect = [W / 2 - (pw * REF.core) / 2, H / 2 - (ph * REF.core) / 2, W / 2 + (pw * REF.core) / 2, H / 2 + (ph * REF.core) / 2];
   for (const p of built.parts) { const xs = [], ys = []; for (const f of p.faces) for (const q of f.v) { const s = project(built.cam, W, H, q); xs.push(s[0]); ys.push(s[1]); } assert.ok(!(Math.min(...xs) < rect[2] && Math.max(...xs) > rect[0] && Math.min(...ys) < rect[3] && Math.max(...ys) > rect[1]), p.m.n + ' is behind the middle of the panel (the atrium is empty)'); }
-  const fr = built.frame.faces; assert.ok(fr.filter((f) => f.slab).length >= BR.length * 5 && fr.some((f) => f.ghost) && fr.some((f) => f.parapet), 'slabs under the rooms, a faint facade, a parapet');
-  assert.ok(!buildParts({ mods: BR }).frame.faces.some((f) => f.ghost || f.slab), 'the station has no facade and no slabs');
+  const fr = buildParts({ mods: BR, style: 'building', grid: true }).frame.faces; assert.ok(fr.filter((f) => f.slab).length >= BR.length * 5 && fr.some((f) => f.ghost) && fr.some((f) => f.parapet), 'slabs under the rooms, a faint facade, a parapet');
+  for (const style of ['station', 'building']) {
+    const on = buildParts({ mods: BR, style, grid: true }).frame.faces, off = buildParts({ mods: BR, style }).frame.faces;
+    assert.ok(on.some((f) => f.ghost) && on.some((f) => f.slab) && on.some((f) => f.parapet), style + ': the grid (slabs, facade, parapet) is drawn when `grid` is true');
+    assert.ok(!off.some((f) => f.ghost || f.slab || f.parapet), style + ': and not otherwise (the default is off)');
+    assert.deepEqual(buildParts({ mods: BR, style, grid: false }).frame.faces.length, off.length);
+  }
   for (const f of fr) if (!f.flap) assert.ok(f.v.length === 4 && f.n.some((c) => Math.abs(Math.abs(c) - 1) < 1e-6), 'flat axis-aligned boxes only');
   const t = canvas(); t.sc.set({ mods: BR, style: 'building', sel: 'm9' }); assert.ok(t.c.fills > 200); assert.equal(t.sc.built.style, 'building'); assert.equal(pipesOf(t.sc.built, t.sc.v, -1).filter((p) => p.arrow).length, BR.find((m) => m.n === 'm9').i.length + BR.filter((m) => m.i.includes('m9')).length, 'selecting works: arrows for its cables');
   t.sc.set({ mods: BR, style: 'station', sel: 'm9' }); assert.equal(t.sc.built.style, 'station', 'switching the style rebuilds'); assert.equal(t.sc.v.sel, 'm9', 'and keeps the selection');

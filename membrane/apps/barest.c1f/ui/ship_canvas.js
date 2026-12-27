@@ -11,7 +11,7 @@
 const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 // PROPOSALS, NOT APPROVED (docs/babyide.md): a grid cell, the tallest room, the lane of the cables, how many cables and names are drawn at rest
 /** the styles of the surround (docs/babyide.md, "The styles of the surround"): the floors a style has (PROPOSALS) and whether it wraps the rooms in a facade; an unknown style is the station */
-export const STYLES = { station: { levels: 3, shell: false }, building: { levels: 5, shell: true } };
+export const STYLES = { station: { levels: 3 }, building: { levels: 5 } };   // the styles differ only by the floors; the grid (slabs, facade, parapet) is its own switch, `v.grid`
 export const styleOf = (x) => (Object.prototype.hasOwnProperty.call(STYLES, x) ? x : 'station');
 const PULL = 2.4;   // PROPOSAL: the pull of one cell towards a module imported by one other module
 export const CELL = 3.2, HMAX = 3.0, FLOOR = 3.4, SPAN = 20, NEAR_PIPES = 24, NEAR_NAMES = 14;
@@ -254,7 +254,7 @@ export function buildParts(v) {
   const parts = mods.map((m, mi) => ({ m, mi, marks: marksOf(v, m.n), ...buildPart(m, lay[m.n], { mi, pod: !!m.w }) }));
   const cor = corridors(parts, lay), supports = new Set(), occ = new Set(parts.map((p) => lay[p.m.n].i + ',' + lay[p.m.n].j + ',' + lay[p.m.n].k)), blocks = [];
   for (const p of parts) { const a = lay[p.m.n]; for (let k = 0; k < a.k; k++) { const key = a.i + ',' + a.j + ',' + k; if (!occ.has(key) && !supports.has(key)) { supports.add(key); box(blocks, a.x, k * FLOOR, a.z, CELL * 0.62, FLOOR - 0.3, CELL * 0.62, [36, 46, 60], { support: true }); } } }   // a dim block of structure under an upper room where no room is
-  const shell = STYLES[style].shell ? buildShell(parts, lay) : [];
+  const shell = v && v.grid === true ? buildShell(parts, lay) : [];
   return { parts, lay, style, cam: plan.cam, core: plan.core, frame: { rooms: parts.length, corridors: cor.length / 5, supports: [...supports], faces: [...cor, ...blocks, ...shell] } };
 }
 

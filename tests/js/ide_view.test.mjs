@@ -241,4 +241,13 @@ scenario('a click on the part whose page is already in front pushes nothing agai
   assert.equal(w.n('Shell:main').stack.length, 1); w.write(SHIP, 'picked', { id: 'b', time: w.t + 4 }); assert.equal(w.n('Shell:main').stack.length, 2, 'another part is another page');
 });
 
+scenario('the grid is its own switch: a button (aria-pressed) writes NowView:main.grid, the canvas value carries it for both styles, an outside write to the owner reaches it, and the style switch does not change it', () => {
+  const w = home(), G = 'DomNode:ide:grid', B = (k) => 'DomNode:ide:sty:' + k;
+  assert.equal(w.n(G).tag, 'button'); assert.equal(w.n(G)['aria-pressed'], 'false'); assert.ok(!w.n(SHIP).ship.grid, 'off by default');
+  w.write(G, 'clicked', w.t + 1); assert.equal(w.n('NowView:main').grid, true); assert.equal(w.n(SHIP).ship.grid, true); assert.equal(w.n(G)['aria-pressed'], 'true');
+  w.write(B('building'), 'clicked', w.t + 2); assert.equal(w.n(SHIP).ship.grid, true, 'a style switch keeps it'); w.write(B('station'), 'clicked', w.t + 3); assert.equal(w.n(SHIP).ship.grid, true);
+  w.write('NowView:main', 'grid', false); assert.ok(!w.n(SHIP).ship.grid); assert.equal(w.n(G)['aria-pressed'], 'false'); w.write('NowView:main', 'grid', true); assert.equal(w.n(SHIP).ship.grid, true);
+  w.write(G, 'clicked', w.t + 4); assert.ok(!w.n(SHIP).ship.grid, 'a press toggles it back');
+});
+
 console.log(n + ' scenarios passed');
