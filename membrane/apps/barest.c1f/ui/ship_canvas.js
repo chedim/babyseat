@@ -814,6 +814,7 @@ export class ShipCanvas {
     if (this.grow && !(v && v.sel && v.sel === this.grow.n)) this.grow = null;   /* Escape (or any unselect) during the grow cancels the entering: it is applied, not dropped */
     this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if (!(v && v.sel) || lv !== was0 || (v.sel || null) !== (was || null)) { this.rf = null; this.hatOff = 0; this.lens = 0; }
     if (lv !== was0 && was0 !== undefined && this.cv.focus && typeof document !== 'undefined' && (!document.activeElement || document.activeElement === document.body)) this.cv.focus();   /* a level change re-draws the page and the focus can fall to the body: then Escape never reaches the page (the key is written by the focused element); the canvas takes it back */
+    if (lv !== was0 || !(v && v.sel) !== !was) this.listFocus = false;   /* a new level or a new selection starts on the grid: the list focus is not carried over */
     if (lv !== was0 && was0 !== undefined && this.fq) { this.fq = ''; this.fopen = false; if (this.finder) { this.finder.close(); this.finder.text(''); } }   /* a new level, a new search */
     if (this.built && lv !== was0 && was0 !== undefined) { if (lv > was0) { this.lm.push({ ...oldMenu }); this.menu = { g: 0, p: 0 }; } else { const e = this.lm.pop(); this.menu = e ? { ...e } : { g: 0, p: 0 }; } if (lv === 0) this.lm = []; }   // a level of its own: a new one starts at its first group, coming back restores the one left
     if (this.built && this.built.menu) { const M = this.built.menu, g = Math.max(0, Math.min(M.groups.length - 1, this.menu.g)); this.menu = { g, p: M.groups.length ? Math.min(this.menu.p, pagesOf(M.groups[g]) - 1) : 0 }; this.tape = null;
@@ -1030,7 +1031,7 @@ export class ShipCanvas {
     const M = this.built.menu; if (!M.groups.length) return;
     if (k !== 'Enter' && e.preventDefault) e.preventDefault();
     const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], pages = pagesOf(g), p = this.menu.p, f = this.frame || (this.frame = { c: 0, r: 0 }), onPage = Math.min(PAGE, g.n - p * PAGE), has = (c, r) => r * NC + c < onPage;
-    if (k === 'Escape') { this.listFocus = false; this.invalidate(); return true; }
+    if (k === 'Escape') { this.listFocus = false; this.invalidate(); return false; }   /* Escape leaves the list AND goes on to the page's own order: a focus state never swallows it */
     if (k === 'Enter') { if (this.listFocus) { this.listFocus = false; this.invalidate(); return true; } const n = this.frameName(); if (!n) return; const v = this.v; if (v && v.sel === n) { this.commitOpen(n); return true; }   // Enter never deselects: on the selected tile it GOES (the hat grows to the front wall; a part with no next level opens its page)
       if (this.opt.onpick) this.opt.onpick(n); return true; }
     if (k === ' ') { if (!this.listFocus) { const n = this.frameName(); if (n && this.opt.onbulk) { this.opt.onbulk(n); this.lastTile = { g: this.menu.g, X: (this.tape ? this.tape.to : this.menu.p) * NC + f.c, r: f.r }; } } return true; }   /* Space toggles the framed tile in the bulk set of the level (marked, counted on the floor); it selects and enters nothing */

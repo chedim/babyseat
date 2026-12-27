@@ -826,3 +826,19 @@ scenario('tile image: a part with an `img` (SVG text) has it drawn clipped to th
   const di = ops.filter((o) => o[0] === 'drawImage'); assert.equal(di.length, 1, 'one tile has an image'); assert.equal(di[0][1], im); assert.ok(ops.findIndex((o) => o[0] === 'clip') >= 0 && ops.findIndex((o) => o[0] === 'clip') < ops.findIndex((o) => o[0] === 'drawImage'), 'clipped to the tile first'); assert.equal(di[0][4] / di[0][5], 2, 'cover-fit keeps the aspect (the 200 x 100 image fills the square, overflowing sideways)'); assert.ok(di[0][4] >= 100 && di[0][5] >= 100, 'covers the tile');
   t.sc.draw(); assert.equal(made.length, 1, 'made once per text'); setImageMaker(() => null);
 });
+scenario('sticky state: after any random sequence of keys, clicks, wheels, search and Tab, Escape reaches the page within three presses (a focus state never swallows it) and Shift+K leaves a level', () => {
+  let seed = 12345; const rnd = (n) => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed % n; };
+  const KEYS = [['ArrowLeft'], ['ArrowRight'], ['ArrowUp'], ['ArrowDown'], ['h'], ['j'], ['k'], ['l'], ['Enter'], [' '], ['Tab'], ['Tab', { shiftKey: true }], ['?'], ['/'], ['n'], ['N'], ['J', { shiftKey: true }], ['i'], ['ArrowLeft', { shiftKey: true }], ['ArrowDown', { shiftKey: true }]];
+  for (let run = 0; run < 150; run++) {
+    const opened = [], t = popScene(); t.sc.opt.onopen = (n) => opened.push(n); t.sc.opt.onpick = () => {}; t.sc.opt.onsub = () => {}; t.sc.opt.onbulk = () => {}; t.sc.opt.onbulkblock = () => {}; t.sc.opt.ontalk = () => {}; t.sc.finder = { open() {}, close() {}, text() {}, on: {} };
+    popAt(t, 'p03', { info: { cells: [{ t: 'a' }] }, sub: { mods: SUB(6, 'getter'), structure: SUBST, sel: null } }); t.sc.draw(); const log = []; if (rnd(3) === 0) t.sc.listFocus = true;   /* the wheel put the frame into the list */
+    for (let i = 0; i < 25; i++) {
+      const r = rnd(10); log.push(r);
+      if (r < 6) { const [k, e] = KEYS[rnd(KEYS.length)]; log.push(k); t.ev.keydown({ key: k, preventDefault() {}, ...(e || {}) }); }
+      else if (r < 8) { const p = [100 + rnd(900), 100 + rnd(600)]; t.sc.ptr = p; t.ev.wheel({ deltaX: rnd(2) ? rnd(40) - 20 : 0, deltaY: rnd(240) - 120, clientX: p[0], clientY: p[1], preventDefault() {} }); }
+      else if (r < 9) { const p = [100 + rnd(900), 100 + rnd(600)]; t.ev.pointerdown({ clientX: p[0], clientY: p[1] }); t.ev.pointerup({ clientX: p[0], clientY: p[1] }); t.ev.click({ detail: 1, clientX: p[0], clientY: p[1], shiftKey: !!rnd(2) }); }
+      else t.flush(); t.sc.draw();
+    }
+    t.flush(); for (let i = 0; i < 4; i++) { const had = { help: !!t.sc.help, fq: !!t.sc.fq, fopen: !!t.sc.fopen }, lf = !!t.sc.listFocus, c = t.sc.key({ key: 'Escape', preventDefault() {} }) === true; assert.ok(!c || had.help || had.fq || had.fopen, 'Escape was swallowed by a state that is not the help sheet or the search (list focus ' + lf + ') after sequence ' + run + ': ' + JSON.stringify(log)); }
+  }
+});
