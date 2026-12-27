@@ -292,16 +292,33 @@ export function cageOf(mods) {
   }
   return { lay, H: CAGE, R, fov: Math.PI / 2 };   // one wall fits the view
 }
+/** LEVEL 1, the flat GRID MAP (docs/babyide.md, "Level 1 is a flat grid map"): every part on the front wall, grouped by kind in bands (peers, packs, engine, apps, then other kinds by name), tiles of ONE size, the biggest square that lets all the bands fit the wall height; inside a band by import depth then name. Pure: the same parts, the same grid */
+export const GRIDW = 30, LABEL = 1.2, GRIDH = 17;   // PROPOSALS, NOT APPROVED: the wall is 30 wide, the grid fits 17 of its 20 units of height (a margin for the raised eye and the panels), a band's label strip 1.2 units high
+export function gridOf(mods) {
+  const { dep } = depthsOf(mods), ORDER = ['peer', 'pack', 'engine', 'app'], by = {};
+  for (const m of mods) (by[m.k] = by[m.k] || []).push(m);
+  const kinds = [...ORDER.filter((k) => by[k]), ...Object.keys(by).filter((k) => !ORDER.includes(k)).sort()], H = GRIDH;
+  for (const k of kinds) by[k].sort((a, b) => dep.get(a.n) - dep.get(b.n) || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));
+  const need = (c) => kinds.reduce((h, k) => h + LABEL + Math.ceil(by[k].length / c) * (GRIDW / c), 0);
+  let c = 1; while (c < 1000 && need(c) > H + 1e-9) c++;
+  const w = GRIDW / c, total = need(c), lay = {}, bands = []; let top = total / 2;
+  for (const k of kinds) {
+    const n = by[k].length, rows = Math.ceil(n / c), bot = top - LABEL - rows * w; bands.push({ k, n, u0: -GRIDW / 2, u1: GRIDW / 2, v0: bot, v1: top, lh: LABEL });
+    by[k].forEach((m, i) => { const r = Math.floor(i / c), u0 = -GRIDW / 2 + (i % c) * w, v1 = top - LABEL - r * w; lay[m.n] = { face: 'front', u0, u1: u0 + w, v0: v1 - w, v1, ...centreOf('front', u0, u0 + w, v1 - w, v1) }; });
+    top = bot;
+  }
+  return { lay, bands, c, w };
+}
 const centreOf = (f, u0, u1, v0, v1) => { const [x, y, z] = FACE[f]((u0 + u1) / 2, (v0 + v1) / 2); return { x, y, z }; };
 function buildCage(v, mods) {
-  const { lay, R, fov } = cageOf(mods), radius = CAGE * Math.sqrt(3), parts = mods.map((m, mi) => {
+  const flat = !((v && v.depth) | 0), { lay, R, fov } = flat ? { ...gridOf(mods), R: 0, fov: Math.PI / 2 } : cageOf(mods), bands = flat ? gridOf(mods).bands : null, radius = CAGE * Math.sqrt(3), parts = mods.map((m, mi) => {
     const t = lay[m.n], st = m.s || 'stable', col = HULL[st] || HULL.stable, acc = hexRgb(ACCENT[st] || ACCENT.stable), ctr = [t.x * 2, t.y * 2, t.z * 2], faces = [];
     const quad = (v0, v1) => [FACE[t.face](t.u0, v0), FACE[t.face](t.u1, v0), FACE[t.face](t.u1, v1), FACE[t.face](t.u0, v1)], cut = t.v0 + (t.v1 - t.v0) * STRIP;
     face(faces, ctr, quad(t.v0, t.v1), col, { mi, st: BG, tile: true });   // a dark seam round the tile tells the tiles apart (no gap: the tiles still cover the face)
     face(faces, ctr, quad(t.v0, cut), acc, { mi, em: true });
     return { m, mi, marks: marksOf(v, m.n), faces, lines: [], top: [t.x, t.y, t.z], h: 0 };
   });
-  return { parts, lay, style: 'cage', radius, cam: { ...CAM0, dist: radius / Math.tan(FOV_MIN / 2), inb: INSIDE * radius }, core: null, cage: true, R, fov, depth: (v && v.depth) | 0, frame: { rooms: parts.length, corridors: 0, supports: [], faces: [] } };
+  return { parts, lay, style: 'cage', radius, cam: { ...CAM0, dist: radius / Math.tan(FOV_MIN / 2), inb: INSIDE * radius }, core: null, cage: true, R, fov, bands, depth: (v && v.depth) | 0, frame: { rooms: parts.length, corridors: 0, supports: [], faces: [] } };
 }
 
 /** the rooms of a value: one per module, with its faces and lines at its place; the corridors in `frame`; the derived camera and the hole */
@@ -410,6 +427,11 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
         ctx.fillStyle = COL[c.kind]; ctx.beginPath(); ctx.moveTo(tip[0] + ux * s * 0.6, tip[1] + uy * s * 0.6); ctx.lineTo(tip[0] - ux * s - uy * s * 0.6, tip[1] - uy * s + ux * s * 0.6); ctx.lineTo(tip[0] - ux * s + uy * s * 0.6, tip[1] - uy * s - ux * s * 0.6); ctx.closePath(); ctx.fill();
       }
     }
+  }
+  if (built.bands) for (const b of built.bands) {   // the labelled bands of the grid map
+    const P = [[b.u0, b.v1], [b.u1, b.v1], [b.u1, b.v1 - b.lh], [b.u0, b.v1 - b.lh]].map((q) => project(cam, W, H, FACE.front(q[0], q[1]), B)); if (P.some((q) => !q)) continue;
+    ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); for (let i = 1; i < 4; i++) ctx.lineTo(P[i][0], P[i][1]); ctx.closePath(); ctx.fillStyle = 'rgba(124,196,255,.13)'; ctx.fill();
+    ctx.font = '13px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = '#9fb0c4'; ctx.fillText(b.k + 's · ' + b.n, P[0][0] + 8, (P[0][1] + P[3][1]) / 2); ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
   if (built.cage) { const names = tileNames(ctx, tiles, built, si, hover); if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles }; }
   // the names: the rooms near the camera, the selected and the hovered one (the hovered one says its state)
@@ -605,7 +627,8 @@ export class ShipCanvas {
     if (this.sel !== undefined && d && d.body && d.body.style) { d.body.style.userSelect = this.sel; this.sel = undefined; }
   }
   /** face-snapping (docs/babyide.md, "The camera always rests squarely on ONE FACE"): entering an edge zone turns one eased step to the neighbouring face */
-  zoneAt(p) { const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500; return p[0] < (EDGE * W) / 2 ? 'left' : p[0] > W - (EDGE * W) / 2 ? 'right' : p[1] < (EDGE * H) / 2 ? 'up' : p[1] > H - (EDGE * H) / 2 ? 'down' : null; }
+  zoneAt(p) { if (!this.built || !this.built.depth) return null;   // the flat grid map has no edges to turn at
+    const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500; return p[0] < (EDGE * W) / 2 ? 'left' : p[0] > W - (EDGE * W) / 2 ? 'right' : p[1] < (EDGE * H) / 2 ? 'up' : p[1] > H - (EDGE * H) / 2 ? 'down' : null; }
   edge(p) {
     this.ptr = p; const z = this.built && this.built.cage && this.inside() ? this.zoneAt(p) : null;
     if (z !== this.zone) { this.zone = z; this.invalidate(); }   // the hint is drawn when the pointer moves into or out of a zone
@@ -618,7 +641,7 @@ export class ShipCanvas {
     else {
       const [dx, dy] = { left: [-1, 0], right: [1, 0], up: [0, 1], down: [0, -1] }[dir], cand = names.filter((n) => n !== this.focus && lay[n].face === here.face).map((n) => { const a = (cu(lay[n]) - cu(here)) * dx + (cv(lay[n]) - cv(here)) * dy, l = Math.abs((cu(lay[n]) - cu(here)) * dy) + Math.abs((cv(lay[n]) - cv(here)) * dx); return [a + 2 * l, n, a]; }).filter((x) => x[2] > 1e-6).sort(by);
       if (cand.length) to = cand[0][1];
-      else if (!this.rot) { const nx = this.nextFace(dir), on = names.filter((n) => lay[n].face === nx.to); if (on.length) { to = on.map((n) => [Math.hypot(lay[n].x - here.x, lay[n].y - here.y, lay[n].z - here.z), n]).sort(by)[0][1]; this.heading = nx.heading; this.turnTo(nx.to); } }
+      else if (!this.rot && this.built.depth > 0) { const nx = this.nextFace(dir), on = names.filter((n) => lay[n].face === nx.to); if (on.length) { to = on.map((n) => [Math.hypot(lay[n].x - here.x, lay[n].y - here.y, lay[n].z - here.z), n]).sort(by)[0][1]; this.heading = nx.heading; this.turnTo(nx.to); } }
     }
     if (to && to !== this.focus) { this.focus = to; this.say(to); this.invalidate(); }
   }

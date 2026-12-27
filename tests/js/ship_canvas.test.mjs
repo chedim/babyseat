@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { poseOf, pointIn, cageOf, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { gridOf, GRIDW, GRIDH, poseOf, pointIn, cageOf, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -278,7 +278,7 @@ scenario('from the centre: faces across the near plane are drawn (clipped, finit
   OUT(t.sc, { pitch: 1.45, yaw: 0 }); t.sc.draw(); assert.ok(!t.sc.inside()); assert.ok(t.sc.hits.length > 0, 'and the outside picture draws');
 });
 scenario('face-snapping inside the cage: the camera rests squarely on a face; hovering an edge zone only shows a hint; a CLICK in it turns ONE step to the neighbouring face (left zone = left wall); a click in the centre is unaffected; a selection holds the view; no idle frames; hover and double-click at the pointer; no drag-turning', () => {
-  const t = canvas({}), CV = { mods: MODS, style: 'cage' }; t.sc.set(CV); t.flush(); const mv = (x, y) => t.ev.pointermove({ clientX: x, clientY: y }), go = (x, y) => { mv(x, y); t.ev.pointerdown({ clientX: x, clientY: y, pointerId: 1 }); t.ev.pointerup({ clientX: x, clientY: y }); t.ev.click({ detail: 1, clientX: x, clientY: y }); }, run = () => { let n = 0; while (t.raf.length && n++ < 100) t.raf.shift()(); return n; };
+  const t = canvas({}), CV = { mods: MODS, style: 'cage', depth: 1 }; t.sc.set(CV); t.flush(); const mv = (x, y) => t.ev.pointermove({ clientX: x, clientY: y }), go = (x, y) => { mv(x, y); t.ev.pointerdown({ clientX: x, clientY: y, pointerId: 1 }); t.ev.pointerup({ clientX: x, clientY: y }); t.ev.click({ detail: 1, clientX: x, clientY: y }); }, run = () => { let n = 0; while (t.raf.length && n++ < 100) t.raf.shift()(); return n; };
   const faceOf = () => { const F = basis(t.sc.cam).F, ax = [0, 1, 2].reduce((a, i) => (Math.abs(F[i]) > Math.abs(F[a]) ? i : a), 0), sg = Math.sign(F[ax]); return ['x', 'y', 'z'][ax] + (sg > 0 ? '+' : '-'); };
   assert.ok(t.sc.inside()); assert.equal(faceOf(), 'z-', 'it rests on the front wall (looking to -z)'); assert.ok(Math.abs(t.sc.cam.fov - Math.PI / 2) < 1e-9, 'one wall fits: 90 degrees'); const fov0 = t.sc.cam.fov;
   mv(450, 300); assert.equal(t.sc.rot, null, 'the centre does nothing'); run();
@@ -296,7 +296,7 @@ scenario('face-snapping inside the cage: the camera rests squarely on a face; ho
   const o = canvas(); o.sc.set({ mods: MODS }); o.flush(); OUT(o.sc); const yo = o.sc.cam.yaw; o.ev.pointerdown({ clientX: 450, clientY: 300 }); o.ev.pointermove({ clientX: 520, clientY: 300 }); o.ev.pointerup({ clientX: 520, clientY: 300 }); assert.notEqual(o.sc.cam.yaw, yo, 'outside a drag orbits'); o.ev.pointermove({ clientX: 2, clientY: 300 }); assert.equal(o.sc.rot, null, 'outside the edge turns nothing');
 });
 scenario('space on the canvas returns the cage to the front face (the host unwinds the levels and the selection: see ide_view.test)', () => {
-  const t = canvas({}), CV = { mods: MODS, style: 'cage' }; t.sc.set(CV); t.flush(); const run = () => { let n = 0; while (t.raf.length && n++ < 100) t.raf.shift()(); };
+  const t = canvas({}), CV = { mods: MODS, style: 'cage', depth: 1 }; t.sc.set(CV); t.flush(); const run = () => { let n = 0; while (t.raf.length && n++ < 100) t.raf.shift()(); };
   t.ev.pointermove({ clientX: 895, clientY: 300 }); t.ev.pointerdown({ clientX: 895, clientY: 300, pointerId: 1 }); t.ev.pointerup({ clientX: 895, clientY: 300 }); t.ev.click({ detail: 1, clientX: 895, clientY: 300 }); run(); assert.notEqual(t.sc.face, 'front');
   let prevented = 0; t.ev.keydown({ key: ' ', preventDefault() { prevented++; } }); run(); assert.equal(t.sc.face, 'front'); assert.equal(t.sc.cam.yaw, 0); assert.equal(t.sc.cam.pitch, 0); assert.equal(prevented, 1, 'the page does not scroll');
 });
@@ -320,7 +320,7 @@ scenario('cage labels: while a part is selected its dependencies are name chips 
   texts.length = 0; t.sc.set({ ...V, sel: null, links: undefined }); t.sc.draw(); assert.ok(!texts.some((x) => x.includes('->')), 'no chips without a selection'); assert.deepEqual(t.sc.chips, []);
 });
 scenario('arrow keys frame tiles: the first arrow frames the centre tile of the face, arrows walk the face deterministically, the edge jumps to the neighbouring face and turns, Enter picks the frame, Escape clears it, nothing with a selection', () => {
-  const picks = [], t = canvas({ picks }), L = { mods: MODS, style: 'cage', depth: 0 }; t.sc.set(L); t.flush();
+  const picks = [], t = canvas({ picks }), L = { mods: MODS, style: 'cage', depth: 1 }; t.sc.set(L); t.flush();
   const key = (k) => t.ev.keydown({ key: k, preventDefault() {} }), lay = t.sc.built.lay, at = () => t.sc.focus, tilesOn = (f) => Object.entries(lay).filter(([, q]) => q.face === f);
   assert.equal(at() == null, true); key('ArrowRight'); const first = at(); assert.ok(first && lay[first].face === 'front', 'the first arrow frames a tile of the face in front: ' + first);
   const c0 = tilesOn('front').map(([n, q]) => [Math.hypot((q.u0 + q.u1) / 2, (q.v0 + q.v1) / 2), n]).sort((a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1))[0][1]; assert.equal(first, c0, 'the centre tile');
@@ -347,6 +347,20 @@ scenario('cage: a planned part is a faint blueprint tile with a dashed outline; 
   const dash = [], opened = [], t = canvas(); t.sc.opt.onopen = (n) => opened.push(n); t.sc.ctx = new Proxy(t.sc.ctx, { get: (o, k) => (k === 'setLineDash' ? (d) => dash.push(d) : o[k]), set: (o, k, v) => { o[k] = v; return true; } });
   t.sc.set({ mods: [mod('alpha', { s: 'planned', p: true })], style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); assert.ok(dash.some((d) => d.length > 0), 'a dashed outline is drawn for the planned part'); assert.ok(dash.at(-1).length === 0, 'and reset after it'); dash.length = 0; t.sc.set({ mods: [mod('alpha')], style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); assert.ok(dash.length > 0 && dash.every((d) => d.length === 0), 'no dash for a built part');
   t.sc.ptr = [450, 300]; t.sc.name = () => 'pack_3'; for (const k of ['+', '=']) t.ev.keydown({ key: k, preventDefault() {} }); t.flush(); assert.deepEqual(opened, [], 'no step from + or =');
+});
+scenario('level 1 is a flat grid map: every part on ONE wall, equal tiles, grouped by kind in bands, deterministic, nothing overlaps, the biggest tile that fits; all names drawn; picking works; no face turning', () => {
+  const kinds = ['peer', 'pack', 'pack', 'engine', 'app', 'pack', 'app'], ms = kinds.map((k, i) => mod('m' + i, { k, i: i ? ['m0'] : [] })), g = gridOf(ms), all = Object.values(g.lay);
+  assert.deepEqual(gridOf([...ms].reverse()), g, 'the order of the list does not matter, the same input the same grid');
+  const w = all[0].u1 - all[0].u0; assert.ok(all.every((q) => Math.abs(q.u1 - q.u0 - w) < 1e-9 && Math.abs(q.v1 - q.v0 - w) < 1e-9 && q.face === 'front'), 'equal square tiles on the front wall');
+  assert.ok(all.every((q) => q.u0 >= -GRIDW / 2 - 1e-9 && q.u1 <= GRIDW / 2 + 1e-9 && q.v0 >= -CAGE - 1e-9 && q.v1 <= CAGE + 1e-9), 'inside the wall');
+  for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) { const a = all[i], b = all[j]; assert.ok(a.u1 <= b.u0 + 1e-9 || b.u1 <= a.u0 + 1e-9 || a.v1 <= b.v0 + 1e-9 || b.v1 <= a.v0 + 1e-9, 'tiles never overlap'); }
+  assert.deepEqual(g.bands.map((b) => b.k), ['peer', 'pack', 'engine', 'app'], 'bands in the kind order'); for (const b of g.bands) for (const m of ms.filter((x) => x.k === b.k)) { const q = g.lay[m.n]; assert.ok(q.v1 <= b.v1 - b.lh + 1e-9 && q.v0 >= b.v0 - 1e-9, m.n + ' is under the label of its band'); }
+  const big = gridOf(MODS), bw = Object.values(big.lay)[0].u1 - Object.values(big.lay)[0].u0; assert.ok(bw < w, 'more parts, smaller tiles'); assert.equal(Object.keys(big.lay).length, MODS.length, 'every part has a tile');
+  const t = canvas({}); t.sc.set({ mods: MODS, style: 'cage', depth: 0 }); t.flush(); const ctx2 = new Proxy({}, { get: (_, p) => (p === 'measureText' ? (x) => ({ width: x.length * 6 }) : () => {}), set: () => true }), rr = render(ctx2, t.sc.built, { mods: MODS, style: 'cage', depth: 0 }, t.sc.cam, 900, 600); assert.equal(new Set(rr.names.map((x) => x.mi)).size, MODS.length, 'ALL parts are visible and named at once');
+  const picks = []; const u = canvas({ picks }); u.sc.set({ mods: MODS, style: 'cage', depth: 0 }); u.flush(); u.sc.draw(); const q = u.sc.built.lay['pack_3'], W = 900, H = 600; const pj = project(u.sc.cam, W, H, [(q.u0 + q.u1) / 2, (q.v0 + q.v1) / 2, -CAGE]);
+  u.ev.pointerdown({ clientX: pj[0], clientY: pj[1] }); u.ev.pointerup({ clientX: pj[0], clientY: pj[1] }); u.ev.click({ detail: 1, clientX: pj[0], clientY: pj[1] }); assert.deepEqual(picks, ['pack_3'], 'a click on a tile picks it');
+  u.sc.zone = null; u.ev.pointermove({ clientX: 5, clientY: 300 }); assert.equal(u.sc.zone, null, 'no edge zones on the flat wall'); u.ev.click({ detail: 1, clientX: 5, clientY: 300 }); assert.equal(u.sc.rot, null, 'no turning');
+  const k = (key) => u.ev.keydown({ key, preventDefault() {} }); for (let i = 0; i < 40; i++) k('ArrowRight'); assert.equal(u.sc.face, 'front', 'the arrows never leave the wall'); assert.equal(u.sc.built.lay[u.sc.focus].face, 'front');
 });
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; OUT(t.sc, { tx: p.top[0], tz: p.top[2] }); t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
@@ -388,7 +402,7 @@ scenario('a hidden page draws nothing; it draws once when shown; at rest no time
 });
 
 // ---- the cage style: the parts tiled on the inner faces around the viewer (docs/babyide.md, "The cage style") ----
-const CAGEV = { mods: MODS, style: 'cage' };
+const CAGEV = { mods: MODS, style: 'cage', depth: 1 };
 scenario('cage placement: deterministic, one tile per part, the face by the rule (top = ceiling, foundation = floor, the rest by kind), and every tile has the same size', () => {
   const a = cageOf(MODS), b = cageOf([...MODS].reverse());
   assert.deepEqual(a, b, 'the order of the list does not matter'); assert.deepEqual(cageOf(MODS), a, 'deterministic');
@@ -418,7 +432,7 @@ scenario('cage build: the style is its own, the tiles face the centre, the eye i
   const { sc } = canvas(); sc.set(CAGEV); assert.ok(sc.inside(), 'the default camera stands in the cage'); assert.equal(basis(sc.cam).eye[0], 0); assert.equal(basis(sc.cam).eye[2], 0);
 });
 const tileH = (n) => {   // the projected height (as a share of the canvas) of one tile, looked at from the centre at its wall
-  const mods = Array.from({ length: n }, (_, i) => mod('m' + i, { k: 'pack', i: i ? ['m' + (i - 1)] : [], u: [] })), v = { mods, style: 'cage' }, { sc } = canvas(); sc.set(v);
+  const mods = Array.from({ length: n }, (_, i) => mod('m' + i, { k: 'pack', i: i ? ['m' + (i - 1)] : [], u: [] })), v = { mods, style: 'cage', depth: 1 }, { sc } = canvas(); sc.set(v);
   const p = sc.built.parts[Math.floor(n / 2)], e = basis(sc.cam).eye, t = p.top.map((c, i) => c - e[i]), l = Math.hypot(...t), cam = { ...sc.cam, yaw: Math.atan2(t[0], t[2]) + Math.PI, pitch: Math.asin(-t[1] / l) };
   const ys = p.faces[0].v.map((q) => project(cam, 900, 600, q)[1]); return { h: (Math.max(...ys) - Math.min(...ys)) / 600, fov: sc.cam.fov, R: sc.built.R };
 };
@@ -434,7 +448,7 @@ scenario('cage: the tile keeps about the same size on every level (3 parts and 3
   }
 });
 scenario('cage: the wheel un-layers in steps (one notch, one level step; never a zoom; the eye stays at the origin); out from a deeper level is one Back', () => {
-  const opened = []; const t = canvas(); t.sc.opt.onopen = (x) => opened.push(x); t.sc.set(CAGEV); t.flush(); const c0 = JSON.stringify(t.sc.cam), W = (dy) => t.ev.wheel({ deltaY: dy, preventDefault() {}, clientX: 450, clientY: 300 });
+  const opened = []; const t = canvas(); t.sc.opt.onopen = (x) => opened.push(x); t.sc.set({ ...CAGEV, depth: 0 }); t.flush(); const c0 = JSON.stringify(t.sc.cam), W = (dy) => t.ev.wheel({ deltaY: dy, preventDefault() {}, clientX: 450, clientY: 300 });
   const pk = t.sc.pickAt; t.sc.pickAt = () => 2;
   W(-WHEEL / 2); assert.equal(opened.length, 0, 'half a notch is no step'); W(-WHEEL / 2); assert.deepEqual(opened, [MODS[2].n], 'one notch in = through the wall of the part under the pointer');
   W(-WHEEL); W(-WHEEL); assert.equal(opened.length, 1, 'a fast spin is one step until the new level arrives');
@@ -444,7 +458,7 @@ scenario('cage: the wheel un-layers in steps (one notch, one level step; never a
   const o = canvas(); o.sc.set({ mods: MODS }); o.flush(); const f0 = o.sc.cam.fov; o.ev.wheel({ deltaY: -200, preventDefault() {}, clientX: 450, clientY: 300 }); assert.ok(o.sc.cam.fov < f0, 'the station keeps its smooth wheel zoom');
 });
 scenario('cage names: every tile in view draws its own name inside the tile (no cap), a long name wraps to two lines and a name that still does not fit is clipped with an ellipsis, all within the tile width', () => {
-  const mods = [mod('base', { k: 'engine', i: [] }), ...Array.from({ length: 30 }, (_, i) => mod('pack_' + i, { k: 'peer', i: ['base'], u: [] })), mod('a_very_long_module_name_that_cannot_fit_in_one_tile', { k: 'peer', i: ['base'], u: [] })], V = { mods, style: 'cage' }, { sc } = canvas(); sc.set(V); sc.cam = { ...sc.cam, ...poseOf('ceiling', 'front') };
+  const mods = [mod('base', { k: 'engine', i: [] }), ...Array.from({ length: 30 }, (_, i) => mod('pack_' + i, { k: 'peer', i: ['base'], u: [] })), mod('a_very_long_module_name_that_cannot_fit_in_one_tile', { k: 'peer', i: ['base'], u: [] })], V = { mods, style: 'cage', depth: 1 }, { sc } = canvas(); sc.set(V); sc.cam = { ...sc.cam, ...poseOf('ceiling', 'front') };
   const texts = [], ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? (t) => ({ width: t.length * 6 }) : k === 'fillText' ? (t, x, y) => texts.push([t, x, y]) : () => {}), set: () => true });
   const W = 900, H = 600, r = render(ctx, sc.built, V, sc.cam, W, H); const lay = sc.built.lay, front = sc.built.parts.filter((p) => lay[p.m.n].face === 'ceiling');
   assert.ok(front.length >= 25, 'a face with many tiles: ' + front.length);
