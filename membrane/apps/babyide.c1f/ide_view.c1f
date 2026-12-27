@@ -207,6 +207,13 @@ DomNode.picked on-setter ide-ship-pick:
   ELSE WHEN this.eid == 'DomNode:ide:ship' and this.picked != None:
     ('IdeView:main').hit = {'n': ${this.picked}['id'], 't': ${this.picked}['time']}
 
+-- the part under the pointer (the canvas writes it only when it changes): `Station:main.hover`, its name (none off the ship); the page's report carries it
+-- (`Station` is the entity the station keeps its activity on: the getter makes it a class)
+Station.over getter: this.hover != None
+DomNode.hovered on-setter ide-ship-hover:
+  WHEN this.eid == 'DomNode:ide:ship' and this.hovered != None:
+    ('Station:main').hover = ${this.hovered}['id']
+
 -- a part, opened from the ship or from its list of parts: it is the topic of an activity pushed on the shell's stack (the Now page, the chat); empty space clears the selection
 IdeView.hit on-setter ide-hit:
   WHEN this.hit != None and ${this.hit}['n'] == None:

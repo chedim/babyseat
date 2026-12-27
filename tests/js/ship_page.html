@@ -28,6 +28,7 @@ try {
     feed: async (data) => { pack('IdeData:main', 'data', data); await frame(); await frame(); },
     ship: () => host.ships && host.ships.get('DomNode:ide:ship'),
     topic: () => { const t = host.nodes.get('DomNode:ide:topic'); const i = host.nodes.get('DomNode:now:input'); return t ? { hidden: t.hidden, text: t.textContent, draft: i ? i.value : null } : null; },
+    get: (e) => JSON.parse(host.f.get(e)) || {},
     mount: () => document.getElementById('mount'),
   };
   res.ready = true; res.done = true;

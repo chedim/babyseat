@@ -196,4 +196,13 @@ scenario('a selected part that leaves the data leaves the selection (it does not
   assert.equal(w.n(SHIP).ship.sel, null); w.tick(); w.reply(DATA); w.tick(0.1); assert.equal(w.n(SHIP).ship.sel, null);
 });
 
+scenario('the hovered part is written to Station:main.hover (its name, none on leave), a click is unchanged by it, and the canvas reports it only as a change', () => {
+  const w = home(); assert.ok(w.n('Station:main').hover == null);
+  w.write(SHIP, 'hovered', { id: 'a', time: w.t + 1 }); assert.equal(w.n('Station:main').hover, 'a');
+  w.write(SHIP, 'hovered', { id: 'b', time: w.t + 2 }); assert.equal(w.n('Station:main').hover, 'b');
+  assert.ok(w.n('IdeView:main').sel == null, 'a hover selects nothing'); assert.deepEqual(w.n('Shell:main').stack || [], []);
+  w.write(SHIP, 'hovered', { id: null, time: w.t + 3 }); assert.ok(w.n('Station:main').hover == null);
+  w.write(SHIP, 'hovered', { id: 'a', time: w.t + 4 }); w.write(SHIP, 'picked', { id: 'a', time: w.t + 5 }); assert.equal(w.n('IdeView:main').sel, 'a'); assert.equal(w.n('Station:main').hover, 'a');
+});
+
 console.log(n + ' scenarios passed');

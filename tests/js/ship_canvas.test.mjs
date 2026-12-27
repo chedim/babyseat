@@ -174,6 +174,31 @@ scenario('hover: the picture changes only when the part under the pointer change
   t.ev.pointermove({ clientX: b[0], clientY: b[1] }); assert.equal(t.raf.length, 1, 'another part: one frame');
   t.flush(); t.ev.pointermove({ clientX: 3, clientY: 3 }); assert.equal(t.raf.length, 1, 'off the ship: one frame to unlight');
 });
+function tipCanvas(style) {
+  const { ctx } = stats(), ev = {}, raf = [], hov = [], attrs = {}, tip = { style: {}, hidden: true, textContent: '', attrs: {}, offsetWidth: 200, offsetHeight: 80, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
+  const cv = { clientWidth: 900, clientHeight: 600, width: 0, height: 0, style: {}, getContext: () => ctx, addEventListener: (t, f) => { ev[t] = f; }, setPointerCapture() {}, setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: (k) => { delete attrs[k]; } };
+  const sc = new ShipCanvas(cv, { raf: (f) => raf.push(f), hidden: () => false, tip, onhover: (n) => hov.push(n) });
+  sc.set({ mods: MODS, style }); sc.cam = { ...sc.cam, pitch: 1.45, yaw: 0 }; sc.draw();
+  const at = (p) => project(sc.cam, 900, 600, [p.top[0], p.top[1] * 0.5, p.top[2]]), P = sc.built.parts, vis = P.map((p, i) => i).filter((i) => { const s = at(P[i]); return s && sc.pickAt(s[0], s[1]) === i; }).map((i) => P[i]);
+  return { sc, ev, raf, hov, attrs, tip, at, vis };
+}
+for (const style of ['station', 'building']) scenario('the tooltip (' + style + '): on hover, at once, with the name, state and the counts; follows the pointer; stays in the viewport; goes on leave and on a drag; never takes the pointer; role=tooltip; it is written to the graph only when the hovered module changes; no frame for a move on the same room', () => {
+  globalThis.innerWidth = 900; globalThis.innerHeight = 600;
+  try {
+    const t = tipCanvas(style), P = t.vis[2], Q = t.vis[Math.min(6, t.vis.length - 1)], a = t.at(P), b = t.at(Q);
+    assert.equal(t.tip.attrs.role, 'tooltip'); assert.equal(t.tip.style.pointerEvents, 'none', 'it never takes the pointer'); assert.equal(t.tip.hidden, true, 'nothing before a hover');
+    t.ev.pointermove({ clientX: a[0], clientY: a[1] }); assert.equal(t.tip.hidden, false, 'shown at once'); const m = P.m;
+    assert.ok(t.tip.textContent.startsWith(m.n), t.tip.textContent); assert.match(t.tip.textContent, new RegExp('State: ' + m.s)); assert.match(t.tip.textContent, new RegExp('Imports: ' + (m.i || []).length + '\\b')); assert.match(t.tip.textContent, new RegExp('Imported by: ' + (m.u || []).length + '\\b'));
+    assert.equal(t.attrs['aria-describedby'], t.tip.id || t.attrs['aria-describedby']); assert.ok(t.attrs['aria-describedby'], 'the canvas is described by it');
+    const x0 = t.tip.style.left; t.raf.length = 0; t.ev.pointermove({ clientX: a[0] + 1, clientY: a[1] }); assert.notEqual(t.tip.style.left, x0, 'it follows the pointer'); assert.equal(t.raf.length, 0, 'no frame for a move on the same room'); assert.deepEqual(t.hov, [m.n], 'written once for this room');
+    t.sc.placeTip(895, 595); assert.ok(parseFloat(t.tip.style.left) + 200 <= 900 && parseFloat(t.tip.style.top) + 80 <= 600 && parseFloat(t.tip.style.left) >= 4 && parseFloat(t.tip.style.top) >= 4, 'inside the viewport: ' + t.tip.style.left + ',' + t.tip.style.top);
+    t.sc.placeTip(2, 2); assert.ok(parseFloat(t.tip.style.left) >= 4 && parseFloat(t.tip.style.top) >= 4);
+    t.ev.pointermove({ clientX: b[0], clientY: b[1] }); assert.ok(t.tip.textContent.startsWith(Q.m.n), 'another room, another tooltip'); assert.deepEqual(t.hov, [m.n, Q.m.n]);
+    t.ev.pointerleave({}); assert.equal(t.tip.hidden, true, 'gone on leave'); assert.deepEqual(t.hov, [m.n, Q.m.n, null], 'null on leave'); assert.ok(!t.attrs['aria-describedby'], 'and no longer described by it');
+    t.ev.pointermove({ clientX: a[0], clientY: a[1] }); assert.equal(t.tip.hidden, false); t.ev.pointerdown({ clientX: a[0], clientY: a[1] }); t.ev.pointermove({ clientX: a[0] + 40, clientY: a[1] }); assert.equal(t.tip.hidden, true, 'gone during an orbit drag'); t.ev.pointerup({ clientX: a[0] + 40, clientY: a[1] });
+    t.ev.pointermove({ clientX: 3, clientY: 3 }); assert.equal(t.tip.hidden, true, 'no room under the pointer, no tooltip'); assert.equal(t.hov[t.hov.length - 1], null);
+  } finally { delete globalThis.innerWidth; delete globalThis.innerHeight; }
+});
 scenario('the cables: only a selection has arrows (imports green to the imported room, importers blue to the selected one); the rest dims; nothing selected is thin and only the nearest N', () => {
   const built = buildParts({ mods: MODS }), none = pipesOf(built, { mods: MODS }, -1);
   assert.ok(none.length > 0 && none.length <= 24, 'at most N=24 cables with nothing selected: ' + none.length); assert.ok(none.every((p) => !p.arrow && p.kind === 'rest'), 'no arrows without a selection');
@@ -204,7 +229,7 @@ scenario('the selection dims the rest; the filter dims the other states; the cab
   const lines = (v) => { const log = []; const ctx = new Proxy({}, { get: (_, p) => (p === 'measureText' ? () => ({ width: 1 }) : (...a) => { if (p === 'stroke') log.push(0); }), set: (_, p, x) => { if (p === 'strokeStyle' && x === '#6ee7a0') log.push('green'); if (p === 'strokeStyle' && x === '#7cc4ff') log.push('blue'); return true; } }); const sc = new ShipCanvas({ clientWidth: 900, clientHeight: 600, getContext: () => ctx }, { hidden: () => false }); sc.set({ mods: MODS, ...v }); return log; };
   assert.ok(!lines({}).includes('green')); const l = lines({ sel: 'pack_3' }); assert.ok(l.includes('green') && l.includes('blue'), 'its imports are green, its importers blue');
 });
-scenario('names: the biggest-looking rooms that are on the screen, spaced (no name over another), the selected and the hovered one always; the hovered one says its state', () => {
+scenario('names: the biggest-looking rooms that are on the screen, spaced (no name over another), the selected and the hovered one always', () => {
   const built = buildParts({ mods: MODS }), cam = planOf(MODS).cam, { W, H } = REF, base = labelsOf(built, cam, { mods: MODS }, -1, 14, W, H);
   assert.ok(base.length <= 14 && base.length >= 8, 'at most 14: ' + base.length);
   const apparent = (i) => { const p = built.parts[i], s = project(cam, W, H, p.top); return partOf(p.m).u / s[2]; };

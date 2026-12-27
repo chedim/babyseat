@@ -6,7 +6,7 @@ IMPORT shell_view 1
 -- so the page writes, through the door the model uses (`POST /mcp`, `entity_write`; whoever reaches the page may write: no per-person rights):
 --   Vm:<ns>.caps            once, when the page is up: what this page can do (`Host:page`, made by boot.js from the loaded packs and the host: protocol, encodings, frames, the DOM allow-list, `provides` with each pack's
 --                           `requires` and `closure`, the classes, limits, the device class)
---   Page:<ns>.report        the packs' sizes, the load errors, the view in front, hidden or not, the width class, the person's activity (`sel` = IdeView:main.sel, `stack`/`top`/`home` of Shell:main: plain values, no chat text), the build and the host version; written AGAIN only when one of them changes. NO timer: an idle page sends nothing.
+--   Page:<ns>.report        the packs' sizes, the load errors, the view in front, hidden or not, the width class, the person's activity (`sel` = IdeView:main.sel, `hover` = Station:main.hover (the module under the pointer, an empty string when none), `stack`/`top`/`home` of Shell:main: plain values, no chat text), the build and the host version; written AGAIN only when one of them changes. NO timer: an idle page sends nothing.
 -- `<ns>` is the seat's name for this load of the page (`Link:page.ns`, from the snapshot). The seat side is packs/link.c1f (the classes `Vm` and `Page`, the time stamp, the state).
 --   LinkView:main   `live` (the page is up), `report`, `caps` (getters), `seq`, `note` (the seat refused or did not answer a write: the text, kept here)
 --   Fetch:link:caps, Fetch:link:report   the two writes (ONE POST /mcp each)
@@ -24,7 +24,7 @@ LinkView.caps getter:
   ELSE: {'protocol': ${'Host:page'}['protocol'], 'encodings': ${'Host:page'}['encodings'], 'frames': ${'Host:page'}['frames'], 'dom': ${'Host:page'}['dom'], 'provides': ${'Host:page'}['provides'], 'classes': ${'Host:page'}['classes'], 'limits': ${'Host:page'}['limits'], 'device': ${'Host:page'}['device'], 'host_version': ${'Host:page'}['host_version'], 'build': ${'Link:page'}['build']}
 LinkView.report getter:
   WHEN not this.ready: None
-  ELSE: {'view': ${'Shell:main'}['view'], 'hidden': ${'Conn:page'}['hidden'] == True, 'width': ${'Host:page'}['width'], 'load_errors': ${'Shell:main'}['load_errors'] or {}, 'sel': ${'IdeView:main'}['sel'] or '', 'stack': ${'Shell:main'}['stack'] or [], 'top': {'view': ${'Shell:main'}['view'], 'topic': ${'Shell:main'}['topic'] or ''}, 'home': ${'Shell:main'}['home'], 'packs': ${'Host:page'}['sizes'], 'build': ${'Link:page'}['build'], 'host_version': ${'Host:page'}['host_version']}
+  ELSE: {'view': ${'Shell:main'}['view'], 'hidden': ${'Conn:page'}['hidden'] == True, 'width': ${'Host:page'}['width'], 'load_errors': ${'Shell:main'}['load_errors'] or {}, 'sel': ${'IdeView:main'}['sel'] or '', 'hover': ${'Station:main'}['hover'] or '', 'stack': ${'Shell:main'}['stack'] or [], 'top': {'view': ${'Shell:main'}['view'], 'topic': ${'Shell:main'}['topic'] or ''}, 'home': ${'Shell:main'}['home'], 'packs': ${'Host:page'}['sizes'], 'build': ${'Link:page'}['build'], 'host_version': ${'Host:page'}['host_version']}
 
 LinkView.caps on-setter link-send-caps:
   WHEN this.caps != None:

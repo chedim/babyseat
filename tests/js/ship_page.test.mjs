@@ -74,6 +74,10 @@ try {
   const R = info.rect, X = R[0] + at.x, Y = R[1] + at.y;
   await mouse('mouseMoved', X, Y, { buttons: 0 }); await sleep(120);
   const hv = await call('api.ship().hover'); assert.equal(hv, at.mi, 'the part under the pointer is lit');
+  const tip = await call(`(() => { const t = document.querySelector('[role=tooltip]'); if (!t) return null; const r = t.getBoundingClientRect(); return { hidden: t.hidden, shown: getComputedStyle(t).display !== 'none', pe: getComputedStyle(t).pointerEvents, text: t.textContent, x: r.left, y: r.top, w: r.width, h: r.height, vw: innerWidth, vh: innerHeight, hover: api.get('Station:main').hover, desc: !!document.querySelector('canvas.ide-station').getAttribute('aria-describedby') }; })()`);
+  assert.ok(tip && tip.shown && !tip.hidden, 'the tooltip is shown on hover'); assert.equal(tip.pe, 'none'); assert.ok(tip.text.startsWith(at.name), tip.text); assert.match(tip.text, /State: .*\nImports: \d+\nImported by: \d+/);
+  assert.ok(tip.x >= 0 && tip.y >= 0 && tip.x + tip.w <= tip.vw && tip.y + tip.h <= tip.vh, 'inside the viewport'); assert.equal(tip.hover, at.name, 'Station:main.hover'); assert.ok(tip.desc);
+  await shot('tooltip.png');
   await mouse('mousePressed', X, Y); await mouse('mouseReleased', X, Y); await sleep(250);
   let st = await call('api.state()');
   assert.equal(st.view, 'now', 'the component page is in the same centre panel'); assert.equal(st.topic, 'IdeModule:' + at.name); assert.equal(st.stack.length, 1); assert.equal(st.back, true);

@@ -356,7 +356,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
   let shown = 0;
   for (const i of order) {
     const p = built.parts[i], s = project(cam, W, H, [p.top[0], p.top[1] + 0.2, p.top[2]], B); if (!s) continue;
-    const t = i === hover ? `${p.m.n} · ${p.m.s || 'stable'}` : p.m.n, w = (ctx.measureText ? ctx.measureText(t).width : t.length * 6.5) + 10, hot = i === hover || i === si;
+    const t = p.m.n, w = (ctx.measureText ? ctx.measureText(t).width : t.length * 6.5) + 10, hot = i === hover || i === si;
     if (!hot && shown >= NEAR_NAMES) continue;
     if (!hot && taken.some((r) => s[0] - w / 2 < r[2] && s[0] + w / 2 > r[0] && s[1] - 22 < r[3] && s[1] - 5 > r[1])) continue;
     taken.push([s[0] - w / 2, s[1] - 22, s[0] + w / 2, s[1] - 5]); if (!hot) shown++;
@@ -366,16 +366,24 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
   return { hits, faces: nf, lines: nl };
 }
 
+/** the tooltip's element beside the canvas (none where there is no document) */
+function makeTip(cv) {
+  const d = globalThis.document; if (!d || !d.createElement || !cv.parentNode) return null;
+  const e = d.createElement('div'); e.className = 'ide-tip'; cv.parentNode.appendChild(e); return e;
+}
+
 export class ShipCanvas {
   constructor(cv, opt = {}) {
-    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hits = []; this.dirty = false; this.pending = false; this.down = null; this.last = null; this.sel = undefined;
+    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.hits = []; this.dirty = false; this.pending = false;
+    this.tip = opt.tip !== undefined ? opt.tip : makeTip(cv);   // the tooltip of the room under the pointer: a div beside the canvas, role=tooltip, never takes the pointer
+    if (this.tip) { this.tip.hidden = true; this.tip.style.pointerEvents = 'none'; Object.assign(this.tip.style, { position: 'fixed', whiteSpace: 'pre', background: 'rgba(10,15,22,.92)', color: '#e8eef5', font: '12px/1.4 system-ui, sans-serif', padding: '6px 9px', borderRadius: '6px', border: '1px solid #2c3a4a', zIndex: '50' }); if (this.tip.setAttribute) this.tip.setAttribute('role', 'tooltip'); } this.down = null; this.last = null; this.sel = undefined;
     this.raf = opt.raf || ((f) => globalThis.requestAnimationFrame(f));
     this.hidden = opt.hidden || (() => !!(globalThis.document && globalThis.document.hidden));
     this.ctx = cv.getContext && cv.getContext('2d');
     if (!this.ctx && opt.onfail) opt.onfail('no 2d context');
     const on = (t, f, o) => cv.addEventListener && cv.addEventListener(t, f, o);
     on('pointerdown', (e) => this.grab(e));
-    on('pointermove', (e) => this.pmove(this.xy(e)));
+    on('pointermove', (e) => { this.cl = [e.clientX, e.clientY]; this.pmove(this.xy(e)); });
     on('pointerup', (e) => { this.release(e); this.pup(this.xy(e)); });
     on('pointercancel', (e) => { this.release(e); this.down = null; });
     on('lostpointercapture', (e) => this.release(e));
@@ -386,9 +394,29 @@ export class ShipCanvas {
     if (globalThis.addEventListener) globalThis.addEventListener('blur', () => this.release());
     if (typeof ResizeObserver !== 'undefined' && cv.nodeType) new ResizeObserver(() => this.invalidate()).observe(cv);
   }
+  /** the room under the pointer (an index into the parts, -1 for none): lit by the next frame, its tooltip shown at once, and the module's name handed to `onhover` only when it CHANGES */
+  setHover(i) {
+    this.hover = i; const n = this.name(i);
+    if (n !== this.hn) { this.hn = n; if (this.opt.onhover) this.opt.onhover(n); }
+    if (i < 0) this.hideTip(); else this.showTip(i);
+  }
+  showTip(i) {
+    const t = this.tip, p = this.built && this.built.parts[i]; if (!t || !p) return;
+    const m = p.m; t.textContent = `${m.n} · ${m.k || ''}\nState: ${m.s || 'stable'}\nImports: ${(m.i || []).length}\nImported by: ${(m.u || []).length}`; t.hidden = false;
+    if (t.id === undefined || t.id === '') t.id = 'ide-station-tip'; if (this.cv.setAttribute) this.cv.setAttribute('aria-describedby', t.id);
+    this.placeTip(this.cl[0], this.cl[1]);
+  }
+  /** next to the pointer (14 px right, 16 px below: PROPOSALS), flipped to the other side at the viewport's edge and never outside it */
+  placeTip(cx, cy) {
+    const t = this.tip; if (!t) return;
+    const w = t.offsetWidth || 180, h = t.offsetHeight || 70, VW = globalThis.innerWidth || this.cv.clientWidth || 800, VH = globalThis.innerHeight || this.cv.clientHeight || 500;
+    let x = cx + 14, y = cy + 16; if (x + w > VW - 4) x = cx - w - 14; if (y + h > VH - 4) y = cy - h - 16;
+    t.style.left = Math.max(4, Math.min(VW - w - 4, x)) + 'px'; t.style.top = Math.max(4, Math.min(VH - h - 4, y)) + 'px';
+  }
+  hideTip() { if (this.tip) this.tip.hidden = true; if (this.cv.removeAttribute) this.cv.removeAttribute('aria-describedby'); }
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
-    const was = this.v && this.v.sel; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.hover = -1;
+    const was = this.v && this.v.sel; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
     if (this.built) { this.range = [this.built.cam.dist * 0.3, this.built.cam.dist * 3]; if (!this.touched || (this.style && this.style !== this.built.style)) this.cam = { ...this.built.cam }; this.style = this.built.style; }   // the camera is derived from the cells; a person's own orbit or zoom is kept
     this.draw();
     if (this.v && this.v.sel && this.v.sel !== was && this.built && (this.opt.raf || globalThis.requestAnimationFrame)) { this.unc = 120; this.stepUncover(); }
@@ -442,17 +470,18 @@ export class ShipCanvas {
     const d = this.down;
     if (d) {
       if (!d.moved && Math.hypot(p[0] - d.x, p[1] - d.y) > 4) d.moved = true;   // within 4 px it is still a click
-      if (d.moved) { this.touched = true; this.cam.yaw -= (p[0] - d.px) * 0.008; this.cam.pitch = Math.max(0.08, Math.min(1.45, this.cam.pitch + (p[1] - d.py) * 0.006)); d.px = p[0]; d.py = p[1]; this.hover = -1; this.invalidate(); }
+      if (d.moved) { this.touched = true; this.cam.yaw -= (p[0] - d.px) * 0.008; this.cam.pitch = Math.max(0.08, Math.min(1.45, this.cam.pitch + (p[1] - d.py) * 0.006)); d.px = p[0]; d.py = p[1]; this.setHover(-1); this.invalidate(); }
       return;
     }
     const h = this.pickAt(p[0], p[1]);
-    if (h !== this.hover) { this.hover = h; if (this.cv.style) this.cv.style.cursor = h >= 0 ? 'pointer' : 'grab'; this.invalidate(); }   // redrawn only when the part under the pointer changes
+    if (h !== this.hover) { this.setHover(h); if (this.cv.style) this.cv.style.cursor = h >= 0 ? 'pointer' : 'grab'; this.invalidate(); }   // redrawn only when the part under the pointer changes
+    else if (h >= 0) this.placeTip(this.cl[0], this.cl[1]);   // the same room: its tooltip follows the pointer, nothing is drawn
   }
   pup(p) {
     const d = this.down; this.down = null;
     if (d && !d.moved && this.opt.onpick) this.opt.onpick(this.name(this.pickAt(p[0], p[1])));   // empty space: null
   }
-  pleave() { this.down = null; if (this.hover !== -1) { this.hover = -1; this.invalidate(); } }
+  pleave() { this.down = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
   zoom(dy) { this.touched = true; this.cam.dist = Math.max(this.range[0], Math.min(this.range[1], this.cam.dist * Math.exp(dy * 0.001))); this.invalidate(); }
   key(e) {
     const k = e.key, c = this.cam;
