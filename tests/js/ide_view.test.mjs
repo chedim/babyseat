@@ -157,19 +157,19 @@ scenario('a click on a part pushes the Now page with the module as its topic: th
   assert.equal(rows[0], 'State: stable'); assert.equal(rows[3], 'Imports: cliffvm'); assert.equal(rows[4], 'Imported by: b x'); assert.equal(rows[5], 'Docs: docs/a.md'); assert.match(rows[7], /c2 x gets a view · c1 first a/);
   assert.ok(!w.n('DomNode:now:input').value, 'a click on a part writes nothing into the composer'); assert.ok(!w.n('NowComposer:main').draft, 'nor into the draft'); assert.equal(w.n('IdeView:main').sel, 'a'); assert.equal(w.n('Shell:main').topic, 'IdeModule:a');
   w.write(SHIP, 'picked', { id: 'b', time: w.t + 2 });
-  assert.equal(w.n('Shell:main').stack.length, 2); assert.ok(!w.n('DomNode:now:input').value);
+  assert.equal(w.n('Shell:main').stack.length, 1, 'another part replaces the selection: the stack does not grow'); assert.equal(w.n('Shell:main').topic, 'IdeModule:b'); assert.ok(!w.n('DomNode:now:input').value);
 });
 scenario('Back (and the card\'s Close) pops (the station stays around the panel); the person\'s own words stay', () => {
   const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 });
   w.write('DomNode:shell:back', 'clicked', w.t + 2);
   assert.equal(w.n('Shell:main').view, 'now'); assert.deepEqual(w.n('Shell:main').stack, []); assert.equal(w.n('DomNode:ide:topic').hidden, true);
-  assert.ok(!w.n('DomNode:now:input').value); assert.equal(w.n(SHIP).ship.sel, 'a', 'the part stays selected on the ship');
+  assert.ok(!w.n('DomNode:now:input').value); assert.equal(w.n(SHIP).ship.sel, null, 'Back unselects the part (the details page is gone)');
   w.write(SHIP, 'picked', { id: 'a', time: w.t + 3 }); w.write('DomNode:now:input', 'value', 'IdeModule:a why is it rebuilt?'); w.write('DomNode:ide:topic:x', 'clicked', w.t + 4);
   assert.equal(w.n('Shell:main').view, 'now'); assert.equal(w.n('DomNode:now:input').value, 'IdeModule:a why is it rebuilt?', 'a draft the person wrote is not erased');
 });
 scenario('a click on empty space clears the selection and pushes nothing; the list of parts opens a part too; the Now tab is the plain chat', () => {
   const w = home(); w.write('DomNode:ide:sl:b', 'clicked', w.t + 1); assert.equal(w.n('Shell:main').topic, 'IdeModule:b'); w.write('DomNode:shell:back', 'clicked', w.t + 2);
-  assert.equal(w.n(SHIP).ship.sel, 'b'); w.write(SHIP, 'picked', { id: null, time: w.t + 3 }); assert.equal(w.n(SHIP).ship.sel, null); assert.deepEqual(w.n('Shell:main').stack, []);
+  assert.equal(w.n(SHIP).ship.sel, null, 'Back unselected it'); w.write('DomNode:ide:sl:b', 'clicked', w.t + 2.5); assert.equal(w.n(SHIP).ship.sel, 'b'); w.write(SHIP, 'picked', { id: null, time: w.t + 3 }); assert.equal(w.n(SHIP).ship.sel, null); assert.deepEqual(w.n('Shell:main').stack, []);
   w.write(SHIP, 'picked', { id: 'a', time: w.t + 4 }); w.write('DomNode:shell:nav:home', 'clicked', w.t + 5);
   assert.equal(w.n('Shell:main').view, 'now'); assert.deepEqual(w.n('Shell:main').stack, []); assert.equal(w.n('DomNode:ide:topic').hidden, true, 'no topic: the chat as it is');
 });
@@ -186,12 +186,12 @@ scenario('a node picked in the Map tab and its card closed (Close, Back, Esc) le
   }
 });
 scenario('leaving the home for another tab clears the selection; coming back finds the station undimmed', () => {
-  const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.write('DomNode:shell:back', 'clicked', w.t + 2); assert.equal(w.n(SHIP).ship.sel, 'a');
+  const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); assert.equal(w.n(SHIP).ship.sel, 'a');
   w.write('DomNode:shell:nav:ide', 'clicked', w.t + 3); w.write('DomNode:shell:nav:home', 'clicked', w.t + 4);
   assert.ok(w.n('IdeView:main').sel == null); assert.equal(w.n(SHIP).ship.sel, null);
 });
 scenario('a selected part that leaves the data leaves the selection (it does not come back dimming the ship when the part does)', () => {
-  const w = home(); w.write(SHIP, 'picked', { id: 'x', time: w.t + 1 }); w.write('DomNode:shell:back', 'clicked', w.t + 2); assert.equal(w.n(SHIP).ship.sel, 'x');
+  const w = home(); w.write(SHIP, 'picked', { id: 'x', time: w.t + 1 }); assert.equal(w.n(SHIP).ship.sel, 'x');
   w.tick(); w.reply({ ...DATA, modules: DATA.modules.filter((m) => m.name !== 'x') }); w.tick(0.1);
   assert.equal(w.n(SHIP).ship.sel, null); w.tick(); w.reply(DATA); w.tick(0.1); assert.equal(w.n(SHIP).ship.sel, null);
 });
@@ -234,9 +234,19 @@ scenario('a double-click on a part is the one action: a part with classes is ENT
   w.write(SHIP, 'key', { key: 'Escape', time: w.t + 5 }); assert.equal(w.n('Shell:main').stack.length, 0); assert.equal(w.n('DomNode:ide:crumb').text, 'Project'); assert.equal(w.n(SHIP).ship.depth, 0); assert.ok(w.n(SHIP).ship.mods.map((m) => m.n).includes('cliffvm'), 'the project again');
   w.write(SHIP, 'opened', { id: 'a', time: w.t + 6 }); w.write('DomNode:shell:back', 'clicked', w.t + 7); assert.equal(w.n('Shell:main').stack.length, 0); assert.equal(w.n(SHIP).ship.mods.length, DATA.modules.length);
 });
+scenario('select, move the selection, and unselect in every way: a tile click selects (details on the stack), another tile replaces it without growing the stack, a click on empty space, Escape, Close and Back each clear it; Enter on the selected part enters it', () => {
+  const w = home(), st = () => w.n('Shell:main'), selOf = () => w.n(SHIP).ship.sel, head = () => w.n('DomNode:ide:topic:head').text;
+  w.write(SHIP, 'picked', { id: 'b', time: w.t + 1 }); assert.equal(selOf(), 'b'); assert.equal(st().topic, 'IdeModule:b'); assert.equal(st().stack.length, 1); assert.match(head(), /^b/);
+  w.write(SHIP, 'picked', { id: 'a', time: w.t + 2 }); assert.equal(selOf(), 'a', 'another tile moves the selection'); assert.equal(st().stack.length, 1, 'without growing the stack'); assert.equal(st().topic, 'IdeModule:a'); assert.match(head(), /^a/, 'the details show the new one');
+  w.write(SHIP, 'picked', { id: null, time: w.t + 3 }); assert.equal(selOf(), null, 'empty space clears'); assert.equal(st().stack.length, 0, 'and the details page is gone'); assert.equal(w.n('DomNode:ide:topic').hidden, true);
+  w.write(SHIP, 'picked', { id: 'a', time: w.t + 4 }); w.write(SHIP, 'key', { key: 'Escape', time: w.t + 5 }); assert.equal(selOf(), null, 'Escape clears the selection'); assert.equal(st().stack.length, 0);
+  w.write(SHIP, 'picked', { id: 'a', time: w.t + 6 }); w.write('DomNode:ide:topic:x', 'clicked', w.t + 7); assert.equal(selOf(), null, 'Close clears it'); assert.equal(st().stack.length, 0);
+  w.write(SHIP, 'picked', { id: 'a', time: w.t + 8 }); w.write('DomNode:shell:back', 'clicked', w.t + 9); assert.equal(selOf(), null, 'Back clears it');
+  w.write(SHIP, 'picked', { id: 'a', time: w.t + 10 }); w.write(SHIP, 'key', { key: 'Enter', time: w.t + 11 }); assert.equal(st().topic, 'IdeIn:a', 'Enter on the selected part enters it'); w.write(SHIP, 'key', { key: 'Escape', time: w.t + 12 }); assert.equal(st().topic, 'IdeModule:a', 'Escape: entered -> selected'); assert.equal(selOf(), 'a'); w.write(SHIP, 'key', { key: 'Escape', time: w.t + 13 }); assert.equal(selOf(), null, 'selected -> nothing'); assert.equal(st().stack.length, 0);
+});
 scenario('a click on the part whose page is already in front pushes nothing again (a double-click is two clicks and an enter)', () => {
   const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.write(SHIP, 'picked', { id: 'a', time: w.t + 2 }); w.write(SHIP, 'picked', { id: 'a', time: w.t + 3 });
-  assert.equal(w.n('Shell:main').stack.length, 1); w.write(SHIP, 'picked', { id: 'b', time: w.t + 4 }); assert.equal(w.n('Shell:main').stack.length, 2, 'another part is another page');
+  assert.equal(w.n('Shell:main').stack.length, 1); w.write(SHIP, 'picked', { id: 'b', time: w.t + 4 }); assert.equal(w.n('Shell:main').stack.length, 1, 'another part replaces the page (the stack does not grow)');
 });
 
 scenario('the grid is its own switch: a button (aria-pressed) writes NowView:main.grid, the canvas value carries it for both styles, an outside write to the owner reaches it, and the style switch does not change it', () => {

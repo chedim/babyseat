@@ -148,15 +148,15 @@ scenario('a click picks the right module in a fixed camera (looking down: nothin
   assert.ok(ok >= built.parts.length * 0.85, `the part under the point is the module: ${ok} of ${built.parts.length}`);
   assert.equal(t.sc.pickAt(3, 3), -1, 'the sky is no part');
 });
-scenario('a single click does nothing (no pick, no camera move, no frame); a double-click opens the part; a drag orbits and is not a click', () => {
+scenario('a click SELECTS the part (a second click on it, or on empty space, unselects; another tile moves the selection; a double-click enters); a drag orbits and is not a click', () => {
   const picks = [], opened = [], t = canvas({ picks }); t.sc.opt.onopen = (n) => opened.push(n); t.sc.set({ mods: MODS, sel: null }); OUT(t.sc, { pitch: 1.45, yaw: 0 }); t.sc.draw(); t.flush();
-  const at = (q) => project(t.sc.cam, 900, 600, [q.top[0], q.top[1] * 0.5, q.top[2]]), p = buildParts({ mods: MODS }).parts.find((q) => t.sc.pickAt(...at(q)) === q.mi), s = at(p), cam0 = JSON.stringify(t.sc.cam);
-  for (let k = 0; k < 2; k++) { t.ev.pointerdown({ clientX: s[0], clientY: s[1] }); t.ev.pointermove({ clientX: s[0] + 2, clientY: s[1] + 1 }); t.ev.pointerup({ clientX: s[0] + 2, clientY: s[1] + 1 }); }
-  assert.deepEqual(picks, [], 'two clicks pick nothing'); assert.deepEqual(opened, []); assert.equal(JSON.stringify(t.sc.cam), cam0, 'and move nothing'); assert.equal(t.raf.length, 0, 'no pan frame is asked');
-  t.ev.pointerdown({ clientX: 3, clientY: 3 }); t.ev.pointerup({ clientX: 3, clientY: 3 }); assert.deepEqual(picks, [], 'empty space too');
-  t.ev.dblclick({ clientX: s[0], clientY: s[1] }); assert.deepEqual(opened, [p.m.n], 'the double-click acts');
+  const at = (q) => project(t.sc.cam, 900, 600, [q.top[0], q.top[1] * 0.5, q.top[2]]), ps = buildParts({ mods: MODS }).parts.filter((q) => t.sc.pickAt(...at(q)) === q.mi), p = ps[0], p2 = ps[1], s = at(p), cam0 = JSON.stringify(t.sc.cam);
+  const tap = (q, detail = 1) => { t.ev.pointerdown({ clientX: q[0], clientY: q[1] }); t.ev.pointerup({ clientX: q[0], clientY: q[1] }); t.ev.click({ detail, clientX: q[0], clientY: q[1] }); };
+  tap(s); assert.deepEqual(picks, [p.m.n], 'a click selects'); assert.equal(JSON.stringify(t.sc.cam), cam0, 'and moves nothing'); tap(s, 2); assert.equal(picks.length, 1, 'the second click of a double-click does nothing more');
+  t.sc.set({ mods: MODS, sel: p.m.n }); t.sc.draw(); const s2 = at(p2); tap(s); assert.deepEqual(picks.slice(1), [null], 'a click on the selected tile unselects'); tap(s2); assert.deepEqual(picks.slice(2), [p2.m.n], 'another tile selects that one');
+  tap([3, 3]); assert.deepEqual(picks.slice(3), [null], 'empty space clears'); t.ev.dblclick({ clientX: s[0], clientY: s[1] }); assert.deepEqual(opened, [p.m.n], 'the double-click enters'); const n0 = picks.length;
   const yaw = t.sc.cam.yaw; t.ev.pointerdown({ clientX: s[0], clientY: s[1] }); t.ev.pointermove({ clientX: s[0] + 30, clientY: s[1] }); t.ev.pointerup({ clientX: s[0] + 30, clientY: s[1] });
-  assert.equal(picks.length, 0); assert.notEqual(t.sc.cam.yaw, yaw, 'a drag orbits'); assert.equal(t.raf.length, 1, 'one frame is asked, not one per move');
+  assert.equal(picks.length, n0, 'a drag picks nothing'); assert.notEqual(t.sc.cam.yaw, yaw, 'a drag orbits'); assert.equal(t.raf.length, 1, 'one frame is asked, not one per move');
   const d = t.sc.cam.dist; t.ev.wheel({ deltaY: 300, preventDefault() {} }); assert.ok(t.sc.cam.dist > d, 'the wheel zooms');
 });
 scenario('a drag owns the pointer: captured, not left to the browser, the selection cleared, no text selection for its length, and every way out gives it back', () => {

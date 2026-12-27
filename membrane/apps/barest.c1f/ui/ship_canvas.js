@@ -447,6 +447,7 @@ export class ShipCanvas {
     on('pointercancel', (e) => { this.release(e); this.down = null; });
     on('lostpointercapture', (e) => this.release(e));
     on('pointerleave', () => this.pleave());
+    on('click', (e) => this.click(e));
     on('dblclick', (e) => { const n = this.name(this.pickAt(...this.xy(e))); if (n && this.opt.onopen) this.opt.onopen(n); });   // the browser's own double-click: it enters the part (no timer, no threshold here)
     on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.wheel(e.deltaY); }, { passive: false });
     on('keydown', (e) => this.key(e));
@@ -586,7 +587,12 @@ export class ShipCanvas {
     else if (h >= 0) this.placeTip(this.cl[0], this.cl[1]);   // the same room: its tooltip follows the pointer, nothing is drawn
   }
   pup(p) {
-    const d = this.down; this.down = null;
+    const d = this.down; this.down = null; this.wasClick = !!d && !d.moved;
+  }
+  /** the click (the browser's `click` with detail 1 after a press that was not a drag): it selects the part under the pointer, unselects it when it is the selected one, and clears on empty space */
+  click(e) {
+    if (!this.wasClick || e.detail > 1) return; this.wasClick = false;
+    const n = this.name(this.pickAt(...this.xy(e))); if (this.opt.onpick) this.opt.onpick(n && this.v && n === this.v.sel ? null : n);
   }
   pleave() { this.down = null; this.ptr = null; this.zone = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
   /** the wheel: inside a cage it UN-LAYERS in steps (docs/babyide.md, "The wheel un-layers"); anywhere else it zooms */

@@ -175,6 +175,10 @@ IdeView.gridp getter: 'true' if ${'NowView:main'}['grid'] == True else 'false'
 IdeView.gridp on-setter ide-grid-ui:
   WHEN this.son:
     ('DomNode:ide:grid').aria-pressed = this.gridp
+-- the breadcrumb is the way home when the shell's tabs are not shown: a click on it is the Home tab's click
+DomNode.clicked on-setter ide-crumb-click:
+  WHEN this.eid == 'DomNode:ide:crumb' and this.clicked != None:
+    ('DomNode:shell:nav:home').clicked = this.clicked
 DomNode.clicked on-setter ide-grid-click:
   WHEN this.eid == 'DomNode:ide:grid' and this.clicked != None:
     ('NowView:main').grid = not (${'NowView:main'}['grid'] == True)
@@ -201,7 +205,9 @@ NowView.on on-setter station-draw:
     ('DomNode:ide:sbar').tag = 'div'
     ('DomNode:ide:sbar').class = 'ide-bar'
     ('DomNode:ide:crumb').parent = 'DomNode:now:root'
-    ('DomNode:ide:crumb').tag = 'span'
+    ('DomNode:ide:crumb').tag = 'button'
+    ('DomNode:ide:crumb').type = 'button'
+    ('DomNode:ide:crumb').aria-label = 'Back to the whole project'
     ('DomNode:ide:crumb').class = 'ide-crumb'
     ('DomNode:ide:crumb').text = 'Project'
     ('DomNode:ide:styl').parent = 'DomNode:ide:sroot'
@@ -274,18 +280,31 @@ DomNode.opened on-setter ide-ship-open:
 DomNode.key on-setter ide-ship-esc:
   WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] != None:
     ('Shell:main').pop = (${'Shell:main'}['pop'] or 0) + 1
+  ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['sel'] != None:
+    ('IdeView:main').hit = {'n': None, 't': ${this.key}['time']}
+  ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Enter' and ${'IdeView:main'}['inn'] == None and ${'IdeView:main'}['sel'] in ${'IdeView:main'}['enterable']:
+    ('Shell:main').push = {'view': 'now', 'topic': 'IdeIn:' + str(${'IdeView:main'}['sel']), 'at': ${this.key}['time']}
 
 -- a part, opened from the ship or from its list of parts: it is the topic of an activity pushed on the shell's stack (the Now page, the chat); empty space clears the selection
 IdeView.hit on-setter ide-hit:
   WHEN this.hit != None and this.inn != None:
     this.csel = ${this.hit}['n']
+  ELSE WHEN this.hit != None and ${this.hit}['n'] == None and startswith(str(${'Shell:main'}['topic'] or ''), 'IdeModule:'):
+    ('Shell:main').pop = (${'Shell:main'}['pop'] or 0) + 1
   ELSE WHEN this.hit != None and ${this.hit}['n'] == None:
     this.sel = None
   ELSE WHEN this.hit != None and ${'Shell:main'}['topic'] == 'IdeModule:' + str(${this.hit}['n']):
     this.sel = ${this.hit}['n']
+  ELSE WHEN this.hit != None and startswith(str(${'Shell:main'}['topic'] or ''), 'IdeModule:'):
+    this.sel = ${this.hit}['n']
+    ('Shell:main').stack = concat(head(${'Shell:main'}['stack'], len(${'Shell:main'}['stack']) - 1), [{'view': 'now', 'topic': 'IdeModule:' + str(${this.hit}['n'])}])
   ELSE WHEN this.hit != None:
     this.sel = ${this.hit}['n']
     ('Shell:main').push = {'view': 'now', 'topic': 'IdeModule:' + str(${this.hit}['n']), 'at': ${this.hit}['t']}
+-- the selection follows its details page: when `IdeModule:<m>` leaves the stack (Back, Close, Escape, a click on empty space) and the view is not inside a part, the selection goes with it
+IdeView.tmod on-setter ide-sel-follow:
+  WHEN this.tmod == None and not startswith(str(${'Shell:main'}['topic'] or ''), 'IdeIn:') and this.sel != None:
+    this.sel = None
 
 DomNode.clicked on-setter ide-ship-click:
   WHEN startswith(this.eid, 'DomNode:ide:sc:') and this.clicked != None:
@@ -315,7 +334,7 @@ IdeView.tp on-setter ide-topic:
     ('DomNode:ide:topic:x').tag = 'button'
     ('DomNode:ide:topic:x').type = 'button'
     ('DomNode:ide:topic:x').class = 'ide-chip'
-    ('DomNode:ide:topic:x').text = 'Close'
+    ('DomNode:ide:topic:x').text = '×'
     ('DomNode:ide:topic:x').aria-label = 'Close the component page and go back'
     FOR r IN ${this.tp}['rows'] or []:
       (${r}['k']).parent = 'DomNode:ide:topic'

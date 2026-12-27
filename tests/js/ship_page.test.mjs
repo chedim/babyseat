@@ -56,6 +56,7 @@ try {
   assert.equal((await call('api.state()')).view, 'now', 'the chat is home');
   await call(`api.feed(${JSON.stringify(DATA)})`); await sleep(400);
   assert.equal(await call('api.ship().built.style'), 'cage', 'a fresh page opens in the cage'); await call(`(() => api.pack('NowView:main', 'surround', 'station'))()`); await sleep(500);   // the station tests below start from the outside look
+  let cageFs = null;
   let ltFeed = await call('window.__lt.slice()'); assert.ok(ltFeed.every((x) => x < 250), 'laying out the station (a derived camera, 76 rooms) is one task under 250 ms: ' + ltFeed);
   const main = await call(`(() => { const r = document.querySelector('.nv-main').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`);
   const inMain = (x, y) => x > main[0] && x < main[0] + main[2] && y > main[1] && y < main[1] + main[3];
@@ -84,9 +85,10 @@ try {
   assert.ok(tip && tip.shown && !tip.hidden, 'the tooltip is shown on hover'); assert.equal(tip.pe, 'none'); assert.ok(tip.text.startsWith(at.name), tip.text); assert.match(tip.text, /State: .*\nImports: \d+\nImported by: \d+/);
   assert.ok(tip.x >= 0 && tip.y >= 0 && tip.x + tip.w <= tip.vw && tip.y + tip.h <= tip.vh, 'inside the viewport'); assert.equal(tip.hover, at.name, 'Station:main.hover'); assert.ok(tip.desc);
   await shot('tooltip.png');
-  // a single click does nothing (no selection, no push, the camera where it was)
+  // a single click SELECTS (the details on the stack, the camera where it was); a second click on it unselects
   const cam0 = await call('JSON.stringify(api.ship().cam)'); await mouse('mousePressed', X, Y); await mouse('mouseReleased', X, Y); await sleep(250);
-  let st = await call('api.state()'); assert.equal(st.stack.length, 0, 'a click pushes nothing'); assert.equal(await call('api.ship().v.sel'), null, 'and selects nothing'); assert.equal(await call('JSON.stringify(api.ship().cam)'), cam0, 'and moves nothing');
+  let st = await call('api.state()'); assert.equal(st.stack.length, 1, 'a click selects: the details page is on the stack'); assert.equal(await call('api.ship().v.sel'), at.name, 'the part is selected'); assert.equal(await call('JSON.stringify(api.ship().cam)'), cam0, 'and the camera does not move');
+  await mouse('mousePressed', X, Y); await mouse('mouseReleased', X, Y); await sleep(250); st = await call('api.state()'); assert.equal(st.stack.length, 0, 'a click on the selected tile unselects'); assert.equal(await call('api.ship().v.sel'), null);
   // the double-click is the one action: a part with classes is entered (its classes are the rooms, Back and Escape leave), the others open their component page; the list of parts reaches the page without the canvas
   const hasCl = mods.find((m) => m.name === at.name).classes.length > 0;
   const dbl = async () => { await mouse('mouseMoved', X, Y, { buttons: 0 }); await mouse('mousePressed', X, Y, { clickCount: 1 }); await mouse('mouseReleased', X, Y, { clickCount: 1 }); await mouse('mousePressed', X, Y, { clickCount: 2 }); await mouse('mouseReleased', X, Y, { clickCount: 2 }); await sleep(500); };
@@ -95,7 +97,7 @@ try {
     st = await call('api.state()'); assert.equal(st.topic, 'IdeIn:' + at.name); assert.equal(st.back, true, 'the shell\'s Back is shown inside');
     const inside = await call('api.ship().v.mods.map((m) => m.n)'); assert.deepEqual(inside, mods.find((m) => m.name === at.name).classes.map((c) => c.n), 'the classes are the rooms');
     await shot('inside-map.png');
-    await call(`(() => api.pack('DomNode:ide:ship', 'key', { key: 'Escape', time: 1 }))()`); await sleep(400); st = await call('api.state()'); assert.equal(st.stack.length, 0, 'Escape leaves the part');
+    await call(`(() => api.pack('DomNode:ide:ship', 'key', { key: 'Escape', time: 1 }))()`); await sleep(400); st = await call('api.state()'); assert.equal(st.topic, 'IdeModule:' + at.name, 'Escape leaves the part (back to selected)'); await call(`(() => api.pack('DomNode:ide:ship', 'key', { key: 'Escape', time: 2 }))()`); await sleep(400); st = await call('api.state()'); assert.equal(st.stack.length, 0, 'the next Escape unselects');
     await call(`(() => api.pack('IdeView:main', 'hit', { n: '${at.name}', t: 5 }))()`); await sleep(300);   // the list of parts: the same write as its button
   }
   st = await call('api.state()');
@@ -132,8 +134,17 @@ try {
   const cg = await call(`(() => { const r = (q) => { const e = document.querySelector(q); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, d: getComputedStyle(e).display }; }; const m = r('.nv-main'), c = r('.ide-corner'), W = innerWidth, H = innerHeight, top = document.elementFromPoint(W / 2, H / 2); return { m, c, W, H, centre: top && top.className, canvas: top && top.tagName }; })()`);
   assert.ok(cg.m.l < 40 && cg.m.b > cg.H - 40 && cg.m.r < cg.W * 0.5, 'the chat box sits in the bottom-left corner of the cage view: ' + JSON.stringify(cg.m)); assert.equal(cg.canvas, 'CANVAS', 'the middle of the screen is the canvas, not the chat: ' + cg.centre);
   assert.equal(cg.c && cg.c.d, 'none', 'the legend, Look, Grid and the filter chips are not shown in the cage view');
+  const cgx = await call(`(() => { const r = (q) => { const e = document.querySelector(q); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, w: b.width, h: b.height, d: getComputedStyle(e).display, fs: getComputedStyle(e).fontSize }; }; return { nav: r('.bar .nav'), rail: r('.nv-rail'), main: r('.nv-main'), topic: r('.ide-topic'), crumb: r('.ide-crumb'), ta: r('.nv-box textarea'), W: innerWidth, H: innerHeight }; })()`);
+  { const vis = await call(`[...document.querySelectorAll('button')].filter((b) => ['Home', 'Timeline', 'Map'].includes(b.textContent.trim()) && b.getClientRects().length > 0).map((b) => b.textContent + '@' + (b.parentElement.className || b.parentElement.tagName))`); assert.deepEqual(vis, [], 'no Home / Timeline / Map button is visible in the cage view: ' + vis); }
+  assert.equal(cgx.nav.d, 'none', 'no Home / Timeline / Map tabs in the cage view'); assert.equal(cgx.rail && cgx.rail.d, 'none', 'no "right now" rail in the cage view');
+  assert.ok(cgx.main.w >= 0.3 * cgx.W && cgx.main.h >= 0.4 * cgx.H, 'the chat box is about a third of the width and 40 % or more of the height: ' + JSON.stringify(cgx.main)); cageFs = cgx.ta && cgx.ta.fs;
+  assert.ok(cgx.topic && cgx.topic.t >= cgx.crumb.b && cgx.topic.r <= 0.4 * cgx.W && cgx.topic.b <= 0.55 * cgx.H && cgx.topic.l < 40, 'the details panel is top-left under the breadcrumb: ' + JSON.stringify(cgx.topic) + JSON.stringify(cgx.crumb));
+  await send('Emulation.setDeviceMetricsOverride', { width: 900, height: 600, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+  { const m9 = await call(`(() => { const b = document.querySelector('.nv-main').getBoundingClientRect(); return [b.width, b.height, innerWidth, innerHeight]; })()`); assert.ok(m9[0] >= 0.3 * m9[2] && m9[1] >= 0.4 * m9[3], 'the chat box in proportion at 900x600: ' + m9); }
+  await send('Emulation.setDeviceMetricsOverride', { width: 1200, height: 800, deviceScaleFactor: 1, mobile: false }); await sleep(300);
   await call(`(() => api.pack('NowView:main', 'surround', 'nonsense'))()`); await sleep(400);
   assert.equal(await call('api.ship().built.style'), 'cage', 'an unknown style is the default, the cage'); await call(`(() => api.pack('NowView:main', 'surround', 'station'))()`); await sleep(500);
+  { const fsS = await call(`getComputedStyle(document.querySelector('.nv-box textarea')).fontSize`); assert.equal(fsS, cageFs, 'the chat text is the same size in the cage and in the station'); }
   { const mm = await call(`(() => { const b = document.querySelector('.nv-main').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2, innerWidth / 2, innerHeight / 2]; })()`); assert.ok(Math.abs(mm[0] - mm[2]) < 4 && Math.abs(mm[1] - mm[3]) < 4, 'the station keeps the centre panel'); assert.notEqual(await call(`getComputedStyle(document.querySelector('.ide-corner')).display`), 'none', 'and its corner'); } 
   ltFeed = await call('window.__lt.slice()'); assert.ok(ltFeed.every((x) => x < 400), 'laying out another style is one task under 400 ms: ' + ltFeed);
   const main2 = await call(`(() => { const r = document.querySelector('.nv-main').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`); assert.deepEqual(main2, main, 'the panel is the same box');
