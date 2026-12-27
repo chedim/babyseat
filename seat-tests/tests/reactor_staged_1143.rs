@@ -1357,17 +1357,6 @@ fn what_an_edit_routes_to_say_is_the_input_of_say_and_say_is_asked_next() {
     assert_eq!(h.get(&r, "via"), json!("account"), "a reply made when nobody waited is an account");
     assert!(!h.get("membrane::Chat:main", "recent").to_string().contains("n is five now"), "the conversation view leaves accounts out");
 }
-#[test]
-fn a_worker_that_names_say_is_refused() {
-    let h = host();
-    staged(&h);
-    h.born("Reactor:w", "Reactor", props(json!({"server": "claude", "returns": "text", "report_to": "ForkReport:w", "stack": [{"t": "Thing:a", "c": "", "x": "", "u": "", "k": "fork"}]})), "person");
-    h.pump();
-    let o = h.get("Reactor:w", "open");
-    say(&h, o.as_str().unwrap(), json!([["Thing:a", "", "chat"]]));
-    assert!(h.get("Reactor:w", "smist").to_string().contains("never names `chat`"), "{}", h.get("Reactor:w", "smist"));
-}
-
 // ---- the say question does not wear the function's name, so the answer does not begin with it ----
 #[test]
 fn the_say_question_does_not_wear_the_function_name_as_a_heading() {
@@ -2180,4 +2169,42 @@ fn a_fork_target_that_is_a_blob_of_text_is_refused_in_one_line() {
     assert_eq!(h.get("Reactor:1", "sname"), json!("fork"));
     say(&h, "Reactor-1-5", json!([["look at it", "", blob(), ""]]));
     one_line_refusal(&h, "the entity of the fork");
+}
+
+// ---- a worker that names `chat` ends; an account nobody waits for starts no round (docs/reactor.md, "The chat stage") ----
+/// the 12-26 case: one fork ran 463 rounds and 85 of them were refused for naming `chat`; the refusal is its result and it ends
+#[test]
+fn a_fork_that_names_chat_ends_with_the_refusal_as_its_result() {
+    let h = host();
+    staged(&h);
+    h.born("Reactor:w", "Reactor", props(json!({"server": "claude", "returns": "text", "report_to": "ForkReport:w", "stack": [{"t": "Thing:a", "c": "", "x": "", "u": "", "k": "fork"}]})), "person");
+    h.pump();
+    let o = h.get("Reactor:w", "open");
+    say(&h, o.as_str().unwrap(), json!([["Thing:a", "", "chat"]]));
+    let t = h.get("ForkReport:w", "text");
+    let t = t.as_str().unwrap_or("");
+    assert!(t.starts_with("failed:") && t.contains("never names `chat`"), "the refusal is the result its caller reads: {t:?}");
+    assert!(!h.exists("Reactor:w"), "the fork is over");
+    assert_eq!(h.get("Reactor:w", "open"), J::Null, "and is not asked again");
+}
+
+/// the words a `chat` stage says while nobody waits are an account: they move nothing the model is shown, so no round starts for them
+#[test]
+fn an_account_nobody_waits_for_is_not_a_change_the_next_question_shows() {
+    let h = chat_reactor();
+    nobody_waits(&h);
+    answer(&h, json!([["Thing:a", "", "chat"]]));
+    assert_eq!(sname(&h), json!("chat"), "the model routed it to chat");
+    answer(&h, json!("n is one"));
+    assert_eq!(replies(&h).len(), 1, "the account is posted");
+    let r = replies(&h)[0].clone();
+    assert_eq!(h.get(&r, "via"), json!("account"));
+    for _ in 0..6 { if sname(&h) == json!("advance") { break; } answer(&h, json!([])); }
+    assert_eq!(sname(&h), json!("advance"));
+    answer(&h, json!([["nothing more", "true"]]));
+    h.pump();
+    let q = user(&h, open_of(&h).as_str().unwrap());
+    assert!(q.contains("Nothing changed since your last turn."), "the account is not a change: {q}");
+    assert!(!q.contains("n is one"), "and it is not shown to the model as a turn: {q}");
+    assert!(!h.get("membrane::Chat:main", "smoved").to_string().contains("n is one"), "an account is not part of what moved");
 }

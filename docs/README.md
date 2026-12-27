@@ -30,6 +30,7 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 |---|---|
 | [porting-brief.md](porting-brief.md) | the rules for c1f and Rust work (read first) |
 | [reactor.md](reactor.md) | the Reactor class, the reactive I: one target shown with `old -> new`, the `edit` stack, a reasoned ref to a missing entity creates it (designed, not built) |
+| [machine.md](machine.md) | what the seat keeps about the computer it runs on: `Machine:self` (vendor, model, os, kernel, ram), written from the machine-info program the os peer ran, shown in the banner |
 | [stage-machine.md](stage-machine.md) | the data routes itself: every call names the stage that gets its result from a short allowed list, the seat enforces the list, the table of stages is plain data, the default is today's loop (designed, not built) |
 | [messenger.md](messenger.md) | the chat as a flat messenger: the reactor's SIGNAL wake (`Vm:<ns>.unprocessed`/`beat`), how it answers by writing the message itself and links it into the chat's two-way list, AIAO, the recall window, the shell channel; what is gone |
 | [logview.md](logview.md) | the boundary log as a view: what entered the VM (the journal's outside writes), read by a peer from its own cursor as small records, the cursor in the peer's namespace |
