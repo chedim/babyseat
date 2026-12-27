@@ -388,6 +388,7 @@ export class ShipCanvas {
     on('pointercancel', (e) => { this.release(e); this.down = null; });
     on('lostpointercapture', (e) => this.release(e));
     on('pointerleave', () => this.pleave());
+    on('dblclick', (e) => { const n = this.name(this.pickAt(...this.xy(e))); if (n && this.opt.onopen) this.opt.onopen(n); });   // the browser's own double-click: it enters the part (no timer, no threshold here)
     on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.zoom(e.deltaY); }, { passive: false });
     on('keydown', (e) => this.key(e));
     if (globalThis.document && globalThis.document.addEventListener) globalThis.document.addEventListener('visibilitychange', () => { if (this.hidden()) this.release(); else if (this.dirty) this.draw(); });
@@ -402,7 +403,7 @@ export class ShipCanvas {
   }
   showTip(i) {
     const t = this.tip, p = this.built && this.built.parts[i]; if (!t || !p) return;
-    const m = p.m; t.textContent = `${m.n} · ${m.k || ''}\nState: ${m.s || 'stable'}\nImports: ${(m.i || []).length}\nImported by: ${(m.u || []).length}`; t.hidden = false;
+    const m = p.m; t.textContent = Array.isArray(m.tip) ? m.tip.join('\n') : `${m.n} · ${m.k || ''}\nState: ${m.s || 'stable'}\nImports: ${(m.i || []).length}\nImported by: ${(m.u || []).length}`; t.hidden = false;
     if (t.id === undefined || t.id === '') t.id = 'ide-station-tip'; if (this.cv.setAttribute) this.cv.setAttribute('aria-describedby', t.id);
     this.placeTip(this.cl[0], this.cl[1]);
   }

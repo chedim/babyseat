@@ -13,7 +13,7 @@ fn fixture() -> std::path::PathBuf {
     for d in ["membrane/packs", "membrane/apps/x.c1f", "docs"] { std::fs::create_dir_all(root.join(d)).unwrap(); }
     let w = |p: &str, t: &str| std::fs::write(root.join(p), t).unwrap();
     w("membrane/packs/a.c1f", "PACK a 1\nIMPORT boot 1\n");
-    w("membrane/packs/b.c1f", "PACK b 1\nIMPORT a 1\nIMPORT dom 1\n-- IMPORT notme 1\n");
+    w("membrane/packs/b.c1f", "PACK b 1\nIMPORT a 1\nIMPORT dom 1\n-- IMPORT notme 1\nBee.size getter: 1\nBee.size on-setter bee-size:\n  WHEN this.size != None:\n    this.seen = 1\nBee.name getter: 'b'\nHive.rooms getter: 2\n-- Ghost.x getter: 3\n");
     w("membrane/apps/x.c1f/x.c1f", "PACK x 1\nIMPORT b 1\nIMPORT x_view 1\n");
     w("membrane/apps/x.c1f/x_view.c1f", "PACK x_view 1\nIMPORT a 1\nIMPORT shell_view 1\n");
     w("docs/a.md", "# a\n");
@@ -124,4 +124,18 @@ fn this_repository_reads_too() {
     assert_eq!(h.get("IdeModule:pm", "kind"), json!("app")); assert_eq!(h.get("IdeModule:chat", "kind"), json!("pack"));
     assert!(names(h.get("IdeModule:boot", "used_by")).contains(&"pm".to_string()));
     until(&h, "pm's docs page", || h.get("IdeModule:pm", "doc") == json!("docs/pm.md"));
+}
+
+#[test]
+fn a_module_lists_its_classes_and_their_getters_and_setters_from_its_own_text() {
+    let (h, _r) = loaded();
+    until(&h, "the classes", || h.get("IdeModule:b", "classes") != J::Null && h.get("IdeModule:b", "classes") != json!([]));
+    let cs = h.get("IdeModule:b", "classes");
+    let c: Vec<String> = cs.as_array().unwrap().iter().map(|x| x["n"].as_str().unwrap().to_string()).collect();
+    assert_eq!(c, ["Bee", "Hive"], "the classes in the order they appear; a comment declares none");
+    assert_eq!(names(cs[0]["g"].clone()), ["name", "size"], "a getter and a setter of one property are one name");
+    assert_eq!(names(cs[1]["g"].clone()), ["rooms"]);
+    assert_eq!(h.get("IdeModule:a", "classes"), json!([]), "a pack with no declaration has none");
+    let d = h.get("IdeBoard:main", "data");
+    assert_eq!(d["modules"].as_array().unwrap().iter().find(|r| r["id"] == "b").unwrap()["classes"][0]["n"], "Bee", "the board carries them");
 }

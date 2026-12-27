@@ -62,6 +62,8 @@ try {
     clock: (on) => { if (on) host.run_clock(100); else host.stop_clock(); },
     turn: async (yaw, pitch) => { pack('HeadView:main', 'yaw', yaw); pack('HeadView:main', 'pitch', pitch); await frame(); await frame(); },
     mood: async (word, dials) => { pack('NowView:main', 'st', { mood_word: word, mood: dials || null }); await frame(); await frame(); },
+    surround: async (v) => { pack('NowView:main', 'surround', v); { const n = document.querySelector('.nowview'); if (n) { if (v) n.setAttribute('data-surround', v); else n.removeAttribute('data-surround'); } } await frame(); await frame(); },
+    hd: () => { const c = document.querySelector('.nv-headcells'), h = c && c.closest('.nv-head'); return { shown: !!(h && h.getBoundingClientRect().width > 0), headVal: String(host.f.get('DomNode:now:head:cells')).includes('"ck"') }; },
     speaking: async (on) => { pack('VoicePage:main', 'speaking', on); await frame(); },
   };
   res.chat = snap();

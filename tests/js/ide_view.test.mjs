@@ -43,7 +43,7 @@ const DATA = {
   modules: [
     mod('cliffvm', { kind: 'engine', layer: 0, used_by: ['a', 'b', 'x'] }),
     mod('graphlink-os', { kind: 'peer', layer: 0, state: 'parked', note: 'later' }),
-    mod('a', { imports: ['cliffvm'], used_by: ['b', 'x'], doc: 'docs/a.md', since: T0 - 3 * DAY, commits: [{ h: 'c2', at: T0 - DAY, s: 'x gets a view' }, { h: 'c1', at: T0 - 3 * DAY, s: 'first a' }] }),
+    mod('a', { classes: [{ n: 'Alpha', g: ['one', 'two'] }, { n: 'Beta', g: ['x'] }], imports: ['cliffvm'], used_by: ['b', 'x'], doc: 'docs/a.md', since: T0 - 3 * DAY, commits: [{ h: 'c2', at: T0 - DAY, s: 'x gets a view' }, { h: 'c1', at: T0 - 3 * DAY, s: 'first a' }] }),
     mod('b', { imports: ['a', 'cliffvm'], used_by: ['x'], state: 'being rebuilt', note: 'new door', branch: 'main', worked_by: ['babyclaude'], dirty: true }),
     mod('x', { kind: 'app', layer: 2, state: 'under construction', imports: ['a', 'b'], dirty: true }),
   ],
@@ -221,6 +221,24 @@ scenario('a surround written from outside (the seat writes the page\'s own entit
   w.write('NowView:main', 'surround', 'building'); assert.equal(st(), 'building'); w.write('NowView:main', 'surround', 'station'); assert.equal(st(), 'station'); w.write('NowView:main', 'surround', 'building'); assert.equal(st(), 'building');
   w.write(B('station'), 'clicked', w.t + 1); assert.equal(st(), 'station'); w.write('NowView:main', 'surround', 'building'); assert.equal(st(), 'building'); w.write('NowView:main', 'surround', 'station'); assert.equal(st(), 'station');
   assert.equal(w.n(B('station'))['aria-pressed'], 'true'); assert.equal(w.n(B('building'))['aria-pressed'], 'false');
+});
+
+scenario('a double-click on a part ENTERS it: the same chat panel stays, the stack gets {now, IdeIn:<module>}, the canvas shows its classes as rooms; a click inside selects a class (the project selection is kept); Back and Escape leave', () => {
+  const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); assert.equal(w.n(SHIP).ship.sel, 'a');
+  w.write(SHIP, 'opened', { id: 'b', time: w.t + 2 }); assert.equal(w.n('Shell:main').view, 'now', 'a module with no classes is not entered'); assert.equal(w.n('Shell:main').topic, 'IdeModule:a');
+  w.write(SHIP, 'opened', { id: 'a', time: w.t + 3 }); const sh = w.n('Shell:main'); assert.equal(sh.view, 'now'); assert.equal(sh.topic, 'IdeIn:a'); assert.equal(sh.stack.length, 2, 'on top of the component page'); assert.equal(w.n('DomNode:shell:back').hidden, false, 'the shell\'s Back is shown');
+  const sv = w.n(SHIP).ship; assert.deepEqual(sv.mods.map((m) => m.n), ['Alpha', 'Beta']); assert.ok(sv.mods.every((m) => m.k === 'class' && m.i.length === 0)); assert.equal(sv.sel, null, 'no class is selected yet');
+  assert.deepEqual(sv.mods[0].tip, ['Alpha · class', 'Properties: 2', 'one two']);
+  w.write(SHIP, 'picked', { id: 'Beta', time: w.t + 4 }); assert.equal(w.n(SHIP).ship.sel, 'Beta'); assert.equal(w.n('IdeView:main').sel, 'a', 'the project selection is kept');
+  assert.match(w.n('DomNode:ide:topic:head').text, /a  ·  inside/); assert.ok(JSON.stringify(w.log.filter((e) => String(e.eid).startsWith('DomNode:ide:topic:r:')).map((e) => e.new)).includes('Properties: x'));
+  w.write(SHIP, 'opened', { id: 'Beta', time: w.t + 5 }); assert.equal(w.n('Shell:main').stack.length, 2, 'nothing deeper yet');
+  w.write(SHIP, 'key', { key: 'Escape', time: w.t + 6 }); assert.equal(w.n('Shell:main').stack.length, 1); assert.equal(w.n('Shell:main').topic, 'IdeModule:a'); assert.deepEqual(w.n(SHIP).ship.mods.map((m) => m.n).includes('cliffvm'), true, 'the project again'); assert.equal(w.n(SHIP).ship.sel, 'a');
+  w.write(SHIP, 'opened', { id: 'a', time: w.t + 7 }); w.write('DomNode:shell:back', 'clicked', w.t + 8); assert.equal(w.n('Shell:main').topic, 'IdeModule:a'); assert.equal(w.n(SHIP).ship.sel, 'a'); assert.equal(w.n(SHIP).ship.mods.length, DATA.modules.length);
+});
+
+scenario('a click on the part whose page is already in front pushes nothing again (a double-click is two clicks and an enter)', () => {
+  const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.write(SHIP, 'picked', { id: 'a', time: w.t + 2 }); w.write(SHIP, 'picked', { id: 'a', time: w.t + 3 });
+  assert.equal(w.n('Shell:main').stack.length, 1); w.write(SHIP, 'picked', { id: 'b', time: w.t + 4 }); assert.equal(w.n('Shell:main').stack.length, 2, 'another part is another page');
 });
 
 console.log(n + ' scenarios passed');

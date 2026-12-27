@@ -80,6 +80,9 @@ IdeModule.texts getter: [str(${'File:' + this.root + '/' + this.path}['content']
 IdeModule.wrote getter: distinct(fold([], [concat(acc, [(words(after(l, 'IMPORT ')))[0] for l in lines(t) if startswith(l, 'IMPORT ') and len(strip(after(l, 'IMPORT '))) > 0]) for t in this.texts]))
 -- a name no module holds and no file of the app's own is a pack the engine builds in: the edge goes to `cliffvm`
 IdeModule.own getter: [(split(n, '.'))[0] for n in this.names]
+-- the classes the module's own text declares: a line that starts in column 0 with `Class.prop getter` or `Class.prop on-setter ...` (a comment, an indented line and a name with no dot are not one); each class with the names of its properties, in the order they appear
+IdeModule.decls getter: fold([], [concat(acc, [(words(l))[0] for l in lines(t) if len(l) > 0 and not startswith(l, ' ') and not startswith(l, '-') and len(words(l)) > 1 and '.' in (words(l))[0] and ((words(l))[1] == 'getter' or (words(l))[1] == 'getter:' or (words(l))[1] == 'on-setter')]) for t in this.texts])
+IdeModule.classes getter: [{'n': c, 'g': distinct([(split(d, '.'))[1] for d in this.decls if (split(d, '.'))[0] == c])} for c in distinct([(split(d, '.'))[0] for d in this.decls])]
 IdeModule.imports getter: distinct([(m if m in ${'IdeRepo:main'}['known'] else 'cliffvm') for m in this.wrote if not (m in this.own) and m != this.name])
 IdeModule.used_by getter: [x.name for x in instances('IdeModule') if this.name in x.imports]
 IdeModule.worked_by getter: [w.name for w in instances('IdeWorker') if w.at == this.eid or w.at == replace(this.eid, 'membrane::', '')]
@@ -104,5 +107,5 @@ Boot.started on-setter ide-board-born:
     ('IdeBoard:main').seq = 0
 
 -- ---- what the page reads ----
-IdeBoard.rows getter: [{'id': m.name, 'name': m.name, 'kind': m.kind, 'layer': m.layer, 'state': m.state, 'note': str(m.note or ''), 'branch': str(m.branch or ''), 'since': m.born, 'imports': m.imports, 'used_by': m.used_by, 'worked_by': m.worked_by, 'doc': m.doc, 'dirty': m.dirty, 'commits': m.last} for m in instances('IdeModule')]
+IdeBoard.rows getter: [{'id': m.name, 'name': m.name, 'kind': m.kind, 'layer': m.layer, 'state': m.state, 'note': str(m.note or ''), 'branch': str(m.branch or ''), 'since': m.born, 'imports': m.imports, 'used_by': m.used_by, 'worked_by': m.worked_by, 'doc': m.doc, 'dirty': m.dirty, 'commits': m.last, 'classes': m.classes} for m in instances('IdeModule')]
 IdeBoard.data getter: {'modules': sort_by(this.rows, 'name'), 'workers': [{'name': str(w.name or w.key), 'on': w.at} for w in instances('IdeWorker')], 'states': ['stable', 'under construction', 'being rebuilt', 'parked']}

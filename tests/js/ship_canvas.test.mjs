@@ -230,6 +230,12 @@ for (const style of ['station', 'building']) scenario('clearance (' + style + ')
   for (const p of b.parts) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const f of p.faces) for (const v of f.v) { const s = project(b.cam, REF.W, REF.H, v, B); if (!s) continue; x0 = Math.min(x0, s[0]); x1 = Math.max(x1, s[0]); y0 = Math.min(y0, s[1]); y1 = Math.max(y1, s[1]); } if (x1 > R[0] && x0 < R[2] && y1 > R[1] && y0 < R[3]) hit.push(p.m.n); }
   assert.deepEqual(hit, [], 'rooms behind the panel: ' + hit);
 });
+scenario('a dblclick (the browser\'s own event: no timer, no threshold here) on a room opens it by name, on empty space nothing; a room with a `tip` shows those lines in its tooltip', () => {
+  const t = tipCanvas('station'), opened = []; t.sc.opt.onopen = (n) => opened.push(n); const P = t.vis[0], a = t.at(P);
+  t.ev.dblclick({ clientX: a[0], clientY: a[1] }); assert.deepEqual(opened, [P.m.n]); t.ev.dblclick({ clientX: 2, clientY: 2 }); assert.deepEqual(opened, [P.m.n]);
+  const nm = t.vis[1].m.n, mods = MODS.map((m) => (m.n === nm ? { ...m, tip: [nm + ' · class', 'Properties: 2', 'one two'] } : m)); t.sc.set({ mods, style: 'station' }); t.sc.cam = { ...t.sc.cam, pitch: 1.45, yaw: 0 }; t.sc.draw();
+  const k = t.sc.built.parts.findIndex((p) => p.m.n === nm), s = t.at(t.sc.built.parts[k]); t.ev.pointermove({ clientX: s[0], clientY: s[1] }); assert.equal(t.sc.hover, k); assert.equal(t.tip.textContent, nm + ' · class\nProperties: 2\none two');
+});
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; t.sc.cam = { ...t.sc.cam, tx: p.top[0], tz: p.top[2] }; t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
   const run = (t) => { let n = 0; while (t.raf.length && n++ < 400) t.flush(); return n; };

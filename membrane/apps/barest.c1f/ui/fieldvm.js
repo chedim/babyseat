@@ -7,7 +7,7 @@
 //   parent  the DomNode it sits in (the mount's root when empty)
 //   class, title, hidden, style, src, href, onclick ...: any other property is the element's own property, or its attribute (no table, nothing refused)
 //   scene: on a canvas, the page's 3D view (scene.js) draws {peers: [{id, title, n, bad, sub}], edges: [{a, b, w}], pulses: [{k, a, b}], follow}; `avoid` names the DomNode whose box nothing is drawn under; a click on a peer is written back as `picked` {id, time}.
-//   ship: on a canvas, the page's project-as-a-ship (ship_canvas.js) draws {mods: [{n, l, k, s, i, u, w, d}], sel, pick} in 3D; the part under the pointer is written back as `hovered` {id, time} only when it changes (id null: none); a press on a part is written back as `picked` {id: the module's name, time} (id null: empty space); null clears it
+//   ship: on a canvas, the page's project-as-a-ship (ship_canvas.js) draws {mods: [{n, l, k, s, i, u, w, d}], sel, pick} in 3D; the part under the pointer is written back as `hovered` {id, time} only when it changes (id null: none); a double-click on a part is written back as `opened` {id, time}; a press on a part is written back as `picked` {id: the module's name, time} (id null: empty space); null clears it
 //   head: on a canvas, the page's head (head_canvas.js) draws {K, ck, W, H, vb, P, yaw, pitch, fill}: the character's constants, its grid, the pose and the turn a pack decided; null clears it
 //   measure: true makes the host report the element's box as `size` {w, h} (whole pixels) when it is first seen and each time it changes (a ResizeObserver); false stops it
 //   value, focused: a pack's write sets the element's value / focus (no echo; the user's caret is not clobbered)
@@ -43,7 +43,7 @@ const HTML_NS = 'http://www.w3.org/1999/xhtml', SVG_NS = 'http://www.w3.org/2000
 const VALUE_TAGS = new Set(['input', 'textarea', 'select']);          // `value` is a property there
 // the properties the HOST owns on a DomNode (a pack's write of one is no element property): what the host reads, and what it writes back
 const HOST_PROPS = new Set(['tag', 'parent', 'before', 'text', 'reload', 'copy', 'focused', 'scroll', 'call', 'get', 'set', 'listen', 'event', 'call_result', 'get_result', 'set_result', 'listen_result',
-  'clicked', 'submitted', 'key', 'pointer', 'wheel', 'error', 'retire', 'measure', 'size', 'scene', 'head', 'ship', 'avoid', 'picked', 'hovered', 'flagged']);
+  'clicked', 'submitted', 'key', 'pointer', 'wheel', 'error', 'retire', 'measure', 'size', 'scene', 'head', 'ship', 'avoid', 'picked', 'hovered', 'opened', 'flagged']);
 const JS = 'Js:';
 const JS_VERBS = new Set(['call', 'get', 'set', 'listen']);
 
@@ -635,7 +635,7 @@ class Host {
   ship(el, eid, v) {
     this.ships = this.ships || new Map();
     let h = this.ships.get(eid);
-    if (!h) { h = new ShipCanvas(el, { onpick: (id) => this.write(eid, 'picked', { id, time: this.now() }), onhover: (id) => this.write(eid, 'hovered', { id, time: this.now() }), onfail: (error) => this.write(eid, 'picked', { id: null, error, time: this.now() }) }); this.ships.set(eid, h); }
+    if (!h) { h = new ShipCanvas(el, { onpick: (id) => this.write(eid, 'picked', { id, time: this.now() }), onhover: (id) => this.write(eid, 'hovered', { id, time: this.now() }), onopen: (id) => this.write(eid, 'opened', { id, time: this.now() }), onfail: (error) => this.write(eid, 'picked', { id: null, error, time: this.now() }) }); this.ships.set(eid, h); }
     h.set(v && typeof v === 'object' ? v : null);
   }
 

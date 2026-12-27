@@ -16,11 +16,12 @@ const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const prof = mkdtempSync(path.join(tmpdir(), 'shippage-'));
 // the modules of this tree: a pack per membrane/packs/*.c1f, an app per membrane/apps/*.c1f folder, the engine; the edges are the IMPORT lines
 const mods = []; const names = new Set();
+const classesOf = (src) => { const m = new Map(); for (const l of src.split('\n')) { const x = /^([A-Z]\w*)\.(\w+) (getter|on-setter)/.exec(l); if (x) { if (!m.has(x[1])) m.set(x[1], new Set()); m.get(x[1]).add(x[2]); } } return [...m].map(([n, g]) => ({ n, g: [...g] })); };
 const imports = (src) => [...src.matchAll(/^IMPORT\s+(\S+)/gm)].map((m) => m[1]);
-for (const f of readdirSync(path.join(repo, 'membrane/packs')).filter((x) => x.endsWith('.c1f'))) { const n = f.slice(0, -4); names.add(n); mods.push({ name: n, kind: 'pack', layer: 1, imports: imports(readFileSync(path.join(repo, 'membrane/packs', f), 'utf8')) }); }
+for (const f of readdirSync(path.join(repo, 'membrane/packs')).filter((x) => x.endsWith('.c1f'))) { const n = f.slice(0, -4); names.add(n); mods.push({ name: n, kind: 'pack', layer: 1, imports: imports(readFileSync(path.join(repo, 'membrane/packs', f), 'utf8')), classes: classesOf(readFileSync(path.join(repo, 'membrane/packs', f), 'utf8')) }); }
 for (const d of readdirSync(path.join(repo, 'membrane/apps')).filter((x) => x.endsWith('.c1f'))) {
   const n = d.slice(0, -4); names.add(n); const src = readdirSync(path.join(repo, 'membrane/apps', d)).filter((x) => x.endsWith('.c1f')).map((x) => readFileSync(path.join(repo, 'membrane/apps', d, x), 'utf8')).join('\n');
-  mods.push({ name: n, kind: 'app', layer: 2, imports: imports(src) });
+  mods.push({ name: n, kind: 'app', layer: 2, imports: imports(src), classes: classesOf(src) });
 }
 for (const n of ['cliffvm', 'graphlink-fs', 'graphlink-os', 'graphlink-http']) { names.add(n); mods.push({ name: n, kind: n === 'cliffvm' ? 'engine' : 'peer', layer: 0, imports: [] }); }
 const STATES = ['stable', 'stable', 'stable', 'under construction', 'being rebuilt', 'parked'];
@@ -83,6 +84,15 @@ try {
   assert.equal(st.view, 'now', 'the component page is in the same centre panel'); assert.equal(st.topic, 'IdeModule:' + at.name); assert.equal(st.stack.length, 1); assert.equal(st.back, true);
   const tp = await call('api.topic()'); assert.equal(tp.hidden, false); assert.match(tp.text, new RegExp(at.name.replace(/[-.]/g, '.'))); assert.ok(!tp.draft, 'the composer stays empty');
   await shot('component.png'); await shot('station-selected.png');
+  // a double-click enters the part (a real double-click on the room selected above): its classes are the rooms, Back and Escape leave
+  const hasCl = mods.find((m) => m.name === at.name).classes.length > 0;
+  if (hasCl) {
+    await mouse('mouseMoved', X, Y, { buttons: 0 }); await mouse('mousePressed', X, Y, { clickCount: 1 }); await mouse('mouseReleased', X, Y, { clickCount: 1 }); await mouse('mousePressed', X, Y, { clickCount: 2 }); await mouse('mouseReleased', X, Y, { clickCount: 2 }); await sleep(500);
+    st = await call('api.state()'); assert.equal(st.topic, 'IdeIn:' + at.name); assert.equal(st.back, true, 'the shell\'s Back is shown inside');
+    const inside = await call('api.ship().v.mods.map((m) => m.n)'); assert.deepEqual(inside, mods.find((m) => m.name === at.name).classes.map((c) => c.n), 'the classes are the rooms');
+    await shot('inside.png');
+    await call(`(() => api.pack('DomNode:ide:ship', 'key', { key: 'Escape', time: 1 }))()`); await sleep(400); st = await call('api.state()'); assert.equal(st.topic, 'IdeModule:' + at.name, 'Escape leaves the part'); assert.equal(st.stack.length, 1, 'one level left: ' + JSON.stringify(st.stack));
+  } else console.log('    (the room under the test has no classes: the inside is not shown)');
   // the switch in the corner: real buttons, a real click on 'building' switches the canvas and keeps the selection
   const sw = await call(`(() => [...document.querySelectorAll('.ide-corner [role=group] button')].map((b) => [b.textContent, b.getAttribute('aria-pressed')]))()`); assert.deepEqual(sw, [['station', 'true'], ['building', 'false']]);
   const bp = await call(`(() => { const r = [...document.querySelectorAll('.ide-corner [role=group] button')][1].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);

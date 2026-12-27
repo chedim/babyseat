@@ -114,8 +114,16 @@ DomNode.clicked on-setter ide-click:
 
 
 -- ---- THE SHIP: babyide's home. A canvas draws the parts (ui/ship_canvas.js); this pack writes ONE value, `ship` {mods, sel, pick}, when the data, the selection or the filter change ----
+-- INSIDE a part (docs/babyide.md, "Inside a part"): a double-click pushes {now, IdeIn:<module>} (the chat panel stays); the canvas then shows the module's classes as rooms
+IdeView.enterable getter: [${m}['name'] for m in this.mods if len(${m}['classes'] or []) > 0]
+IdeView.inn getter: after(str(${'Shell:main'}['topic']), 'IdeIn:') if startswith(str(${'Shell:main'}['topic'] or ''), 'IdeIn:') else None
+IdeView.inrow getter: ([m for m in this.mods if ${m}['name'] == this.inn] or [None])[0]
+IdeView.inn on-setter ide-in-leave:
+  WHEN this.inn == None:
+    this.csel = None
 IdeView.shipv getter:
   WHEN not this.son: None
+  ELSE WHEN this.inn != None and this.inrow != None: {'mods': [{'n': ${c}['n'], 'l': 1, 'k': 'class', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${c}['n']) + ' · class', 'Properties: ' + str(len(${c}['g'] or [])), join(${c}['g'] or [], ' ')]} for c in (${this.inrow}['classes'] or [])], 'sel': this.csel, 'pick': None, 'style': ${'NowView:main'}['surround_style']}
   ELSE: {'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0} for m in this.mods], 'sel': this.sel, 'pick': this.pick, 'style': ${'NowView:main'}['surround_style']}
 IdeView.shipv on-setter ide-ship-value:
   WHEN this.son:
@@ -240,10 +248,23 @@ DomNode.hovered on-setter ide-ship-hover:
   WHEN this.eid == 'DomNode:ide:ship' and this.hovered != None:
     ('Station:main').hover = ${this.hovered}['id']
 
+-- a double-click on a part (the canvas writes `opened` only for a room): a module with classes is entered; nothing happens deeper yet
+DomNode.opened on-setter ide-ship-open:
+  WHEN this.eid == 'DomNode:ide:ship' and this.opened != None and ${this.opened}['id'] in ${'IdeView:main'}['enterable'] and ${'IdeView:main'}['inn'] == None:
+    ('Shell:main').push = {'view': 'now', 'topic': 'IdeIn:' + str(${this.opened}['id']), 'at': ${this.opened}['time']}
+-- Escape on the focused canvas leaves a part one level (the composer's own Escape only returns the focus: now_view.c1f now-esc)
+DomNode.key on-setter ide-ship-esc:
+  WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] != None:
+    ('Shell:main').pop = (${'Shell:main'}['pop'] or 0) + 1
+
 -- a part, opened from the ship or from its list of parts: it is the topic of an activity pushed on the shell's stack (the Now page, the chat); empty space clears the selection
 IdeView.hit on-setter ide-hit:
-  WHEN this.hit != None and ${this.hit}['n'] == None:
+  WHEN this.hit != None and this.inn != None:
+    this.csel = ${this.hit}['n']
+  ELSE WHEN this.hit != None and ${this.hit}['n'] == None:
     this.sel = None
+  ELSE WHEN this.hit != None and ${'Shell:main'}['topic'] == 'IdeModule:' + str(${this.hit}['n']):
+    this.sel = ${this.hit}['n']
   ELSE WHEN this.hit != None:
     this.sel = ${this.hit}['n']
     ('Shell:main').push = {'view': 'now', 'topic': 'IdeModule:' + str(${this.hit}['n']), 'at': ${this.hit}['t']}
@@ -259,6 +280,7 @@ IdeView.tmod getter: after(str(${'Shell:main'}['topic']), 'IdeModule:') if start
 IdeView.trow getter: ([m for m in this.mods if ${m}['name'] == this.tmod] or [None])[0]
 IdeView.tp getter:
   WHEN ${'NowView:main'}['on'] != True: {'on': False}
+  ELSE WHEN this.inn != None and this.inrow != None: {'on': True, 'mod': this.inn, 'title': str(this.inn), 'sub': 'inside', 'rows': [{'k': 'DomNode:ide:topic:r:k0', 't': 'Classes: ' + (join([str(${c}['n']) for c in (${this.inrow}['classes'] or [])], ' ') or '-')}, {'k': 'DomNode:ide:topic:r:k1', 't': ('Class: ' + str(this.csel)) if this.csel != None else 'Click a class: its getters and setters show here'}, {'k': 'DomNode:ide:topic:r:k2', 't': ('Properties: ' + (join(([${c}['g'] for c in (${this.inrow}['classes'] or []) if ${c}['n'] == this.csel] or [[]])[0], ' ') or '-')) if this.csel != None else ''}]}
   ELSE WHEN this.trow == None: {'on': True, 'mod': None}
   ELSE: {'on': True, 'mod': this.tmod, 'title': str(${this.trow}['name']), 'sub': str(${this.trow}['kind']), 'rows': [{'k': 'DomNode:ide:topic:r:k0', 't': 'State: ' + str(${this.trow}['state'])}, {'k': 'DomNode:ide:topic:r:k1', 't': 'Note: ' + str(${this.trow}['note'] or '-')}, {'k': 'DomNode:ide:topic:r:k2', 't': 'Branch: ' + str(${this.trow}['branch'] or '-')}, {'k': 'DomNode:ide:topic:r:k3', 't': 'Imports: ' + (join(${this.trow}['imports'] or [], ' ') or '-')}, {'k': 'DomNode:ide:topic:r:k4', 't': 'Imported by: ' + (join(${this.trow}['used_by'] or [], ' ') or '-')}, {'k': 'DomNode:ide:topic:r:k5', 't': 'Docs: ' + str(${this.trow}['doc'] or '-')}, {'k': 'DomNode:ide:topic:r:k6', 't': 'Working here: ' + (join(${this.trow}['worked_by'] or [], ' ') or '-')}, {'k': 'DomNode:ide:topic:r:k7', 't': 'Last commits: ' + (join([str(${c}['h']) + ' ' + str(${c}['s']) for c in (${this.trow}['commits'] or [])], ' · ') or '-')}]}
 IdeView.tp on-setter ide-topic:
