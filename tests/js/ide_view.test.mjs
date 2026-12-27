@@ -223,19 +223,15 @@ scenario('a surround written from outside (the seat writes the page\'s own entit
   assert.equal(w.n(B('station'))['aria-pressed'], 'true'); assert.equal(w.n(B('building'))['aria-pressed'], 'false');
 });
 
-scenario('a double-click on a part ENTERS it: the same chat panel stays, the stack gets {now, IdeIn:<module>}, the canvas shows its classes as rooms; a click inside selects a class (the project selection is kept); Back and Escape leave', () => {
-  const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); assert.equal(w.n(SHIP).ship.sel, 'a');
-  w.write(SHIP, 'opened', { id: 'b', time: w.t + 2 }); assert.equal(w.n('Shell:main').view, 'now', 'a module with no classes is not entered'); assert.equal(w.n('Shell:main').topic, 'IdeModule:a');
-  w.write(SHIP, 'opened', { id: 'a', time: w.t + 3 }); const sh = w.n('Shell:main'); assert.equal(sh.view, 'now'); assert.equal(sh.topic, 'IdeIn:a'); assert.equal(sh.stack.length, 2, 'on top of the component page'); assert.equal(w.n('DomNode:shell:back').hidden, false, 'the shell\'s Back is shown');
-  const sv = w.n(SHIP).ship; assert.deepEqual(sv.mods.map((m) => m.n), ['Alpha', 'Beta']); assert.ok(sv.mods.every((m) => m.k === 'class' && m.i.length === 0)); assert.equal(sv.sel, null, 'no class is selected yet');
-  assert.deepEqual(sv.mods[0].tip, ['Alpha · class', 'Properties: 2', 'one two']);
-  w.write(SHIP, 'picked', { id: 'Beta', time: w.t + 4 }); assert.equal(w.n(SHIP).ship.sel, 'Beta'); assert.equal(w.n('IdeView:main').sel, 'a', 'the project selection is kept');
+scenario('a double-click on a part is the one action: a part with classes is ENTERED (the chat panel stays, {now, IdeIn:<module>}, its classes are the rooms), one without opens its component page; inside it selects a class (the project selection is kept); Back and Escape leave', () => {
+  const w = home(); w.write(SHIP, 'opened', { id: 'b', time: w.t + 1 }); assert.equal(w.n('Shell:main').topic, 'IdeModule:b', 'no classes: the component page'); assert.equal(w.n(SHIP).ship.sel, 'b'); w.write('DomNode:shell:back', 'clicked', w.t + 2); assert.equal(w.n('Shell:main').stack.length, 0);
+  w.write(SHIP, 'opened', { id: 'a', time: w.t + 3 }); const sh = w.n('Shell:main'); assert.equal(sh.view, 'now'); assert.equal(sh.topic, 'IdeIn:a'); assert.equal(sh.stack.length, 1); assert.equal(w.n('DomNode:shell:back').hidden, false, 'the shell\'s Back is shown');
+  const sv = w.n(SHIP).ship; assert.deepEqual(sv.mods.map((m) => m.n), ['Alpha', 'Beta']); assert.ok(sv.mods.every((m) => m.k === 'class' && m.i.length === 0)); assert.equal(sv.sel, null, 'no class is selected yet'); assert.deepEqual(sv.mods[0].tip, ['Alpha · class', 'Properties: 2', 'one two']);
+  w.write(SHIP, 'opened', { id: 'Beta', time: w.t + 4 }); assert.equal(w.n(SHIP).ship.sel, 'Beta', 'inside, the double-click selects a class'); assert.equal(w.n('Shell:main').stack.length, 1, 'nothing deeper yet');
   assert.match(w.n('DomNode:ide:topic:head').text, /a  ·  inside/); assert.ok(JSON.stringify(w.log.filter((e) => String(e.eid).startsWith('DomNode:ide:topic:r:')).map((e) => e.new)).includes('Properties: x'));
-  w.write(SHIP, 'opened', { id: 'Beta', time: w.t + 5 }); assert.equal(w.n('Shell:main').stack.length, 2, 'nothing deeper yet');
-  w.write(SHIP, 'key', { key: 'Escape', time: w.t + 6 }); assert.equal(w.n('Shell:main').stack.length, 1); assert.equal(w.n('Shell:main').topic, 'IdeModule:a'); assert.deepEqual(w.n(SHIP).ship.mods.map((m) => m.n).includes('cliffvm'), true, 'the project again'); assert.equal(w.n(SHIP).ship.sel, 'a');
-  w.write(SHIP, 'opened', { id: 'a', time: w.t + 7 }); w.write('DomNode:shell:back', 'clicked', w.t + 8); assert.equal(w.n('Shell:main').topic, 'IdeModule:a'); assert.equal(w.n(SHIP).ship.sel, 'a'); assert.equal(w.n(SHIP).ship.mods.length, DATA.modules.length);
+  w.write(SHIP, 'key', { key: 'Escape', time: w.t + 5 }); assert.equal(w.n('Shell:main').stack.length, 0); assert.ok(w.n(SHIP).ship.mods.map((m) => m.n).includes('cliffvm'), 'the project again');
+  w.write(SHIP, 'opened', { id: 'a', time: w.t + 6 }); w.write('DomNode:shell:back', 'clicked', w.t + 7); assert.equal(w.n('Shell:main').stack.length, 0); assert.equal(w.n(SHIP).ship.mods.length, DATA.modules.length);
 });
-
 scenario('a click on the part whose page is already in front pushes nothing again (a double-click is two clicks and an enter)', () => {
   const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.write(SHIP, 'picked', { id: 'a', time: w.t + 2 }); w.write(SHIP, 'picked', { id: 'a', time: w.t + 3 });
   assert.equal(w.n('Shell:main').stack.length, 1); w.write(SHIP, 'picked', { id: 'b', time: w.t + 4 }); assert.equal(w.n('Shell:main').stack.length, 2, 'another part is another page');

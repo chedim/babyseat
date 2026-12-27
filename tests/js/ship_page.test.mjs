@@ -79,20 +79,24 @@ try {
   assert.ok(tip && tip.shown && !tip.hidden, 'the tooltip is shown on hover'); assert.equal(tip.pe, 'none'); assert.ok(tip.text.startsWith(at.name), tip.text); assert.match(tip.text, /State: .*\nImports: \d+\nImported by: \d+/);
   assert.ok(tip.x >= 0 && tip.y >= 0 && tip.x + tip.w <= tip.vw && tip.y + tip.h <= tip.vh, 'inside the viewport'); assert.equal(tip.hover, at.name, 'Station:main.hover'); assert.ok(tip.desc);
   await shot('tooltip.png');
-  await mouse('mousePressed', X, Y); await mouse('mouseReleased', X, Y); await sleep(250);
-  let st = await call('api.state()');
+  // a single click does nothing (no selection, no push, the camera where it was)
+  const cam0 = await call('JSON.stringify(api.ship().cam)'); await mouse('mousePressed', X, Y); await mouse('mouseReleased', X, Y); await sleep(250);
+  let st = await call('api.state()'); assert.equal(st.stack.length, 0, 'a click pushes nothing'); assert.equal(await call('api.ship().v.sel'), null, 'and selects nothing'); assert.equal(await call('JSON.stringify(api.ship().cam)'), cam0, 'and moves nothing');
+  // the double-click is the one action: a part with classes is entered (its classes are the rooms, Back and Escape leave), the others open their component page; the list of parts reaches the page without the canvas
+  const hasCl = mods.find((m) => m.name === at.name).classes.length > 0;
+  const dbl = async () => { await mouse('mouseMoved', X, Y, { buttons: 0 }); await mouse('mousePressed', X, Y, { clickCount: 1 }); await mouse('mouseReleased', X, Y, { clickCount: 1 }); await mouse('mousePressed', X, Y, { clickCount: 2 }); await mouse('mouseReleased', X, Y, { clickCount: 2 }); await sleep(500); };
+  await dbl();
+  if (hasCl) {
+    st = await call('api.state()'); assert.equal(st.topic, 'IdeIn:' + at.name); assert.equal(st.back, true, 'the shell\'s Back is shown inside');
+    const inside = await call('api.ship().v.mods.map((m) => m.n)'); assert.deepEqual(inside, mods.find((m) => m.name === at.name).classes.map((c) => c.n), 'the classes are the rooms');
+    await shot('inside-map.png');
+    await call(`(() => api.pack('DomNode:ide:ship', 'key', { key: 'Escape', time: 1 }))()`); await sleep(400); st = await call('api.state()'); assert.equal(st.stack.length, 0, 'Escape leaves the part');
+    await call(`(() => api.pack('IdeView:main', 'hit', { n: '${at.name}', t: 5 }))()`); await sleep(300);   // the list of parts: the same write as its button
+  }
+  st = await call('api.state()');
   assert.equal(st.view, 'now', 'the component page is in the same centre panel'); assert.equal(st.topic, 'IdeModule:' + at.name); assert.equal(st.stack.length, 1); assert.equal(st.back, true);
   const tp = await call('api.topic()'); assert.equal(tp.hidden, false); assert.match(tp.text, new RegExp(at.name.replace(/[-.]/g, '.'))); assert.ok(!tp.draft, 'the composer stays empty');
   await shot('component.png'); await shot('station-selected.png');
-  // a double-click enters the part (a real double-click on the room selected above): its classes are the rooms, Back and Escape leave
-  const hasCl = mods.find((m) => m.name === at.name).classes.length > 0;
-  if (hasCl) {
-    await mouse('mouseMoved', X, Y, { buttons: 0 }); await mouse('mousePressed', X, Y, { clickCount: 1 }); await mouse('mouseReleased', X, Y, { clickCount: 1 }); await mouse('mousePressed', X, Y, { clickCount: 2 }); await mouse('mouseReleased', X, Y, { clickCount: 2 }); await sleep(500);
-    st = await call('api.state()'); assert.equal(st.topic, 'IdeIn:' + at.name); assert.equal(st.back, true, 'the shell\'s Back is shown inside');
-    const inside = await call('api.ship().v.mods.map((m) => m.n)'); assert.deepEqual(inside, mods.find((m) => m.name === at.name).classes.map((c) => c.n), 'the classes are the rooms');
-    await shot('inside.png');
-    await call(`(() => api.pack('DomNode:ide:ship', 'key', { key: 'Escape', time: 1 }))()`); await sleep(400); st = await call('api.state()'); assert.equal(st.topic, 'IdeModule:' + at.name, 'Escape leaves the part'); assert.equal(st.stack.length, 1, 'one level left: ' + JSON.stringify(st.stack));
-  } else console.log('    (the room under the test has no classes: the inside is not shown)');
   // the switch in the corner: real buttons, a real click on 'building' switches the canvas and keeps the selection
   const sw = await call(`(() => [...document.querySelectorAll('.ide-corner [role=group] button')].map((b) => [b.textContent, b.getAttribute('aria-pressed')]))()`); assert.deepEqual(sw, [['station', 'true'], ['building', 'false']]);
   const bp = await call(`(() => { const r = [...document.querySelectorAll('.ide-corner [role=group] button')][1].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);

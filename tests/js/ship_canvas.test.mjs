@@ -147,14 +147,15 @@ scenario('a click picks the right module in a fixed camera (looking down: nothin
   assert.ok(ok >= built.parts.length * 0.85, `the part under the point is the module: ${ok} of ${built.parts.length}`);
   assert.equal(t.sc.pickAt(3, 3), -1, 'the sky is no part');
 });
-scenario('click on a part opens it, a click on empty space gives null, a drag is not a click and turns the station', () => {
-  const picks = [], t = canvas({ picks }); t.sc.set({ mods: MODS }); t.sc.cam = { ...t.sc.cam, pitch: 1.45, yaw: 0 }; t.sc.draw();
-  const at = (q) => project(t.sc.cam, 900, 600, [q.top[0], q.top[1] * 0.5, q.top[2]]), p = buildParts({ mods: MODS }).parts.find((q) => t.sc.pickAt(...at(q)) === q.mi), s = at(p);
-  t.ev.pointerdown({ clientX: s[0], clientY: s[1] }); t.ev.pointermove({ clientX: s[0] + 2, clientY: s[1] + 1 }); t.ev.pointerup({ clientX: s[0] + 2, clientY: s[1] + 1 });
-  assert.deepEqual(picks, [p.m.n]);
-  t.ev.pointerdown({ clientX: 3, clientY: 3 }); t.ev.pointerup({ clientX: 3, clientY: 3 }); assert.deepEqual(picks, [p.m.n, null]);
+scenario('a single click does nothing (no pick, no camera move, no frame); a double-click opens the part; a drag orbits and is not a click', () => {
+  const picks = [], opened = [], t = canvas({ picks }); t.sc.opt.onopen = (n) => opened.push(n); t.sc.set({ mods: MODS, sel: null }); t.sc.cam = { ...t.sc.cam, pitch: 1.45, yaw: 0 }; t.sc.draw(); t.flush();
+  const at = (q) => project(t.sc.cam, 900, 600, [q.top[0], q.top[1] * 0.5, q.top[2]]), p = buildParts({ mods: MODS }).parts.find((q) => t.sc.pickAt(...at(q)) === q.mi), s = at(p), cam0 = JSON.stringify(t.sc.cam);
+  for (let k = 0; k < 2; k++) { t.ev.pointerdown({ clientX: s[0], clientY: s[1] }); t.ev.pointermove({ clientX: s[0] + 2, clientY: s[1] + 1 }); t.ev.pointerup({ clientX: s[0] + 2, clientY: s[1] + 1 }); }
+  assert.deepEqual(picks, [], 'two clicks pick nothing'); assert.deepEqual(opened, []); assert.equal(JSON.stringify(t.sc.cam), cam0, 'and move nothing'); assert.equal(t.raf.length, 0, 'no pan frame is asked');
+  t.ev.pointerdown({ clientX: 3, clientY: 3 }); t.ev.pointerup({ clientX: 3, clientY: 3 }); assert.deepEqual(picks, [], 'empty space too');
+  t.ev.dblclick({ clientX: s[0], clientY: s[1] }); assert.deepEqual(opened, [p.m.n], 'the double-click acts');
   const yaw = t.sc.cam.yaw; t.ev.pointerdown({ clientX: s[0], clientY: s[1] }); t.ev.pointermove({ clientX: s[0] + 30, clientY: s[1] }); t.ev.pointerup({ clientX: s[0] + 30, clientY: s[1] });
-  assert.equal(picks.length, 2, 'a drag is not a click'); assert.notEqual(t.sc.cam.yaw, yaw, 'a drag orbits'); assert.equal(t.raf.length, 1, 'one frame is asked, not one per move');
+  assert.equal(picks.length, 0); assert.notEqual(t.sc.cam.yaw, yaw, 'a drag orbits'); assert.equal(t.raf.length, 1, 'one frame is asked, not one per move');
   const d = t.sc.cam.dist; t.ev.wheel({ deltaY: 300, preventDefault() {} }); assert.ok(t.sc.cam.dist > d, 'the wheel zooms');
 });
 scenario('a drag owns the pointer: captured, not left to the browser, the selection cleared, no text selection for its length, and every way out gives it back', () => {

@@ -262,10 +262,12 @@ DomNode.hovered on-setter ide-ship-hover:
   WHEN this.eid == 'DomNode:ide:ship' and this.hovered != None:
     ('Station:main').hover = ${this.hovered}['id']
 
--- a double-click on a part (the canvas writes `opened` only for a room): a module with classes is entered; nothing happens deeper yet
+-- a double-click on a part (the canvas writes `opened` only for a room) is the one action on the canvas: a module with classes is entered, any other part opens its component page, inside a part it selects a class
 DomNode.opened on-setter ide-ship-open:
-  WHEN this.eid == 'DomNode:ide:ship' and this.opened != None and ${this.opened}['id'] in ${'IdeView:main'}['enterable'] and ${'IdeView:main'}['inn'] == None:
+  WHEN this.eid == 'DomNode:ide:ship' and this.opened != None and ${this.opened}['id'] != None and ${'IdeView:main'}['inn'] == None and ${this.opened}['id'] in ${'IdeView:main'}['enterable']:
     ('Shell:main').push = {'view': 'now', 'topic': 'IdeIn:' + str(${this.opened}['id']), 'at': ${this.opened}['time']}
+  ELSE WHEN this.eid == 'DomNode:ide:ship' and this.opened != None and ${this.opened}['id'] != None:
+    ('IdeView:main').hit = {'n': ${this.opened}['id'], 't': ${this.opened}['time']}
 -- Escape on the focused canvas leaves a part one level (the composer's own Escape only returns the focus: now_view.c1f now-esc)
 DomNode.key on-setter ide-ship-esc:
   WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] != None:

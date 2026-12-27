@@ -518,9 +518,8 @@ export class ShipCanvas {
   }
   pup(p) {
     const d = this.down; this.down = null;
-    if (d && !d.moved && this.locked) { const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500; if (this.opt.onpick) this.opt.onpick(this.name(this.pickAt(W / 2, H / 2))); return; }   // locked: the press picks what is under the crosshair
-    if (d && !d.moved && this.inside() && !this.locked) this.lockAsk();   // inside, a click asks the browser for pointer lock (the press still picks)
-    if (d && !d.moved && this.opt.onpick) this.opt.onpick(this.name(this.pickAt(p[0], p[1])));   // empty space: null
+    if (d && !d.moved && this.locked) { const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500; if (this.opt.onpick) this.opt.onpick(this.name(this.pickAt(W / 2, H / 2))); return; }   // locked (no double-click under a lock): the press picks what is under the crosshair
+    if (d && !d.moved && this.inside()) this.lockAsk();   // inside, a click asks the browser for pointer lock; any other click does nothing: the double-click is the one action
   }
   pleave() { this.down = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
   /** pointer lock: the browser's (or the test's) */
