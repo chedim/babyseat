@@ -128,7 +128,11 @@ try {
   assert.equal(await call('api.ship().built.style'), 'cube'); assert.equal(await call('api.ship().inside()'), true, 'the cube starts at the centre');
   const cu = await call(`(() => { const s = api.ship(); return { ms: s.last.ms, faces: s.last.faces, n: s.built.parts.length }; })()`); console.log(`    cube: ${cu.n} parts, ${cu.faces} faces, a frame ${cu.ms.toFixed(1)} ms`); assert.ok(cu.ms < 40);
   await shot('cube1.png');
-  await call(`(() => api.pack('NowView:main', 'surround', 'nonsense'))()`); await sleep(400); assert.equal(await call('api.ship().built.style'), 'station', 'an unknown style is the station');
+  const cg = await call(`(() => { const r = (q) => { const e = document.querySelector(q); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, d: getComputedStyle(e).display }; }; const m = r('.nv-main'), c = r('.ide-corner'), W = innerWidth, H = innerHeight, top = document.elementFromPoint(W / 2, H / 2); return { m, c, W, H, centre: top && top.className, canvas: top && top.tagName }; })()`);
+  assert.ok(cg.m.l < 40 && cg.m.b > cg.H - 40 && cg.m.r < cg.W * 0.5, 'the chat box sits in the bottom-left corner of the cube view: ' + JSON.stringify(cg.m)); assert.equal(cg.canvas, 'CANVAS', 'the middle of the screen is the canvas, not the chat: ' + cg.centre);
+  assert.equal(cg.c && cg.c.d, 'none', 'the legend, Look, Grid and the filter chips are not shown in the cube view');
+  await call(`(() => api.pack('NowView:main', 'surround', 'nonsense'))()`); await sleep(400);
+  { const mm = await call(`(() => { const b = document.querySelector('.nv-main').getBoundingClientRect(); return [b.left + b.width / 2, b.top + b.height / 2, innerWidth / 2, innerHeight / 2]; })()`); assert.ok(Math.abs(mm[0] - mm[2]) < 4 && Math.abs(mm[1] - mm[3]) < 4, 'the station keeps the centre panel'); assert.notEqual(await call(`getComputedStyle(document.querySelector('.ide-corner')).display`), 'none', 'and its corner'); } assert.equal(await call('api.ship().built.style'), 'station', 'an unknown style is the station');
   ltFeed = await call('window.__lt.slice()'); assert.ok(ltFeed.every((x) => x < 400), 'laying out another style is one task under 400 ms: ' + ltFeed);
   const main2 = await call(`(() => { const r = document.querySelector('.nv-main').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`); assert.deepEqual(main2, main, 'the panel is the same box');
   assert.ok((await call('api.ship().last')).W >= 1150, 'the station stays drawn around it');
