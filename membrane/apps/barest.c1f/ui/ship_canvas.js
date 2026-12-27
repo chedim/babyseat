@@ -439,7 +439,7 @@ export class ShipCanvas {
     if (!this.ctx && opt.onfail) opt.onfail('no 2d context');
     const on = (t, f, o) => cv.addEventListener && cv.addEventListener(t, f, o);
     on('pointerdown', (e) => this.grab(e));
-    on('pointermove', (e) => { this.cl = [e.clientX, e.clientY]; if (this.locked) this.aim(e.movementX || 0, e.movementY || 0); else this.pmove(this.xy(e)); });
+    on('pointermove', (e) => { this.cl = [e.clientX, e.clientY]; if (this.locked) this.aim(e.movementX || 0, e.movementY || 0); else { if (this.inside() && !this.down) this.aim(e.movementX || 0, e.movementY || 0, false); this.pmove(this.xy(e)); } });   // inside the mouse always aims, locked or not; the hover is by the pointer
     on('pointerup', (e) => { this.release(e); this.pup(this.xy(e)); });
     on('pointercancel', (e) => { this.release(e); this.down = null; });
     on('lostpointercapture', (e) => this.release(e));
@@ -545,7 +545,7 @@ export class ShipCanvas {
   /** the lock came or went: the state is the browser's; the crosshair and the aim follow it */
   lockChanged() { const l = this.isLocked(); if (l === this.locked) return; this.locked = l; this.setHover(-1); if (l) this.aimHover(); this.invalidate(); }
   /** mouse-look: yaw and pitch turn with the same constants as the orbit; moving right looks right, moving up looks up; inside the pitch may go below the horizon */
-  aim(dx, dy) { this.touched = true; this.cam.yaw += dx * 0.008; this.cam.pitch = Math.max(-1.45, Math.min(1.45, this.cam.pitch + dy * 0.006)); this.aimHover(); this.invalidate(); }
+  aim(dx, dy, centre = true) { this.touched = true; this.cam.yaw += dx * 0.008; this.cam.pitch = Math.max(-1.45, Math.min(1.45, this.cam.pitch + dy * 0.006)); if (centre) this.aimHover(); this.invalidate(); }
   /** the part under the crosshair (the centre of the canvas) is the hovered one */
   aimHover() { const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500; this.cl = [W / 2, H / 2]; const h = this.built ? this.pickAt(W / 2, H / 2) : -1; if (h !== this.hover) this.setHover(h); else if (h >= 0) this.placeTip(W / 2, H / 2); }
   pdown(p) { this.down = { x: p[0], y: p[1], moved: false, px: p[0], py: p[1] }; }
@@ -562,7 +562,6 @@ export class ShipCanvas {
   }
   pup(p) {
     const d = this.down; this.down = null;
-    if (d && !d.moved && !this.locked && this.inside() && this.pickAt(p[0], p[1]) < 0) { this.lockAsk(); return; }   // a click on empty space asks for the lock (a click on a part never does: the double-click stays possible)
     if (d && !d.moved && this.locked) { const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500; if (this.opt.onpick) this.opt.onpick(this.name(this.pickAt(W / 2, H / 2))); return; }   // locked (no double-click under a lock): the press picks what is under the crosshair
   }
   pleave() { this.down = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
