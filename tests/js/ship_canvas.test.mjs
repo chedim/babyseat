@@ -669,10 +669,10 @@ scenario('the wheel moves the focus frame exactly as the arrow keys do: a mouse 
   const key = (t, k) => t.ev.keydown({ key: k, preventDefault() {} }), wh = (t, o, p) => { t.sc.ptr = p; t.ev.wheel({ deltaX: 0, deltaY: 0, clientX: p[0], clientY: p[1], preventDefault() {}, ...o }); };
   const A = mk(), pA = tileAt(A, 'p00'); const B = mk();
   wh(A, { deltaY: 120 }, pA); key(B, 'ArrowDown'); assert.deepEqual(A.sc.frame, B.sc.frame, 'a mouse notch down = ArrowDown'); wh(A, { deltaX: 120 }, pA); key(B, 'ArrowRight'); assert.deepEqual(A.sc.frame, B.sc.frame, 'a notch right = ArrowRight'); wh(A, { deltaY: 120, shiftKey: true }, pA); key(B, 'ArrowRight'); assert.deepEqual(A.sc.frame, B.sc.frame, 'shift + notch = ArrowRight'); wh(A, { deltaY: -120 }, pA); key(B, 'ArrowUp'); assert.deepEqual(A.sc.frame, B.sc.frame, 'a notch up = ArrowUp');
-  const C = mk(), pC = tileAt(C, 'p00'), u = unitV(C, pC); for (const d of [4, 6, 3, 2]) { wh(C, { deltaY: d + 0.5 }, pC); C.adv(10); } assert.equal(C.sc.frame.r, 1, 'a short trackpad swipe makes one step');
-  const D = mk(), pD = tileAt(D, 'p00'); wh(D, { deltaY: 3.3 }, pD); for (let i = 0; i < 20; i++) { D.adv(10); wh(D, { deltaY: (u * 3.5) / 20 + 0.01 }, pD); } assert.equal(D.sc.frame.r, 4, 'a long swipe: the first step, then one per tile of delta (3 more), the OS inertia included: ' + JSON.stringify(D.sc.frame));
-  const E = mk(), pE = tileAt(E, 'p00'); wh(E, { deltaY: 3.3 }, pE); E.adv(10); wh(E, { deltaY: u * 0.6 }, pE); E.adv(10); wh(E, { deltaY: -u * 0.6 }, pE); E.adv(10); wh(E, { deltaY: -u * 0.6 }, pE); assert.equal(E.sc.frame.r, 0, 'a direction change drops the remainder: 0.6 tile up, then 0.6 more is one step up');
-  const F = mk(), pF = tileAt(F, 'p00'); wh(F, { deltaY: 3.3 }, pF); F.adv(400); wh(F, { deltaY: 3.3 }, pF); assert.equal(F.sc.frame.r, 2, 'after a pause the next small scroll is a new gesture and steps again');
+  const C = mk(), pC = tileAt(C, 'p00'), u = unitV(C, pC); for (const d of [4, 6, 3, 2]) { wh(C, { deltaY: -(d + 0.5) }, pC); C.adv(10); } assert.equal(C.sc.frame.r, 1, 'a short trackpad swipe makes one step');
+  const D = mk(), pD = tileAt(D, 'p00'); wh(D, { deltaY: -3.3 }, pD); for (let i = 0; i < 20; i++) { D.adv(10); wh(D, { deltaY: -((u * 3.5) / 20 + 0.01) }, pD); } assert.equal(D.sc.frame.r, 4, 'a long swipe: the first step, then one per tile of delta (3 more), the OS inertia included: ' + JSON.stringify(D.sc.frame));
+  const E = mk(), pE = tileAt(E, 'p00'); wh(E, { deltaY: -3.3 }, pE); E.adv(10); wh(E, { deltaY: -u * 0.6 }, pE); E.adv(10); wh(E, { deltaY: u * 0.6 }, pE); E.adv(10); wh(E, { deltaY: u * 0.6 }, pE); assert.equal(E.sc.frame.r, 0, 'a direction change drops the remainder: 0.6 tile up, then 0.6 more is one step up');
+  const F = mk(), pF = tileAt(F, 'p00'); wh(F, { deltaY: -3.3 }, pF); F.adv(400); wh(F, { deltaY: -3.3 }, pF); assert.equal(F.sc.frame.r, 2, 'after a pause the next small scroll is a new gesture and steps again');
   const G = mk(); G.sc.frame = { c: NC - 1, r: 0 }; wh(G, { deltaX: 120 }, tileAt(G, 'p00')); assert.ok(G.sc.tape || G.sc.menu.p === 1, 'right at the last column goes to the next page, as the key does');
 });
 scenario('the wheel moves the frame of the scope under the pointer: over the raised grid its ring frame, over the left list the group (like Up / Down on the list), over the wall the page grid', () => {
@@ -686,11 +686,11 @@ scenario('Enter or Shift+J on a leaf (a getter) in a raised grid only picks it: 
   popAt(t, 'p03', { info: { cells: [{ t: 'a' }] }, sub: { mods: SUB(6, 'getter'), structure: SUBST, sel: null } }); t.sc.draw(); const key = (k, e = {}) => t.ev.keydown({ key: k, preventDefault() {}, ...e });
   key('ArrowRight'); key('Enter'); t.flush(); assert.equal(subs.length, 1, 'Enter picks the leaf'); assert.deepEqual(opened, [], 'and opens nothing'); key('J', { shiftKey: true }); t.flush(); assert.equal(opened.length, 0, 'Shift+J on a leaf member of the grid does not enter either: the frame is on a member, not on the selected centre'); assert.ok(t.sc.popGeo.hats.length >= 1, 'the grid is still open');
 });
-scenario('wheel direction: the frame moves the way the PAGE would scroll for the delta (deltaY > 0 down, deltaX > 0 right), whatever the natural-scrolling flag says, on both axes, trackpad and mouse', () => {
+scenario('wheel direction: a trackpad frame follows the FINGERS (deltaY > 0 up, deltaX > 0 left; flag ignored), a mouse notch keeps the delta sign (deltaY > 0 down)', () => {
   const mk = () => { const t = canvas(); t.sc.clock = () => 0; t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.sc.menu = { g: 1, p: 0 }; t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); return t; };
   const run = (o) => { const t = mk(); t.sc.frame = { c: 1, r: 1 }; const q = t.sc.built.lay.p00, p = project(t.sc.cam, t.sc.cv.clientWidth, t.sc.cv.clientHeight, [q.x, q.y, q.z]); t.sc.ptr = p; t.ev.wheel({ deltaX: 0, deltaY: 0, clientX: p[0], clientY: p[1], preventDefault() {}, ...o }); return t.sc.frame; };
   for (const flag of [true, false, undefined]) { const f = { webkitDirectionInvertedFromDevice: flag };
-    assert.equal(run({ ...f, deltaY: 7.5 }).r, 2, 'trackpad deltaY > 0: the page scrolls down: the frame goes down (flag ' + flag + ')'); assert.equal(run({ ...f, deltaY: -7.5 }).r, 0, 'deltaY < 0: up');
-    assert.equal(run({ ...f, deltaX: 7.5 }).c, 2, 'deltaX > 0: right'); assert.equal(run({ ...f, deltaX: -7.5 }).c, 0, 'deltaX < 0: left');
+    assert.equal(run({ ...f, deltaY: 7.5 }).r, 0, 'trackpad deltaY > 0: the frame goes up (flag ' + flag + ')'); assert.equal(run({ ...f, deltaY: -7.5 }).r, 2, 'deltaY < 0: down');
+    assert.equal(run({ ...f, deltaX: 7.5 }).c, 0, 'deltaX > 0: left'); assert.equal(run({ ...f, deltaX: -7.5 }).c, 2, 'deltaX < 0: right');
     assert.equal(run({ ...f, deltaY: 120 }).r, 2, 'a mouse notch: down'); assert.equal(run({ ...f, deltaY: -120 }).r, 0, 'up'); }
 });

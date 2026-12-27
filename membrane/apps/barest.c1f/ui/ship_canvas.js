@@ -930,11 +930,11 @@ export class ShipCanvas {
     if (!(this.built && this.built.cage && this.inside())) { this.zoom(dy); return; }
     const horiz = shift || Math.abs(dx) > Math.abs(dy); const d = horiz ? (shift && !dx ? dy : dx || dy) : dy, p = pt || this.ptr || [(this.cv.clientWidth || 800) / 2, (this.cv.clientHeight || 500) / 2];
     const hit = (this.hits || []).slice().reverse().find((h) => (h.hat || h.grp !== undefined || h.mi >= 0) && pointIn(h.poly, p[0], p[1])), xs = hit ? hit.poly.filter((_, k) => !(k % 2)) : [], ys = hit ? hit.poly.filter((_, k) => k % 2) : [];
-    const unit = Math.max(8, hit ? (horiz ? Math.max(...xs) - Math.min(...xs) : Math.max(...ys) - Math.min(...ys)) : (horiz ? (this.cv.clientWidth || 800) / NC : (this.cv.clientHeight || 500) / NR)); const dir = Math.sign(d); if (!dir) return;   /* the frame moves the way the PAGE would scroll for this delta: deltaY > 0 is down, deltaX > 0 is right, whatever the system's natural-scrolling setting */
-    const notch = mode > 0 || (Number.isInteger(d) && Math.abs(d) >= WHEEL / 2), t = this.clock(); let steps;   /* a mouse wheel notch (lines, or a whole-number delta of at least half the old notch) is one step; anything else is a trackpad: its deltas add up and a step is made each time they pass one tile (docs/babycode.md, "The wheel moves the frame") */
+    const unit = Math.max(8, hit ? (horiz ? Math.max(...xs) - Math.min(...xs) : Math.max(...ys) - Math.min(...ys)) : (horiz ? (this.cv.clientWidth || 800) / NC : (this.cv.clientHeight || 500) / NR)); const raw = Math.sign(d); if (!raw) return;
+    const notch = mode > 0 || (Number.isInteger(d) && Math.abs(d) >= WHEEL / 2), dir = notch ? raw : -raw, t = this.clock(); let steps;   /* a trackpad (natural scrolling) follows the FINGERS: its delta is negated, no flag read; a mouse notch keeps the delta's sign */   /* a mouse wheel notch (lines, or a whole-number delta of at least half the old notch) is one step; anything else is a trackpad: its deltas add up and a step is made each time they pass one tile (docs/babycode.md, "The wheel moves the frame") */
     if (notch) { steps = 1; this.wacc = 0; } else {
       if (t - (this.wlast === undefined ? -1e9 : this.wlast) > WHEEL_GAP) { this.wacc = 0; this.wfirst = true; } if (Math.sign(this.wacc || dir) !== dir) this.wacc = 0;
-      this.wacc = (this.wacc || 0) + d; steps = 0; if (this.wfirst) { steps = 1; this.wfirst = false; this.wacc = 0; } while (Math.abs(this.wacc) >= unit) { steps++; this.wacc -= dir * unit; }
+      this.wacc = (this.wacc || 0) - d; steps = 0; if (this.wfirst) { steps = 1; this.wfirst = false; this.wacc = 0; } while (Math.abs(this.wacc) >= unit) { steps++; this.wacc -= dir * unit; }
     }
     this.wlast = t;
     const key = horiz ? (dir > 0 ? 'ArrowRight' : 'ArrowLeft') : (dir > 0 ? 'ArrowDown' : 'ArrowUp'), e = { key, preventDefault() {} };
