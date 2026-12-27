@@ -26,7 +26,7 @@ fn world(server: Option<&str>) -> (Host, Time) {
     o.clock = Box::new(move || f64::from_bits(cc.load(Ordering::SeqCst)));
     let h = Host::open(o).unwrap();
     h.load_app(&repo().join("membrane/packs/boot.c1f"), true).unwrap();
-    for n in ["entity", "fs", "edit", "fetch", "sql", "store", "door", "door_tools", "semtext", "mentions", "router", "chat", "llm", "cron", "time", "peer", "llm_peer", "mind"] {
+    for n in ["entity", "fs", "edit", "fetch", "sql", "store", "door", "door_tools", "semtext", "mentions", "router", "chat", "llm", "cron", "time", "peer", "llm_peer", "phase", "mind"] {
         h.load_pack(n, &pack(n)).unwrap_or_else(|e| panic!("pack {n}: {e}"));
     }
     // a pack of a class the model may fix: `Box.price` fails while `n` is 0

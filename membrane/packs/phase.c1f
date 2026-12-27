@@ -1,0 +1,18 @@
+PACK phase 1
+IMPORT boot 1
+RESIDENT Phase
+-- THE STAGE PACK (docs/phase.md, #1143; the name `phase` is a proposal, not approved). The base class `Phase`: a class the model extends with `define` (its class in front of `Phase` in the class list, so it overrides only what changes and `super.<prop>` reaches this base). A phase is `Phase:<name>`, an entity adopted by the model's class.
+-- A phase looks back (`when`: does it take the case in hand; `page`: what the model is shown), the model is asked ONCE by `mind` with that page, and a phase looks forward: `mind` writes `answer` ({text, case}) and the phase's setter on `answer` is its `apply`. `done` is the check; it falls through as an `Error`, which `mind`'s finder turns into a case.
+
+-- the case `mind` has chosen to ask next: what every phase reads to decide whether it takes it (`${this.hand}['kind']`, `['target']`, `['reason']`)
+Phase.hand getter: ${'Mind:main'}['cand']
+-- the base takes nothing
+Phase.when getter: False
+-- what the model is shown for this step: the plain case page of `mind` until a phase says otherwise
+Phase.page getter:
+  WHEN this.hand != None: ${this.hand}['view']
+  ELSE: None
+-- the step worked: null until there is an answer; a phase that never said how it is known to have worked fails once it has one
+Phase.done getter:
+  WHEN this.answer == None: None
+  ELSE: Error('phase ' + this.eid + ' has no check: a phase says in done how its step is known to have worked')
