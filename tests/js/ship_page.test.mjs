@@ -62,7 +62,11 @@ try {
   assert.ok(info.parts >= 40, 'the repository gives many parts: ' + info.parts); assert.ok(info.lit > 5000, 'the station is drawn: ' + info.lit + ' lit pixels'); assert.ok(info.rect[2] >= 1150 && info.rect[3] >= 750, 'the canvas is the whole viewport: ' + info.rect); assert.ok(main[2] < info.rect[2] * 0.7 && main[3] < info.rect[3] * 0.8, 'the panel leaves the station visible around it: ' + main);
   console.log(`    ${info.parts} parts, ${info.last.faces} faces, a frame ${info.last.ms.toFixed(1)} ms (real canvas, ${info.last.W}x${info.last.H})`);
   assert.ok(info.last.ms < 50, 'a frame is under a long task');
-  await shot('station.png');
+  await shot('centre.png');
+  const eye0 = await call('(() => { const s = api.ship(); return { dist: s.cam.dist, inside: s.inside(), fov: s.cam.fov }; })()'); assert.equal(eye0.dist, 0, 'the default camera stands in the centre'); assert.ok(eye0.inside && Math.abs(eye0.fov - 1.2) < 1e-9);
+  // the OUTSIDE camera (the fitted one: the old orbit view) for the rest: the clearance of the panel and the picking are its guarantees
+  await call(`(() => { const s = api.ship(), d1 = 0.03 * s.built.radius; s.touched = true; s.cam = { ...s.fit, u: 1 + Math.log(s.fit.dist / d1) / Math.log((3 * s.fit.dist) / d1) }; s.draw(); })()`); await sleep(200);
+  await shot('outside.png'); await shot('station.png');
   // the core is empty on the real page too: no room's drawn faces touch the middle 50% of the centre panel's box (the drawn polygons, not a model of them)
   const behind = await call(`(() => { const s = api.ship(), pr = document.querySelector('.nv-main').getBoundingClientRect(), r = { left: pr.left + pr.width / 4, right: pr.right - pr.width / 4, top: pr.top + pr.height / 4, bottom: pr.bottom - pr.height / 4 }, c = document.querySelector('canvas.ide-station').getBoundingClientRect(); const out = []; for (const h of s.hits) { let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (let i = 0; i < h.poly.length; i += 2) { x0 = Math.min(x0, h.poly[i] + c.x); x1 = Math.max(x1, h.poly[i] + c.x); y0 = Math.min(y0, h.poly[i + 1] + c.y); y1 = Math.max(y1, h.poly[i + 1] + c.y); } if (x0 < r.right && x1 > r.left && y0 < r.bottom && y1 > r.top) out.push(s.built.parts[h.mi].m.n); } return [...new Set(out)]; })()`);
   assert.deepEqual(behind, [], 'no room is drawn behind the middle 50% of the centre panel: ' + behind);
@@ -106,12 +110,15 @@ try {
   await mouse('mouseMoved', gp.x, gp.y, { buttons: 0 }); await mouse('mousePressed', gp.x, gp.y); await mouse('mouseReleased', gp.x, gp.y); await sleep(400);
   assert.equal(await call('api.ship().built.frame.faces.some((f) => f.ghost)'), true, 'a click on Grid draws it'); await shot('grid.png');
   await mouse('mousePressed', gp.x, gp.y); await mouse('mouseReleased', gp.x, gp.y); await sleep(300); assert.equal(await call('api.ship().built.frame.faces.some((f) => f.ghost)'), false, 'and a second click takes it off'); await call(`(() => api.pack('NowView:main', 'surround', 'station'))()`); await sleep(400);
-  // one camera: outside, then the wheel goes in through the walls to the closest distance (inside: the rooms around), and back out
-  await shot('outside.png'); const dOut = await call('api.ship().cam.dist');
-  await call(`(() => { const s = api.ship(); s.touched = true; s.cam = { ...s.cam, dist: s.range[0], yaw: 0.6, pitch: 0.05 }; s.draw(); })()`); await sleep(200);
-  const inside = await call('({ inside: api.ship().inside(), ms: api.ship().last.ms, faces: api.ship().last.faces, hits: api.ship().hits.length })'); assert.ok(inside.inside && inside.faces > 20, 'the middle of the building draws faces: ' + JSON.stringify(inside)); assert.ok(inside.ms < 40, 'an inside frame is drawn in under 40 ms: ' + inside.ms);
-  console.log('    inside: ' + inside.faces + ' faces, a frame ' + inside.ms.toFixed(1) + ' ms'); await shot('inside.png');
-  await call(`(() => { const s = api.ship(); s.cam = { ...s.cam, dist: ${dOut}, yaw: 0, pitch: 0.95 }; s.invalidate(); })()`); await sleep(200); assert.equal(await call('api.ship().inside()'), false);
+  // the centre camera again, turned: a real drag turns the head and leaves the eye; the wheel changes the field of view only
+  await call(`(() => { const s = api.ship(); s.cam = s.centre(); s.touched = true; s.draw(); })()`); await sleep(200);
+  const inside = await call('({ inside: api.ship().inside(), ms: api.ship().last.ms, faces: api.ship().last.faces })'); assert.ok(inside.inside && inside.faces > 20, 'the centre draws faces: ' + JSON.stringify(inside)); assert.ok(inside.ms < 40, 'a frame from the centre is under 40 ms: ' + inside.ms);
+  console.log('    centre: ' + inside.faces + ' faces, a frame ' + inside.ms.toFixed(1) + ' ms');
+  const yawC = await call("api.ship().cam.yaw"); await mouse("mousePressed", 700, 80); for (let i = 1; i <= 8; i++) await mouse('mouseMoved', 700 + i * 20, 80); await mouse('mouseReleased', 860, 80); await sleep(200);
+  assert.notEqual(await call("api.ship().cam.yaw"), yawC, "a drag turns the head"); assert.equal(await call('api.ship().cam.dist'), 0, 'the eye stays');
+  const f0 = await call('api.ship().cam.fov'); await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x: 700, y: 80, deltaX: 0, deltaY: -200 }); await sleep(200); assert.ok((await call('api.ship().cam.fov')) < f0, 'the wheel narrows the view'); assert.equal(await call('api.ship().cam.dist'), 0);
+  await shot('centre-turned.png');
+  await call(`(() => { const s = api.ship(); const d1 = 0.03 * s.built.radius; s.cam = { ...s.fit, u: 1 + Math.log(s.fit.dist / d1) / Math.log((3 * s.fit.dist) / d1) }; s.draw(); })()`); await sleep(200); assert.equal(await call('api.ship().inside()'), false);
   // the style of the surround is chosen from the graph: writing NowView:main.surround redraws the same canvas as the building, with no restart and the selection kept; an unknown value is the station
   await call(`(() => api.pack('NowView:main', 'surround', 'building'))()`); await sleep(500);
   assert.equal(await call('api.ship().v.style'), 'building'); assert.equal(await call('api.ship().built.style'), 'building'); assert.equal(await call('api.ship().v.sel'), at.name, 'the selection stays'); assert.equal((await call('api.state()')).topic, 'IdeModule:' + at.name, 'and the component page stays');
@@ -151,6 +158,7 @@ try {
   })()`);
   for (const [k, c] of Object.entries(contrast)) { assert.ok(c.alpha >= 0.8, k + ' has its own backing, alpha ' + c.alpha); assert.match(String(c.blur), /blur/, k + ' blurs what is behind it'); assert.ok(c.ratio >= 4.5, k + ' text contrast over a bright backdrop ' + c.ratio.toFixed(2)); }
   const wheel = (x, y, dy) => send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: dy });
+  await call(`(() => { const s = api.ship(), d1 = 0.03 * s.built.radius; s.touched = true; s.cam = { ...s.fit, u: 1 + Math.log(s.fit.dist / d1) / Math.log((3 * s.fit.dist) / d1) }; s.draw(); })()`); await sleep(200);   // (a style change refits to the centre)
   // what receives pointer events (docs/shell-activities.md): over the panel a wheel scrolls the panel's own content and the station does not zoom; over the surround it zooms; a part beside the panel is under the pointer (the canvas is the element there)
   // the panel is invisible where it has no content: the character (the head's box, as head_view.c1f draws it: the whole panel, behind the chat) and the empty chat list let a press, a drag and a wheel through to the station
   await call(`(() => { const m = document.querySelector('.nv-main'); const h = document.createElement('div'); h.className = 'nv-head'; m.insertBefore(h, m.firstChild); return 1; })()`);

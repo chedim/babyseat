@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -13,6 +13,7 @@ let n = 0;
 const scenario = (name, fn) => { fn(); n++; console.log('  ok', name); };
 
 const stats = () => { const c = { fills: 0, rects: 0, texts: [], paths: 0 }; const ctx = new Proxy({}, { get: (_, p) => (p === 'measureText' ? (t) => ({ width: t.length * 6 }) : (...a) => { if (p === 'fill') c.fills++; if (p === 'fillRect') c.rects++; if (p === 'fillText') c.texts.push(a[0]); if (p === 'beginPath') c.paths++; }), set: () => true }); return { ctx, c }; };
+const OUT = (sc, o = {}) => { const d1 = 0.03 * sc.built.radius, u = 1 + Math.log(sc.fit.dist / d1) / Math.log((3 * sc.fit.dist) / d1); sc.touched = true; sc.cam = { ...sc.fit, u, ...o }; };   // the outside camera: the fitted distance and field of view, at the pose given
 function canvas(opt = {}) {
   const { ctx, c } = stats(), ev = {}, raf = [], caught = [];
   const cv = { clientWidth: 900, clientHeight: 600, width: 0, height: 0, style: {}, getContext: () => ctx, addEventListener: (t, f) => { ev[t] = f; }, setPointerCapture: (id) => caught.push(id) };
@@ -137,7 +138,7 @@ scenario('the state is on the hull: windows lit, scaffolding and a crane, open p
   assert.ok(stable.faces.some((f) => f.door), 'a door notch toward the corridor');
 });
 scenario('a click picks the right module in a fixed camera (looking down: nothing hides a part)', () => {
-  const t = canvas(); t.sc.set({ mods: MODS, sel: null, pick: null }); t.sc.cam = { ...t.sc.cam, pitch: 1.45, yaw: 0 }; t.sc.draw();
+  const t = canvas(); t.sc.set({ mods: MODS, sel: null, pick: null }); OUT(t.sc, { pitch: 1.45, yaw: 0 }); t.sc.draw();
   assert.ok(t.c.fills > 200, 'it drew: ' + t.c.fills);
   const built = buildParts({ mods: MODS }); let ok = 0;
   for (const p of built.parts) {
@@ -148,7 +149,7 @@ scenario('a click picks the right module in a fixed camera (looking down: nothin
   assert.equal(t.sc.pickAt(3, 3), -1, 'the sky is no part');
 });
 scenario('a single click does nothing (no pick, no camera move, no frame); a double-click opens the part; a drag orbits and is not a click', () => {
-  const picks = [], opened = [], t = canvas({ picks }); t.sc.opt.onopen = (n) => opened.push(n); t.sc.set({ mods: MODS, sel: null }); t.sc.cam = { ...t.sc.cam, pitch: 1.45, yaw: 0 }; t.sc.draw(); t.flush();
+  const picks = [], opened = [], t = canvas({ picks }); t.sc.opt.onopen = (n) => opened.push(n); t.sc.set({ mods: MODS, sel: null }); OUT(t.sc, { pitch: 1.45, yaw: 0 }); t.sc.draw(); t.flush();
   const at = (q) => project(t.sc.cam, 900, 600, [q.top[0], q.top[1] * 0.5, q.top[2]]), p = buildParts({ mods: MODS }).parts.find((q) => t.sc.pickAt(...at(q)) === q.mi), s = at(p), cam0 = JSON.stringify(t.sc.cam);
   for (let k = 0; k < 2; k++) { t.ev.pointerdown({ clientX: s[0], clientY: s[1] }); t.ev.pointermove({ clientX: s[0] + 2, clientY: s[1] + 1 }); t.ev.pointerup({ clientX: s[0] + 2, clientY: s[1] + 1 }); }
   assert.deepEqual(picks, [], 'two clicks pick nothing'); assert.deepEqual(opened, []); assert.equal(JSON.stringify(t.sc.cam), cam0, 'and move nothing'); assert.equal(t.raf.length, 0, 'no pan frame is asked');
@@ -172,7 +173,7 @@ scenario('a drag owns the pointer: captured, not left to the browser, the select
   } finally { delete globalThis.document; delete globalThis.getSelection; }
 });
 scenario('hover: the picture changes only when the part under the pointer changes; the name is shown', () => {
-  const t = canvas(); t.sc.set({ mods: MODS }); t.sc.cam = { ...t.sc.cam, pitch: 1.45, yaw: 0 }; t.sc.draw(); t.flush();
+  const t = canvas(); t.sc.set({ mods: MODS }); OUT(t.sc, { pitch: 1.45, yaw: 0 }); t.sc.draw(); t.flush();
   const P = buildParts({ mods: MODS }).parts, at = (p) => project(t.sc.cam, 900, 600, [p.top[0], p.top[1] * 0.5, p.top[2]]);
   const vis = P.map((p, i) => i).filter((i) => { const s = at(P[i]); return s && t.sc.pickAt(s[0], s[1]) === i; }), I4 = vis[2], I9 = vis[6], a = at(P[I4]), b = at(P[I9]);
   t.ev.pointermove({ clientX: a[0], clientY: a[1] }); assert.equal(t.raf.length, 1); t.flush(); assert.ok(t.c.texts.some((x) => x.startsWith(P[I4].m.n)), 'its name is drawn: ' + t.c.texts);
@@ -184,7 +185,7 @@ function tipCanvas(style) {
   const { ctx } = stats(), ev = {}, raf = [], hov = [], attrs = {}, tip = { style: {}, hidden: true, textContent: '', attrs: {}, offsetWidth: 200, offsetHeight: 80, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; } };
   const cv = { clientWidth: 900, clientHeight: 600, width: 0, height: 0, style: {}, getContext: () => ctx, addEventListener: (t, f) => { ev[t] = f; }, setPointerCapture() {}, setAttribute: (k, v) => { attrs[k] = v; }, removeAttribute: (k) => { delete attrs[k]; } };
   const sc = new ShipCanvas(cv, { raf: (f) => raf.push(f), hidden: () => false, tip, onhover: (n) => hov.push(n) });
-  sc.set({ mods: MODS, style }); sc.cam = { ...sc.cam, pitch: 1.45, yaw: 0 }; sc.draw();
+  sc.set({ mods: MODS, style }); OUT(sc, { pitch: 1.45, yaw: 0 }); sc.draw();
   const at = (p) => project(sc.cam, 900, 600, [p.top[0], p.top[1] * 0.5, p.top[2]]), P = sc.built.parts, vis = P.map((p, i) => i).filter((i) => { const s = at(P[i]); return s && sc.pickAt(s[0], s[1]) === i; }).map((i) => P[i]);
   return { sc, ev, raf, hov, attrs, tip, at, vis };
 }
@@ -225,7 +226,7 @@ scenario('each of the selected room\'s cables has its own lane height', () => {
 });
 scenario('a selected room behind the panel\'s content is uncovered: the camera pans (frames only while it moves) until the room is outside the content rectangle', () => {
   const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7], R = contentRect(900, 600);
-  t.sc.cam = { ...t.sc.cam, tx: p.top[0], tz: p.top[2] }; t.sc.draw(); const at = () => project(t.sc.cam, 900, 600, p.top), inside = (s) => s[0] > R[0] && s[0] < R[2] && s[1] > R[1] && s[1] < R[3];
+  OUT(t.sc, { tx: p.top[0], tz: p.top[2] }); t.sc.draw(); const at = () => project(t.sc.cam, 900, 600, p.top), inside = (s) => s[0] > R[0] && s[0] < R[2] && s[1] > R[1] && s[1] < R[3];
   assert.ok(inside(at()), 'the room is in the middle of the content'); t.flush();
   t.sc.set({ mods: MODS, sel: p.m.n }); assert.ok(t.raf.length >= 1, 'a frame is asked while it moves'); let n = 0; while (t.raf.length && n++ < 300) t.flush();
   assert.ok(!inside(at()), 'the room is outside the content rectangle: ' + at().map(Math.round) + ' vs ' + R.map(Math.round)); assert.equal(t.raf.length, 0, 'and it stops: nothing is asked at rest'); assert.ok(n < 120, 'in under 120 frames: ' + n);
@@ -239,7 +240,7 @@ for (const style of ['station', 'building']) scenario('clearance (' + style + ')
 scenario('a dblclick (the browser\'s own event: no timer, no threshold here) on a room opens it by name, on empty space nothing; a room with a `tip` shows those lines in its tooltip', () => {
   const t = tipCanvas('station'), opened = []; t.sc.opt.onopen = (n) => opened.push(n); const P = t.vis[0], a = t.at(P);
   t.ev.dblclick({ clientX: a[0], clientY: a[1] }); assert.deepEqual(opened, [P.m.n]); t.ev.dblclick({ clientX: 2, clientY: 2 }); assert.deepEqual(opened, [P.m.n]);
-  const nm = t.vis[1].m.n, mods = MODS.map((m) => (m.n === nm ? { ...m, tip: [nm + ' · class', 'Properties: 2', 'one two'] } : m)); t.sc.set({ mods, style: 'station' }); t.sc.cam = { ...t.sc.cam, pitch: 1.45, yaw: 0 }; t.sc.draw();
+  const nm = t.vis[1].m.n, mods = MODS.map((m) => (m.n === nm ? { ...m, tip: [nm + ' · class', 'Properties: 2', 'one two'] } : m)); t.sc.set({ mods, style: 'station' }); OUT(t.sc, { pitch: 1.45, yaw: 0 }); t.sc.draw();
   const k = t.sc.built.parts.findIndex((p) => p.m.n === nm), s = t.at(t.sc.built.parts[k]); t.ev.pointermove({ clientX: s[0], clientY: s[1] }); assert.equal(t.sc.hover, k); assert.equal(t.tip.textContent, nm + ' · class\nProperties: 2\none two');
 });
 scenario('shipping (released): lit like stable, with a ring of lines round the roof in its own accent; the other states have no ring; its tooltip says the state', () => {
@@ -248,13 +249,18 @@ scenario('shipping (released): lit like stable, with a ring of lines round the r
   const ring = (p) => p.lines.filter((l) => l.ring); assert.ok(ring(sh).length >= 4, 'a ring of four edges'); assert.equal(ring(stb).length, 0);
   assert.equal(sh.faces.length, stb.faces.length, 'otherwise the same room');
 });
-scenario('the pivot is the ORIGIN (the hole\'s centre): after a drag, a zoom, a selection behind the panel and its clearing, and a style switch, the origin projects to the centre of the screen again (never off-centre)', () => {
-  const t = canvas(), W = 900, H = 600, mid = () => { const s = project(t.sc.cam, W, H, [0, 0, 0]); return [Math.round(s[0] * 1e6) / 1e6, Math.round(s[1] * 1e6) / 1e6]; };
-  t.sc.set({ mods: MODS }); t.flush(); assert.deepEqual(mid(), [W / 2, H / 2], 'at the default camera');
-  t.ev.pointerdown({ clientX: 100, clientY: 100, pointerId: 1 }); t.ev.pointermove({ clientX: 160, clientY: 130 }); t.ev.pointerup({ clientX: 160, clientY: 130 }); assert.deepEqual(mid(), [W / 2, H / 2], 'after a drag');
-  t.ev.wheel({ deltaY: -400 }); t.ev.wheel({ deltaY: 900 }); assert.deepEqual(mid(), [W / 2, H / 2], 'after a zoom');
-  const p = buildParts({ mods: MODS }).parts[7]; t.sc.set({ mods: MODS, sel: p.m.n }); while (t.raf.length) t.flush(); t.sc.set({ mods: MODS, sel: null }); while (t.raf.length) t.flush(); assert.deepEqual(mid(), [W / 2, H / 2], 'after a selection and its clearing');
-  t.sc.set({ mods: MODS, style: 'building' }); assert.deepEqual(mid(), [W / 2, H / 2], 'after a style switch'); t.sc.set({ mods: MODS, style: 'station' }); assert.deepEqual(mid(), [W / 2, H / 2]);
+scenario('the default camera STANDS AT THE CENTRE: the eye is the origin (raised to eye height) and a drag turns the head without moving it; the wheel changes the field of view only; at the widest view the wheel continues outward; and back', () => {
+  const t = canvas(), at = () => basis(t.sc.cam).eye.map((x) => Math.round(x * 1e6) / 1e6); t.sc.set({ mods: MODS }); t.flush();
+  const e0 = at(); assert.deepEqual(e0, [0, EYE, 0], 'the eye is the origin at eye height'); assert.equal(t.sc.cam.dist, 0); assert.ok(Math.abs(t.sc.cam.fov - FOV0) < 1e-9, 'the starting field of view'); assert.ok(t.sc.inside());
+  t.ev.pointerdown({ clientX: 100, clientY: 100, pointerId: 1 }); t.ev.pointermove({ clientX: 160, clientY: 130 }); t.ev.pointerup({ clientX: 160, clientY: 130 });
+  assert.deepEqual(at(), e0, 'a drag turns the head: the eye stays'); assert.notEqual(t.sc.cam.yaw, 0, 'and the view turned'); const fov0 = t.sc.cam.fov;
+  t.ev.pointerdown({ clientX: 100, clientY: 100, pointerId: 1 }); t.ev.pointermove({ clientX: 100, clientY: -3000 }); t.ev.pointerup({ clientX: 100, clientY: -3000 }); assert.ok(t.sc.cam.pitch <= 1.45 && t.sc.cam.pitch >= -1.45, 'the pitch is clamped: ' + t.sc.cam.pitch);
+  t.ev.wheel({ deltaY: -300 }); assert.ok(t.sc.cam.fov < fov0, 'wheel in narrows the view'); assert.deepEqual(at(), e0, 'and moves nothing'); assert.equal(t.sc.cam.dist, 0);
+  for (let i = 0; i < 400; i++) t.ev.wheel({ deltaY: -300 }); assert.ok(Math.abs(t.sc.cam.fov - FOV_MIN) < 1e-9, 'the narrowest view'); assert.equal(t.sc.cam.dist, 0);
+  let k = 0; while (t.sc.cam.dist === 0 && k++ < 400) t.ev.wheel({ deltaY: 20 }); assert.ok(t.sc.cam.dist > 0 && Math.abs(t.sc.cam.fov - FOV_MAX) < 0.05, 'past the widest view the eye leaves outward: ' + t.sc.cam.dist + ' ' + t.sc.cam.fov); assert.ok(t.sc.cam.dist < 0.05 * t.sc.built.radius * 4, 'and starts close');
+  for (let i = 0; i < 600; i++) t.ev.wheel({ deltaY: 300 }); assert.equal(t.sc.cam.u, 2); assert.ok(Math.abs(t.sc.cam.fov - FOV_MIN) < 1e-9 && Math.abs(t.sc.cam.dist - 3 * t.sc.fit.dist) < 1e-6, 'the farthest outside: 3 times the fitted distance, the narrow view');
+  assert.equal(t.sc.cam.tx, 0); assert.equal(t.sc.cam.tz, 0, 'the pivot never moved'); for (let i = 0; i < 900; i++) t.ev.wheel({ deltaY: -300 }); assert.equal(t.sc.cam.dist, 0, 'and back in to the centre');
+  t.sc.set({ mods: MODS, style: 'building' }); assert.deepEqual(at(), e0, 'a style switch keeps the centre');
 });
 scenario('the near plane: a polygon that crosses it is clipped (not skipped), one wholly behind is gone, one wholly in front is unchanged', () => {
   const N = 0.5, sq = [[-1, -1, 2], [1, -1, 2], [1, 1, 2], [-1, 1, 2]];
@@ -262,35 +268,31 @@ scenario('the near plane: a polygon that crosses it is clipped (not skipped), on
   const cr = clipNear([[-1, 0, -1], [1, 0, -1], [1, 0, 3], [-1, 0, 3]], N); assert.equal(cr.length, 4); assert.ok(cr.every((p) => p[2] >= N - 1e-9), 'all on the near side'); assert.ok(cr.some((p) => Math.abs(p[2] - N) < 1e-9), 'cut at the plane');
   const tri = clipNear([[0, 0, 1], [1, 0, -1], [-1, 0, -1]], N); assert.equal(tri.length, 3, 'a triangle with one vertex in front stays a triangle, cut at the plane'); assert.ok(tri.every((p) => p[2] >= N - 1e-9));
 });
-const insideCam = (sc, yaw = 0, pitch = 0) => { sc.touched = true; sc.cam = { ...sc.cam, dist: sc.range[0], yaw, pitch }; };
-scenario('one camera outside to inside: the wheel goes in to a derived bound and no further, the pivot stays, faces across the near plane are drawn (clipped, finite), picking and the render are deterministic inside, the uncover pan is off inside', () => {
-  const t = canvas(); t.sc.set({ mods: MODS }); t.flush(); const b = t.sc.built, R = b.radius, inb = b.cam.inb;
-  assert.ok(R > 0 && Math.abs(inb - 0.5 * R) < 1e-9, 'the inside bound is half the radius: ' + inb + ' ' + R); assert.ok(Math.abs(t.sc.range[0] - 0.03 * R) < 1e-9, 'the closest distance is 3% of the radius: ' + t.sc.range[0]);
-  const d0 = t.sc.cam.dist; assert.ok(d0 > inb, 'the default camera is outside'); for (let i = 0; i < 400; i++) t.ev.wheel({ deltaY: -300 });
-  assert.equal(t.sc.cam.dist, t.sc.range[0], 'the wheel stops at the closest distance'); assert.equal(t.sc.cam.tx, 0); assert.equal(t.sc.cam.tz, 0, 'the pivot is where it was');
-  for (let i = 0; i < 400; i++) t.ev.wheel({ deltaY: 300 }); assert.equal(t.sc.cam.dist, t.sc.range[1]);
-  // inside: faces that cross the near plane are drawn with finite coordinates; the render is deterministic; a room is under the centre for some yaw; the uncover pan does nothing
+scenario('from the centre: faces across the near plane are drawn (clipped, finite), picking at the pointer finds a room for some yaw, the picture is deterministic, the uncover pan is off, and the outside camera is the same code', () => {
+  const t = canvas(); t.sc.set({ mods: MODS }); t.flush(); const b = t.sc.built, R = b.radius; assert.ok(Math.abs(b.cam.inb - 0.5 * R) < 1e-9, 'the inside bound is half the radius'); assert.ok(t.sc.inside());
   const seen = []; const ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 1 }) : (...a) => { if (k === 'moveTo' || k === 'lineTo') seen.push(...a); }), set: () => true });
-  let any = 0, hit = -1, hy = 0; for (let k = 0; k < 24; k++) { insideCam(t.sc, (k * Math.PI) / 12, 0); const r = render(ctx, t.sc.built, { mods: MODS }, t.sc.cam, 900, 600, -1); any += r.faces; t.sc.draw(); const h = t.sc.pickAt(450, 300); if (h >= 0 && hit < 0) { hit = h; hy = (k * Math.PI) / 12; } }
+  let any = 0, hit = -1, hy = 0; for (let k = 0; k < 24; k++) { t.sc.cam = { ...t.sc.cam, yaw: (k * Math.PI) / 12, pitch: 0 }; const r = render(ctx, b, { mods: MODS }, t.sc.cam, 900, 600, -1); any += r.faces; t.sc.draw(); const h = t.sc.pickAt(450, 300); if (h >= 0 && hit < 0) { hit = h; hy = (k * Math.PI) / 12; } }
   assert.ok(any > 0, 'faces are drawn from the middle'); assert.ok(seen.every((x) => Number.isFinite(x)), 'every coordinate is finite'); assert.ok(hit >= 0, 'picking at the centre finds a room for some yaw');
-  insideCam(t.sc, hy, 0); t.sc.draw(); const h1 = JSON.stringify(t.sc.hits.map((x) => [x.mi, x.poly.map((v) => Math.round(v * 1e3))])); t.sc.draw(); assert.equal(JSON.stringify(t.sc.hits.map((x) => [x.mi, x.poly.map((v) => Math.round(v * 1e3))])), h1, 'the same picture twice');
-  assert.equal(t.sc.pickAt(450, 300), hit); t.raf.length = 0; t.sc.set({ mods: MODS, sel: b.parts[7].m.n }); assert.equal(t.raf.length, 0, 'no uncover pan while inside');
+  t.sc.cam = { ...t.sc.cam, yaw: hy, pitch: 0 }; t.sc.draw(); const sn = () => JSON.stringify(t.sc.hits.map((x) => [x.mi, x.poly.map((v) => Math.round(v * 1e3))])), h1 = sn(); t.sc.draw(); assert.equal(sn(), h1, 'the same picture twice'); assert.equal(t.sc.pickAt(450, 300), hit);
+  t.raf.length = 0; t.sc.set({ mods: MODS, sel: b.parts[7].m.n }); assert.equal(t.raf.length, 0, 'no uncover pan while inside');
+  OUT(t.sc, { pitch: 1.45, yaw: 0 }); t.sc.draw(); assert.ok(!t.sc.inside()); assert.ok(t.sc.hits.length > 0, 'and the outside picture draws');
 });
-scenario('pointer lock inside: a press that is not a drag asks for it; while locked movementX/Y aim (yaw += dx*0.008, pitch += dy*0.006, looking up allowed), with a crosshair; outside it never locks and the drag orbits; pointerlockchange sets the state', () => {
+scenario('pointer lock (the L key) inside: it asks for it; while locked movementX/Y aim (yaw += dx*0.008, pitch += dy*0.006, looking up allowed), with a crosshair; a click never asks; outside L does nothing; pointerlockchange sets the state', () => {
   let locked = false, asked = 0; const t = canvas({ lock: { request: () => { asked++; }, active: () => locked } });
-  t.sc.set({ mods: MODS }); t.flush(); t.ev.pointerdown({ clientX: 450, clientY: 300, pointerId: 1 }); t.ev.pointerup({ clientX: 450, clientY: 300 }); assert.equal(asked, 0, 'outside: no lock');
-  insideCam(t.sc, 0.3, 0.2); const y0 = t.sc.cam.yaw, p0 = t.sc.cam.pitch;
+  t.sc.set({ mods: MODS }); t.flush(); t.ev.pointerdown({ clientX: 450, clientY: 300, pointerId: 1 }); t.ev.pointerup({ clientX: 450, clientY: 300 }); assert.equal(asked, 0, 'a click does not ask for the lock');
+  t.sc.cam = { ...t.sc.cam, yaw: 0.3, pitch: 0.2 }; const y0 = t.sc.cam.yaw, p0 = t.sc.cam.pitch;
   t.ev.pointermove({ clientX: 500, clientY: 320, movementX: 50, movementY: 20 }); assert.equal(t.sc.cam.yaw, y0, 'not locked: a move aims nothing');
-  t.ev.pointerdown({ clientX: 450, clientY: 300, pointerId: 1 }); t.ev.pointerup({ clientX: 450, clientY: 300 }); assert.equal(asked, 1, 'inside: a click asks for the lock');
-  locked = true; t.ev.pointerlockchange && t.ev.pointerlockchange({}); assert.equal(t.sc.locked, true);
+  t.ev.keydown({ key: 'l' }); assert.equal(asked, 1, 'inside, L asks for the lock');
+  locked = true; t.ev.pointerlockchange({}); assert.equal(t.sc.locked, true);
   t.ev.pointermove({ clientX: 450, clientY: 300, movementX: 50, movementY: 20 }); assert.ok(Math.abs(t.sc.cam.yaw - (y0 + 50 * 0.008)) < 1e-9, 'moving right looks right'); assert.ok(Math.abs(t.sc.cam.pitch - (p0 + 20 * 0.006)) < 1e-9, 'moving down looks down');
   t.ev.pointermove({ clientX: 450, clientY: 300, movementX: 0, movementY: -400 }); assert.ok(t.sc.cam.pitch < 0 && t.sc.cam.pitch >= -1.45, 'looking up is allowed: ' + t.sc.cam.pitch);
   t.ev.pointermove({ clientX: 450, clientY: 300, movementX: 0, movementY: -4000 }); assert.equal(t.sc.cam.pitch, -1.45, 'and clamped');
   t.flush(); const cx = []; const ctx2 = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 1 }) : (...a) => { if (k === 'moveTo') cx.push(a); }), set: () => true }); t.sc.ctx = ctx2; t.sc.draw(); assert.ok(cx.some((a) => Math.abs(a[0] - 450) <= 12 && Math.abs(a[1] - 300) <= 12), 'a crosshair at the centre while locked');
   locked = false; t.ev.pointerlockchange({}); assert.equal(t.sc.locked, false); const y1 = t.sc.cam.yaw; t.ev.pointermove({ clientX: 450, clientY: 300, movementX: 50, movementY: 0 }); assert.equal(t.sc.cam.yaw, y1, 'unlocked: no aim');
+  OUT(t.sc); asked = 0; t.ev.keydown({ key: 'L' }); assert.equal(asked, 0, 'outside: no lock');
 });
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
-  const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; t.sc.cam = { ...t.sc.cam, tx: p.top[0], tz: p.top[2] }; t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
+  const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; OUT(t.sc, { tx: p.top[0], tz: p.top[2] }); t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
   const run = (t) => { let n = 0; while (t.raf.length && n++ < 400) t.flush(); return n; };
   let { t, p, home } = mk(); t.sc.set({ mods: MODS, sel: p.m.n }); run(t); assert.ok(Math.hypot(t.sc.cam.tx - home.tx, t.sc.cam.tz - home.tz) > 1, 'the pan is applied');
   t.sc.set({ mods: MODS, sel: null }); assert.ok(t.raf.length >= 1, 'a frame is asked while it returns'); const n = run(t);
@@ -300,7 +302,7 @@ scenario('the uncover pan goes back: a cleared selection (or a selection that is
   ({ t, p, home } = mk()); t.sc.set({ mods: MODS, sel: p.m.n }); run(t); t.sc.set({ mods: MODS, sel: p.m.n }); assert.equal(t.raf.length, 0, 'the same selection again: no move');
 });
 scenario('the selection dims the rest; the filter dims the other states; the cables are drawn in green and blue only for a selection', () => {
-  const lines = (v) => { const log = []; const ctx = new Proxy({}, { get: (_, p) => (p === 'measureText' ? () => ({ width: 1 }) : (...a) => { if (p === 'stroke') log.push(0); }), set: (_, p, x) => { if (p === 'strokeStyle' && x === '#6ee7a0') log.push('green'); if (p === 'strokeStyle' && x === '#7cc4ff') log.push('blue'); return true; } }); const sc = new ShipCanvas({ clientWidth: 900, clientHeight: 600, getContext: () => ctx }, { hidden: () => false }); sc.set({ mods: MODS, ...v }); return log; };
+  const lines = (v) => { const log = []; const ctx = new Proxy({}, { get: (_, p) => (p === 'measureText' ? () => ({ width: 1 }) : (...a) => { if (p === 'stroke') log.push(0); }), set: (_, p, x) => { if (p === 'strokeStyle' && x === '#6ee7a0') log.push('green'); if (p === 'strokeStyle' && x === '#7cc4ff') log.push('blue'); return true; } }); const sc = new ShipCanvas({ clientWidth: 900, clientHeight: 600, getContext: () => ctx }, { hidden: () => false }); sc.set({ mods: MODS, ...v }); OUT(sc); sc.draw(); return log; };
   assert.ok(!lines({}).includes('green')); const l = lines({ sel: 'pack_3' }); assert.ok(l.includes('green') && l.includes('blue'), 'its imports are green, its importers blue');
 });
 scenario('names: the biggest-looking rooms that are on the screen, spaced (no name over another), the selected and the hovered one always', () => {

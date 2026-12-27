@@ -36,11 +36,12 @@ export function partOf(m) {
 export const CAM0 = { yaw: 0, pitch: 0.95, dist: 150, fov: 0.4, tx: 0, ty: 0, tz: 0 };   // dist is a placeholder: the station's own camera is derived from its cells (planOf)
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const FOV_MIN = 0.4, FOV_MAX = 1.9, FOV0 = 1.2, STEP = 0.0005;   // PROPOSALS, NOT APPROVED: the field of view runs from FOV_MIN to FOV_MAX and starts at FOV0; one wheel unit moves the zoom `u` by STEP
 export const NEAR = 0.5, INSIDE = 0.5, CLOSEST = 0.03, EYE = 1.4;   // PROPOSALS, NOT APPROVED (docs/babyide.md, "One camera"): the near plane; inside = under this fraction of the radius; the closest distance is this fraction; the eye height at the closest
 export function basis(cam) {
   const ty = cam.ty + (cam.inb ? EYE * Math.max(0, 1 - cam.dist / cam.inb) : 0);   // inside, the look-at (and so the eye) rises to eye height
   const cp = Math.cos(cam.pitch), eye = [cam.tx + cam.dist * cp * Math.sin(cam.yaw), ty + cam.dist * Math.sin(cam.pitch), cam.tz + cam.dist * cp * Math.cos(cam.yaw)];
-  const f = [cam.tx - eye[0], ty - eye[1], cam.tz - eye[2]], fm = Math.hypot(...f), F = f.map((c) => c / fm);
+  const F = [-cp * Math.sin(cam.yaw), -Math.sin(cam.pitch), -cp * Math.cos(cam.yaw)];   // the way it looks: away from the orbit offset (at distance 0 the eye is the pivot and this is the head's direction)
   let r = cross(F, [0, 1, 0]); const rm = Math.hypot(...r) || 1; r = r.map((c) => c / rm);
   return { eye, F, r, u: cross(r, F) };
 }
@@ -60,6 +61,11 @@ export function clipNear(poly, near = NEAR) {
     if (ain !== bin) { const t = (near - a[2]) / (b[2] - a[2]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, near]); }
   }
   return out;
+}
+/** the zoom `u` in [0, 2] as a distance and a field of view: 0..1 widens the view at the centre (the eye is the pivot); past 1 the eye leaves outward (the distance grows geometrically to 3 times the fitted one, the view narrows back to FOV_MIN) */
+export function zoomOf(u, fitDist, radius) {
+  if (u <= 1) return { dist: 0, fov: FOV_MIN + (FOV_MAX - FOV_MIN) * u };
+  const t = u - 1, d1 = CLOSEST * radius; return { dist: d1 * Math.pow((3 * fitDist) / d1, t), fov: FOV_MAX + (FOV_MIN - FOV_MAX) * t };
 }
 export function pointIn(poly, x, y) {
   let c = false;
@@ -434,13 +440,15 @@ export class ShipCanvas {
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
     const was = this.v && this.v.sel; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
-    if (this.built) { this.range = [CLOSEST * this.built.radius, this.built.cam.dist * 3]; if (!this.touched || (this.style && this.style !== this.built.style)) { this.cam = { ...this.built.cam }; this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; }   // the camera is derived from the cells; a person's own orbit or zoom is kept
+    if (this.built) { this.fit = this.built.cam; if (!this.touched || (this.style && this.style !== this.built.style)) { this.cam = this.centre(); this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; }   // the camera is derived from the cells; a person's own orbit or zoom is kept
     this.draw();
     if (this.built && (this.v.sel || null) !== (was || null) && (this.opt.raf || globalThis.requestAnimationFrame)) {
       if (this.v.sel) { this.back = 0; this.unc = 120; this.stepUncover(); }
       if (!this.unc) this.goBack();
     }
   }
+  /** the default camera: standing in the centre (the pivot is the eye), looking out, at the starting field of view */
+  centre() { const u = (FOV0 - FOV_MIN) / (FOV_MAX - FOV_MIN), c = { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, u }; return { ...c, ...zoomOf(u, this.fit.dist, this.built.radius) }; }
   /** the camera is inside the building: under the inside bound (a fraction of its radius) */
   inside() { return !!(this.cam.inb && this.cam.dist < this.cam.inb); }
   /** a selected room that is behind the panel's content: pan the look-at a few pixels per frame until it is outside (frames are asked only while it moves) */
@@ -519,17 +527,16 @@ export class ShipCanvas {
   pup(p) {
     const d = this.down; this.down = null;
     if (d && !d.moved && this.locked) { const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500; if (this.opt.onpick) this.opt.onpick(this.name(this.pickAt(W / 2, H / 2))); return; }   // locked (no double-click under a lock): the press picks what is under the crosshair
-    if (d && !d.moved && this.inside()) this.lockAsk();   // inside, a click asks the browser for pointer lock; any other click does nothing: the double-click is the one action
   }
   pleave() { this.down = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
   /** pointer lock: the browser's (or the test's) */
   isLocked() { return this.opt.lock ? !!this.opt.lock.active() : !!(globalThis.document && globalThis.document.pointerLockElement === this.cv); }
   lockAsk() { if (this.opt.lock) this.opt.lock.request(); else if (this.cv.requestPointerLock) this.cv.requestPointerLock(); }
-  zoom(dy) { this.touched = true; this.cam.dist = Math.max(this.range[0], Math.min(this.range[1], this.cam.dist * Math.exp(dy * 0.001))); this.invalidate(); }
+  zoom(dy) { this.touched = true; const c = this.cam, u = Math.max(0, Math.min(2, (c.u ?? 0) + dy * STEP)); Object.assign(c, { u }, zoomOf(u, this.fit.dist, this.built.radius)); this.invalidate(); }
   key(e) {
     const k = e.key, c = this.cam;
     if (k === 'ArrowLeft') c.yaw += 0.1; else if (k === 'ArrowRight') c.yaw -= 0.1; else if (k === 'ArrowUp') c.pitch = Math.min(1.45, c.pitch + 0.06); else if (k === 'ArrowDown') c.pitch = Math.max(this.inside() ? -1.45 : 0.08, c.pitch - 0.06);
-    else if (k === '+' || k === '=') c.dist = Math.max(this.range[0], c.dist * 0.9); else if (k === '-') c.dist = Math.min(this.range[1], c.dist * 1.1); else return;
+    else if (k === '+' || k === '=') { this.zoom(-100); return; } else if (k === '-') { this.zoom(100); return; } else if (k === 'l' || k === 'L') { if (this.inside() && !this.locked) this.lockAsk(); return; } else return;
     this.touched = true;
     if (e.preventDefault) e.preventDefault();
     this.invalidate();
