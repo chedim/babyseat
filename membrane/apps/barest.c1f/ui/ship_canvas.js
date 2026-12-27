@@ -277,7 +277,7 @@ const KCOL = { peer: '#6ee7a0', pack: '#7cc4ff', engine: '#ff7a70', app: '#b79cf
 export const NR = 5, MENUFOV = (100 * Math.PI) / 180, FRONT_H = 0.78, FRONT_TOP = 0.173, FRONT_W = 0.72;   // PROPOSALS, NOT APPROVED (docs/babycode.md, "The room"): 5 rows of tiles per wall; a 100 degree vertical view; the FRONT wall is 78% of the window height with its top edge at 17.3% of it (so it grows downward only) and about 72% of its width (the columns follow the window's aspect)
 /** the columns of the grid follow the window's aspect so the front wall fills about FRONT_W of the width with square tiles: set by `setGrid(W, H)` (the canvas does it at every draw); NC, PAGE, VTOP, the pattern's size and the floor's cells follow */
 export let LISTW = 1.4, NC = 6, PAGE = NC * NR, VTOP = (NR * (2 * CAGE)) / NC / 2, POP_COLS = NC - 2, FLOOR_CELLS = NC, WIN = null;
-export const POP_ROWS = NR - 2, FLAT_ROW = 28, FLAT_MARGIN = 6;   // PROPOSALS: the flat cells on the floor and ceiling are at least 28 px tall and stay 6 px inside the face's visible rectangle
+export const POP_ROWS = NR - 2, FLAT_ROW = 34, FLAT_MARGIN = 6;   // PROPOSALS: the flat cells on the floor and ceiling are at least 34 px tall (the floor strip under the wall is 46 px) and stay 6 px inside the face's visible rectangle
 /** the front wall's height as a fraction of the window: FRONT_H, less where the floor strip would be under a row of flat cells (FLAT_ROW plus two margins) */
 export const frontH = (H) => Math.min(FRONT_H, 1 - FRONT_TOP - (FLAT_ROW + 2 * FLAT_MARGIN) / H);
 export function gridCols(W, H) { return Math.max(6, Math.min(14, Math.ceil((FRONT_W * NR * (W / H)) / frontH(H) - 0.2))); }
@@ -329,8 +329,9 @@ export function faceRect(cam, W, H, B, up, M = FLAT_MARGIN) {
   return r.x1 - r.x0 > 0 && r.y1 - r.y0 >= FLAT_ROW ? r : null;
 }
 /** cells laid flat in a rectangle: NC columns, rows of at least FLAT_ROW px (at most 2), a last `+N more` cell when they do not fit; returns [{x, y, w, h, t, d, o}] */
-export function flatLayout(cells, r) {
-  if (!r || !cells.length) return []; const rows = Math.max(1, Math.min(2, Math.floor((r.y1 - r.y0) / FLAT_ROW))), rh = Math.min(44, (r.y1 - r.y0) / rows), cw = (r.x1 - r.x0) / NC, cap = rows * NC, list = cells.length > cap ? [...cells.slice(0, cap - 1), { t: '+' + (cells.length - cap + 1) + ' more' }] : cells;
+export function flatLayout(cells, r0, avoid = []) {
+  let r = r0 && { ...r0 }; for (const o of avoid) if (r && o.y0 < r.y1 && o.y1 > r.y0 && o.x1 > r.x0 && o.x0 < r.x1) { if ((o.x0 + o.x1) / 2 < (r.x0 + r.x1) / 2) r.x0 = Math.max(r.x0, o.x1 + FLAT_MARGIN); else r.x1 = Math.min(r.x1, o.x0 - FLAT_MARGIN); }   // the page's own panels (the status bar) are not covered: the cells take the rest of the rectangle
+  if (!r || r.x1 - r.x0 < NC * 40 || !cells.length) return []; const rows = Math.max(1, Math.min(2, Math.floor((r.y1 - r.y0) / FLAT_ROW))), rh = Math.min(44, (r.y1 - r.y0) / rows), cw = (r.x1 - r.x0) / NC, cap = rows * NC, list = cells.length > cap ? [...cells.slice(0, cap - 1), { t: '+' + (cells.length - cap + 1) + ' more' }] : cells;
   return list.map((c, i) => ({ x: r.x0 + (i % NC) * cw, y: r.y0 + Math.floor(i / NC) * rh, w: cw, h: rh, t: c.t, d: c.d, o: c.o }));
 }
 export function layMenu(built, ms, ex = {}) {
@@ -390,12 +391,14 @@ export function ringOrder(cols = POP_COLS, rows = POP_ROWS) {
   return out;
 }
 /** the cells of a previewed level around its centre: the first group's members (in order), as many as the ring capacity leaves after the centre, the last one a `+N more` cell when there are more */
-export function subCells(node, cap = POP_COLS * POP_ROWS - 1) {
+export function subCells(node, cap = POP_COLS * POP_ROWS - 1, off = 0) {
   if (!node || !Array.isArray(node.mods) || !node.mods.length) return null;
   const g = groupsOf(node.mods, node.structure)[0]; if (!g) return [];
-  const all = g.ids.slice(0, cap).map((i) => ({ t: node.mods[i].n, k: node.mods[i].k, id: node.mods[i].n })); if (g.n <= cap) return all;
-  return [...all.slice(0, cap - 1), { t: '+' + (g.n - cap + 1) + ' more', k: 'more', id: null }];
+  const rest = g.ids.slice(off), all = rest.slice(0, cap).map((i) => ({ t: node.mods[i].n, k: node.mods[i].k, id: node.mods[i].n })); if (rest.length <= cap) return all;
+  return [...all.slice(0, cap - 1), { t: '+' + (rest.length - cap + 1) + ' more', k: 'more', id: null }];
 }
+/** the members the raised grid shows per page (the wheel over it moves the window by this many) and how many there are */
+export function hatPaging(node) { const g = node && Array.isArray(node.mods) && node.mods.length ? groupsOf(node.mods, node.structure)[0] : null, cap = POP_COLS * POP_ROWS - 1; return { step: cap - 1, n: g ? g.n : 0, max: g ? Math.max(0, g.n - (cap - 1)) : 0 }; }
 /** the previewed levels under the selection, outermost first: [{mods, structure, sel, info}, ...] (the host's `sub`, nested) */
 export function subChain(v) { const out = []; for (let n = v && v.sub; n && Array.isArray(n.mods); n = n.sub) out.push(n); return out; }
 /** the deepest selected thing's details: the info of the last previewed level that has a selection, else the part's own */
@@ -415,10 +418,10 @@ function ringHat(faces, geo, T, centre, cx0, cy0, cz, cw, ch, node, col, st, lvl
   for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(faces, inner, [T[i], T[j], C[j], C[i]], col.map((x) => x * 0.8), { mi: -1, leg: true, layer: 3 }); }   // the extrusion of the centre tile only: no outline
   const out = [];
   face(faces, [cx0, cy0, cz - 1 + lvl * 0.01], C, [52, 92, 150], { mi: -1, cell: lvl * 1000, lvl, em: true, layer: 3 });
-  out.push({ q: C, t: centre, id: centre, k: 'centre', asp: ch / cw, sel: true, centre: true });
+  out.push({ q: C, t: centre, id: centre, k: 'centre', asp: ch / cw, sel: true, centre: true, rc: { c: 0, r: 0 } });
   cells.forEach((cl, i) => { const o = ord[i + 1]; if (!o) return; const q = rect(o.c, o.r, 0.02), sel = node && node.sel === cl.id;
     face(faces, [cx0, cy0, cz - 1 + lvl * 0.01], q, sel ? [52, 92, 150] : KCOLS[cl.k] || KCOLS.class, { mi: -1, cell: i + 1 + lvl * 1000, ...(cl.id == null ? {} : { sub: cl.id }), lvl, em: true, layer: 3 });
-    out.push({ q, t: cl.t, id: cl.id, k: cl.k, asp: ch / cw, sel });
+    out.push({ q, t: cl.t, id: cl.id, k: cl.k, asp: ch / cw, sel, rc: { c: o.c, r: o.r } });
   });
   geo.hats.push({ lvl, cells: out, node, hat: [[cx0 - WIN.l * cw, cy0 - WIN.d * ch, cz], [cx0 + WIN.r * cw, cy0 - WIN.d * ch, cz], [cx0 + WIN.r * cw, cy0 + WIN.u * ch, cz], [cx0 - WIN.l * cw, cy0 + WIN.u * ch, cz]], rect: { cx0, cy0, cw, ch } }); return { cells: out, cw, ch };
 }
@@ -440,17 +443,17 @@ function popOf(built, v, pop, scr) {
   if (mid[2] > -POP_EYE) return null;   // a tile behind the eye line is not popped
   const cw0 = w * e, ch0 = cw0;
   let cx = mid[0] + N[0] * D, cy = mid[1] + N[1] * D, cz = mid[2] + N[2] * D; const lim = CAGE - 0.3;
-  cx = Math.max(-lim + WIN.l * cw0, Math.min(lim - WIN.r * cw0, cx)); cy = Math.max(-lim + WIN.d * ch0, Math.min(lim - WIN.u * ch0, cy)); cz = Math.max(-CAGE + 0.02, Math.min(-POP_EYE, cz));   // inside the parent's volume: the pattern shifts inward rather than cross a wall, and stays between its own wall and the eye
+  cx = Math.max(-lim + WIN.l * cw0, Math.min(lim - WIN.r * cw0, cx)); const limY = Math.min(lim, VTOP); cy = Math.max(-limY + WIN.d * ch0, Math.min(limY - WIN.u * ch0, cy));   // the raised grid stays inside the wall's own grid: it never covers the page header above it cz = Math.max(-CAGE + 0.02, Math.min(-POP_EYE, cz));   // inside the parent's volume: the pattern shifts inward rather than cross a wall, and stays between its own wall and the eye
   let sc = 1; if (scr && !g) [cx, cy, sc] = fitScreen(scr, cx, cy, cz, cw0, ch0);
   const T = [stripPt(L.u0, L.v0), stripPt(L.u1, L.v0), stripPt(L.u1, L.v1), stripPt(L.u0, L.v1)], st = part.m.s || 'stable', col = HULL[st] || HULL.stable, faces = [], geo = { tile: T, hats: [] };
   const gg = g * g * (3 - 2 * g), fx = cx + (0 - cx) * gg, fy = cy + (0 - cy) * gg, fz = cz + (-CAGE + 0.02 - cz) * gg, grow = 1 + gg * ((NC * w) / ((WIN.l + WIN.r) * cw0 * sc) - 1);   // growth: the pattern's window becomes the whole front grid
   geo.leg = D;
-  const o = ringHat(faces, geo, T, pop.id, fx, fy, fz, cw0 * sc * grow, ch0 * sc * grow, node, col, st, 0);
+  const deep = chain.length - 1, o = ringHat(faces, geo, T, pop.id, fx, fy, fz, cw0 * sc * grow, ch0 * sc * grow, node, col, st, 0, deep === 0 && pop.off ? subCells(node, POP_COLS * POP_ROWS - 1, pop.off) : null);
   let outer = { c: [fx, fy, fz], cw: cw0 * sc * grow, ch: ch0 * sc * grow, cells: o.cells };
   for (let d = 1; d < chain.length && !g; d++) {   // a nested grid: the selected cell of the grid outside is ITS centre, its members around it, smaller, inside that grid's rect and a little nearer
     const cell = outer.cells.find((c) => c.sel && !c.centre); if (!cell) break; const nn = chain[d], q = cell.q, qx = (q[0][0] + q[1][0]) / 2, qy = (q[0][1] + q[3][1]) / 2, cw1 = outer.cw * POP_INNER, ch1 = outer.ch * POP_INNER;
     let icx = Math.max(outer.c[0] - WIN.l * outer.cw + WIN.l * cw1, Math.min(outer.c[0] + WIN.r * outer.cw - WIN.r * cw1, qx)), icy = Math.max(outer.c[1] - WIN.d * outer.ch + WIN.d * ch1, Math.min(outer.c[1] + WIN.u * outer.ch - WIN.u * ch1, qy)); const icz = Math.min(-POP_EYE, outer.c[2] + 0.3);
-    const o2 = ringHat(faces, geo, q, cell.id, icx, icy, icz, cw1, ch1, nn, col, st, d); outer = { c: [icx, icy, icz], cw: cw1, ch: ch1, cells: o2.cells };
+    const o2 = ringHat(faces, geo, q, cell.id, icx, icy, icz, cw1, ch1, nn, col, st, d, d === deep && pop.off ? subCells(nn, POP_COLS * POP_ROWS - 1, pop.off) : null); outer = { c: [icx, icy, icz], cw: cw1, ch: ch1, cells: o2.cells };
   }
   geo.details = deepInfo(v, part.m); geo.chain = chain.length;
   return { faces, geo };
@@ -601,7 +604,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
       }
     }
   }
-  built.flat = { floor: flatLayout(built.floorSrc || [], faceRect(cam, W, H, B, false)), ceil: flatLayout(built.ceilSrc || [], faceRect(cam, W, H, B, true)) };
+  built.flat = { floor: flatLayout(built.floorSrc || [], faceRect(cam, W, H, B, false)), ceil: flatLayout(built.ceilSrc || [], faceRect(cam, W, H, B, true), built.avoid || []) };
   for (const [list, tag] of [[built.flat.floor, 100], [built.flat.ceil, 200]]) list.forEach((c, i) => { ctx.fillStyle = c.d ? (c.o === 'in' ? 'rgb(30,56,96)' : 'rgb(28,78,66)') : 'rgb(24,36,56)'; ctx.fillRect(c.x + 1, c.y + 1, c.w - 2, c.h - 2); ctx.save(); ctx.beginPath(); ctx.rect(c.x + 1, c.y + 1, c.w - 2, c.h - 2); ctx.clip(); ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = c.d ? '#e6f3ee' : '#dfe8f2'; const ls = wrapName(c.t, Math.max(3, Math.floor((c.w - 12) / 6.3))); ls.forEach((t, k) => ctx.fillText(t, c.x + 6, c.y + c.h / 2 + (k - (ls.length - 1) / 2) * 13)); ctx.restore(); hits.push({ poly: [c.x, c.y, c.x + c.w, c.y, c.x + c.w, c.y + c.h, c.x, c.y + c.h], mi: -1, cell: tag + i, dep: c.d }); });
   if (built.popGeo && v.pop.k > 0.85) {   // the hat's sub-tiles and the floor's details: flat labels on the squarely-facing hat and on the floor panel
     for (const h of built.popGeo.hats) for (const c of h.cells) { const q = c.q.map((p) => project(cam, W, H, p, B)); if (q.every(Boolean)) { const wpx = Math.abs(q[1][0] - q[0][0]), per = Math.max(3, Math.floor((wpx - 8) / 6.3)); skewText(ctx, q, c.asp, wrapName(c.t, per).map((t) => ({ t, col: c.sel ? '#ffffff' : '#dfe8f2' })), { left: true }); } }
@@ -683,13 +686,16 @@ function makeLive(cv) {
 }
 
 /** the cheat-sheet of the keys (`?`): one data list */
-export const KEYS = [['Arrows', 'move the frame over the tiles (the edges flip pages; left of page 1 goes to the list)'], ['Enter', 'pick the framed tile (again: enter it)'], ['Scroll over the list or empty wall', 'previous (up) / next (down) group'], ['Scroll down over a tile', 'push in: enter it (up: back out)'], ['Scroll left / right, shift+scroll', 'previous / next page'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter', 'enter the selected part'], ['Escape', 'unselect (and leave the dependency mode, close the details); with nothing selected, back one level'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['Backspace', 'home of this level'], ['Space', 'open the chat'], ['any letter', 'type to the chat'], ['?', 'this list']];
+/** the arrows as data: key -> [dx, dy] over a grid (y grows downward on the screen) */
+export const DIR = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+export const KEYS = [['Arrows', 'move the frame over what is on screen at the deepest level (the raised grid of a selected part; else the page: the edges flip pages, left of page 1 goes to the list)'], ['Tab', 'walk the floor\'s dependency cells (Enter jumps)'], ['Enter', 'pick the framed tile (again: enter it)'], ['Scroll over the list or empty wall', 'previous (up) / next (down) group'], ['Scroll down over a tile', 'push in: enter it (up: back out)'], ['Scroll left / right, shift+scroll', 'previous / next page'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter', 'enter the selected part'], ['Escape', 'retract the raised grid, then unselect (close the details); with nothing selected, back one level'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['Backspace', 'home of this level'], ['Space', 'open the chat'], ['any letter', 'type to the chat'], ['?', 'this list']];
 
 /** is a text field that is shown the focus owner (then the keys are its, not the canvas's)? */
 const typedIn = () => { const a = globalThis.document && globalThis.document.activeElement; return !!(a && a.closest && a.closest('input, textarea, select, [contenteditable]') && (!a.getClientRects || a.getClientRects().length)); };
+/** the grid (columns, page size, camera numbers) is module state set by `setGrid(W, H)`: every entry of a canvas first sets ITS OWN window's grid, so two canvases of different sizes never see each other's (`ShipCanvas.prototype.grid`) */
 export class ShipCanvas {
   constructor(cv, opt = {}) {
-    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.dep = null; this.menu = { g: 0, p: 0 }; this.tape = null; this.help = false; this.wacc = 0; this.passing = false; this.anc = []; this.opened = null; this.wlast = -1e9; this.wlatch = false; this.dr = null; this.dacc = 0; this.dprog = 0; this.dtile = null; this.clock = opt.now || (() => (globalThis.performance ? performance.now() : Date.now())); this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
+    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.menu = { g: 0, p: 0 }; this.tape = null; this.help = false; this.wacc = 0; this.passing = false; this.anc = []; this.opened = null; this.wlast = -1e9; this.wlatch = false; this.dr = null; this.dacc = 0; this.dprog = 0; this.dtile = null; this.clock = opt.now || (() => (globalThis.performance ? performance.now() : Date.now())); this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
     this.tip = opt.tip !== undefined ? opt.tip : makeTip(cv);   // the tooltip of the room under the pointer: a div beside the canvas, role=tooltip, never takes the pointer
     if (this.tip) { this.tip.hidden = true; this.tip.style.pointerEvents = 'none'; Object.assign(this.tip.style, { position: 'fixed', whiteSpace: 'pre', background: 'rgba(10,15,22,.92)', color: '#e8eef5', font: '12px/1.4 system-ui, sans-serif', padding: '6px 9px', borderRadius: '6px', border: '1px solid #2c3a4a', zIndex: '50' }); if (this.tip.setAttribute) this.tip.setAttribute('role', 'tooltip'); } this.down = null; this.last = null; this.sel = undefined;
     this.live = opt.live !== undefined ? opt.live : makeLive(cv);   // a polite live region that says the framed tile's name
@@ -739,7 +745,7 @@ export class ShipCanvas {
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
     setGrid(this.cv.clientWidth || 800, this.cv.clientHeight || 500); this.gw = this.cv.clientWidth || 800; this.gh = this.cv.clientHeight || 500; const was = this.v && this.v.sel, oldB = this.built, oldV = this.v, oldMenu = this.menu; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
-    this.passing = false; this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if (!(v && v.sel) || lv !== was0 || (this.dep && !this.depTarget())) this.dep = null;
+    this.passing = false; this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if (!(v && v.sel) || lv !== was0) { this.fl = null; this.rf = null; this.hatOff = 0; }
     if (this.built && lv !== was0 && was0 !== undefined) { if (lv > was0) this.menu = { g: 0, p: 0 }; else { const e = this.anc[this.anc.length - 1]; this.menu = e && e.menu ? { ...e.menu } : { g: 0, p: 0 }; } }   // a level of its own: a new one starts at its first group, coming back restores the one left
     if (this.built && this.built.menu) { const M = this.built.menu, g = Math.max(0, Math.min(M.groups.length - 1, this.menu.g)); this.menu = { g, p: M.groups.length ? Math.min(this.menu.p, pagesOf(M.groups[g]) - 1) : 0 }; this.tape = null;
       if (this.v.sel && this.v.sel !== was) {   // a newly selected part (a name chip, a dependency) that is not on the walls: the menu goes to its group and page
@@ -820,17 +826,21 @@ export class ShipCanvas {
     } else {
       const pull = this.dacc ? PULL_LIMIT * (1 - Math.exp(-Math.abs(this.dacc) / PULL_K)) * (this.dacc > 0 ? 1 : -1) : 0, c = this.ctx, O = (this.dtile && this.tileCentre(this.dtile, this.built)) || [W / 2, H / 2];   // the elastic pull: the view leans toward the next level with a resistance that grows (the rubber band)
       if (pull) { c.save(); c.translate(O[0], O[1]); c.scale(1 + pull, 1 + pull); c.translate(-O[0], -O[1]); this.pullNow = pull; } else this.pullNow = 0;
-      this.drawAnc(W, H, 0, true); r = render(this.ctx, this.built, vv, this.cam, W, H, this.hover, this.anc.length ? { alpha: 1, clear: false } : null);
+      this.drawAnc(W, H, 0, true); this.built.avoid = this.opt.avoid ? this.opt.avoid() : []; r = render(this.ctx, this.built, vv, this.cam, W, H, this.hover, this.anc.length ? { alpha: 1, clear: false } : null);
       if (pull) c.restore();
     }
     this.popTick(); this.popGeo = this.built.popGeo || null;
     if (this.built.cage && this.v && this.v.sel && r.tiles && !pl) {   // the selected part is ALWAYS ringed; the dependency mode lights its target and the line to it
       const c = this.ctx, ring = (n, col, w, fill) => { const t = r.tiles.find((q) => this.built.parts[q.mi].m.n === n); if (!t) return null; c.beginPath(); c.moveTo(t.pts[0][0], t.pts[0][1]); for (let i = 1; i < t.pts.length; i++) c.lineTo(t.pts[i][0], t.pts[i][1]); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } c.strokeStyle = col; c.lineWidth = w; c.stroke(); return t; };
-      const tg = this.dep ? this.depTarget() : null, a = this.popK > 0.2 ? r.tiles.find((q) => this.built.parts[q.mi].m.n === this.v.sel) : ring(this.v.sel, '#ffffff', 3);   // a popped part has its hat instead of the ring
-      if (tg && a) { const b = ring(tg, '#ffd166', 6, 'rgba(255,209,102,.18)'), ca = this.built.lay[this.v.sel], cb = this.built.lay[tg]; if (ca && cb) { const P = [ca, cb].map((q) => project(this.cam, W, H, [q.x, q.y, q.z])); if (P[0] && P[1]) { c.beginPath(); c.moveTo(P[0][0], P[0][1]); c.lineTo(P[1][0], P[1][1]); c.strokeStyle = '#ffd166'; c.lineWidth = 6; c.stroke(); } } }
+      if (this.popK <= 0.2) ring(this.v.sel, '#ffffff', 3);   // a popped part has its raised grid instead of the ring
     }
     if (this.dprog > 0 && this.dtile && r.tiles) { const t = r.tiles.find((q) => this.built.parts[q.mi].m.n === this.dtile); if (t) { const c = this.ctx, g = 1 + SWELL * this.dprog, cx = t.pts.reduce((a, q) => a + q[0], 0) / t.pts.length, cy = t.pts.reduce((a, q) => a + q[1], 0) / t.pts.length; c.beginPath(); t.pts.forEach((q, i) => { const x = cx + (q[0] - cx) * g, y = cy + (q[1] - cy) * g; if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); c.fillStyle = 'rgba(255,255,255,.10)'; c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.stroke(); this.swell = g; } }   // the resistance: the tile under the pointer grows up to SWELL (5%) with accumulated / WHEEL_DEPTH
-    if (this.built.menu && r.tiles) {   // the frame: a bright ring on the framed tile, or on the focused group of the list
+    if (this.built.cage && this.popGeo && this.popGeo.hats.length) {   // the frame in the raised grid: a bright ring on the framed cell of the deepest pattern
+      const c = this.ctx, h = this.popGeo.hats[this.popGeo.hats.length - 1], rf = this.ringFrame(h), cell = h.cells.find((x) => x.rc.c === rf.c && x.rc.r === rf.r);
+      if (cell) { const q = cell.q.map((p) => project(this.cam, W, H, p)); if (q.every(Boolean)) { c.beginPath(); q.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); c.strokeStyle = '#7cc4ff'; c.lineWidth = 3.5; c.stroke(); } }
+    }
+    if (this.fl != null && this.built.flat) { const L = this.built.flat.floor[this.fl]; if (L) { const c = this.ctx; c.strokeStyle = '#7cc4ff'; c.lineWidth = 3; c.strokeRect(L.x + 1.5, L.y + 1.5, L.w - 3, L.h - 3); } }   // Tab: a focused cell of the floor
+    if (this.built.menu && r.tiles && !(this.popGeo && this.popGeo.hats.length)) {   // the frame: a bright ring on the framed tile, or on the focused group of the list
       const c = this.ctx, poly = (pts) => { c.beginPath(); c.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) c.lineTo(pts[i][0], pts[i][1]); c.closePath(); c.strokeStyle = '#7cc4ff'; c.lineWidth = 3.5; c.stroke(); };
       if (this.listFocus) { const h = (r.hits || []).find((q) => q.grp === this.menu.g); if (h) poly(h.poly.reduce((a, v, i) => (i % 2 ? (a[a.length - 1].push(v), a) : (a.push([v]), a)), [])); this.framed = null; }
       else { const fn = this.frameName(), t = fn && r.tiles.find((q) => this.built.parts[q.mi].m.n === fn); if (t) poly(t.pts); this.framed = fn; }
@@ -915,6 +925,10 @@ export class ShipCanvas {
   wheel(dy, dx = 0, shift = false, pt = null) {
     if (!(this.built && this.built.cage && this.inside())) { this.zoom(dy); return; }
     const M = this.built.menu, horiz = shift || Math.abs(dx) > Math.abs(dy), p = pt || this.ptr || [(this.cv.clientWidth || 800) / 2, (this.cv.clientHeight || 500) / 2], n = this.name(this.pickAt(p[0], p[1])), onTile = n && (!M || (this.built.lay && this.built.lay[n])), o = this.opt;
+    if (this.popGeo && this.popGeo.hats.length && (this.hits || []).some((h) => h.hat && pointIn(h.poly, p[0], p[1]))) {   // over the raised grid the wheel PAGES its members (never the depth): a notch moves the window by a page
+      const deep = this.popGeo.hats[this.popGeo.hats.length - 1], pg = hatPaging(deep.node); this.wacc = (this.wacc || 0) + (horiz ? dx || dy : dy); if (Math.abs(this.wacc) < WHEEL) return; const dir = Math.sign(this.wacc); this.wacc = 0;
+      const to = Math.max(0, Math.min(pg.max, (this.hatOff | 0) + dir * pg.step)); if (to !== (this.hatOff | 0)) { this.hatOff = to; this.rf = null; this.invalidate(); } return;
+    }
     if (horiz || (M && !onTile)) {   // groups and pages: a notch (WHEEL) is a step, as it always was
       if (this.peel || this.tape) { this.wacc = 0; return; } if (horiz && !M) return;
       this.wacc = (this.wacc || 0) + (horiz ? dx || dy : dy); if (Math.abs(this.wacc) < WHEEL) return; const dir = Math.sign(this.wacc); this.wacc = 0; if (horiz) this.pageStep(dir); else this.groupStep(dir); return;
@@ -973,7 +987,7 @@ export class ShipCanvas {
     else if (this.popK > 0) this.popK = Math.max(0, this.popK - 1 / POP_FRAMES); else this.popId = want;
     if ((want === this.popId && want && this.popK < 1) || (want !== this.popId) || (!want && this.popK > 0)) this.invalidate();
   }
-  mv() { const t = this.tape, k = t ? t.i / EASE : 0; let pf = t ? t.from + (t.to - t.from) * k * k * (3 - 2 * k) : this.menu.p; const dr = this.dr; if (dr && dr.axis === 'h') pf += dr.off; return { ...this.v, menu: { g: this.menu.g, pf, gs: dr && dr.axis === 'v' ? dr.off : 0 }, ...(this.dep ? { depn: this.depTarget() } : {}), pop: this.popId && this.popK > 0 ? { id: this.popId, k: this.popK, g: this.growG() } : null }; }
+  mv() { const t = this.tape, k = t ? t.i / EASE : 0; let pf = t ? t.from + (t.to - t.from) * k * k * (3 - 2 * k) : this.menu.p; const dr = this.dr; if (dr && dr.axis === 'h') pf += dr.off; return { ...this.v, menu: { g: this.menu.g, pf, gs: dr && dr.axis === 'v' ? dr.off : 0 }, ...(this.dep ? { depn: this.depTarget() } : {}), pop: this.popId && this.popK > 0 ? { id: this.popId, k: this.popK, g: this.growG(), off: this.hatOff | 0 } : null }; }
   /** how far the popped hat has grown toward the front wall: the wheel's push (up to 0.45 of the way, the elastic pull) and then the grow animation to the wall (docs/babycode.md) */
   growG() { if (this.grow) return 0.45 + 0.55 * (this.grow.i / GROW_FRAMES); return this.dtile && this.dtile === this.popId && this.dprog ? 0.45 * this.dprog : 0; }
   /** entering a part: its hat GROWS to the front wall and then the level changes (the host's `opened`); a part that is not popped yet opens at once */
@@ -981,7 +995,19 @@ export class ShipCanvas {
   stepGrow() { const g = this.grow; if (!g) return; g.i++; if (g.i >= GROW_FRAMES) { this.grow = null; if (this.opt.onopen) this.opt.onopen(g.n); this.invalidate(); return; } this.invalidate(); this.raf(() => this.stepGrow()); }
   zoom(dy) { this.touched = true; const c = this.cam, u = Math.max(0, Math.min(2, (c.u ?? 0) + dy * STEP)); Object.assign(c, { u }, zoomOf(u, this.fit.dist, this.built.radius)); this.invalidate(); }
   /** the name the dependency mode is on (the list is the order of the value's links) */
-  depTarget() { const d = this.dep, L = this.v && Array.isArray(this.v.links) ? this.v.links.filter((l) => l.d === d.g) : []; return L.length ? L[d.i % L.length].n : null; }
+  /** a point of the cage on the screen (for tests and hosts) */
+  project(p) { return project(this.cam, this.cv.clientWidth || 800, this.cv.clientHeight || 500, p); }
+  /** the frame of the deepest raised grid: {c, r} relative to its centre (the selected component); starts on the centre and is kept while the number of nested grids is the same */
+  ringFrame(h) { const n = this.popGeo ? this.popGeo.hats.length : 0; if (!this.rf || this.rf.n !== n) this.rf = { n, c: 0, r: 0 }; return this.rf; }
+  /** a key in the raised grid: arrows move over its cells in square coordinates (no wrap, no jumps), Enter on the centre GOES, Enter on a member selects it (a nested grid grows), Tab walks the floor's dependency cells, Escape is the host's (it retracts the innermost) */
+  ringKey(k, e) {
+    const h = this.popGeo.hats[this.popGeo.hats.length - 1], f = this.ringFrame(h), flat = (this.built.flat && this.built.flat.floor) || [], deps = flat.map((c, i) => (c.d ? i : -1)).filter((i) => i >= 0), d = DIR[k];
+    if (k === 'Tab') { if (!deps.length) return false; if (e.preventDefault) e.preventDefault(); const at = deps.indexOf(this.fl), step = e.shiftKey ? -1 : 1; this.fl = deps[((at < 0 ? (step > 0 ? -1 : 0) : at) + step + deps.length) % deps.length]; this.invalidate(); return true; }
+    if (k === 'Enter') { if (this.fl != null && flat[this.fl] && flat[this.fl].d) { const t = flat[this.fl].d; this.fl = null; this.invalidate(); if (this.opt.onpick) this.opt.onpick(t, true); return true; } const cell = h.cells.find((x) => x.rc.c === f.c && x.rc.r === f.r); if (!cell) return false; if (cell.centre) { if (this.v.sel && this.popGeo.hats.length === 1) this.commitOpen(this.v.sel); } /* Enter on the selected component GOES; it never deselects */ else if (cell.id != null && this.opt.onsub) this.opt.onsub(cell.id); return true; }
+    if (k === 'Escape' && this.fl != null) { this.fl = null; this.invalidate(); return true; }
+    if (!d) return false; if (e.preventDefault) e.preventDefault(); this.fl = null;
+    const to = h.cells.find((x) => x.rc.c === f.c + d[0] && x.rc.r === f.r + d[1]); if (to) { f.c = to.rc.c; f.r = to.rc.r; } this.invalidate(); return true;
+  }
   key(e) {
     const k = e.key, c = this.cam; if (typedIn()) return;   // the canvas never takes a key while a text field has the focus (Backspace is the chat's, not home)
     if (k === 'Backspace' && this.built && this.built.menu && this.inside()) { this.menu = { g: 0, p: 0 }; this.tape = null; this.invalidate(); return; }   // home: the first group, page 1 (the host clears the selection)
@@ -990,19 +1016,7 @@ export class ShipCanvas {
       if (this.help) { this.help = false; this.invalidate(); return true; }   // any key closes the cheat-sheet
       if (k === '?') { this.help = true; this.invalidate(); return true; }
       if (k === '+' || k === '=') return;   // the host opens the planned-part dialog (docs/babycode.md, "Planned parts")
-      if (k === 'Enter' && !this.dep && this.v && this.v.sel && this.built.depth === 0 && this.popId === this.v.sel && Array.isArray(this.v.enter) && this.v.enter.includes(this.v.sel)) { this.commitOpen(this.v.sel); return true; }   // Enter enters the popped part: its hat grows to the front wall
-      if (this.v && this.v.sel && this.built.depth === 0) {   // dependency navigation mode
-        const L = Array.isArray(this.v.links) ? this.v.links : [], grp = (g) => L.filter((l) => l.d === g);
-        if (k === 'Escape' && this.dep) { this.dep = null; this.say(''); this.invalidate(); return; }   // one Escape leaves the mode AND (the host) unselects and closes the details
-        if (k === 'Enter' && this.dep) { const n = this.depTarget(); this.dep = null; this.invalidate(); if (n && this.opt.onpick) this.opt.onpick(n, true); return true; }
-        if (k.startsWith('Arrow') && L.length) {
-          if (e.preventDefault) e.preventDefault();
-          let d = this.dep || { g: grp('out').length ? 'out' : 'in', i: 0 };
-          if (this.dep) { if (k === 'ArrowUp' && grp('out').length) d = { g: 'out', i: 0 }; else if (k === 'ArrowDown' && grp('in').length) d = { g: 'in', i: 0 }; else if (k === 'ArrowLeft' || k === 'ArrowRight') { const n = grp(d.g).length; d = { g: d.g, i: (d.i + (k === 'ArrowRight' ? 1 : n - 1)) % n }; } }
-          this.dep = d; this.say((d.g === 'out' ? 'imports ' : 'imported by ') + this.depTarget()); this.invalidate(); return true;
-        }
-        return;
-      }
+      if (this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) { const o = this.ringKey(k, e); if (o) return true; }   // a selected part: the frame lives in its raised grid
       if (this.built.menu && (k.startsWith('Arrow') || k === 'Enter' || (k === 'Escape' && this.listFocus))) return this.gridKey(k, e);   // the FRAME: arrows move it over the tiles of the page, the edges flip pages, left of the first column is the group list
     }
     if (k === 'ArrowLeft') c.yaw += 0.1; else if (k === 'ArrowRight') c.yaw -= 0.1; else if (k === 'ArrowUp') c.pitch = Math.min(1.45, c.pitch + 0.06); else if (k === 'ArrowDown') c.pitch = Math.max(this.inside() ? -1.45 : 0.08, c.pitch - 0.06);
@@ -1012,3 +1026,6 @@ export class ShipCanvas {
     this.invalidate();
   }
 }
+ShipCanvas.prototype.grid = function () { const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500; if (this.gw !== W || this.gh !== H || gridOwner !== this) setGrid(W, H); gridOwner = this; };
+let gridOwner = null;
+for (const m of ['set', 'draw', 'pdown', 'pmove', 'pup', 'click', 'wheel', 'gridKey', 'key', 'frameName', 'frameTo', 'groupStep', 'pageStep', 'goGroup', 'stepTape', 'popTick', 'pickAt', 'commitOpen', 'stepGrow', 'cols']) { const f = ShipCanvas.prototype[m]; ShipCanvas.prototype[m] = function (...a) { this.grid(); return f.apply(this, a); }; }   // every entry sets this canvas's own grid first
