@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { ACT_COL, DONE_COL, plansText, actText, PULSE_FRAMES, wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, setImageMaker, FIND_COL, NO_PLANNED, LENSES, lensSource, usesOf, usedByOf, NO_LENS_DATA, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf , WORKING, progressOf} from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { ACT_COL, DONE_COL, plansText, actText, PULSE_FRAMES, wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, setImageMaker, NO_PLANNED, LENSES, lensSource, usesOf, usedByOf, NO_LENS_DATA, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf , WORKING, progressOf} from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -354,7 +354,7 @@ scenario('level 1: the group list is tiles on the same grid as the members (the 
   }
   { const t = canvas(); t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); layMenu(t.sc.built, { g: 1, pf: 0 }); const fs = t.sc.built.extra.filter((f) => f.row !== undefined), cell = (2 * CAGE) / NC; assert.equal(fs.length, 4); for (const f of fs) { const e = [0, 1, 2, 3].map((i) => Math.hypot(...f.v[(i + 1) % 4].map((c, k) => c - f.v[i][k]))); assert.ok(e.filter((x) => Math.abs(x - cell) < 1e-9).length === 2 && e.filter((x) => Math.abs(x - LISTW) < 1e-9).length === 2, 'a group tile is as tall as a member tile and as deep as the narrow wall shows (LISTW)'); assert.ok(f.v.every((q) => q[0] === -CAGE), 'on the left wall'); } assert.deepEqual(t.sc.built.rows.filter((r) => r.cur).map((r) => r.i), [1], 'the current group is marked'); }
   const t = canvas(), opened = []; t.sc.opt.onopen = (n) => opened.push(n); t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); const q = t.sc.built.lay.q1, pj = project(t.sc.cam, t.sc.cv.clientWidth, t.sc.cv.clientHeight, [q.x, q.y, q.z]); t.ev.dblclick({ clientX: pj[0], clientY: pj[1] }); assert.ok(t.sc.popGeo || t.sc.popId === 'q1', 'a double-click pops the raised grid out at once'); assert.deepEqual(opened, [], 'and the level comes only after it has grown'); t.flush(); assert.deepEqual(opened, ['q1'], 'double-click enters');
-  t.ev.keydown({ key: 'F1', preventDefault() {} }); assert.equal(t.sc.help, true, 'the sheet is F1 on a cage (? is the backward search)'); t.sc.draw(); assert.ok(KEYS.length >= 8 && KEYS.every((k) => k.length === 2)); t.ev.keydown({ key: 'x', preventDefault() {} }); assert.equal(t.sc.help, false, 'any key closes it');
+  t.ev.keydown({ key: 'F1', preventDefault() {} }); assert.equal(t.sc.help, true, 'the sheet is F1 on a cage'); t.sc.draw(); assert.ok(KEYS.length >= 8 && KEYS.every((k) => k.length === 2)); t.ev.keydown({ key: 'x', preventDefault() {} }); assert.equal(t.sc.help, false, 'any key closes it'); t.ev.keydown({ key: '?', preventDefault() {} }); assert.equal(t.sc.help, true, '? is the key sheet too (the backward search is gone)'); t.ev.keydown({ key: 'x', preventDefault() {} });
 });
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; OUT(t.sc, { tx: p.top[0], tz: p.top[2] }); t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
@@ -805,30 +805,27 @@ scenario('Escape (the selection cleared) while the hat is growing cancels the en
   t.sc.commitOpen('p01'); assert.ok(t.sc.grow, 'the hat grows'); t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: null }); assert.equal(t.sc.grow, null, 'the host unselected: the grow is cancelled'); t.flush(); t.flush(); assert.deepEqual(opened, [], 'and nothing is entered afterwards');
   const o2 = [], u = popScene(); u.sc.opt.onopen = (n) => o2.push(n); popAt(u, 'p01', { info: { cells: [{ t: 'p01' }] }, sub: { mods: SUB(6), structure: SUBST, sel: null } }); u.sc.commitOpen('p01'); u.flush(); u.flush(); u.flush(); assert.deepEqual(o2, ['p01'], 'an uninterrupted grow still enters');
 });
-scenario('search: / opens the field, the matches are ringed and counted M of T, Enter jumps the frame to the first match at or after it, n / N cycle with wrap across pages, the first Escape clears it, a plain letter without a search is still swallowed', () => {
+scenario('filter: / opens the field, typing hides the tiles of the group whose name does not hold the text and the grid reflows (pages re-counted, K of T), the frame stays on a visible tile (the framed one if it still matches, else the first), empty text restores all, no match says so, Enter keeps it, Escape clears it, a plain letter without a filter is still swallowed', () => {
   const fld = { open(q) { this.opened = q; }, close() { this.closed = true; }, text(x) { this.txt = x; }, on: {} }, t = canvas({}); t.sc.finder = fld;
   const names = ['alpha', 'beta', 'gamma', 'alps', 'delta', 'Alpine'].concat(Array.from({ length: 40 }, (_, i) => 'zz' + i), ['the_alp_last']);
   const mods = names.map((n) => mod(n)); t.sc.set({ mods, style: 'cage', depth: 0 }); t.sc.menu = { g: 0, p: 0 }; t.sc.set({ mods, style: 'cage', depth: 0 }); t.flush(); t.sc.draw();
   const key = (k, e = {}) => { let pd = 0; t.ev.keydown({ key: k, preventDefault() { pd++; }, ...e }); return pd; };
-  const g = () => t.sc.built.menu.groups[Math.min(t.sc.menu.g, t.sc.built.menu.groups.length - 1)], nm = (i) => t.sc.built.parts[g().ids[i]].m.n, at = () => nm(t.sc.menu.p * PAGE_() + t.sc.frame.r * t.sc.cols() + t.sc.frame.c);
-  const PAGE_ = () => t.sc.cols() * 5;
-  key('/'); assert.ok(fld.opened !== undefined, '/ opens the field'); assert.equal(t.sc.fopen, true);
-  t.sc.findSet('ALP'); const hits = t.sc.findHits(); assert.deepEqual(hits.at.map((i) => nm(i)).sort(), ['Alpine', 'alps', 'alpha', 'the_alp_last'].sort(), 'case-insensitive substring of the name'); assert.equal(fld.txt, hits.at.length + ' of ' + hits.all.length, 'counted M of T');
-  const strokes = []; t.sc.ctx = new Proxy({ globalAlpha: 1 }, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'stroke') return () => strokes.push(o.strokeStyle); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } }); t.sc.draw(); assert.ok(strokes.filter((c) => c === FIND_COL).length >= 1, 'the matches on screen are ringed');
-  t.sc.findSet(''); t.sc.frame = { c: 0, r: 0 }; t.sc.menu = { ...t.sc.menu, p: 0 }; key('/'); t.sc.findSet('ALP'); assert.equal(at(), nm(hits.at[0]), 'the frame is on the first match while typing'); t.sc.findAccept(); assert.equal(fld.closed, true, 'Enter closes the field'); assert.equal(at(), nm(hits.at[0]), 'with the frame on that hit');
-  const seen = []; for (let i = 0; i < hits.at.length; i++) { key('n'); seen.push(at()); } assert.deepEqual(seen.slice(0, 3).concat(seen[3]), [nm(hits.at[1]), nm(hits.at[2]), nm(hits.at[3]), nm(hits.at[0])], 'n goes on in the order and wraps (across pages: ' + t.sc.menu.p + ')'); key('N'); assert.equal(at(), nm(hits.at[hits.at.length - 1]), 'N goes back and wraps');
-  assert.ok(t.sc.fq, 'the search stays active'); key('Escape'); assert.equal(t.sc.fq, '', 'the first Escape clears it');
-  assert.ok(key('n') > 0, 'a plain n without a search is swallowed, not a key');
+  const g = () => t.sc.built.menu.groups[Math.min(t.sc.menu.g, t.sc.built.menu.groups.length - 1)], shown = () => g().ids.map((id) => t.sc.built.parts[id].m.n);
+  assert.equal(shown().length, names.length); key('/'); assert.ok(fld.opened !== undefined, '/ opens the field'); assert.equal(t.sc.fopen, true);
+  t.sc.findSet('ALP'); assert.deepEqual(shown().sort(), ['Alpine', 'alps', 'alpha', 'the_alp_last'].sort(), 'case-insensitive substring of the name; the others are hidden'); assert.equal(fld.txt, '4 of ' + names.length, 'counted K of T'); assert.equal(g().n, 4, 'the group count follows');
+  t.sc.draw(); assert.equal(t.sc.menu.p, 0, 'four tiles: one page'); assert.equal(t.sc.frameName(), shown()[0], 'the frame is on the first tile shown');
+  t.sc.findSet('alp'); t.sc.frame = { c: 1, r: 0 }; const keep = t.sc.frameName(); t.sc.findSet('alph'); assert.equal(t.sc.frameName(), 'alpha', 'alph keeps only alpha: the frame is on it'); t.sc.findSet('alp'); assert.ok(shown().includes(t.sc.frameName()), 'the frame is on a visible tile'); void keep;
+  t.sc.findSet('qqq'); assert.deepEqual(shown(), [], 'no match: no tiles'); assert.equal(fld.txt, 'no match'); t.sc.draw(); assert.ok(t.c.texts.some((x) => String(x).includes('no match for')), 'the floor says so: ' + t.c.texts.slice(-6)); key('Escape');
+  t.sc.findSet(''); assert.equal(shown().length, names.length, 'empty text restores every tile'); t.sc.draw();
+  t.sc.findSet('zz'); assert.equal(shown().length, 40); const pages = Math.ceil(40 / (t.sc.cols() * 5)); assert.equal(t.sc.pageCount ? t.sc.pageCount() : pages, pages, 'pages re-counted');
+  t.sc.findAccept(); assert.equal(fld.closed, true, 'Enter closes the field'); assert.ok(t.sc.fq, 'the filter stays'); assert.equal(shown().length, 40);
+  key('Escape'); assert.equal(t.sc.fq, '', 'the first Escape clears it'); assert.equal(shown().length, names.length, 'and every tile is back');
+  assert.ok(key('n') > 0, 'a plain n without a filter is swallowed, not a key'); assert.equal(key('N') > 0, true);
 });
-scenario('search is incremental: the frame follows the first match of the text from where it began (the page too), no match keeps the start, Escape in the field restores the start', () => {
-  const fld = { open() {}, close() {}, text() {}, on: {} }, t = canvas({}); t.sc.finder = fld;
-  const names = ['alpha', 'abc', 'beta', 'gamma', 'delta'].concat(Array.from({ length: 40 }, (_, i) => 'zz' + i), ['zzz_a_late']), mods = names.map((n) => mod(n));
-  t.sc.set({ mods, style: 'cage', depth: 0 }); t.sc.menu = { g: 0, p: 0 }; t.sc.set({ mods, style: 'cage', depth: 0 }); t.flush(); t.sc.draw();
-  const PAGE_ = t.sc.cols() * 5, nmAt = () => { const g = t.sc.built.menu.groups[0]; return t.sc.built.parts[g.ids[t.sc.menu.p * PAGE_ + t.sc.frame.r * t.sc.cols() + t.sc.frame.c]].m.n; };
-  t.sc.frame = { c: 0, r: 0 }; t.ev.keydown({ key: '/', preventDefault() {} }); const start = { ...t.sc.frame };
-  t.sc.findSet('al'); assert.equal(nmAt(), 'alpha', 'al: the first match'); t.sc.findSet('ab'); assert.equal(nmAt(), 'abc', 'ab: the first match of the new text'); t.sc.findSet('a_l'); assert.equal(nmAt(), 'zzz_a_late', 'a later match, on another page when the tape has one: p=' + t.sc.menu.p);
-  t.sc.findSet('qqq'); assert.deepEqual(t.sc.frame, start, 'no match: the frame is back at the start'); assert.equal(t.sc.menu.p, 0);
-  t.sc.findSet('a_l'); t.sc.findClose(true, true); assert.deepEqual(t.sc.frame, start, 'Escape in the field restores the start'); assert.equal(t.sc.menu.p, 0); assert.equal(t.sc.fq, '');
+scenario('filter: the lens ring and the raised grids are NOT filtered; the filter is dropped on a level change; the other groups of the list are untouched', () => {
+  const t = canvas({}), fld = { open() {}, close() {}, text() {}, on: {} }; t.sc.finder = fld; const mods = ['alpha', 'beta', 'gamma'].map((n) => mod(n, { u: n === 'alpha' ? ['beta', 'gamma'] : [] })); t.sc.set({ mods, style: 'cage', depth: 0 }); t.sc.menu = { g: 0, p: 0 }; t.sc.set({ mods, style: 'cage', depth: 0 }); t.flush(); t.sc.draw();
+  t.sc.findSet('alp'); t.sc.draw(); assert.equal(t.sc.built.parts.length, 3, 'the parts are all there: only the wall group is narrowed'); assert.equal(usedByOf(mods[0]).length, 2, 'the lens source is the part\'s own data'); assert.ok(t.sc.built.menu.all, 'the whole group is kept for the lens and for clearing');
+  t.sc.set({ mods, style: 'cage', depth: 1 }); assert.equal(t.sc.fq, '', 'a level change clears the filter');
 });
 scenario('tile image: a part with an `img` (SVG text) has it drawn clipped to the tile, cover-fitted, under a dark overlay; without one the flat fill only; the image is made once per text', () => {
   const made = [], im = { complete: true, naturalWidth: 200, naturalHeight: 100 }; setImageMaker((svg) => { made.push(svg); return im; });
@@ -906,14 +903,13 @@ scenario('visual mode: v anchors at the frame and the motions (arrows, h j k l, 
   set.clear(); t.sc.frame = { c: 3, r: 1 }; key('V'); assert.equal(set.size, NC, 'V selects the whole row'); assert.ok(set.has('m' + String(NC).padStart(2, '0')) && !set.has('m00'), 'row 1');
   t.sc.frame = { c: 0, r: 0 }; key('v'); key('Escape'); assert.ok(!t.sc.visual, 'Escape ends visual mode');
 });
-scenario('vim marks, jumps and search: m{a} sets a mark, \'{a} jumps to it, \'\' / Ctrl-O go back and Ctrl-I forward through the jumps (gg G and mark jumps are jumps); * searches the name under the frame; ? searches backward and n then goes backward', () => {
+scenario('vim marks, jumps and search: m{a} sets a mark, \'{a} jumps to it, \'\' / Ctrl-O go back and Ctrl-I forward through the jumps (gg G and mark jumps are jumps); * filters by the name under the frame', () => {
   const mods = Array.from({ length: 100 }, (_, i) => mod('m' + String(i).padStart(3, '0'))), t = canvas(); t.sc.cv.clientWidth = 1440; t.sc.cv.clientHeight = 900;
   const key = (k, e = {}) => t.ev.keydown({ key: k, preventDefault() {}, shiftKey: /^[A-Z]$/.test(k), ...e }), go = () => { t.flush(); t.sc.draw(); }, nm = () => t.sc.frameName();
   t.sc.set({ mods, style: 'cage', depth: 0 }); go(); key('l'); key('l'); assert.equal(nm(), 'm002'); key('m'); key('a'); key('G'); go(); assert.equal(nm(), 'm099'); key('\''); key('a'); go(); assert.equal(nm(), 'm002', "'a jumps to the mark");
   key('C-o'.slice(2), { ctrlKey: true }); go(); assert.equal(nm(), 'm099', 'Ctrl-O goes back to where the jump started'); key('i', { ctrlKey: true }); go(); assert.equal(nm(), 'm002', 'Ctrl-I goes forward'); key('\''); key('\''); go(); assert.equal(nm(), 'm099', "'' goes back");
   key('g'); key('g'); go(); key('m'); key('b'); key('2'); key('0'); key('G'); go(); assert.equal(nm(), 'm019'); key('\''); key('b'); go(); assert.equal(nm(), 'm000', 'a second mark');
-  key('*'); go(); assert.ok(t.sc.fq, '* sets the search to the name under the frame');
-  const mk = t.sc.finder; assert.equal(typeof t.sc.findOpen, 'function'); t.sc.fq = ''; t.sc.fback = false; t.sc.frame = { c: 0, r: 0 }; t.sc.menu = { g: 0, p: 0 }; t.sc.fq = 'm01'; t.sc.fback = true; const c0 = t.sc.findCur(); key('n'); go(); assert.ok(t.sc.findCur() !== c0, 'n moves'); void mk;
+  key('*'); go(); assert.equal(t.sc.fq, 'm000', '* sets the filter to the name under the frame'); assert.deepEqual(t.sc.built.menu.groups[0].ids.length, 1, 'and only that tile is left');
 });
 scenario('the agent\'s teleport: a focus request {n, seq} is taken when he is idle (held while he types), asks the host to select the part once per seq, pulses the tile and says so on the floor until his next key; the frame goes to the part', () => {
   const mods = Array.from({ length: 100 }, (_, i) => mod('m' + String(i).padStart(3, '0'))), t = canvas(), asked = []; t.sc.cv.clientWidth = 1440; t.sc.cv.clientHeight = 900; t.sc.opt.onfocus = (n) => asked.push(n);

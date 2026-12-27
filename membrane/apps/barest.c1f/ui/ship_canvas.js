@@ -377,7 +377,6 @@ export function layMenu(built, ms, ex = {}) {
   for (const y of [-VTOP, VTOP]) face(built.extra, [0, y * 2, 0], [[-CAGE, y, -CAGE], [CAGE, y, -CAGE], [CAGE, y, CAGE], [-CAGE, y, CAGE]], [16, 24, 38], { mi: -1, n: [0, y > 0 ? -1 : 1, 0], em: true, layer: 0 });
   built.lay = lay; built.rows = rows; built.badges = badges; built.gi = gi;
 }
-export const FIND_COL = '#5ad1ff';   /* PROPOSAL, NOT APPROVED: the ring of a search match */
 export const ACT_COL = '#f2b84b', ACT_RATE = 0.08;   /* PROPOSALS, NOT APPROVED: the ring of a tile whose part has an activity (the agent is working on it) and how fast it beats (radians per frame) */
 /** the five W's of an activity as one floor line (docs/babycode.md, "Tile cues while the agent works"); `when` is epoch seconds, shown as a local clock time */
 export const actText = (a) => (a ? `${a.who} · ${a.what} · since ${new Date(Number(a.when) * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} · why: ${a.why} · where: ${a.where}` : '');
@@ -613,7 +612,7 @@ function drawIcons(ctx, tiles, built) {
 /** one frame of a built station on a 2D context; returns {hits: [{poly, mi}] in draw order, faces, lines} */
 export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   // `peel` {alpha, clear}: one layer of a level step (docs/babycode.md, the wheel un-layers)
   built.subNode = v && v.pop && v.pop.k > 0 ? subChain(v).slice(-1)[0] || null : null; built.popK = v && v.pop ? v.pop.k : 0;
-  { const pm = v && v.pop && v.pop.k > 0.05 ? built.parts.find((p) => p.m.n === v.pop.id) : null; if (built.menu) layMenu(built, (v && v.menu) || { g: 0, pf: 0 }, { details: ((d0, nb, pd, mv0, ac) => { const a00 = nb ? [...(d0 || []), { t: nb + ' in the bulk selection' }] : d0, a0b = ac ? [...(a00 || []), ...actCells(ac)] : a00, a0 = plansText(pm && pm.m) ? [...(a0b || []), { t: plansText(pm.m) }] : a0b, a1 = mv0 ? [...(a0 || []), { t: 'moved here by the agent' }] : a0; return pd ? [...(a1 || []), { t: 'pending: ' + pd }] : a1; })(pm ? [{ t: 'Lens: ' + LENSES[(v.pop.lens | 0) % LENSES.length] + '  (Tab)', lens: true }, ...((v.pop.lens | 0) === 3 ? (plannedOf(built, pm.m).length ? [] : [{ t: NO_PLANNED }]).concat(v.pop.show ? [{ t: String((built.parts.find((p) => p.m.n === v.pop.show) || { m: {} }).m.dsc || 'no description') }] : []) : v.pop.lens && !lensSource(pm.m) ? [{ t: NO_LENS_DATA }] : []), ...deepInfo(v, pm.m)] : null, v && v.bulk ? v.bulk.length : 0, v && v.pend, v && v.moved, pm ? pm.m.act : null)}); }
+  { const pm = v && v.pop && v.pop.k > 0.05 ? built.parts.find((p) => p.m.n === v.pop.id) : null; if (built.menu) layMenu(built, (v && v.menu) || { g: 0, pf: 0 }, { details: ((d0, nb, pd, mv0, ac, nq) => { const a00 = nb ? [...(d0 || []), { t: nb + ' in the bulk selection' }] : d0, a0b = ac ? [...(a00 || []), ...actCells(ac)] : a00, a0 = plansText(pm && pm.m) ? [...(a0b || []), { t: plansText(pm.m) }] : a0b, a1b = mv0 ? [...(a0 || []), { t: 'moved here by the agent' }] : a0, a1 = nq ? [...(a1b || []), { t: 'no match for "' + nq + '"' }] : a1b; return pd ? [...(a1 || []), { t: 'pending: ' + pd }] : a1; })(pm ? [{ t: 'Lens: ' + LENSES[(v.pop.lens | 0) % LENSES.length] + '  (Tab)', lens: true }, ...((v.pop.lens | 0) === 3 ? (plannedOf(built, pm.m).length ? [] : [{ t: NO_PLANNED }]).concat(v.pop.show ? [{ t: String((built.parts.find((p) => p.m.n === v.pop.show) || { m: {} }).m.dsc || 'no description') }] : []) : v.pop.lens && !lensSource(pm.m) ? [{ t: NO_LENS_DATA }] : []), ...deepInfo(v, pm.m)] : null, v && v.bulk ? v.bulk.length : 0, v && v.pend, v && v.moved, pm ? pm.m.act : null, v && v.nq)}); }
   const B = basis(cam), sel = v && v.sel, mods = built.parts.map((p) => p.m), si = mods.findIndex((m) => m.n === sel), S = si >= 0 ? mods[si] : null;
   const near = (m) => !S || m.n === S.n || (v.depn ? m.n === v.depn : (S.i || []).includes(m.n) || (S.u || []).includes(m.n));
   const dim = (m) => (near(m) && (v.pick == null || m.s === v.pick) ? 0 : 0.62);
@@ -641,9 +640,8 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   const base = ctx.globalAlpha;
   const imgByName = new Map(built.parts.filter((p) => p.m.img).map((p) => [p.m.n, p.m.img]));
   const bulkSet = new Set(v && v.bulk ? v.bulk : []);
-  const fq = v && v.find ? String(v.find).toLowerCase() : '';
   const paint = (items, al = 1) => {   /* one level of the raised grids (0 = the wall): its faces, then its rings; the caller draws its names and icons next, and only then the next level (docs/babycode.md, "Paint order") */
-    const mine = [], rg = [], bk = [], fd = [], pu = [], pa = [], dn = [];
+    const mine = [], rg = [], bk = [], pu = [], pa = [], dn = [];
   for (const d of items) {
     const f = d.f, shade = f.em ? 1 : 0.38 + 0.62 * Math.max(0, dot(f.n, LIGHT)), hot = d.mi === hover && hover >= 0 ? 1.3 : 1, isSel = d.mi === si && si >= 0;
     ctx.beginPath(); ctx.moveTo(d.pts[0][0], d.pts[0][1]);
@@ -655,7 +653,6 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     if (f.tile) { const t = { mi: d.mi, pts: d.pts, m: f.m && d.mi < 0 ? f.m : undefined }; mine.push(t); if (!t.m) tiles.push(t); }
     if (f.tile && f.m) { const sv = f.m.img || imgByName.get(f.sub !== undefined ? f.sub : f.m.n); if (sv) drawTileImage(ctx, d.pts, sv); }   /* the tile's image under the icon, name and ring */
     if (f.ring) rg.push(d.pts);
-    if (fq && f.tile && f.m && String(f.sub !== undefined ? f.sub : f.m.n).toLowerCase().includes(fq)) fd.push(d.pts);   /* a match of the search */
     if (f.tile && f.m && v && v.pulse && (f.sub !== undefined ? f.sub : f.m.n) === v.pulse.n) pu.push(d.pts);   /* the agent's teleport: this tile pulses */
     if (f.tile && f.m && f.m.p && f.m.dn) dn.push(d.pts);   /* a done plan: struck */
     if (f.tile && f.m && f.m.act) pa.push(d.pts);   /* the agent is working on this part: the tile beats */
@@ -663,7 +660,6 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     if (d.mi >= 0 && !f.pod && !f.accent) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi }); else if (f.tab !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, tab: f.tab }); else if (f.row !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, grp: f.row }); else if (f.hat) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: popMi, hat: true }); else if (f.cell !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: f.dep || f.sub ? -1 : popMi, cell: f.cell, dep: f.dep, sub: f.sub, hat: f.lvl !== undefined }); else if (f.floor) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, cell: -1 });
   }
   for (const q of rg) { ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); }   // the selected tile of a raised grid carries the same white ring as the selected tile of the wall
-    for (const q of fd) { ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); ctx.strokeStyle = FIND_COL; ctx.lineWidth = 3; ctx.stroke(); }   // PROPOSAL, NOT APPROVED: a cyan ring
     for (const q of pu) { ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); ctx.save(); ctx.globalAlpha = 0.35 + 0.65 * v.pulse.a; ctx.strokeStyle = FOCUS_COL; ctx.lineWidth = 4; ctx.stroke(); ctx.restore(); }
     for (const q of dn) { const a = [(q[0][0] + q[3][0]) / 2, (q[0][1] + q[3][1]) / 2], b = [(q[1][0] + q[2][0]) / 2, (q[1][1] + q[2][1]) / 2]; ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.strokeStyle = DONE_COL; ctx.lineWidth = 2.5; ctx.stroke(); }
     for (const q of pa) { ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); ctx.save(); ctx.globalAlpha = 0.35 + 0.65 * ((v && v.actA) || 0); ctx.strokeStyle = ACT_COL; ctx.lineWidth = 3; ctx.stroke(); ctx.restore(); }
@@ -775,10 +771,10 @@ function makeTip(cv) {
   const e = d.createElement('div'); e.className = 'ide-tip'; cv.parentNode.appendChild(e); return e;
 }
 
-/** the search field (docs/babycode.md, "Search"): a small input beside the canvas; its events go to the canvas through `on` {input(text), enter(), escape()} */
+/** the filter field (docs/babycode.md, "Filter"): a small input beside the canvas; its events go to the canvas through `on` {input(text), enter(), escape()} */
 function makeFinder(cv) {
   const d = globalThis.document; if (!d || !d.createElement || !cv.parentNode) return null;
-  const box = d.createElement('div'), input = d.createElement('input'), count = d.createElement('span'); box.className = 'ide-find'; input.type = 'text'; input.setAttribute('aria-label', 'Search'); input.setAttribute('autocomplete', 'off'); box.appendChild(input); box.appendChild(count); box.hidden = true;
+  const box = d.createElement('div'), input = d.createElement('input'), count = d.createElement('span'); box.className = 'ide-find'; input.type = 'text'; input.setAttribute('aria-label', 'Filter'); input.setAttribute('autocomplete', 'off'); box.appendChild(input); box.appendChild(count); box.hidden = true;
   Object.assign(box.style, { position: 'absolute', top: '10px', left: '50%', transform: 'translateX(-50%)', zIndex: 5, display: 'flex', gap: '8px', alignItems: 'center', background: 'rgba(10,15,22,.92)', color: '#e8eef5', padding: '4px 8px', border: '1px solid #4a6a8a', borderRadius: '4px', font: '13px system-ui, sans-serif' });
   const f = { box, input, count, on: {}, open(q) { box.hidden = false; input.value = q || ''; input.focus(); }, close() { box.hidden = true; }, text(t) { count.textContent = t; } };
   input.addEventListener('input', () => f.on.input && f.on.input(input.value)); input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); f.on.enter && f.on.enter(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); f.on.escape && f.on.escape(); } });
@@ -796,7 +792,7 @@ export const KEYS = [['Arrows', 'move the frame over what is on screen at the de
 
 /** is a text field that is shown the focus owner (then the keys are its, not the canvas's)? */
 /** the vim keymap: key sequence -> action name (docs/babycode.md, "Keys: the vim set"); the board's own `keys` (IdeBoard.keymap) wins, this is the fallback */
-export const KEYMAP = { h: 'left', j: 'down', k: 'up', l: 'right', 'g g': 'first', G: 'last', H: 'pageTop', M: 'pageMid', L: 'pageBottom', 0: 'colFirst', '^': 'colFirst', $: 'colLast', w: 'groupNext', b: 'groupPrev', '}': 'pageNext', '{': 'pagePrev', 'C-f': 'pageNext', 'C-b': 'pagePrev', 'C-d': 'halfDown', 'C-u': 'halfUp', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', 'm *': 'setMark', "' *": 'jumpMark', "' '": 'jumpBack', 'C-o': 'jumpBack', 'C-i': 'jumpFwd', '*': 'searchWord' };
+export const KEYMAP = { h: 'left', j: 'down', k: 'up', l: 'right', 'g g': 'first', G: 'last', H: 'pageTop', M: 'pageMid', L: 'pageBottom', 0: 'colFirst', '^': 'colFirst', $: 'colLast', w: 'groupNext', b: 'groupPrev', '}': 'pageNext', '{': 'pagePrev', 'C-f': 'pageNext', 'C-b': 'pagePrev', 'C-d': 'halfDown', 'C-u': 'halfUp', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', 'm *': 'setMark', "' *": 'jumpMark', "' '": 'jumpBack', 'C-o': 'jumpBack', 'C-i': 'jumpFwd', '*': 'filterWord' };
 const HJKL = { h: 'ArrowLeft', j: 'ArrowDown', k: 'ArrowUp', l: 'ArrowRight' };
 const typedIn = () => { const a = globalThis.document && globalThis.document.activeElement; return !!(a && a.closest && a.closest('input, textarea, select, [contenteditable]') && (!a.getClientRects || a.getClientRects().length)); };
 /** the grid (columns, page size, camera numbers) is module state set by `setGrid(W, H)`: every entry of a canvas first sets ITS OWN window's grid, so two canvases of different sizes never see each other's (`ShipCanvas.prototype.grid`) */
@@ -858,7 +854,7 @@ export class ShipCanvas {
     this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if (lv !== was0) { this.pend = null; this.visual = false; } if (!(v && v.sel) || lv !== was0 || (v.sel || null) !== (was || null)) { this.rf = null; this.hatOff = 0; this.lens = this.lc ? this.lc.lens : 0; }
     if (lv !== was0 && was0 !== undefined && this.cv.focus && typeof document !== 'undefined' && (!document.activeElement || document.activeElement === document.body)) this.cv.focus();   /* a level change re-draws the page and the focus can fall to the body: then Escape never reaches the page (the key is written by the focused element); the canvas takes it back */
     if (lv !== was0 || !(v && v.sel) !== !was) this.listFocus = false;   /* a new level or a new selection starts on the grid: the list focus is not carried over */
-    if (lv !== was0 && was0 !== undefined && this.fq) { this.fq = ''; this.fopen = false; if (this.finder) { this.finder.close(); this.finder.text(''); } }   /* a new level, a new search */
+    if (lv !== was0 && was0 !== undefined && this.fq) { this.fq = ''; this.fopen = false; if (this.finder) { this.finder.close(); this.finder.text(''); } }   /* a new level, a new filter */
     if (this.built && lv !== was0 && was0 !== undefined) { if (lv > was0) { this.lm.push({ ...oldMenu }); this.menu = { g: 0, p: 0 }; } else { const e = this.lm.pop(); this.menu = e ? { ...e } : { g: 0, p: 0 }; } if (lv === 0) this.lm = []; }   // a level of its own: a new one starts at its first group, coming back restores the one left
     if (this.built && this.built.menu) { const M = this.built.menu, g = Math.max(0, Math.min(M.groups.length - 1, this.menu.g)); this.menu = { g, p: M.groups.length ? Math.min(this.menu.p, pagesOf(M.groups[g]) - 1) : 0 }; this.tape = null;
       if (this.v.sel && this.v.sel !== was) {   // a newly selected part (a name chip, a dependency) that is not on the walls: the menu goes to its group and page
@@ -913,6 +909,7 @@ export class ShipCanvas {
     return [W, H];
   }
   draw() {
+    if (this.built && this.built.menu && this.built.menu.fqApplied !== (this.fq || '') && (this.fq || this.built.menu.all)) this.applyFilter();
     if (this.fwant) this.applyFocus();
     this.dirty = true;
     if (!this.ctx || this.hidden()) return;
@@ -1058,18 +1055,23 @@ export class ShipCanvas {
   }
   /** the tile (tape column, row) of a part in the current group, or null */
   tileOf(mi) { const M = this.built.menu, g = M && M.groups[Math.min(this.menu.g, M.groups.length - 1)], i = g ? g.ids.indexOf(mi) : -1; return i < 0 ? null : { X: Math.floor(i / PAGE) * NC + (i % PAGE) % NC, r: Math.floor((i % PAGE) / NC) }; }
-  /** search (docs/babycode.md, "Search"): `/` opens the field, the matches (a case-insensitive substring of the part's name) are ringed live and counted `M of T` over the group; Enter jumps the frame to the first match at or after it and closes the field; n / N step through the matches of the group in its order (wrapping, across pages) while the search is active; the first Escape clears it */
-  findNames() { const M = this.built && this.built.menu, g = M && M.groups[Math.min(this.menu.g, M.groups.length - 1)]; return g ? g.ids.map((id) => this.built.parts[id].m.n) : []; }
-  findHits() { const all = this.findNames(), q = this.fq.toLowerCase(); return { all, at: q ? all.map((n, i) => (n.toLowerCase().includes(q) ? i : -1)).filter((i) => i >= 0) : [] }; }
-  findOpen(back) { if (!this.finder) return; this.fback = !!back; this.fstart = { menu: { ...this.menu }, frame: { ...(this.frame || { c: 0, r: 0 }) }, i: this.findCur() }; this.finder.open(this.fq); this.fopen = true; this.findSet(this.fq); }
-  findSet(q) { this.fq = q || ''; const h = this.findHits(), st = this.fopen && this.fstart; if (st) { if (this.fq && h.at.length) this.findGo(this.fback ? ([...h.at].reverse().find((x) => x <= st.i) ?? h.at[h.at.length - 1]) : (h.at.find((x) => x >= st.i) ?? h.at[0])); else { this.menu = { ...this.menu, p: st.menu.p }; this.frame = { ...st.frame }; } }   /* incremental: the frame follows the first match from where the search began (the page too); no match: back where it began */
-    if (this.finder) this.finder.text(this.fq ? h.at.length + ' of ' + h.all.length : ''); this.invalidate(); }
-  findClose(clear, restore) { if (restore && this.fstart) { this.menu = { ...this.menu, p: this.fstart.menu.p }; this.frame = { ...this.fstart.frame }; } this.fopen = false; if (clear) this.fq = ''; if (this.finder) { this.finder.close(); if (clear) this.finder.text(''); } if (this.cv.focus) this.cv.focus(); this.invalidate(); }
+  /** filter (docs/babycode.md, "Filter"): `/` opens the field; typing hides the tiles of the group he is in whose name does not hold the text (a case-insensitive substring) and the grid reflows (the pages are re-counted); the frame stays on a visible tile; the field says `K of T` or `no match`. Only the front wall's group is narrowed: the lens ring and the raised grids are not */
+  findOpen() { if (!this.finder) return; this.finder.open(this.fq); this.fopen = true; this.findSet(this.fq); }
+  /** narrow the current group of the menu to the filter (the whole list of groups is kept in `menu.all`); idempotent per filter text, a new menu is narrowed on its first draw */
+  applyFilter() {
+    const M = this.built && this.built.menu; if (!M) return; if (!M.all) M.all = M.groups; const q = this.fq.toLowerCase(), gi = Math.max(0, Math.min(M.all.length - 1, this.menu.g)); M.fqApplied = this.fq;
+    M.groups = M.all.map((g, i) => { if (!q || i !== gi) return g; const ids = g.ids.filter((id) => this.built.parts[id].m.n.toLowerCase().includes(q)); return { ...g, ids, n: ids.length }; });
+    const g = M.groups[gi]; if (g) this.menu = { ...this.menu, p: Math.max(0, Math.min(this.menu.p, pagesOf(g) - 1)) };
+  }
+  findSet(q) {
+    const keep = this.frameName(); this.fq = q || ''; this.applyFilter(); const M = this.built && this.built.menu, gi = M ? Math.max(0, Math.min(M.groups.length - 1, this.menu.g)) : 0, g = M && M.groups[gi];
+    if (g) { const names = g.ids.map((id) => this.built.parts[id].m.n), i = names.indexOf(keep); if (i >= 0) this.findGo(i); else { this.menu = { ...this.menu, p: 0 }; this.frame = { c: 0, r: 0 }; } }   /* the framed tile if it is still shown, else the first */
+    if (this.finder) this.finder.text(this.fq ? (g && g.ids.length ? g.ids.length + ' of ' + M.all[gi].n : 'no match') : ''); this.invalidate();
+  }
+  findClose(clear) { if (clear && this.fq) this.findSet(''); this.fopen = false; if (this.finder) { this.finder.close(); if (clear) this.finder.text(''); } if (this.cv.focus) this.cv.focus(); this.invalidate(); }
   /** put the frame on the tile at group position i (the page too) */
   findGo(i) { if (i < 0) return; this.menu = { ...this.menu, g: this.menu.g, p: Math.floor(i / PAGE) }; this.frame = { c: (i % PAGE) % NC, r: Math.floor((i % PAGE) / NC) }; this.listFocus = false; this.invalidate(); }
-  findCur() { const f = this.frame || { c: 0, r: 0 }; return this.menu.p * PAGE + f.r * NC + f.c; }
-  findAccept() { this.findClose(false); }   /* the frame is already on the hit */
-  findStep(dir) { const h = this.findHits(); if (!h.at.length) return; const c = this.findCur(); this.findGo(dir > 0 ? (h.at.find((x) => x > c) ?? h.at[0]) : ([...h.at].reverse().find((x) => x < c) ?? h.at[h.at.length - 1])); }
+  findAccept() { this.findClose(false); }   /* the filter stays */
   cols() { return NC; }   // the columns of the grid for this window (the test reads it)
   frameName() { const M = this.built && this.built.menu; if (!M || !M.groups.length) return null; const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], f = this.frame || { c: 0, r: 0 }, id = g.ids[this.menu.p * PAGE + f.r * NC + f.c]; return id === undefined ? null : this.built.parts[id].m.n; }
   frameTo(n) { const M = this.built && this.built.menu; if (!M || !M.groups.length || n == null) return; const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], i = g.ids.findIndex((x) => this.built.parts[x].m.n === n); if (i < 0 || Math.floor(i / PAGE) !== this.menu.p) return; const k = i % PAGE; this.frame = { c: k % NC, r: Math.floor(k / NC) }; this.listFocus = false; }
@@ -1112,7 +1114,7 @@ export class ShipCanvas {
     else if (this.popK > 0) this.popK = Math.max(0, this.popK - 1 / POP_FRAMES); else this.popId = want;
     if ((want === this.popId && want && this.popK < 1) || (want !== this.popId) || (!want && this.popK > 0)) this.invalidate();
   }
-  mv() { const t = this.tape, k = t ? t.i / EASE : 0; let pf = t ? t.from + (t.to - t.from) * k * k * (3 - 2 * k) : this.menu.p; const dr = this.dr; if (dr && dr.axis === 'h') pf += dr.off; return { ...this.v, menu: { g: this.menu.g, pf, gs: dr && dr.axis === 'v' ? dr.off : 0 }, pop: this.popId && this.popK > 0 ? { id: this.popId, k: this.popK, g: this.growG(), off: this.hatOff | 0, lens: this.lens | 0, show: this.planShow || null } : null, pulse: this.pulse ? { n: this.pulse.n, a: this.pulse.i >= PULSE_FRAMES ? 1 : 0.5 + 0.5 * Math.sin(this.pulse.i * 0.6) } : null, moved: !!this.fmsg, actA: 0.5 + 0.5 * Math.sin((this.ab | 0) * ACT_RATE), find: this.fq || '', pend: this.pend && (this.pend.n || this.pend.seq) ? this.pend.n + this.pend.seq : '' }; }
+  mv() { const t = this.tape, k = t ? t.i / EASE : 0; let pf = t ? t.from + (t.to - t.from) * k * k * (3 - 2 * k) : this.menu.p; const dr = this.dr; if (dr && dr.axis === 'h') pf += dr.off; return { ...this.v, menu: { g: this.menu.g, pf, gs: dr && dr.axis === 'v' ? dr.off : 0 }, pop: this.popId && this.popK > 0 ? { id: this.popId, k: this.popK, g: this.growG(), off: this.hatOff | 0, lens: this.lens | 0, show: this.planShow || null } : null, pulse: this.pulse ? { n: this.pulse.n, a: this.pulse.i >= PULSE_FRAMES ? 1 : 0.5 + 0.5 * Math.sin(this.pulse.i * 0.6) } : null, moved: !!this.fmsg, nq: (() => { const M = this.fq && this.built && this.built.menu, g = M && M.groups[Math.min(this.menu.g, M.groups.length - 1)]; return g && g.ids.length === 0 ? this.fq : null; })(), actA: 0.5 + 0.5 * Math.sin((this.ab | 0) * ACT_RATE), pend: this.pend && (this.pend.n || this.pend.seq) ? this.pend.n + this.pend.seq : '' }; }
   /** how far the popped hat has grown toward the front wall: the wheel's push (up to 0.45 of the way, the elastic pull) and then the grow animation to the wall (docs/babycode.md) */
   growG() { return this.grow ? 0.45 + 0.55 * (this.grow.i / GROW_FRAMES) : 0; }
   /** entering a part: its hat GROWS to the front wall and then the level changes (the host's `opened`); a part that is not popped yet opens at once */
@@ -1173,7 +1175,7 @@ export class ShipCanvas {
     if (a === 'setMark') { const nm = this.frameName(); if (nm) (this.marks || (this.marks = {}))[this.vlet] = nm; this.invalidate(); return true; }
     if (a === 'jumpMark') { const nm = this.marks && this.marks[this.vlet]; if (nm) { this.pushJump(); this.jumpTo(nm); } return true; }
     if (a === 'jumpBack') { this.jumpStep(-1); return true; } if (a === 'jumpFwd') { this.jumpStep(1); return true; }
-    if (a === 'searchWord') { const nm = this.frameName(); if (nm) { this.fq = nm.toLowerCase(); this.fback = false; if (this.finder) this.finder.text(this.findHits().at.length + ' of ' + g.n); this.pushJump(); this.findStep(1); } return true; }
+    if (a === 'filterWord') { const nm = this.frameName(); if (nm) this.findSet(nm); return true; }   /* `*`: filter by the name under the frame */
     if (this.listFocus && (a === 'first' || a === 'last')) { this.goGroup(a === 'first' ? 0 : M.groups.length - 1); return true; }
     if (ring && (a === 'first' || a === 'last' || a === 'colFirst' || a === 'colLast')) {
       const h = this.popGeo.hats[this.popGeo.hats.length - 1], rf = this.ringFrame(h), cs = h.cells.filter((c) => c.k !== 'more'), row = cs.filter((c) => c.rc.r === rf.r);
@@ -1219,11 +1221,10 @@ export class ShipCanvas {
     if (k === 'i' && !e.ctrlKey && !e.metaKey && !e.altKey && this.opt.ontalk) { if (e.preventDefault) e.preventDefault(); this.opt.ontalk(); return true; }   // i opens the chat on demand (the host: ui/chat_hide.js)
     if (this.built && this.built.cage && this.inside()) {
       if (this.help) { this.help = false; this.invalidate(); return true; }   // any key closes the cheat-sheet
-      if ((k === '?' && !(this.built && this.built.menu)) || k === 'F1') { this.help = true; this.invalidate(); return true; }
+      if (k === '?' || k === 'F1') { this.help = true; this.invalidate(); return true; }
       if (e.shiftKey && (k === 'J' || k === 'K')) { if (k === 'J') { const en = { ...e, key: 'Enter' }; if (this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) this.ringKey('Enter', en); else if (this.built.menu) this.gridKey('Enter', en); }   /* exactly Enter, on the frame */ else if (this.built.depth > 0 && this.opt.onopen) { if (e.preventDefault) e.preventDefault(); this.opt.onopen(null); } return true; }   /* Shift+J goes in (as Enter on the selected tile), Shift+K goes one level out; plain h j k l are not keys */
-      if ((k === '/' || k === '?') && !e.ctrlKey && !e.metaKey && !e.altKey && this.built.menu) { if (e.preventDefault) e.preventDefault(); this.findOpen(k === '?'); return true; }   /* `?` searches BACKWARD (vim); the help sheet is F1 on a cage (PROPOSAL) */
-      if (this.fq && !this.fopen && (k === 'n' || k === 'N') && !e.ctrlKey && !e.metaKey && !e.altKey) { if (e.preventDefault) e.preventDefault(); this.findStep((k === 'N' ? -1 : 1) * (this.fback ? -1 : 1)); return true; }
-      if (this.fq && k === 'Escape') { this.findClose(true); return true; }   /* the first Escape clears the search, then the usual order */
+      if (k === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && this.built.menu) { if (e.preventDefault) e.preventDefault(); this.findOpen(); return true; }
+      if (this.fq && k === 'Escape') { this.findClose(true); return true; }   /* the first Escape clears the filter, then the usual order */
       if (k.startsWith('Arrow') && e.shiftKey && this.built.menu && !(this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) && !this.listFocus) { this.blockKey(k, e); return true; }   /* Shift+arrow: the block mode (bulk set) */
       if (!(k === 'Shift')) this.anch = null;   /* any other key ends a block: the set is kept */
       if (k === '+' || k === '=') return;   // the host opens the planned-part dialog (docs/babycode.md, "Planned parts")

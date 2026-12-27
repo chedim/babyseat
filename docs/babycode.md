@@ -250,7 +250,7 @@ The wheel acts in the scope the FRAME is in, as the arrow keys do: once a frame 
 
 - Typing no longer opens the chat; only `i` does (or a click on the chat icon). The chat's own handler for typed letters is gone.
 - Plain `h`, `j`, `k`, `l` are Left, Down, Up, Right, with the arrows' frame rules and queueing; they are ignored while a text field has the focus (there they type) and with Ctrl, Meta, Alt or Shift held. Shift+J enters and Shift+K leaves, as decided.
-- No other vim keys now. The queued ones (marks `m` + letter, `'` + letter, `''`, `/` search with `n` / `N`) come with their own commits. OPEN QUESTION, not guessed: which others "the rest" means (`gg` / `G`, `w` / `b`, counts, `:`, `u`).
+- No other vim keys now. The queued ones (marks `m` + letter, `'` + letter, `''`, `/` filter) come with their own commits. OPEN QUESTION, not guessed: which others "the rest" means (`gg` / `G`, `w` / `b`, counts, `:`, `u`).
 
 ## Clicking out closes one layer
 
@@ -266,13 +266,18 @@ The fourth lens, `planned` (Tab cycles contents / uses / used by / planned), sho
 - **A press during a transition is applied, not dropped.** Escape (the selection cleared) while the hat is growing cancels the entering; before, the grow ran to the end and entered the level after the Escape.
 - Not yet covered by a real-Chrome stress run (open question): Escape after Tab to the lens, after a floor click, after wheel scrolling, with the frame in the left list, with the chat opened and closed, at 2 and 3 nested grids.
 
-## Search (`/`)
+## Filter (`/`)
 
-- **`/` opens a small search field** (a single-line input at the top centre of the canvas; the focus goes into it, so h j k l, `i` and every other key just type there; typing `/` inside the chat input stays a `/`). Live, as he types, the matching tiles of the level (wall and raised grids) get a ring (`FIND_COL`, PROPOSAL, NOT APPROVED: cyan `#5ad1ff`, 3 px) and the field shows `M of T`: the matches over the tiles of the current group.
-- **Matching** is a case-insensitive substring of the part's NAME. Doubt: a module's `note` and labels are not in the ship value, so they do not take part yet (labels do not exist yet).
-- **Incremental.** As he types, the FRAME moves to the first match at or after the frame's position when `/` was pressed (wrapping to the first match of the group when none lies after) and follows it as the text changes; the page changes too (the tape shows the page holding the hit; no animation yet). When the text matches nothing the frame goes back to where it was. **Escape in the field** cancels: the search clears and the frame returns to where it was. **Enter** accepts: the field closes with the frame on that hit; the search stays active. **n / N** then go to the next / previous match in the group's order, wrapping, across pages. The first **Escape** clears the highlight (and the field), then the usual Escape order. A level change clears the search.
-- **Project-wide search** (a match on another level, the jump climbing there): not built. The data allows it cheaply: the names of all modules, classes and members are in `IdeBoard.data` (`modules`, each with `classes` and their members); the jump needs the unified transitions (until then a plain selection of the part).
-- The matching is JS for now (the c1f has no case-folding builtin confirmed); it moves to c1f with the rewrite.
+Replaces the search (operator, 2026-12-27: "replace search with filter"). The search's rings, `n` / `N`, the backward `?` and the jump are gone.
+- **`/` opens a small field** (a single-line input at the top centre of the canvas; the focus goes into it, so h j k l, `i` and every other key just type there; typing `/` inside the chat input stays a `/`). As he types, the tiles of the GROUP HE IS IN whose NAME does not hold the text (case-insensitive substring) are hidden and the grid REFLOWS: the rest close ranks, the pages are re-counted, and the field shows `K of T` (the tiles shown over the tiles of the group). The other groups of the left list are not touched.
+- **The frame stays on a visible tile.** If the framed tile still matches it keeps the frame (wherever it moved to, the page too); if not, the frame goes to the first tile shown (page 1). Empty text restores every tile, with the frame on the same tile.
+- **No match** is said honestly: the field shows `no match` and the floor says `no match for "<text>"`; the group has no tiles until the text changes.
+- **Enter** closes the field and keeps the filter. **Escape** clears it (in the field, or outside it with a filter active: the first Escape), then the usual Escape order. A level change clears it.
+- **`*`** (vim, "filter by the name under the frame"): sets the filter to the framed part's name. That is the whole `*`.
+- **What is NOT filtered:** the lens ring and the raised grids (the sub-grids, hats, the lens sub-cage) show their own content whatever the filter says: it is a filter of the front wall's group only.
+- **`?`** is the key sheet again (it was the backward search; `F1` stays too). PROPOSAL.
+- Matching is a case-insensitive substring of the part's NAME (a module's `note` is not in the ship value). Project-wide filtering (other levels): not built.
+- The matching is JS for now; it moves to c1f with the rewrite.
 
 ## Tile: icon colour and image
 
@@ -321,7 +326,7 @@ Found on the live seat (real `Input.dispatchKeyEvent` against the page, a part w
 | Ctrl-d / Ctrl-u | half a page of rows down / up | BUILT |
 | zz | centre the frame's page / row | NOT BUILT: the wall has no scroll offset, the frame is always where it is (nothing to centre) |
 | v / V | visual mode / select the whole row of the frame | BUILT |
-| / ? n N * | search forward / backward / repeat / name under frame | BUILT (`?` searches backward and `n` then goes backward; `*` sets the search to the framed name and jumps to its next match) |
+| / * ? | filter the group / filter by the name under the frame / key sheet | BUILT (see Filter) |
 | m{a-z} '{a-z} '' Ctrl-o Ctrl-i | marks and the jump list | BUILT (the floor Back / Forward cells for the jump list are NOT built) |
 | : | command line | NOT BUILT (next group) |
 | i | open the chat | BUILT |
@@ -333,11 +338,11 @@ PROPOSALS (where vim is ambiguous in a 2D tiled grid): `w` / `b` walk groups, no
 
 `v` anchors at the frame's tile and puts it in the bulk set; every motion (arrows, h j k l, counts, gg / G, H M L, 0 $, w b, { }) then extends the rectangle between the anchor and the frame exactly as Shift+arrows do (moving back drops what the block added). `v` again ends the mode and keeps the set; Escape ends it and the host's Escape then clears the set (the usual first Escape). Space inside visual mode still toggles single tiles. `V` selects the whole row of the frame (no mode). Visual mode is a wall-grid mode: `v` / `V` do nothing while the list or a raised grid has the frame. A level change ends it.
 
-## Marks, the jump list, backward search
+## Marks and the jump list
 
 - **Marks.** `m{a-z}` stores the NAME of the framed part under the letter; `'{a-z}` jumps to it (the first group that holds the name; the page and the frame follow). A mark is per canvas and kept across levels; a name that is not on the level you are in is a no-op.
 - **The jump list.** A jump is `gg`, `G`, `12G`, a mark jump and `*`. Each records where you were. `Ctrl-O` / `''` go back, `Ctrl-I` forward; names that are not on this level are skipped. No Back / Forward cells on the floor yet (not built; flagged: the floor's cell machinery has no click target for them).
-- **`?`.** `?` opens the search field backward: the frame follows the nearest match at or before where it began; `n` then goes backward, `N` forward. PROPOSAL, CONFLICT: `?` used to open this key sheet; on a cage the sheet is now `F1` (`?` still opens it where there is no cage).
+- **`?`.** `?` opens the key sheet (as `F1`); the backward search is gone with the search (see Filter).
 
 ## The agent's teleport (`IdeFocus:main.target`)
 
