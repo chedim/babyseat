@@ -749,7 +749,7 @@ export class ShipCanvas {
     if (this.built && lv !== was0 && was0 !== undefined) { if (lv > was0) this.menu = { g: 0, p: 0 }; else { const e = this.anc[this.anc.length - 1]; this.menu = e && e.menu ? { ...e.menu } : { g: 0, p: 0 }; } }   // a level of its own: a new one starts at its first group, coming back restores the one left
     if (this.built && this.built.menu) { const M = this.built.menu, g = Math.max(0, Math.min(M.groups.length - 1, this.menu.g)); this.menu = { g, p: M.groups.length ? Math.min(this.menu.p, pagesOf(M.groups[g]) - 1) : 0 }; this.tape = null;
       if (this.v.sel && this.v.sel !== was) {   // a newly selected part (a name chip, a dependency) that is not on the walls: the menu goes to its group and page
-        const gi = M.groups.findIndex((g) => g.ids.some((id) => this.built.parts[id].m.n === this.v.sel));
+        const has = (g) => g.ids.some((id) => this.built.parts[id].m.n === this.v.sel), gi = M.groups[this.menu.g] && has(M.groups[this.menu.g]) ? this.menu.g : M.groups.findIndex(has);   // the group you are in keeps the part (selection is by module name, never by position)
         if (gi >= 0) { const pg = Math.floor(M.groups[gi].ids.findIndex((id) => this.built.parts[id].m.n === this.v.sel) / PAGE); if (gi !== this.menu.g || (pg !== this.menu.p && pg !== this.menu.p + 1)) this.menu = { g: gi, p: pg }; }
         this.frameTo(this.v.sel);   // the keyboard frame stands on the newly selected part (the ring pattern's centre), so Enter goes at once
       }

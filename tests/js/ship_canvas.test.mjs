@@ -653,3 +653,10 @@ scenario('the wheel over the raised grid PAGES its members and never changes the
   assert.deepEqual(opened, [], 'the wheel over the grid did not change the depth'); assert.ok(t.sc.hatOff > 0, 'it paged the members'); assert.notEqual(t.sc.popGeo.hats[0].cells[1].t, first0, 'other members are shown');
   for (let i = 0; i < 40; i++) t.sc.wheel(-120, 0, false, at); assert.equal(t.sc.hatOff, 0, 'and back to the first page');
 });
+scenario('selecting a part of the group you are in (being worked on, page 2) keeps the group and the page; only a part outside the visible group brings its own', () => {
+  const mods = Array.from({ length: 160 }, (_, i) => mod('m' + String(i).padStart(3, '0'), { s: i % 2 ? 'under construction' : 'stable' })), t = canvas();
+  const V = (sel) => ({ mods, style: 'cage', depth: 0, structure: PROJECT, sel }); t.sc.set(V(null)); t.flush(); t.sc.menu = { g: 1, p: 1 }; t.sc.set(V(null)); const at = { ...t.sc.menu }, g1 = t.sc.built.menu.groups[1], pick = mods[g1.ids[PAGE_OF(t) + 1]].n;
+  t.sc.set(V(pick)); t.flush(); assert.deepEqual(t.sc.menu, at, 'the group and the page stay: ' + JSON.stringify(t.sc.menu));
+  t.sc.set(V('m000')); t.flush(); assert.equal(t.sc.menu.g, 0, 'a part that is not in the shown group goes to a group that has it');
+});
+function PAGE_OF(t) { return 5 * t.sc.cols(); }
