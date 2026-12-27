@@ -225,3 +225,22 @@ fn the_boards_rows_carry_no_null_with_a_reason_over_the_door_the_page_reads_plai
     assert!(t.contains("\"id\":\"chat\"") || t.contains("chat"), "the part is a row: {t}");
     assert!(!t.contains("$null"), "an absent value reached the page as a null with a reason: {t}");
 }
+
+#[test]
+fn a_product_has_the_parts_that_name_it_as_members_and_the_board_groups_by_product() {
+    let (_run, port) = with_parts("bc-product");
+    for (spec, props) in [("IdeModule:babyseat", json!({"kind": "product"})), ("IdeModule:p1", json!({"kind": "pack", "product": "babyseat"})), ("IdeModule:p2", json!({"kind": "pack", "product": "babyseat"}))] {
+        let (t, e) = call(port, "entity_create", json!({"spec": spec, "props": props})); assert!(!e, "{t}");
+    }
+    let rd = |code: &str| { let (t, e) = call(port, "run_cliff", json!({"code": code})); assert!(!e, "{t}"); t };
+    assert_eq!(rd("${'IdeModule:babyseat'}['members']").replace(' ', ""), "[\"p1\",\"p2\"]");
+    assert_eq!(rd("${'IdeModule:p1'}['members']"), "[]", "a part has no members");
+    let rows = |f: &str| rd(&format!("[{f} for r in ${{'IdeBoard:main'}}['rows'] if r['id'] == 'babyseat']"));
+    assert_eq!(rows("r['members']").replace(' ', ""), "[[\"p1\",\"p2\"]]");
+    assert_eq!(rows("[c['n'] for c in r['classes']]").replace(' ', ""), "[[\"p1\",\"p2\"]]", "a product previews its members");
+    assert_eq!(rows("[c['k'] for c in r['classes']]").replace(' ', ""), "[[\"pack\",\"pack\"]]");
+    assert_eq!(rd("[r['product'] for r in ${'IdeBoard:main'}['rows'] if r['id'] == 'p1']").replace(' ', ""), "[\"babyseat\"]");
+    assert_eq!(rd("[r['product'] for r in ${'IdeBoard:main'}['rows'] if r['id'] == 'babyseat']"), "[null]", "no product is a plain null");
+    let g = rd("${'IdeBoard:main'}['structures']['project']['groups'][-1]"); assert!(g.contains("\"product\"") && g.contains("\"pt\"") && g.contains("true"), "{g}");
+    let all = rd("${'IdeBoard:main'}['data']"); assert!(!all.contains("$null"), "{all}");
+}

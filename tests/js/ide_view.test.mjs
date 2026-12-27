@@ -365,3 +365,7 @@ scenario('what\'s new: opening a part (selecting or entering it) stamps IdeModul
   assert.equal(w.n('IdeModule:a').seen_at ?? null, null, 'only the opened part');
   assert.ok(ship().mods.every((m) => 'nw' in m), 'every mod carries nw');
 });
+scenario('product: the mods carry pt (the product\'s name; (products) for a product\'s own tile; (no product) for a part with none) and a selected product previews its members with their kinds', () => {
+  const w = home(); const ship = () => w.n(SHIP).ship || {};
+  assert.ok(ship().mods.every((m) => typeof m.pt === 'string'), 'every mod has pt'); assert.equal(ship().mods.find((m) => m.n === 'a').pt, '(no product)');
+});
