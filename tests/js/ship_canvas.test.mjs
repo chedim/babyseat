@@ -307,7 +307,7 @@ scenario('a level step is a PEEL, not a zoom: the field of view and the eye neve
   const frames = []; let n = 0; while (t.raf.length && n++ < 200) { t.raf.shift()(); assert.equal(t.sc.cam.fov, fov, 'the field of view never changes'); assert.equal(t.sc.cam.dist, 0, 'the eye stays at the origin'); if (t.sc.peel) frames.push(t.sc.peel.i); }
   assert.equal(t.sc.peel, null, 'it ends'); const pairs = []; for (let i = 0; i + 1 < al.length; i += 2) if (al[i + 1] !== undefined && al[i] !== 1) pairs.push([al[i], al[i + 1]]);
   const inner = al.filter((a) => a < 1 && a > 0); assert.ok(inner.length >= 10, 'alphas run through the step: ' + al.slice(0, 8));
-  assert.ok(al.some((a) => a > 0.9 && a < 1) && al.some((a) => a < 0.1 && a > 0), 'the layers cross-fade'); assert.ok(t.sc.last.faces > 0);
+  assert.ok(al.some((a) => a > 0.9 && a < 1) && al.some((a) => a < 0.15 && a > 0), 'the layers cross-fade'); assert.ok(t.sc.last.faces > 0);
   const st = canvas({}); st.sc.set(L1); st.flush(); st.sc.draw(); t.sc.draw(); assert.equal(t.sc.last.faces, st.sc.last.faces, 'the last frame equals the static layer');
   t.sc.set(L0); assert.ok(t.sc.peel && t.sc.peel.dir === 'out', 'going out peels in reverse'); n = 0; while (t.raf.length && n++ < 200) t.raf.shift()(); assert.equal(t.sc.peel, null);
 });
@@ -396,6 +396,16 @@ scenario('level 1: the group list is tiles on the same grid as the members (the 
   { const t = canvas(); t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); layMenu(t.sc.built, { g: 1, pf: 0 }); const fs = t.sc.built.extra.filter((f) => f.row !== undefined), cell = (2 * CAGE) / NC; assert.equal(fs.length, 4); for (const f of fs) { const e = [0, 1, 2, 3].map((i) => Math.hypot(...f.v[(i + 1) % 4].map((c, k) => c - f.v[i][k]))); assert.ok(e.every((x) => Math.abs(x - cell) < 1e-9), 'a group tile is as big as a member tile'); assert.ok(f.v.every((q) => q[0] === -CAGE), 'on the left wall'); } assert.deepEqual(t.sc.built.rows.filter((r) => r.cur).map((r) => r.i), [1], 'the current group is marked'); }
   const t = canvas(), opened = []; t.sc.opt.onopen = (n) => opened.push(n); t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); const q = t.sc.built.lay.q1, pj = project(t.sc.cam, 900, 600, [q.x, q.y, q.z]); t.ev.dblclick({ clientX: pj[0], clientY: pj[1] }); assert.deepEqual(opened, ['q1'], 'double-click enters');
   t.ev.keydown({ key: '?', preventDefault() {} }); assert.equal(t.sc.help, true); t.sc.draw(); assert.ok(KEYS.length >= 8 && KEYS.every((k) => k.length === 2)); t.ev.keydown({ key: 'x', preventDefault() {} }); assert.equal(t.sc.help, false, 'any key closes it');
+});
+scenario('depth cues: a step is a perspective peel about the entered tile (outer scales out past 1 and fades, inner grows in from below 1, accelerating / decelerating), ancestors stay behind dim and smaller, the last frame is the static layer', () => {
+  const T = [], A = [], t = canvas({}); t.sc.ctx = new Proxy(t.sc.ctx, { get: (o, k) => (k === 'scale' ? (x) => T.push(x) : o[k]), set: (o, k, v) => { if (k === 'globalAlpha') A.push(v); o[k] = v; return true; } });
+  const L0 = { mods: MODS, style: 'cage', depth: 0 }, L1 = { mods: MODS.slice(0, 6), style: 'cage', depth: 1 }, L2 = { mods: MODS.slice(0, 3), style: 'cage', depth: 2 };
+  t.sc.set(L0); t.flush(); t.sc.draw(); t.sc.opened = 'pack_3'; t.sc.set(L1); assert.equal(t.sc.peel.dir, 'in'); t.sc.peel.i = 9; T.length = 0; A.length = 0; t.sc.draw();
+  const k = 9 / 18, eIn = k * k, eOut = 1 - (1 - k) * (1 - k), sc = T.filter((x) => x !== 1);
+  assert.ok(sc.some((x) => Math.abs(x - (1 + 0.8 * eIn)) < 1e-9), 'the outer layer scales out past the viewer, ease-in: ' + sc); assert.ok(sc.some((x) => Math.abs(x - (0.55 + 0.45 * eOut)) < 1e-9), 'the inner layer grows in from far, ease-out'); assert.ok(A.some((a) => Math.abs(a - (1 - eIn)) < 1e-9) && A.some((a) => Math.abs(a - eOut) < 1e-9), 'outer alpha falls, inner alpha rises');
+  t.sc.peel = null; T.length = 0; A.length = 0; t.sc.draw(); assert.equal(t.sc.anc.length, 1, 'the outer level is an ancestor behind'); assert.ok(T.some((x) => Math.abs(x - 0.55) < 1e-9) && A.some((a) => Math.abs(a - 0.2) < 1e-9), 'drawn dim and smaller');
+  t.sc.set(L2); t.sc.peel = null; T.length = 0; A.length = 0; t.sc.draw(); assert.equal(t.sc.anc.length, 2); assert.ok(T.some((x) => Math.abs(x - 0.3) < 1e-9), 'the one before is smaller still');
+  t.sc.set(L1); assert.equal(t.sc.anc.length, 1, 'coming out pops one'); t.sc.set(L0); assert.equal(t.sc.anc.length, 0);
 });
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; OUT(t.sc, { tx: p.top[0], tz: p.top[2] }); t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
