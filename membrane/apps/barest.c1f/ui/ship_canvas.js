@@ -839,7 +839,7 @@ export class ShipCanvas {
     this.raw = v; if (v && v.keys) this.keys = v.keys; if (this.lc) { if (v && typeof v === 'object' && v.sel === this.lc.of && (v.depth | 0) === this.lc.depth) v = lensCageView(v, this.lc); else this.lc = null; }   /* an open lens sub-cage lasts while its part stays selected at its level */
     setGrid(this.cv.clientWidth || 800, this.cv.clientHeight || 500); this.gw = this.cv.clientWidth || 800; this.gh = this.cv.clientHeight || 500; const was = this.v && this.v.sel, oldB = this.built, oldV = this.v, oldMenu = this.menu; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
     if (this.grow && !(v && v.sel && v.sel === this.grow.n)) this.grow = null;   /* Escape (or any unselect) during the grow cancels the entering: it is applied, not dropped */
-    this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if (lv !== was0) this.pend = null; if (!(v && v.sel) || lv !== was0 || (v.sel || null) !== (was || null)) { this.rf = null; this.hatOff = 0; this.lens = this.lc ? this.lc.lens : 0; }
+    this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if (lv !== was0) { this.pend = null; this.visual = false; } if (!(v && v.sel) || lv !== was0 || (v.sel || null) !== (was || null)) { this.rf = null; this.hatOff = 0; this.lens = this.lc ? this.lc.lens : 0; }
     if (lv !== was0 && was0 !== undefined && this.cv.focus && typeof document !== 'undefined' && (!document.activeElement || document.activeElement === document.body)) this.cv.focus();   /* a level change re-draws the page and the focus can fall to the body: then Escape never reaches the page (the key is written by the focused element); the canvas takes it back */
     if (lv !== was0 || !(v && v.sel) !== !was) this.listFocus = false;   /* a new level or a new selection starts on the grid: the list focus is not carried over */
     if (lv !== was0 && was0 !== undefined && this.fq) { this.fq = ''; this.fopen = false; if (this.finder) { this.finder.close(); this.finder.text(''); } }   /* a new level, a new search */
@@ -1105,7 +1105,9 @@ export class ShipCanvas {
   vim(e) {
     const k = e.key; if (e.synth || e.metaKey || e.altKey || !this.built || !this.built.menu || k === 'Shift' || k === 'Control' || k === 'Alt' || k === 'Meta') return false;
     const km = this.keys || KEYMAP, p = this.pend || (this.pend = { n: '', seq: '' });
-    if (k === 'Escape') { const had = p.n || p.seq; this.pend = null; if (had) this.invalidate(); return !!had; }
+    if (!p.seq && !p.n && !e.ctrlKey && (k === 'v' || k === 'V') && !this.listFocus && !(this.popGeo && this.popGeo.hats.length && this.v && this.v.sel)) { this.visualKey(k); return true; }   /* visual mode / the row (docs/babycode.md, "Visual mode") */
+    if (this.visual && !e.ctrlKey && !e.shiftKey && k.startsWith('Arrow') && !p.n) { this.visualRun(() => this.key({ key: k, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, synth: true, preventDefault() {} })); return true; }
+    if (k === 'Escape') { if (this.visual) { this.visual = false; this.anch = null; }  const had = p.n || p.seq; this.pend = null; if (had) this.invalidate(); return !!had; }
     if (!e.ctrlKey && e.shiftKey && k.startsWith('Arrow')) { this.pend = null; return false; }
     const tok = (e.ctrlKey ? 'C-' : '') + k;
     if (p.seq) { const a = km[p.seq + ' ' + tok]; p.seq = ''; if (a) return this.vimAct(a, p, e); }
@@ -1114,7 +1116,16 @@ export class ShipCanvas {
     if (km[tok]) return this.vimAct(km[tok], p, e);
     const had = p.n || p.seq; this.pend = null; if (had) this.invalidate(); return false;
   }
-  vimAct(a, p, e) {
+  /** visual mode: `v` anchors at the frame, every motion extends the block (the bulk selection) as Shift+arrows do, `v` or Escape ends it (the host's Escape then clears the set); `V` selects the whole row of the frame */
+  visualKey(k) {
+    const M = this.built.menu, g = M.groups[Math.min(this.menu.g, M.groups.length - 1)]; if (!g) return; const f = this.frame || (this.frame = { c: 0, r: 0 }), X = (this.tape ? this.tape.to : this.menu.p) * NC;
+    if (k === 'V') { this.anch = null; this.blockStart({ c: 0, r: f.r }, false); this.anch.X = X; this.blockTo({ X: X + Math.min(NC, Math.min(PAGE, g.n - this.menu.p * PAGE) - f.r * NC) - 1, r: f.r }); this.visual = false; this.anch = null; this.invalidate(); return; }
+    if (this.visual) { this.visual = false; this.anch = null; this.invalidate(); return; }
+    this.visual = true; this.anch = null; this.blockStart(f, false); this.anch.X = X + f.c; this.anch.r = f.r; this.blockTo({ X: X + f.c, r: f.r }); this.invalidate();
+  }
+  visualRun(fn) { const a = this.anch; fn(); this.anch = a; const f = this.frame || { c: 0, r: 0 }; if (a) this.blockTo({ X: (this.tape ? this.tape.to : this.menu.p) * NC + f.c, r: f.r }); this.invalidate(); }
+  vimAct(a, p, e) { if (this.visual) { let o; this.visualRun(() => { o = this.vimAct0(a, p, e); }); return o; } return this.vimAct0(a, p, e); }
+  vimAct0(a, p, e) {
     const n = parseInt(p.n, 10) || 0, M = this.built.menu; this.pend = null; if (e.preventDefault) e.preventDefault();
     const arrow = { left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown' }[a];
     if (arrow) { if (!n && !p.seq && e.key === arrow) return false; for (let i = 0; i < Math.max(1, n); i++) this.key({ key: arrow, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, synth: true, preventDefault() {} }); this.invalidate(); return true; }

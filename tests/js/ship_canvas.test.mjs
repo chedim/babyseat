@@ -897,3 +897,12 @@ scenario('vim motions and counts: gg / G / 12G, H M L, 0 ^ $, w b, { }, Ctrl-d /
   t.sc.listFocus = true; key('G'); go(); assert.equal(t.sc.menu.g, t.sc.built.menu.groups.length - 1, 'in the list G is the last group'); key('g'); key('g'); go(); assert.equal(t.sc.menu.g, 0, 'gg the first'); t.sc.listFocus = false;
   const had = globalThis.document; globalThis.document = { activeElement: { closest: () => true } }; const tf = () => { globalThis.document = had; }; try { const p0 = t.sc.menu.p; key('}'); assert.equal(t.sc.menu.p, p0, 'a text field keeps its keys'); } finally { tf(); }
 });
+scenario('visual mode: v anchors at the frame and the motions (arrows, h j k l, counts, gg G) extend the block as Shift+arrows do; v or Escape ends it; V selects the whole row of the frame', () => {
+  const mods = Array.from({ length: 40 }, (_, i) => mod('m' + String(i).padStart(2, '0'))), t = canvas(), set = new Set(); t.sc.cv.clientWidth = 1440; t.sc.cv.clientHeight = 900; t.sc.opt.onbulkblock = (d) => { for (const n of d.add) set.add(n); for (const n of d.drop) set.delete(n); };
+  const key = (k, e = {}) => t.ev.keydown({ key: k, preventDefault() {}, shiftKey: /^[A-Z]$/.test(k), ...e }), go = () => { t.flush(); t.sc.draw(); };
+  t.sc.set({ mods, style: 'cage', depth: 0 }); go(); key('v'); assert.ok(t.sc.visual); assert.deepEqual([...set], ['m00'], 'the anchor tile is in');
+  key('l'); key('l'); key('2'); key('l'); assert.deepEqual([...set].sort(), ['m00', 'm01', 'm02', 'm03', 'm04'], 'motions with counts extend the block');
+  key('j'); assert.equal(set.size, 10, 'down adds the next row of the rectangle'); key('h'); assert.equal(set.size, 8, 'moving back drops what the block added'); key('v'); assert.ok(!t.sc.visual, 'v ends it'); const n = set.size; key('l'); assert.equal(set.size, n, 'a motion after it selects nothing');
+  set.clear(); t.sc.frame = { c: 3, r: 1 }; key('V'); assert.equal(set.size, NC, 'V selects the whole row'); assert.ok(set.has('m' + String(NC).padStart(2, '0')) && !set.has('m00'), 'row 1');
+  t.sc.frame = { c: 0, r: 0 }; key('v'); key('Escape'); assert.ok(!t.sc.visual, 'Escape ends visual mode');
+});

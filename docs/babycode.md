@@ -320,7 +320,7 @@ Found on the live seat (real `Input.dispatchKeyEvent` against the page, a part w
 | Ctrl-f / Ctrl-b | next / previous page | BUILT |
 | Ctrl-d / Ctrl-u | half a page of rows down / up | BUILT |
 | zz | centre the frame's page / row | NOT BUILT: the wall has no scroll offset, the frame is always where it is (nothing to centre) |
-| v / V | visual mode / select the row | NOT BUILT (next group) |
+| v / V | visual mode / select the whole row of the frame | BUILT |
 | / ? n N * | search forward / back / repeat / name under frame | `/`, `n`, `N` BUILT earlier; `?` and `*` NOT BUILT (next group) |
 | m{a-z} '{a-z} '' Ctrl-o Ctrl-i | marks and the jump list | NOT BUILT (next group) |
 | : | command line | NOT BUILT (next group) |
@@ -328,3 +328,7 @@ Found on the live seat (real `Input.dispatchKeyEvent` against the page, a part w
 | u . registers macros | undo, repeat, registers, macros | NOT BUILT (need chat-driven edits; not trivial) |
 
 PROPOSALS (where vim is ambiguous in a 2D tiled grid): `w` / `b` walk groups, not words; `H` / `M` / `L` are rows of the page, not of a window; Ctrl-d / Ctrl-u move the frame by half the rows (2) and stop at the page's edge (no page flip); `{` / `}` are pages, not paragraphs.
+
+## Visual mode
+
+`v` anchors at the frame's tile and puts it in the bulk set; every motion (arrows, h j k l, counts, gg / G, H M L, 0 $, w b, { }) then extends the rectangle between the anchor and the frame exactly as Shift+arrows do (moving back drops what the block added). `v` again ends the mode and keeps the set; Escape ends it and the host's Escape then clears the set (the usual first Escape). Space inside visual mode still toggles single tiles. `V` selects the whole row of the frame (no mode). Visual mode is a wall-grid mode: `v` / `V` do nothing while the list or a raised grid has the frame. A level change ends it.
