@@ -439,14 +439,14 @@ export class ShipCanvas {
     if (!this.ctx && opt.onfail) opt.onfail('no 2d context');
     const on = (t, f, o) => cv.addEventListener && cv.addEventListener(t, f, o);
     on('pointerdown', (e) => this.grab(e));
-    on('pointermove', (e) => { this.cl = [e.clientX, e.clientY]; if (this.locked) this.aim(e.movementX || 0, e.movementY || 0); else { if (this.inside() && !this.down) this.aim(e.movementX || 0, e.movementY || 0, false); this.pmove(this.xy(e)); } });   // inside the mouse always aims, locked or not; the hover is by the pointer
+    on('pointermove', (e) => { this.cl = [e.clientX, e.clientY]; if (this.locked) this.aim(e.movementX || 0, e.movementY || 0); else if (this.inside() && !this.down) this.aim(e.movementX || 0, e.movementY || 0); else this.pmove(this.xy(e)); });   // inside the mouse always aims, locked or not; the hover is by the pointer
     on('pointerup', (e) => { this.release(e); this.pup(this.xy(e)); });
     on('pointercancel', (e) => { this.release(e); this.down = null; });
     on('lostpointercapture', (e) => this.release(e));
     on('pointerleave', () => this.pleave());
     on('pointerlockchange', () => this.lockChanged()); if (globalThis.document && globalThis.document.addEventListener) globalThis.document.addEventListener('pointerlockchange', () => this.lockChanged());
-    on('click', (e) => { if (!this.locked || e.detail !== 2) return; const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500, n = this.name(this.pickAt(W / 2, H / 2)); if (n && this.opt.onopen) this.opt.onopen(n); });   // under the lock the second press of a double (the browser's own count, no timer) acts like the double-click
-    on('dblclick', (e) => { const n = this.name(this.pickAt(...this.xy(e))); if (n && this.opt.onopen) this.opt.onopen(n); });   // the browser's own double-click: it enters the part (no timer, no threshold here)
+    on('click', (e) => { if (!this.inside() || e.detail !== 2) return; const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500, n = this.name(this.pickAt(W / 2, H / 2)); if (n && this.opt.onopen) this.opt.onopen(n); });   // under the lock the second press of a double (the browser's own count, no timer) acts like the double-click
+    on('dblclick', (e) => { if (this.inside()) return; const n = this.name(this.pickAt(...this.xy(e))); if (n && this.opt.onopen) this.opt.onopen(n); });   // the browser's own double-click: it enters the part (no timer, no threshold here)
     on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.zoom(e.deltaY); }, { passive: false });
     on('keydown', (e) => this.key(e));
     if (globalThis.document && globalThis.document.addEventListener) globalThis.document.addEventListener('visibilitychange', () => { if (this.hidden()) this.release(); else if (this.dirty) this.draw(); });
@@ -523,7 +523,8 @@ export class ShipCanvas {
     this.dirty = false;
     if (!this.built) { this.ctx.clearRect(0, 0, W, H); this.hits = []; return; }
     const r = render(this.ctx, this.built, this.v, this.cam, W, H, this.hover);
-    if (this.locked) { const c = this.ctx; c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(W / 2 - 9, H / 2); c.lineTo(W / 2 - 3, H / 2); c.moveTo(W / 2 + 3, H / 2); c.lineTo(W / 2 + 9, H / 2); c.moveTo(W / 2, H / 2 - 9); c.lineTo(W / 2, H / 2 - 3); c.moveTo(W / 2, H / 2 + 3); c.lineTo(W / 2, H / 2 + 9); c.stroke(); }   // the crosshair
+    if (this.cv.style) { if (this.inside()) this.cv.style.cursor = 'none'; else if (this.cv.style.cursor === 'none') this.cv.style.cursor = 'grab'; }   // inside the crosshair is the pointer
+    if (this.inside()) { const c = this.ctx; c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(W / 2 - 9, H / 2); c.lineTo(W / 2 - 3, H / 2); c.moveTo(W / 2 + 3, H / 2); c.lineTo(W / 2 + 9, H / 2); c.moveTo(W / 2, H / 2 - 9); c.lineTo(W / 2, H / 2 - 3); c.moveTo(W / 2, H / 2 + 3); c.lineTo(W / 2, H / 2 + 9); c.stroke(); }   // the crosshair
     this.hits = r.hits; this.last = { ms: now() - t0, faces: r.faces, lines: r.lines, W, H };
   }
   /** the module under a point (an index into the parts, -1 for none): the front-most face drawn there */
@@ -562,7 +563,7 @@ export class ShipCanvas {
   }
   pup(p) {
     const d = this.down; this.down = null;
-    if (d && !d.moved && this.locked) { const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500; if (this.opt.onpick) this.opt.onpick(this.name(this.pickAt(W / 2, H / 2))); return; }   // locked (no double-click under a lock): the press picks what is under the crosshair
+    if (d && !d.moved && !this.locked && this.inside()) this.lockAsk();   // any click inside (a user gesture) takes the lock back; it does nothing else
   }
   pleave() { this.down = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
   /** pointer lock: the browser's (or the test's) */
