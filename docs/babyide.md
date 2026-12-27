@@ -141,7 +141,7 @@ The older view stays as the fallback: three decks (`Bridge · apps`, `Decks · p
 
 ### Every cube type has its own structure (data)
 
-*In progress: the page side is built (the canvas draws any `structure` it is given, kind icons on tiles); the seat does not write `structure` yet, so the cages still group by kind until `IdeBoard.structures` lands.*
+The seat writes these in `IdeBoard.structures` (`ide.c1f`). Detectable today from a pack's text: getters, lazy getters and setters (a name with two kinds shows as `name · kind`). Not detectable: a pack's own, extended and instance classes (one `classes` group), and a class's fields and triggers (no such filter is listed).
 
 All names, labels and glyphs here are PROPOSALS, NOT APPROVED. The view is ONE generic list-of-grids; what the left list holds is the STRUCTURE of the cube's TYPE, and that is DATA the seat writes (`IdeBoard.structures` in `ide.c1f`, carried on the ship value as `structure`; no per-language code in `ship_canvas.js`). A structure is an ordered list of GROUPS; a group has a `key`, a `label`, and a rule on a member field: `{f, v: [values]}` (a member belongs to it when its field `f` is one of the values), no rule = every member ("All"), or `{f, rest: true}` = one group for each value of `f` that no earlier group took (labelled with the value). Empty groups are not listed; each entry shows its count; a member may be in several groups (filters), and inside a group the members keep the order the producer gave (import depth, then name).
 

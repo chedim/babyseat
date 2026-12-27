@@ -38,13 +38,14 @@ function world() {
 }
 const mod = (name, o) => ({ id: name, name, kind: 'pack', layer: 1, state: 'stable', note: '', branch: '', since: T0 - 30 * DAY, imports: [], used_by: [], worked_by: [], doc: null, dirty: false, commits: [], ...o });
 const DATA = {
+  structures: { project: { groups: [{ key: 'all', label: 'All' }] }, part: { groups: [{ key: 'classes', label: 'classes' }] }, class: { groups: [{ key: 'all', label: 'All' }, { key: 'lazy', label: 'lazy getters', f: 'k', v: ['lazy getter'] }] } },
   states: ['stable', 'under construction', 'being rebuilt', 'parked', 'planned'],
   kinds: [{ kind: 'pack', dir: 'membrane/packs', template: 'PACK <name> 1\n-- <description>\n' }, { kind: 'app', dir: 'membrane/apps', template: '<name>.c1f/\n  help/\n' }, { kind: 'peer', dir: '', template: '' }, { kind: 'engine', dir: '', template: '' }],
   workers: [{ name: 'babyclaude', on: 'IdeModule:b' }],
   modules: [
     mod('cliffvm', { kind: 'engine', layer: 0, used_by: ['a', 'b', 'x'] }),
     mod('graphlink-os', { kind: 'peer', layer: 0, state: 'parked', note: 'later' }),
-    mod('a', { classes: [{ n: 'Alpha', g: ['one', 'two'] }, { n: 'Beta', g: ['x'] }], imports: ['cliffvm'], used_by: ['b', 'x'], doc: 'docs/a.md', since: T0 - 3 * DAY, commits: [{ h: 'c2', at: T0 - DAY, s: 'x gets a view' }, { h: 'c1', at: T0 - 3 * DAY, s: 'first a' }] }),
+    mod('a', { classes: [{ n: 'Alpha', g: ['one', 'two'], m: [{ n: 'one', k: 'getter' }, { n: 'two · getter', k: 'getter' }, { n: 'two · setter', k: 'setter' }] }, { n: 'Beta', g: ['x'], m: [{ n: 'x', k: 'lazy getter' }] }], imports: ['cliffvm'], used_by: ['b', 'x'], doc: 'docs/a.md', since: T0 - 3 * DAY, commits: [{ h: 'c2', at: T0 - DAY, s: 'x gets a view' }, { h: 'c1', at: T0 - 3 * DAY, s: 'first a' }] }),
     mod('b', { imports: ['a', 'cliffvm'], used_by: ['x'], state: 'being rebuilt', note: 'new door', branch: 'main', worked_by: ['babyclaude'], dirty: true }),
     mod('x', { kind: 'app', layer: 2, state: 'under construction', imports: ['a', 'b'], dirty: true }),
   ],
@@ -129,7 +130,7 @@ scenario('the station is the surround of the home panel: a canvas under the chat
   const w = home(); const sh = w.n('Shell:main');
   assert.equal(sh.view, 'now'); assert.equal(w.n('Nav:now').title, undefined, 'home is not a tab'); assert.equal(w.n('NowView:main').surround, 'cage'); assert.equal(w.n('DomNode:now:world').hidden, true); assert.ok(w.n('DomNode:now:world').scene == null, 'no graph scene is written behind the station');
   assert.equal(w.n(SHIP).tag, 'canvas'); assert.equal(w.n(SHIP).parent, 'DomNode:now:root'); assert.match(w.n(SHIP).class, /nv-world/); assert.equal(w.n(SHIP).before, 'DomNode:now:main', 'under the centre panel'); assert.equal(w.n('DomNode:ide:sroot').parent, 'DomNode:now:root');
-  const v = w.n(SHIP).ship; assert.equal(v.mods.length, 5); assert.equal(v.sel, null); assert.equal(v.pick, null);
+  const v = w.n(SHIP).ship; assert.equal(v.mods.length, 5); assert.equal(v.structure.groups[0].label, 'All', 'the project cube ships its structure'); assert.equal(v.sel, null); assert.equal(v.pick, null);
   const b = v.mods.find((m) => m.n === 'b'); assert.deepEqual([b.l, b.s, b.w, b.i, b.u], [1, 'being rebuilt', true, ['a', 'cliffvm'], ['x']]);
   assert.equal(v.mods.find((m) => m.n === 'cliffvm').l, 0); assert.equal(v.mods.find((m) => m.n === 'x').l, 2);
   assert.equal(w.n('DomNode:ide:sc:parked').text, 'parked · 1'); assert.equal(w.n('DomNode:ide:sl:a').parent, 'DomNode:ide:slrow', 'the parts are also a list of buttons (keyboard)');
@@ -225,11 +226,11 @@ scenario('a surround written after the start persists: the default applies only 
 scenario('a double-click on a part is the one action: a part with classes is ENTERED (the chat panel stays, {now, IdeIn:<module>}, its classes are the rooms), one without opens its component page; inside it selects a class (the project selection is kept); Back and Escape leave', () => {
   const w = home(); w.write(SHIP, 'opened', { id: 'b', time: w.t + 1 }); assert.equal(w.n('Shell:main').topic, 'IdeModule:b', 'no classes: the component page'); assert.equal(w.n(SHIP).ship.sel, 'b'); w.write('DomNode:shell:back', 'clicked', w.t + 2); assert.equal(w.n('Shell:main').stack.length, 0);
   w.write(SHIP, 'opened', { id: 'a', time: w.t + 3 }); const sh = w.n('Shell:main'); assert.equal(sh.view, 'now'); assert.equal(sh.topic, 'IdeIn:a'); assert.equal(sh.stack.length, 1); assert.equal(w.n('DomNode:shell:back').hidden, false, 'the shell\'s Back is shown');
-  const sv = w.n(SHIP).ship; assert.deepEqual(sv.mods.map((m) => m.n), ['Alpha', 'Beta']); assert.ok(sv.mods.every((m) => m.k === 'class' && m.i.length === 0)); assert.equal(sv.sel, null, 'no class is selected yet'); assert.deepEqual(sv.mods[0].tip, ['Alpha · class', 'Properties: 2', 'one two']);
+  const sv = w.n(SHIP).ship; assert.deepEqual(sv.mods.map((m) => m.n), ['Alpha', 'Beta']); assert.ok(sv.mods.every((m) => m.k === 'class' && m.i.length === 0)); assert.equal(sv.sel, null, 'no class is selected yet'); assert.equal(sv.structure.groups[0].key, 'classes'); assert.deepEqual(sv.mods[0].tip, ['Alpha · class', 'Properties: 2', 'one two']);
   assert.equal(w.n(SHIP).ship.depth, 1, 'level 2 (inside a part) says its depth'); assert.equal(w.n('DomNode:ide:crumb').text, 'Project › a', 'the breadcrumb names the level');
   w.write('IdeView:main', 'hit', { n: 'Beta', t: w.t + 3.5 }); assert.equal(w.n(SHIP).ship.sel, 'Beta', 'the list of parts still selects a class'); assert.ok(!w.n(SHIP).ship.info, 'inside a part the tile tips are the cells (no info)');
   w.write(SHIP, 'opened', { id: 'Beta', time: w.t + 4 }); const s3 = w.n('Shell:main'); assert.equal(s3.topic, 'IdeIn:a~Beta', 'a double-click on a class goes through its wall: one more stack entry'); assert.equal(s3.stack.length, 2);
-  const v3 = w.n(SHIP).ship; assert.deepEqual(v3.mods.map((m) => m.n), ['x']); assert.ok(v3.mods.every((m) => m.k === 'prop' && m.i.length === 0)); assert.equal(v3.depth, 2); assert.equal(w.n('DomNode:ide:crumb').text, 'Project › a › Beta');
+  const v3 = w.n(SHIP).ship; assert.deepEqual(v3.mods.map((m) => m.n), ['x']); assert.ok(v3.mods.every((m) => m.k === 'lazy getter' && m.i.length === 0), 'a member carries its kind'); assert.deepEqual(v3.structure.groups.map((g) => g.label), ['All', 'lazy getters'], 'the class cube ships its structure'); assert.equal(sv.structure.groups[0].key, 'classes', 'the part cube ships its structure'); assert.equal(v3.depth, 2); assert.equal(w.n('DomNode:ide:crumb').text, 'Project › a › Beta');
   w.write(SHIP, 'opened', { id: null, time: w.t + 4.5 }); assert.equal(w.n('Shell:main').topic, 'IdeIn:a', 'the wheel out (opened with no id) is the Back: one level up'); assert.equal(w.n('Shell:main').stack.length, 1); assert.deepEqual(w.n(SHIP).ship.mods.map((m) => m.n), ['Alpha', 'Beta']);
   w.write(SHIP, 'opened', { id: 'Beta', time: w.t + 4.7 }); w.write(SHIP, 'key', { key: 'Escape', time: w.t + 4.8 }); assert.equal(w.n('Shell:main').topic, 'IdeIn:a', 'Escape leaves one level');
   w.write(SHIP, 'key', { key: 'Escape', time: w.t + 5 }); assert.equal(w.n('Shell:main').stack.length, 0); assert.equal(w.n('DomNode:ide:crumb').text, 'Project'); assert.equal(w.n(SHIP).ship.depth, 0); assert.ok(w.n(SHIP).ship.mods.map((m) => m.n).includes('cliffvm'), 'the project again');
