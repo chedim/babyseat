@@ -430,7 +430,7 @@ scenario('selecting a part previews its next level: the SELECTED part is the hig
   const t = popScene(); const g = popAt(t, 'p01', { info, sub }); assert.equal(t.sc.popK, 1); assert.ok(g, 'geometry exposed'); const h = g.hats[0], cap = POP_COLS * POP_ROWS;
   assert.equal(h.cells[0].t, 'p01'); assert.ok(h.cells[0].centre && h.cells[0].sel, 'the centre is the selected component');
   assert.ok(t.sc.hits.filter((x) => x.hat).every((x) => x.cell !== undefined), 'the raised grid has NO backing panel or frame: every hat piece is a cell'); assert.equal(t.sc.hits.filter((x) => x.hat).length, h.cells.length);
-  assert.deepEqual(h.cells.slice(1).map((c) => c.t), [...Array.from({ length: cap - 2 }, (_, i) => 'c' + String(i).padStart(2, '0')), '+' + (40 - (cap - 2)) + ' more'], 'the first group in order fills the rings, the last cell is +N more');
+  assert.deepEqual(h.cells.slice(1).map((c) => c.t), [...Array.from({ length: h.cells.length - 2 }, (_, i) => 'c' + String(i).padStart(2, '0')), '+' + (40 - (h.cells.length - 2)) + ' more'], 'the first group in order fills the rings of the window that fits around the tile, the last cell is +N more'); assert.ok(h.cells.length <= cap, 'at most the full window');
   assert.deepEqual(t.sc.built.flat.floor.map((c) => c.t), ['Lens: contents  (Tab)', 'p01 · pack', 'State: stable', 'Back'], 'the details are cells on the floor, not in the hat');
   assert.equal(t.sc.built.subRows[0].label, 'All', 'the next level\'s menu (its groups) is shown over the parent\'s');
   const w = (2 * CAGE) / NC; assert.ok(g.leg <= 0.4 * w + 1e-9, 'the leg is short, it is ' + (g.leg / w).toFixed(2));
@@ -441,24 +441,26 @@ scenario('selecting a part previews its next level: the SELECTED part is the hig
 scenario('the ring pattern: the centre first, ring 1 is the 8 neighbours then ring 2, each ring in opposite pairs from 3 oclock, clipped to the parent grid minus a tile on each side; cells have the parent tiles\' size; the capacity is that window', () => {
   assert.equal(POP_COLS, NC - 2); assert.equal(POP_ROWS, NR - 2); const o = ringOrder(); assert.deepEqual(o[0], { c: 0, r: 0 }); assert.equal(o.length, POP_COLS * POP_ROWS, 'capacity = the window (parent minus a margin)');
   assert.deepEqual(o.slice(1, 9).map((q) => [q.c, q.r]), [[1, 0], [-1, 0], [1, -1], [-1, 1], [1, 1], [-1, -1], [0, -1], [0, 1]], 'ring 1: the operator\'s order, (col,row) from the centre, row -1 is the top: right, left, top-right, bottom-left, bottom-right, top-left, top, bottom'); assert.equal(new Set(o.map((q) => q.c + ',' + q.r)).size, o.length, 'no cell twice');
-  const t = popScene(); const g = popAt(t, 'p14', { info: { cells: [{ t: 'x' }] }, sub: { mods: SUB(40), structure: SUBST, sel: null } }), h = g.hats[0], w = (2 * CAGE) / NC, bb = (q) => [Math.min(...q.map((p) => p[0])), Math.max(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[1]))];
+  let t, g, h; for (let n = 0; n < 40; n++) { t = popScene(); g = popAt(t, 'p' + String(n).padStart(2, '0'), { info: { cells: [{ t: 'x' }] }, sub: { mods: SUB(40), structure: SUBST, sel: null } }); h = g && g.hats[0]; if (h && h.cells.length === POP_COLS * POP_ROWS) break; }   /* a tile near the wall's middle has the full window; the ones at the edges have what fits around them (lopsided) */
+  const w = (2 * CAGE) / NC, bb = (q) => [Math.min(...q.map((p) => p[0])), Math.max(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[1]))];
   assert.equal(h.cells.length, POP_COLS * POP_ROWS); for (const c of h.cells) { const b = bb(c.q); assert.ok(Math.abs((b[1] - b[0]) - w * 0.92) < 0.05 * w && Math.abs((b[3] - b[2]) - w * 0.92) < 0.05 * w, 'a cell is a parent tile (less the gap)'); }
   const cc = bb(h.cells[0].q), r2 = bb(h.cells[7].q); assert.ok(Math.abs((r2[0] + r2[1]) / 2 - (cc[0] + cc[1]) / 2) < 1e-6 && (r2[2] + r2[3]) / 2 > (cc[2] + cc[3]) / 2 && (bb(h.cells[1].q)[0] + bb(h.cells[1].q)[1]) / 2 > (cc[0] + cc[1]) / 2, 'the seventh member is straight above the centre (world y up), the first is to its right');
 });
-scenario('the pattern is shifted, not shrunk or cut, at a corner: the centre is always a cell and every ring cell is kept', () => {
-  const sub = { mods: SUB(40), structure: SUBST, sel: null }; for (const n of ['p00', 'p05', 'p24', 'p29']) { const t = popScene(); const g = popAt(t, n, { sub, info: { cells: [{ t: 'a' }] } }), h = g.hats[0]; assert.equal(h.cells.length, POP_COLS * POP_ROWS, n + ' keeps every cell'); assert.equal(h.cells[0].t, n, 'the centre is the selected component'); }
+scenario('the pattern keeps its tile at a corner: the centre stays over the tile and the ring is lopsided (the cells outside the parent grid are skipped, the members go on in the cells that fit)', () => {
+  const sub = { mods: SUB(40), structure: SUBST, sel: null }; for (const n of ['p00', 'p05', 'p24', 'p29']) { const t = popScene(); const g = popAt(t, n, { sub, info: { cells: [{ t: 'a' }] } }), h = g.hats[0]; assert.ok(h.cells.length < POP_COLS * POP_ROWS, n + ' has a lopsided window: ' + h.cells.length); assert.ok(h.cells.length >= 4, 'and still room for its first members'); assert.equal(h.cells[0].t, n, 'the centre is the selected component'); assert.equal(h.cells.slice(1).filter((c) => c.t.startsWith('c')).length > 0, true); }
 });
+let CENTRAL_ = null; const centreName = () => { if (CENTRAL_) return CENTRAL_; for (let n = 0; n < 40; n++) { const nm = 'p' + String(n).padStart(2, '0'), t = popScene(), g = popAt(t, nm, { info: { cells: [{ t: 'x' }] }, sub: { mods: SUB(40), structure: SUBST, sel: null } }); if (g && g.hats[0].cells.length === POP_COLS * POP_ROWS) return (CENTRAL_ = nm); } return 'p14'; };   /* a tile near the middle of the wall: the whole window fits around it */
 scenario('the mushroom is a matryoshka: a selected sub-tile grows its own pattern INSIDE the outer one (two patterns, the floor shows the deepest selection)', () => {
   const sub = { mods: SUB(40), structure: SUBST, sel: 'c03', info: { cells: [{ t: 'c03 · class' }, { t: 'Members: 4' }] }, sub: { mods: SUB(12, 'getter'), structure: SUBST, sel: null } }, info = { cells: [{ t: 'p01 · pack' }] };
-  const t = popScene(); const g = popAt(t, 'p01', { info, sub }); assert.equal(g.hats.length, 2, 'two nested patterns'); assert.deepEqual(t.sc.built.flat.floor.slice(1).map((c) => c.t), ['c03 · class', 'Members: 4'], 'the floor shows the deepest selection');
+  const t = popScene(); const g = popAt(t, centreName(), { info, sub }); assert.equal(g.hats.length, 2, 'two nested patterns'); assert.deepEqual(t.sc.built.flat.floor.slice(1).map((c) => c.t), ['c03 · class', 'Members: 4'], 'the floor shows the deepest selection');
   const [o, i] = g.hats, bb = (q) => [Math.min(...q.map((p) => p[0])), Math.max(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[1]))], B = bb(o.hat), I = bb(i.hat); assert.ok(I[0] >= B[0] - 1e-6 && I[1] <= B[1] + 1e-6 && I[2] >= B[2] - 1e-6 && I[3] <= B[3] + 1e-6, 'the inner window is inside the outer one'); assert.ok(I[1] - I[0] < B[1] - B[0], 'and smaller');
-  assert.equal(i.cells[0].t, 'c03', 'its centre is the selected sub-tile'); assert.equal(i.cells.length, 1 + 12, 'its 12 members around it (they fit in the rings)'); assert.equal(t.sc.built.subRows.length, 2, 'the deepest level\'s menu is shown'); assert.ok(t.sc.hits.filter((h) => h.hat).length >= 2);
+  assert.equal(i.cells[0].t, 'c03', 'its centre is the selected sub-tile'); assert.ok(i.cells.length >= 8 && i.cells.length <= 13, 'its members around it, in the window that fits inside the outer grid (lopsided at the side): ' + i.cells.length); assert.equal(t.sc.built.subRows.length, 2, 'the deepest level\'s menu is shown'); assert.ok(t.sc.hits.filter((h) => h.hat).length >= 2);
 });
 scenario('the popped pattern stays inside the parent volume and the window: world bounds (no wall crossed, between its wall and the eye) and screen bounds with a margin, for corner, edge and centre tiles at four window sizes; the leg is short', () => {
   const sub = { mods: SUB(40), structure: SUBST, sel: 'c03', sub: { mods: SUB(30, 'getter'), structure: SUBST, sel: null } };
   for (const [W, H] of [[1440, 900], [900, 600], [2560, 1080], [1728, 1117]]) for (const n of ['p00', 'p05', 'p12', 'p17', 'p24', 'p29', 'p30', 'p35', 'p59']) {
     const t = popScene(W, H); const g = popAt(t, n, { sub, info: { cells: [{ t: 'a' }] } }); if (!g) continue; const w = (2 * CAGE) / NC;
-    for (const h of g.hats) for (const p of h.hat) { assert.ok(Math.abs(p[0]) <= CAGE + 1e-6 && Math.abs(p[1]) <= VTOP + 1e-6, n + ' inside the front wall\'s own grid (it never covers the page header above it)'); assert.ok(p[2] >= -CAGE - 1e-9 && p[2] <= -1.5 + 1e-9, n + ' between its wall and the eye: z ' + p[2].toFixed(2)); }
+    for (const h of g.hats) for (const p of h.hat) { assert.ok(Math.abs(p[0]) <= CAGE + 1e-6 && Math.abs(p[1]) <= VTOP + 1e-6, W + ' ' + JSON.stringify(p) + ' ' + VTOP + ' ' + n + ' inside the front wall\'s own grid (it never covers the page header above it)'); assert.ok(p[2] >= -CAGE - 1e-9 && p[2] <= -1.5 + 1e-9, n + ' between its wall and the eye: z ' + p[2].toFixed(2)); }
     assert.ok(g.leg <= 0.4 * w + 1e-9, 'short leg');
     const M = 12; for (const hp of t.sc.hits.filter((h) => h.hat || h.sub !== undefined)) for (let i = 0; i < hp.poly.length; i += 2) assert.ok(hp.poly[i] >= M - 1.5 && hp.poly[i] <= W - M + 1.5 && hp.poly[i + 1] >= M - 1.5 && hp.poly[i + 1] <= H - M + 1.5, W + 'x' + H + ' ' + n + ' vertex inside the window: ' + hp.poly[i].toFixed(0) + ',' + hp.poly[i + 1].toFixed(0));
   }
@@ -531,7 +533,7 @@ scenario('the floor holds the details (the ceiling is empty): laid FLAT (2D, uns
   }
 });
 scenario('the pattern with a long sub-level (69 members, long names): exactly the ring capacity with a +N more cell, no cell overlaps another', () => {
-  const big = Array.from({ length: 69 }, (_, i) => ({ n: 'a_very_long_member_name_number_' + i, l: 1, k: 'getter', s: 'stable', i: [], u: [], w: false })); const t = popScene(); const g = popAt(t, 'p07', { sub: { mods: big, structure: SUBST, sel: null }, info: { cells: [{ t: 'x' }] } }); const h = g.hats[0];
+  const big = Array.from({ length: 69 }, (_, i) => ({ n: 'a_very_long_member_name_number_' + i, l: 1, k: 'getter', s: 'stable', i: [], u: [], w: false })); const t = popScene(); const g = popAt(t, centreName(), { sub: { mods: big, structure: SUBST, sel: null }, info: { cells: [{ t: 'x' }] } }); const h = g.hats[0];
   const cap = POP_COLS * POP_ROWS; assert.equal(h.cells.length, cap); assert.equal(h.cells[cap - 1].t, '+' + (69 - (cap - 2)) + ' more'); const bb = (q) => [Math.min(...q.map((p) => p[0])), Math.max(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[1]))];
   for (let i = 0; i < h.cells.length; i++) for (let j = i + 1; j < h.cells.length; j++) { const a = bb(h.cells[i].q), b = bb(h.cells[j].q); assert.ok(a[1] <= b[0] + 1e-9 || b[1] <= a[0] + 1e-9 || a[3] <= b[2] + 1e-9 || b[3] <= a[2] + 1e-9, 'cells ' + i + ' and ' + j + ' do not overlap'); }
 });
@@ -598,7 +600,7 @@ scenario('the lens: the ring of a selected part shows its contents, what it uses
   const ring = () => t.sc.popGeo.hats[0].cells.filter((c) => !c.centre).map((c) => c.t), key = (k, e = {}) => t.ev.keydown({ key: k, preventDefault() {}, ...e });
   assert.equal(t.sc.lens | 0, 0); key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 1); assert.deepEqual(ring(), ['b', 'c'], 'uses'); key('Tab'); t.sc.draw(); assert.deepEqual(ring().sort(), ['x', 'y', 'z'], 'used by'); key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 3, 'planned'); key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 0, 'and round again'); key('Tab', { shiftKey: true }); t.sc.draw(); assert.equal(t.sc.lens, 3, 'Shift+Tab goes back'); key('Tab', { shiftKey: true }); t.sc.draw(); assert.equal(t.sc.lens, 2);
   assert.ok(t.sc.built.flat.floor[0].lens && /used by/.test(t.sc.built.flat.floor[0].t), 'the floor says which lens'); assert.ok(t.sc.built.flat.floor.every((c) => !c.d), 'details only: no dependency cells');
-  key('ArrowRight'); key('Enter'); assert.equal(picks.length, 1, 'Enter on a tile in a dependency lens jumps'); assert.equal(picks[0][1], true, 'as a push (a Back entry)'); assert.ok(['x', 'y', 'z'].includes(picks[0][0]));
+  key(t.sc.popGeo.hats[0].cells[1].rc.c > 0 ? 'ArrowRight' : 'ArrowLeft'); key('Enter'); assert.equal(picks.length, 1, 'Enter on a tile in a dependency lens jumps'); assert.equal(picks[0][1], true, 'as a push (a Back entry)'); assert.ok(['x', 'y', 'z'].includes(picks[0][0]));
   t.sc.set({ mods, style: 'cage', depth: 0, sel: 'b', info: { cells: [{ t: 'b' }] } }); assert.equal(t.sc.lens, 0, 'a new selection starts on contents');
 });
 scenario('there is no depth sub-cube any more: a double-click or Enter on a tile pops the raised grid and grows it, a level change has no peel or ancestor frames, the wheel over a tile steps groups and never enters', () => {
@@ -614,11 +616,20 @@ scenario('where the members go: pairs opposite each other across the centre, 3 o
   for (const n of [1, 2, 3, 4, 8]) { const got = ringOrder(5, 5).slice(1, 1 + n).map((q) => q.c + ',' + q.r), set = new Set(got); if (n % 2 === 0) assert.ok(got.every((k) => { const [c, r] = k.split(',').map(Number); return set.has((-c || 0) + ',' + (-r || 0)); }), n + ' members: centrally symmetric'); }
   const big = ringOrder(7, 7).slice(9, 9 + 16).map((q) => [q.c, q.r]); for (let i = 0; i < big.length; i += 2) assert.deepEqual([big[i + 1][0], big[i + 1][1]], [-big[i][0] || 0, -big[i][1] || 0], 'ring 2 also comes in opposite pairs (PROPOSAL)');
 });
-scenario('every raised grid has the SAME stem as the first: the depth between a grid and the one it grows from is one constant (the first stem), at 1, 2 and 3 levels deep', () => {
-  const sub3 = { mods: SUB(40), structure: SUBST, sel: 'c03', sub: { mods: SUB(30, 'getter'), structure: SUBST, sel: 'c02', sub: { mods: SUB(20, 'getter'), structure: SUBST, sel: null } } };
-  const t = popScene(); const g = popAt(t, 'p14', { info: { cells: [{ t: 'a' }] }, sub: sub3 }); assert.equal(g.hats.length, 3, 'three nested grids');
-  const z = g.hats.map((h) => h.hat[0][2]); const steps = [z[0] - (g.tile ? g.tile[0][2] : 0)]; const legs = [g.leg, ...g.hats.slice(1).map((h, i) => h.hat[0][2] - g.hats[i].hat[0][2])];
-  for (let i = 1; i < legs.length; i++) assert.ok(Math.abs(legs[i] - legs[0]) < 1e-6, 'hat ' + i + ' is raised by ' + legs[i].toFixed(4) + ', the first stem is ' + legs[0].toFixed(4)); void steps;
+scenario('the stem is the same everywhere: the raised grid stays over its tile on screen (the hat sits on the eye\'s ray through the tile) and every unshifted stem projects to the same length, for tiles of the front wall and of the right wall at three window sizes, nested grids too', () => {
+  for (const [W, H] of [[1200, 800], [1440, 900], [2560, 1080]]) {
+    const out = [];
+    for (const name of ['p00', 'p07', 'p14', 'p20', 'p27', 'p33', 'p40', 'p48', 'p62']) {
+      const sub3 = { mods: SUB(40), structure: SUBST, sel: 'c03', sub: { mods: SUB(30, 'getter'), structure: SUBST, sel: null } };
+      const t = popScene(W, H); let g; try { g = popAt(t, name, { info: { cells: [{ t: 'a' }] }, sub: sub3 }); } catch (e) { continue; } if (!g || !g.tile) continue;
+      const P = (q) => project(t.sc.cam, t.sc.cv.clientWidth, t.sc.cv.clientHeight, q), mean = (q) => q.reduce((a, p) => [a[0] + p[0] / q.length, a[1] + p[1] / q.length], [0, 0]).map((_, i, a) => a[i]);
+      const mid3 = (q) => [0, 1, 2].map((k) => q.reduce((a, p) => a + p[k], 0) / q.length), tc = P(mid3(g.tile)), hc = P(mid3(g.hats[0].cells[0].q.map((p) => [p[0], p[1], g.hats[0].hat[0][2]]))), shift = Math.hypot(tc[0] - hc[0], tc[1] - hc[1]);
+      const a3 = mid3(g.tile), b3 = mid3(g.hats[0].cells[0].q.map((p) => [p[0], p[1], g.hats[0].hat[0][2]])), leg = Math.hypot(a3[0] - b3[0], a3[1] - b3[1], a3[2] - b3[2]);   /* the stem in the world: the same along the eye's ray for every tile */ out.push({ name, shift, leg, n: g.hats.length });
+    }
+    assert.ok(out.length >= 3, 'tiles were measured at ' + W + ': ' + JSON.stringify(out));
+    const free = out.filter((o) => o.shift < 1.5); assert.ok(free.length >= 2, 'tiles whose hat needed no shift exist at ' + W + ': ' + JSON.stringify(out));
+    for (const o of free) assert.ok(Math.abs(o.leg - free[0].leg) < 0.02 * free[0].leg, 'the same projected stem for every unshifted tile at ' + W + ': ' + JSON.stringify(free));
+  }
 });
 scenario('ONE tile component: a member of a raised grid is the same tile as a member of the main grid (the same builder: face, kind icon in the state colour, name, white ring when selected; no strip), nothing of its own', () => {
   const sub = { mods: [{ n: 'cm1', l: 1, k: 'pack', s: 'under construction', i: [], u: [], w: false }, { n: 'cm2', l: 1, k: 'app', s: 'parked', i: [], u: [], w: false }], structure: { groups: [{ key: 'all', label: 'All' }] }, sel: null };

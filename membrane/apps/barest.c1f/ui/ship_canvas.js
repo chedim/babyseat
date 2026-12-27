@@ -389,9 +389,9 @@ export function popCells(v, m) {
   return c;
 }
 /** the RING PATTERN of a hat (docs/babycode.md, "Selecting a part previews the next level"): the selected component is the CENTRE cell and its sub-members grow around it in concentric square rings (ring 1 = the 8 neighbours, ring 2 the next 16, ...), each ring clockwise from its top-left, clipped to a window of POP_COLS x POP_ROWS cells (the parent grid minus one tile on each side) in which the centre sits at column 1, row 1; returns [{c, r}] (column and row relative to the centre) in filling order, the centre first */
-export function ringOrder(cols = POP_COLS, rows = POP_ROWS, mirror = false) {
-  const cx = Math.floor((cols - 1) / 2), cy = Math.floor((rows - 1) / 2), out = [{ c: 0, r: 0 }], inside = (c, r) => c + cx >= 0 && c + cx < cols && r + cy >= 0 && r + cy < rows;
-  for (let k = 1; k <= Math.max(cols, rows); k++) {   // each ring in OPPOSITE PAIRS through the centre, so the pattern is centrally symmetric after every second member (docs/babycode.md, "Where the members go"); PROPOSAL for k > 1: the pairs' first cells in the order c descending, |r| ascending, up before down (k = 1 is the operator's own order)
+export function ringOrder(cols = POP_COLS, rows = POP_ROWS, mirror = false, ext = null) {   // `ext` {l, r, u, d}: how many whole cells the window has beyond the centre (default: the cols x rows window around its middle); a lopsided window skips the cells outside it
+  const cx = Math.floor((cols - 1) / 2), cy = Math.floor((rows - 1) / 2), out = [{ c: 0, r: 0 }], E = ext || { l: cx, r: cols - 1 - cx, u: cy, d: rows - 1 - cy }, inside = (c, r) => c >= -E.l && c <= E.r && r >= -E.u && r <= E.d;
+  for (let k = 1; k <= Math.max(cols, rows) + 2; k++) {   // each ring in OPPOSITE PAIRS through the centre, so the pattern is centrally symmetric after every second member (docs/babycode.md, "Where the members go"); PROPOSAL for k > 1: the pairs' first cells in the order c descending, |r| ascending, up before down (k = 1 is the operator's own order)
     const reps = []; for (let c = -k; c <= k; c++) for (let r = -k; r <= k; r++) if (Math.max(Math.abs(c), Math.abs(r)) === k && (c > 0 || (c === 0 && r < 0))) reps.push({ c, r });
     reps.sort((a, b) => b.c - a.c || Math.abs(a.r) - Math.abs(b.r) || a.r - b.r);
     for (const q of reps) for (const z of [q, { c: -q.c || 0, r: -q.r || 0 }]) { const m = { c: mirror ? -z.c || 0 : z.c, r: z.r }; if (inside(m.c, m.r)) out.push(m); }
@@ -433,8 +433,8 @@ export function wrapName(t, per) {
 /** the window of the ring pattern around its centre cell, in cells: how far it reaches left, right, up and down of the centre's middle */
 const KCOLS = { getter: [30, 78, 96], 'lazy getter': [60, 70, 110], setter: [90, 62, 70], class: [38, 54, 82], more: [30, 40, 60] };
 /** one raised grid over the tile `T`: a LEG up from the tile to the CENTRE cell (the selected component, highlighted) and the ring pattern of `cells` around it on a plane facing the viewer; the cells are `cw` wide and `ch` high (the parent's own tile size at full growth) with a small gap; the pattern's window is POP_COLS x POP_ROWS cells with the centre at column 1, row 1; returns the window's half sizes and each cell's quad */
-function ringHat(faces, geo, T, centre, cx0, cy0, cz, cw, ch, node, col, st, lvl, cellsOver, cm) {
-  const cells = cellsOver || subCells(node) || [], ord = ringOrder();   // the centre cell sits at (cx0, cy0)
+function ringHat(faces, geo, T, centre, cx0, cy0, cz, cw, ch, node, col, st, lvl, cellsOver, cm, win = winOf({ l: WIN.l - 0.5, r: WIN.r - 0.5, u: WIN.u - 0.5, d: WIN.d - 0.5 })) {
+  const cells = cellsOver || subCells(node, capOf(win.ext)) || [], ord = ringOrder(POP_COLS, POP_ROWS, false, win.ext);   // the centre cell sits at (cx0, cy0)
   const rect = (c, r, k) => { const x = cx0 + c * cw, y = cy0 - r * ch, gx = 0.04 * cw, gy = 0.04 * ch; return [[x - cw / 2 + gx, y - ch / 2 + gy, cz + k], [x + cw / 2 - gx, y - ch / 2 + gy, cz + k], [x + cw / 2 - gx, y + ch / 2 - gy, cz + k], [x - cw / 2 + gx, y + ch / 2 - gy, cz + k]]; };
   const C = rect(0, 0, 0.02), ctr = T.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4, a[2] + q[2] / 4], [0, 0, 0]), inner = [(ctr[0] + cx0) / 2, (ctr[1] + cy0) / 2, (ctr[2] + cz) / 2];
   for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(faces, inner, [T[i], T[j], C[j], C[i]], col.map((x) => x * 0.8), { mi: -1, leg: true, layer: 3, lvl }); }   // the extrusion of the centre tile only: no outline
@@ -446,11 +446,11 @@ function ringHat(faces, geo, T, centre, cx0, cy0, cz, cw, ch, node, col, st, lvl
     tileFaces(faces, ctr0, at(q), { n: cl.t, k: cl.k, s: cl.s }, { mi: -1, cell: i + 1 + lvl * 1000, ...(cl.id == null ? {} : { sub: cl.id }), lvl, layer: 3, ring: !!sel });
     out.push({ q, t: cl.t, id: cl.id, k: cl.k, s: cl.s, asp: ch / cw, sel, rc: { c: o.c, r: o.r } });
   });
-  geo.hats.push({ lvl, cells: out, node, hat: [[cx0 - WIN.l * cw, cy0 - WIN.d * ch, cz], [cx0 + WIN.r * cw, cy0 - WIN.d * ch, cz], [cx0 + WIN.r * cw, cy0 + WIN.u * ch, cz], [cx0 - WIN.l * cw, cy0 + WIN.u * ch, cz]], rect: { cx0, cy0, cw, ch } }); return { cells: out, cw, ch };
+  geo.hats.push({ lvl, cells: out, node, hat: [[cx0 - win.l * cw, cy0 - win.d * ch, cz], [cx0 + win.r * cw, cy0 - win.d * ch, cz], [cx0 + win.r * cw, cy0 + win.u * ch, cz], [cx0 - win.l * cw, cy0 + win.u * ch, cz]], rect: { cx0, cy0, cw, ch } }); return { cells: out, cw, ch };
 }
 /** keep a hat's SCREEN rect (projected, margin POP_MARGIN) inside the window: shift it inward (its tile stays, the leg leans); a hat still larger than the window shrinks its half sizes; returns [cx, cy, scale] */
-function fitScreen(scr, cx, cy, cz, cw, ch) {
-  let sc = 1;
+function fitScreen(scr, cx, cy, cz, cw, ch, win = WIN) {
+  let sc = 1; const WIN = win;
   for (let it = 0; it < 14; it++) {
     const pts = [[-WIN.l, -WIN.d], [WIN.r, -WIN.d], [WIN.r, WIN.u], [-WIN.l, WIN.u]].map(([a, b]) => scr.project([cx + a * cw * sc, cy + b * ch * sc, cz])); if (!pts.every(Boolean)) break;
     const xs = pts.map((t) => t[0]), ys = pts.map((t) => t[1]), ppx = (Math.max(...xs) - Math.min(...xs)) / ((WIN.l + WIN.r) * cw * sc) || 1, M = POP_MARGIN, fw2 = (scr.W - 2 * M) / (Math.max(...xs) - Math.min(...xs)), fh2 = (scr.H - 2 * M) / (Math.max(...ys) - Math.min(...ys));
@@ -460,23 +460,31 @@ function fitScreen(scr, cx, cy, cz, cw, ch) {
   return [cx, cy, sc];
 }
 /** the drawer of the selected tile (docs/babycode.md, "Selecting a part previews the next level"): a LEG up from the wall's tile and a raised GRID in rings around the selected part (its sub-structure), a grid nested INSIDE it for a selected sub-tile (a matryoshka), the deepest selection's details on the FLOOR (drawn by `layMenu`); `k` 0..1 is the eased progress, `g` 0..1 the growth to the front wall; bounded by the cage: never past the eye margin, never through the walls, kept inside the window */
+/** the point D nearer the eye along the ray eye -> p: the same world length D for every tile: the raised grid then stays over its tile on screen and every stem is the same enlargement, whatever the tile's place (docs/babycode.md, "The stem"). No eye (no screen): along the wall's normal. */
+const rayStep = (scr, p, D, N) => {
+  if (!scr || !scr.eye) return [p[0] + N[0] * D, p[1] + N[1] * D, p[2] + N[2] * D];
+  const e = scr.eye, d = [e[0] - p[0], e[1] - p[1], e[2] - p[2]], len = Math.hypot(d[0], d[1], d[2]) || 1, t = D / len; return [p[0] + d[0] * t, p[1] + d[1] * t, p[2] + d[2] * t];
+};
+/** the window of cells a raised grid may use around its centre (docs/babycode.md, "The stem"): the whole cells that fit inside `box` {x0, x1, y0, y1} on each side of the centre, at most the default window; the centre itself never moves for it */
+const clipExt = (cx, cy, cw, ch, box) => { const E0 = { l: WIN.l - 0.5, r: WIN.r - 0.5, u: WIN.u - 0.5, d: WIN.d - 0.5 }, f = (x) => Math.max(0, Math.floor(x + 1e-9)); return { l: Math.min(E0.l, f((cx - box.x0 - cw / 2) / cw)), r: Math.min(E0.r, f((box.x1 - cx - cw / 2) / cw)), u: Math.min(E0.u, f((box.y1 - cy - ch / 2) / ch)), d: Math.min(E0.d, f((cy - box.y0 - ch / 2) / ch)) }; };
+const winOf = (E) => ({ l: E.l + 0.5, r: E.r + 0.5, u: E.u + 0.5, d: E.d + 0.5, ext: E }), capOf = (E) => ringOrder(POP_COLS, POP_ROWS, false, E).length - 1;
 function popOf(built, v, pop, scr) {
   const L = built.lay[pop.id], part = built.parts.find((p) => p.m.n === pop.id); if (!L || !part) return null;
   const w = (2 * CAGE) / NC, k = pop.k, e = k * k * (3 - 2 * k), g = pop.g || 0, chain = subChain(v), node = chain[0] || null, am = (L.u0 + L.u1) / 2, N = wallN(am), mid = [L.x, L.y, L.z], D = POP_DEPTH_TILES * w * e;
   if (mid[2] > -POP_EYE) return null;   // a tile behind the eye line is not popped
   const cw0 = w * e, ch0 = cw0;
-  let cx = mid[0] + N[0] * D, cy = mid[1] + N[1] * D, cz = mid[2] + N[2] * D; const lim = CAGE - 0.3;
-  cx = Math.max(-lim + WIN.l * cw0, Math.min(lim - WIN.r * cw0, cx)); const limY = Math.min(lim, VTOP); cy = Math.max(-limY + WIN.d * ch0, Math.min(limY - WIN.u * ch0, cy));   // the raised grid stays inside the wall's own grid: it never covers the page header above it cz = Math.max(-CAGE + 0.02, Math.min(-POP_EYE, cz));   // inside the parent's volume: the pattern shifts inward rather than cross a wall, and stays between its own wall and the eye
-  let sc = 1; if (scr && !g) [cx, cy, sc] = fitScreen(scr, cx, cy, cz, cw0, ch0);
+  const ray = rayStep(scr, mid, D, N); let cx = ray[0], cy = ray[1], cz = ray[2]; const lim = CAGE - 0.3;   /* the hat sits on the eye's ray through the tile: over the tile on screen */
+  const limY = Math.min(lim, VTOP), E1 = clipExt(cx, cy, cw0, ch0, { x0: -lim, x1: lim, y0: -limY, y1: limY }), win = winOf(E1), cap = capOf(E1);   /* the centre stays over the tile; the window of cells is what fits around it (the stem is the same everywhere: no shift for the window) */
+  let sc = 1; if (scr && !g) [cx, cy, sc] = fitScreen(scr, cx, cy, cz, cw0, ch0, win);   /* the fit may have scaled or moved it: the window still stays inside the wall's own grid (a shift only if it would leave it) */ if (scr && !g) { cx = Math.max(-lim + win.l * cw0 * sc, Math.min(lim - win.r * cw0 * sc, cx)); cy = Math.max(-limY + win.d * ch0 * sc, Math.min(limY - win.u * ch0 * sc, cy)); }
   const T = [stripPt(L.u0, L.v0), stripPt(L.u1, L.v0), stripPt(L.u1, L.v1), stripPt(L.u0, L.v1)], st = part.m.s || 'stable', col = HULL[st] || HULL.stable, faces = [], geo = { tile: T, hats: [] };
-  const gg = g * g * (3 - 2 * g), fx = cx + (0 - cx) * gg, fy = cy + (0 - cy) * gg, fz = cz + (-CAGE + 0.02 - cz) * gg, grow = 1 + gg * ((NC * w) / ((WIN.l + WIN.r) * cw0 * sc) - 1);   // growth: the pattern's window becomes the whole front grid
+  const gg = g * g * (3 - 2 * g), fx = cx + (0 - cx) * gg, fy = cy + (0 - cy) * gg, fz = cz + (-CAGE + 0.02 - cz) * gg, grow = 1 + gg * ((NC * w) / ((win.l + win.r) * cw0 * sc) - 1);   // growth: the pattern's window becomes the whole front grid
   geo.leg = D;
-  const deep = chain.length - 1, o = ringHat(faces, geo, T, pop.id, fx, fy, fz, cw0 * sc * grow, ch0 * sc * grow, node, col, st, 0, deep <= 0 && pop.lens ? lensCells(built, part.m, pop.lens, POP_COLS * POP_ROWS - 1, pop.off | 0) : deep === 0 && pop.off ? subCells(node, POP_COLS * POP_ROWS - 1, pop.off) : null, { n: pop.id, k: part.m.k, s: part.m.s });
-  let outer = { c: [fx, fy, fz], cw: cw0 * sc * grow, ch: ch0 * sc * grow, cells: o.cells };
+  const deep = chain.length - 1, o = ringHat(faces, geo, T, pop.id, fx, fy, fz, cw0 * sc * grow, ch0 * sc * grow, node, col, st, 0, deep <= 0 && pop.lens ? lensCells(built, part.m, pop.lens, cap, pop.off | 0) : deep === 0 && pop.off ? subCells(node, cap, pop.off) : null, { n: pop.id, k: part.m.k, s: part.m.s }, win);
+  let outer = { c: [fx, fy, fz], cw: cw0 * sc * grow, ch: ch0 * sc * grow, cells: o.cells, win };
   for (let d = 1; d < chain.length && !g; d++) {   // a nested grid: the selected cell of the grid outside is ITS centre, its members around it, smaller, inside that grid's rect and a little nearer
-    const cell = outer.cells.find((c) => c.sel && !c.centre); if (!cell) break; const nn = chain[d], q = cell.q, qx = (q[0][0] + q[1][0]) / 2, qy = (q[0][1] + q[3][1]) / 2, cw1 = outer.cw * POP_INNER, ch1 = outer.ch * POP_INNER;
-    let icx = Math.max(outer.c[0] - WIN.l * outer.cw + WIN.l * cw1, Math.min(outer.c[0] + WIN.r * outer.cw - WIN.r * cw1, qx)), icy = Math.max(outer.c[1] - WIN.d * outer.ch + WIN.d * ch1, Math.min(outer.c[1] + WIN.u * outer.ch - WIN.u * ch1, qy)); const icz = Math.min(-POP_EYE, outer.c[2] + D);   /* the stem of every grid is the SAME length as the first one's (D): a constant, not a fraction of the shrinking nested size */ let cwn = cw1, chn = ch1; if (scr && !g) { const [fx2, fy2, sc2] = fitScreen(scr, icx, icy, icz, cw1, ch1); icx = fx2; icy = fy2; cwn = cw1 * sc2; chn = ch1 * sc2; }   /* a nested grid is nearer than its parent: it is fitted to the window too */
-    if (pop.lens) break; const o2 = ringHat(faces, geo, q, cell.id, icx, icy, icz, cwn, chn, nn, col, st, d, d === deep && pop.off ? subCells(nn, POP_COLS * POP_ROWS - 1, pop.off) : null, { n: cell.id, k: cell.k, s: cell.s }); outer = { c: [icx, icy, icz], cw: cwn, ch: chn, cells: o2.cells };
+    const cell = outer.cells.find((c) => c.sel && !c.centre); if (!cell) break; const nn = chain[d], q = cell.q, r2 = rayStep(scr, [(q[0][0] + q[1][0]) / 2, (q[0][1] + q[3][1]) / 2, outer.c[2]], D, [0, 0, 1]), qx = r2[0], qy = r2[1], cw1 = outer.cw * POP_INNER, ch1 = outer.ch * POP_INNER;
+    let icx = qx, icy = qy; const icz = Math.min(-POP_EYE, r2[2]), ow = outer.win, E2 = clipExt(icx, icy, cw1, ch1, { x0: outer.c[0] - ow.l * outer.cw, x1: outer.c[0] + ow.r * outer.cw, y0: outer.c[1] - ow.d * outer.ch, y1: outer.c[1] + ow.u * outer.ch }), win2 = winOf(E2);   /* the stem of every grid is the same enlargement (rayStep); a nested grid keeps over its cell, its window is what fits inside the grid outside */ let cwn = cw1, chn = ch1; if (scr && !g) { const [fx2, fy2, sc2] = fitScreen(scr, icx, icy, icz, cw1, ch1, win2); icx = fx2; icy = fy2; cwn = cw1 * sc2; chn = ch1 * sc2; }
+    if (pop.lens) break; const o2 = ringHat(faces, geo, q, cell.id, icx, icy, icz, cwn, chn, nn, col, st, d, d === deep && pop.off ? subCells(nn, capOf(E2), pop.off) : null, { n: cell.id, k: cell.k, s: cell.s }, win2); outer = { c: [icx, icy, icz], cw: cwn, ch: chn, cells: o2.cells, win: win2 };
   }
   geo.details = deepInfo(v, part.m); geo.chain = chain.length;
   return { faces, geo };
@@ -601,7 +609,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   const tabs = tabsOf(built, v); for (const t of tabs) { const fs = []; face(fs, [t.mid[0] * 2, t.mid[1] * 2, -2 * CAGE], t.poly, t.cur ? [52, 92, 150] : [26, 38, 60].map((c) => c * t.dim * 1.6), { mi: -1, n: [0, 0, 1], tab: t.i, st: BG }); take(fs[0], -1, 0); }
   for (const p of built.parts) { const dm = dim(p.m); for (const f of p.faces) take(f, p.mi, dm); }
   built.popGeo = null; let popMi = -1;
-  if (built.cage && v && v.pop && v.pop.k > 0 && built.lay && built.lay[v.pop.id]) { const g = popOf(built, v, v.pop, { W, H, project: (p) => project(cam, W, H, p, B), ppu: (H / 2) / Math.tan(cam.fov / 2) / (CAGE * 0.97) }); if (g) { built.popGeo = g.geo; popMi = built.parts.findIndex((p) => p.m.n === v.pop.id); for (const f of g.faces) take(f, f.leg ? popMi : -1, 0); } }
+  if (built.cage && v && v.pop && v.pop.k > 0 && built.lay && built.lay[v.pop.id]) { const g = popOf(built, v, v.pop, { W, H, eye: B.eye, project: (p) => project(cam, W, H, p, B), ppu: (H / 2) / Math.tan(cam.fov / 2) / (CAGE * 0.97) }); if (g) { built.popGeo = g.geo; popMi = built.parts.findIndex((p) => p.m.n === v.pop.id); for (const f of g.faces) take(f, f.leg ? popMi : -1, 0); } }
   draw.sort((p, q) => p.layer - q.layer || q.z - p.z);   // a layer is drawn over the one below whatever the depth of their centres (the sub-menu's panel over the list, the hat over everything)
   const hits = [], tiles = []; let nf = 0;
   ctx.lineJoin = 'round';
