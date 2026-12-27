@@ -40,7 +40,15 @@ fn wait<T>(what: &str, mut f: impl FnMut() -> Option<T>) -> T {
 }
 
 #[test]
-fn the_chat_window_lists_messages_that_were_unloaded() {
+fn the_chat_window_lists_messages_that_were_unloaded() { scenario(false) }
+
+/// THE LIVE BUG (Memo, 2026-12-26): the store holds a few old rows whose id is not a time (`membrane::Chat:main:message:membrane::Chat:main-5558`, a reply of an earlier run, `at` before
+/// this run). The store query bounds the key from this run's first millisecond, and as text `m` sorts after every digit, so those rows passed the bound, were newest first BY ID, and sat
+/// at the head of `msgs`: the window's sides were read from them, and the person's messages stayed where the head put them. The window is of this run (`at >= since`): they are not in it.
+#[test]
+fn old_rows_with_a_non_time_id_stay_out_of_the_window() { scenario(true) }
+
+fn scenario(legacy: bool) {
     let dir = std::env::temp_dir().join(format!("cliffvm-chatwin-{}-{}", std::process::id(), common::unique()));
     std::fs::create_dir_all(&dir).unwrap();
     // the messages are of this run (`at` after the seat's start): a minute ahead, ids by the arrival time in milliseconds
@@ -52,6 +60,12 @@ fn the_chat_window_lists_messages_that_were_unloaded() {
             let ms = t0 + i as u64 * 10;
             let props = json!({"text": text, "at": ms as f64 / 1000.0, "via": "chat", "parents": ["cls:chat", "cls:chatmessage"]});
             db.execute("INSERT INTO c_field (k, body) VALUES (?1, ?2)", rusqlite::params![format!("membrane::Chat:main:message:{ms}-{:08}", i + 1), json!({"cls": "Chat", "props": props, "writers": {}}).to_string()]).unwrap();
+        }
+        if legacy {
+            for (i, ms) in [1_798_237_570u64, 1_798_237_661].iter().enumerate() {
+                let props = json!({"text": "old", "at": *ms as f64, "sent_by": "reactor", "parents": ["cls:chat", "cls:chatmessage"]});
+                db.execute("INSERT INTO c_field (k, body) VALUES (?1, ?2)", rusqlite::params![format!("membrane::Chat:main:message:membrane--Chat-main-{}", 5552 + i * 2), json!({"cls": "Chat", "props": props, "writers": {}}).to_string()]).unwrap();
+            }
         }
         db.execute_batch("COMMIT").unwrap();
     }
