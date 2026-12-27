@@ -276,10 +276,20 @@ const STRIP = 0.1;   // PROPOSAL, NOT APPROVED: the state strip along the bottom
 const KCOL = { peer: '#6ee7a0', pack: '#7cc4ff', engine: '#ff7a70', app: '#b79cff' };   // a kind's colour mark (PROPOSALS)
 export const NC = 6, NR = 5, PAGE = NC * NR, MENUFOV = (110 * Math.PI) / 180;   // PROPOSALS, NOT APPROVED: 6 x 5 tiles per page wall, a 110 degree view
 const GORDER = ['peer', 'pack', 'engine', 'app'], VTOP = (NR * (2 * CAGE)) / NC / 2;
-export function groupsOf(mods) {
-  const { dep } = depthsOf(mods), by = {}; mods.forEach((m, i) => (by[m.k] = by[m.k] || []).push(i));
+export function groupsOf(mods, structure) {
+  const { dep } = depthsOf(mods), cmp = (x, y) => dep.get(mods[x].n) - dep.get(mods[y].n) || (mods[x].n < mods[y].n ? -1 : mods[x].n > mods[y].n ? 1 : 0);
+  if (structure && Array.isArray(structure.groups)) {   // the cube type's own structure (data): an ordered list of {key, label, f, v | rest}; a member may be in several groups; empty groups are not listed
+    const out = [], named = {}, all = mods.map((_, i) => i);
+    for (const g of structure.groups) {
+      if (g.rest) { const seen = [...new Set(mods.map((m) => m[g.f]).filter((x) => x !== undefined && x !== null && !(named[g.f] || []).includes(x)))].sort(); for (const val of seen) { const ids = all.filter((i) => mods[i][g.f] === val).sort(cmp); out.push({ k: String(val), label: String(val), f: g.f, v: [val], n: ids.length, ids }); } continue; }
+      const ids = (g.f ? all.filter((i) => (g.v || []).includes(mods[i][g.f])) : all.slice()).sort(cmp); if (g.f) named[g.f] = [...(named[g.f] || []), ...(g.v || [])];
+      if (ids.length) out.push({ k: g.key, label: g.label || plural(g.key), f: g.f, v: g.v, n: ids.length, ids });
+    }
+    return out;
+  }
+  const by = {}; mods.forEach((m, i) => (by[m.k] = by[m.k] || []).push(i));
   const ks = [...GORDER.filter((k) => by[k]), ...Object.keys(by).filter((k) => !GORDER.includes(k)).sort()];
-  return ks.map((k) => ({ k, n: by[k].length, ids: by[k].sort((x, y) => dep.get(mods[x].n) - dep.get(mods[y].n) || (mods[x].n < mods[y].n ? -1 : mods[x].n > mods[y].n ? 1 : 0)) }));
+  return ks.map((k) => ({ k, n: by[k].length, ids: by[k].sort(cmp) }));
 }
 /** a group's name in the plural: the kinds add an s, a class is classes */
 export const plural = (k) => (k === 'class' ? 'classes' : k + 's');
@@ -312,7 +322,7 @@ export function layMenu(built, ms) {
       const v1 = VTOP - r * w, v0 = v1 - w, p = built.parts[id], mid = stripPt((c0 + c1) / 2, (v0 + v1) / 2);
       tile(p, (f, t) => stripPoly(c0, c1, v0 + (v1 - v0) * f, v0 + (v1 - v0) * t), wallN((c0 + c1) / 2), mid); lay[p.m.n] = { face: 'front', u0: c0, u1: c1, v0, v1, x: mid[0], y: mid[1], z: mid[2] };
     });
-    for (let q = 0; q < pagesOf(cur); q++) { const sl = q - ms.pf; if (sl > -0.7 && sl < 1.7) badges.push({ a: sl * 2 * CAGE, v: VTOP + 0.9, t: (q === 0 || sl < 0.5 ? plural(cur.k).toUpperCase() : '(cont.)') + ' page ' + (q + 1) + ' / ' + pagesOf(cur) + ' · ' + (q * PAGE + 1) + '-' + Math.min(cur.n, (q + 1) * PAGE) + ' of ' + cur.n }); }
+    for (let q = 0; q < pagesOf(cur); q++) { const sl = q - ms.pf; if (sl > -0.7 && sl < 1.7) badges.push({ a: sl * 2 * CAGE, v: VTOP + 0.9, t: (q === 0 || sl < 0.5 ? (cur.label || plural(cur.k)).toUpperCase() : '(cont.)') + ' page ' + (q + 1) + ' / ' + pagesOf(cur) + ' · ' + (q * PAGE + 1) + '-' + Math.min(cur.n, (q + 1) * PAGE) + ' of ' + cur.n }); }
     const strip = (g, up) => g && g.ids.slice(0, NC).forEach((id, j) => { const u0 = -CAGE + j * w, u1 = u0 + w, y = up ? CAGE : -CAGE, P = (u, v) => [u, y, -v], mid = P(u0 + w / 2, 8.3); tile(built.parts[id], (f, t) => { const v0 = 6.6 + (3.4) * f, v1 = 6.6 + 3.4 * t; return [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)]; }, [0, up ? -1 : 1, 0], mid); });
     strip(G[gi - 1], true); strip(G[gi + 1], false);
     M.prev = G[gi - 1] || null; M.next = G[gi + 1] || null;
@@ -324,8 +334,8 @@ export function layMenu(built, ms) {
   for (let c = 0; c < 6; c++) for (let r = 0; r < NR; r++) { if (c * NR + r < G.length) continue; const a1 = -CAGE - c * w, v1 = VTOP - r * w; blank(a1 - w, a1, v1 - w, v1, [1, 0, 0]); }
   if (G.length) for (const pg of [Math.floor(ms.pf), Math.floor(ms.pf) + 1]) for (let k = 0; k < PAGE; k++) { if (pg * PAGE + k < G[gi].n) continue; const c = k % NC, r = Math.floor(k / NC), a0 = (pg - ms.pf) * 2 * CAGE - CAGE + c * w, v1 = VTOP - r * w; blank(a0, a0 + w, v1 - w, v1, wallN(a0 + w / 2)); }
   G.forEach((g, i) => {
-    const c = Math.floor(i / NR), r = i % NR, a1 = -CAGE - c * w, a0 = a1 - w, v1 = VTOP - r * w + (ms.gs || 0) * w, v0 = v1 - w, cur = i === gi, poly = stripPoly(a0, a1, v0, v1), kc = hexRgb(KCOL[g.k] || '#8a97a8');
-    rows.push({ i, k: g.k, n: g.n, poly, cur, mid: [(a0 + a1) / 2, (v0 + v1) / 2] });
+    const c = Math.floor(i / NR), r = i % NR, a1 = -CAGE - c * w, a0 = a1 - w, v1 = VTOP - r * w + (ms.gs || 0) * w, v0 = v1 - w, cur = i === gi, poly = stripPoly(a0, a1, v0, v1), kc = hexRgb(g.f === 's' && g.v && ACCENT[g.v[0]] ? ACCENT[g.v[0]] : KCOL[g.k] || '#8a97a8');
+    rows.push({ i, k: g.k, label: g.label || plural(g.k), n: g.n, poly, cur, mid: [(a0 + a1) / 2, (v0 + v1) / 2] });
     face(built.extra, [-30, 0, 0], poly, cur ? [52, 92, 150] : [26, 38, 60], { mi: -1, n: [1, 0, 0], row: i, st: BG }); face(built.extra, [-30, 0, 0], stripPoly(a0, a1, v0, v0 + (v1 - v0) * STRIP), kc, { mi: -1, n: [1, 0, 0], em: true });
   });
   built.lay = lay; built.rows = rows; built.badges = badges; built.gi = gi;
@@ -359,7 +369,7 @@ function popOf(built, v, pop) {
 }
 function buildCage(v, mods) {   // every level is the menu cage: the members laid by `layMenu` at each frame
   const radius = CAGE * Math.sqrt(3), parts = mods.map((m, mi) => ({ m, mi, marks: marksOf(v, m.n), faces: [], lines: [], top: [0, 0, 0], h: 0 }));
-  return { parts, lay: {}, style: 'cage', radius, cam: { ...CAM0, dist: radius / Math.tan(FOV_MIN / 2), inb: INSIDE * radius }, core: null, cage: true, R: 0, fov: MENUFOV, menu: { groups: groupsOf(mods) }, depth: (v && v.depth) | 0, frame: { rooms: parts.length, corridors: 0, supports: [], faces: [] } };
+  return { parts, lay: {}, style: 'cage', radius, cam: { ...CAM0, dist: radius / Math.tan(FOV_MIN / 2), inb: INSIDE * radius }, core: null, cage: true, R: 0, fov: MENUFOV, menu: { groups: groupsOf(mods, v && v.structure) }, depth: (v && v.depth) | 0, frame: { rooms: parts.length, corridors: 0, supports: [], faces: [] } };
 }
 export function buildParts(v) {
   const mods = (v && v.mods) || [], style = styleOf(v && v.style); if (STYLES[style].cage) return buildCage(v, mods);
@@ -410,6 +420,28 @@ export function labelsOf(built, cam, v, hover = -1, K = NEAR_NAMES, W = 0, H = 0
 const BG = [10, 15, 22];
 const rgb = (c, k = 1, mix = 0) => `rgb(${c.map((v, i) => Math.round(Math.min(255, v * k) * (1 - mix) + BG[i] * mix)).join(',')})`;
 
+/** the KIND of a part is an ICON in the tile's top-left corner (docs/babyide.md, "Every cube type has its own structure"): one data table of drawing functions on a 20-unit box at (x, y); PROPOSALS, NOT APPROVED (peer = plug, pack = box, engine = gear, app = window, view = eye) */
+export const ICONS = {
+  peer: (c, x, y) => { c.beginPath(); c.moveTo(x + 7, y + 1); c.lineTo(x + 7, y + 8); c.moveTo(x + 13, y + 1); c.lineTo(x + 13, y + 8); c.moveTo(x + 4, y + 8); c.lineTo(x + 16, y + 8); c.lineTo(x + 16, y + 13); c.lineTo(x + 4, y + 13); c.closePath(); c.moveTo(x + 10, y + 13); c.lineTo(x + 10, y + 19); c.stroke(); },
+  pack: (c, x, y) => { c.strokeRect(x + 2, y + 6, 16, 12); c.beginPath(); c.moveTo(x + 2, y + 10); c.lineTo(x + 18, y + 10); c.moveTo(x + 2, y + 6); c.lineTo(x + 5, y + 2); c.lineTo(x + 15, y + 2); c.lineTo(x + 18, y + 6); c.stroke(); },
+  engine: (c, x, y) => { c.beginPath(); c.arc(x + 10, y + 10, 4.5, 0, 6.283); for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; c.moveTo(x + 10 + Math.cos(a) * 4.5, y + 10 + Math.sin(a) * 4.5); c.lineTo(x + 10 + Math.cos(a) * 8.5, y + 10 + Math.sin(a) * 8.5); } c.stroke(); },
+  app: (c, x, y) => { c.strokeRect(x + 1, y + 3, 18, 14); c.beginPath(); c.moveTo(x + 1, y + 7.5); c.lineTo(x + 19, y + 7.5); c.stroke(); },
+  view: (c, x, y) => { c.beginPath(); c.moveTo(x + 1, y + 10); c.quadraticCurveTo(x + 10, y + 1, x + 19, y + 10); c.quadraticCurveTo(x + 10, y + 19, x + 1, y + 10); c.moveTo(x + 13, y + 10); c.arc(x + 10, y + 10, 3, 0, 6.283); c.stroke(); },
+};
+/** a class member's type as a short mark (the class cube) */
+export const MARKS = { getter: 'get', 'lazy getter': 'lazy', setter: 'set', trigger: 'on', field: 'fld' };
+/** the icon or mark of each tile in view, drawn flat on the tile's own plane (the affine of the projected tile, so it follows the wall) */
+function drawIcons(ctx, tiles, built) {
+  const out = [];
+  for (const tl of tiles) {
+    const k = built.parts[tl.mi].m.k, ic = ICONS[k], mk = MARKS[k]; if (!(ic || mk) || tl.pts.length !== 4 || !ctx.transform) continue;
+    const T = textBasis(tl.pts, 1); if (!(T.w > 20)) continue;
+    ctx.save(); ctx.transform(T.a, T.b, T.c, T.d, T.e, T.f); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    if (ic) ic(ctx, 6, 6); else { ctx.font = '700 13px system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.fillText(mk, 6, 6); }
+    ctx.restore(); out.push({ mi: tl.mi, kind: k });
+  }
+  return out;
+}
 /** one frame of a built station on a 2D context; returns {hits: [{poly, mi}] in draw order, faces, lines} */
 export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   // `peel` {alpha, clear}: one layer of a level step (docs/babyide.md, the wheel un-layers)
   if (built.menu) layMenu(built, (v && v.menu) || { g: 0, pf: 0 });
@@ -484,13 +516,13 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   if (built.menu) {   // the menu's own text: the group rows on the left wall, the page badges, the labels of the previous and the next group
     ctx.font = '13px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     const at = (p) => project(cam, W, H, p, B), put = (t, p, col) => { const q = at(p); if (q) { ctx.fillStyle = col; ctx.fillText(t, q[0], q[1]); } };
-    for (const r of built.rows) { const pts = r.poly.map((q) => at(q)); if (!pts.every(Boolean) || underHat(pts.reduce((a2, q) => a2 + q[0], 0) / pts.length, pts.reduce((a2, q) => a2 + q[1], 0) / pts.length)) continue; skewText(ctx, pts, 1, [{ t: plural(r.k), col: r.cur ? '#ffffff' : '#c8d4e2' }, { t: String(r.n), col: '#9fb0c4' }]); if (r.cur) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); } }
+    for (const r of built.rows) { const pts = r.poly.map((q) => at(q)); if (!pts.every(Boolean) || underHat(pts.reduce((a2, q) => a2 + q[0], 0) / pts.length, pts.reduce((a2, q) => a2 + q[1], 0) / pts.length)) continue; skewText(ctx, pts, 1, [{ t: r.label, col: r.cur ? '#ffffff' : '#c8d4e2' }, { t: String(r.n), col: '#9fb0c4' }]); if (r.cur) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); } }
     for (const b of built.badges) { const a = Math.max(b.a - CAGE + 0.5, -CAGE + 0.3), P = stripPt(a, b.v); { const q0 = at(P); if (q0 && underHat(q0[0], q0[1])) continue; } const P2 = stripPt(a + 0.4, b.v), ex = [P2[0] - P[0], P2[1] - P[1], P2[2] - P[2]].map((c) => c / 0.4); wallLine(ctx, cam, W, H, B, b.t, P, ex, [0, 1, 0], 14, '#7cc4ff'); }
-    if (built.menu.prev) wallLine(ctx, cam, W, H, B, 'PREVIOUS: ' + built.menu.prev.k + 's · ' + built.menu.prev.n, [-CAGE + 0.5, CAGE, -6.2], [1, 0, 0], [0, 0, -1], 14, '#9fb0c4');
-    if (built.menu.next) wallLine(ctx, cam, W, H, B, 'NEXT: ' + built.menu.next.k + 's · ' + built.menu.next.n, [-CAGE + 0.5, -CAGE, -6.2], [1, 0, 0], [0, 0, 1], 14, '#9fb0c4');
+    if (built.menu.prev) wallLine(ctx, cam, W, H, B, 'PREVIOUS: ' + (built.menu.prev.label || plural(built.menu.prev.k)) + ' · ' + built.menu.prev.n, [-CAGE + 0.5, CAGE, -6.2], [1, 0, 0], [0, 0, -1], 14, '#9fb0c4');
+    if (built.menu.next) wallLine(ctx, cam, W, H, B, 'NEXT: ' + (built.menu.next.label || plural(built.menu.next.k)) + ' · ' + built.menu.next.n, [-CAGE + 0.5, -CAGE, -6.2], [1, 0, 0], [0, 0, 1], 14, '#9fb0c4');
     ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
-  if (built.cage) { const hatH = hits.find((h) => h.hat), names = tileNames(ctx, hatH ? tiles.filter((t) => { const q = t.pts, cx = q.reduce((a2, b) => a2 + b[0], 0) / q.length, cy = q.reduce((a2, b) => a2 + b[1], 0) / q.length; return !pointIn(hatH.poly, cx, cy); }) : tiles, built, si, hover); if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles }; }
+  if (built.cage) { const hatH = hits.find((h) => h.hat), names = tileNames(ctx, hatH ? tiles.filter((t) => { const q = t.pts, cx = q.reduce((a2, b) => a2 + b[0], 0) / q.length, cy = q.reduce((a2, b) => a2 + b[1], 0) / q.length; return !pointIn(hatH.poly, cx, cy); }) : tiles, built, si, hover); const icons = drawIcons(ctx, hatH ? tiles.filter((t) => { const q = t.pts, cx = q.reduce((a2, b) => a2 + b[0], 0) / q.length, cy = q.reduce((a2, b) => a2 + b[1], 0) / q.length; return !pointIn(hatH.poly, cx, cy); }) : tiles, built); if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles, icons }; }
   // the names: the rooms near the camera, the selected and the hovered one (the hovered one says its state)
   ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'alphabetic';
   const taken = [contentRect(W, H, 0.8), cornerRect(W, H)], order = labelsOf(built, cam, v, hover, NEAR_NAMES * 3, W, H).sort((a, b) => (b === hover) - (a === hover) || (b === si) - (a === si));   // the hovered and the selected first; a name that would sit on another one is left out
@@ -556,6 +588,8 @@ function makeLive(cv) {
 /** the cheat-sheet of the keys (`?`): one data list */
 export const KEYS = [['Up / Down', 'previous / next group'], ['Left / Right', 'previous / next page'], ['Scroll over the list or empty wall', 'previous (up) / next (down) group'], ['Scroll down over a tile', 'push in: enter it (up: back out)'], ['Scroll left / right, shift+scroll', 'previous / next page'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter', 'enter the selected part'], ['Escape', 'unselect (and leave the dependency mode, close the details); with nothing selected, back one level'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['Backspace', 'home of this level'], ['Space', 'open the chat'], ['any letter', 'type to the chat'], ['?', 'this list']];
 
+/** is a text field that is shown the focus owner (then the keys are its, not the canvas's)? */
+const typedIn = () => { const a = globalThis.document && globalThis.document.activeElement; return !!(a && a.closest && a.closest('input, textarea, select, [contenteditable]') && (!a.getClientRects || a.getClientRects().length)); };
 export class ShipCanvas {
   constructor(cv, opt = {}) {
     this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.dep = null; this.menu = { g: 0, p: 0 }; this.tape = null; this.help = false; this.wacc = 0; this.passing = false; this.anc = []; this.opened = null; this.wlast = -1e9; this.wlatch = false; this.dr = null; this.dacc = 0; this.dprog = 0; this.dtile = null; this.clock = opt.now || (() => (globalThis.performance ? performance.now() : Date.now())); this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
@@ -590,8 +624,6 @@ export class ShipCanvas {
     if (n !== this.hn) { this.hn = n; if (this.opt.onhover) this.opt.onhover(n); }
     if (i < 0) this.hideTip(); else this.showTip(i);
   }
-/** is a text field that is shown the focus owner (then the keys are its, not the canvas's)? */
-const typedIn = () => { const a = globalThis.document && globalThis.document.activeElement; return !!(a && a.closest && a.closest('input, textarea, select, [contenteditable]') && (!a.getClientRects || a.getClientRects().length)); };
   showTip(i) {
     const t = this.tip, p = this.built && this.built.parts[i]; if (!t || !p) return;
     const m = p.m; t.textContent = Array.isArray(m.tip) ? m.tip.join('\n') : `${m.n} · ${m.k || ''}\nState: ${m.s || 'stable'}\nImports: ${(m.i || []).length}\nImported by: ${(m.u || []).length}`; t.hidden = false;
@@ -699,7 +731,7 @@ const typedIn = () => { const a = globalThis.document && globalThis.document.act
     }
     if (this.dprog > 0 && this.dtile && r.tiles) { const t = r.tiles.find((q) => this.built.parts[q.mi].m.n === this.dtile); if (t) { const c = this.ctx, g = 1 + SWELL * this.dprog, cx = t.pts.reduce((a, q) => a + q[0], 0) / t.pts.length, cy = t.pts.reduce((a, q) => a + q[1], 0) / t.pts.length; c.beginPath(); t.pts.forEach((q, i) => { const x = cx + (q[0] - cx) * g, y = cy + (q[1] - cy) * g; if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); c.fillStyle = 'rgba(255,255,255,.10)'; c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.stroke(); this.swell = g; } }   // the resistance: the tile under the pointer grows up to SWELL (5%) with accumulated / WHEEL_DEPTH
     if (this.help) { const c = this.ctx, w = 520, h = 40 + KEYS.length * 24, x = (W - w) / 2, y = (H - h) / 2; c.fillStyle = 'rgba(10,15,22,.96)'; c.fillRect(x, y, w, h); c.strokeStyle = '#7cc4ff'; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); c.font = '13px system-ui, sans-serif'; c.textBaseline = 'middle'; c.fillStyle = '#ffffff'; c.fillText('Keys', x + 16, y + 20); KEYS.forEach((q, i) => { c.fillStyle = '#ffd166'; c.fillText(q[0], x + 16, y + 48 + i * 24); c.fillStyle = '#c8d4e2'; c.fillText(q[1], x + 190, y + 48 + i * 24); }); c.textBaseline = 'alphabetic'; }
-    this.hits = r.hits; this.last = { ms: now() - t0, faces: r.faces, lines: r.lines, W, H };
+    this.icons = r.icons || []; this.hits = r.hits; this.last = { ms: now() - t0, faces: r.faces, lines: r.lines, W, H };
   }
   say(t) { if (this.live) this.live.textContent = t; }
   /** the module under a point (an index into the parts, -1 for none): the front-most face drawn there */

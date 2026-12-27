@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { textBasis, tabsOf, WHEEL_DEPTH, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { ICONS, textBasis, tabsOf, WHEEL_DEPTH, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -495,4 +495,27 @@ scenario('the selected part pops out of its grid: the raised face is nearer and 
   const plain = cells.find((h) => !h.dep); picks.length = 0; const [x2, y2] = cc(plain); t.ev.pointerdown({ clientX: x2, clientY: y2, button: 0, pointerId: 1, preventDefault() {} }); t.ev.pointerup({ clientX: x2, clientY: y2, button: 0, pointerId: 1 }); t.ev.click({ clientX: x2, clientY: y2, detail: 1 }); assert.deepEqual(picks, [], 'a fact cell is not a click on the tile or on empty space');
   t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: null }); t.flush(); t.sc.draw(); assert.equal(t.sc.popK, 0, 'unselected: the drawer retracts'); assert.ok(!t.sc.hits.some((h) => h.hat));
   const w = t.sc.built.parts.length; t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: n, tip: null }); t.flush(); t.sc.draw(); assert.ok(t.sc.hits.some((h) => h.hat), 'without an info the cells are the tile\'s tip lines (a part of the inner levels)');
+});
+
+// the structures below are the shape `IdeBoard.structures` writes on the seat (docs/babyide.md, "Every cube type has its own structure")
+const PROJECT = { groups: [{ key: 'all', label: 'All' }, { key: 'working', label: 'being worked on', f: 's', v: ['under construction', 'being rebuilt'] }, { key: 'shipping', label: 'shipping', f: 's', v: ['shipping'] }, { key: 'stable', label: 'stable', f: 's', v: ['stable'] }, { key: 'parked', label: 'parked', f: 's', v: ['parked'] }, { key: 'planned', label: 'planned', f: 's', v: ['planned'] }, { key: 'state', f: 's', rest: true }] };
+const CLASSC = { groups: [{ key: 'all', label: 'All' }, { key: 'getter', label: 'getters', f: 'k', v: ['getter'] }, { key: 'lazy', label: 'lazy getters', f: 'k', v: ['lazy getter'] }, { key: 'setter', label: 'setters', f: 'k', v: ['setter'] }, { key: 'kind', f: 'k', rest: true }] };
+scenario('the project cube is a filter by STATE: All first, then the states that exist with their counts; being worked on holds only what is under construction or being rebuilt; kind is data, not a group', () => {
+  const mods = [mod('a', { s: 'under construction' }), mod('b', { s: 'being rebuilt', k: 'peer' }), mod('c', { s: 'shipping', k: 'app' }), mod('d'), mod('e', { s: 'stable', k: 'engine' }), mod('f', { s: 'wobbly' })];
+  const g = groupsOf(mods, PROJECT); assert.deepEqual(g.map((x) => x.label || x.k), ['All', 'being worked on', 'shipping', 'stable', 'wobbly'], 'empty states are not listed; a state the rules do not name is listed by its own name'); assert.deepEqual(g.map((x) => x.n), [6, 2, 1, 2, 1]);
+  assert.deepEqual(g[1].ids.map((i) => mods[i].n), ['a', 'b']); assert.ok(g[1].ids.every((i) => /under construction|being rebuilt/.test(mods[i].s))); assert.equal(g[0].ids.length, mods.length, 'All holds every part');
+  const t = canvas(); t.sc.set({ mods, style: 'cage', depth: 0, structure: PROJECT }); t.flush(); t.sc.draw(); assert.deepEqual(t.sc.built.menu.groups.map((x) => x.n), [6, 2, 1, 2, 1], 'the cage uses the structure it is given');
+  const rows = t.sc.built.rows.map((r) => r.label); assert.deepEqual(rows, ['All', 'being worked on', 'shipping', 'stable', 'wobbly'], 'the left list says the filters');
+});
+scenario('kind is an ICON on the tile (one data table), the tile colour still encodes the state', () => {
+  assert.deepEqual(Object.keys(ICONS).sort(), ['app', 'engine', 'pack', 'peer', 'view'], 'peer, pack, engine, app, view'); const mods = [mod('a', { k: 'peer', s: 'shipping' }), mod('b', { k: 'engine', s: 'parked' }), mod('c', { k: 'app', s: 'stable' }), mod('d', { k: 'pack', s: 'stable' })];
+  const t = canvas(); t.sc.set({ mods, style: 'cage', depth: 0, structure: PROJECT }); t.flush(); t.sc.draw(); assert.deepEqual([...new Set(t.sc.icons.map((x) => x.kind))].sort(), ['app', 'engine', 'pack', 'peer'], 'an icon per tile in view');
+  const col = (n) => t.sc.built.parts.find((p) => p.m.n === n).faces.find((f) => f.tile).col; assert.notDeepEqual(col('a'), col('b'), 'peers and engines differ by their STATE colour'); assert.deepEqual(col('c'), col('d'), 'two kinds in one state are one colour');
+});
+scenario('the class cube is a filter by member type: All, then the types that exist; members sorted by name, same names side by side; an unnamed type is listed by its own name; a made-up cube type renders from its structure data alone', () => {
+  const m = (n, k) => mod(n, { k }); const mods = [m('text', 'getter'), m('zeta', 'getter'), m('text · setter', 'setter'), m('alpha', 'lazy getter'), m('text · getter', 'getter'), m('boom', 'trigger')];
+  const g = groupsOf(mods, CLASSC); assert.deepEqual(g.map((x) => x.label || x.k), ['All', 'getters', 'lazy getters', 'setters', 'trigger'], 'no fields, so no fields filter; a trigger is listed by its own name'); assert.deepEqual(g.map((x) => x.n), [6, 3, 1, 1, 1]);
+  assert.deepEqual(g[0].ids.map((i) => mods[i].n), ['alpha', 'boom', 'text', 'text · getter', 'text · setter', 'zeta'], 'All: by name, one name side by side'); assert.deepEqual(g[1].ids.map((i) => mods[i].n), ['text', 'text · getter', 'zeta'], 'getters only');
+  const LINE = { groups: [{ key: 'red', label: 'red line', f: 'colour', v: ['red'] }, { key: 'blue', label: 'blue line', f: 'colour', v: ['blue'] }] }; const st = [{ n: 'one', colour: 'red', k: 'station', s: 'stable', l: 1, i: [], u: [] }, { n: 'two', colour: 'blue', k: 'station', s: 'stable', l: 1, i: [], u: [] }, { n: 'three', colour: 'red', k: 'station', s: 'stable', l: 1, i: [], u: [] }];
+  const t = canvas(); t.sc.set({ mods: st, style: 'cage', depth: 0, structure: LINE }); t.flush(); t.sc.draw(); assert.deepEqual(t.sc.built.rows.map((r) => [r.label, r.n]), [['red line', 2], ['blue line', 1]], 'a cube type nobody coded renders its own groups');
 });
