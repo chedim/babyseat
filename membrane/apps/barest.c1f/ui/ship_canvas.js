@@ -271,7 +271,7 @@ function buildShell(parts, lay) {
 // ---- the cage style (docs/babyide.md, "The cage style"): every part is a tile on an inner face of a cage around the eye; the faces are covered exactly ----
 export const CAGE = 10;   // PROPOSAL, NOT APPROVED: the half-edge of the cage (it only scales the picture: the radius is the corner's distance)
 export const AXIS_LOCK = 6, FRICTION = 0.94, VSAMPLE = 80, SNAP_EASE = 0.35, RUBBER = 0.4, RMIN = 4, WHEEL = 100, WHEEL_DEPTH = 300, WHEEL_GAP = 150, SWELL = 0.05, PULL_LIMIT = 0.08, PULL_K = 150, EASE = 12, PEEL_FRAMES = 18, PEEL_OUT = 1.8, PEEL_IN = 0.55, ANCESTOR_SCALE = [0.55, 0.3], ANCESTOR_ALPHA = 0.2;   // PROPOSALS, NOT APPROVED: the fewest cells to a face's edge, the wheel delta of one step (a notch), the frames of a step's move
-const STRIP = 0.1;   // PROPOSAL, NOT APPROVED: the state strip along the bottom of a tile, as a share of its height
+const PANEL = [14, 22, 36], STRIP = 0.1;   // PROPOSAL, NOT APPROVED: the state strip along the bottom of a tile, as a share of its height
 /** LEVEL 1, the GROUP MENU CAGE (docs/babyide.md, "Level 1 is the GROUP MENU CAGE"): the left wall lists the groups (kinds), the front wall holds the members of the current group, the right wall continues them (a tape of pages), the ceiling is the previous group, the floor the next */
 const KCOL = { peer: '#6ee7a0', pack: '#7cc4ff', engine: '#ff7a70', app: '#b79cff' };   // a kind's colour mark (PROPOSALS)
 export const NC = 6, NR = 5, PAGE = NC * NR, MENUFOV = (94 * Math.PI) / 180;   // PROPOSALS, NOT APPROVED: 6 x 5 tiles per page wall, a 94 degree (vertical) view: the front wall (16.7 of 20 units tall at 10 units away) is about 78% of the window height, the side walls are oblique strips
@@ -341,11 +341,12 @@ export function layMenu(built, ms) {
   // the previewed NEXT LEVEL's menu slides in over the list wall from the left (the deepest previewed level; the parent's rows stay beneath it)
   built.subRows = [];
   if (built.subNode) { const e = built.popK * built.popK * (3 - 2 * built.popK), sg = groupsOf(built.subNode.mods, built.subNode.structure), off = (1 - e) * 2 * w;
+    face(built.extra, [-31, 0, 0], stripPoly(-3 * CAGE - off, -CAGE - 0.5 - off, -VTOP, VTOP), PANEL, { mi: -1, n: [1, 0, 0], em: true, layer: 1 });   // an OPAQUE panel over the parent's list (its tab edge, 0.5 wide, stays)
     sg.forEach((g, i) => { const c = Math.floor(i / NR), r = i % NR, a1 = -CAGE - c * w - off, a0 = a1 - w, v1 = VTOP - r * w, v0 = v1 - w, poly = stripPoly(a0, a1, v0, v1), kc = hexRgb(KCOL[g.k] || '#8a97a8');
-      built.subRows.push({ i, label: g.label || plural(g.k), n: g.n, poly }); face(built.extra, [-31, 0, 0], poly, i === 0 ? [60, 104, 170] : [36, 56, 92], { mi: -1, n: [1, 0, 0], subrow: i, st: BG }); face(built.extra, [-31, 0, 0], stripPoly(a0, a1, v0, v0 + (v1 - v0) * STRIP), kc, { mi: -1, n: [1, 0, 0], em: true }); }); }
+      built.subRows.push({ i, label: g.label || plural(g.k), n: g.n, poly }); face(built.extra, [-31, 0, 0], poly, i === 0 ? [60, 104, 170] : [36, 56, 92], { mi: -1, n: [1, 0, 0], subrow: i, st: BG, layer: 2 }); face(built.extra, [-31, 0, 0], stripPoly(a0, a1, v0, v0 + (v1 - v0) * STRIP), kc, { mi: -1, n: [1, 0, 0], em: true, layer: 2 }); }); built.subE = e; } else built.subE = 0;
   built.lay = lay; built.rows = rows; built.badges = badges; built.gi = gi;
 }
-export const POP_FRAMES = 10, POP_DEPTH_TILES = 0.35, POP_MINCELL = 28, POP_MARGIN = 12, POP_COLS = 3, POP_MAXCELLS = 15, POP_HATW = 3.6, POP_HC = 6, POP_EYE = 1.5, POP_INNER = 0.62, GROW_FRAMES = 8;   // PROPOSALS, NOT APPROVED: ten eased frames, 0.35 tile edges out (a short leg), a hat that is the tile's size unless its 6 columns of sub-tiles need more (each at least 28 px wide), kept 12 px inside the window, never nearer to the eye than 1.5 units, an inner hat 0.62 of its outer hat, eight frames for the hat to grow to the front wall
+export const POP_FRAMES = 10, POP_DEPTH_TILES = 0.35, POP_MINCELL = 28, POP_MARGIN = 12, POP_COLS = 3, POP_MAXCELLS = 15, POP_HATW = 3.6, POP_HC = 6, POP_MAXSUB = 18, POP_EYE = 1.5, POP_INNER = 0.62, GROW_FRAMES = 8;   // PROPOSALS, NOT APPROVED: ten eased frames, 0.35 tile edges out (a short leg), a hat that is the tile's size unless its 6 columns of sub-tiles need more (each at least 28 px wide), kept 12 px inside the window, never nearer to the eye than 1.5 units, an inner hat 0.62 of its outer hat, eight frames for the hat to grow to the front wall
 /** the cells of the DETAILS (the floor): the host's `info.cells` ({t, d?}) or, without it, the tile's name and tip lines; cut to POP_MAXCELLS with a last cell `+N more` */
 export function popCells(v, m) {
   let c = v && v.info && Array.isArray(v.info.cells) ? v.info.cells : [{ t: m.n + ' · ' + (m.k || '') }, ...((m.tip || []).slice(1).map((t) => ({ t })))];
@@ -355,7 +356,9 @@ export function popCells(v, m) {
 /** the sub-structure a hat shows (docs/babyide.md, "Selecting a part previews the next level"): the first page of the first group of the previewed level `node` ({mods, structure, sel, info, sub}); null when the part has none */
 export function subCells(node) {
   if (!node || !Array.isArray(node.mods) || !node.mods.length) return null;
-  const g = groupsOf(node.mods, node.structure)[0]; return g ? g.ids.slice(0, PAGE).map((i) => ({ t: node.mods[i].n, k: node.mods[i].k, id: node.mods[i].n })) : [];
+  const g = groupsOf(node.mods, node.structure)[0]; if (!g) return [];
+  const all = g.ids.slice(0, POP_MAXSUB).map((i) => ({ t: node.mods[i].n, k: node.mods[i].k, id: node.mods[i].n })); if (g.n <= POP_MAXSUB) return all;
+  return [...all.slice(0, POP_MAXSUB - 1), { t: '+' + (g.n - POP_MAXSUB + 1) + ' more', k: 'more', id: null }];   // the hat holds at most 6 x 3 cells; the rest is a last `+N more` cell
 }
 /** the previewed levels under the selection, outermost first: [{mods, structure, sel, info}, ...] (the host's `sub`, nested) */
 export function subChain(v) { const out = []; for (let n = v && v.sub; n && Array.isArray(n.mods); n = n.sub) out.push(n); return out; }
@@ -365,12 +368,12 @@ const KCOLS = { getter: [30, 78, 96], 'lazy getter': [60, 70, 110], setter: [90,
 /** one raised face over `T` (the four corners it rises from): the LEG (its four sides), the HAT facing the viewer and, when the level has sub-structure, its sub-tiles on the 6-column grid; returns the hat's corners and each cell's quad */
 function hatOf(faces, geo, T, c, hw, hh, node, col, st, lvl) {
   const [cx, cy, cz] = c, sg = [[-1, -1], [1, -1], [1, 1], [-1, 1]], Hq = sg.map(([a, b]) => [cx + a * hw, cy + b * hh, cz]), ctr = T.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4, a[2] + q[2] / 4], [0, 0, 0]), inner = [(ctr[0] + cx) / 2, (ctr[1] + cy) / 2, (ctr[2] + cz) / 2];
-  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(faces, inner, [T[i], T[j], Hq[j], Hq[i]], col.map((x) => x * 0.8), { mi: -1, leg: true, st: BG }); }
-  face(faces, [cx, cy, cz - 1 + lvl * 0.01], Hq, [20, 30, 48], { mi: -1, hat: true, lvl, st: hexRgb(ACCENT[st] || ACCENT.stable), em: true });
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(faces, inner, [T[i], T[j], Hq[j], Hq[i]], col.map((x) => x * 0.8), { mi: -1, leg: true, st: BG, layer: 3 }); }
+  face(faces, [cx, cy, cz - 1 + lvl * 0.01], Hq, [20, 30, 48], { mi: -1, hat: true, lvl, st: hexRgb(ACCENT[st] || ACCENT.stable), em: true, layer: 3 });
   const cells = subCells(node) || [], cols = Math.max(1, Math.min(POP_HC, cells.length)), rows = Math.max(1, Math.ceil(cells.length / cols)), m = 0.04 * hw, cw = (2 * hw - 2 * m) / cols, ch = (2 * hh - 2 * m) / Math.max(rows, 1), out = [];
   cells.forEach((cl, i) => {
     const a = i % cols, b = Math.floor(i / cols), gx = 0.06 * cw, gy = 0.08 * ch, x0 = cx - hw + m + a * cw + gx, x1 = x0 + cw - 2 * gx, y1 = cy + hh - m - b * ch - gy, y0 = y1 - ch + 2 * gy, q = [[x0, y0, cz + 0.02], [x1, y0, cz + 0.02], [x1, y1, cz + 0.02], [x0, y1, cz + 0.02]], sel = node.sel === cl.id;
-    face(faces, [cx, cy, cz - 1 + lvl * 0.01], q, sel ? [52, 92, 150] : KCOLS[cl.k] || KCOLS.class, { mi: -1, cell: i + lvl * 1000, sub: cl.id, lvl, em: true });
+    face(faces, [cx, cy, cz - 1 + lvl * 0.01], q, sel ? [52, 92, 150] : KCOLS[cl.k] || KCOLS.class, { mi: -1, cell: i + lvl * 1000, ...(cl.id == null ? {} : { sub: cl.id }), lvl, em: true, layer: 3 });
     out.push({ q, t: cl.t, id: cl.id, k: cl.k, asp: (y1 - y0) / (x1 - x0), sel });
   });
   geo.hats.push({ lvl, hat: Hq, cells: out, node }); return { Hq, cells: out };
@@ -512,7 +515,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     for (const q of vp) { pts.push([W / 2 + (q[0] * kk) / q[2], H / 2 - (q[1] * kk) / q[2], q[2]]); zs += q[2]; }
     const mid = fv.reduce((s, p) => [s[0] + p[0], s[1] + p[1], s[2] + p[2]], [0, 0, 0]).map((c) => c / fv.length);
     if (dot(f.n, sub(B.eye, mid)) <= 0) return;   // facing away
-    (f.ghost ? ghosts : draw).push({ f, mi, dm, pts, z: zs / pts.length - (f.win || f.door ? 0.02 : 0) });
+    (f.ghost ? ghosts : draw).push({ f, mi, dm, pts, layer: f.layer || 0, z: zs / pts.length - (f.win || f.door ? 0.02 : 0) });
   };
   for (const f of built.frame.faces) take(f, -1, 0);
   for (const f of built.extra || []) take(f, -1, 0);
@@ -520,7 +523,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   for (const p of built.parts) { const dm = dim(p.m); for (const f of p.faces) take(f, p.mi, dm); }
   built.popGeo = null; let popMi = -1;
   if (built.cage && v && v.pop && v.pop.k > 0 && built.lay && built.lay[v.pop.id]) { const g = popOf(built, v, v.pop, { W, H, project: (p) => project(cam, W, H, p, B), ppu: (H / 2) / Math.tan(cam.fov / 2) / (CAGE * 0.97) }); if (g) { built.popGeo = g.geo; popMi = built.parts.findIndex((p) => p.m.n === v.pop.id); for (const f of g.faces) take(f, f.leg ? popMi : -1, 0); } }
-  draw.sort((p, q) => q.z - p.z);
+  draw.sort((p, q) => p.layer - q.layer || q.z - p.z);   // a layer is drawn over the one below whatever the depth of their centres (the sub-menu's panel over the list, the hat over everything)
   const hits = [], tiles = []; let nf = 0;
   ctx.lineJoin = 'round';
   for (const d of draw) {
@@ -570,7 +573,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   if (built.menu) {   // the menu's own text: the group rows on the left wall, the page badges, the labels of the previous and the next group
     ctx.font = '13px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     const at = (p) => project(cam, W, H, p, B), put = (t, p, col) => { const q = at(p); if (q) { ctx.fillStyle = col; ctx.fillText(t, q[0], q[1]); } };
-    for (const r of built.rows) { const pts = r.poly.map((q) => at(q)); if (!pts.every(Boolean) || underHat(pts.reduce((a2, q) => a2 + q[0], 0) / pts.length, pts.reduce((a2, q) => a2 + q[1], 0) / pts.length)) continue; skewText(ctx, pts, 1, [{ t: r.label, col: r.cur ? '#ffffff' : '#c8d4e2' }, { t: String(r.n), col: '#9fb0c4' }]); if (r.cur) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); } }
+    for (const r of built.subE > 0 ? [] : built.rows) { const pts = r.poly.map((q) => at(q)); if (!pts.every(Boolean) || underHat(pts.reduce((a2, q) => a2 + q[0], 0) / pts.length, pts.reduce((a2, q) => a2 + q[1], 0) / pts.length)) continue; skewText(ctx, pts, 1, [{ t: r.label, col: r.cur ? '#ffffff' : '#c8d4e2' }, { t: String(r.n), col: '#9fb0c4' }]); if (r.cur) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); } }
     for (const r of built.subRows || []) { const pts = r.poly.map((q) => at(q)); if (!pts.every(Boolean)) continue; skewText(ctx, pts, 1, [{ t: r.label, col: '#ffffff' }, { t: String(r.n), col: '#b9c8da' }]); }
     for (const b of built.badges) { const a = Math.max(b.a - CAGE + 0.5, -CAGE + 0.3), P = stripPt(a, b.v); { const q0 = at(P); if (q0 && underHat(q0[0], q0[1])) continue; } const P2 = stripPt(a + 0.4, b.v), ex = [P2[0] - P[0], P2[1] - P[1], P2[2] - P[2]].map((c) => c / 0.4); wallLine(ctx, cam, W, H, B, b.t, P, ex, [0, 1, 0], 14, '#7cc4ff'); }
     if (built.menu.prev) wallLine(ctx, cam, W, H, B, 'PREVIOUS: ' + (built.menu.prev.label || plural(built.menu.prev.k)) + ' · ' + built.menu.prev.n, [-CAGE + 0.5, CAGE, -6.2], [1, 0, 0], [0, 0, -1], 14, '#9fb0c4');

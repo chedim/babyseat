@@ -488,7 +488,7 @@ const popAt = (t, n, v) => { t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel:
 scenario('selecting a part previews its next level: the hat is the sub-structure (the first page of the first group of the next level), a short leg, details on the floor, the next level\'s menu slides in over the list wall, the floor strip gives way', () => {
   const sub = { mods: SUB(40), structure: SUBST, sel: null }, info = { cells: [{ t: 'p01 · pack' }, { t: 'State: stable' }, { t: '-> p02', d: 'p02' }] };
   const t = popScene(); const g = popAt(t, 'p01', { info, sub }); assert.equal(t.sc.popK, 1); assert.ok(g, 'geometry exposed');
-  assert.deepEqual(g.hats[0].cells.map((c) => c.t), Array.from({ length: PAGE }, (_, i) => 'c' + String(i).padStart(2, '0')), 'the hat holds the first page of the first group (All, in order)');
+  assert.deepEqual(g.hats[0].cells.map((c) => c.t), [...Array.from({ length: 17 }, (_, i) => 'c' + String(i).padStart(2, '0')), '+23 more'], 'the hat holds the first 6 x 3 of the first group (All, in order), the rest a +N more cell');
   assert.deepEqual(t.sc.popGeo.rects.map((c) => c.t), ['p01 · pack', 'State: stable', '-> p02'], 'the details are a row of rectangles at the bottom, not in the hat');
   assert.deepEqual(t.sc.built.subRows.map((r) => [r.label, r.n]), [['All', 40], ['getters', 0].slice(0, 0).length ? [] : ['All', 40]].slice(0, 1), 'the next level\'s menu (its groups) is shown over the parent\'s');
   const w = (2 * CAGE) / NC; assert.ok(g.leg <= 0.4 * w + 1e-9, 'the leg is short: at most 0.4 of a tile (PROPOSAL), it is ' + (g.leg / w).toFixed(2));
@@ -585,4 +585,19 @@ scenario('the details row: translucent rectangles along the bottom edge, centred
 scenario('names are drawn on tiles across a seam between walls (skewed to the tile)', () => {
   const mods = Array.from({ length: 70 }, (_, i) => mod('p' + String(i).padStart(2, '0'), { k: 'pack' })); const t = canvas({ now: () => 1e6 }); t.sc.set({ mods, style: 'cage', depth: 0, structure: { groups: [{ key: 'all', label: 'All' }] } }); t.flush(); t.sc.menu = { g: 0, p: 0, pf: 0.5 }; t.sc.draw();
   const seam = t.sc.hits.filter((h) => h.mi >= 0 && h.poly.length > 8).map((h) => t.sc.built.parts[h.mi].m.n); assert.ok(seam.length > 0); for (const n of seam) assert.ok(t.c.texts.includes(n) || t.c.texts.some((x) => n.startsWith(String(x).replace('…', ''))), 'name of seam tile ' + n);
+});
+scenario('the hat with a long sub-level (69 members, long names): at most 6 x 3 cells and a +N more cell, no cell overlaps another, every cell lies inside the hat, each is at least 28 px wide on the screen', () => {
+  const big = Array.from({ length: 69 }, (_, i) => ({ n: 'a_very_long_member_name_number_' + i, l: 1, k: 'getter', s: 'stable', i: [], u: [], w: false })); const t = popScene(); const g = popAt(t, 'p07', { sub: { mods: big, structure: SUBST, sel: null }, info: { cells: [{ t: 'x' }] } }); const h = g.hats[0];
+  assert.equal(h.cells.length, 18); assert.match(h.cells[17].t, /^\+52 more$/); const bb = (q) => [Math.min(...q.map((p) => p[0])), Math.max(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[1]))], H = bb(h.hat);
+  for (const c of h.cells) { const b = bb(c.q); assert.ok(b[0] >= H[0] - 1e-9 && b[1] <= H[1] + 1e-9 && b[2] >= H[2] - 1e-9 && b[3] <= H[3] + 1e-9, 'inside the hat'); assert.ok(b[1] > b[0] && b[3] > b[2], 'a positive size'); }
+  for (let i = 0; i < h.cells.length; i++) for (let j = i + 1; j < h.cells.length; j++) { const a = bb(h.cells[i].q), b = bb(h.cells[j].q); assert.ok(a[1] <= b[0] + 1e-9 || b[1] <= a[0] + 1e-9 || a[3] <= b[2] + 1e-9 || b[3] <= a[2] + 1e-9, 'cells ' + i + ' and ' + j + ' do not overlap'); }
+  for (const hit of t.sc.hits.filter((x) => x.sub !== undefined && x.cell < 1000)) { const xs = hit.poly.filter((_, i) => !(i % 2)); assert.ok(Math.max(...xs) - Math.min(...xs) >= 28 - 1e-6, 'a cell of at least 28 px'); }
+});
+scenario('the next level\'s menu is on an OPAQUE PANEL over the parent list: at the point of every parent row the last thing painted is the panel or the sub-menu, not the parent tile', () => {
+  const fills = [], rec = new Proxy({ fillStyle: '', _p: [] }, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'beginPath') return () => { o._p = []; }; if (p === 'moveTo' || p === 'lineTo') return (x, y) => o._p.push([x, y]); if (p === 'fill') return () => fills.push({ st: o.fillStyle, p: o._p.slice() }); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } });
+  const t = popScene(); t.sc.ctx = rec; const sub = { mods: SUB(8), structure: SUBST, sel: null }; popAt(t, 'p07', { sub }); fills.length = 0; t.sc.draw();
+  const rows = t.sc.hits.filter((h) => h.grp !== undefined); assert.ok(rows.length > 0 && t.sc.built.subRows.length > 0, 'the parent list and the sub-menu are both there');
+  const inP = (p, x, y) => { let c = false; for (let i = 0, j = p.length - 1; i < p.length; j = i++) if ((p[i][1] > y) !== (p[j][1] > y) && x < ((p[j][0] - p[i][0]) * (y - p[i][1])) / (p[j][1] - p[i][1]) + p[i][0]) c = !c; return c; };
+  const subIdx = t.sc.built.subRows.length; assert.ok(rows.length > subIdx, 'some parent rows have no sub row over them'); for (const r of rows) { const xs = r.poly.filter((_, i) => !(i % 2)), ys = r.poly.filter((_, i) => i % 2), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2; const top = fills.filter((f) => f.p.length > 2 && inP(f.p, x, y)).pop(); assert.ok(top, 'something is painted there'); if (r.grp >= subIdx) assert.equal(top.st, 'rgb(14,22,36)', 'parent row ' + r.grp + ' is under the opaque panel'); else assert.notEqual(top.st, 'rgb(26,38,60)'); }
+  assert.ok(subIdx >= 1);
 });
