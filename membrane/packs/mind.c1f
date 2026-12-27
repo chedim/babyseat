@@ -236,7 +236,8 @@ Mind.got on-setter mind-got:
     (this.req).retire = True
     this.fin = this.n
 
--- the seat started: a request that was out is gone with it
+-- the seat started: a request that was out is gone with it (its reply died with the seat): `Mind:main` is born once and keeps its counters, so the ask that was out counts as finished and the case is asked again; the ids of the earlier asks are not used again
 Boot.started on-setter mind-boot:
   ALWAYS:
     Mind:main = Mind(n: 0, fin: 0, fails: 0)
+    Mind:main.fin = ${'Mind:main'}['n']

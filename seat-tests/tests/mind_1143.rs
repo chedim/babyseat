@@ -447,3 +447,17 @@ fn the_system_text_points_at_the_help_entities_and_says_how_to_read_one() {
     let sys = system(&h, 1);
     for want in ["Help:index", "Help:os", "Help:files", "[text]"] { assert!(sys.contains(want), "the system text names {want}: {sys}"); }
 }
+
+/// a restart loses the request that was out (the peer's reply died with the seat): the stored `Mind:main` keeps its counters, so it waited for that request for ever and Memo stood silent for every message after the restart (12-27: "the graph should be restart-tolerant"): at the start an ask that was out counts as finished, and the case is asked again
+#[test]
+fn an_ask_that_was_out_when_the_seat_restarted_is_given_up_and_the_case_is_asked_again() {
+    let (h, c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    assert_eq!(open_of(&h), json!("mind-1"), "an ask is out");
+    at_time(&c, T0 + 5.0);   // the request is still stored, its reply is gone with the seat
+
+    cliffvm::host::boot_started(&h, &Map::new(), true);
+    h.pump(); go(&h, &c, T0 + 6.0);
+    assert_eq!(open_of(&h), json!("mind-2"), "the case is asked again with a new request after the start");
+    assert_eq!(h.get("Mind:main", "n"), json!(2), "the counters are kept: the ids of the earlier asks are not used again");
+}
