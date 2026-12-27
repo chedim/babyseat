@@ -234,3 +234,16 @@ fn the_whats_new_field_is_new_when_a_news_line_is_newer_than_when_he_last_opened
     until(&h, "new again", || nw("a") == json!("new"));
     assert!(nw("b").is_null() || nw("b") == json!(""), "another part is untouched");
 }
+
+#[test]
+fn a_row_never_carries_a_null_with_a_reason_for_what_is_absent_the_page_reads_a_plain_null() {
+    // the live page lit every tile: an absent activity travelled as {"$null": "absent: ..."}, which is a truthy object in the page
+    let (h, _r) = loaded();
+    let rows = h.get("IdeBoard:main", "data")["modules"].clone();
+    for r in rows.as_array().unwrap() {
+        for k in ["activity", "progress", "plans_since", "done", "done_at"] {
+            let v = &r[k];
+            assert!(!v.is_object(), "row {} field {k} is {v}: an absent value must be a plain null", r["id"]);
+        }
+    }
+}

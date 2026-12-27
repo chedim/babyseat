@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { ACT_COL, DONE_COL, plansText, actText, PULSE_FRAMES, wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, setImageMaker, NO_PLANNED, LENSES, lensSource, usesOf, usedByOf, NO_LENS_DATA, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf , WORKING, progressOf} from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { ACT_COL, actOf, ACT_PERIOD_FRAMES, DONE_COL, plansText, actText, PULSE_FRAMES, wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, setImageMaker, NO_PLANNED, LENSES, lensSource, usesOf, usedByOf, NO_LENS_DATA, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf , WORKING, progressOf} from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -980,4 +980,23 @@ scenario('the teleport can name a group: "group:<label>" sends the left list to 
   t2.sc.set({ mods: mk(''), structure: ST, style: 'cage', depth: 0, sel: null, focus: { n: "group:what's new", seq: 1 } }); t2.sc.draw(); t2.flush();
   assert.equal(t2.sc.menu.g, 0, 'an empty group: no teleport'); assert.deepEqual(f2, []); assert.ok(!t2.sc.fmsg); assert.equal(t2.sc.fwant, null, 'and nothing is remembered');
   t2.sc.set({ mods: mk(''), structure: ST, style: 'cage', depth: 0, sel: null, focus: { n: 'group:nothing such', seq: 2 } }); t2.sc.draw(); assert.equal(t2.sc.menu.g, 0, 'an unknown group: no teleport');
+});
+scenario('the live bug "everything is shining and blinking": a part with NO activity arrives as {"$null": "absent: ..."} (a null with a reason); that is not an activity: no ring, no beat loop, no floor or tooltip lines; only an object with a `who` is one', () => {
+  const absent = { $null: 'absent: IdeModule:p01.activity' }, mods = BIG.map((m) => ({ ...m, act: absent }));
+  const rec = (t) => { const out = []; t.sc.ctx = new Proxy({ globalAlpha: 1, strokeStyle: '' }, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'stroke') return () => out.push(o.strokeStyle); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } }); return out; };
+  const step = (t, n) => { for (let i = 0; i < n; i++) { const f = t.raf.shift(); if (f) f(); } }, t = canvas({ now: () => 1e6 }); t.sc.set({ mods, style: 'cage', depth: 0, sel: null }); step(t, 50); t.sc.menu = { g: 1, p: 0, pf: 0 }; const out = rec(t); t.sc.draw();
+  assert.ok(!out.includes(ACT_COL), 'no tile is ringed'); assert.equal(t.raf.length, 0, 'nothing is asked at rest: no beat loop'); assert.ok(!t.sc.actAny, 'no activity anywhere');
+  const ta = popScene(); ta.sc.set({ mods, style: 'cage', depth: 0, sel: null }); step(ta, 50); ta.sc.menu = { g: 1, p: 0, pf: 0 }; ta.sc.draw(); ta.sc.set({ mods, style: 'cage', depth: 0, sel: 'p01', enter: ['p01'], info: { cells: [{ t: 'p01 · pack' }] } }); ta.sc.draw(); step(ta, 120); ta.sc.draw();
+  assert.ok(!ta.c.texts.join(' ').includes('undefined'), 'no floor line made of an absent activity');
+});
+scenario('every animated cue is gentle by construction (photosensitivity): the activity beat is one slow sine (alpha changes smoothly, never a step, well under 3 beats per second) and the teleport pulse is one smooth swell in (monotone, small steps, no flashing, no jump when it settles)', () => {
+  const t = canvas({ now: () => 1e6 }); t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: null });
+  const a = []; for (let i = 0; i < 1000; i++) { t.sc.ab = i; a.push(t.sc.mv().actA); }
+  const step = Math.max(...a.slice(1).map((x, i) => Math.abs(x - a[i]))); assert.ok(step * 0.5 <= 0.02, 'the ring\'s alpha moves by at most 0.02 per frame: ' + step * 0.5);
+  const peaks = a.filter((x, i) => i > 0 && i < a.length - 1 && x > a[i - 1] && x >= a[i + 1]).length; assert.ok((peaks * 60) / a.length < 3 / 4, 'beats per second at 60 fps are far under 3: ' + (peaks * 60) / a.length); assert.ok(ACT_PERIOD_FRAMES >= 120, 'a beat takes at least 2 s');
+  assert.ok(Math.min(...a) >= 0 && Math.max(...a) <= 1);
+  const p = []; for (let i = 0; i <= PULSE_FRAMES + 6; i++) { t.sc.pulse = { n: 'p01', i, at: true }; p.push(t.sc.mv().pulse.a); }
+  assert.ok(p.every((x, i) => i === 0 || x >= p[i - 1] - 1e-9), 'the swell never goes back down: no flash'); assert.ok(Math.max(...p.slice(1).map((x, i) => Math.abs(x - p[i]))) <= 0.1, 'small steps, including the step into the settled state');
+  assert.equal(p[p.length - 1], 1);
+  assert.equal(actOf({ act: { $null: 'absent: x' } }), null); assert.equal(actOf({ act: null }), null); assert.equal(actOf({ act: { who: 'w' } }).who, 'w');
 });

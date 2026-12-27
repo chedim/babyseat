@@ -20,6 +20,7 @@ fn seat(tag: &str) -> (Run, u16) {
     std::fs::create_dir_all(&pd).unwrap();
     let src = format!("{}/../membrane/packs", env!("CARGO_MANIFEST_DIR"));
     for n in PACKS { std::fs::write(pd.join(n), std::fs::read_to_string(format!("{src}/{n}")).unwrap()).unwrap(); }
+    std::fs::write(pd.join("ide.c1f"), std::fs::read_to_string(format!("{}/../membrane/apps/babycode.c1f/ide.c1f", env!("CARGO_MANIFEST_DIR"))).unwrap()).unwrap();
     std::fs::copy(format!("{}/../membrane/apps/barest.c1f/default_banner.c1f", env!("CARGO_MANIFEST_DIR")), pd.join("default_banner.c1f")).unwrap();
     let entry = json!([{"name": "gpt-fake", "backend": "openai", "base_url": "http://127.0.0.1:1"}]);
     let mut cmd = Command::new(common::bin("cliffvm"));
@@ -185,7 +186,7 @@ fn presence_says_whether_he_is_here_and_since_when_and_his_last_input_when_away(
     let (_run, port) = seat("bc-pres");
     let (t, e) = call(port, "presence", json!({}));
     assert!(!e && t.contains("unknown"), "{t}");
-    let (t, e) = call(port, "entity_create", json!({"spec": "IdePresence:main", "props": {"here": true, "since": 100.5}}));
+    let (t, e) = call(port, "entity_update", json!({"spec": "IdePresence:main", "props": {"here": true, "since": 100.5}}));
     assert!(!e, "{t}");
     let t = wait("here", || { let (t, _) = call(port, "presence", json!({})); if t.contains("here=true") { Some(t) } else { None } });
     assert!(t.contains("since=100.5") && !t.contains("away_since"), "{t}");
@@ -213,4 +214,14 @@ fn news_appends_stamped_lines_and_refuses_an_empty_one_and_teleport_takes_a_grou
     let (t, e) = call(port, "teleport", json!({"part": "group:what's new"}));
     assert!(!e, "a group is taken as written (the page decides): {t}");
     wait("the group target", || { if read(port, "${'IdeFocus:main'}['target']") == "group:what's new" { Some(()) } else { None } });
+}
+
+#[test]
+fn the_boards_rows_carry_no_null_with_a_reason_over_the_door_the_page_reads_plain_nulls() {
+    // the live bug: a part with no activity travelled as {"$null": "absent: ..."} (truthy in the page) and every tile was lit
+    let (_run, port) = with_parts("bc-rows");
+    let (t, e) = call(port, "run_cliff", json!({"code": "${'IdeBoard:main'}['data']"}));
+    assert!(!e, "{t}");
+    assert!(t.contains("\"id\":\"chat\"") || t.contains("chat"), "the part is a row: {t}");
+    assert!(!t.contains("$null"), "an absent value reached the page as a null with a reason: {t}");
 }
