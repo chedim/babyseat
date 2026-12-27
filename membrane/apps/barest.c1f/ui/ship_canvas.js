@@ -15,7 +15,7 @@ export const STYLES = { station: { levels: 3, shell: false }, building: { levels
 export const styleOf = (x) => (Object.prototype.hasOwnProperty.call(STYLES, x) ? x : 'station');
 const PULL = 2.4;   // PROPOSAL: the pull of one cell towards a module imported by one other module
 export const CELL = 3.2, HMAX = 3.0, FLOOR = 3.4, SPAN = 20, NEAR_PIPES = 24, NEAR_NAMES = 14;
-export const REF = { W: 1200, H: 800, pw: 700, ph: 544, pad: 4, core: 0.5 };   // core: the middle part of the panel that is reserved (PROPOSAL: the middle 50% of its width and height)   // the reference screen and the centre panel on it (700 x 68vh), with the margin of the hole
+export const REF = { W: 1200, H: 800, pw: 700, ph: 544, pad: 4, core: 1 };   // core: the part of the panel that is reserved (PROPOSAL, NOT APPROVED: all of it, no room behind the panel; it was the middle 50%)   // the reference screen and the centre panel on it (700 x 68vh), with the margin of the hole
 export const ACCENT = { stable: '#6ee7a0', 'under construction': '#f2b45a', 'being rebuilt': '#ff7a70', parked: '#8a97a8' };
 const HULL = { stable: [88, 112, 138], 'under construction': [118, 124, 134], 'being rebuilt': [108, 96, 98], parked: [40, 46, 54] };
 const LIGHT = (() => { const l = [-0.4, 0.8, 0.45], n = Math.hypot(...l); return l.map((c) => c / n); })();

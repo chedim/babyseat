@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -185,7 +185,7 @@ function tipCanvas(style) {
 for (const style of ['station', 'building']) scenario('the tooltip (' + style + '): on hover, at once, with the name, state and the counts; follows the pointer; stays in the viewport; goes on leave and on a drag; never takes the pointer; role=tooltip; it is written to the graph only when the hovered module changes; no frame for a move on the same room', () => {
   globalThis.innerWidth = 900; globalThis.innerHeight = 600;
   try {
-    const t = tipCanvas(style), P = t.vis[2], Q = t.vis[Math.min(6, t.vis.length - 1)], a = t.at(P), b = t.at(Q);
+    const t = tipCanvas(style), P = t.vis[0], Q = t.vis[t.vis.length - 1]; assert.ok(P !== Q, 'two rooms are visible'); const a = t.at(P), b = t.at(Q);
     assert.equal(t.tip.attrs.role, 'tooltip'); assert.equal(t.tip.style.pointerEvents, 'none', 'it never takes the pointer'); assert.equal(t.tip.hidden, true, 'nothing before a hover');
     t.ev.pointermove({ clientX: a[0], clientY: a[1] }); assert.equal(t.tip.hidden, false, 'shown at once'); const m = P.m;
     assert.ok(t.tip.textContent.startsWith(m.n), t.tip.textContent); assert.match(t.tip.textContent, new RegExp('State: ' + m.s)); assert.match(t.tip.textContent, new RegExp('Imports: ' + (m.i || []).length + '\\b')); assert.match(t.tip.textContent, new RegExp('Imported by: ' + (m.u || []).length + '\\b'));
@@ -224,6 +224,11 @@ scenario('a selected room behind the panel\'s content is uncovered: the camera p
   t.sc.set({ mods: MODS, sel: p.m.n }); assert.ok(t.raf.length >= 1, 'a frame is asked while it moves'); let n = 0; while (t.raf.length && n++ < 300) t.flush();
   assert.ok(!inside(at()), 'the room is outside the content rectangle: ' + at().map(Math.round) + ' vs ' + R.map(Math.round)); assert.equal(t.raf.length, 0, 'and it stops: nothing is asked at rest'); assert.ok(n < 120, 'in under 120 frames: ' + n);
   const u = canvas(); u.sc.set({ mods: MODS }); u.sc.touched = true; const cam0 = { ...u.sc.cam }; u.sc.set({ mods: MODS, sel: null }); assert.deepEqual(u.sc.cam, cam0, 'no selection, no move'); assert.equal(u.raf.length, 0);
+});
+for (const style of ['station', 'building']) scenario('clearance (' + style + '): at the derived default camera on the reference screen no room\'s projected box meets the whole box of the centre panel', () => {
+  const b = buildParts({ mods: MODS, style }), B = basis(b.cam), R = contentRect(REF.W, REF.H); let hit = [];
+  for (const p of b.parts) { let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (const f of p.faces) for (const v of f.v) { const s = project(b.cam, REF.W, REF.H, v, B); if (!s) continue; x0 = Math.min(x0, s[0]); x1 = Math.max(x1, s[0]); y0 = Math.min(y0, s[1]); y1 = Math.max(y1, s[1]); } if (x1 > R[0] && x0 < R[2] && y1 > R[1] && y0 < R[3]) hit.push(p.m.n); }
+  assert.deepEqual(hit, [], 'rooms behind the panel: ' + hit);
 });
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; t.sc.cam = { ...t.sc.cam, tx: p.top[0], tz: p.top[2] }; t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
