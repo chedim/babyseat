@@ -131,6 +131,9 @@ try {
   assert.equal(await call('api.ship().built.style'), 'cage'); assert.equal(await call('api.ship().inside()'), true, 'the cage starts at the centre');
   const cu = await call(`(() => { const s = api.ship(); return { ms: s.last.ms, faces: s.last.faces, n: s.built.parts.length }; })()`); console.log(`    cage: ${cu.n} parts, ${cu.faces} faces, a frame ${cu.ms.toFixed(1)} ms`); assert.ok(cu.ms < 40);
   await shot('cage1.png');
+  await call(`(() => { const s = api.ship(); s.rafKeep = s.raf; s.raf = () => {}; s.set({ ...s.v, mods: s.v.mods.slice(0, 12), depth: 1 }); s.peel.i = 6; s.draw(); })()`); await sleep(100); await shot('peel.png');
+  assert.equal(await call('(() => { const s = api.ship(); return [s.cam.dist, s.cam.fov === s.built.fov]; })()').then((x) => JSON.stringify(x)), '[0,true]', 'mid-step the eye is at the origin and the field of view is the wall-fitting one');
+  await call(`(() => { const s = api.ship(); s.raf = s.rafKeep; s.peel = null; s.set({ ...s.v, mods: s.v.mods, depth: 0 }); })()`);
   const cg = await call(`(() => { const r = (q) => { const e = document.querySelector(q); if (!e) return null; const b = e.getBoundingClientRect(); return { l: b.left, t: b.top, r: b.right, b: b.bottom, d: getComputedStyle(e).display }; }; const m = r('.nv-main'), c = r('.ide-corner'), W = innerWidth, H = innerHeight, top = document.elementFromPoint(W / 2, H / 2); return { m, c, W, H, centre: top && top.className, canvas: top && top.tagName }; })()`);
   assert.ok(cg.m.l < 40 && cg.m.b > cg.H - 40 && cg.m.r < cg.W * 0.5, 'the chat box sits in the bottom-left corner of the cage view: ' + JSON.stringify(cg.m)); assert.equal(cg.canvas, 'CANVAS', 'the middle of the screen is the canvas, not the chat: ' + cg.centre);
   assert.equal(cg.c && cg.c.d, 'none', 'the legend, Look, Grid and the filter chips are not shown in the cage view');

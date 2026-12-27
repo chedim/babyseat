@@ -300,6 +300,17 @@ scenario('space on the canvas returns the cage to the front face (the host unwin
   t.ev.pointermove({ clientX: 895, clientY: 300 }); t.ev.pointerdown({ clientX: 895, clientY: 300, pointerId: 1 }); t.ev.pointerup({ clientX: 895, clientY: 300 }); t.ev.click({ detail: 1, clientX: 895, clientY: 300 }); run(); assert.notEqual(t.sc.face, 'front');
   let prevented = 0; t.ev.keydown({ key: ' ', preventDefault() { prevented++; } }); run(); assert.equal(t.sc.face, 'front'); assert.equal(t.sc.cam.yaw, 0); assert.equal(t.sc.cam.pitch, 0); assert.equal(prevented, 1, 'the page does not scroll');
 });
+scenario('a level step is a PEEL, not a zoom: the field of view and the eye never change, the outer layer scales outward and fades 1 -> 0 while the inner fades 0 -> 1 (reverse going out), and the last frame is the static layer', () => {
+  const al = [], t = canvas({}); const ctx = t.sc.ctx; t.sc.ctx = new Proxy(ctx, { set(o, k, v) { if (k === 'globalAlpha') al.push(v); o[k] = v; return true; }, get: (o, k) => o[k] });
+  const L0 = { mods: MODS, style: 'cage', depth: 0 }, L1 = { mods: MODS.slice(0, 6), style: 'cage', depth: 1 }; t.sc.set(L0); t.flush(); al.length = 0; const fov = t.sc.cam.fov;
+  t.sc.set(L1); assert.ok(t.sc.peel && t.sc.peel.dir === 'in', 'a level change starts a peel');
+  const frames = []; let n = 0; while (t.raf.length && n++ < 200) { t.raf.shift()(); assert.equal(t.sc.cam.fov, fov, 'the field of view never changes'); assert.equal(t.sc.cam.dist, 0, 'the eye stays at the origin'); if (t.sc.peel) frames.push(t.sc.peel.i); }
+  assert.equal(t.sc.peel, null, 'it ends'); const pairs = []; for (let i = 0; i + 1 < al.length; i += 2) if (al[i + 1] !== undefined && al[i] !== 1) pairs.push([al[i], al[i + 1]]);
+  const inner = al.filter((a) => a < 1 && a > 0); assert.ok(inner.length >= 10, 'alphas run through the step: ' + al.slice(0, 8));
+  assert.ok(al.some((a) => a > 0.9 && a < 1) && al.some((a) => a < 0.1 && a > 0), 'the layers cross-fade'); assert.ok(t.sc.last.faces > 0);
+  const st = canvas({}); st.sc.set(L1); st.flush(); st.sc.draw(); t.sc.draw(); assert.equal(t.sc.last.faces, st.sc.last.faces, 'the last frame equals the static layer');
+  t.sc.set(L0); assert.ok(t.sc.peel && t.sc.peel.dir === 'out', 'going out peels in reverse'); n = 0; while (t.raf.length && n++ < 200) t.raf.shift()(); assert.equal(t.sc.peel, null);
+});
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; OUT(t.sc, { tx: p.top[0], tz: p.top[2] }); t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
   const run = (t) => { let n = 0; while (t.raf.length && n++ < 400) t.flush(); return n; };
