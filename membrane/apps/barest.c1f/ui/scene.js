@@ -87,6 +87,24 @@ export function breathe(t) { return 1 + 0.045 * Math.sin(t * 0.0175); }
 // a streak of light on a wire: n samples from the head (at t along the wire) back towards the tail, each dimmer (a) and thinner (r); a sample behind the start (t < 0) is not on the wire yet
 export function trail(t, n) { const out = []; for (let i = 0; i < n; i++) out.push({ t: t - i * 0.03, a: 1 - i / n, r: 1 - (i / n) * 0.75 }); return out; }
 
+// A glow is a cached sprite, never ctx.shadowBlur (docs/messenger.md): on a software canvas every shadowed fill allocates and blurs a temporary surface. The sprite is the gaussian the blur made:
+// sigma = blur / 2, peak alpha = r^2 / (2 sigma^2) of a disc of radius r, in one colour; made once per colour, radius (half pixels) and blur, drawn with drawImage and a globalAlpha.
+const SPRITES = new Map();
+export function glowSprite(col, r, blur) {
+  const rr = Math.round(r * 2) / 2, bb = Math.max(1, Math.round(blur)), key = col + '|' + rr + '|' + bb, hit = SPRITES.get(key); if (hit !== undefined) return hit;
+  let c = null; const sg = bb / 2, R = Math.ceil(3 * sg), peak = Math.min(1, (rr * rr) / (2 * sg * sg));
+  try {
+    c = typeof document !== 'undefined' && document.createElement ? document.createElement('canvas') : (typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(1, 1) : null);
+    if (c) {
+      c.width = c.height = 2 * R; const x = c.getContext('2d'), g = x.createRadialGradient(R, R, 0, R, R, R);
+      for (let i = 0; i <= 8; i++) { const d = i / 8 * 3; g.addColorStop(i / 8, 'rgba(' + col + ',' + (peak * Math.exp(-d * d / 2)).toFixed(4) + ')'); }
+      x.fillStyle = g; x.fillRect(0, 0, 2 * R, 2 * R);
+    }
+  } catch { c = null; }
+  const sp = c ? { c, R } : null; SPRITES.set(key, sp); return sp;
+}
+const halo = (ctx, col, q, r, blur, alpha) => { const sp = glowSprite(col, r, blur); if (!sp) return; ctx.globalAlpha = alpha; ctx.drawImage(sp.c, q[0] - sp.R, q[1] - sp.R, 2 * sp.R, 2 * sp.R); ctx.globalAlpha = 1; };
+
 export function project(p, cam, size) {
   let x = p.x - cam.focus.x, y = p.y - cam.focus.y, z = p.z - cam.focus.z;
   let c = Math.cos(cam.yaw), s = Math.sin(cam.yaw); const x1 = x * c - z * s, z1 = x * s + z * c;
@@ -282,8 +300,8 @@ export class Scene {
       if (!this.reduce && a.w > 0) {
         const t = (this.t * 0.0009 + a.amb) % 1, q = pt(t);
         ctx.globalCompositeOperation = 'lighter';
-        ctx.fillStyle = 'rgba(94,234,212,' + Math.min(0.45, 0.20 * L.wire) + ')'; ctx.shadowColor = '#5eead4'; ctx.shadowBlur = 9;
-        ctx.beginPath(); ctx.arc(q[0], q[1], 2.2, 0, 6.3); ctx.fill(); ctx.shadowBlur = 0;
+        const pa = Math.min(0.45, 0.20 * L.wire); ctx.fillStyle = 'rgba(94,234,212,' + pa + ')'; halo(ctx, '94,234,212', q, 2.2, 9, pa);
+        ctx.beginPath(); ctx.arc(q[0], q[1], 2.2, 0, 6.3); ctx.fill();
         ctx.globalCompositeOperation = 'source-over';
       }
       // a getter fired (a read: cool light) or a setter (a write: warm light): a streak runs along the wire, a bright head with a fading tail, added to the light already there
@@ -291,11 +309,10 @@ export class Scene {
       ctx.globalCompositeOperation = 'lighter';
       for (const p of a.pulse) {
         p.t += 0.007 * L.pace; const col = p.kind === 'w' ? '255,190,92' : '94,234,212';
-        for (const s of trail(p.t, 9)) { if (s.t < 0 || s.t > 1) continue; const q = pt(p.fwd ? s.t : 1 - s.t); ctx.fillStyle = 'rgba(' + col + ',' + (0.85 * s.a) + ')'; ctx.shadowColor = 'rgb(' + col + ')'; ctx.shadowBlur = 16 * s.a; ctx.beginPath(); ctx.arc(q[0], q[1], 1.2 + 2.6 * s.r, 0, 6.3); ctx.fill(); }
-        ctx.shadowBlur = 0;
+        for (const s of trail(p.t, 9)) { if (s.t < 0 || s.t > 1) continue; const q = pt(p.fwd ? s.t : 1 - s.t); ctx.fillStyle = 'rgba(' + col + ',' + (0.85 * s.a) + ')'; halo(ctx, col, q, 1.2 + 2.6 * s.r, 16 * s.a, 0.85 * s.a); ctx.beginPath(); ctx.arc(q[0], q[1], 1.2 + 2.6 * s.r, 0, 6.3); ctx.fill(); }
       }
       ctx.globalCompositeOperation = 'source-over';
-      for (const p of a.pulse) { if (p.t < 0) continue; p.t += 0.006 * L.pace; const q = pt(p.fwd ? p.t : 1 - p.t); ctx.fillStyle = '#5eead4'; ctx.shadowColor = '#5eead4'; ctx.shadowBlur = 14; ctx.beginPath(); ctx.arc(q[0], q[1], 4.2, 0, 6.3); ctx.fill(); ctx.shadowBlur = 0; }
+      for (const p of a.pulse) { if (p.t < 0) continue; p.t += 0.006 * L.pace; const q = pt(p.fwd ? p.t : 1 - p.t); halo(ctx, '94,234,212', q, 4.2, 14, 1); ctx.fillStyle = '#5eead4'; ctx.beginPath(); ctx.arc(q[0], q[1], 4.2, 0, 6.3); ctx.fill(); }
     }
     const pts = [];
     this.data.peers.forEach((p, i) => { const c = this.clouds[p.id], ids = this.entityIds[p.id] || []; if (c) c.pts.forEach((e, j) => pts.push({ e, peer: p, i: j, entity: ids[j] || null, down: p.down === true, col: p.down ? [138, 151, 168] : PALETTE[i % PALETTE.length].map((v, j2) => lerp(v, L.accent[j2], L.mix)), q: project(e, view, size), hub: project(this.places[p.id] || { x: 0, y: 0, z: 0 }, view, size), warm: c.warm === true })); });
