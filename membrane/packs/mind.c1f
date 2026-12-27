@@ -142,7 +142,7 @@ Mind.made getter: [lower(replace(m.eid, 'Made:', '')) for m in instances('Made')
 Mind.base_packs getter: [p for p in distinct(concat([lower(str(g.pack)) for g in instances('Getter')], [lower(str(s.pack)) for s in instances('Setter')])) if not (p in this.made)]
 Mind.rid getter: 'mind-' + str(this.n)
 Mind.nextrid getter: 'mind-' + str((this.n or 0) + 1)
-Mind.open getter: this.rid if (this.n != None and this.fin != this.n) else None
+Mind.open getter: this.rid if (this.n != None and this.fin != this.n and ${'membrane::LlmRequest:' + this.rid}['server'] != None) else None
 -- the oldest open case whose view is not the one last shown for it
 Mind.cand getter: ([q for q in this.queue if len([s for s in (this.sent or []) if s['c'] == q and s['v'] == ${q}['view']]) == 0] or [None])[0]
 Mind.pause getter: [1, 2, 4, 8, 16, 32, 64, 128, 256][this.fails - 1] if (this.fails or 0) > 0 and this.fails < 10 else 900

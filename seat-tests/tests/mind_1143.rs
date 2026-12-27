@@ -267,3 +267,18 @@ fn an_error_answer_is_asked_again_later_and_the_wait_is_told() {
     prose(&h, "mind-2", "ok");
     assert_eq!(h.get("Mind:main", "fails"), json!(0), "an answer ends the run of failures");
 }
+
+/// the request of an open ask can disappear (Memo's first start on the new packs: the start-up sweep of `llm_peer` retired it, 12-27): then the ask is not open any more, the model is asked again with a new request, and nothing waits for an answer that cannot come
+#[test]
+fn an_ask_whose_request_is_gone_is_not_open_and_the_model_is_asked_again() {
+    let (h, c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    assert_eq!(open_of(&h), json!("mind-1"));
+    h.write(&req(1), "retire", json!(true), "person");
+    h.pump(); go(&h, &c, T0 + 2.0);
+    assert!(h.get(&req(1), "server").is_null(), "the request is gone");
+    assert_eq!(open_of(&h), json!("mind-2"), "the ask is made again with a new request");
+    assert_eq!(h.get(&req(2), "server"), json!("claude"));
+    answer(&h, "mind-2", vec![("define", json!({"class": "Fixed", "text": "Fixed.price getter: 5", "adopt": ["Box:1"]}))]);
+    assert_eq!(open_of(&h), J::Null, "the answer closes the ask");
+}
