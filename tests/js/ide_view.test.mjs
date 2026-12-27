@@ -155,8 +155,7 @@ scenario('a click on a part pushes the Now page with the module as its topic: th
   const sh = w.n('Shell:main'); assert.equal(sh.view, 'now'); assert.deepEqual(sh.stack, [{ view: 'now', topic: 'IdeModule:a' }]); assert.equal(sh.topic, 'IdeModule:a');
   assert.equal(w.n(SHIP).ship.sel, 'a', 'the ship keeps the selection');
   assert.equal(w.n('DomNode:ide:topic').tag, undefined, 'no details panel exists: the facts are the cells of the hat');
-  const cells = w.n(SHIP).ship.info.cells.map((c) => c.t); assert.match(cells[0], /^a · /); assert.equal(cells[1], 'State: stable'); assert.ok(cells.includes('Docs: docs/a.md')); assert.ok(cells.some((c) => /^Last commit: c2 x gets a view/.test(c)), 'the last commit'); assert.ok(cells.includes('-> cliffvm') && cells.includes('<- b') && cells.includes('<- x'), 'one cell per import and per importer: ' + cells);
-  assert.deepEqual(w.n(SHIP).ship.info.cells.filter((c) => c.d).map((c) => [c.d, c.o]), [['cliffvm', 'out'], ['b', 'in'], ['x', 'in']], 'the dependency cells name their target');
+  const cells = w.n(SHIP).ship.info.cells.map((c) => c.t); assert.match(cells[0], /^a · /); assert.equal(cells[1], 'State: stable'); assert.ok(cells.includes('Docs: docs/a.md')); assert.ok(cells.some((c) => /^Last commit: c2 x gets a view/.test(c)), 'the last commit'); assert.ok(!cells.some((c) => /^(->|<-) /.test(c)), 'details only: the dependencies are the ring\'s lens');
   assert.ok(!w.n('DomNode:now:input').value, 'a click on a part writes nothing into the composer'); assert.ok(!w.n('NowComposer:main').draft, 'nor into the draft'); assert.equal(w.n('IdeView:main').sel, 'a'); assert.equal(w.n('Shell:main').topic, 'IdeModule:a');
   w.write(SHIP, 'picked', { id: 'b', time: w.t + 2 });
   assert.equal(w.n('Shell:main').stack.length, 1, 'another part replaces the selection: the stack does not grow'); assert.equal(w.n('Shell:main').topic, 'IdeModule:b'); assert.ok(!w.n('DomNode:now:input').value);
@@ -255,12 +254,12 @@ scenario('Escape: one press unselects and closes the details (a part selected); 
   w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); assert.equal(w.n(SHIP).ship.sel, 'a'); assert.equal(w.n('Shell:main').topic, 'IdeModule:a'); esc(); assert.ok(w.n(SHIP).ship.sel == null, 'unselected'); assert.ok(!String(w.n('Shell:main').topic || '').startsWith('IdeModule:'), 'the details are closed');
   w.write(SHIP, 'opened', { id: 'a', time: w.t + 20 }); assert.equal(w.n('IdeView:main').inn, 'a'); w.write(SHIP, 'picked', { id: 'Alpha', time: w.t + 21 }); assert.equal(w.n('IdeView:main').csel, 'Alpha'); esc(); assert.ok(w.n('IdeView:main').csel == null, 'the tile is cleared first'); assert.equal(w.n('IdeView:main').inn, 'a'); esc(); assert.ok(w.n('IdeView:main').inn == null, 'then back one level');
 });
-scenario('dependency labels: a selected part carries its links; a label click (picked with push) selects the target and pushes one more entry; Back returns to the previous selection', () => {
+scenario('jumps: a dependency jump (picked with push) selects the target and pushes one more entry; Back returns to the previous selection', () => {
   const w = home(), st = () => w.n('Shell:main'), selOf = () => w.n(SHIP).ship.sel; w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 });
-  const lk = w.n(SHIP).ship.links; assert.deepEqual(lk.filter((x) => x.d === 'out').map((x) => x.n), ['cliffvm']); assert.deepEqual(lk.filter((x) => x.d === 'in').map((x) => x.n).sort(), ['b', 'x']);
+  assert.ok(w.n(SHIP).ship.links === undefined, 'the dependencies are the ring\'s lens: no links list any more');
   w.write(SHIP, 'picked', { id: 'b', time: w.t + 2, push: true }); assert.equal(selOf(), 'b'); assert.equal(st().stack.length, 2, 'a label click is one more focus step'); assert.equal(st().topic, 'IdeModule:b');
   w.write('DomNode:shell:back', 'clicked', w.t + 3); assert.equal(st().topic, 'IdeModule:a'); assert.equal(selOf(), 'a', 'Back returns to the previous selection');
-  w.write('DomNode:shell:back', 'clicked', w.t + 4); assert.equal(selOf(), null); assert.ok(w.n(SHIP).ship.links == null, 'no links without a selection');
+  w.write('DomNode:shell:back', 'clicked', w.t + 4); assert.equal(selOf(), null);
 });
 scenario('the + dialog: + (or =) on the canvas opens a centred dialog that asks name, description, type, location with a template preview; confirm records a planned part (one request, no file); cancel records nothing; typing in the chat does not open it', () => {
   let c = 100; const w = home(), D = (k) => w.n('DomNode:ide:dlg' + k), open = () => w.write(SHIP, 'key', { key: c % 2 ? '+' : '=', time: w.t + (c++) });
@@ -307,4 +306,8 @@ scenario('selecting a part previews its next level: the ship carries `sub` (its 
 });
 scenario('the ceiling is the status feed: the ship value carries `ceil`, the right-now events (what runs, waits, is next) as cells, not the done ones', () => {
   const w = home(); const ev = w.n('NowView:main').events, c = w.n(SHIP).ship.ceil; assert.ok(Array.isArray(c), 'ceil is a list'); assert.deepEqual(c.map((x) => x.t), ev.filter((e) => e.c !== 'done').map((e) => e.t), 'the events but the done ones, in order');
+});
+scenario('the floor Back cell is the shell\'s Back', () => {
+  const w = home(), st = () => w.n('Shell:main'); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.write(SHIP, 'picked', { id: 'b', time: w.t + 2, push: true }); assert.equal(st().topic, 'IdeModule:b');
+  assert.ok(w.n(SHIP).ship.info.cells.some((c) => c.back), 'a Back cell while there is something to go back to'); w.write(SHIP, 'picked', { id: '#back', time: w.t + 3 }); assert.equal(st().topic, 'IdeModule:a', 'the Back cell goes back');
 });

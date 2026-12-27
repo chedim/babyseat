@@ -476,15 +476,15 @@ const SUBST = { groups: [{ key: 'all', label: 'All' }, { key: 'g', label: 'gette
 const popScene = (W = 1440, H = 900, over = {}) => { const t = canvas({ now: () => 1e6 }); t.sc.cv.clientWidth = W; t.sc.cv.clientHeight = H; return t; };
 const popAt = (t, n, v) => { t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: null }); t.flush(); t.sc.menu = { g: 1, p: 0, pf: 0 }; t.sc.draw(); t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: n, enter: [n], ...v }); t.sc.draw(); t.flush(); t.sc.draw(); return t.sc.popGeo; };
 scenario('selecting a part previews its next level: the SELECTED part is the highlighted centre cell of a ring pattern of its sub-members (cells of the parent\'s own size), a short leg, details on the floor, the next level\'s menu slides in over the list wall', () => {
-  const sub = { mods: SUB(40), structure: SUBST, sel: null }, info = { cells: [{ t: 'p01 · pack' }, { t: 'State: stable' }, { t: '-> p02', d: 'p02' }] };
+  const sub = { mods: SUB(40), structure: SUBST, sel: null }, info = { cells: [{ t: 'p01 · pack' }, { t: 'State: stable' }, { t: 'Back', back: true }] };
   const t = popScene(); const g = popAt(t, 'p01', { info, sub }); assert.equal(t.sc.popK, 1); assert.ok(g, 'geometry exposed'); const h = g.hats[0], cap = POP_COLS * POP_ROWS;
   assert.equal(h.cells[0].t, 'p01'); assert.ok(h.cells[0].centre && h.cells[0].sel, 'the centre is the selected component');
   assert.ok(t.sc.hits.filter((x) => x.hat).every((x) => x.cell !== undefined), 'the raised grid has NO backing panel or frame: every hat piece is a cell'); assert.equal(t.sc.hits.filter((x) => x.hat).length, h.cells.length);
   assert.deepEqual(h.cells.slice(1).map((c) => c.t), [...Array.from({ length: cap - 2 }, (_, i) => 'c' + String(i).padStart(2, '0')), '+' + (40 - (cap - 2)) + ' more'], 'the first group in order fills the rings, the last cell is +N more');
-  assert.deepEqual(t.sc.built.flat.floor.map((c) => c.t), ['p01 · pack', 'State: stable', '-> p02'], 'the details are cells on the floor, not in the hat');
+  assert.deepEqual(t.sc.built.flat.floor.map((c) => c.t), ['Lens: contents  (Tab)', 'p01 · pack', 'State: stable', 'Back'], 'the details are cells on the floor, not in the hat');
   assert.equal(t.sc.built.subRows[0].label, 'All', 'the next level\'s menu (its groups) is shown over the parent\'s');
   const w = (2 * CAGE) / NC; assert.ok(g.leg <= 0.4 * w + 1e-9, 'the leg is short, it is ' + (g.leg / w).toFixed(2));
-  const t2 = popScene(); popAt(t2, 'p01', { info }); assert.equal(t2.sc.popGeo.hats[0].cells.length, 1, 'a part with no sub-structure has only the centre'); assert.equal(t2.sc.built.flat.floor.length, 3);
+  const t2 = popScene(); popAt(t2, 'p01', { info }); assert.equal(t2.sc.popGeo.hats[0].cells.length, 1, 'a part with no sub-structure has only the centre'); assert.equal(t2.sc.built.flat.floor.length, 4);
   const cell = t.sc.hits.find((h) => h.sub === 'c03'); assert.ok(cell, 'a sub-tile is a hit'); const subs = []; t.sc.opt.onsub = (id) => subs.push(id); const cc = [cell.poly.filter((_, i) => !(i % 2)).reduce((a, b) => a + b) / 4, cell.poly.filter((_, i) => i % 2).reduce((a, b) => a + b) / 4];
   t.ev.pointerdown({ clientX: cc[0], clientY: cc[1], button: 0, pointerId: 1, preventDefault() {} }); t.ev.pointerup({ clientX: cc[0], clientY: cc[1], button: 0, pointerId: 1 }); t.ev.click({ clientX: cc[0], clientY: cc[1], detail: 1 }); assert.deepEqual(subs, ['c03'], 'a click on a sub-tile selects it inside the hat');
 });
@@ -500,7 +500,7 @@ scenario('the pattern is shifted, not shrunk or cut, at a corner: the centre is 
 });
 scenario('the mushroom is a matryoshka: a selected sub-tile grows its own pattern INSIDE the outer one (two patterns, the floor shows the deepest selection)', () => {
   const sub = { mods: SUB(40), structure: SUBST, sel: 'c03', info: { cells: [{ t: 'c03 · class' }, { t: 'Members: 4' }] }, sub: { mods: SUB(12, 'getter'), structure: SUBST, sel: null } }, info = { cells: [{ t: 'p01 · pack' }] };
-  const t = popScene(); const g = popAt(t, 'p01', { info, sub }); assert.equal(g.hats.length, 2, 'two nested patterns'); assert.deepEqual(t.sc.built.flat.floor.map((c) => c.t), ['c03 · class', 'Members: 4'], 'the floor shows the deepest selection');
+  const t = popScene(); const g = popAt(t, 'p01', { info, sub }); assert.equal(g.hats.length, 2, 'two nested patterns'); assert.deepEqual(t.sc.built.flat.floor.slice(1).map((c) => c.t), ['c03 · class', 'Members: 4'], 'the floor shows the deepest selection');
   const [o, i] = g.hats, bb = (q) => [Math.min(...q.map((p) => p[0])), Math.max(...q.map((p) => p[0])), Math.min(...q.map((p) => p[1])), Math.max(...q.map((p) => p[1]))], B = bb(o.hat), I = bb(i.hat); assert.ok(I[0] >= B[0] - 1e-6 && I[1] <= B[1] + 1e-6 && I[2] >= B[2] - 1e-6 && I[3] <= B[3] + 1e-6, 'the inner window is inside the outer one'); assert.ok(I[1] - I[0] < B[1] - B[0], 'and smaller');
   assert.equal(i.cells[0].t, 'c03', 'its centre is the selected sub-tile'); assert.equal(i.cells.length, 1 + 12, 'its 12 members around it (they fit in the rings)'); assert.equal(t.sc.built.subRows.length, 2, 'the deepest level\'s menu is shown'); assert.ok(t.sc.hits.filter((h) => h.hat).length >= 2);
 });
@@ -581,7 +581,7 @@ scenario('the floor holds the details and the ceiling the status feed: laid FLAT
   for (const [W, H] of [[1440, 900], [1728, 1117], [900, 600], [2560, 1080]]) {
     const t = popScene(W, H); popAt(t, 'p01', { info: { cells }, ceil: feed }); const F = t.sc.built.flat.floor, C = t.sc.built.flat.ceil, B = basis(t.sc.cam); assert.ok(F.length >= 1 && F.length <= NC, 'one row on the floor'); assert.equal(F[F.length - 1].t.startsWith('+'), true, 'the rest is +N more'); assert.deepEqual(C.map((c) => c.t), feed.map((c) => c.t), 'the ceiling is the feed');
     for (const [list, up] of [[F, false], [C, true]]) { const R = faceRect(t.sc.cam, W, H, B, up); assert.ok(R, W + 'x' + H + ' the face shows a rectangle'); for (const c of list) { assert.ok(c.h >= 28 - 1e-6, W + 'x' + H + ' a cell is at least 28 px tall: ' + c.h.toFixed(1)); assert.ok(c.x >= R.x0 - 1e-6 && c.x + c.w <= R.x1 + 1e-6 && c.y >= R.y0 - 1e-6 && c.y + c.h <= R.y1 + 1e-6, 'inside the face\'s rectangle'); assert.ok(c.x >= 0 && c.x + c.w <= W && c.y >= 0 && c.y + c.h <= H, 'inside the window'); assert.ok(wrapName(c.t, Math.max(3, Math.floor((c.w - 12) / 6.3))).length <= 2); } for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) { const a = list[i], b = list[j]; assert.ok(a.x + a.w <= b.x + 1e-6 || b.x + b.w <= a.x + 1e-6 || a.y + a.h <= b.y + 1e-6 || b.y + b.h <= a.y + 1e-6, 'no overlap'); } }
-    assert.ok(t.sc.hits.some((h) => h.dep === 'p02' && h.cell >= 100), 'the dependency cell is a hit');
+    assert.ok(t.sc.hits.some((h) => h.lens && h.cell >= 100), 'the lens cell is a hit');
   }
 });
 scenario('the pattern with a long sub-level (69 members, long names): exactly the ring capacity with a +N more cell, no cell overlaps another', () => {
@@ -618,13 +618,12 @@ scenario('two canvases of different sizes keep their own grid: interleaved draws
 scenario('keys in the raised grid: with a part selected the arrows move the frame over its cells in square coordinates (start on the centre, no wrap, no dependency mode), Enter on a member selects it (a nested grid), Enter on the centre GOES and never deselects, Tab walks the floor\'s dependency cells and Enter jumps; the nested grid is navigated in turn', () => {
   const picks = [], subs = [], opened = [], t = popScene(); t.sc.opt.onpick = (n, push) => picks.push([n, push]); t.sc.opt.onsub = (id) => subs.push(id); t.sc.opt.onopen = (n) => opened.push(n);
   const key = (k, extra = {}) => t.ev.keydown({ key: k, preventDefault() {}, ...extra }), cell = () => { const h = t.sc.popGeo.hats[t.sc.popGeo.hats.length - 1], f = t.sc.rf; return h.cells.find((c) => c.rc.c === f.c && c.rc.r === f.r); };
-  const info = { cells: [{ t: 'p03 · pack' }, { t: '-> p02', d: 'p02', o: 'out' }, { t: '<- p04', d: 'p04', o: 'in' }] }, sub = { mods: SUB(40), structure: SUBST, sel: null }; popAt(t, 'p03', { info, sub });
+  const info = { cells: [{ t: 'p03 · pack' }] }, sub = { mods: SUB(40), structure: SUBST, sel: null }; popAt(t, 'p03', { info, sub });
   t.sc.draw(); assert.equal(cell().t, 'p03', 'the frame starts on the centre, the selected component'); key('ArrowRight'); t.sc.draw(); assert.deepEqual([t.sc.rf.c, t.sc.rf.r], [1, 0]); key('ArrowDown'); assert.deepEqual([t.sc.rf.c, t.sc.rf.r], [1, 1]);
   for (let i = 0; i < 12; i++) key('ArrowLeft'); const minc = Math.min(...t.sc.popGeo.hats[0].cells.map((c) => c.rc.c)); assert.equal(t.sc.rf.c, minc, 'no wrap: it stops at the window edge'); for (let i = 0; i < 12; i++) key('ArrowUp'); assert.equal(t.sc.rf.r, Math.min(...t.sc.popGeo.hats[0].cells.map((c) => c.rc.r)));
   assert.equal(t.sc.dep, undefined, 'the dependency mode is gone'); assert.deepEqual(picks, [], 'an arrow never picks anything');
   key('Enter'); assert.deepEqual(subs, [cell().id], 'Enter on a member selects it');
   t.sc.rf = { n: 1, c: 0, r: 0 }; key('Enter'); assert.ok(t.sc.grow, 'Enter on the centre goes (the grid grows to the front wall)'); t.flush(); assert.deepEqual(opened, ['p03']); assert.equal(subs.length, 1, 'and never deselects');
-  const t2 = popScene(); t2.sc.opt.onpick = (n, push) => picks.push([n, push]); popAt(t2, 'p03', { info, sub }); t2.sc.draw(); const k2 = (k, e = {}) => t2.ev.keydown({ key: k, preventDefault() {}, ...e }), fl = () => t2.sc.built.flat.floor[t2.sc.fl].d; k2('Tab'); assert.equal(fl(), 'p02', 'Tab focuses the first dependency cell'); k2('Tab'); assert.equal(fl(), 'p04'); k2('Tab'); assert.equal(fl(), 'p02', 'and cycles'); k2('Tab', { shiftKey: true }); assert.equal(fl(), 'p04', 'Shift+Tab goes back'); k2('Enter'); assert.deepEqual(picks, [['p04', true]], 'Enter jumps to the target');
   const t3 = popScene(); popAt(t3, 'p03', { info, sub: { mods: SUB(40), structure: SUBST, sel: 'c03', info: { cells: [{ t: 'c03' }] }, sub: { mods: SUB(12, 'getter'), structure: SUBST, sel: null } } }); t3.sc.draw(); assert.equal(t3.sc.popGeo.hats.length, 2); t3.ev.keydown({ key: 'ArrowRight', preventDefault() {} }); assert.equal(t3.sc.rf.n, 2, 'the frame is in the nested grid'); assert.deepEqual([t3.sc.rf.c, t3.sc.rf.r], [1, 0]);
 });
 scenario('the frame ring is exactly the framed cell and every label of the raised grid sits inside its own cell', () => {
@@ -671,4 +670,13 @@ scenario('the stem of the raised grid is drawn above the parent grid: no parent 
   const W = t.sc.cv.clientWidth, H = t.sc.cv.clientHeight, cells = t.sc.popGeo.hats[0].cells.map((c) => c.q.map((p) => project(t.sc.cam, W, H, p)).flatMap((p) => [p[0], p[1]]));
   const hid = texts.filter((x) => [0, 8, 16, 24, 32, 40].some((dx) => [-3, -9].some((dy) => r.some((q) => pointIn(q, x[1] + dx, x[2] + dy)) && !cells.some((c) => pointIn(c, x[1] + dx, x[2] + dy)))));
   assert.deepEqual(hid, [], id + ': every text inside a stem face belongs to the raised grid itself (no parent label shows through)'); }
+});
+scenario('the lens: the ring of a selected part shows its contents, what it imports, what imports it; Tab cycles; arrows move the frame over what the ring shows; Enter on a tile in imports / imported by jumps (a push); the floor holds details only, plus Back', () => {
+  const picks = [], mods = [mod('a', { i: ['b', 'c'], u: ['x', 'y', 'z'] }), mod('b'), mod('c'), mod('x'), mod('y'), mod('z')], t = canvas(); t.sc.opt.onpick = (n, push) => picks.push([n, push]);
+  t.sc.set({ mods, style: 'cage', depth: 0, sel: 'a', info: { cells: [{ t: 'a · pack' }] } }); t.sc.popId = 'a'; t.sc.popK = 1; t.sc.invalidate(); t.sc.draw(); t.sc.draw();
+  const ring = () => t.sc.popGeo.hats[0].cells.filter((c) => !c.centre).map((c) => c.t), key = (k, e = {}) => t.ev.keydown({ key: k, preventDefault() {}, ...e });
+  assert.equal(t.sc.lens | 0, 0); key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 1); assert.deepEqual(ring(), ['b', 'c'], 'imports'); key('Tab'); t.sc.draw(); assert.deepEqual(ring().sort(), ['x', 'y', 'z'], 'imported by'); key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 0, 'and round again'); key('Tab', { shiftKey: true }); t.sc.draw(); assert.equal(t.sc.lens, 2, 'Shift+Tab goes back');
+  assert.ok(t.sc.built.flat.floor[0].lens && /imported by/.test(t.sc.built.flat.floor[0].t), 'the floor says which lens'); assert.ok(t.sc.built.flat.floor.every((c) => !c.d), 'details only: no dependency cells');
+  key('ArrowUp'); key('Enter'); assert.equal(picks.length, 1, 'Enter on a tile in a dependency lens jumps'); assert.equal(picks[0][1], true, 'as a push (a Back entry)'); assert.ok(['x', 'y', 'z'].includes(picks[0][0]));
+  t.sc.set({ mods, style: 'cage', depth: 0, sel: 'b', info: { cells: [{ t: 'b' }] } }); assert.equal(t.sc.lens, 0, 'a new selection starts on contents');
 });
