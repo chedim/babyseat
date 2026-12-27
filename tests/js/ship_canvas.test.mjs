@@ -247,6 +247,14 @@ scenario('shipping (released): lit like stable, with a ring of lines round the r
   const ring = (p) => p.lines.filter((l) => l.ring); assert.ok(ring(sh).length >= 4, 'a ring of four edges'); assert.equal(ring(stb).length, 0);
   assert.equal(sh.faces.length, stb.faces.length, 'otherwise the same room');
 });
+scenario('the pivot is the ORIGIN (the hole\'s centre): after a drag, a zoom, a selection behind the panel and its clearing, and a style switch, the origin projects to the centre of the screen again (never off-centre)', () => {
+  const t = canvas(), W = 900, H = 600, mid = () => { const s = project(t.sc.cam, W, H, [0, 0, 0]); return [Math.round(s[0] * 1e6) / 1e6, Math.round(s[1] * 1e6) / 1e6]; };
+  t.sc.set({ mods: MODS }); t.flush(); assert.deepEqual(mid(), [W / 2, H / 2], 'at the default camera');
+  t.ev.pointerdown({ clientX: 100, clientY: 100, pointerId: 1 }); t.ev.pointermove({ clientX: 160, clientY: 130 }); t.ev.pointerup({ clientX: 160, clientY: 130 }); assert.deepEqual(mid(), [W / 2, H / 2], 'after a drag');
+  t.ev.wheel({ deltaY: -400 }); t.ev.wheel({ deltaY: 900 }); assert.deepEqual(mid(), [W / 2, H / 2], 'after a zoom');
+  const p = buildParts({ mods: MODS }).parts[7]; t.sc.set({ mods: MODS, sel: p.m.n }); while (t.raf.length) t.flush(); t.sc.set({ mods: MODS, sel: null }); while (t.raf.length) t.flush(); assert.deepEqual(mid(), [W / 2, H / 2], 'after a selection and its clearing');
+  t.sc.set({ mods: MODS, style: 'building' }); assert.deepEqual(mid(), [W / 2, H / 2], 'after a style switch'); t.sc.set({ mods: MODS, style: 'station' }); assert.deepEqual(mid(), [W / 2, H / 2]);
+});
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; t.sc.cam = { ...t.sc.cam, tx: p.top[0], tz: p.top[2] }; t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
   const run = (t) => { let n = 0; while (t.raf.length && n++ < 400) t.flush(); return n; };
