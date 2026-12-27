@@ -46,7 +46,7 @@ const DATA = {
     mod('cliffvm', { kind: 'engine', layer: 0, used_by: ['a', 'b', 'x'] }),
     mod('graphlink-os', { kind: 'peer', layer: 0, state: 'parked', note: 'later' }),
     mod('a', { classes: [{ n: 'Alpha', g: ['one', 'two'], m: [{ n: 'one', k: 'getter' }, { n: 'two · getter', k: 'getter' }, { n: 'two · setter', k: 'setter' }] }, { n: 'Beta', g: ['x'], m: [{ n: 'x', k: 'lazy getter' }] }], imports: ['cliffvm'], used_by: ['b', 'x'], doc: 'docs/a.md', since: T0 - 3 * DAY, commits: [{ h: 'c2', at: T0 - DAY, s: 'x gets a view' }, { h: 'c1', at: T0 - 3 * DAY, s: 'first a' }] }),
-    mod('b', { imports: ['a', 'cliffvm'], used_by: ['x'], state: 'being rebuilt', note: 'new door', branch: 'main', worked_by: ['babyclaude'], dirty: true, activity: { who: 'fork-7', what: 'x', when: 1, why: 'y', where: 'b' } }),
+    mod('b', { imports: ['a', 'cliffvm'], used_by: ['x'], state: 'being rebuilt', note: 'new door', branch: 'main', worked_by: ['babyclaude'], dirty: true, activity: { who: 'fork-7', what: 'x', when: 1, why: 'y', where: 'b' }, plans_left: 3, plans_since: 5, done: true }),
     mod('x', { kind: 'app', layer: 2, state: 'under construction', imports: ['a', 'b'], dirty: true }),
   ],
 };
@@ -132,7 +132,7 @@ scenario('the station is the surround of the home panel: a canvas under the chat
   assert.equal(w.n(SHIP).tag, 'canvas'); assert.equal(w.n(SHIP).parent, 'DomNode:now:root'); assert.match(w.n(SHIP).class, /nv-world/); assert.equal(w.n(SHIP).before, 'DomNode:now:main', 'under the centre panel'); assert.equal(w.n('DomNode:ide:sroot').parent, 'DomNode:now:root');
   const v = w.n(SHIP).ship; assert.equal(v.mods.length, 5); assert.equal(v.structure.groups[0].label, 'All', 'the project cube ships its structure'); assert.equal(v.sel, null); assert.equal(v.pick, null);
   const b = v.mods.find((m) => m.n === 'b'); assert.deepEqual([b.l, b.s, b.w, b.i, b.u], [1, 'being rebuilt', true, ['a', 'cliffvm'], ['x']]);
-  assert.equal(b.act.who, 'fork-7', 'the activity of a part reaches the canvas as act'); assert.equal(v.mods.find((m) => m.n === 'a').act, null, 'no activity, null'); assert.equal(v.mods.find((m) => m.n === 'cliffvm').l, 0); assert.equal(v.mods.find((m) => m.n === 'x').l, 2);
+  assert.equal(b.pl, 3, 'plans left reach the canvas'); assert.equal(b.ps, 5); assert.equal(b.dn, true); assert.equal(b.act.who, 'fork-7', 'the activity of a part reaches the canvas as act'); assert.equal(v.mods.find((m) => m.n === 'a').act, null, 'no activity, null'); assert.equal(v.mods.find((m) => m.n === 'cliffvm').l, 0); assert.equal(v.mods.find((m) => m.n === 'x').l, 2);
   assert.equal(w.n('DomNode:ide:sc:parked').text, 'parked · 1'); assert.equal(w.n('DomNode:ide:sl:a').parent, 'DomNode:ide:slrow', 'the parts are also a list of buttons (keyboard)');
   const k = w.log.length; w.tick(); w.reply(DATA); w.tick(0.1);
   assert.equal(w.log.slice(k).filter((e) => e.eid.startsWith('DomNode:ide:') && e.prop !== 'request').length, 0, 'the same data writes nothing to the canvas');

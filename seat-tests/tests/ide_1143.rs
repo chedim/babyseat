@@ -199,3 +199,24 @@ fn with_no_release_tag_nothing_is_shipping() {
     w(&h, "IdeRepo:main", "status_text", json!("")); w(&h, "IdeRepo:main", "tag_text", json!("")); w(&h, "IdeRepo:main", "rel_text", json!(""));
     assert_eq!(h.get("IdeModule:x", "state"), json!("stable"));
 }
+
+#[test]
+fn plans_drive_the_progress_of_their_part_a_written_progress_wins_and_the_row_says_how_many_plans_are_left() {
+    let (h, _r) = loaded();
+    let row = |id: &str| h.get("IdeBoard:main", "data")["modules"].as_array().unwrap().iter().find(|r| r["id"] == id).cloned().unwrap_or_else(|| panic!("row {id}"));
+    assert!(row("a")["progress"].is_null(), "no plans, no written progress: unset");
+    assert!(row("a")["plans_left"].is_null() || row("a")["plans_left"] == 0);
+    for i in 0..10 { w(&h, "IdeRepo:main", "plan", json!({"name": format!("p{i}"), "kind": "pack", "description": "d", "location": "a", "at": 1800000500 + i})); }
+    until(&h, "ten plans", || h.get("IdePlan:p9", "kind") == json!("pack"));
+    assert_eq!(row("a")["progress"].as_f64(), Some(0.0), "ten plans, none done");
+    assert_eq!(row("a")["plans_left"].as_f64(), Some(10.0));
+    for i in 0..4 { w(&h, &format!("IdePlan:p{i}"), "done", json!(true)); w(&h, &format!("IdePlan:p{i}"), "done_at", json!(1800000900 + i)); }
+    until(&h, "four done", || row("a")["plans_left"].as_f64() == Some(6.0));
+    assert_eq!(row("a")["progress"].as_f64(), Some(0.4), "4 of 10 done");
+    assert_eq!(row("a")["plans_since"].as_f64(), Some(1800000504.0), "the oldest plan still open");
+    assert_eq!(row("p0")["done"], json!(true)); assert_eq!(row("p0")["done_at"].as_f64(), Some(1800000900.0)); assert!(row("p5")["done"].is_null() || row("p5")["done"] == json!(false));
+    assert!(row("b")["progress"].is_null(), "another part has no plans");
+    w(&h, "IdeModule:a", "progress", json!(0.9));
+    until(&h, "the written one", || row("a")["progress"].as_f64() == Some(0.9));
+    assert_eq!(row("a")["plans_left"].as_f64(), Some(6.0), "the count is still the plans'");
+}

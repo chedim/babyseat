@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { ACT_COL, actText, PULSE_FRAMES, wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, setImageMaker, FIND_COL, NO_PLANNED, LENSES, lensSource, usesOf, usedByOf, NO_LENS_DATA, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf , WORKING, progressOf} from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { ACT_COL, DONE_COL, plansText, actText, PULSE_FRAMES, wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, setImageMaker, FIND_COL, NO_PLANNED, LENSES, lensSource, usesOf, usedByOf, NO_LENS_DATA, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf , WORKING, progressOf} from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -945,4 +945,15 @@ scenario('the tooltip of a tile whose part has an activity says the five W\'s', 
     t.ev.pointermove({ clientX: a[0], clientY: a[1] }); const x = t.tip.textContent;
     for (const w of ['Who: fork-7', 'What: per-chat stamps', 'When: ', 'Why: he asked', 'Where: ' + P.m.n]) assert.ok(x.includes(w), w + ' in ' + x);
   } finally { delete globalThis.innerWidth; delete globalThis.innerHeight; }
+});
+scenario('plans: the selected part says "N plans left, since <date>" on the floor (only when plans are left, no estimate), and a done plan is struck (a line through its blueprint tile)', () => {
+  assert.equal(plansText({ pl: 6, ps: 1800000504 }).startsWith('6 plans left · since '), true); assert.equal(plansText({ pl: 1, ps: 1800000504 }).startsWith('1 plan left · since '), true); assert.equal(plansText({ pl: 0, ps: null }), ''); assert.equal(plansText({}), '', 'no plans, no line'); assert.ok(!/estimate|eta|by /i.test(plansText({ pl: 6, ps: 1 })), 'no estimate');
+  const withPl = (pl) => BIG.map((m) => (m.n === 'p01' ? { ...m, pl, ps: 1800000504 } : m));
+  const ta = popScene(); ta.sc.set({ mods: withPl(6), style: 'cage', depth: 0, sel: null }); ta.flush(); ta.sc.menu = { g: 1, p: 0, pf: 0 }; ta.sc.draw(); ta.sc.set({ mods: withPl(6), style: 'cage', depth: 0, sel: 'p01', enter: ['p01'], info: { cells: [{ t: 'p01 · pack' }] } }); ta.sc.draw(); ta.flush(); ta.sc.draw();
+  assert.ok(ta.c.texts.join(' ').includes('6 plans left'), 'the floor says how many plans are left');
+  const tb = popScene(); tb.sc.set({ mods: withPl(0), style: 'cage', depth: 0, sel: null }); tb.flush(); tb.sc.menu = { g: 1, p: 0, pf: 0 }; tb.sc.draw(); tb.sc.set({ mods: withPl(0), style: 'cage', depth: 0, sel: 'p01', enter: ['p01'], info: { cells: [{ t: 'p01 · pack' }] } }); tb.sc.draw(); tb.flush(); tb.sc.draw();
+  assert.ok(!tb.c.texts.join(' ').includes('plans left') && !tb.c.texts.join(' ').includes('plan left'), 'none left: no line');
+  const rec = (t) => { const out = []; t.sc.ctx = new Proxy({ globalAlpha: 1, strokeStyle: '' }, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'stroke') return () => out.push(o.strokeStyle); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } }); return out; };
+  const pl = (dn) => [mod('a'), mod('z1', { p: true, loc: 'a', dn, s: 'planned' })];
+  for (const [dn, want] of [[false, false], [true, true]]) { const t = canvas({ now: () => 1e6 }); t.sc.set({ mods: pl(dn), style: 'cage', depth: 0, sel: null }); t.flush(); t.sc.menu = { g: 1, p: 0, pf: 0 }; t.sc.set({ mods: pl(dn), style: 'cage', depth: 0, sel: null }); t.sc.menu = { g: 0, p: 0, pf: 0 }; const out = rec(t); t.sc.draw(); assert.equal(out.includes(DONE_COL), want, 'a done plan is struck, an open one is not (dn=' + dn + ')'); }
 });

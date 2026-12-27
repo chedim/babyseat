@@ -160,3 +160,22 @@ fn needs_you_lists_the_agents_unanswered_component_messages_in_the_five_ws() {
     assert!(!r.starts_with("Error"), "{r}");
     wait("answered", || { let (t, _) = call(port, "needs_you", json!({})); if t.contains("nothing") { Some(()) } else { None } });
 }
+
+#[test]
+fn plan_done_marks_a_plan_done_and_stamps_when_and_refuses_an_unknown_or_finished_plan() {
+    let (_run, port) = seat("bc-plan");
+    let (t, e) = call(port, "entity_create", json!({"spec": "IdePlan:zeta", "props": {"kind": "pack", "description": "d", "location": "chat", "created": 1}}));
+    assert!(!e, "{t}");
+    let (t, e) = call(port, "plan_done", json!({"plan": "nothing"}));
+    assert!(e && t.starts_with("refused") && t.contains("nothing"), "{t}");
+    let (t, e) = call(port, "plan_done", json!({}));
+    assert!(e && t.contains("plan"), "{t}");
+    let (t, e) = call(port, "plan_done", json!({"plan": "zeta"}));
+    assert!(!e, "{t}");
+    wait("done", || { if read(port, "${'IdePlan:zeta'}['done']").to_lowercase() == "true" { Some(()) } else { None } });
+    let at = read(port, "${'IdePlan:zeta'}['done_at']");
+    assert!(at.parse::<f64>().unwrap() > 1.0e9, "done_at is the clock: {at}");
+    let (t, e) = call(port, "plan_done", json!({"plan": "zeta"}));
+    assert!(e && t.starts_with("refused") && t.contains("already"), "{t}");
+    assert_eq!(read(port, "${'IdePlan:zeta'}['done_at']"), at, "a refused call changed nothing");
+}
