@@ -382,11 +382,12 @@ export function popCells(v, m) {
   return c;
 }
 /** the RING PATTERN of a hat (docs/babycode.md, "Selecting a part previews the next level"): the selected component is the CENTRE cell and its sub-members grow around it in concentric square rings (ring 1 = the 8 neighbours, ring 2 the next 16, ...), each ring clockwise from its top-left, clipped to a window of POP_COLS x POP_ROWS cells (the parent grid minus one tile on each side) in which the centre sits at column 1, row 1; returns [{c, r}] (column and row relative to the centre) in filling order, the centre first */
-export function ringOrder(cols = POP_COLS, rows = POP_ROWS) {
+export function ringOrder(cols = POP_COLS, rows = POP_ROWS, mirror = false) {
   const cx = Math.floor((cols - 1) / 2), cy = Math.floor((rows - 1) / 2), out = [{ c: 0, r: 0 }], inside = (c, r) => c + cx >= 0 && c + cx < cols && r + cy >= 0 && r + cy < rows;
-  for (let k = 1; k <= Math.max(cols, rows); k++) {
-    const ring = []; for (let c = -k; c <= k; c++) ring.push({ c, r: -k }); for (let r = -k + 1; r <= k; r++) ring.push({ c: k, r }); for (let c = k - 1; c >= -k; c--) ring.push({ c, r: k }); for (let r = k - 1; r > -k; r--) ring.push({ c: -k, r });   // clockwise from the top-left
-    for (const q of ring) if (inside(q.c, q.r)) out.push(q);
+  for (let k = 1; k <= Math.max(cols, rows); k++) {   // each ring in OPPOSITE PAIRS through the centre, so the pattern is centrally symmetric after every second member (docs/babycode.md, "Where the members go"); PROPOSAL for k > 1: the pairs' first cells in the order c descending, |r| ascending, up before down (k = 1 is the operator's own order)
+    const reps = []; for (let c = -k; c <= k; c++) for (let r = -k; r <= k; r++) if (Math.max(Math.abs(c), Math.abs(r)) === k && (c > 0 || (c === 0 && r < 0))) reps.push({ c, r });
+    reps.sort((a, b) => b.c - a.c || Math.abs(a.r) - Math.abs(b.r) || a.r - b.r);
+    for (const q of reps) for (const z of [q, { c: -q.c || 0, r: -q.r || 0 }]) { const m = { c: mirror ? -z.c || 0 : z.c, r: z.r }; if (inside(m.c, m.r)) out.push(m); }
   }
   return out;
 }
@@ -459,8 +460,8 @@ function popOf(built, v, pop, scr) {
   let outer = { c: [fx, fy, fz], cw: cw0 * sc * grow, ch: ch0 * sc * grow, cells: o.cells };
   for (let d = 1; d < chain.length && !g; d++) {   // a nested grid: the selected cell of the grid outside is ITS centre, its members around it, smaller, inside that grid's rect and a little nearer
     const cell = outer.cells.find((c) => c.sel && !c.centre); if (!cell) break; const nn = chain[d], q = cell.q, qx = (q[0][0] + q[1][0]) / 2, qy = (q[0][1] + q[3][1]) / 2, cw1 = outer.cw * POP_INNER, ch1 = outer.ch * POP_INNER;
-    let icx = Math.max(outer.c[0] - WIN.l * outer.cw + WIN.l * cw1, Math.min(outer.c[0] + WIN.r * outer.cw - WIN.r * cw1, qx)), icy = Math.max(outer.c[1] - WIN.d * outer.ch + WIN.d * ch1, Math.min(outer.c[1] + WIN.u * outer.ch - WIN.u * ch1, qy)); const icz = Math.min(-POP_EYE, outer.c[2] + 0.3);
-    if (pop.lens) break; const o2 = ringHat(faces, geo, q, cell.id, icx, icy, icz, cw1, ch1, nn, col, st, d, d === deep && pop.off ? subCells(nn, POP_COLS * POP_ROWS - 1, pop.off) : null); outer = { c: [icx, icy, icz], cw: cw1, ch: ch1, cells: o2.cells };
+    let icx = Math.max(outer.c[0] - WIN.l * outer.cw + WIN.l * cw1, Math.min(outer.c[0] + WIN.r * outer.cw - WIN.r * cw1, qx)), icy = Math.max(outer.c[1] - WIN.d * outer.ch + WIN.d * ch1, Math.min(outer.c[1] + WIN.u * outer.ch - WIN.u * ch1, qy)); const icz = Math.min(-POP_EYE, outer.c[2] + 0.3); let cwn = cw1, chn = ch1; if (scr && !g) { const [fx2, fy2, sc2] = fitScreen(scr, icx, icy, icz, cw1, ch1); icx = fx2; icy = fy2; cwn = cw1 * sc2; chn = ch1 * sc2; }   /* a nested grid is nearer than its parent: it is fitted to the window too */
+    if (pop.lens) break; const o2 = ringHat(faces, geo, q, cell.id, icx, icy, icz, cwn, chn, nn, col, st, d, d === deep && pop.off ? subCells(nn, POP_COLS * POP_ROWS - 1, pop.off) : null); outer = { c: [icx, icy, icz], cw: cwn, ch: chn, cells: o2.cells };
   }
   geo.details = deepInfo(v, part.m); geo.chain = chain.length;
   return { faces, geo };
