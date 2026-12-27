@@ -150,6 +150,9 @@ Request.cm_at on-setter chat-message-sid:
     membrane::Chat:session[this.cm_sid]:message[id]:body = SemText(text: this.cm_text)
     membrane::Chat:session[this.cm_sid]:message[id]:body.mention = True
     membrane::Chat:main:time[id]:session[this.cm_sid] = ChatLine(chat: 'session:' + this.cm_sid)
+    -- a COMPONENT's chat (a session named `ide-<component>`, docs/babycode.md, "Per-component chats"): its message waits for the reactor like the main chat's, tagged with its chat (`about` in `waiting_now`), and the reply goes back into it (`chat-report`)
+    FOR w IN ([1] if startswith(this.cm_sid, 'ide-') else []):
+      membrane::Chat:main.waiting = concat(${'membrane::Chat:main'}['waiting'] or [], ['membrane::Chat:session:' + this.cm_sid + ':message:' + id])
     ('Doorbell:chat').at = clock
     this.cm_id = id
 Request.cm_at on-setter chat-message:
@@ -255,7 +258,7 @@ Request.r_session getter:
   ELSE WHEN this.cm_events: this.cm_stream
   ELSE: this.cm_get
 -- THE PERSON'S MESSAGES THE CHAT HAS NOT ANSWERED (the main chat): a list, oldest first, each `{eid, text, sent_by, at, recalled}`, those written after the latest reactor stamp (`last_reply_at`); a message that comes while the model works is added. `Vm:<ns>.unprocessed` (link.c1f) is the newest; a Reactor that is the chat sees the list in `IN`.
-Chat.waiting_now getter: [{'eid': m, 'text': str(${m}['text'] or ''), 'sent_by': str(${m}['speaker']), 'at': ${m}['at'], 'recalled': str(${m + ':body'}['reminds'] or '')} for m in (this.waiting or ([this.last_person] if this.last_person != None else [])) if (this.last_reply_at == None or this.last_reply_at < ${m}['at'])] if this.eid == 'membrane::Chat:main' else []
+Chat.waiting_now getter: [{'eid': m, 'text': str(${m}['text'] or ''), 'sent_by': str(${m}['speaker']), 'at': ${m}['at'], 'recalled': str(${m + ':body'}['reminds'] or ''), 'about': str(${m}['sid'] or '')} for m in (this.waiting or ([this.last_person] if this.last_person != None else [])) if (this.last_reply_at == None or this.last_reply_at < ${m}['at'])] if this.eid == 'membrane::Chat:main' else []
 -- THE LAST TURNS (docs/reactor.md, "The chat stage"): who said what, the text only, oldest first; the staged question shows them so the model need not read the message entities to know what was just said. The count is a proposal, not approved
 Chat.recent_n getter: 6
 Chat.recent getter: [str(${m}['speaker']) + ': ' + str(${m}['text'] or '') for m in tail([x for x in (this.members or []) if ${x}['via'] != 'account'], this.recent_n)]

@@ -50,9 +50,10 @@ fn start_ex(dir: &std::path::Path, facts: &[String], without: &[&str]) -> Run {
     let port: u16 = line.rsplit(':').next().unwrap().trim().parse().unwrap();
     Run { child, _lines: rx, port, dir: dir.to_path_buf() }
 }
-fn read(run: &Run, spec: &str, prop: &str) -> String {
+fn read(run: &Run, spec: &str, prop: &str) -> String { run_code(run, &format!("${{'{}'}}['{}']", spec, prop)) }
+fn run_code(run: &Run, code: &str) -> String {
     let token = std::fs::read_to_string(run.dir.join("admin.token")).unwrap();
-    let body = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "run_cliff", "arguments": {"code": format!("${{'{}'}}['{}']", spec, prop)}}}).to_string();
+    let body = json!({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "run_cliff", "arguments": {"code": code}}}).to_string();
     let mut s = TcpStream::connect(("127.0.0.1", run.port)).unwrap();
     s.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
     s.write_all(format!("POST /mcp HTTP/1.1\r\nHost: t\r\nAuthorization: Bearer {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}", token.trim(), body.len()).as_bytes()).unwrap();
@@ -335,4 +336,44 @@ fn the_seat_starts_knowing_claude_code_and_only_its_token_speaks_as_it() {
     // a token for a reserved name is not a participant
     let seat = send_with(&run, &minted(&run, "reactor"), "i am the seat", None);
     assert!(read(&run, &eid(&seat, ""), "sent_by").contains("null"), "{}", read(&run, &eid(&seat, ""), "sent_by"));
+}
+
+// ---- a component's own chat (docs/babycode.md, "Per-component chats"): a session `ide-<component>` the reactor sees tagged, answered in place ----
+fn send_sid(run: &Run, sid: &str, text: &str) -> String {
+    let (st, body) = authed(run, "POST", "/membrane/chat/message", &json!({"text": text, "sid": sid}).to_string());
+    assert_eq!(st, 202, "{body}");
+    serde_json::from_str::<J>(&body).unwrap()["id"].as_str().unwrap().to_string()
+}
+#[test]
+fn a_message_in_a_component_chat_is_unanswered_tagged_with_its_chat_and_never_in_the_project_chat() {
+    let (run, _n, _peer) = seat_with_grants("ms-ide-seen", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    let id = send_sid(&run, "ide-boot", "why is boot slow");
+    let w = read(&run, "membrane::Chat:main", "unanswered");
+    assert!(w.contains("why is boot slow") && w.contains("ide-boot"), "the reactor sees it, tagged with the component's chat: {w}");
+    assert!(read(&run, &format!("membrane::Chat:session:ide-boot:message:{id}"), "text").contains("why is boot slow"), "it is a message of its own chat");
+    assert!(!read(&run, "membrane::Chat:main", "last").contains(&id), "it is not the project chat's last message");
+    let _ = send(&run, "a project question");
+    let (_s, main) = authed(&run, "GET", "/membrane/chat/messages?limit=10", "");
+    assert!(!main.contains("why is boot slow"), "the project chat's history does not show it: {main}");
+}
+#[test]
+fn the_reply_to_a_component_message_goes_into_that_component_chat() {
+    let (run, _n, mut peer) = seat_with_grants("ms-ide-reply", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    let _ = send_sid(&run, "ide-boot", "why is boot slow");
+    reactor_reply(&mut peer, "one", "boot loads every pack");
+    let end = Instant::now() + Duration::from_secs(30);
+    let members = loop {
+        let m = read(&run, "membrane::Chat:main", "unanswered");
+        if !m.contains("why is boot slow") || Instant::now() > end { break m; }
+        std::thread::sleep(Duration::from_millis(100));
+    };
+    assert!(!members.contains("why is boot slow"), "it is answered (the main chat's rule: a later reply clears it): {members}");
+    let own = run_code(&run, "[m.text for m in instances('ChatMessage') if startswith(m.eid, 'membrane::Chat:session:ide-boot:message:') and m.sent_by == 'reactor']");
+    assert!(own.contains("boot loads every pack"), "the answer is a message of the component's chat: {own}");
+    assert!(!read(&run, "membrane::Chat:main", "members").contains("session:"), "and not one of the project chat's members");
+    let (_s2, main) = authed(&run, "GET", "/membrane/chat/messages?limit=10", "");
+    assert!(!main.contains("boot loads every pack"), "and not in the project chat: {main}");
+    assert!(!read(&run, "membrane::Chat:main", "unanswered").contains("why is boot slow"), "it is answered (the main chat's rule: a later reply clears it)");
 }
