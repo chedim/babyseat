@@ -321,8 +321,8 @@ Found on the live seat (real `Input.dispatchKeyEvent` against the page, a part w
 | Ctrl-d / Ctrl-u | half a page of rows down / up | BUILT |
 | zz | centre the frame's page / row | NOT BUILT: the wall has no scroll offset, the frame is always where it is (nothing to centre) |
 | v / V | visual mode / select the whole row of the frame | BUILT |
-| / ? n N * | search forward / back / repeat / name under frame | `/`, `n`, `N` BUILT earlier; `?` and `*` NOT BUILT (next group) |
-| m{a-z} '{a-z} '' Ctrl-o Ctrl-i | marks and the jump list | NOT BUILT (next group) |
+| / ? n N * | search forward / backward / repeat / name under frame | BUILT (`?` searches backward and `n` then goes backward; `*` sets the search to the framed name and jumps to its next match) |
+| m{a-z} '{a-z} '' Ctrl-o Ctrl-i | marks and the jump list | BUILT (the floor Back / Forward cells for the jump list are NOT built) |
 | : | command line | NOT BUILT (next group) |
 | i | open the chat | BUILT |
 | u . registers macros | undo, repeat, registers, macros | NOT BUILT (need chat-driven edits; not trivial) |
@@ -332,3 +332,9 @@ PROPOSALS (where vim is ambiguous in a 2D tiled grid): `w` / `b` walk groups, no
 ## Visual mode
 
 `v` anchors at the frame's tile and puts it in the bulk set; every motion (arrows, h j k l, counts, gg / G, H M L, 0 $, w b, { }) then extends the rectangle between the anchor and the frame exactly as Shift+arrows do (moving back drops what the block added). `v` again ends the mode and keeps the set; Escape ends it and the host's Escape then clears the set (the usual first Escape). Space inside visual mode still toggles single tiles. `V` selects the whole row of the frame (no mode). Visual mode is a wall-grid mode: `v` / `V` do nothing while the list or a raised grid has the frame. A level change ends it.
+
+## Marks, the jump list, backward search
+
+- **Marks.** `m{a-z}` stores the NAME of the framed part under the letter; `'{a-z}` jumps to it (the first group that holds the name; the page and the frame follow). A mark is per canvas and kept across levels; a name that is not on the level you are in is a no-op.
+- **The jump list.** A jump is `gg`, `G`, `12G`, a mark jump and `*`. Each records where you were. `Ctrl-O` / `''` go back, `Ctrl-I` forward; names that are not on this level are skipped. No Back / Forward cells on the floor yet (not built; flagged: the floor's cell machinery has no click target for them).
+- **`?`.** `?` opens the search field backward: the frame follows the nearest match at or before where it began; `n` then goes backward, `N` forward. PROPOSAL, CONFLICT: `?` used to open this key sheet; on a cage the sheet is now `F1` (`?` still opens it where there is no cage).

@@ -780,7 +780,7 @@ export const KEYS = [['Arrows', 'move the frame over what is on screen at the de
 
 /** is a text field that is shown the focus owner (then the keys are its, not the canvas's)? */
 /** the vim keymap: key sequence -> action name (docs/babycode.md, "Keys: the vim set"); the board's own `keys` (IdeBoard.keymap) wins, this is the fallback */
-export const KEYMAP = { h: 'left', j: 'down', k: 'up', l: 'right', 'g g': 'first', G: 'last', H: 'pageTop', M: 'pageMid', L: 'pageBottom', 0: 'colFirst', '^': 'colFirst', $: 'colLast', w: 'groupNext', b: 'groupPrev', '}': 'pageNext', '{': 'pagePrev', 'C-f': 'pageNext', 'C-b': 'pagePrev', 'C-d': 'halfDown', 'C-u': 'halfUp', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' };
+export const KEYMAP = { h: 'left', j: 'down', k: 'up', l: 'right', 'g g': 'first', G: 'last', H: 'pageTop', M: 'pageMid', L: 'pageBottom', 0: 'colFirst', '^': 'colFirst', $: 'colLast', w: 'groupNext', b: 'groupPrev', '}': 'pageNext', '{': 'pagePrev', 'C-f': 'pageNext', 'C-b': 'pagePrev', 'C-d': 'halfDown', 'C-u': 'halfUp', ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down', 'm *': 'setMark', "' *": 'jumpMark', "' '": 'jumpBack', 'C-o': 'jumpBack', 'C-i': 'jumpFwd', '*': 'searchWord' };
 const HJKL = { h: 'ArrowLeft', j: 'ArrowDown', k: 'ArrowUp', l: 'ArrowRight' };
 const typedIn = () => { const a = globalThis.document && globalThis.document.activeElement; return !!(a && a.closest && a.closest('input, textarea, select, [contenteditable]') && (!a.getClientRects || a.getClientRects().length)); };
 /** the grid (columns, page size, camera numbers) is module state set by `setGrid(W, H)`: every entry of a canvas first sets ITS OWN window's grid, so two canvases of different sizes never see each other's (`ShipCanvas.prototype.grid`) */
@@ -1042,8 +1042,8 @@ export class ShipCanvas {
   /** search (docs/babycode.md, "Search"): `/` opens the field, the matches (a case-insensitive substring of the part's name) are ringed live and counted `M of T` over the group; Enter jumps the frame to the first match at or after it and closes the field; n / N step through the matches of the group in its order (wrapping, across pages) while the search is active; the first Escape clears it */
   findNames() { const M = this.built && this.built.menu, g = M && M.groups[Math.min(this.menu.g, M.groups.length - 1)]; return g ? g.ids.map((id) => this.built.parts[id].m.n) : []; }
   findHits() { const all = this.findNames(), q = this.fq.toLowerCase(); return { all, at: q ? all.map((n, i) => (n.toLowerCase().includes(q) ? i : -1)).filter((i) => i >= 0) : [] }; }
-  findOpen() { if (!this.finder) return; this.fstart = { menu: { ...this.menu }, frame: { ...(this.frame || { c: 0, r: 0 }) }, i: this.findCur() }; this.finder.open(this.fq); this.fopen = true; this.findSet(this.fq); }
-  findSet(q) { this.fq = q || ''; const h = this.findHits(), st = this.fopen && this.fstart; if (st) { if (this.fq && h.at.length) this.findGo(h.at.find((x) => x >= st.i) ?? h.at[0]); else { this.menu = { ...this.menu, p: st.menu.p }; this.frame = { ...st.frame }; } }   /* incremental: the frame follows the first match from where the search began (the page too); no match: back where it began */
+  findOpen(back) { if (!this.finder) return; this.fback = !!back; this.fstart = { menu: { ...this.menu }, frame: { ...(this.frame || { c: 0, r: 0 }) }, i: this.findCur() }; this.finder.open(this.fq); this.fopen = true; this.findSet(this.fq); }
+  findSet(q) { this.fq = q || ''; const h = this.findHits(), st = this.fopen && this.fstart; if (st) { if (this.fq && h.at.length) this.findGo(this.fback ? ([...h.at].reverse().find((x) => x <= st.i) ?? h.at[h.at.length - 1]) : (h.at.find((x) => x >= st.i) ?? h.at[0])); else { this.menu = { ...this.menu, p: st.menu.p }; this.frame = { ...st.frame }; } }   /* incremental: the frame follows the first match from where the search began (the page too); no match: back where it began */
     if (this.finder) this.finder.text(this.fq ? h.at.length + ' of ' + h.all.length : ''); this.invalidate(); }
   findClose(clear, restore) { if (restore && this.fstart) { this.menu = { ...this.menu, p: this.fstart.menu.p }; this.frame = { ...this.fstart.frame }; } this.fopen = false; if (clear) this.fq = ''; if (this.finder) { this.finder.close(); if (clear) this.finder.text(''); } if (this.cv.focus) this.cv.focus(); this.invalidate(); }
   /** put the frame on the tile at group position i (the page too) */
@@ -1110,12 +1110,16 @@ export class ShipCanvas {
     if (k === 'Escape') { if (this.visual) { this.visual = false; this.anch = null; }  const had = p.n || p.seq; this.pend = null; if (had) this.invalidate(); return !!had; }
     if (!e.ctrlKey && e.shiftKey && k.startsWith('Arrow')) { this.pend = null; return false; }
     const tok = (e.ctrlKey ? 'C-' : '') + k;
-    if (p.seq) { const a = km[p.seq + ' ' + tok]; p.seq = ''; if (a) return this.vimAct(a, p, e); }
+    if (p.seq) { const a = km[p.seq + ' ' + tok] || (/^[a-z]$/.test(k) && !e.ctrlKey ? km[p.seq + ' *'] : null); p.seq = ''; this.vlet = k; if (a) return this.vimAct(a, p, e); }
     if (!e.ctrlKey && /^[0-9]$/.test(k) && (k !== '0' || p.n)) { p.n += k; this.invalidate(); return true; }
     if (Object.keys(km).some((q) => q.startsWith(tok + ' '))) { p.seq = tok; this.invalidate(); return true; }
     if (km[tok]) return this.vimAct(km[tok], p, e);
     const had = p.n || p.seq; this.pend = null; if (had) this.invalidate(); return false;
   }
+  /** the jump list (Ctrl-O back, Ctrl-I forward) and the marks: positions are part NAMES of the level; a jump goes to the first group that holds the name; the list is per canvas and kept across levels (a name not on this level is skipped) */
+  pushJump() { const cur = this.frameName(), jl = this.jl || (this.jl = []); if (this.ji !== undefined && this.ji < jl.length) jl.length = this.ji + 1; if (cur && jl[jl.length - 1] !== cur) jl.push(cur); this.ji = jl.length; }
+  jumpTo(name) { const M = this.built && this.built.menu; if (!M) return false; for (let gi = 0; gi < M.groups.length; gi++) { const i = M.groups[gi].ids.findIndex((id) => this.built.parts[id].m.n === name); if (i >= 0) { this.menu = { g: gi, p: Math.floor(i / PAGE) }; this.tape = null; this.findGo(i); return true; } } return false; }
+  jumpStep(d) { const jl = this.jl || []; if (this.ji === undefined) this.ji = jl.length; if (d < 0 && this.ji >= jl.length) { const cur = this.frameName(); if (cur && jl[jl.length - 1] !== cur) jl.push(cur); this.ji = jl.length - 1; } let j = this.ji + d; while (j >= 0 && j < jl.length && !this.jumpTo(jl[j])) j += d; if (j >= 0 && j < jl.length) this.ji = j; this.invalidate(); }
   /** visual mode: `v` anchors at the frame, every motion extends the block (the bulk selection) as Shift+arrows do, `v` or Escape ends it (the host's Escape then clears the set); `V` selects the whole row of the frame */
   visualKey(k) {
     const M = this.built.menu, g = M.groups[Math.min(this.menu.g, M.groups.length - 1)]; if (!g) return; const f = this.frame || (this.frame = { c: 0, r: 0 }), X = (this.tape ? this.tape.to : this.menu.p) * NC;
@@ -1131,13 +1135,17 @@ export class ShipCanvas {
     if (arrow) { if (!n && !p.seq && e.key === arrow) return false; for (let i = 0; i < Math.max(1, n); i++) this.key({ key: arrow, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, synth: true, preventDefault() {} }); this.invalidate(); return true; }
     const ring = this.popGeo && this.popGeo.hats.length && this.v && this.v.sel && !this.listFocus, g = M.groups[Math.min(this.menu.g, M.groups.length - 1)];
     if (!g) return true; const pages = pagesOf(g), pg = this.menu.p, onPage = Math.min(PAGE, g.n - pg * PAGE), rows = Math.max(1, Math.ceil(onPage / NC)), f = this.frame || (this.frame = { c: 0, r: 0 }), lastC = (r) => Math.min(NC, onPage - r * NC) - 1;
+    if (a === 'setMark') { const nm = this.frameName(); if (nm) (this.marks || (this.marks = {}))[this.vlet] = nm; this.invalidate(); return true; }
+    if (a === 'jumpMark') { const nm = this.marks && this.marks[this.vlet]; if (nm) { this.pushJump(); this.jumpTo(nm); } return true; }
+    if (a === 'jumpBack') { this.jumpStep(-1); return true; } if (a === 'jumpFwd') { this.jumpStep(1); return true; }
+    if (a === 'searchWord') { const nm = this.frameName(); if (nm) { this.fq = nm.toLowerCase(); this.fback = false; if (this.finder) this.finder.text(this.findHits().at.length + ' of ' + g.n); this.pushJump(); this.findStep(1); } return true; }
     if (this.listFocus && (a === 'first' || a === 'last')) { this.goGroup(a === 'first' ? 0 : M.groups.length - 1); return true; }
     if (ring && (a === 'first' || a === 'last' || a === 'colFirst' || a === 'colLast')) {
       const h = this.popGeo.hats[this.popGeo.hats.length - 1], rf = this.ringFrame(h), cs = h.cells.filter((c) => c.k !== 'more'), row = cs.filter((c) => c.rc.r === rf.r);
       const to = a === 'first' ? (cs[1] || cs[0]) : a === 'last' ? cs[cs.length - 1] : row.reduce((m, c) => (a === 'colFirst' ? (c.rc.c < m.rc.c ? c : m) : (c.rc.c > m.rc.c ? c : m)), row[0] || cs[0]); if (to) { rf.c = to.rc.c; rf.r = to.rc.r; } this.invalidate(); return true;
     }
     const nth = (i) => { i = Math.max(0, Math.min(g.n - 1, i)); const pp = Math.floor(i / PAGE), k = i % PAGE; if (pp !== this.menu.p) this.pageStep(pp - this.menu.p); this.frame = { c: k % NC, r: Math.floor(k / NC) }; this.listFocus = false; };
-    if (a === 'first') nth(n ? n - 1 : 0); else if (a === 'last') nth(n ? n - 1 : g.n - 1);
+    if (a === 'first') { this.pushJump(); nth(n ? n - 1 : 0); } else if (a === 'last') { this.pushJump(); nth(n ? n - 1 : g.n - 1); }
     else if (a === 'pageTop') f.r = 0; else if (a === 'pageBottom') f.r = rows - 1; else if (a === 'pageMid') f.r = Math.floor((rows - 1) / 2);
     else if (a === 'colFirst') f.c = 0; else if (a === 'colLast') f.c = lastC(f.r);
     else if (a === 'halfDown') f.r = Math.min(rows - 1, f.r + Math.max(1, Math.floor(NR / 2)) * Math.max(1, n)); else if (a === 'halfUp') f.r = Math.max(0, f.r - Math.max(1, Math.floor(NR / 2)) * Math.max(1, n));
@@ -1176,10 +1184,10 @@ export class ShipCanvas {
     if (k === 'i' && !e.ctrlKey && !e.metaKey && !e.altKey && this.opt.ontalk) { if (e.preventDefault) e.preventDefault(); this.opt.ontalk(); return true; }   // i opens the chat on demand (the host: ui/chat_hide.js)
     if (this.built && this.built.cage && this.inside()) {
       if (this.help) { this.help = false; this.invalidate(); return true; }   // any key closes the cheat-sheet
-      if (k === '?') { this.help = true; this.invalidate(); return true; }
+      if ((k === '?' && !(this.built && this.built.menu)) || k === 'F1') { this.help = true; this.invalidate(); return true; }
       if (e.shiftKey && (k === 'J' || k === 'K')) { if (k === 'J') { const en = { ...e, key: 'Enter' }; if (this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) this.ringKey('Enter', en); else if (this.built.menu) this.gridKey('Enter', en); }   /* exactly Enter, on the frame */ else if (this.built.depth > 0 && this.opt.onopen) { if (e.preventDefault) e.preventDefault(); this.opt.onopen(null); } return true; }   /* Shift+J goes in (as Enter on the selected tile), Shift+K goes one level out; plain h j k l are not keys */
-      if (k === '/' && !e.ctrlKey && !e.metaKey && !e.altKey && this.built.menu) { if (e.preventDefault) e.preventDefault(); this.findOpen(); return true; }
-      if (this.fq && !this.fopen && (k === 'n' || k === 'N') && !e.ctrlKey && !e.metaKey && !e.altKey) { if (e.preventDefault) e.preventDefault(); this.findStep(k === 'N' ? -1 : 1); return true; }
+      if ((k === '/' || k === '?') && !e.ctrlKey && !e.metaKey && !e.altKey && this.built.menu) { if (e.preventDefault) e.preventDefault(); this.findOpen(k === '?'); return true; }   /* `?` searches BACKWARD (vim); the help sheet is F1 on a cage (PROPOSAL) */
+      if (this.fq && !this.fopen && (k === 'n' || k === 'N') && !e.ctrlKey && !e.metaKey && !e.altKey) { if (e.preventDefault) e.preventDefault(); this.findStep((k === 'N' ? -1 : 1) * (this.fback ? -1 : 1)); return true; }
       if (this.fq && k === 'Escape') { this.findClose(true); return true; }   /* the first Escape clears the search, then the usual order */
       if (k.startsWith('Arrow') && e.shiftKey && this.built.menu && !(this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) && !this.listFocus) { this.blockKey(k, e); return true; }   /* Shift+arrow: the block mode (bulk set) */
       if (!(k === 'Shift')) this.anch = null;   /* any other key ends a block: the set is kept */
