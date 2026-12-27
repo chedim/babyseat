@@ -153,11 +153,28 @@ NowView.surround_style on-setter ide-surround-attr:
   WHEN this.surround_style != None:
     ('DomNode:now:root').data-surround = this.surround_style
 
+-- the style switch (docs/babyide.md): a button per style of the graph list, the one in force pressed; a press writes `NowView:main.surround`
+IdeView.styleui getter:
+  WHEN not this.son: {'on': False}
+  ELSE: {'on': True, 'btns': [{'k': 'DomNode:ide:sty:' + str(s), 't': str(s), 'p': 'true' if s == ${'NowView:main'}['surround_style'] else 'false'} for s in ${'NowView:main'}['surrounds']]}
+IdeView.styleui on-setter ide-style-ui:
+  WHEN ${this.styleui}['on'] == True:
+    FOR c IN ${this.styleui}['btns']:
+      (${c}['k']).parent = 'DomNode:ide:sty'
+      (${c}['k']).tag = 'button'
+      (${c}['k']).type = 'button'
+      (${c}['k']).class = 'ide-chip'
+      (${c}['k']).text = ${c}['t']
+      (${c}['k']).aria-pressed = ${c}['p']
+DomNode.clicked on-setter ide-style-click:
+  WHEN startswith(this.eid, 'DomNode:ide:sty:') and this.clicked != None:
+    ('NowView:main').surround = after(this.eid, 'DomNode:ide:sty:')
+
 -- the station is drawn once the home ui (now_view.c1f) is: a canvas under the centre panel (the same full-viewport rule as the graph scene's), the graph scene hidden and told so (`NowView.surround`), and the filter, the legend and the list of parts in a corner
 NowView.on on-setter station-draw:
   WHEN this.on == True and not ${'IdeView:main'}['son']:
-    this.surround = 'station'
-    ('DomNode:now:root').data-surround = 'station'
+    this.surround = this.surround or 'station'
+    ('DomNode:now:root').data-surround = this.surround_style or 'station'
     ('DomNode:now:world').hidden = True
     ('DomNode:ide:sroot').tag = 'div'
     ('DomNode:ide:sroot').class = 'ide-corner'
@@ -173,6 +190,15 @@ NowView.on on-setter station-draw:
     ('DomNode:ide:sbar').parent = 'DomNode:ide:sroot'
     ('DomNode:ide:sbar').tag = 'div'
     ('DomNode:ide:sbar').class = 'ide-bar'
+    ('DomNode:ide:styl').parent = 'DomNode:ide:sroot'
+    ('DomNode:ide:styl').tag = 'span'
+    ('DomNode:ide:styl').class = 'ide-leg'
+    ('DomNode:ide:styl').text = 'Look'
+    ('DomNode:ide:sty').parent = 'DomNode:ide:sroot'
+    ('DomNode:ide:sty').tag = 'div'
+    ('DomNode:ide:sty').class = 'ide-bar'
+    ('DomNode:ide:sty').role = 'group'
+    ('DomNode:ide:sty').aria-label = 'Look of the surround'
     ('DomNode:ide:ship').parent = 'DomNode:now:root'
     ('DomNode:ide:ship').before = 'DomNode:now:main'
     ('DomNode:ide:ship').tag = 'canvas'

@@ -205,4 +205,15 @@ scenario('the hovered part is written to Station:main.hover (its name, none on l
   w.write(SHIP, 'hovered', { id: 'a', time: w.t + 4 }); w.write(SHIP, 'picked', { id: 'a', time: w.t + 5 }); assert.equal(w.n('IdeView:main').sel, 'a'); assert.equal(w.n('Station:main').hover, 'a');
 });
 
+scenario('the style switch: one button per surround of the graph list, the one in force is pressed, a press writes NowView:main.surround, the canvas switches and the selection stays', () => {
+  const w = home(), L = w.n('NowView:main').surrounds, B = (k) => 'DomNode:ide:sty:' + k;
+  assert.deepEqual(L, ['station', 'building']);
+  for (const k of L) { assert.equal(w.n(B(k)).tag, 'button'); assert.equal(w.n(B(k)).type, 'button'); assert.equal(w.n(B(k)).text, k); assert.equal(w.n(B(k))['aria-pressed'], k === 'station' ? 'true' : 'false'); }
+  w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); assert.equal(w.n(SHIP).ship.sel, 'a');
+  w.write(B('building'), 'clicked', w.t + 2);
+  assert.equal(w.n('NowView:main').surround, 'building'); assert.equal(w.n(SHIP).ship.style, 'building'); assert.equal(w.n(SHIP).ship.sel, 'a', 'the selection stays');
+  assert.equal(w.n(B('building'))['aria-pressed'], 'true'); assert.equal(w.n(B('station'))['aria-pressed'], 'false');
+  w.write(B('station'), 'clicked', w.t + 3); assert.equal(w.n(SHIP).ship.style, 'station'); assert.equal(w.n('NowView:main').surround, 'station');
+});
+
 console.log(n + ' scenarios passed');

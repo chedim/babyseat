@@ -83,6 +83,12 @@ try {
   assert.equal(st.view, 'now', 'the component page is in the same centre panel'); assert.equal(st.topic, 'IdeModule:' + at.name); assert.equal(st.stack.length, 1); assert.equal(st.back, true);
   const tp = await call('api.topic()'); assert.equal(tp.hidden, false); assert.match(tp.text, new RegExp(at.name.replace(/[-.]/g, '.'))); assert.ok(!tp.draft, 'the composer stays empty');
   await shot('component.png'); await shot('station-selected.png');
+  // the switch in the corner: real buttons, a real click on 'building' switches the canvas and keeps the selection
+  const sw = await call(`(() => [...document.querySelectorAll('.ide-corner [role=group] button')].map((b) => [b.textContent, b.getAttribute('aria-pressed')]))()`); assert.deepEqual(sw, [['station', 'true'], ['building', 'false']]);
+  const bp = await call(`(() => { const r = [...document.querySelectorAll('.ide-corner [role=group] button')][1].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
+  await mouse('mouseMoved', bp[0], bp[1], { buttons: 0 }); await mouse('mousePressed', bp[0], bp[1]); await mouse('mouseReleased', bp[0], bp[1]); await sleep(500);
+  assert.equal(await call('api.ship().built.style'), 'building', 'a click on the switch draws the building'); assert.equal(await call('api.ship().v.sel'), at.name, 'the selection stays');
+  await shot('switch.png'); await call(`(() => api.pack('NowView:main', 'surround', 'station'))()`); await sleep(400);
   // the style of the surround is chosen from the graph: writing NowView:main.surround redraws the same canvas as the building, with no restart and the selection kept; an unknown value is the station
   await call(`(() => api.pack('NowView:main', 'surround', 'building'))()`); await sleep(500);
   assert.equal(await call('api.ship().v.style'), 'building'); assert.equal(await call('api.ship().built.style'), 'building'); assert.equal(await call('api.ship().v.sel'), at.name, 'the selection stays'); assert.equal((await call('api.state()')).topic, 'IdeModule:' + at.name, 'and the component page stays');
