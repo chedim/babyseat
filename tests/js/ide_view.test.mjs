@@ -248,6 +248,13 @@ scenario('space on the canvas returns to the start: the stack is unwound to the 
   const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.write(SHIP, 'opened', { id: 'a', time: w.t + 2 }); assert.equal(w.n('Shell:main').topic, 'IdeIn:a');
   w.write(SHIP, 'key', { key: ' ', time: w.t + 3 }); assert.equal(w.n('Shell:main').stack.length, 0); assert.equal(w.n(SHIP).ship.sel, null); assert.equal(w.n(SHIP).ship.depth, 0); assert.equal(w.n('DomNode:ide:crumb').text, 'Project');
 });
+scenario('dependency labels: a selected part carries its links; a label click (picked with push) selects the target and pushes one more entry; Back returns to the previous selection', () => {
+  const w = home(), st = () => w.n('Shell:main'), selOf = () => w.n(SHIP).ship.sel; w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 });
+  const lk = w.n(SHIP).ship.links; assert.deepEqual(lk.filter((x) => x.d === 'out').map((x) => x.n), ['cliffvm']); assert.deepEqual(lk.filter((x) => x.d === 'in').map((x) => x.n).sort(), ['b', 'x']);
+  w.write(SHIP, 'picked', { id: 'b', time: w.t + 2, push: true }); assert.equal(selOf(), 'b'); assert.equal(st().stack.length, 2, 'a label click is one more focus step'); assert.equal(st().topic, 'IdeModule:b');
+  w.write('DomNode:shell:back', 'clicked', w.t + 3); assert.equal(st().topic, 'IdeModule:a'); assert.equal(selOf(), 'a', 'Back returns to the previous selection');
+  w.write('DomNode:shell:back', 'clicked', w.t + 4); assert.equal(selOf(), null); assert.ok(w.n(SHIP).ship.links == null, 'no links without a selection');
+});
 scenario('a click on the part whose page is already in front pushes nothing again (a double-click is two clicks and an enter)', () => {
   const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.write(SHIP, 'picked', { id: 'a', time: w.t + 2 }); w.write(SHIP, 'picked', { id: 'a', time: w.t + 3 });
   assert.equal(w.n('Shell:main').stack.length, 1); w.write(SHIP, 'picked', { id: 'b', time: w.t + 4 }); assert.equal(w.n('Shell:main').stack.length, 1, 'another part replaces the page (the stack does not grow)');

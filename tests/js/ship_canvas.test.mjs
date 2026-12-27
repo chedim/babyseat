@@ -311,6 +311,14 @@ scenario('a level step is a PEEL, not a zoom: the field of view and the eye neve
   const st = canvas({}); st.sc.set(L1); st.flush(); st.sc.draw(); t.sc.draw(); assert.equal(t.sc.last.faces, st.sc.last.faces, 'the last frame equals the static layer');
   t.sc.set(L0); assert.ok(t.sc.peel && t.sc.peel.dir === 'out', 'going out peels in reverse'); n = 0; while (t.raf.length && n++ < 200) t.raf.shift()(); assert.equal(t.sc.peel, null);
 });
+scenario('cage labels: while a part is selected its dependencies are name chips (out and in); a click on a chip selects that component with a push; no chips without a selection or links', () => {
+  const picks = [], t = canvas({ picks }), texts = []; const V = { mods: MODS, style: 'cage', sel: 'pack_3', links: [{ n: 'pack_2', d: 'out' }, { n: 'pack_4', d: 'in' }] };
+  t.sc.ctx = new Proxy(t.sc.ctx, { get: (o, k) => (k === 'fillText' ? (x, a, b) => texts.push(x) : o[k]), set: (o, k, v) => { o[k] = v; return true; } }); t.sc.set(V); t.flush(); t.sc.draw();
+  assert.ok(texts.some((x) => x.includes('pack_2') && x.includes('->')) && texts.some((x) => x.includes('pack_4') && x.includes('<-')), 'both chips are drawn: ' + texts.filter((x) => /pack_[24]/.test(x)));
+  const chip = t.sc.chips.find((c) => c.n === 'pack_4'); assert.ok(chip); const cx = chip.x + 2, cy = chip.y + 2;
+  const pk = t.sc.opt.onpick; t.sc.opt.onpick = (n, push) => picks.push([n, push]); t.ev.pointerdown({ clientX: cx, clientY: cy }); t.ev.pointerup({ clientX: cx, clientY: cy }); t.ev.click({ detail: 1, clientX: cx, clientY: cy }); assert.deepEqual(picks, [['pack_4', true]], 'a chip click selects with a push');
+  texts.length = 0; t.sc.set({ ...V, sel: null, links: undefined }); t.sc.draw(); assert.ok(!texts.some((x) => x.includes('->')), 'no chips without a selection'); assert.deepEqual(t.sc.chips, []);
+});
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; OUT(t.sc, { tx: p.top[0], tz: p.top[2] }); t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
   const run = (t) => { let n = 0; while (t.raf.length && n++ < 400) t.flush(); return n; };

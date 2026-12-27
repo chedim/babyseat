@@ -133,7 +133,7 @@ IdeView.shipv getter:
   WHEN not this.son: None
   ELSE WHEN this.inn != None and this.inrow != None and this.incl != None: {'mods': [{'n': g, 'l': 1, 'k': 'prop', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(g) + ' · property', str(this.incl) + ' · ' + str(this.inn)]} for g in (([${c}['g'] for c in (${this.inrow}['classes'] or []) if ${c}['n'] == this.incl] or [[]])[0])], 'sel': None, 'pick': None, 'depth': 2, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
   ELSE WHEN this.inn != None and this.inrow != None: {'mods': [{'n': ${c}['n'], 'l': 1, 'k': 'class', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${c}['n']) + ' · class', 'Properties: ' + str(len(${c}['g'] or [])), join(${c}['g'] or [], ' ')]} for c in (${this.inrow}['classes'] or [])], 'sel': this.csel, 'pick': None, 'depth': 1, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
-  ELSE: {'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0} for m in this.mods], 'sel': this.sel, 'pick': this.pick, 'depth': 0, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
+  ELSE: {'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0} for m in this.mods], 'sel': this.sel, 'pick': this.pick, 'links': this.links, 'depth': 0, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
 IdeView.shipv on-setter ide-ship-value:
   WHEN this.son:
     ('DomNode:ide:ship').ship = this.shipv
@@ -257,7 +257,7 @@ DomNode.picked on-setter ide-ship-pick:
     ('DomNode:ide:snote').text = 'The station cannot draw here (' + str(${this.picked}['error']) + '): the chat and the Map tab still work.'
     ('DomNode:ide:snote').hidden = False
   ELSE WHEN this.eid == 'DomNode:ide:ship' and this.picked != None:
-    ('IdeView:main').hit = {'n': ${this.picked}['id'], 't': ${this.picked}['time']}
+    ('IdeView:main').hit = {'n': ${this.picked}['id'], 't': ${this.picked}['time'], 'push': ${this.picked}['push'] != None}
 
 -- the part under the pointer (the canvas writes it only when it changes): `Station:main.hover`, its name (none off the ship); the page's report carries it
 -- (`Station` is the entity the station keeps its activity on: the getter makes it a class)
@@ -275,13 +275,13 @@ DomNode.opened on-setter ide-ship-open:
   ELSE WHEN this.eid == 'DomNode:ide:ship' and this.opened != None and ${this.opened}['id'] == None and ${'IdeView:main'}['inn'] != None:
     ('Shell:main').pop = (${'Shell:main'}['pop'] or 0) + 1
   ELSE WHEN this.eid == 'DomNode:ide:ship' and this.opened != None and ${this.opened}['id'] != None:
-    ('IdeView:main').hit = {'n': ${this.opened}['id'], 't': ${this.opened}['time']}
+    ('IdeView:main').hit = {'n': ${this.opened}['id'], 't': ${this.opened}['time'], 'push': False}
 -- Escape on the focused canvas leaves a part one level (the composer's own Escape only returns the focus: now_view.c1f now-esc)
 DomNode.key on-setter ide-ship-esc:
   WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] != None:
     ('Shell:main').pop = (${'Shell:main'}['pop'] or 0) + 1
   ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['sel'] != None:
-    ('IdeView:main').hit = {'n': None, 't': ${this.key}['time']}
+    ('IdeView:main').hit = {'n': None, 't': ${this.key}['time'], 'push': False}
   ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Enter' and ${'IdeView:main'}['inn'] == None and ${'IdeView:main'}['sel'] in ${'IdeView:main'}['enterable']:
     ('Shell:main').push = {'view': 'now', 'topic': 'IdeIn:' + str(${'IdeView:main'}['sel']), 'at': ${this.key}['time']}
   ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == ' ':
@@ -298,7 +298,7 @@ IdeView.hit on-setter ide-hit:
     this.sel = None
   ELSE WHEN this.hit != None and ${'Shell:main'}['topic'] == 'IdeModule:' + str(${this.hit}['n']):
     this.sel = ${this.hit}['n']
-  ELSE WHEN this.hit != None and startswith(str(${'Shell:main'}['topic'] or ''), 'IdeModule:'):
+  ELSE WHEN this.hit != None and ${this.hit}['push'] != True and startswith(str(${'Shell:main'}['topic'] or ''), 'IdeModule:'):
     this.sel = ${this.hit}['n']
     ('Shell:main').stack = concat(head(${'Shell:main'}['stack'], len(${'Shell:main'}['stack']) - 1), [{'view': 'now', 'topic': 'IdeModule:' + str(${this.hit}['n'])}])
   ELSE WHEN this.hit != None:
@@ -306,16 +306,23 @@ IdeView.hit on-setter ide-hit:
     ('Shell:main').push = {'view': 'now', 'topic': 'IdeModule:' + str(${this.hit}['n']), 'at': ${this.hit}['t']}
 -- the selection follows its details page: when `IdeModule:<m>` leaves the stack (Back, Close, Escape, a click on empty space) and the view is not inside a part, the selection goes with it
 IdeView.tmod on-setter ide-sel-follow:
-  WHEN this.tmod == None and not startswith(str(${'Shell:main'}['topic'] or ''), 'IdeIn:') and this.sel != None:
+  WHEN this.tmod != None and this.sel != this.tmod:
+    this.sel = this.tmod
+  ELSE WHEN this.tmod == None and not startswith(str(${'Shell:main'}['topic'] or ''), 'IdeIn:') and this.sel != None:
     this.sel = None
 
 DomNode.clicked on-setter ide-ship-click:
   WHEN startswith(this.eid, 'DomNode:ide:sc:') and this.clicked != None:
     ('IdeView:main').pick = None if this.eid == 'DomNode:ide:sc:all' else after(this.eid, 'DomNode:ide:sc:')
   ELSE WHEN startswith(this.eid, 'DomNode:ide:sl:') and this.clicked != None:
-    ('IdeView:main').hit = {'n': after(this.eid, 'DomNode:ide:sl:'), 't': this.clicked}
+    ('IdeView:main').hit = {'n': after(this.eid, 'DomNode:ide:sl:'), 't': this.clicked, 'push': False}
 
 -- ---- THE COMPONENT'S PAGE: the Now page (the chat) with the module as its topic: the card above the chat. The selection is graph state (`IdeView.sel`, the stack's topic): nothing is written into the composer ----
+IdeView.links getter:
+  WHEN this.selrow == None: None
+  ELSE: concat([{'n': t, 'd': 'out'} for t in this.selimps], [{'n': t, 'd': 'in'} for t in this.selused])
+IdeView.selimps getter: ${this.selrow}['imports'] or []
+IdeView.selused getter: ${this.selrow}['used_by'] or []
 IdeView.tmod getter: after(str(${'Shell:main'}['topic']), 'IdeModule:') if startswith(str(${'Shell:main'}['topic'] or ''), 'IdeModule:') else None
 IdeView.trow getter: ([m for m in this.mods if ${m}['name'] == this.tmod] or [None])[0]
 IdeView.tp getter:

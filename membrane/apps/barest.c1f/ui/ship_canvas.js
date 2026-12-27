@@ -335,10 +335,10 @@ export function pipesOf(built, v, hover = -1, N = NEAR_PIPES) {
   const rest = [], out = [];
   for (const l of links) {
     const from = l.p.m.n, to = l.q.m.n, mine = sel && (from === sel || to === sel), pts = built.cage ? [l.p.top, l.q.top] : route(l.p, l.q, top, built.core, mine ? out.length * 0.35 : null);   // each of the selected room's cables has its own lane
-    if (sel && from === sel) out.push({ from, to, kind: 'out', pts, w: 3.2, alpha: 0.95, arrow: true });
-    else if (sel && to === sel) out.push({ from, to, kind: 'in', pts, w: 3.2, alpha: 0.95, arrow: true });
+    if (sel && from === sel) out.push({ from, to, kind: 'out', pts, w: 4, alpha: 0.95, arrow: true });
+    else if (sel && to === sel) out.push({ from, to, kind: 'in', pts, w: 4, alpha: 0.95, arrow: true });
     else if (hv && (from === hv || to === hv)) out.push({ from, to, kind: 'hover', pts, w: 1.5, alpha: 0.5, arrow: false });
-    else rest.push({ from, to, kind: 'rest', pts, w: 0.8, alpha: sel ? 0.06 : 0.22, arrow: false, len: l.len });
+    else rest.push({ from, to, kind: 'rest', pts, w: built.cage ? 1.6 : 0.8, alpha: sel ? 0.06 : built.cage ? 0.45 : 0.22, arrow: false, len: l.len });
   }
   rest.sort((a, b) => a.len - b.len || (a.from < b.from ? -1 : 1));
   return [...rest.slice(0, N).map(({ len, ...r }) => r), ...out];
@@ -452,7 +452,7 @@ function makeTip(cv) {
 
 export class ShipCanvas {
   constructor(cv, opt = {}) {
-    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.face = 'front'; this.heading = 'front'; this.zone = null; this.rot = null; this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
+    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.face = 'front'; this.heading = 'front'; this.zone = null; this.rot = null; this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
     this.tip = opt.tip !== undefined ? opt.tip : makeTip(cv);   // the tooltip of the room under the pointer: a div beside the canvas, role=tooltip, never takes the pointer
     if (this.tip) { this.tip.hidden = true; this.tip.style.pointerEvents = 'none'; Object.assign(this.tip.style, { position: 'fixed', whiteSpace: 'pre', background: 'rgba(10,15,22,.92)', color: '#e8eef5', font: '12px/1.4 system-ui, sans-serif', padding: '6px 9px', borderRadius: '6px', border: '1px solid #2c3a4a', zIndex: '50' }); if (this.tip.setAttribute) this.tip.setAttribute('role', 'tooltip'); } this.down = null; this.last = null; this.sel = undefined;
     this.raf = opt.raf || ((f) => globalThis.requestAnimationFrame(f));
@@ -554,7 +554,23 @@ export class ShipCanvas {
       const a = render(this.ctx, inn[0], inn[1], this.cam, W, H, -1, { alpha: inn[2], scale: inn[3], clear: true }), b = render(this.ctx, out[0], out[1], this.cam, W, H, -1, { alpha: out[2], scale: out[3], clear: false }); r = nu ? a : b;
     } else r = render(this.ctx, this.built, this.v, this.cam, W, H, this.hover);
     if (this.zone && !(this.v && this.v.sel) && !this.rot) this.hint(W, H);
+    this.chipsDraw(W, H);
     this.hits = r.hits; this.last = { ms: now() - t0, faces: r.faces, lines: r.lines, W, H };
+  }
+  /** the dependency labels of the selected part (docs/babyide.md, "Dependency labels"): chips over the canvas, wrapped, `->` imports (green) and `<-` imported by (blue) */
+  chipsDraw(W, H) {
+    this.chips = []; const v = this.v, L = v && v.sel && this.built && this.built.cage && !this.peel && Array.isArray(v.links) ? v.links : []; if (!L.length) return;
+    const c = this.ctx, x0 = Math.min(W * 0.36, W - 120), maxRows = 4, rh = 24; c.font = '12px system-ui, sans-serif'; c.textBaseline = 'middle'; c.textAlign = 'left';
+    let x = x0, row = 0, more = 0;
+    for (const l of L) {
+      const t = (l.d === 'out' ? '-> ' : '<- ') + l.n, w = (c.measureText ? c.measureText(t).width : t.length * 6.5) + 14;
+      if (x + w > W - 16 && x > x0) { x = x0; row++; }
+      if (row >= maxRows) { more++; continue; }
+      const y = 56 + row * rh; c.fillStyle = 'rgba(10,15,22,.88)'; c.fillRect(x, y, w, rh - 4); c.strokeStyle = l.d === 'out' ? '#6ee7a0' : '#7cc4ff'; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, rh - 5); c.fillStyle = '#e6edf5'; c.fillText(t, x + 7, y + (rh - 4) / 2);
+      this.chips.push({ n: l.n, x, y, w, h: rh - 4 }); x += w + 6;
+    }
+    if (more) { c.fillStyle = '#8a97a8'; c.fillText('+' + more + ' more', x, 56 + (maxRows - 1) * rh + (rh - 4) / 2); }
+    c.textAlign = 'start'; c.textBaseline = 'alphabetic';
   }
   /** the hover hint of an edge zone: a soft highlight along that edge and a chevron pointing to the neighbouring face */
   hint(W, H) {
@@ -620,6 +636,7 @@ export class ShipCanvas {
   /** the click (the browser's `click` with detail 1 after a press that was not a drag): it selects the part under the pointer, unselects it when it is the selected one, and clears on empty space */
   click(e) {
     if (!this.wasClick || e.detail > 1) return; this.wasClick = false;
+    { const p = this.xy(e), ch = (this.chips || []).find((q) => p[0] >= q.x && p[0] <= q.x + q.w && p[1] >= q.y && p[1] <= q.y + q.h); if (ch) { if (this.opt.onpick) this.opt.onpick(ch.n, true); return; } }   // a dependency label: select that component (one more focus step)
     if (this.built && this.built.cage && this.inside() && !(this.v && this.v.sel)) { const z = this.zoneAt(this.xy(e)); if (z) { if (!this.rot) this.snap(z); return; } }   // a click in an edge zone turns one step to that face
     const n = this.name(this.pickAt(...this.xy(e))); if (this.opt.onpick) this.opt.onpick(n && this.v && n === this.v.sel ? null : n);
   }
