@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, LENSES, lensSource, usesOf, usedByOf, NO_LENS_DATA, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, NO_PLANNED, LENSES, lensSource, usesOf, usedByOf, NO_LENS_DATA, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -596,7 +596,7 @@ scenario('the lens: the ring of a selected part shows its contents, what it uses
   const picks = [], mods = [mod('a', { i: ['b', 'c'], u: ['x', 'y', 'z'] }), mod('b'), mod('c'), mod('x'), mod('y'), mod('z')], t = canvas(); t.sc.opt.onpick = (n, push) => picks.push([n, push]);
   t.sc.set({ mods, style: 'cage', depth: 0, sel: 'a', info: { cells: [{ t: 'a · pack' }] } }); t.sc.popId = 'a'; t.sc.popK = 1; t.sc.invalidate(); t.sc.draw(); t.sc.draw();
   const ring = () => t.sc.popGeo.hats[0].cells.filter((c) => !c.centre).map((c) => c.t), key = (k, e = {}) => t.ev.keydown({ key: k, preventDefault() {}, ...e });
-  assert.equal(t.sc.lens | 0, 0); key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 1); assert.deepEqual(ring(), ['b', 'c'], 'uses'); key('Tab'); t.sc.draw(); assert.deepEqual(ring().sort(), ['x', 'y', 'z'], 'used by'); key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 0, 'and round again'); key('Tab', { shiftKey: true }); t.sc.draw(); assert.equal(t.sc.lens, 2, 'Shift+Tab goes back');
+  assert.equal(t.sc.lens | 0, 0); key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 1); assert.deepEqual(ring(), ['b', 'c'], 'uses'); key('Tab'); t.sc.draw(); assert.deepEqual(ring().sort(), ['x', 'y', 'z'], 'used by'); key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 3, 'planned'); key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 0, 'and round again'); key('Tab', { shiftKey: true }); t.sc.draw(); assert.equal(t.sc.lens, 3, 'Shift+Tab goes back'); key('Tab', { shiftKey: true }); t.sc.draw(); assert.equal(t.sc.lens, 2);
   assert.ok(t.sc.built.flat.floor[0].lens && /used by/.test(t.sc.built.flat.floor[0].t), 'the floor says which lens'); assert.ok(t.sc.built.flat.floor.every((c) => !c.d), 'details only: no dependency cells');
   key('ArrowRight'); key('Enter'); assert.equal(picks.length, 1, 'Enter on a tile in a dependency lens jumps'); assert.equal(picks[0][1], true, 'as a push (a Back entry)'); assert.ok(['x', 'y', 'z'].includes(picks[0][0]));
   t.sc.set({ mods, style: 'cage', depth: 0, sel: 'b', info: { cells: [{ t: 'b' }] } }); assert.equal(t.sc.lens, 0, 'a new selection starts on contents');
@@ -748,7 +748,7 @@ scenario('Shift+click selects the block between the anchor (the last clicked or 
   click(nm(4, 4), { ctrlKey: true }); assert.ok(set.has(nm(4, 4)), 'Ctrl+click toggles one tile'); click(nm(4, 4), { metaKey: true }); assert.ok(!set.has(nm(4, 4)), 'again removes it'); assert.equal(picks.length, 1);
 });
 scenario('the lens is one relation over every part kind: LENSES are contents / uses / used by; uses and used_by of a module are its imports and importers; a getter, setter or class has no source yet: an empty ring and the honest floor line', () => {
-  assert.deepEqual(LENSES, ['contents', 'uses', 'used by']);
+  assert.deepEqual(LENSES, ['contents', 'uses', 'used by', 'planned']);
   assert.deepEqual(usesOf({ k: 'pack', i: ['b'], u: ['x'] }), ['b']); assert.deepEqual(usedByOf({ k: 'pack', i: ['b'], u: ['x'] }), ['x']);
   for (const k of ['getter', 'lazy getter', 'setter', 'class']) { assert.equal(lensSource({ k, i: ['b'], u: ['x'] }), null, k + ' has no source'); assert.deepEqual(usesOf({ k, i: ['b'] }), []); assert.deepEqual(usedByOf({ k, u: ['x'] }), []); }
   const mods = [mod('g', { k: 'getter', i: ['b'], u: ['x'] }), mod('b'), mod('x')], t = canvas(); t.sc.set({ mods, style: 'cage', depth: 0, sel: 'g', info: { cells: [{ t: 'g · getter' }] } }); t.sc.popId = 'g'; t.sc.popK = 1; t.sc.invalidate(); t.sc.draw(); t.sc.draw();
@@ -779,4 +779,13 @@ scenario('a click outside the raised grids closes ONE layer (like Escape), never
   const q = u.sc.built.lay.p00, pj = project(u.sc.cam, u.sc.cv.clientWidth, u.sc.cv.clientHeight, [q.x, q.y, q.z]); u.ev.pointerdown({ clientX: pj[0], clientY: pj[1] }); u.ev.pointerup({ clientX: pj[0], clientY: pj[1] }); u.ev.click({ detail: 1, clientX: pj[0], clientY: pj[1] });
   assert.deepEqual(picks, ['p00'], 'with no grid open a click selects'); assert.ok(!closes.includes('none'));
   assert.ok(closes.length >= 1, 'at least one depth was exercised');
+});
+scenario('the Planned lens: the plans whose location is the selected part are its ring (blueprint tiles), none elsewhere; Tab cycles four lenses; Enter shows the description on the floor and jumps nowhere; no plans: an empty ring and the honest line', () => {
+  const picks = [], mods = [mod('a'), mod('b'), mod('plan1', { p: true, s: 'planned', loc: 'a', dsc: 'a new pack for x' }), mod('plan2', { p: true, s: 'planned', loc: 'a', dsc: 'second' })], t = canvas(); t.sc.opt.onpick = (n) => picks.push(n);
+  const open = (n) => { t.sc.set({ mods, style: 'cage', depth: 0, sel: n, info: { cells: [{ t: n }] } }); t.sc.popId = n; t.sc.popK = 1; t.sc.invalidate(); t.sc.draw(); t.sc.draw(); };
+  const ring = () => t.sc.popGeo.hats[0].cells.filter((c) => !c.centre), key = (k, e = {}) => t.ev.keydown({ key: k, preventDefault() {}, ...e });
+  open('a'); for (let i = 0; i < 3; i++) key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 3, 'Tab x3 is the fourth lens'); assert.deepEqual(ring().map((c) => c.t).sort(), ['plan1', 'plan2'], 'the plans located at a'); assert.ok(ring().every((c) => c.s === 'planned'), 'with the planned state');
+  key('ArrowRight'); key('Enter'); t.sc.draw(); assert.deepEqual(picks, [], 'nothing jumps'); assert.ok(t.sc.built.flat.floor.some((c) => /a new pack for x|second/.test(c.t)), 'the description is on the floor');
+  key('Tab'); t.sc.draw(); assert.equal(t.sc.lens, 0, 'and round again to contents');
+  open('b'); for (let i = 0; i < 3; i++) key('Tab'); t.sc.draw(); assert.equal(ring().length, 0, 'none at b'); assert.ok(t.sc.built.flat.floor.some((c) => c.t === NO_PLANNED), 'the honest line');
 });
