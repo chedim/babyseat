@@ -686,3 +686,15 @@ scenario('Enter or Shift+J on a leaf (a getter) in a raised grid only picks it: 
   popAt(t, 'p03', { info: { cells: [{ t: 'a' }] }, sub: { mods: SUB(6, 'getter'), structure: SUBST, sel: null } }); t.sc.draw(); const key = (k, e = {}) => t.ev.keydown({ key: k, preventDefault() {}, ...e });
   key('ArrowRight'); key('Enter'); t.flush(); assert.equal(subs.length, 1, 'Enter picks the leaf'); assert.deepEqual(opened, [], 'and opens nothing'); key('J', { shiftKey: true }); t.flush(); assert.equal(opened.length, 0, 'Shift+J on a leaf member of the grid does not enter either: the frame is on a member, not on the selected centre'); assert.ok(t.sc.popGeo.hats.length >= 1, 'the grid is still open');
 });
+scenario('trackpad direction: the frame moves the way the FINGERS move (natural scrolling or not: webkitDirectionInvertedFromDevice says which), on both axes; a mouse notch stays as it is', () => {
+  const mk = () => { const t = canvas(); t.sc.clock = () => 0; t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.sc.menu = { g: 1, p: 0 }; t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); return t; };
+  const pt = (t) => { const q = t.sc.built.lay.p00; return project(t.sc.cam, t.sc.cv.clientWidth, t.sc.cv.clientHeight, [q.x, q.y, q.z]); };
+  const run = (o, start) => { const t = mk(); t.sc.frame = start || { c: 1, r: 1 }; const p = pt(t); t.sc.ptr = p; t.ev.wheel({ deltaX: 0, deltaY: 0, clientX: p[0], clientY: p[1], preventDefault() {}, ...o }); return t.sc.frame; };
+  const inv = true, nat = (o) => ({ webkitDirectionInvertedFromDevice: inv, ...o });
+  assert.equal(run(nat({ deltaY: 7.5 })).r, 0, 'natural scrolling: fingers UP (the page scrolls down, deltaY > 0) moves the frame UP, with the finger');
+  assert.equal(run(nat({ deltaY: -7.5 })).r, 2, 'fingers down moves it down');
+  assert.equal(run({ webkitDirectionInvertedFromDevice: false, deltaY: 7.5 }).r, 2, 'without natural scrolling the sign of the delta is the finger: down');
+  assert.equal(run({ webkitDirectionInvertedFromDevice: false, deltaY: -7.5 }).r, 0);
+  assert.equal(run(nat({ deltaX: 7.5 })).c, 0, 'horizontal, natural: fingers right (deltaX > 0 scrolls the page right) is left? the finger moved left'); assert.equal(run(nat({ deltaX: -7.5 })).c, 2, 'fingers right moves the frame right');
+  assert.equal(run(nat({ deltaY: 120 })).r, 2, 'a mouse notch (whole number, big) is as before: down'); assert.equal(run(nat({ deltaY: -120 })).r, 0, 'and up');
+});
