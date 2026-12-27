@@ -216,4 +216,11 @@ scenario('the style switch: one button per surround of the graph list, the one i
   w.write(B('station'), 'clicked', w.t + 3); assert.equal(w.n(SHIP).ship.style, 'station'); assert.equal(w.n('NowView:main').surround, 'station');
 });
 
+scenario('a surround written from outside (the seat writes the page\'s own entity) lands every time, after the switch\'s presses too: building, station, building, a press, station', () => {
+  const w = home(), B = (k) => 'DomNode:ide:sty:' + k, st = () => w.n(SHIP).ship.style;
+  w.write('NowView:main', 'surround', 'building'); assert.equal(st(), 'building'); w.write('NowView:main', 'surround', 'station'); assert.equal(st(), 'station'); w.write('NowView:main', 'surround', 'building'); assert.equal(st(), 'building');
+  w.write(B('station'), 'clicked', w.t + 1); assert.equal(st(), 'station'); w.write('NowView:main', 'surround', 'building'); assert.equal(st(), 'building'); w.write('NowView:main', 'surround', 'station'); assert.equal(st(), 'station');
+  assert.equal(w.n(B('station'))['aria-pressed'], 'true'); assert.equal(w.n(B('building'))['aria-pressed'], 'false');
+});
+
 console.log(n + ' scenarios passed');
