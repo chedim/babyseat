@@ -838,7 +838,7 @@ export class ShipCanvas {
     const t = this.clock(); if (t - this.wlast > WHEEL_GAP) { this.dacc = 0; this.wlatch = false; this.dprog = 0; } this.wlast = t;
     if (this.wlatch || this.peel || this.passing) { this.dacc = 0; this.wlatch = true; return; }
     if (M && dy > 0) return;   // level 1 over a tile: down does nothing
-    const canIn = dy < 0 && this.built.depth < 2 && n, canOut = dy > 0 && this.built.depth > 0; if (!canIn && !canOut) return;
+    const canIn = dy < 0 && this.built.depth < 2 && n && (!this.v || !Array.isArray(this.v.enter) || this.v.enter.includes(n)), canOut = dy > 0 && this.built.depth > 0; if (!canIn && !canOut) return;
     this.dacc = (this.dacc || 0) + dy; if (Math.abs(this.dacc) < WHEEL_DEPTH) { this.dprog = Math.abs(this.dacc) / WHEEL_DEPTH; this.dtile = n; this.invalidate(); this.armReset(); return; }
     const dir = Math.sign(this.dacc); this.dacc = 0; this.dprog = 0; this.wlatch = true;
     const latch = () => { this.passing = true; this.raf(() => { this.passing = false; }); };

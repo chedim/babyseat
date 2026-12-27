@@ -369,6 +369,15 @@ scenario('the wheel feel for DEPTH: a light scroll over a tile does not enter it
   clock += 400; t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.sc.peel = null; t.flush(); W(-300); assert.equal(opened.length, 2, 'after a pause a new gesture steps with one notch past the threshold'); clock += 400; t.sc.peel = null; t.sc.passing = false; W(-100); clock += 400; W(-100); assert.equal(opened.length, 2, 'two light scrolls apart do not add up');
   t.sc.ptr = [2, 2]; clock += 400; t.ev.wheel({ deltaX: 0, deltaY: WHEEL, preventDefault() {} }); t.flush(); assert.equal(t.sc.menu.g, 1, 'over empty space a notch still steps a group');
 });
+scenario('the wheel never traps: over a tile that cannot be entered nothing is pulled and nothing is written; a slow scroll below the threshold changes no state (no selection, no open) and after the pause the pull is gone; the next wheel over another tile pulls that one; a selected tile does not change what the wheel acts on', () => {
+  let clock = 0; const opened = [], picked = []; const t = canvas({ now: () => clock }); t.sc.opt.onopen = (n) => opened.push(n); t.sc.opt.onpick = (n) => picked.push(n); const spec = (o) => ({ mods: BIG, style: 'cage', depth: 0, ...o });
+  t.sc.set(spec({ enter: ['p01', 'p02'] })); t.sc.menu = { g: 1, p: 0 }; t.flush(); t.sc.draw(); const at = (n) => { const q = t.sc.built.lay[n], pj = project(t.sc.cam, 900, 600, [q.x, q.y, q.z]); return { clientX: pj[0], clientY: pj[1] }; };
+  const W = (n, dy) => { t.ev.wheel({ deltaX: 0, deltaY: dy, ...at(n), preventDefault() {} }); t.flush(); };
+  const other = 'p00'; W(other, -WHEEL_DEPTH); assert.deepEqual(opened, [], 'a tile that cannot be entered: no open'); assert.equal(t.sc.dprog, 0, 'and no pull');
+  W('p01', -40); assert.ok(t.sc.dprog > 0 && t.sc.dtile === 'p01', 'a slow scroll over an enterable tile pulls it'); assert.deepEqual([opened, picked], [[], []], 'and changes nothing: no open, no selection');
+  clock += 400; W('p02', -40); assert.equal(t.sc.dtile, 'p02', 'after a pause the next wheel pulls the tile it is over'); clock += 400; t.flush(); assert.equal(t.sc.dprog >= 0, true); assert.deepEqual([opened, picked], [[], []]);
+  t.sc.set(spec({ enter: ['p01', 'p02'], sel: 'p01' })); t.sc.menu = { g: 1, p: 0 }; t.flush(); t.sc.draw(); clock += 400; W('p02', -WHEEL_DEPTH); assert.deepEqual(opened, ['p02'], 'with q1 selected the wheel acts on the tile it points at');
+});
 scenario('the wheel by pointer position: over the list or empty wall up/down step groups; over a tile up ENTERS it (down does nothing at level 1); inside a part up enters a tile, down goes back; both directions tested; horizontal pages; one step per gesture', () => {
   const log = [], t = canvas(); t.sc.opt.onopen = (n) => log.push(n); const W = (o) => t.ev.wheel({ deltaX: 0, deltaY: 0, preventDefault() {}, ...o });
   t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); const row = t.sc.hits.find((h) => h.grp === 1), rc = [row.poly.filter((_, i) => !(i % 2)).reduce((a, b) => a + b) / (row.poly.length / 2), row.poly.filter((_, i) => i % 2).reduce((a, b) => a + b) / (row.poly.length / 2)];
