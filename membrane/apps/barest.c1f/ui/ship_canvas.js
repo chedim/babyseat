@@ -241,7 +241,7 @@ function corridors(parts, lay) {
 
 /** the panel's content on a screen W x H (the panel's box: its composer sits at the bottom of it) and the corner's legend and chips (bottom left): the places a selected room is moved out of and a name is kept off (PROPOSALS) */
 export const contentRect = (W, H, k = 1) => { const pw = Math.min(700, 0.88 * W) * k, ph = 0.68 * H * k; return [W / 2 - pw / 2, H / 2 - ph / 2, W / 2 + pw / 2, H / 2 + ph / 2]; };
-export const cornerRect = (W, H) => [0, H - 110, Math.min(560, 0.46 * W), H];
+export const cornerRect = (W, H) => [0, H - 170, Math.min(560, 0.46 * W), H];
 
 export const marksOf = (v, name) => (v && v.marks && Array.isArray(v.marks[name]) ? v.marks[name] : []);   // the hook for the activity pods (a later task): empty today
 

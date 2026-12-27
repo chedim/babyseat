@@ -97,11 +97,9 @@ try {
   assert.equal(st.view, 'now', 'the component page is in the same centre panel'); assert.equal(st.topic, 'IdeModule:' + at.name); assert.equal(st.stack.length, 1); assert.equal(st.back, true);
   const tp = await call('api.topic()'); assert.equal(tp.hidden, false); assert.match(tp.text, new RegExp(at.name.replace(/[-.]/g, '.'))); assert.ok(!tp.draft, 'the composer stays empty');
   await shot('component.png'); await shot('station-selected.png');
-  // the switch in the corner: real buttons, a real click on 'building' switches the canvas and keeps the selection
-  const sw = await call(`(() => [...document.querySelectorAll('.ide-corner [role=group] button')].map((b) => [b.textContent, b.getAttribute('aria-pressed')]))()`); assert.deepEqual(sw, [['station', 'true'], ['building', 'false']]);
-  const bp = await call(`(() => { const r = [...document.querySelectorAll('.ide-corner [role=group] button')][1].getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; })()`);
-  await mouse('mouseMoved', bp[0], bp[1], { buttons: 0 }); await mouse('mousePressed', bp[0], bp[1]); await mouse('mouseReleased', bp[0], bp[1]); await sleep(500);
-  assert.equal(await call('api.ship().built.style'), 'building', 'a click on the switch draws the building'); assert.equal(await call('api.ship().v.sel'), at.name, 'the selection stays');
+  // the Look group holds the Grid chip alone
+  const sw = await call(`(() => [...document.querySelectorAll('.ide-corner [role=group] button')].map((b) => [b.textContent, b.getAttribute('aria-pressed')]))()`); assert.deepEqual(sw, [['Grid', 'false']]);
+  await call(`(() => api.pack('NowView:main', 'surround', 'building'))()`); await sleep(500); assert.equal(await call('api.ship().built.style'), 'building');
   await shot('switch.png');
   const gp = await call(`(() => { const b = document.querySelector('.ide-corner button[aria-pressed]:not([role]):not(.on)'); const g = [...document.querySelectorAll('.ide-corner button')].find((x) => x.textContent === 'Grid'); const r = g.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, p: g.getAttribute('aria-pressed') }; })()`); assert.equal(gp.p, 'false');
   assert.equal(await call('api.ship().built.frame.faces.some((f) => f.ghost)'), false, 'the grid is off by default, in the building too');

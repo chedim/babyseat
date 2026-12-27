@@ -205,22 +205,15 @@ scenario('the hovered part is written to Station:main.hover (its name, none on l
   w.write(SHIP, 'hovered', { id: 'a', time: w.t + 4 }); w.write(SHIP, 'picked', { id: 'a', time: w.t + 5 }); assert.equal(w.n('IdeView:main').sel, 'a'); assert.equal(w.n('Station:main').hover, 'a');
 });
 
-scenario('the style switch: one button per surround of the graph list, the one in force is pressed, a press writes NowView:main.surround, the canvas switches and the selection stays', () => {
-  const w = home(), L = w.n('NowView:main').surrounds, B = (k) => 'DomNode:ide:sty:' + k;
-  assert.deepEqual(L, ['station', 'building']);
-  for (const k of L) { assert.equal(w.n(B(k)).tag, 'button'); assert.equal(w.n(B(k)).type, 'button'); assert.equal(w.n(B(k)).text, k); assert.equal(w.n(B(k))['aria-pressed'], k === 'station' ? 'true' : 'false'); }
-  w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); assert.equal(w.n(SHIP).ship.sel, 'a');
-  w.write(B('building'), 'clicked', w.t + 2);
-  assert.equal(w.n('NowView:main').surround, 'building'); assert.equal(w.n(SHIP).ship.style, 'building'); assert.equal(w.n(SHIP).ship.sel, 'a', 'the selection stays');
-  assert.equal(w.n(B('building'))['aria-pressed'], 'true'); assert.equal(w.n(B('station'))['aria-pressed'], 'false');
-  w.write(B('station'), 'clicked', w.t + 3); assert.equal(w.n(SHIP).ship.style, 'station'); assert.equal(w.n('NowView:main').surround, 'station');
+scenario('the Look group holds the Grid chip and no style chips (the page has no control for the style: the styles stay graph-held)', () => {
+  const w = home(); assert.deepEqual(w.n('NowView:main').surrounds, ['station', 'building']); assert.equal(w.n('DomNode:ide:styl').text, 'Look'); assert.equal(w.n('DomNode:ide:sty').role, 'group');
+  assert.equal(w.n('DomNode:ide:grid').parent, 'DomNode:ide:sty', 'the Grid chip is in the Look group'); assert.ok(!w.log.some((e) => String(e.eid).startsWith('DomNode:ide:sty:')), 'no style chip is made');
 });
 
-scenario('a surround written from outside (the seat writes the page\'s own entity) lands every time, after the switch\'s presses too: building, station, building, a press, station', () => {
-  const w = home(), B = (k) => 'DomNode:ide:sty:' + k, st = () => w.n(SHIP).ship.style;
+scenario('a surround written from outside (the seat writes the page\'s own entity) lands every time: building, station, building, station', () => {
+  const w = home(), st = () => w.n(SHIP).ship.style;
   w.write('NowView:main', 'surround', 'building'); assert.equal(st(), 'building'); w.write('NowView:main', 'surround', 'station'); assert.equal(st(), 'station'); w.write('NowView:main', 'surround', 'building'); assert.equal(st(), 'building');
-  w.write(B('station'), 'clicked', w.t + 1); assert.equal(st(), 'station'); w.write('NowView:main', 'surround', 'building'); assert.equal(st(), 'building'); w.write('NowView:main', 'surround', 'station'); assert.equal(st(), 'station');
-  assert.equal(w.n(B('station'))['aria-pressed'], 'true'); assert.equal(w.n(B('building'))['aria-pressed'], 'false');
+  w.write('NowView:main', 'surround', 'station'); assert.equal(st(), 'station');
 });
 
 scenario('a double-click on a part is the one action: a part with classes is ENTERED (the chat panel stays, {now, IdeIn:<module>}, its classes are the rooms), one without opens its component page; inside it selects a class (the project selection is kept); Back and Escape leave', () => {
@@ -238,10 +231,10 @@ scenario('a click on the part whose page is already in front pushes nothing agai
 });
 
 scenario('the grid is its own switch: a button (aria-pressed) writes NowView:main.grid, the canvas value carries it for both styles, an outside write to the owner reaches it, and the style switch does not change it', () => {
-  const w = home(), G = 'DomNode:ide:grid', B = (k) => 'DomNode:ide:sty:' + k;
+  const w = home(), G = 'DomNode:ide:grid', B = (k) => ((w.write('NowView:main', 'surround', k)), null);
   assert.equal(w.n(G).tag, 'button'); assert.equal(w.n(G)['aria-pressed'], 'false'); assert.ok(!w.n(SHIP).ship.grid, 'off by default');
   w.write(G, 'clicked', w.t + 1); assert.equal(w.n('NowView:main').grid, true); assert.equal(w.n(SHIP).ship.grid, true); assert.equal(w.n(G)['aria-pressed'], 'true');
-  w.write(B('building'), 'clicked', w.t + 2); assert.equal(w.n(SHIP).ship.grid, true, 'a style switch keeps it'); w.write(B('station'), 'clicked', w.t + 3); assert.equal(w.n(SHIP).ship.grid, true);
+  B('building'); assert.equal(w.n(SHIP).ship.grid, true, 'a style change keeps it'); B('station'); assert.equal(w.n(SHIP).ship.grid, true);
   w.write('NowView:main', 'grid', false); assert.ok(!w.n(SHIP).ship.grid); assert.equal(w.n(G)['aria-pressed'], 'false'); w.write('NowView:main', 'grid', true); assert.equal(w.n(SHIP).ship.grid, true);
   w.write(G, 'clicked', w.t + 4); assert.ok(!w.n(SHIP).ship.grid, 'a press toggles it back');
 });

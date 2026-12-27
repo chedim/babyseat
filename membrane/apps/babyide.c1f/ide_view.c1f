@@ -161,19 +161,6 @@ NowView.surround_style on-setter ide-surround-attr:
   WHEN this.surround_style != None:
     ('DomNode:now:root').data-surround = this.surround_style
 
--- the style switch (docs/babyide.md): a button per style of the graph list, the one in force pressed; a press writes `NowView:main.surround`
-IdeView.styleui getter:
-  WHEN not this.son: {'on': False}
-  ELSE: {'on': True, 'btns': [{'k': 'DomNode:ide:sty:' + str(s), 't': str(s), 'p': 'true' if s == ${'NowView:main'}['surround_style'] else 'false'} for s in ${'NowView:main'}['surrounds']]}
-IdeView.styleui on-setter ide-style-ui:
-  WHEN ${this.styleui}['on'] == True:
-    FOR c IN ${this.styleui}['btns']:
-      (${c}['k']).parent = 'DomNode:ide:sty'
-      (${c}['k']).tag = 'button'
-      (${c}['k']).type = 'button'
-      (${c}['k']).class = 'ide-chip'
-      (${c}['k']).text = ${c}['t']
-      (${c}['k']).aria-pressed = ${c}['p']
 -- the grid (the building's slabs, facade and parapet) is its own switch, `NowView:main.grid`, for both styles; the button toggles it
 IdeView.gridp getter: 'true' if ${'NowView:main'}['grid'] == True else 'false'
 IdeView.gridp on-setter ide-grid-ui:
@@ -182,9 +169,7 @@ IdeView.gridp on-setter ide-grid-ui:
 DomNode.clicked on-setter ide-grid-click:
   WHEN this.eid == 'DomNode:ide:grid' and this.clicked != None:
     ('NowView:main').grid = not (${'NowView:main'}['grid'] == True)
-DomNode.clicked on-setter ide-style-click:
-  WHEN startswith(this.eid, 'DomNode:ide:sty:') and this.clicked != None:
-    ('NowView:main').surround = after(this.eid, 'DomNode:ide:sty:')
+
 
 -- the station is drawn once the home ui (now_view.c1f) is: a canvas under the centre panel (the same full-viewport rule as the graph scene's), the graph scene hidden and told so (`NowView.surround`), and the filter, the legend and the list of parts in a corner
 NowView.on on-setter station-draw:
@@ -214,8 +199,8 @@ NowView.on on-setter station-draw:
     ('DomNode:ide:sty').tag = 'div'
     ('DomNode:ide:sty').class = 'ide-bar'
     ('DomNode:ide:sty').role = 'group'
-    ('DomNode:ide:sty').aria-label = 'Look of the surround'
-    ('DomNode:ide:grid').parent = 'DomNode:ide:sroot'
+    ('DomNode:ide:sty').aria-label = 'Look: the visual options'
+    ('DomNode:ide:grid').parent = 'DomNode:ide:sty'
     ('DomNode:ide:grid').tag = 'button'
     ('DomNode:ide:grid').type = 'button'
     ('DomNode:ide:grid').class = 'ide-chip'
