@@ -104,6 +104,12 @@ try {
   await mouse('mouseMoved', gp.x, gp.y, { buttons: 0 }); await mouse('mousePressed', gp.x, gp.y); await mouse('mouseReleased', gp.x, gp.y); await sleep(400);
   assert.equal(await call('api.ship().built.frame.faces.some((f) => f.ghost)'), true, 'a click on Grid draws it'); await shot('grid.png');
   await mouse('mousePressed', gp.x, gp.y); await mouse('mouseReleased', gp.x, gp.y); await sleep(300); assert.equal(await call('api.ship().built.frame.faces.some((f) => f.ghost)'), false, 'and a second click takes it off'); await call(`(() => api.pack('NowView:main', 'surround', 'station'))()`); await sleep(400);
+  // one camera: outside, then the wheel goes in through the walls to the closest distance (inside: the rooms around), and back out
+  await shot('outside.png'); const dOut = await call('api.ship().cam.dist');
+  await call(`(() => { const s = api.ship(); s.touched = true; s.cam = { ...s.cam, dist: s.range[0], yaw: 0.6, pitch: 0.05 }; s.draw(); })()`); await sleep(200);
+  const inside = await call('({ inside: api.ship().inside(), ms: api.ship().last.ms, faces: api.ship().last.faces, hits: api.ship().hits.length })'); assert.ok(inside.inside && inside.faces > 20, 'the middle of the building draws faces: ' + JSON.stringify(inside)); assert.ok(inside.ms < 40, 'an inside frame is drawn in under 40 ms: ' + inside.ms);
+  console.log('    inside: ' + inside.faces + ' faces, a frame ' + inside.ms.toFixed(1) + ' ms'); await shot('inside.png');
+  await call(`(() => { const s = api.ship(); s.cam = { ...s.cam, dist: ${dOut}, yaw: 0, pitch: 0.95 }; s.invalidate(); })()`); await sleep(200); assert.equal(await call('api.ship().inside()'), false);
   // the style of the surround is chosen from the graph: writing NowView:main.surround redraws the same canvas as the building, with no restart and the selection kept; an unknown value is the station
   await call(`(() => api.pack('NowView:main', 'surround', 'building'))()`); await sleep(500);
   assert.equal(await call('api.ship().v.style'), 'building'); assert.equal(await call('api.ship().built.style'), 'building'); assert.equal(await call('api.ship().v.sel'), at.name, 'the selection stays'); assert.equal((await call('api.state()')).topic, 'IdeModule:' + at.name, 'and the component page stays');

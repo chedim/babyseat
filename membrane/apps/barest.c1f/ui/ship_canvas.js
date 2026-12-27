@@ -36,18 +36,30 @@ export function partOf(m) {
 export const CAM0 = { yaw: 0, pitch: 0.95, dist: 150, fov: 0.4, tx: 0, ty: 0, tz: 0 };   // dist is a placeholder: the station's own camera is derived from its cells (planOf)
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+export const NEAR = 0.5, INSIDE = 0.5, CLOSEST = 0.03, EYE = 1.4;   // PROPOSALS, NOT APPROVED (docs/babyide.md, "One camera"): the near plane; inside = under this fraction of the radius; the closest distance is this fraction; the eye height at the closest
 export function basis(cam) {
-  const cp = Math.cos(cam.pitch), eye = [cam.tx + cam.dist * cp * Math.sin(cam.yaw), cam.ty + cam.dist * Math.sin(cam.pitch), cam.tz + cam.dist * cp * Math.cos(cam.yaw)];
-  const f = [cam.tx - eye[0], cam.ty - eye[1], cam.tz - eye[2]], fm = Math.hypot(...f), F = f.map((c) => c / fm);
+  const ty = cam.ty + (cam.inb ? EYE * Math.max(0, 1 - cam.dist / cam.inb) : 0);   // inside, the look-at (and so the eye) rises to eye height
+  const cp = Math.cos(cam.pitch), eye = [cam.tx + cam.dist * cp * Math.sin(cam.yaw), ty + cam.dist * Math.sin(cam.pitch), cam.tz + cam.dist * cp * Math.cos(cam.yaw)];
+  const f = [cam.tx - eye[0], ty - eye[1], cam.tz - eye[2]], fm = Math.hypot(...f), F = f.map((c) => c / fm);
   let r = cross(F, [0, 1, 0]); const rm = Math.hypot(...r) || 1; r = r.map((c) => c / rm);
   return { eye, F, r, u: cross(r, F) };
 }
 /** a world point to the screen: [x, y, depth] (null when it is behind the camera) */
 export function project(cam, W, H, p, B = basis(cam)) {
   const q = sub(p, B.eye), z = dot(q, B.F);
-  if (z < 0.5) return null;
+  if (z < NEAR) return null;
   const k = (H / 2) / Math.tan(cam.fov / 2) / z;
   return [W / 2 + dot(q, B.r) * k, H / 2 - dot(q, B.u) * k, z];
+}
+/** a polygon in view space ([x, y, z], z forward) clipped to the near plane (Sutherland-Hodgman, one plane): what crosses it is cut, what is behind it is gone */
+export function clipNear(poly, near = NEAR) {
+  const out = [];
+  for (let i = 0; i < poly.length; i++) {
+    const a = poly[i], b = poly[(i + 1) % poly.length], ain = a[2] >= near, bin = b[2] >= near;
+    if (ain) out.push(a);
+    if (ain !== bin) { const t = (near - a[2]) / (b[2] - a[2]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, near]); }
+  }
+  return out;
 }
 export function pointIn(poly, x, y) {
   let c = false;
@@ -153,7 +165,7 @@ export function planOf(mods, style) {
   const at = (n) => { const cam = { ...CAM0, dist: DISTS[n] }, core = HOLES[style][n] || (HOLES[style][n] = coreOf(cam, REF, lv)), lay = place(mods, core, lv); return { cam, core, lay, fit: massFits(lay, cam, REF) }; };
   let lo = 0, hi = DISTS.length - 1, best = at(hi);
   if (best.fit) while (lo < hi) { const mid = (lo + hi) >> 1, r = at(mid); if (r.fit) { hi = mid; best = r; } else lo = mid + 1; }
-  const plan = { cam: best.cam, core: best.core, lay: best.lay, style }; memo[style] = { key, plan };
+  const radius = Math.max(1, ...Object.values(best.lay).map((c) => Math.hypot(c.x, c.z))) + CELL / 2, plan = { cam: { ...best.cam, inb: INSIDE * radius }, core: best.core, lay: best.lay, style, radius }; memo[style] = { key, plan };
   return plan;
 }
 export const layoutOf = (mods, style) => planOf(mods, style).lay;
@@ -256,7 +268,7 @@ export function buildParts(v) {
   const cor = corridors(parts, lay), supports = new Set(), occ = new Set(parts.map((p) => lay[p.m.n].i + ',' + lay[p.m.n].j + ',' + lay[p.m.n].k)), blocks = [];
   for (const p of parts) { const a = lay[p.m.n]; for (let k = 0; k < a.k; k++) { const key = a.i + ',' + a.j + ',' + k; if (!occ.has(key) && !supports.has(key)) { supports.add(key); box(blocks, a.x, k * FLOOR, a.z, CELL * 0.62, FLOOR - 0.3, CELL * 0.62, [36, 46, 60], { support: true }); } } }   // a dim block of structure under an upper room where no room is
   const shell = v && v.grid === true ? buildShell(parts, lay) : [];
-  return { parts, lay, style, cam: plan.cam, core: plan.core, frame: { rooms: parts.length, corridors: cor.length / 5, supports: [...supports], faces: [...cor, ...blocks, ...shell] } };
+  return { parts, lay, style, radius: plan.radius, cam: plan.cam, core: plan.core, frame: { rooms: parts.length, corridors: cor.length / 5, supports: [...supports], faces: [...cor, ...blocks, ...shell] } };
 }
 
 // ---- the cables: the imports over the roofs, along the grid ----
@@ -306,11 +318,13 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
   ctx.fillStyle = '#0a0f16'; ctx.fillRect(0, 0, W, H);
   const draw = [], ghosts = [];
   const take = (f, mi, dm) => {
-    const pts = []; let zs = 0;
-    for (const q of f.v) { const s = project(cam, W, H, q, B); if (!s) return; pts.push(s); zs += s[2]; }
+    const pts = []; let zs = 0, vp = f.v.map((q) => { const d = sub(q, B.eye); return [dot(d, B.r), dot(d, B.u), dot(d, B.F)]; });
+    if (vp.some((q) => q[2] < NEAR)) { vp = clipNear(vp); if (vp.length < 3) return; }   // a face across the near plane is cut, not skipped
+    const kk = (H / 2) / Math.tan(cam.fov / 2);
+    for (const q of vp) { pts.push([W / 2 + (q[0] * kk) / q[2], H / 2 - (q[1] * kk) / q[2], q[2]]); zs += q[2]; }
     const mid = f.v.reduce((s, p) => [s[0] + p[0], s[1] + p[1], s[2] + p[2]], [0, 0, 0]).map((c) => c / f.v.length);
     if (dot(f.n, sub(B.eye, mid)) <= 0) return;   // facing away
-    (f.ghost ? ghosts : draw).push({ f, mi, dm, pts, z: zs / f.v.length - (f.win || f.door ? 0.02 : 0) });
+    (f.ghost ? ghosts : draw).push({ f, mi, dm, pts, z: zs / pts.length - (f.win || f.door ? 0.02 : 0) });
   };
   for (const f of built.frame.faces) take(f, -1, 0);
   for (const p of built.parts) { const dm = dim(p.m); for (const f of p.faces) take(f, p.mi, dm); }
@@ -329,8 +343,8 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
   ctx.lineWidth = 0.6;   // the glass: faint, over the rooms, with its lines
   for (const d of ghosts) { ctx.beginPath(); ctx.moveTo(d.pts[0][0], d.pts[0][1]); for (let i = 1; i < d.pts.length; i++) ctx.lineTo(d.pts[i][0], d.pts[i][1]); ctx.closePath(); ctx.fillStyle = 'rgba(150,200,230,.07)'; ctx.fill(); ctx.strokeStyle = 'rgba(170,210,240,.28)'; ctx.stroke(); nf++; }
   const seg = (a, b, col, w, alpha) => {
-    const A = project(cam, W, H, a, B), C = project(cam, W, H, b, B);
-    if (!A || !C) return;
+    const va = sub(a, B.eye), vb = sub(b, B.eye), c2 = clipNear([[dot(va, B.r), dot(va, B.u), dot(va, B.F)], [dot(vb, B.r), dot(vb, B.u), dot(vb, B.F)]]);
+    if (c2.length < 2) return; const kk = (H / 2) / Math.tan(cam.fov / 2), A = [W / 2 + (c2[0][0] * kk) / c2[0][2], H / 2 - (c2[0][1] * kk) / c2[0][2]], C = [W / 2 + (c2[1][0] * kk) / c2[1][2], H / 2 - (c2[1][1] * kk) / c2[1][2]];
     ctx.strokeStyle = col; ctx.globalAlpha = alpha; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(C[0], C[1]); ctx.stroke(); ctx.globalAlpha = 1;
   };
   let nl = 0;
@@ -384,11 +398,12 @@ export class ShipCanvas {
     if (!this.ctx && opt.onfail) opt.onfail('no 2d context');
     const on = (t, f, o) => cv.addEventListener && cv.addEventListener(t, f, o);
     on('pointerdown', (e) => this.grab(e));
-    on('pointermove', (e) => { this.cl = [e.clientX, e.clientY]; this.pmove(this.xy(e)); });
+    on('pointermove', (e) => { this.cl = [e.clientX, e.clientY]; if (this.locked) this.aim(e.movementX || 0, e.movementY || 0); else this.pmove(this.xy(e)); });
     on('pointerup', (e) => { this.release(e); this.pup(this.xy(e)); });
     on('pointercancel', (e) => { this.release(e); this.down = null; });
     on('lostpointercapture', (e) => this.release(e));
     on('pointerleave', () => this.pleave());
+    on('pointerlockchange', () => this.lockChanged()); if (globalThis.document && globalThis.document.addEventListener) globalThis.document.addEventListener('pointerlockchange', () => this.lockChanged());
     on('dblclick', (e) => { const n = this.name(this.pickAt(...this.xy(e))); if (n && this.opt.onopen) this.opt.onopen(n); });   // the browser's own double-click: it enters the part (no timer, no threshold here)
     on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.zoom(e.deltaY); }, { passive: false });
     on('keydown', (e) => this.key(e));
@@ -419,17 +434,19 @@ export class ShipCanvas {
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
     const was = this.v && this.v.sel; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
-    if (this.built) { this.range = [this.built.cam.dist * 0.3, this.built.cam.dist * 3]; if (!this.touched || (this.style && this.style !== this.built.style)) { this.cam = { ...this.built.cam }; this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; }   // the camera is derived from the cells; a person's own orbit or zoom is kept
+    if (this.built) { this.range = [CLOSEST * this.built.radius, this.built.cam.dist * 3]; if (!this.touched || (this.style && this.style !== this.built.style)) { this.cam = { ...this.built.cam }; this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; }   // the camera is derived from the cells; a person's own orbit or zoom is kept
     this.draw();
     if (this.built && (this.v.sel || null) !== (was || null) && (this.opt.raf || globalThis.requestAnimationFrame)) {
       if (this.v.sel) { this.back = 0; this.unc = 120; this.stepUncover(); }
       if (!this.unc) this.goBack();
     }
   }
+  /** the camera is inside the building: under the inside bound (a fraction of its radius) */
+  inside() { return !!(this.cam.inb && this.cam.dist < this.cam.inb); }
   /** a selected room that is behind the panel's content: pan the look-at a few pixels per frame until it is outside (frames are asked only while it moves) */
   stepUncover() {
     const p = this.built && this.v && this.built.parts.find((x) => x.m.n === this.v.sel);
-    if (!p || !this.unc || this.unc-- < 0) { this.unc = 0; return; }
+    if (!p || !this.unc || this.unc-- < 0 || this.inside()) { this.unc = 0; return; }   // no pan inside: moving does not hide a room behind the panel there
     const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500, c = this.cam, B = basis(c), s = project(c, W, H, p.top, B), R = contentRect(W, H);
     if (!s || s[0] < R[0] || s[0] > R[2] || s[1] < R[1] || s[1] > R[3]) { this.unc = 0; return; }
     const d = [[s[0] - R[0], -1, 0], [R[2] - s[0], 1, 0], [s[1] - R[1], 0, -1], [R[3] - s[1], 0, 1]].sort((a, b) => a[0] - b[0])[0], k = (H / 2) / Math.tan(c.fov / 2) / s[2], px = 18;
@@ -462,6 +479,7 @@ export class ShipCanvas {
     this.dirty = false;
     if (!this.built) { this.ctx.clearRect(0, 0, W, H); this.hits = []; return; }
     const r = render(this.ctx, this.built, this.v, this.cam, W, H, this.hover);
+    if (this.locked) { const c = this.ctx; c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(W / 2 - 9, H / 2); c.lineTo(W / 2 - 3, H / 2); c.moveTo(W / 2 + 3, H / 2); c.lineTo(W / 2 + 9, H / 2); c.moveTo(W / 2, H / 2 - 9); c.lineTo(W / 2, H / 2 - 3); c.moveTo(W / 2, H / 2 + 3); c.lineTo(W / 2, H / 2 + 9); c.stroke(); }   // the crosshair
     this.hits = r.hits; this.last = { ms: now() - t0, faces: r.faces, lines: r.lines, W, H };
   }
   /** the module under a point (an index into the parts, -1 for none): the front-most face drawn there */
@@ -480,12 +498,18 @@ export class ShipCanvas {
     const d = globalThis.document;
     if (this.sel !== undefined && d && d.body && d.body.style) { d.body.style.userSelect = this.sel; this.sel = undefined; }
   }
+  /** the lock came or went: the state is the browser's; the crosshair and the aim follow it */
+  lockChanged() { const l = this.isLocked(); if (l === this.locked) return; this.locked = l; this.setHover(-1); if (l) this.aimHover(); this.invalidate(); }
+  /** mouse-look: yaw and pitch turn with the same constants as the orbit; moving right looks right, moving up looks up; inside the pitch may go below the horizon */
+  aim(dx, dy) { this.touched = true; this.cam.yaw += dx * 0.008; this.cam.pitch = Math.max(-1.45, Math.min(1.45, this.cam.pitch + dy * 0.006)); this.aimHover(); this.invalidate(); }
+  /** the part under the crosshair (the centre of the canvas) is the hovered one */
+  aimHover() { const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500; this.cl = [W / 2, H / 2]; const h = this.built ? this.pickAt(W / 2, H / 2) : -1; if (h !== this.hover) this.setHover(h); else if (h >= 0) this.placeTip(W / 2, H / 2); }
   pdown(p) { this.down = { x: p[0], y: p[1], moved: false, px: p[0], py: p[1] }; }
   pmove(p) {
     const d = this.down;
     if (d) {
       if (!d.moved && Math.hypot(p[0] - d.x, p[1] - d.y) > 4) d.moved = true;   // within 4 px it is still a click
-      if (d.moved) { this.touched = true; this.cam.yaw -= (p[0] - d.px) * 0.008; this.cam.pitch = Math.max(0.08, Math.min(1.45, this.cam.pitch + (p[1] - d.py) * 0.006)); d.px = p[0]; d.py = p[1]; this.setHover(-1); this.invalidate(); }
+      if (d.moved) { this.touched = true; this.cam.yaw -= (p[0] - d.px) * 0.008; this.cam.pitch = Math.max(this.inside() ? -1.45 : 0.08, Math.min(1.45, this.cam.pitch + (p[1] - d.py) * 0.006)); d.px = p[0]; d.py = p[1]; this.setHover(-1); this.invalidate(); }
       return;
     }
     const h = this.pickAt(p[0], p[1]);
@@ -494,13 +518,18 @@ export class ShipCanvas {
   }
   pup(p) {
     const d = this.down; this.down = null;
+    if (d && !d.moved && this.locked) { const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500; if (this.opt.onpick) this.opt.onpick(this.name(this.pickAt(W / 2, H / 2))); return; }   // locked: the press picks what is under the crosshair
+    if (d && !d.moved && this.inside() && !this.locked) this.lockAsk();   // inside, a click asks the browser for pointer lock (the press still picks)
     if (d && !d.moved && this.opt.onpick) this.opt.onpick(this.name(this.pickAt(p[0], p[1])));   // empty space: null
   }
   pleave() { this.down = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
+  /** pointer lock: the browser's (or the test's) */
+  isLocked() { return this.opt.lock ? !!this.opt.lock.active() : !!(globalThis.document && globalThis.document.pointerLockElement === this.cv); }
+  lockAsk() { if (this.opt.lock) this.opt.lock.request(); else if (this.cv.requestPointerLock) this.cv.requestPointerLock(); }
   zoom(dy) { this.touched = true; this.cam.dist = Math.max(this.range[0], Math.min(this.range[1], this.cam.dist * Math.exp(dy * 0.001))); this.invalidate(); }
   key(e) {
     const k = e.key, c = this.cam;
-    if (k === 'ArrowLeft') c.yaw += 0.1; else if (k === 'ArrowRight') c.yaw -= 0.1; else if (k === 'ArrowUp') c.pitch = Math.min(1.45, c.pitch + 0.06); else if (k === 'ArrowDown') c.pitch = Math.max(0.08, c.pitch - 0.06);
+    if (k === 'ArrowLeft') c.yaw += 0.1; else if (k === 'ArrowRight') c.yaw -= 0.1; else if (k === 'ArrowUp') c.pitch = Math.min(1.45, c.pitch + 0.06); else if (k === 'ArrowDown') c.pitch = Math.max(this.inside() ? -1.45 : 0.08, c.pitch - 0.06);
     else if (k === '+' || k === '=') c.dist = Math.max(this.range[0], c.dist * 0.9); else if (k === '-') c.dist = Math.min(this.range[1], c.dist * 1.1); else return;
     this.touched = true;
     if (e.preventDefault) e.preventDefault();

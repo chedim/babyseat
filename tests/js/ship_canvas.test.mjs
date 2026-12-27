@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -16,7 +16,7 @@ const stats = () => { const c = { fills: 0, rects: 0, texts: [], paths: 0 }; con
 function canvas(opt = {}) {
   const { ctx, c } = stats(), ev = {}, raf = [], caught = [];
   const cv = { clientWidth: 900, clientHeight: 600, width: 0, height: 0, style: {}, getContext: () => ctx, addEventListener: (t, f) => { ev[t] = f; }, setPointerCapture: (id) => caught.push(id) };
-  const sc = new ShipCanvas(cv, { raf: (f) => raf.push(f), hidden: () => opt.hidden && opt.hidden.v, onpick: (x) => opt.picks && opt.picks.push(x) });
+  const sc = new ShipCanvas(cv, { lock: opt.lock, raf: (f) => raf.push(f), hidden: () => opt.hidden && opt.hidden.v, onpick: (x) => opt.picks && opt.picks.push(x) });
   return { sc, c, ev, raf, caught, flush: () => { while (raf.length) raf.shift()(); } };
 }
 
@@ -254,6 +254,39 @@ scenario('the pivot is the ORIGIN (the hole\'s centre): after a drag, a zoom, a 
   t.ev.wheel({ deltaY: -400 }); t.ev.wheel({ deltaY: 900 }); assert.deepEqual(mid(), [W / 2, H / 2], 'after a zoom');
   const p = buildParts({ mods: MODS }).parts[7]; t.sc.set({ mods: MODS, sel: p.m.n }); while (t.raf.length) t.flush(); t.sc.set({ mods: MODS, sel: null }); while (t.raf.length) t.flush(); assert.deepEqual(mid(), [W / 2, H / 2], 'after a selection and its clearing');
   t.sc.set({ mods: MODS, style: 'building' }); assert.deepEqual(mid(), [W / 2, H / 2], 'after a style switch'); t.sc.set({ mods: MODS, style: 'station' }); assert.deepEqual(mid(), [W / 2, H / 2]);
+});
+scenario('the near plane: a polygon that crosses it is clipped (not skipped), one wholly behind is gone, one wholly in front is unchanged', () => {
+  const N = 0.5, sq = [[-1, -1, 2], [1, -1, 2], [1, 1, 2], [-1, 1, 2]];
+  assert.deepEqual(clipNear(sq, N), sq); assert.deepEqual(clipNear(sq.map((p) => [p[0], p[1], -3]), N), []);
+  const cr = clipNear([[-1, 0, -1], [1, 0, -1], [1, 0, 3], [-1, 0, 3]], N); assert.equal(cr.length, 4); assert.ok(cr.every((p) => p[2] >= N - 1e-9), 'all on the near side'); assert.ok(cr.some((p) => Math.abs(p[2] - N) < 1e-9), 'cut at the plane');
+  const tri = clipNear([[0, 0, 1], [1, 0, -1], [-1, 0, -1]], N); assert.equal(tri.length, 3, 'a triangle with one vertex in front stays a triangle, cut at the plane'); assert.ok(tri.every((p) => p[2] >= N - 1e-9));
+});
+const insideCam = (sc, yaw = 0, pitch = 0) => { sc.touched = true; sc.cam = { ...sc.cam, dist: sc.range[0], yaw, pitch }; };
+scenario('one camera outside to inside: the wheel goes in to a derived bound and no further, the pivot stays, faces across the near plane are drawn (clipped, finite), picking and the render are deterministic inside, the uncover pan is off inside', () => {
+  const t = canvas(); t.sc.set({ mods: MODS }); t.flush(); const b = t.sc.built, R = b.radius, inb = b.cam.inb;
+  assert.ok(R > 0 && Math.abs(inb - 0.5 * R) < 1e-9, 'the inside bound is half the radius: ' + inb + ' ' + R); assert.ok(Math.abs(t.sc.range[0] - 0.03 * R) < 1e-9, 'the closest distance is 3% of the radius: ' + t.sc.range[0]);
+  const d0 = t.sc.cam.dist; assert.ok(d0 > inb, 'the default camera is outside'); for (let i = 0; i < 400; i++) t.ev.wheel({ deltaY: -300 });
+  assert.equal(t.sc.cam.dist, t.sc.range[0], 'the wheel stops at the closest distance'); assert.equal(t.sc.cam.tx, 0); assert.equal(t.sc.cam.tz, 0, 'the pivot is where it was');
+  for (let i = 0; i < 400; i++) t.ev.wheel({ deltaY: 300 }); assert.equal(t.sc.cam.dist, t.sc.range[1]);
+  // inside: faces that cross the near plane are drawn with finite coordinates; the render is deterministic; a room is under the centre for some yaw; the uncover pan does nothing
+  const seen = []; const ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 1 }) : (...a) => { if (k === 'moveTo' || k === 'lineTo') seen.push(...a); }), set: () => true });
+  let any = 0, hit = -1, hy = 0; for (let k = 0; k < 24; k++) { insideCam(t.sc, (k * Math.PI) / 12, 0); const r = render(ctx, t.sc.built, { mods: MODS }, t.sc.cam, 900, 600, -1); any += r.faces; t.sc.draw(); const h = t.sc.pickAt(450, 300); if (h >= 0 && hit < 0) { hit = h; hy = (k * Math.PI) / 12; } }
+  assert.ok(any > 0, 'faces are drawn from the middle'); assert.ok(seen.every((x) => Number.isFinite(x)), 'every coordinate is finite'); assert.ok(hit >= 0, 'picking at the centre finds a room for some yaw');
+  insideCam(t.sc, hy, 0); t.sc.draw(); const h1 = JSON.stringify(t.sc.hits.map((x) => [x.mi, x.poly.map((v) => Math.round(v * 1e3))])); t.sc.draw(); assert.equal(JSON.stringify(t.sc.hits.map((x) => [x.mi, x.poly.map((v) => Math.round(v * 1e3))])), h1, 'the same picture twice');
+  assert.equal(t.sc.pickAt(450, 300), hit); t.raf.length = 0; t.sc.set({ mods: MODS, sel: b.parts[7].m.n }); assert.equal(t.raf.length, 0, 'no uncover pan while inside');
+});
+scenario('pointer lock inside: a press that is not a drag asks for it; while locked movementX/Y aim (yaw += dx*0.008, pitch += dy*0.006, looking up allowed), with a crosshair; outside it never locks and the drag orbits; pointerlockchange sets the state', () => {
+  let locked = false, asked = 0; const t = canvas({ lock: { request: () => { asked++; }, active: () => locked } });
+  t.sc.set({ mods: MODS }); t.flush(); t.ev.pointerdown({ clientX: 450, clientY: 300, pointerId: 1 }); t.ev.pointerup({ clientX: 450, clientY: 300 }); assert.equal(asked, 0, 'outside: no lock');
+  insideCam(t.sc, 0.3, 0.2); const y0 = t.sc.cam.yaw, p0 = t.sc.cam.pitch;
+  t.ev.pointermove({ clientX: 500, clientY: 320, movementX: 50, movementY: 20 }); assert.equal(t.sc.cam.yaw, y0, 'not locked: a move aims nothing');
+  t.ev.pointerdown({ clientX: 450, clientY: 300, pointerId: 1 }); t.ev.pointerup({ clientX: 450, clientY: 300 }); assert.equal(asked, 1, 'inside: a click asks for the lock');
+  locked = true; t.ev.pointerlockchange && t.ev.pointerlockchange({}); assert.equal(t.sc.locked, true);
+  t.ev.pointermove({ clientX: 450, clientY: 300, movementX: 50, movementY: 20 }); assert.ok(Math.abs(t.sc.cam.yaw - (y0 + 50 * 0.008)) < 1e-9, 'moving right looks right'); assert.ok(Math.abs(t.sc.cam.pitch - (p0 + 20 * 0.006)) < 1e-9, 'moving down looks down');
+  t.ev.pointermove({ clientX: 450, clientY: 300, movementX: 0, movementY: -400 }); assert.ok(t.sc.cam.pitch < 0 && t.sc.cam.pitch >= -1.45, 'looking up is allowed: ' + t.sc.cam.pitch);
+  t.ev.pointermove({ clientX: 450, clientY: 300, movementX: 0, movementY: -4000 }); assert.equal(t.sc.cam.pitch, -1.45, 'and clamped');
+  t.flush(); const cx = []; const ctx2 = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 1 }) : (...a) => { if (k === 'moveTo') cx.push(a); }), set: () => true }); t.sc.ctx = ctx2; t.sc.draw(); assert.ok(cx.some((a) => Math.abs(a[0] - 450) <= 12 && Math.abs(a[1] - 300) <= 12), 'a crosshair at the centre while locked');
+  locked = false; t.ev.pointerlockchange({}); assert.equal(t.sc.locked, false); const y1 = t.sc.cam.yaw; t.ev.pointermove({ clientX: 450, clientY: 300, movementX: 50, movementY: 0 }); assert.equal(t.sc.cam.yaw, y1, 'unlocked: no aim');
 });
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; t.sc.cam = { ...t.sc.cam, tx: p.top[0], tz: p.top[2] }; t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
