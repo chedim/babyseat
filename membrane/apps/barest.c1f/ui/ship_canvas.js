@@ -274,8 +274,23 @@ export const AXIS_LOCK = 6, FRICTION = 0.94, VSAMPLE = 80, SNAP_EASE = 0.35, RUB
 const PANEL = [14, 22, 36], STRIP = 0.1;   // PROPOSAL, NOT APPROVED: the state strip along the bottom of a tile, as a share of its height
 /** LEVEL 1, the GROUP MENU CAGE (docs/babycode.md, "Level 1 is the GROUP MENU CAGE"): the left wall lists the groups (kinds), the front wall holds the members of the current group, the right wall continues them (a tape of pages), the ceiling is the previous group, the floor the next */
 const KCOL = { peer: '#6ee7a0', pack: '#7cc4ff', engine: '#ff7a70', app: '#b79cff' };   // a kind's colour mark (PROPOSALS)
-export const NC = 6, NR = 5, PAGE = NC * NR, MENUFOV = (70 * Math.PI) / 180, MENUPITCH = (2 * Math.PI) / 180, MENUTZ = 10;   // PROPOSALS, NOT APPROVED: 6 x 5 tiles per page wall, a 70 degree (vertical) view from an eye 10 units behind the cube's centre, tilted 2 degrees down: the front wall is about 60% of the window height (17% to 77%), the ceiling about 11% above it and the floor about 17% below it, each tall enough for a row or two of cells; the side walls are oblique strips
-const GORDER = ['peer', 'pack', 'engine', 'app'], VTOP = (NR * (2 * CAGE)) / NC / 2;
+export const NR = 5, MENUFOV = (100 * Math.PI) / 180, FRONT_H = 0.78, FRONT_TOP = 0.173, FRONT_W = 0.72;   // PROPOSALS, NOT APPROVED (docs/babycode.md, "The room"): 5 rows of tiles per wall; a 100 degree vertical view; the FRONT wall is 78% of the window height with its top edge at 17.3% of it (so it grows downward only) and about 72% of its width (the columns follow the window's aspect)
+/** the columns of the grid follow the window's aspect so the front wall fills about FRONT_W of the width with square tiles: set by `setGrid(W, H)` (the canvas does it at every draw); NC, PAGE, VTOP, the pattern's size and the floor's cells follow */
+export let LISTW = 1.4, NC = 6, PAGE = NC * NR, VTOP = (NR * (2 * CAGE)) / NC / 2, POP_COLS = NC - 2, FLOOR_CELLS = NC, WIN = null;
+export const POP_ROWS = NR - 2, FLAT_ROW = 28, FLAT_MARGIN = 6;   // PROPOSALS: the flat cells on the floor and ceiling are at least 28 px tall and stay 6 px inside the face's visible rectangle
+/** the front wall's height as a fraction of the window: FRONT_H, less where the floor strip would be under a row of flat cells (FLAT_ROW plus two margins) */
+export const frontH = (H) => Math.min(FRONT_H, 1 - FRONT_TOP - (FLAT_ROW + 2 * FLAT_MARGIN) / H);
+export function gridCols(W, H) { return Math.max(6, Math.min(14, Math.ceil((FRONT_W * NR * (W / H)) / frontH(H) - 0.2))); }
+export function setGrid(W, H) { NC = gridCols(W, H); PAGE = NC * NR; VTOP = (NR * (2 * CAGE)) / NC / 2; POP_COLS = NC - 2; FLOOR_CELLS = NC; const cx = Math.floor((POP_COLS - 1) / 2), cy = Math.floor((POP_ROWS - 1) / 2); WIN = { l: cx + 0.5, r: POP_COLS - cx - 0.5, u: cy + 0.5, d: POP_ROWS - cy - 0.5 };
+  const t = Math.tan(MENUFOV / 2), d = VTOP / (frontH(H) * t), vis = d - CAGE / (t * (W / H)); LISTW = Math.max(0.5, Math.min((2 * CAGE) / NC, 0.92 * vis)); }   // the side walls are narrow strips: the list's tiles are as deep as the strip shows (one column)
+setGrid(1440, 900);
+/** the camera of the cage for a window: the eye on the middle line at a height that puts the front wall's top at FRONT_TOP and its bottom at FRONT_TOP + frontH, no pitch; returns {fov, ty, tz} (the eye's height over the centre and its place along z) */
+export function menuCam(W, H) {
+  const fh = frontH(H), d = VTOP / (fh * Math.tan(MENUFOV / 2)), ey = VTOP * (1 - (1 - 2 * FRONT_TOP) / fh);   // the eye's height over the wall's middle: puts the wall's top at FRONT_TOP
+  return { fov: MENUFOV, ty: ey - EYE, tz: -CAGE + d };
+}
+
+const GORDER = ['peer', 'pack', 'engine', 'app'];
 export function groupsOf(mods, structure) {
   const { dep } = depthsOf(mods), cmp = (x, y) => dep.get(mods[x].n) - dep.get(mods[y].n) || (mods[x].n < mods[y].n ? -1 : mods[x].n > mods[y].n ? 1 : 0);
   if (structure && Array.isArray(structure.groups)) {   // the cube type's own structure (data): an ordered list of {key, label, f, v | rest}; a member may be in several groups; empty groups are not listed
@@ -307,6 +322,17 @@ export const stripPt = (a, v) => (a <= -CAGE ? [-CAGE, v, -2 * CAGE - a] : a >= 
 const wallN = (a) => (a < -CAGE ? [1, 0, 0] : a > CAGE ? [-1, 0, 0] : [0, 0, 1]);
 const stripPoly = (a0, a1, v0, v1) => { const top = [], bot = [], mid = a0 < CAGE && a1 > CAGE ? [CAGE] : []; for (const a of [a0, ...mid, a1]) { top.push(stripPt(a, v1)); bot.unshift(stripPt(a, v0)); } return [...top, ...bot]; };
 /** the faces of the menu for a state {g, pf} (pf: the page at the front, fractional during the tape): sets each part's faces and the `lay` of the visible tiles; pure of the canvas */
+/** the visible rectangle of the floor (below the front wall's foot) or the ceiling (above its top) on the screen, inscribed in the face's quad and the window, M px inside; null when nothing of it shows; {x0, y0, x1, y1} */
+export function faceRect(cam, W, H, B, up, M = FLAT_MARGIN) {
+  const y = up ? VTOP : -VTOP, A = project(cam, W, H, [-CAGE, y, -CAGE], B), C = project(cam, W, H, [CAGE, y, -CAGE], B); if (!A || !C) return null;
+  const r = up ? { x0: Math.max(A[0], M), y0: M, x1: Math.min(C[0], W - M), y1: A[1] - M } : { x0: Math.max(A[0], M), y0: A[1] + M, x1: Math.min(C[0], W - M), y1: H - M };
+  return r.x1 - r.x0 > 0 && r.y1 - r.y0 >= FLAT_ROW ? r : null;
+}
+/** cells laid flat in a rectangle: NC columns, rows of at least FLAT_ROW px (at most 2), a last `+N more` cell when they do not fit; returns [{x, y, w, h, t, d, o}] */
+export function flatLayout(cells, r) {
+  if (!r || !cells.length) return []; const rows = Math.max(1, Math.min(2, Math.floor((r.y1 - r.y0) / FLAT_ROW))), rh = Math.min(44, (r.y1 - r.y0) / rows), cw = (r.x1 - r.x0) / NC, cap = rows * NC, list = cells.length > cap ? [...cells.slice(0, cap - 1), { t: '+' + (cells.length - cap + 1) + ' more' }] : cells;
+  return list.map((c, i) => ({ x: r.x0 + (i % NC) * cw, y: r.y0 + Math.floor(i / NC) * rh, w: cw, h: rh, t: c.t, d: c.d, o: c.o }));
+}
 export function layMenu(built, ms, ex = {}) {
   const M = built.menu, w = (2 * CAGE) / NC, G = M.groups, gi = Math.max(0, Math.min(G.length - 1, ms.g | 0)), lay = {}, rows = [], badges = [];
   for (const p of built.parts) p.faces = [];
@@ -329,10 +355,10 @@ export function layMenu(built, ms, ex = {}) {
   built.extra = [];
   // the EMPTY CELLS of the grid (everything is a rectangle on the grid, and every wall reads as a wall out to the window's sides): the left wall's cells and the free cells of the page walls, faint
   const BLANK = [24, 34, 52], blank = (a0, a1, v0, v1, n) => { const c0 = Math.max(a0, -3 * CAGE), c1 = Math.min(a1, 3 * CAGE); if (c1 - c0 < 0.02) return; const mid = stripPt((c0 + c1) / 2, (v0 + v1) / 2); face(built.extra, mid.map((c) => c * 2), stripPoly(c0, c1, v0, v1), BLANK, { mi: -1, n, blank: true, em: true }); };
-  for (let c = 0; c < 6; c++) for (let r = 0; r < NR; r++) { if (c * NR + r < G.length) continue; const a1 = -CAGE - c * w, v1 = VTOP - r * w; blank(a1 - w, a1, v1 - w, v1, [1, 0, 0]); }
+  const off0 = Math.max(0, gi - NR + 1); for (let r = 0; r < NR; r++) { if (off0 + r < G.length) continue; const v1 = VTOP - r * w; blank(-CAGE - LISTW, -CAGE, v1 - w, v1, [1, 0, 0]); }   // the list is ONE column that scrolls to keep the current group on screen
   if (G.length) for (const pg of [Math.floor(ms.pf), Math.floor(ms.pf) + 1]) for (let k = 0; k < PAGE; k++) { if (pg * PAGE + k < G[gi].n) continue; const c = k % NC, r = Math.floor(k / NC), a0 = (pg - ms.pf) * 2 * CAGE - CAGE + c * w, v1 = VTOP - r * w; blank(a0, a0 + w, v1 - w, v1, wallN(a0 + w / 2)); }
   G.forEach((g, i) => {
-    const c = Math.floor(i / NR), r = i % NR, a1 = -CAGE - c * w, a0 = a1 - w, v1 = VTOP - r * w + (ms.gs || 0) * w, v0 = v1 - w, cur = i === gi, poly = stripPoly(a0, a1, v0, v1), kc = hexRgb(g.f === 's' && g.v && ACCENT[g.v[0]] ? ACCENT[g.v[0]] : KCOL[g.k] || '#8a97a8');
+    const r = i - off0; if (r < 0 || r >= NR) return; const a1 = -CAGE, a0 = a1 - LISTW, v1 = VTOP - r * w + (ms.gs || 0) * w, v0 = v1 - w, cur = i === gi, poly = stripPoly(a0, a1, v0, v1), kc = hexRgb(g.f === 's' && g.v && ACCENT[g.v[0]] ? ACCENT[g.v[0]] : KCOL[g.k] || '#8a97a8');
     rows.push({ i, k: g.k, label: g.label || plural(g.k), n: g.n, poly, cur, mid: [(a0 + a1) / 2, (v0 + v1) / 2] });
     face(built.extra, [-30, 0, 0], poly, cur ? [52, 92, 150] : [26, 38, 60], { mi: -1, n: [1, 0, 0], row: i, st: BG }); face(built.extra, [-30, 0, 0], stripPoly(a0, a1, v0, v0 + (v1 - v0) * STRIP), kc, { mi: -1, n: [1, 0, 0], em: true });
   });
@@ -340,18 +366,15 @@ export function layMenu(built, ms, ex = {}) {
   built.subRows = [];
   if (built.subNode) { const e = built.popK * built.popK * (3 - 2 * built.popK), sg = groupsOf(built.subNode.mods, built.subNode.structure), off = (1 - e) * 2 * w;
     face(built.extra, [-31, 0, 0], stripPoly(-3 * CAGE - off, -CAGE - 0.5 - off, -VTOP, VTOP), PANEL, { mi: -1, n: [1, 0, 0], em: true, layer: 1 });   // an OPAQUE panel over the parent's list (its tab edge, 0.5 wide, stays)
-    sg.forEach((g, i) => { const c = Math.floor(i / NR), r = i % NR, a1 = -CAGE - c * w - off, a0 = a1 - w, v1 = VTOP - r * w, v0 = v1 - w, poly = stripPoly(a0, a1, v0, v1), kc = hexRgb(KCOL[g.k] || '#8a97a8');
+    sg.forEach((g, i) => { const r = i; if (r >= NR) return; const a1 = -CAGE - off, a0 = a1 - LISTW, v1 = VTOP - r * w, v0 = v1 - w, poly = stripPoly(a0, a1, v0, v1), kc = hexRgb(KCOL[g.k] || '#8a97a8');
       built.subRows.push({ i, label: g.label || plural(g.k), n: g.n, poly }); face(built.extra, [-31, 0, 0], poly, i === 0 ? [60, 104, 170] : [36, 56, 92], { mi: -1, n: [1, 0, 0], subrow: i, st: BG, layer: 2 }); face(built.extra, [-31, 0, 0], stripPoly(a0, a1, v0, v0 + (v1 - v0) * STRIP), kc, { mi: -1, n: [1, 0, 0], em: true, layer: 2 }); }); built.subE = e; } else built.subE = 0;
-  // the FLOOR holds the selection's details and the CEILING the global status feed: grid rectangles of the wall's own cell size laid ON those faces (two rows on the floor, one on the ceiling), drawn in their own perspective
-  built.floorCells = []; built.ceilCells = [];
-  const onFace = (list, cells, y, rowsN, n, tag) => cells.slice(0, rowsN * NC).forEach((cl, i) => { const c = i % NC, r = Math.floor(i / NC), u0 = -CAGE + c * w, u1 = u0 + w, z0 = -CAGE + r * w, z1 = z0 + w, gx = 0.04 * w, q = [[u0 + gx, y, z1 - gx], [u1 - gx, y, z1 - gx], [u1 - gx, y, z0 + gx], [u0 + gx, y, z0 + gx]];
-    face(built.extra, [0, y * 2, (z0 + z1) / 2], q, cl.d ? (cl.o === 'in' ? [30, 56, 96] : [28, 78, 66]) : [24, 36, 56], { mi: -1, n, em: true, layer: 1, cell: tag + i, dep: cl.d }); list.push({ q, t: cl.t, d: cl.d, asp: 1 }); });
-  onFace(built.floorCells, ex.details || [], -CAGE, 2, [0, 1, 0], 100); onFace(built.ceilCells, ex.feed || [], CAGE, 1, [0, -1, 0], 200);
+  // the FLOOR and the CEILING are surfaces of the cage; what they hold (the selection's details, the global status feed) is laid FLAT over them at render (`flatLayout`), never through their perspective
+  built.floorSrc = ex.details || []; built.ceilSrc = ex.feed || [];
+  for (const y of [-VTOP, VTOP]) face(built.extra, [0, y * 2, 0], [[-CAGE, y, -CAGE], [CAGE, y, -CAGE], [CAGE, y, CAGE], [-CAGE, y, CAGE]], [16, 24, 38], { mi: -1, n: [0, y > 0 ? -1 : 1, 0], em: true, layer: 0 });
   built.lay = lay; built.rows = rows; built.badges = badges; built.gi = gi;
 }
-export const POP_FRAMES = 10, POP_DEPTH_TILES = 0.35, POP_MARGIN = 12, POP_EYE = 1.5, POP_INNER = 0.62, GROW_FRAMES = 8, POP_COLS = NC - 2, POP_ROWS = NR - 2;   // PROPOSALS, NOT APPROVED: ten eased frames, 0.35 tile edges out (a short leg), a hat that is the parent grid minus one tile on every side (4 x 3 cells of the parent's own size), kept 12 px inside the window, never nearer to the eye than 1.5 units, an inner hat 0.62 of its outer hat, eight frames for the hat to grow to the front wall
+export const POP_FRAMES = 10, POP_DEPTH_TILES = 0.35, POP_MARGIN = 12, POP_EYE = 1.5, POP_INNER = 0.62, GROW_FRAMES = 8;   // PROPOSALS, NOT APPROVED: ten eased frames, 0.35 tile edges out (a short leg), a hat that is the parent grid minus one tile on every side (4 x 3 cells of the parent's own size), kept 12 px inside the window, never nearer to the eye than 1.5 units, an inner hat 0.62 of its outer hat, eight frames for the hat to grow to the front wall
 /** the cells of the DETAILS (the floor): the host's `info.cells` ({t, d?}) or, without it, the tile's name and tip lines; cut to the floor's 12 cells (6 x 2) with a last cell `+N more` */
-export const FLOOR_CELLS = 2 * NC;
 export function popCells(v, m) {
   let c = v && v.info && Array.isArray(v.info.cells) ? v.info.cells : [{ t: m.n + ' · ' + (m.k || '') }, ...((m.tip || []).slice(1).map((t) => ({ t })))];
   if (c.length > FLOOR_CELLS) c = [...c.slice(0, FLOOR_CELLS - 1), { t: '+' + (c.length - FLOOR_CELLS + 1) + ' more' }];
@@ -383,16 +406,14 @@ export function wrapName(t, per) {
   return [a, b.length > per ? b.slice(0, Math.max(1, per - 1)) + '…' : b];
 }
 /** the window of the ring pattern around its centre cell, in cells: how far it reaches left, right, up and down of the centre's middle */
-const CXI = Math.floor((POP_COLS - 1) / 2), CYI = Math.floor((POP_ROWS - 1) / 2), WIN = { l: CXI + 0.5, r: POP_COLS - CXI - 0.5, u: CYI + 0.5, d: POP_ROWS - CYI - 0.5 };
 const KCOLS = { getter: [30, 78, 96], 'lazy getter': [60, 70, 110], setter: [90, 62, 70], class: [38, 54, 82], more: [30, 40, 60] };
 /** one raised grid over the tile `T`: a LEG up from the tile to the CENTRE cell (the selected component, highlighted) and the ring pattern of `cells` around it on a plane facing the viewer; the cells are `cw` wide and `ch` high (the parent's own tile size at full growth) with a small gap; the pattern's window is POP_COLS x POP_ROWS cells with the centre at column 1, row 1; returns the window's half sizes and each cell's quad */
 function ringHat(faces, geo, T, centre, cx0, cy0, cz, cw, ch, node, col, st, lvl, cellsOver) {
   const cells = cellsOver || subCells(node) || [], ord = ringOrder();   // the centre cell sits at (cx0, cy0)
   const rect = (c, r, k) => { const x = cx0 + c * cw, y = cy0 - r * ch, gx = 0.04 * cw, gy = 0.04 * ch; return [[x - cw / 2 + gx, y - ch / 2 + gy, cz + k], [x + cw / 2 - gx, y - ch / 2 + gy, cz + k], [x + cw / 2 - gx, y + ch / 2 - gy, cz + k], [x - cw / 2 + gx, y + ch / 2 - gy, cz + k]]; };
   const C = rect(0, 0, 0.02), ctr = T.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4, a[2] + q[2] / 4], [0, 0, 0]), inner = [(ctr[0] + cx0) / 2, (ctr[1] + cy0) / 2, (ctr[2] + cz) / 2];
-  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(faces, inner, [T[i], T[j], C[j], C[i]], col.map((x) => x * 0.8), { mi: -1, leg: true, st: BG, layer: 3 }); }
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(faces, inner, [T[i], T[j], C[j], C[i]], col.map((x) => x * 0.8), { mi: -1, leg: true, layer: 3 }); }   // the extrusion of the centre tile only: no outline
   const out = [];
-  face(faces, [cx0, cy0, cz - 1 + lvl * 0.01], [[cx0 - WIN.l * cw, cy0 - WIN.d * ch, cz], [cx0 + WIN.r * cw, cy0 - WIN.d * ch, cz], [cx0 + WIN.r * cw, cy0 + WIN.u * ch, cz], [cx0 - WIN.l * cw, cy0 + WIN.u * ch, cz]], [20, 30, 48], { mi: -1, hat: true, lvl, st: hexRgb(ACCENT[st] || ACCENT.stable), em: true, layer: 3 });   // the raised grid's backing
   face(faces, [cx0, cy0, cz - 1 + lvl * 0.01], C, [52, 92, 150], { mi: -1, cell: lvl * 1000, lvl, em: true, layer: 3 });
   out.push({ q: C, t: centre, id: centre, k: 'centre', asp: ch / cw, sel: true, centre: true });
   cells.forEach((cl, i) => { const o = ord[i + 1]; if (!o) return; const q = rect(o.c, o.r, 0.02), sel = node && node.sel === cl.id;
@@ -553,7 +574,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     ctx.fillStyle = rgb(f.col, shade * hot * (isSel ? 1.25 : 1), d.dm); ctx.fill(); nf++;
     if (f.st) { const pl = built.cage && d.mi >= 0 && built.parts[d.mi].m.p; ctx.strokeStyle = pl ? '#7d8da1' : rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; if (ctx.setLineDash) ctx.setLineDash(pl ? [6, 4] : []); ctx.stroke(); if (pl && ctx.setLineDash) ctx.setLineDash([]); }   // a planned part is a blueprint: a dashed outline (6 on, 4 off: PROPOSALS) else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
     if (f.tile) tiles.push({ mi: d.mi, pts: d.pts });
-    if (d.mi >= 0 && !f.pod && !f.accent) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi }); else if (f.tab !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, tab: f.tab }); else if (f.row !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, grp: f.row }); else if (f.hat) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: popMi, hat: true }); else if (f.cell !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: f.dep || f.sub ? -1 : popMi, cell: f.cell, dep: f.dep, sub: f.sub }); else if (f.floor) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, cell: -1 });
+    if (d.mi >= 0 && !f.pod && !f.accent) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi }); else if (f.tab !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, tab: f.tab }); else if (f.row !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, grp: f.row }); else if (f.hat) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: popMi, hat: true }); else if (f.cell !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: f.dep || f.sub ? -1 : popMi, cell: f.cell, dep: f.dep, sub: f.sub, hat: f.lvl !== undefined }); else if (f.floor) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, cell: -1 });
   }
   ctx.lineWidth = 0.6;   // the glass: faint, over the rooms, with its lines
   for (const d of ghosts) { ctx.beginPath(); ctx.moveTo(d.pts[0][0], d.pts[0][1]); for (let i = 1; i < d.pts.length; i++) ctx.lineTo(d.pts[i][0], d.pts[i][1]); ctx.closePath(); ctx.fillStyle = 'rgba(150,200,230,.07)'; ctx.fill(); ctx.strokeStyle = 'rgba(170,210,240,.28)'; ctx.stroke(); nf++; }
@@ -580,7 +601,8 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
       }
     }
   }
-  for (const list of [built.floorCells || [], built.ceilCells || []]) for (const c of list) { const q = c.q.map((p) => project(cam, W, H, p, B)); if (q.every(Boolean)) { const wpx = Math.abs(q[1][0] - q[0][0]), per = Math.max(3, Math.floor((wpx - 8) / 6.3)); skewText(ctx, q, c.asp, wrapName(c.t, per).map((t) => ({ t, col: c.d ? '#e6f3ee' : '#dfe8f2' })), { left: true }); } }
+  built.flat = { floor: flatLayout(built.floorSrc || [], faceRect(cam, W, H, B, false)), ceil: flatLayout(built.ceilSrc || [], faceRect(cam, W, H, B, true)) };
+  for (const [list, tag] of [[built.flat.floor, 100], [built.flat.ceil, 200]]) list.forEach((c, i) => { ctx.fillStyle = c.d ? (c.o === 'in' ? 'rgb(30,56,96)' : 'rgb(28,78,66)') : 'rgb(24,36,56)'; ctx.fillRect(c.x + 1, c.y + 1, c.w - 2, c.h - 2); ctx.save(); ctx.beginPath(); ctx.rect(c.x + 1, c.y + 1, c.w - 2, c.h - 2); ctx.clip(); ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = c.d ? '#e6f3ee' : '#dfe8f2'; const ls = wrapName(c.t, Math.max(3, Math.floor((c.w - 12) / 6.3))); ls.forEach((t, k) => ctx.fillText(t, c.x + 6, c.y + c.h / 2 + (k - (ls.length - 1) / 2) * 13)); ctx.restore(); hits.push({ poly: [c.x, c.y, c.x + c.w, c.y, c.x + c.w, c.y + c.h, c.x, c.y + c.h], mi: -1, cell: tag + i, dep: c.d }); });
   if (built.popGeo && v.pop.k > 0.85) {   // the hat's sub-tiles and the floor's details: flat labels on the squarely-facing hat and on the floor panel
     for (const h of built.popGeo.hats) for (const c of h.cells) { const q = c.q.map((p) => project(cam, W, H, p, B)); if (q.every(Boolean)) { const wpx = Math.abs(q[1][0] - q[0][0]), per = Math.max(3, Math.floor((wpx - 8) / 6.3)); skewText(ctx, q, c.asp, wrapName(c.t, per).map((t) => ({ t, col: c.sel ? '#ffffff' : '#dfe8f2' })), { left: true }); } }
   }
@@ -589,7 +611,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     for (const t of tabs) { const pts = t.poly.map((q) => project(cam, W, H, q, B)); if (!pts.every(Boolean)) continue; const sc = textBasis(pts, 0.25).w / 100, words = String(t.label).split(/(?<=[ ._-])/), lines = ['']; ctx.font = 12 / sc + 'px system-ui, sans-serif'; for (const wd of words) { const cur = lines[lines.length - 1]; if (cur && ctx.measureText(cur + wd).width > 94) lines.push(wd); else lines[lines.length - 1] = cur + wd; } skewText(ctx, pts, 0.25, lines.map((t2) => ({ t: t2, col: t.cur ? '#ffffff' : '#9fb0c4' }))); }
     ctx.textAlign = 'left';
   }
-  const hatP = hits.find((h) => h.hat), underHat = (x, y) => !!hatP && pointIn(hatP.poly, x, y);   // the menu's text is not drawn through the hat
+  const hatC = hits.filter((h) => h.hat), hatX = hatC.flatMap((h) => h.poly.filter((_, i) => !(i % 2))), hatY = hatC.flatMap((h) => h.poly.filter((_, i) => i % 2)), underHat = (x, y) => hatC.length > 0 && x >= Math.min(...hatX) && x <= Math.max(...hatX) && y >= Math.min(...hatY) && y <= Math.max(...hatY);   // the menu's text is not drawn through the hat
   if (built.menu) {   // the menu's own text: the group rows on the left wall, the page badges, the labels of the previous and the next group
     ctx.font = '13px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     const at = (p) => project(cam, W, H, p, B), put = (t, p, col) => { const q = at(p); if (q) { ctx.fillStyle = col; ctx.fillText(t, q[0], q[1]); } };
@@ -598,7 +620,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     for (const b of built.badges) { const a = Math.max(b.a - CAGE + 0.5, -CAGE + 0.3), P = stripPt(a, b.v); { const q0 = at(P); if (q0 && underHat(q0[0], q0[1])) continue; } const P2 = stripPt(a + 0.4, b.v), ex = [P2[0] - P[0], P2[1] - P[1], P2[2] - P[2]].map((c) => c / 0.4); wallLine(ctx, cam, W, H, B, b.t, P, ex, [0, 1, 0], 14, '#7cc4ff'); }
     ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
-  if (built.cage) { const hatH = hits.find((h) => h.hat), names = tileNames(ctx, hatH ? tiles.filter((t) => { const q = t.pts, cx = q.reduce((a2, b) => a2 + b[0], 0) / q.length, cy = q.reduce((a2, b) => a2 + b[1], 0) / q.length; return !pointIn(hatH.poly, cx, cy); }) : tiles, built, si, hover); const icons = drawIcons(ctx, hatH ? tiles.filter((t) => { const q = t.pts, cx = q.reduce((a2, b) => a2 + b[0], 0) / q.length, cy = q.reduce((a2, b) => a2 + b[1], 0) / q.length; return !pointIn(hatH.poly, cx, cy); }) : tiles, built); if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles, icons }; }
+  if (built.cage) { const clear = hatC.length ? tiles.filter((t) => { const q = t.pts, cx = q.reduce((a2, b) => a2 + b[0], 0) / q.length, cy = q.reduce((a2, b) => a2 + b[1], 0) / q.length; return !underHat(cx, cy); }) : tiles, names = tileNames(ctx, clear, built, si, hover); /* a parent tile under the raised grid is drawn without its name and icon */ const icons = drawIcons(ctx, clear, built); if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles, icons }; }
   // the names: the rooms near the camera, the selected and the hovered one (the hovered one says its state)
   ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'alphabetic';
   const taken = [contentRect(W, H, 0.8), cornerRect(W, H)], order = labelsOf(built, cam, v, hover, NEAR_NAMES * 3, W, H).sort((a, b) => (b === hover) - (a === hover) || (b === si) - (a === si));   // the hovered and the selected first; a name that would sit on another one is left out
@@ -716,7 +738,7 @@ export class ShipCanvas {
   hideTip() { if (this.tip) this.tip.hidden = true; if (this.cv.removeAttribute) this.cv.removeAttribute('aria-describedby'); }
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
-    const was = this.v && this.v.sel, oldB = this.built, oldV = this.v, oldMenu = this.menu; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
+    setGrid(this.cv.clientWidth || 800, this.cv.clientHeight || 500); this.gw = this.cv.clientWidth || 800; this.gh = this.cv.clientHeight || 500; const was = this.v && this.v.sel, oldB = this.built, oldV = this.v, oldMenu = this.menu; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
     this.passing = false; this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if (!(v && v.sel) || lv !== was0 || (this.dep && !this.depTarget())) this.dep = null;
     if (this.built && lv !== was0 && was0 !== undefined) { if (lv > was0) this.menu = { g: 0, p: 0 }; else { const e = this.anc[this.anc.length - 1]; this.menu = e && e.menu ? { ...e.menu } : { g: 0, p: 0 }; } }   // a level of its own: a new one starts at its first group, coming back restores the one left
     if (this.built && this.built.menu) { const M = this.built.menu, g = Math.max(0, Math.min(M.groups.length - 1, this.menu.g)); this.menu = { g, p: M.groups.length ? Math.min(this.menu.p, pagesOf(M.groups[g]) - 1) : 0 }; this.tape = null;
@@ -746,7 +768,7 @@ export class ShipCanvas {
   /** a step between levels is ONE short animation: the layers peel (docs/babycode.md): frames only while it runs */
   stepPeel() { const p = this.peel; if (!p) return; p.i++; if (p.i >= (p.flat ? EASE : PEEL_FRAMES)) this.peel = null; this.invalidate(); if (this.peel) this.raf(() => this.stepPeel()); }
   /** the default camera: standing in the centre (the pivot is the eye), looking out, at the starting field of view */
-  centre() { if (this.built.cage) return { ...this.fit, yaw: 0, pitch: MENUPITCH, tx: 0, ty: -EYE, tz: MENUTZ, u: 0, dist: 0, fov: this.built.fov };
+  centre() { if (this.built.cage) { const m = menuCam(this.cv.clientWidth || 800, this.cv.clientHeight || 500); return { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: m.ty, tz: m.tz, u: 0, dist: 0, fov: m.fov }; }
     const u = (FOV0 - FOV_MIN) / (FOV_MAX - FOV_MIN), c = { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, u }; return { ...c, ...zoomOf(u, this.fit.dist, this.built.radius) }; }
   /** the camera is inside the building: under the inside bound (a fraction of its radius) */
   inside() { return !!(this.cam.inb && this.cam.dist < this.cam.inb); }
@@ -775,6 +797,7 @@ export class ShipCanvas {
   invalidate() { this.dirty = true; if (!this.pending) { this.pending = true; this.raf(() => { this.pending = false; this.draw(); }); } }
   size() {
     const cv = this.cv, dpr = Math.min(2, globalThis.devicePixelRatio || 1), W = cv.clientWidth || 800, H = cv.clientHeight || 500;
+    if (this.built && this.built.cage && (this.gw !== W || this.gh !== H)) { this.gw = W; this.gh = H; setGrid(W, H); if (!this.touched) this.cam = this.centre(); this.built = buildParts(this.v); }   // a new window size: new columns and a new camera
     if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
     if (this.ctx.setTransform) this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);   // the canvas is the whole window and so is the picture: the chat, the details and the strip float over it
     return [W, H];
@@ -909,6 +932,7 @@ export class ShipCanvas {
   /** the feedback of an unfinished depth gesture is cleared once the wheel has been quiet for WHEEL_GAP ms: checked on frames, only while a gesture is unfinished and the clock moves (no timer) */
   armReset() { if (this.wchk) return; this.wchk = 1; this.wchkT = null; const f = () => { const t = this.clock(); if (t - this.wlast >= WHEEL_GAP) { this.wchk = 0; this.dacc = 0; this.dprog = 0; this.wlatch = false; this.invalidate(); return; } if (t === this.wchkT) { this.wchk = 0; return; } this.wchkT = t; this.raf(f); }; this.raf(f); }
   /** the FRAME (docs/babycode.md, "Keyboard: the frame"): a cursor tile on the front wall's grid; arrows move it one tile, only the EDGES flip: right at the last column goes to the next page (first column, same row), left at the first column to the previous page (last column), left of page 1 column 1 focuses the group LIST (up/down there step the group, right returns to the grid), up at the top row and down at the bottom row do nothing; Enter picks the framed tile (Enter again enters it); Escape leaves the list */
+  cols() { return NC; }   // the columns of the grid for this window (the test reads it)
   frameName() { const M = this.built && this.built.menu; if (!M || !M.groups.length) return null; const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], f = this.frame || { c: 0, r: 0 }, id = g.ids[this.menu.p * PAGE + f.r * NC + f.c]; return id === undefined ? null : this.built.parts[id].m.n; }
   frameTo(n) { const M = this.built && this.built.menu; if (!M || !M.groups.length || n == null) return; const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], i = g.ids.findIndex((x) => this.built.parts[x].m.n === n); if (i < 0 || Math.floor(i / PAGE) !== this.menu.p) return; const k = i % PAGE; this.frame = { c: k % NC, r: Math.floor(k / NC) }; this.listFocus = false; }
   gridKey(k, e) {
