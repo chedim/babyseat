@@ -330,6 +330,33 @@ export function layMenu(built, ms) {
   });
   built.lay = lay; built.rows = rows; built.badges = badges; built.gi = gi;
 }
+export const POP_FRAMES = 10, POP_DEPTH_TILES = 1.2, POP_COLS = 3, POP_MAXCELLS = 15;   // PROPOSALS, NOT APPROVED: ten eased frames, 1.2 tile edges out, a hat 3 cells wide and up to 5 rows, at most 15 info cells
+/** the cells of the hat: the host's `info.cells` ({t, d?}) or, without it, the tile's name and tip lines; cut to POP_MAXCELLS with a last cell `+N more` */
+export function popCells(v, m) {
+  let c = v && v.info && Array.isArray(v.info.cells) ? v.info.cells : [{ t: m.n + ' · ' + (m.k || '') }, ...((m.tip || []).slice(1).map((t) => ({ t })))];
+  if (c.length > POP_MAXCELLS) c = [...c.slice(0, POP_MAXCELLS - 1), { t: '+' + (c.length - POP_MAXCELLS + 1) + ' more' }];
+  return c;
+}
+/** the drawer of the selected tile (docs/babyide.md, "The selected part pops out"): the LEG (four sides from the wall's tile to the raised face), the HAT (the raised face, squarely to the viewer) and its info CELLS; `k` 0..1 is the eased progress */
+function popOf(built, v, pop) {
+  const L = built.lay[pop.id], part = built.parts.find((p) => p.m.n === pop.id); if (!L || !part) return null;
+  const w = (2 * CAGE) / NC, k = pop.k, e = k * k * (3 - 2 * k), cells = popCells(v, part.m), rows = Math.max(1, Math.ceil(cells.length / POP_COLS)), th = Math.max(w, rows * w * 0.5);
+  const am = (L.u0 + L.u1) / 2, N = wallN(am), mid = [L.x, L.y, L.z], D = POP_DEPTH_TILES * w * e;
+  const hw = (w / 2) * (1 + (POP_COLS - 1) * e), hh = (w / 2) * (1 + (th / w - 1) * e);
+  let cx = mid[0] + N[0] * D, cy = mid[1] + N[1] * D; const cz = mid[2] + N[2] * D, lim = CAGE - 0.3;
+  cx = Math.max(-lim + hw, Math.min(lim - hw, cx)); cy = Math.max(-lim + hh, Math.min(lim - hh, cy));
+  const T = [stripPt(L.u0, L.v0), stripPt(L.u1, L.v0), stripPt(L.u1, L.v1), stripPt(L.u0, L.v1)], sg = [[-1, -1], [1, -1], [1, 1], [-1, 1]], Hq = sg.map(([a, b]) => [cx + a * hw, cy + b * hh, cz]);
+  const st = part.m.s || 'stable', col = HULL[st] || HULL.stable, faces = [], inner = [(mid[0] + cx) / 2, (mid[1] + cy) / 2, (mid[2] + cz) / 2];
+  for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(faces, inner, [T[i], T[j], Hq[j], Hq[i]], col.map((c) => c * 0.8), { mi: -1, leg: true, st: BG }); }
+  face(faces, [cx, cy, cz - 1], Hq, [20, 30, 48], { mi: -1, hat: true, st: hexRgb(ACCENT[st] || ACCENT.stable), em: true });
+  const geo = { tile: T, hat: Hq, cells: [] }, m = 0.04 * hw, cw = (2 * hw - 2 * m) / POP_COLS, ch = (2 * hh - 2 * m) / rows;
+  cells.forEach((c, i) => {
+    const a = i % POP_COLS, b = Math.floor(i / POP_COLS), gx = 0.05 * cw, gy = 0.08 * ch, x0 = cx - hw + m + a * cw + gx, x1 = x0 + cw - 2 * gx, y1 = cy + hh - m - b * ch - gy, y0 = y1 - ch + 2 * gy, q = [[x0, y0, cz + 0.02], [x1, y0, cz + 0.02], [x1, y1, cz + 0.02], [x0, y1, cz + 0.02]];
+    face(faces, [cx, cy, cz - 1], q, c.d ? (c.o === 'in' ? [30, 56, 96] : [28, 78, 66]) : [38, 54, 82], { mi: -1, cell: i, dep: c.d, em: true });
+    geo.cells.push({ q, t: c.t, d: c.d, asp: (y1 - y0) / (x1 - x0) });
+  });
+  return { faces, geo };
+}
 function buildCage(v, mods) {   // every level is the menu cage: the members laid by `layMenu` at each frame
   const radius = CAGE * Math.sqrt(3), parts = mods.map((m, mi) => ({ m, mi, marks: marksOf(v, m.n), faces: [], lines: [], top: [0, 0, 0], h: 0 }));
   return { parts, lay: {}, style: 'cage', radius, cam: { ...CAM0, dist: radius / Math.tan(FOV_MIN / 2), inb: INSIDE * radius }, core: null, cage: true, R: 0, fov: MENUFOV, menu: { groups: groupsOf(mods) }, depth: (v && v.depth) | 0, frame: { rooms: parts.length, corridors: 0, supports: [], faces: [] } };
@@ -405,6 +432,8 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   for (const f of built.extra || []) take(f, -1, 0);
   const tabs = tabsOf(built, v); for (const t of tabs) { const fs = []; face(fs, [t.mid[0] * 2, t.mid[1] * 2, -2 * CAGE], t.poly, t.cur ? [52, 92, 150] : [26, 38, 60].map((c) => c * t.dim * 1.6), { mi: -1, n: [0, 0, 1], tab: t.i, st: BG }); take(fs[0], -1, 0); }
   for (const p of built.parts) { const dm = dim(p.m); for (const f of p.faces) take(f, p.mi, dm); }
+  built.popGeo = null; let popMi = -1;
+  if (built.cage && v && v.pop && v.pop.k > 0 && built.lay && built.lay[v.pop.id]) { const g = popOf(built, v, v.pop); if (g) { built.popGeo = g.geo; popMi = built.parts.findIndex((p) => p.m.n === v.pop.id); for (const f of g.faces) take(f, f.leg ? popMi : -1, 0); } }
   draw.sort((p, q) => q.z - p.z);
   const hits = [], tiles = []; let nf = 0;
   ctx.lineJoin = 'round';
@@ -416,7 +445,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     ctx.fillStyle = rgb(f.col, shade * hot * (isSel ? 1.25 : 1), d.dm); ctx.fill(); nf++;
     if (f.st) { const pl = built.cage && d.mi >= 0 && built.parts[d.mi].m.p; ctx.strokeStyle = pl ? '#7d8da1' : rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; if (ctx.setLineDash) ctx.setLineDash(pl ? [6, 4] : []); ctx.stroke(); if (pl && ctx.setLineDash) ctx.setLineDash([]); }   // a planned part is a blueprint: a dashed outline (6 on, 4 off: PROPOSALS) else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
     if (f.tile) tiles.push({ mi: d.mi, pts: d.pts });
-    if (d.mi >= 0 && !f.pod) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi }); else if (f.tab !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, tab: f.tab }); else if (f.row !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, grp: f.row });
+    if (d.mi >= 0 && !f.pod) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi }); else if (f.tab !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, tab: f.tab }); else if (f.row !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, grp: f.row }); else if (f.hat) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: popMi, hat: true }); else if (f.cell !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: f.dep ? -1 : popMi, cell: f.cell, dep: f.dep });
   }
   ctx.lineWidth = 0.6;   // the glass: faint, over the rooms, with its lines
   for (const d of ghosts) { ctx.beginPath(); ctx.moveTo(d.pts[0][0], d.pts[0][1]); for (let i = 1; i < d.pts.length; i++) ctx.lineTo(d.pts[i][0], d.pts[i][1]); ctx.closePath(); ctx.fillStyle = 'rgba(150,200,230,.07)'; ctx.fill(); ctx.strokeStyle = 'rgba(170,210,240,.28)'; ctx.stroke(); nf++; }
@@ -443,21 +472,25 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
       }
     }
   }
+  if (built.popGeo && v.pop.k > 0.85) {   // the hat's cells: flat labels on the squarely-facing hat
+    for (const c of built.popGeo.cells) { const q = c.q.map((p) => project(cam, W, H, p, B)); if (q.every(Boolean)) skewText(ctx, q, c.asp, [{ t: c.t, col: c.d ? '#e6f3ee' : '#dfe8f2' }], { left: true }); }
+  }
   if (tabs.length) {   // the tabs' labels: the full name of the level, wrapped to the tab's width on up to two lines
     ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
     for (const t of tabs) { const pts = t.poly.map((q) => project(cam, W, H, q, B)); if (!pts.every(Boolean)) continue; const sc = textBasis(pts, 0.25).w / 100, words = String(t.label).split(/(?<=[ ._-])/), lines = ['']; ctx.font = 12 / sc + 'px system-ui, sans-serif'; for (const wd of words) { const cur = lines[lines.length - 1]; if (cur && ctx.measureText(cur + wd).width > 94) lines.push(wd); else lines[lines.length - 1] = cur + wd; } skewText(ctx, pts, 0.25, lines.map((t2) => ({ t: t2, col: t.cur ? '#ffffff' : '#9fb0c4' }))); }
     ctx.textAlign = 'left';
   }
+  const hatP = hits.find((h) => h.hat), underHat = (x, y) => !!hatP && pointIn(hatP.poly, x, y);   // the menu's text is not drawn through the hat
   if (built.menu) {   // the menu's own text: the group rows on the left wall, the page badges, the labels of the previous and the next group
     ctx.font = '13px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     const at = (p) => project(cam, W, H, p, B), put = (t, p, col) => { const q = at(p); if (q) { ctx.fillStyle = col; ctx.fillText(t, q[0], q[1]); } };
-    for (const r of built.rows) { const pts = r.poly.map((q) => at(q)); if (!pts.every(Boolean)) continue; skewText(ctx, pts, 1, [{ t: plural(r.k), col: r.cur ? '#ffffff' : '#c8d4e2' }, { t: String(r.n), col: '#9fb0c4' }]); if (r.cur) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); } }
-    for (const b of built.badges) { const a = Math.max(b.a - CAGE + 0.5, -CAGE + 0.3), P = stripPt(a, b.v), P2 = stripPt(a + 0.4, b.v), ex = [P2[0] - P[0], P2[1] - P[1], P2[2] - P[2]].map((c) => c / 0.4); wallLine(ctx, cam, W, H, B, b.t, P, ex, [0, 1, 0], 14, '#7cc4ff'); }
+    for (const r of built.rows) { const pts = r.poly.map((q) => at(q)); if (!pts.every(Boolean) || underHat(pts.reduce((a2, q) => a2 + q[0], 0) / pts.length, pts.reduce((a2, q) => a2 + q[1], 0) / pts.length)) continue; skewText(ctx, pts, 1, [{ t: plural(r.k), col: r.cur ? '#ffffff' : '#c8d4e2' }, { t: String(r.n), col: '#9fb0c4' }]); if (r.cur) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); } }
+    for (const b of built.badges) { const a = Math.max(b.a - CAGE + 0.5, -CAGE + 0.3), P = stripPt(a, b.v); { const q0 = at(P); if (q0 && underHat(q0[0], q0[1])) continue; } const P2 = stripPt(a + 0.4, b.v), ex = [P2[0] - P[0], P2[1] - P[1], P2[2] - P[2]].map((c) => c / 0.4); wallLine(ctx, cam, W, H, B, b.t, P, ex, [0, 1, 0], 14, '#7cc4ff'); }
     if (built.menu.prev) wallLine(ctx, cam, W, H, B, 'PREVIOUS: ' + built.menu.prev.k + 's · ' + built.menu.prev.n, [-CAGE + 0.5, CAGE, -6.2], [1, 0, 0], [0, 0, -1], 14, '#9fb0c4');
     if (built.menu.next) wallLine(ctx, cam, W, H, B, 'NEXT: ' + built.menu.next.k + 's · ' + built.menu.next.n, [-CAGE + 0.5, -CAGE, -6.2], [1, 0, 0], [0, 0, 1], 14, '#9fb0c4');
     ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
-  if (built.cage) { const names = tileNames(ctx, tiles, built, si, hover); if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles }; }
+  if (built.cage) { const hatH = hits.find((h) => h.hat), names = tileNames(ctx, hatH ? tiles.filter((t) => { const q = t.pts, cx = q.reduce((a2, b) => a2 + b[0], 0) / q.length, cy = q.reduce((a2, b) => a2 + b[1], 0) / q.length; return !pointIn(hatH.poly, cx, cy); }) : tiles, built, si, hover); if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles }; }
   // the names: the rooms near the camera, the selected and the hovered one (the hovered one says its state)
   ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'alphabetic';
   const taken = [contentRect(W, H, 0.8), cornerRect(W, H)], order = labelsOf(built, cam, v, hover, NEAR_NAMES * 3, W, H).sort((a, b) => (b === hover) - (a === hover) || (b === si) - (a === si));   // the hovered and the selected first; a name that would sit on another one is left out
@@ -654,30 +687,15 @@ export class ShipCanvas {
       this.drawAnc(W, H, 0, true); r = render(this.ctx, this.built, vv, this.cam, W, H, this.hover, this.anc.length ? { alpha: 1, clear: false } : null);
       if (pull) c.restore();
     }
+    this.popTick(); this.popGeo = this.built.popGeo || null;
     if (this.built.cage && this.v && this.v.sel && r.tiles && !pl) {   // the selected part is ALWAYS ringed; the dependency mode lights its target and the line to it
       const c = this.ctx, ring = (n, col, w, fill) => { const t = r.tiles.find((q) => this.built.parts[q.mi].m.n === n); if (!t) return null; c.beginPath(); c.moveTo(t.pts[0][0], t.pts[0][1]); for (let i = 1; i < t.pts.length; i++) c.lineTo(t.pts[i][0], t.pts[i][1]); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } c.strokeStyle = col; c.lineWidth = w; c.stroke(); return t; };
-      const tg = this.dep ? this.depTarget() : null, a = ring(this.v.sel, '#ffffff', 3);
+      const tg = this.dep ? this.depTarget() : null, a = this.popK > 0.2 ? r.tiles.find((q) => this.built.parts[q.mi].m.n === this.v.sel) : ring(this.v.sel, '#ffffff', 3);   // a popped part has its hat instead of the ring
       if (tg && a) { const b = ring(tg, '#ffd166', 6, 'rgba(255,209,102,.18)'), ca = this.built.lay[this.v.sel], cb = this.built.lay[tg]; if (ca && cb) { const P = [ca, cb].map((q) => project(this.cam, W, H, [q.x, q.y, q.z])); if (P[0] && P[1]) { c.beginPath(); c.moveTo(P[0][0], P[0][1]); c.lineTo(P[1][0], P[1][1]); c.strokeStyle = '#ffd166'; c.lineWidth = 6; c.stroke(); } } }
     }
     if (this.dprog > 0 && this.dtile && r.tiles) { const t = r.tiles.find((q) => this.built.parts[q.mi].m.n === this.dtile); if (t) { const c = this.ctx, g = 1 + SWELL * this.dprog, cx = t.pts.reduce((a, q) => a + q[0], 0) / t.pts.length, cy = t.pts.reduce((a, q) => a + q[1], 0) / t.pts.length; c.beginPath(); t.pts.forEach((q, i) => { const x = cx + (q[0] - cx) * g, y = cy + (q[1] - cy) * g; if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); c.fillStyle = 'rgba(255,255,255,.10)'; c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.stroke(); this.swell = g; } }   // the resistance: the tile under the pointer grows up to SWELL (5%) with accumulated / WHEEL_DEPTH
     if (this.help) { const c = this.ctx, w = 520, h = 40 + KEYS.length * 24, x = (W - w) / 2, y = (H - h) / 2; c.fillStyle = 'rgba(10,15,22,.96)'; c.fillRect(x, y, w, h); c.strokeStyle = '#7cc4ff'; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); c.font = '13px system-ui, sans-serif'; c.textBaseline = 'middle'; c.fillStyle = '#ffffff'; c.fillText('Keys', x + 16, y + 20); KEYS.forEach((q, i) => { c.fillStyle = '#ffd166'; c.fillText(q[0], x + 16, y + 48 + i * 24); c.fillStyle = '#c8d4e2'; c.fillText(q[1], x + 190, y + 48 + i * 24); }); c.textBaseline = 'alphabetic'; }
-    this.chipsDraw(W, H);
     this.hits = r.hits; this.last = { ms: now() - t0, faces: r.faces, lines: r.lines, W, H };
-  }
-  /** the dependency labels of the selected part (docs/babyide.md, "Dependency labels"): chips over the canvas, wrapped, `->` imports (green) and `<-` imported by (blue) */
-  chipsDraw(W, H) {
-    this.chips = []; const v = this.v, L = v && v.sel && this.built && this.built.cage && !this.peel && Array.isArray(v.links) ? v.links : []; if (!L.length) return;
-    const c = this.ctx, x0 = Math.min(W * 0.36, W - 120), maxRows = 4, rh = 24; c.font = '12px system-ui, sans-serif'; c.textBaseline = 'middle'; c.textAlign = 'left';
-    let x = x0, row = 0, more = 0;
-    for (const l of L) {
-      const t = (l.d === 'out' ? '-> ' : '<- ') + l.n, w = (c.measureText ? c.measureText(t).width : t.length * 6.5) + 14;
-      if (x + w > W - 16 && x > x0) { x = x0; row++; }
-      if (row >= maxRows) { more++; continue; }
-      const y = 56 + row * rh; c.fillStyle = 'rgba(10,15,22,.88)'; c.fillRect(x, y, w, rh - 4); const cur = this.dep && l.d === this.dep.g && l.n === this.depTarget(); c.strokeStyle = cur ? '#ffd166' : l.d === 'out' ? '#6ee7a0' : '#7cc4ff'; c.lineWidth = cur ? 3 : 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, rh - 5); c.fillStyle = '#e6edf5'; c.fillText(t, x + 7, y + (rh - 4) / 2);
-      this.chips.push({ n: l.n, x, y, w, h: rh - 4 }); x += w + 6;
-    }
-    if (more) { c.fillStyle = '#8a97a8'; c.fillText('+' + more + ' more', x, 56 + (maxRows - 1) * rh + (rh - 4) / 2); }
-    c.textAlign = 'start'; c.textBaseline = 'alphabetic';
   }
   say(t) { if (this.live) this.live.textContent = t; }
   /** the module under a point (an index into the parts, -1 for none): the front-most face drawn there */
@@ -743,7 +761,7 @@ export class ShipCanvas {
   /** the click (the browser's `click` with detail 1 after a press that was not a drag): it selects the part under the pointer, unselects it when it is the selected one, and clears on empty space */
   click(e) {
     if (!this.wasClick || e.detail > 1) return; this.wasClick = false;
-    { const p = this.xy(e), ch = (this.chips || []).find((q) => p[0] >= q.x && p[0] <= q.x + q.w && p[1] >= q.y && p[1] <= q.y + q.h); if (ch) { if (this.opt.onpick) this.opt.onpick(ch.n, true); return; } }   // a dependency label: select that component (one more focus step)
+    { const p = this.xy(e), h = (this.hits || []).slice().reverse().find((q) => (q.hat || q.cell !== undefined) && pointIn(q.poly, p[0], p[1])); if (h) { if (h.dep && this.opt.onpick) this.opt.onpick(h.dep, true); return; } }   // the hat: a dependency cell selects its target, the rest is no click on empty space
     { const p = this.xy(e), tb = (this.hits || []).slice().reverse().find((h) => h.tab !== undefined && pointIn(h.poly, p[0], p[1])); if (tb) { const up = (this.built.depth | 0) - tb.tab; for (let i = 0; i < up && this.opt.onopen; i++) this.opt.onopen(null); return; } }   // a click on an older tab pops the stack to that level
     { const p = this.xy(e), row = (this.hits || []).slice().reverse().find((h) => h.grp !== undefined && pointIn(h.poly, p[0], p[1])); if (row) { this.goGroup(row.grp); return; } }   // a click on a group's row: go to that group
     const n = this.name(this.pickAt(...this.xy(e))); if (this.opt.onpick) this.opt.onpick(n && this.v && n === this.v.sel ? null : n);
@@ -784,7 +802,15 @@ export class ShipCanvas {
   }
   stepTape() { const t = this.tape; if (!t) return; t.i++; if (t.i >= EASE) { this.menu.p = t.to; this.tape = null; } this.invalidate(); if (this.tape) this.raf(() => this.stepTape()); }
   /** the view the renderer gets: the value with the menu state (the page at the front is fractional while the tape slides) */
-  mv() { const t = this.tape, k = t ? t.i / EASE : 0; let pf = t ? t.from + (t.to - t.from) * k * k * (3 - 2 * k) : this.menu.p; const dr = this.dr; if (dr && dr.axis === 'h') pf += dr.off; return { ...this.v, menu: { g: this.menu.g, pf, gs: dr && dr.axis === 'v' ? dr.off : 0 }, ...(this.dep ? { depn: this.depTarget() } : {}) }; }
+  /** the drawer's progress: it grows while the selected tile is in view and retracts when it is not (then a new selection grows from 0); one step a frame, POP_FRAMES in all */
+  popTick() {
+    const want = this.v && this.v.sel && this.built && this.built.cage && this.built.lay && this.built.lay[this.v.sel] && !this.peel ? this.v.sel : null;
+    if (this.popK == null) { this.popK = 0; this.popId = null; }
+    if (want === this.popId) { if (want && this.popK < 1) this.popK = Math.min(1, this.popK + 1 / POP_FRAMES); }
+    else if (this.popK > 0) this.popK = Math.max(0, this.popK - 1 / POP_FRAMES); else this.popId = want;
+    if ((want === this.popId && want && this.popK < 1) || (want !== this.popId) || (!want && this.popK > 0)) this.invalidate();
+  }
+  mv() { const t = this.tape, k = t ? t.i / EASE : 0; let pf = t ? t.from + (t.to - t.from) * k * k * (3 - 2 * k) : this.menu.p; const dr = this.dr; if (dr && dr.axis === 'h') pf += dr.off; return { ...this.v, menu: { g: this.menu.g, pf, gs: dr && dr.axis === 'v' ? dr.off : 0 }, ...(this.dep ? { depn: this.depTarget() } : {}), pop: this.popId && this.popK > 0 ? { id: this.popId, k: this.popK } : null }; }
   zoom(dy) { this.touched = true; const c = this.cam, u = Math.max(0, Math.min(2, (c.u ?? 0) + dy * STEP)); Object.assign(c, { u }, zoomOf(u, this.fit.dist, this.built.radius)); this.invalidate(); }
   /** the name the dependency mode is on (the list is the order of the value's links) */
   depTarget() { const d = this.dep, L = this.v && Array.isArray(this.v.links) ? this.v.links.filter((l) => l.d === d.g) : []; return L.length ? L[d.i % L.length].n : null; }

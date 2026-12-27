@@ -288,14 +288,6 @@ scenario('a level step is a PEEL, not a zoom: the field of view and the eye neve
   const st = canvas({}); st.sc.set(L1); st.flush(); st.sc.draw(); t.sc.draw(); assert.equal(t.sc.last.faces, st.sc.last.faces, 'the last frame equals the static layer');
   t.sc.set(L0); assert.ok(t.sc.peel && t.sc.peel.dir === 'out', 'going out peels in reverse'); n = 0; while (t.raf.length && n++ < 200) t.raf.shift()(); assert.equal(t.sc.peel, null);
 });
-scenario('cage labels: while a part is selected its dependencies are name chips (out and in); a click on a chip selects that component with a push; no chips without a selection or links', () => {
-  const picks = [], t = canvas({ picks }), texts = []; const V = { mods: MODS, style: 'cage', sel: 'pack_3', links: [{ n: 'pack_2', d: 'out' }, { n: 'pack_4', d: 'in' }] };
-  t.sc.ctx = new Proxy(t.sc.ctx, { get: (o, k) => (k === 'fillText' ? (x, a, b) => texts.push(x) : o[k]), set: (o, k, v) => { o[k] = v; return true; } }); t.sc.set(V); t.flush(); t.sc.draw();
-  assert.ok(texts.some((x) => x.includes('pack_2') && x.includes('->')) && texts.some((x) => x.includes('pack_4') && x.includes('<-')), 'both chips are drawn: ' + texts.filter((x) => /pack_[24]/.test(x)));
-  const chip = t.sc.chips.find((c) => c.n === 'pack_4'); assert.ok(chip); const cx = chip.x + 2, cy = chip.y + 2;
-  const pk = t.sc.opt.onpick; t.sc.opt.onpick = (n, push) => picks.push([n, push]); t.ev.pointerdown({ clientX: cx, clientY: cy }); t.ev.pointerup({ clientX: cx, clientY: cy }); t.ev.click({ detail: 1, clientX: cx, clientY: cy }); assert.deepEqual(picks, [['pack_4', true]], 'a chip click selects with a push');
-  texts.length = 0; t.sc.set({ ...V, sel: null, links: undefined }); t.sc.draw(); assert.ok(!texts.some((x) => x.includes('->')), 'no chips without a selection'); assert.deepEqual(t.sc.chips, []);
-});
 scenario('cage: a planned part is a faint blueprint tile with a dashed outline; the key + (and =) is not a level step in the cage (the host opens the dialog)', () => {
   const dash = [], opened = [], t = canvas(); t.sc.opt.onopen = (n) => opened.push(n); t.sc.ctx = new Proxy(t.sc.ctx, { get: (o, k) => (k === 'setLineDash' ? (d) => dash.push(d) : o[k]), set: (o, k, v) => { o[k] = v; return true; } });
   t.sc.set({ mods: [mod('alpha', { s: 'planned', p: true })], style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); assert.ok(dash.some((d) => d.length > 0), 'a dashed outline is drawn for the planned part'); assert.ok(dash.at(-1).length === 0, 'and reset after it'); dash.length = 0; t.sc.set({ mods: [mod('alpha')], style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); assert.ok(dash.length > 0 && dash.every((d) => d.length === 0), 'no dash for a built part');
@@ -308,7 +300,7 @@ scenario('dependency navigation: with a part selected an arrow enters the mode, 
   assert.equal(cur(), null); stopped = 0; k('Escape'); assert.equal(stopped, 0, 'Escape with no mode is the host\'s');
   k('ArrowRight'); assert.equal(cur(), 'pack_2', 'the first arrow enters the mode on the first import'); k('ArrowRight'); assert.equal(cur(), 'cliffvm'); k('ArrowRight'); assert.equal(cur(), 'pack_2', 'wraps'); k('ArrowLeft'); assert.equal(cur(), 'cliffvm');
   k('ArrowDown'); assert.equal(cur(), 'pack_4', 'down: imported by'); k('ArrowRight'); assert.equal(cur(), 'pack_4', 'one entry wraps to itself'); k('ArrowUp'); assert.equal(cur(), 'pack_2', 'up: imports, from its first');
-  t.sc.draw(); assert.ok(strokes.some((s) => s[0] === '#ffffff' && s[1] === 3), 'the selected part is ringed'); assert.ok(strokes.some((s) => s[0] === '#ffd166' && s[1] === 6), 'the lit line to the dependency'); assert.equal(JSON.stringify(t.sc.cam), cam0, 'the camera did not move');
+  t.sc.draw(); assert.ok(t.sc.hits.some((h) => h.hat), 'the selected part is popped out (its hat instead of the ring)'); assert.ok(strokes.some((s) => s[0] === '#ffd166' && s[1] === 6), 'the lit line to the dependency'); assert.equal(JSON.stringify(t.sc.cam), cam0, 'the camera did not move');
   stopped = 0; k('Escape'); assert.equal(cur(), null, 'Escape leaves the mode'); assert.equal(stopped, 0, 'and the host sees it: it unselects and closes the details in the same press');
   k('ArrowRight'); k('ArrowDown'); assert.equal(cur(), 'pack_4'); k('Enter'); assert.deepEqual(picks, [['pack_4', true]], 'Enter selects the dependency as one more focus step'); assert.equal(cur(), null);
   t.sc.set({ ...V, links: [] }); k('ArrowRight'); assert.equal(cur(), null, 'no dependencies, no mode'); t.sc.set({ ...V, depth: 1 }); k('ArrowRight'); assert.equal(cur(), null, 'not inside a part');
@@ -339,7 +331,7 @@ scenario('the wheel never traps: over a tile that cannot be entered nothing is p
   const other = 'p00'; W(other, WHEEL_DEPTH); assert.deepEqual(opened, [], 'a tile that cannot be entered: no open'); assert.equal(t.sc.dprog, 0, 'and no pull');
   W('p01', 40); assert.ok(t.sc.dprog > 0 && t.sc.dtile === 'p01', 'a slow scroll over an enterable tile pulls it'); assert.deepEqual([opened, picked], [[], []], 'and changes nothing: no open, no selection');
   clock += 400; W('p02', 40); assert.equal(t.sc.dtile, 'p02', 'after a pause the next wheel pulls the tile it is over'); clock += 400; t.flush(); assert.equal(t.sc.dprog >= 0, true); assert.deepEqual([opened, picked], [[], []]);
-  t.sc.set(spec({ enter: ['p01', 'p02'], sel: 'p01' })); t.sc.menu = { g: 1, p: 0 }; t.flush(); t.sc.draw(); clock += 400; W('p02', WHEEL_DEPTH); assert.deepEqual(opened, ['p02'], 'with q1 selected the wheel acts on the tile it points at');
+  t.sc.set(spec({ enter: ['p01', 'p02'], sel: 'p01' })); t.sc.menu = { g: 1, p: 0 }; t.flush(); t.sc.draw(); clock += 400; W('p02', WHEEL_DEPTH); assert.deepEqual(opened, ['p01'], 'the selected part has popped out and its hat covers the next tile: the wheel there acts on the hat (the selected part)');
 });
 scenario('the wheel by pointer position: over the list or empty wall up/down step groups; over a tile up ENTERS it (down does nothing at level 1); inside a part up enters a tile, down goes back; both directions tested; horizontal pages; one step per gesture', () => {
   const log = [], t = canvas(); t.sc.opt.onopen = (n) => log.push(n); const W = (o) => t.ev.wheel({ deltaX: 0, deltaY: 0, preventDefault() {}, ...o });
@@ -488,3 +480,19 @@ scenario('cage: cables are straight lines between tiles; a selection lights its 
   assert.ok(sel.length >= 2 && sel.every((c) => c.pts.length === 2), 'two points each'); assert.ok(sel.some((c) => c.kind === 'out') && sel.some((c) => c.kind === 'in'));
 });
 console.log(n + ' scenarios passed');
+
+scenario('the selected part pops out of its grid: the raised face is nearer and bigger than the tile and faces the viewer, its cells list the part facts, a dependency cell selects its target, Escape (no selection) retracts it', () => {
+  const picks = [], t = canvas({ picks }); const info = { cells: [{ t: 'a · pack' }, { t: 'State: stable' }, { t: 'Imports: cliffvm' }, { t: '-> p02', d: 'p02' }, { t: '<- p03', d: 'p03' }] };
+  t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: null }); t.flush(); t.sc.draw(); assert.ok(!t.sc.hits.some((h) => h.hat), 'nothing is popped without a selection'); assert.equal(t.sc.popK || 0, 0);
+  const n = Object.keys(t.sc.built.lay)[0]; t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: n, info }); t.sc.draw(); t.flush(); assert.equal(t.sc.popK, 1, 'ten frames and it is out'); t.sc.draw();
+  const area = (p) => { let a = 0; for (let i = 0; i < p.length; i += 2) { const j = (i + 2) % p.length; a += p[i] * p[j + 1] - p[j] * p[i + 1]; } return Math.abs(a) / 2; };
+  const hat = t.sc.hits.filter((h) => h.hat), cells = t.sc.hits.filter((h) => h.cell !== undefined), mi = t.sc.built.parts.findIndex((p) => p.m.n === n), tile = t.sc.hits.filter((h) => h.mi === mi && !h.hat && h.cell === undefined);
+  assert.ok(hat.length >= 1, 'a raised face'); assert.equal(cells.length, info.cells.length, 'one cell per fact');
+  assert.ok(Math.max(...hat.map((h) => area(h.poly))) > 2 * Math.max(...tile.map((h) => area(h.poly))), 'the hat is bigger than the tile it grew from');
+  const g = t.sc.popGeo; assert.ok(g, 'the geometry is exposed'); const zc = (q) => q.reduce((s, p) => s + p[2], 0) / q.length; assert.ok(g.hat.every((p) => Math.abs(p[2] - g.hat[0][2]) < 1e-9), 'the hat faces the viewer squarely (one plane across the view axis)'); assert.ok(g.hat[0][2] > g.tile[0][2] || Math.hypot(...g.hat[0]) < Math.hypot(...g.tile[0]), 'and it is nearer than the wall');
+  const cc = (h) => [h.poly.filter((_, i) => !(i % 2)).reduce((a, b) => a + b) / (h.poly.length / 2), h.poly.filter((_, i) => i % 2).reduce((a, b) => a + b) / (h.poly.length / 2)];
+  const dep = cells.find((h) => h.dep === 'p02'); assert.ok(dep, 'a dependency cell'); const [x, y] = cc(dep); t.ev.pointerdown({ clientX: x, clientY: y, button: 0, pointerId: 1, preventDefault() {} }); t.ev.pointerup({ clientX: x, clientY: y, button: 0, pointerId: 1 }); t.ev.click({ clientX: x, clientY: y, detail: 1 }); assert.deepEqual(picks, ['p02'], 'a dependency cell selects its target');
+  const plain = cells.find((h) => !h.dep); picks.length = 0; const [x2, y2] = cc(plain); t.ev.pointerdown({ clientX: x2, clientY: y2, button: 0, pointerId: 1, preventDefault() {} }); t.ev.pointerup({ clientX: x2, clientY: y2, button: 0, pointerId: 1 }); t.ev.click({ clientX: x2, clientY: y2, detail: 1 }); assert.deepEqual(picks, [], 'a fact cell is not a click on the tile or on empty space');
+  t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: null }); t.flush(); t.sc.draw(); assert.equal(t.sc.popK, 0, 'unselected: the drawer retracts'); assert.ok(!t.sc.hits.some((h) => h.hat));
+  const w = t.sc.built.parts.length; t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: n, tip: null }); t.flush(); t.sc.draw(); assert.ok(t.sc.hits.some((h) => h.hat), 'without an info the cells are the tile\'s tip lines (a part of the inner levels)');
+});

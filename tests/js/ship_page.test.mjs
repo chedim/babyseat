@@ -102,8 +102,8 @@ try {
   }
   st = await call('api.state()');
   assert.equal(st.view, 'now', 'the component page is in the same centre panel'); assert.equal(st.topic, 'IdeModule:' + at.name); assert.equal(st.stack.length, 1); assert.equal(st.back, true);
-  const tp = await call('api.topic()'); assert.equal(tp.hidden, false); assert.match(tp.text, new RegExp(at.name.replace(/[-.]/g, '.'))); assert.ok(!tp.draft, 'the composer stays empty');
-  await shot('component.png'); await shot('station-selected.png');
+  const tp = await call(`(() => ({ panel: !!document.querySelector('.ide-topic'), draft: document.querySelector('.nv-box textarea').value }))()`); assert.equal(tp.panel, false, 'no details panel exists: the facts are the hat'); assert.ok(!tp.draft, 'the composer stays empty');
+  await shot('component.png'); await shot('popout.png'); await shot('station-selected.png');
   // the Look group holds the Grid chip alone
   const sw = await call(`(() => [...document.querySelectorAll('.ide-corner [role=group] button')].map((b) => [b.textContent, b.getAttribute('aria-pressed')]))()`); assert.deepEqual(sw, [['Grid', 'false']]);
   await call(`(() => api.pack('NowView:main', 'surround', 'building'))()`); await sleep(500); assert.equal(await call('api.ship().built.style'), 'building');
@@ -151,6 +151,7 @@ try {
   cageFs = cgx.ta && cgx.ta.fs;
   { const rl = await call(`(() => { const rail = document.querySelector('.nv-rail'), rh = document.querySelector('.nv-rh'), evs = [...document.querySelectorAll('.nv-rail .nv-ev')], cs = getComputedStyle(rail), r = rail.getBoundingClientRect(); const kids = [...rail.children].filter((e) => getComputedStyle(e).display !== 'none'); const need = Math.max(0, ...kids.map((e) => e.scrollWidth)); return { rh: rh ? getComputedStyle(rh).display : 'absent', bg: cs.backgroundColor, bd: cs.borderTopWidth, w: r.width, W: innerWidth, need, evBg: evs.map((e) => getComputedStyle(e).backgroundColor), n: evs.length }; })()`);
     assert.ok(rl.rh === 'none' || rl.rh === 'absent', 'the right-now header is not rendered in the cage: ' + JSON.stringify(rl)); assert.ok(rl.bg === 'rgba(0, 0, 0, 0)' || rl.bg === 'transparent', 'the strip container has no backdrop band: ' + rl.bg); assert.equal(rl.bd, '0px', 'and no border band'); assert.ok(rl.w <= rl.need + 40 && rl.w < rl.W * 0.7, 'its width is its content, not the window: ' + JSON.stringify(rl)); assert.ok(rl.n === 0 || rl.evBg.every((b) => b !== 'rgba(0, 0, 0, 0)'), 'every entry has its own background: ' + rl.evBg); }
+  assert.equal(await call(`!!document.querySelector('.ide-topic')`), false, 'no details panel DOM: the selected part pops out on the grid instead');
   // the canvas stays glued to its container at every size, density and after a resize: its box is the container's box, its bitmap is that box times the density, and a point on a drawn tile is that tile for the pointer
   await lv(0, 'pack', Array.from({ length: 80 }, (_, i) => 'mod' + String(i).padStart(2, '0'))); await sleep(100);   // level 1 with many tiles
   for (const [w, h, dpr] of [[1400, 900, 1], [1100, 800, 1], [900, 600, 1], [1200, 800, 2], [1000, 700, 1], [1440, 900, 2], [1728, 1117, 2], [2560, 1440, 1], [2560, 1080, 1], [3440, 1440, 1], [900, 1200, 1], [1400, 900, 1]]) {
@@ -172,8 +173,18 @@ try {
       if (rt) { await mouse('mouseMoved', rt.x, rt.y, { buttons: 0 }); await sleep(150); assert.equal(await call('api.ship().hover'), rt.mi, 'the pointer over a drawn right-wall tile hovers that tile: ' + tag); }
       const em = await call(`(() => { const s = api.ship(), cv = document.querySelector('canvas.ide-station'), r = cv.getBoundingClientRect(); for (let y = 6; y < cv.clientHeight; y += 23) for (let x = 6; x < cv.clientWidth; x += 29) if (s.pickAt(x, y) < 0 && document.elementFromPoint(r.left + x, r.top + y) === cv) return { x: r.left + x, y: r.top + y }; return null; })()`);
       assert.ok(em, 'there is a point on no tile'); await mouse('mouseMoved', em.x, em.y, { buttons: 0 }); await sleep(150); assert.equal(await call('api.ship().hover'), -1, 'a point on no tile hovers nothing: ' + tag); }
-    { const cov = await call(`(() => { const s = api.ship(), cv = document.querySelector('canvas.ide-station'), r = cv.getBoundingClientRect(), bad = []; for (const h of s.hits) { if (h.grp == null && h.mi < 0) continue; const xs = h.poly.filter((_, i) => !(i % 2)), ys = h.poly.filter((_, i) => i % 2), x = r.left + (Math.min(...xs) + Math.max(...xs)) / 2, y = r.top + (Math.min(...ys) + Math.max(...ys)) / 2; if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue; const e = document.elementFromPoint(x, y); if (e !== cv && !e.closest('.ide-topic, .nv-rail')) bad.push([h.grp, h.mi, e.className]); } return bad; })()`); assert.deepEqual(cov, [], 'the hidden chat and its icon cover no list or grid tile: ' + tag); }
+    { const cov = await call(`(() => { const s = api.ship(), cv = document.querySelector('canvas.ide-station'), r = cv.getBoundingClientRect(), bad = []; for (const h of s.hits) { if (h.grp == null && h.mi < 0) continue; const xs = h.poly.filter((_, i) => !(i % 2)), ys = h.poly.filter((_, i) => i % 2), x = r.left + (Math.min(...xs) + Math.max(...xs)) / 2, y = r.top + (Math.min(...ys) + Math.max(...ys)) / 2; if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue; const e = document.elementFromPoint(x, y); if (e !== cv && !e.closest('.nv-rail')) bad.push([h.grp, h.mi, e.className]); } return bad; })()`); assert.deepEqual(cov, [], 'the hidden chat and its icon cover no list or grid tile: ' + tag); }
     await shot('size-' + w + 'x' + h + '-' + dpr + '.png');
+  }
+  { // the selected part pops out of its grid in the cage: a hat of info cells (docs/babyide.md, "The selected part pops out"); the picture is the REAL page
+    await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300);
+    await call(`(() => api.pack('NowView:main', 'surround', 'cage'))()`); await sleep(500); await call(`(() => { const s = api.ship(); s.raf = (f) => requestAnimationFrame(f); s.pending = false; s.invalidate(); })()`);
+    await call(`(() => api.pack('IdeView:main', 'hit', { n: ${JSON.stringify(at.name)}, t: 60 }))()`); await sleep(500);
+    if ((await call('JSON.parse(window.__host.f.get("IdeView:main")).sel')) !== at.name) { await call(`(() => api.pack('IdeView:main', 'hit', { n: ${JSON.stringify(at.name)}, t: 61 }))()`); await sleep(500); }   // a hit on the selected part would unselect it
+    await call(`(() => { const s = api.ship(), v = JSON.parse(window.__host.f.get('DomNode:ide:ship')).ship; s.set(v); s.pending = false; s.invalidate(); })()`); await sleep(900);
+    const po = await call(`(() => { const s = api.ship(); const hat = s.hits.filter((h) => h.hat), cells = s.hits.filter((h) => h.cell !== undefined), g = s.popGeo; return { style: s.built.style, sel: s.v.sel, k: s.popK, hat: hat.length, cells: cells.length, deps: cells.filter((c) => c.dep).length, panel: !!document.querySelector('.ide-topic'), nearer: g ? g.hat[0][2] > g.tile[0][2] || Math.abs(g.hat[0][0]) < Math.abs(g.tile[0][0]) : null }; })()`);
+    assert.equal(po.style, 'cage'); assert.equal(po.sel, at.name); assert.ok(po.k === 1 && po.hat >= 1 && po.cells >= 8 && po.nearer, 'the selected part popped out with its cells: ' + JSON.stringify(po)); assert.equal(po.panel, false, 'and there is no details panel'); await shot('popout.png');
+    await call(`(() => api.pack('DomNode:ide:ship', 'key', { key: 'Escape', time: 70 }))()`); await sleep(900); assert.equal(await call('api.ship().popK'), 0, 'Escape retracts the drawer'); assert.equal(await call('api.ship().hits.some((h) => h.hat)'), false);
   }
   await send('Emulation.setDeviceMetricsOverride', { width: 900, height: 600, deviceScaleFactor: 1, mobile: false }); await sleep(300);
   { const m9 = await call(`(() => { const b = document.querySelector('.nv-main').getBoundingClientRect(); return [b.width, b.height, innerWidth, innerHeight]; })()`); assert.ok(m9[0] >= 0.3 * m9[2] && m9[1] >= 0.4 * m9[3], 'the chat box in proportion at 900x600: ' + m9); }
@@ -201,7 +212,7 @@ try {
   const main2 = await call(`(() => { const r = document.querySelector('.nv-main').getBoundingClientRect(); return [r.x, r.y, r.width, r.height]; })()`); assert.deepEqual(main2, main, 'the panel is the same box');
   assert.ok((await call('api.ship().last')).W >= 1150, 'the station stays drawn around it');
   await call("(() => document.querySelector('button.back').click())()"); await sleep(250);
-  st = await call('api.state()'); assert.equal(st.view, 'now'); assert.equal(st.stack.length, 0); assert.equal((await call('api.topic()')).draft, '');
+  st = await call('api.state()'); assert.equal(st.view, 'now'); assert.equal(st.stack.length, 0); assert.equal(await call(`document.querySelector('.nv-box textarea').value`), '');
 
   // a drag that starts on the panel's content (the composer) does not turn the station; one that starts beside it does, and is not a click
   const yaw0 = await call('api.ship().cam.yaw'), cmp = await call(`(() => { const r = document.querySelector('.nv-composer').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; })()`), cx = cmp[0], cy = cmp[1];
@@ -211,11 +222,10 @@ try {
   await mouse('mousePressed', bx, by); for (let i = 1; i <= 8; i++) await mouse('mouseMoved', bx + i * 20, by); await mouse('mouseReleased', bx + 160, by); await sleep(250);
   assert.notEqual(await call('api.ship().cam.yaw'), yaw0, 'the drag turned it'); assert.equal((await call('api.state()')).stack.length, 0, 'a drag opens nothing');
   await shot('station-turned.png');
-  // readability over the drawing: the chat bubbles, the status line, the component card and the composer each sit on their own backing (the page's own surface colour, semi-opaque, blurred): the text colour against that backing composited over the BRIGHTEST backdrop (white) is at least WCAG AA 4.5:1, whatever is drawn behind
+  // readability over the drawing: the chat bubbles, the status line and the composer each sit on their own backing (the page's own surface colour, semi-opaque, blurred): the text colour against that backing composited over the BRIGHTEST backdrop (white) is at least WCAG AA 4.5:1, whatever is drawn behind
   const contrast = await call(`(() => {
     const ex = document.querySelector('.nv-exchange'); const mk = (c, t) => { const d = document.createElement('div'); d.className = c; d.textContent = t; ex.appendChild(d); return d; };
     const els = { seat: mk('nv-seat', 'an answer'), me: mk('nv-me', 'a question'), st: mk('nv-st', 'Answered'), box: document.querySelector('.nv-box textarea') };
-    const topic = document.createElement('section'); topic.className = 'ide-topic'; topic.textContent = 'card'; document.querySelector('.nv-main').appendChild(topic); els.card = topic;
     const cx = document.createElement('canvas').getContext('2d', { willReadFrequently: true }); cx.canvas.width = cx.canvas.height = 1;
     const rgba = (c) => { cx.clearRect(0, 0, 1, 1); cx.fillStyle = 'rgba(0,0,0,0)'; cx.fillStyle = c; cx.fillRect(0, 0, 1, 1); const d = cx.getImageData(0, 0, 1, 1).data; return { r: d[0], g: d[1], b: d[2], a: d[3] / 255 }; };
     const lum = ({ r, g, b }) => { const f = (v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b); };

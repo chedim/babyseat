@@ -203,11 +203,11 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .nowview[data-surround] .nv-main, .nowview[data-surround] .nv-head, .nowview[data-surround] .nv-exchange, .nowview[data-surround] .nv-asks { pointer-events: none; }
 .nowview[data-surround] .nv-main > *:not(.nv-head):not(.nv-exchange):not(.nv-asks), .nowview[data-surround] .nv-exchange > *, .nowview[data-surround] .nv-asks > * { pointer-events: auto; }
 /* readability over the drawing (docs/babyide.md): text never sits on the canvas; each piece has its own backing, the surface colour --panel, blurred; PROPOSALS, NOT APPROVED: alpha .82 (the value of --panel), blur 8 px */
-.nowview[data-surround] .nv-seat, .nowview[data-surround] .nv-me, .nowview[data-surround] .nv-st, .nowview[data-surround] .ide-topic, .nowview[data-surround] .nv-box textarea { background-color: var(--panel); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.nowview[data-surround] .nv-seat, .nowview[data-surround] .nv-me, .nowview[data-surround] .nv-st, .nowview[data-surround] .nv-box textarea { background-color: var(--panel); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 .nowview[data-surround] .nv-seat { background-image: linear-gradient(color-mix(in srgb, var(--glow) 9%, transparent), color-mix(in srgb, var(--glow) 9%, transparent)); }
 .nowview[data-surround] .nv-me { background-image: linear-gradient(color-mix(in srgb, var(--ink) 7%, transparent), color-mix(in srgb, var(--ink) 7%, transparent)); }
 .nowview[data-surround] .nv-st { color: var(--ink); padding: 3px 10px; border-radius: 999px; align-self: flex-start; }
-@supports not (backdrop-filter: blur(1px)) { .nowview[data-surround] .nv-seat, .nowview[data-surround] .nv-me, .nowview[data-surround] .nv-st, .nowview[data-surround] .ide-topic, .nowview[data-surround] .nv-box textarea { background-color: #070a0f; } }
+@supports not (backdrop-filter: blur(1px)) { .nowview[data-surround] .nv-seat, .nowview[data-surround] .nv-me, .nowview[data-surround] .nv-st, .nowview[data-surround] .nv-box textarea { background-color: #070a0f; } }
 .nv-me { align-self: flex-end; max-width: 90%; padding: 10px 14px; border-radius: 16px 16px 4px 16px; background: var(--accent); color: var(--accent-ink); font: 15px/1.5 var(--sans); white-space: pre-wrap; word-break: break-word; }
 .nv-seat { align-self: flex-start; max-width: 94%; padding: 10px 14px; border-radius: 16px 16px 16px 4px; background: var(--seat); font: 15px/1.55 var(--sans); white-space: pre-wrap; word-break: break-word; }
 .nv-st { align-self: flex-start; display: inline-flex; align-items: center; gap: 7px; padding: 3px 10px; border-radius: 999px; background: var(--seat); color: var(--mute); font: 600 11px var(--sans); letter-spacing: .02em; }
@@ -314,7 +314,6 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .nowview:not([data-surround=cage]) .nv-chat-icon { display: none; }
 .nowview[data-surround=cage] .ide-corner { display: none; }
 body:has(.nowview[data-surround=cage]) .bar .nav, .nowview[data-surround=cage] .nv-bar button { display: none; }
-.nowview[data-surround=cage] .ide-topic { position: fixed; left: 16px; top: 92px; width: min(max(380px, 33vw), 94vw); max-height: calc(100vh - 220px); overflow-y: auto; z-index: 3; }
 /* the cage's canvas is the whole window; the chat, the details and the right-now strip float above it (the strip along the bottom, right of the chat box) */
 .nowview[data-surround=cage] .nv-rail { background: none; border: 0; box-shadow: none; display: flex; left: auto; right: 16px; bottom: 16px; width: max-content; max-width: calc(100vw - 104px); max-height: 16vh; z-index: 2; }   /* overlay content only: no band across the bottom, no header; each entry is its own rectangle */
 .nowview[data-surround=cage] .nv-rh { display: none; }
