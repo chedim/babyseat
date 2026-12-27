@@ -346,7 +346,7 @@ export function layMenu(built, ms) {
       built.subRows.push({ i, label: g.label || plural(g.k), n: g.n, poly }); face(built.extra, [-31, 0, 0], poly, i === 0 ? [60, 104, 170] : [36, 56, 92], { mi: -1, n: [1, 0, 0], subrow: i, st: BG, layer: 2 }); face(built.extra, [-31, 0, 0], stripPoly(a0, a1, v0, v0 + (v1 - v0) * STRIP), kc, { mi: -1, n: [1, 0, 0], em: true, layer: 2 }); }); built.subE = e; } else built.subE = 0;
   built.lay = lay; built.rows = rows; built.badges = badges; built.gi = gi;
 }
-export const POP_FRAMES = 10, POP_DEPTH_TILES = 0.35, POP_MINCELL = 28, POP_MARGIN = 12, POP_COLS = 3, POP_MAXCELLS = 15, POP_HATW = 3.6, POP_HC = 6, POP_MAXSUB = 18, POP_EYE = 1.5, POP_INNER = 0.62, GROW_FRAMES = 8;   // PROPOSALS, NOT APPROVED: ten eased frames, 0.35 tile edges out (a short leg), a hat that is the tile's size unless its 6 columns of sub-tiles need more (each at least 28 px wide), kept 12 px inside the window, never nearer to the eye than 1.5 units, an inner hat 0.62 of its outer hat, eight frames for the hat to grow to the front wall
+export const POP_FRAMES = 10, POP_DEPTH_TILES = 0.35, POP_MINCELL = 28, POP_MARGIN = 12, POP_COLS = 3, POP_MAXCELLS = 15, POP_HATW = 3.6, POP_HC = 6, POP_MAXSUB = 18, POP_CELLH = 34, POP_CELLMAX = 120, POP_HATPX = 300, POP_EYE = 1.5, POP_INNER = 0.62, GROW_FRAMES = 8;   // PROPOSALS, NOT APPROVED: ten eased frames, 0.35 tile edges out (a short leg), a hat that is the tile's size unless its 6 columns of sub-tiles need more (each at least 28 px wide), kept 12 px inside the window, never nearer to the eye than 1.5 units, an inner hat 0.62 of its outer hat, eight frames for the hat to grow to the front wall
 /** the cells of the DETAILS (the floor): the host's `info.cells` ({t, d?}) or, without it, the tile's name and tip lines; cut to POP_MAXCELLS with a last cell `+N more` */
 export function popCells(v, m) {
   let c = v && v.info && Array.isArray(v.info.cells) ? v.info.cells : [{ t: m.n + ' · ' + (m.k || '') }, ...((m.tip || []).slice(1).map((t) => ({ t })))];
@@ -354,23 +354,33 @@ export function popCells(v, m) {
   return c;
 }
 /** the sub-structure a hat shows (docs/babyide.md, "Selecting a part previews the next level"): the first page of the first group of the previewed level `node` ({mods, structure, sel, info, sub}); null when the part has none */
-export function subCells(node) {
+export function subCells(node, cap = POP_MAXSUB) {
   if (!node || !Array.isArray(node.mods) || !node.mods.length) return null;
   const g = groupsOf(node.mods, node.structure)[0]; if (!g) return [];
-  const all = g.ids.slice(0, POP_MAXSUB).map((i) => ({ t: node.mods[i].n, k: node.mods[i].k, id: node.mods[i].n })); if (g.n <= POP_MAXSUB) return all;
-  return [...all.slice(0, POP_MAXSUB - 1), { t: '+' + (g.n - POP_MAXSUB + 1) + ' more', k: 'more', id: null }];   // the hat holds at most 6 x 3 cells; the rest is a last `+N more` cell
+  const all = g.ids.slice(0, cap).map((i) => ({ t: node.mods[i].n, k: node.mods[i].k, id: node.mods[i].n })); if (g.n <= cap) return all;
+  return [...all.slice(0, cap - 1), { t: '+' + (g.n - cap + 1) + ' more', k: 'more', id: null }];   // the hat holds at most 6 x 3 cells; the rest is a last `+N more` cell
 }
 /** the previewed levels under the selection, outermost first: [{mods, structure, sel, info}, ...] (the host's `sub`, nested) */
 export function subChain(v) { const out = []; for (let n = v && v.sub; n && Array.isArray(n.mods); n = n.sub) out.push(n); return out; }
 /** the deepest selected thing's details: the info of the last previewed level that has a selection, else the part's own */
 export function deepInfo(v, m) { const ch = subChain(v); for (let i = ch.length - 1; i >= 0; i--) if (ch[i].sel != null && ch[i].info) return popCells({ info: ch[i].info }, { n: ch[i].sel, k: '' }); return popCells(v, m); }
+/** how a level's sub-tiles lay out in a hat: a cell is as wide as the longest name needs on TWO lines (28 px at least, POP_CELLMAX at most), as many columns as fit POP_HATPX (2 to 6), three rows, so the cap is columns x 3 (a long level ends in a `+N more` cell) */
+export function hatLayout(node) {
+  const all = subCells(node) || [], longest = Math.max(0, ...all.map((c) => String(c.t).length)), cellPx = Math.min(POP_CELLMAX, Math.max(POP_MINCELL, Math.ceil(Math.min(longest, 40) / 2) * 6.5 + 10)), cols = Math.max(2, Math.min(POP_HC, Math.floor(POP_HATPX / cellPx))), cells = subCells(node, cols * 3) || [];
+  return { cells, cols: Math.max(1, Math.min(cols, cells.length)), cellPx };
+}
+/** a name on up to two lines of `per` characters (broken after a `_ . -` or a space near the middle), the end cut with an ellipsis; the whole name is in the tooltip */
+export function wrapName(t, per) {
+  t = String(t); if (t.length <= per) return [t]; const cut = [...t.matchAll(/[_.\- ·]/g)].map((m) => m.index + 1).filter((i) => i <= per && i >= per / 2).pop() || per, a = t.slice(0, cut).trimEnd(), b = t.slice(cut);
+  return [a, b.length > per ? b.slice(0, Math.max(1, per - 1)) + '…' : b];
+}
 const KCOLS = { getter: [30, 78, 96], 'lazy getter': [60, 70, 110], setter: [90, 62, 70], class: [38, 54, 82] };
 /** one raised face over `T` (the four corners it rises from): the LEG (its four sides), the HAT facing the viewer and, when the level has sub-structure, its sub-tiles on the 6-column grid; returns the hat's corners and each cell's quad */
-function hatOf(faces, geo, T, c, hw, hh, node, col, st, lvl) {
+function hatOf(faces, geo, T, c, hw, hh, node, col, st, lvl, lay) {
   const [cx, cy, cz] = c, sg = [[-1, -1], [1, -1], [1, 1], [-1, 1]], Hq = sg.map(([a, b]) => [cx + a * hw, cy + b * hh, cz]), ctr = T.reduce((a, q) => [a[0] + q[0] / 4, a[1] + q[1] / 4, a[2] + q[2] / 4], [0, 0, 0]), inner = [(ctr[0] + cx) / 2, (ctr[1] + cy) / 2, (ctr[2] + cz) / 2];
   for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; face(faces, inner, [T[i], T[j], Hq[j], Hq[i]], col.map((x) => x * 0.8), { mi: -1, leg: true, st: BG, layer: 3 }); }
   face(faces, [cx, cy, cz - 1 + lvl * 0.01], Hq, [20, 30, 48], { mi: -1, hat: true, lvl, st: hexRgb(ACCENT[st] || ACCENT.stable), em: true, layer: 3 });
-  const cells = subCells(node) || [], cols = Math.max(1, Math.min(POP_HC, cells.length)), rows = Math.max(1, Math.ceil(cells.length / cols)), m = 0.04 * hw, cw = (2 * hw - 2 * m) / cols, ch = (2 * hh - 2 * m) / Math.max(rows, 1), out = [];
+  const cells = lay ? lay.cells : subCells(node) || [], cols = lay ? lay.cols : Math.max(1, Math.min(POP_HC, cells.length)), rows = Math.max(1, Math.ceil(cells.length / cols)), m = 0.04 * hw, cw = (2 * hw - 2 * m) / cols, ch = (2 * hh - 2 * m) / Math.max(rows, 1), out = [];
   cells.forEach((cl, i) => {
     const a = i % cols, b = Math.floor(i / cols), gx = 0.06 * cw, gy = 0.08 * ch, x0 = cx - hw + m + a * cw + gx, x1 = x0 + cw - 2 * gx, y1 = cy + hh - m - b * ch - gy, y0 = y1 - ch + 2 * gy, q = [[x0, y0, cz + 0.02], [x1, y0, cz + 0.02], [x1, y1, cz + 0.02], [x0, y1, cz + 0.02]], sel = node.sel === cl.id;
     face(faces, [cx, cy, cz - 1 + lvl * 0.01], q, sel ? [52, 92, 150] : KCOLS[cl.k] || KCOLS.class, { mi: -1, cell: i + lvl * 1000, ...(cl.id == null ? {} : { sub: cl.id }), lvl, em: true, layer: 3 });
@@ -378,26 +388,32 @@ function hatOf(faces, geo, T, c, hw, hh, node, col, st, lvl) {
   });
   geo.hats.push({ lvl, hat: Hq, cells: out, node }); return { Hq, cells: out };
 }
+/** keep a hat's SCREEN rect (projected, margin POP_MARGIN) inside the window: shift it inward (its tile stays, the leg leans); a hat still larger than the window shrinks its half sizes; returns [cx, cy, hw, hh] */
+function fitScreen(scr, cx, cy, cz, hw, hh) {
+  for (let it = 0; it < 14; it++) {
+    const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => scr.project([cx + a * hw, cy + b * hh, cz])); if (!q.every(Boolean)) break; const xs = q.map((t) => t[0]), ys = q.map((t) => t[1]), ppx = (Math.max(...xs) - Math.min(...xs)) / (2 * hw) || 1, M = POP_MARGIN;
+    const fw2 = (scr.W - 2 * M) / (Math.max(...xs) - Math.min(...xs)), fh2 = (scr.H - 2 * M) / (Math.max(...ys) - Math.min(...ys)); if (fw2 < 1 || fh2 < 1) { const f = Math.min(fw2, fh2); hw *= f; hh *= f; continue; }
+    const dx = Math.max(0, M - Math.min(...xs)) - Math.max(0, Math.max(...xs) - (scr.W - M)), dy = Math.max(0, M - Math.min(...ys)) - Math.max(0, Math.max(...ys) - (scr.H - M)); if (!dx && !dy) break; cx += dx / ppx; cy -= dy / ppx;
+  }
+  return [cx, cy, hw, hh];
+}
 /** the drawer of the selected tile (docs/babyide.md, "Selecting a part previews the next level"): the LEG up from the wall's tile, the HAT with the part's SUB-STRUCTURE (the first page of the first group of its next level), a hat nested INSIDE it for a selected sub-tile (a matryoshka: each hat within the rect of the one outside it), and the DETAILS of the deepest selection on the FLOOR; `k` 0..1 is the eased progress, `g` 0..1 the hat's growth to the front wall (the push of a level); bounded by the cage: never past the eye margin, never through the walls */
 function popOf(built, v, pop, scr) {
   const L = built.lay[pop.id], part = built.parts.find((p) => p.m.n === pop.id); if (!L || !part) return null;
   const w = (2 * CAGE) / NC, k = pop.k, e = k * k * (3 - 2 * k), g = pop.g || 0, chain = subChain(v), node = chain[0] || null, am = (L.u0 + L.u1) / 2, N = wallN(am), mid = [L.x, L.y, L.z], D = POP_DEPTH_TILES * w * e;
-  const ppu = scr ? scr.ppu : 40, nc = node ? (subCells(node) || []).length : 0, cols = Math.max(1, Math.min(POP_HC, nc)), need = (cols * POP_MINCELL) / ppu / 0.78, hw0 = Math.max(w / 2, (w / 2) * (1 + 0.15 * e), (need / 2) * e + (w / 2) * (1 - e)), rows = Math.max(1, Math.ceil(nc / cols)), hh0 = nc ? ((hw0 * 2) / cols) * 0.75 * rows / 2 + 0.04 * hw0 + (w / 2) * 0.1 * (1 - e) : (w / 2) * (1 + 0.15 * e);
+  const ppu = scr ? scr.ppu : 40, lay0 = node ? hatLayout(node) : { cells: [], cols: 1, cellPx: POP_MINCELL }, nc = lay0.cells.length, cols = lay0.cols, need = (cols * lay0.cellPx) / ppu / 0.88, hw0 = Math.max(w / 2, (w / 2) * (1 + 0.15 * e), (need / 2) * e + (w / 2) * (1 - e)), rows = Math.max(1, Math.ceil(nc / cols)), hh0 = nc ? ((rows * POP_CELLH) / ppu / 0.88) / 2 * e + (w / 2) * (1 - e) : (w / 2) * (1 + 0.15 * e);
   let cx = mid[0] + N[0] * D, cy = mid[1] + N[1] * D, cz = mid[2] + N[2] * D; const lim = CAGE - 0.3; let hw = hw0, hh = hh0; if (mid[2] > -POP_EYE) return null;   // a tile behind the eye line is not popped
   cx = Math.max(-lim + hw, Math.min(lim - hw, cx)); cy = Math.max(-lim + hh, Math.min(lim - hh, cy)); cz = Math.max(-CAGE + 0.02, Math.min(-POP_EYE, cz));
-  if (scr && !g) for (let it = 0; it < 14; it++) {   // the SCREEN rect stays inside the window with a margin: the hat shifts inward (its tile stays: the leg leans)
-    const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => scr.project([cx + a * hw, cy + b * hh, cz])); if (!q.every(Boolean)) break; const xs = q.map((t) => t[0]), ys = q.map((t) => t[1]), ppx = (Math.max(...xs) - Math.min(...xs)) / (2 * hw) || 1, M = POP_MARGIN;
-    const fw2 = (scr.W - 2 * M) / (Math.max(...xs) - Math.min(...xs)), fh2 = (scr.H - 2 * M) / (Math.max(...ys) - Math.min(...ys)); if (fw2 < 1 || fh2 < 1) { const f = Math.min(fw2, fh2); hw *= f; hh *= f; continue; }   // still larger than the window: its cells shrink
-    const dx = Math.max(0, M - Math.min(...xs)) - Math.max(0, Math.max(...xs) - (scr.W - M)), dy = Math.max(0, M - Math.min(...ys)) - Math.max(0, Math.max(...ys) - (scr.H - M)); if (!dx && !dy) break; cx += dx / ppx; cy -= dy / ppx;
-  }   // inside the parent's volume: the hat shifts inward rather than cross a wall, and stays between its own wall and the eye
+  if (scr && !g) [cx, cy, hw, hh] = fitScreen(scr, cx, cy, cz, hw, hh);   // the SCREEN rect stays inside the window with a margin
+   // inside the parent's volume: the hat shifts inward rather than cross a wall, and stays between its own wall and the eye
   const T = [stripPt(L.u0, L.v0), stripPt(L.u1, L.v0), stripPt(L.u1, L.v1), stripPt(L.u0, L.v1)], st = part.m.s || 'stable', col = HULL[st] || HULL.stable, faces = [], geo = { tile: T, hats: [], details: [] };
   const gg = g * g * (3 - 2 * g), fx = cx + (0 - cx) * gg, fy = cy + (0 - cy) * gg, fz = cz + (-CAGE + 0.02 - cz) * gg, fw = hw + (lim - hw) * gg, fh = hh + (VTOP - hh) * gg;
-  geo.leg = D; const o = hatOf(faces, geo, T, [fx, fy, fz], fw, fh, node, col, st, 0); geo.hat = o.Hq; geo.cells = o.cells;
+  geo.leg = D; const o = hatOf(faces, geo, T, [fx, fy, fz], fw, fh, node, col, st, 0, lay0); geo.hat = o.Hq; geo.cells = o.cells;
   let outer = { c: [fx, fy, fz], hw: fw, hh: fh, cells: o.cells }, prevNode = node;
   for (let d = 1; d < chain.length && !g; d++) {   // a nested hat: over the selected cell of the hat outside, inside that hat's rect and a little nearer
-    const cell = outer.cells.find((c) => c.sel); if (!cell) break; const nn = chain[d], q = cell.q, qx = (q[0][0] + q[1][0]) / 2, qy = (q[0][1] + q[3][1]) / 2, ihw = outer.hw * POP_INNER, rowsN = Math.max(1, Math.ceil(((subCells(nn) || []).length) / POP_HC)), ihh = Math.min(outer.hh * 0.9, (ihw / POP_HC) * 0.75 * rowsN + 0.04 * ihw);
-    const icx = Math.max(outer.c[0] - outer.hw + ihw, Math.min(outer.c[0] + outer.hw - ihw, qx)), icy = Math.max(outer.c[1] - outer.hh + ihh, Math.min(outer.c[1] + outer.hh - ihh, qy)), icz = Math.min(-POP_EYE, outer.c[2] + 0.6);
-    const o2 = hatOf(faces, geo, q, [icx, icy, icz], ihw, ihh, nn, col, st, d); outer = { c: [icx, icy, icz], hw: ihw, hh: ihh, cells: o2.cells }; prevNode = nn;
+    const cell = outer.cells.find((c) => c.sel); if (!cell) break; const nn = chain[d], q = cell.q, qx = (q[0][0] + q[1][0]) / 2, qy = (q[0][1] + q[3][1]) / 2, ihw = outer.hw * POP_INNER, lay1 = hatLayout(nn), cols1 = Math.min(3, lay1.cols), cells1 = subCells(nn, cols1 * 3) || [], rowsN = Math.max(1, Math.ceil(cells1.length / cols1)), ihh = Math.min(outer.hh * 0.9, (ihw / cols1) * 0.8 * rowsN + 0.04 * ihw);
+    let icx = Math.max(outer.c[0] - outer.hw + ihw, Math.min(outer.c[0] + outer.hw - ihw, qx)), icy = Math.max(outer.c[1] - outer.hh + ihh, Math.min(outer.c[1] + outer.hh - ihh, qy)), icz = Math.min(-POP_EYE, outer.c[2] + 0.3); let ihw2 = ihw, ihh2 = ihh; if (scr && !g) [icx, icy, ihw2, ihh2] = fitScreen(scr, icx, icy, icz, ihw, ihh);
+    const o2 = hatOf(faces, geo, q, [icx, icy, icz], ihw2, ihh2, nn, col, st, d, { cells: cells1, cols: Math.max(1, Math.min(cols1, cells1.length)) }); outer = { c: [icx, icy, icz], hw: ihw2, hh: ihh2, cells: o2.cells }; prevNode = nn;
   }
   geo.details = deepInfo(v, part.m);   // the DETAILS of the deepest selected thing: a row of rectangles along the bottom of the window (drawn in screen space by `detailsRow`)
   geo.chain = chain.length; geo.deep = prevNode;
@@ -562,7 +578,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     }
   }
   if (built.popGeo && v.pop.k > 0.85) {   // the hat's sub-tiles and the floor's details: flat labels on the squarely-facing hat and on the floor panel
-    for (const h of built.popGeo.hats) for (const c of h.cells) { const q = c.q.map((p) => project(cam, W, H, p, B)); if (q.every(Boolean)) skewText(ctx, q, c.asp, [{ t: c.t, col: c.sel ? '#ffffff' : '#dfe8f2' }], { left: true }); }
+    for (const h of built.popGeo.hats) for (const c of h.cells) { const q = c.q.map((p) => project(cam, W, H, p, B)); if (q.every(Boolean)) { const wpx = Math.abs(q[1][0] - q[0][0]), per = Math.max(3, Math.floor((wpx - 8) / 6.3)); skewText(ctx, q, c.asp, wrapName(c.t, per).map((t) => ({ t, col: c.sel ? '#ffffff' : '#dfe8f2' })), { left: true }); } }
   }
   if (tabs.length) {   // the tabs' labels: the full name of the level, wrapped to the tab's width on up to two lines
     ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
@@ -695,6 +711,7 @@ export class ShipCanvas {
     let x = cx + 14, y = cy + 16; if (x + w > VW - 4) x = cx - w - 14; if (y + h > VH - 4) y = cy - h - 16;
     t.style.left = Math.max(4, Math.min(VW - w - 4, x)) + 'px'; t.style.top = Math.max(4, Math.min(VH - h - 4, y)) + 'px';
   }
+  showCellTip(id) { const t = this.tip; if (!t) return; t.textContent = String(id); t.hidden = false; if (t.id === undefined || t.id === '') t.id = 'ide-station-tip'; this.placeTip(this.cl[0], this.cl[1]); }
   hideTip() { if (this.tip) this.tip.hidden = true; if (this.cv.removeAttribute) this.cv.removeAttribute('aria-describedby'); }
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
@@ -850,6 +867,8 @@ export class ShipCanvas {
       else if (d.moved) { this.touched = true; this.cam.yaw -= (p[0] - d.px) * 0.008; this.cam.pitch = Math.max(this.inside() ? -1.45 : 0.08, Math.min(1.45, this.cam.pitch + (p[1] - d.py) * 0.006)); d.px = p[0]; d.py = p[1]; this.setHover(-1); this.invalidate(); }
       return;
     }
+    const ch = (this.hits || []).slice().reverse().find((q) => q.sub !== undefined && pointIn(q.poly, p[0], p[1]));   // a hat cell: its full name in the tooltip
+    if (ch) { this.cellTip = true; this.showCellTip(ch.sub); return; } else if (this.cellTip) { this.cellTip = false; this.hideTip(); }
     const h = this.pickAt(p[0], p[1]);
     if (h !== this.hover) { this.setHover(h); if (this.cv.style) this.cv.style.cursor = h >= 0 ? 'pointer' : 'grab'; this.invalidate(); }   // redrawn only when the part under the pointer changes
     else if (h >= 0) this.placeTip(this.cl[0], this.cl[1]);   // the same room: its tooltip follows the pointer, nothing is drawn
