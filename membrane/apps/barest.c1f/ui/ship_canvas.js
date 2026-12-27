@@ -374,7 +374,7 @@ function makeTip(cv) {
 
 export class ShipCanvas {
   constructor(cv, opt = {}) {
-    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.hits = []; this.dirty = false; this.pending = false;
+    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
     this.tip = opt.tip !== undefined ? opt.tip : makeTip(cv);   // the tooltip of the room under the pointer: a div beside the canvas, role=tooltip, never takes the pointer
     if (this.tip) { this.tip.hidden = true; this.tip.style.pointerEvents = 'none'; Object.assign(this.tip.style, { position: 'fixed', whiteSpace: 'pre', background: 'rgba(10,15,22,.92)', color: '#e8eef5', font: '12px/1.4 system-ui, sans-serif', padding: '6px 9px', borderRadius: '6px', border: '1px solid #2c3a4a', zIndex: '50' }); if (this.tip.setAttribute) this.tip.setAttribute('role', 'tooltip'); } this.down = null; this.last = null; this.sel = undefined;
     this.raf = opt.raf || ((f) => globalThis.requestAnimationFrame(f));
@@ -417,9 +417,12 @@ export class ShipCanvas {
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
     const was = this.v && this.v.sel; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
-    if (this.built) { this.range = [this.built.cam.dist * 0.3, this.built.cam.dist * 3]; if (!this.touched || (this.style && this.style !== this.built.style)) this.cam = { ...this.built.cam }; this.style = this.built.style; }   // the camera is derived from the cells; a person's own orbit or zoom is kept
+    if (this.built) { this.range = [this.built.cam.dist * 0.3, this.built.cam.dist * 3]; if (!this.touched || (this.style && this.style !== this.built.style)) { this.cam = { ...this.built.cam }; this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; }   // the camera is derived from the cells; a person's own orbit or zoom is kept
     this.draw();
-    if (this.v && this.v.sel && this.v.sel !== was && this.built && (this.opt.raf || globalThis.requestAnimationFrame)) { this.unc = 120; this.stepUncover(); }
+    if (this.built && (this.v.sel || null) !== (was || null) && (this.opt.raf || globalThis.requestAnimationFrame)) {
+      if (this.v.sel) { this.back = 0; this.unc = 120; this.stepUncover(); }
+      if (!this.unc) this.goBack();
+    }
   }
   /** a selected room that is behind the panel's content: pan the look-at a few pixels per frame until it is outside (frames are asked only while it moves) */
   stepUncover() {
@@ -429,9 +432,19 @@ export class ShipCanvas {
     if (!s || s[0] < R[0] || s[0] > R[2] || s[1] < R[1] || s[1] > R[3]) { this.unc = 0; return; }
     const d = [[s[0] - R[0], -1, 0], [R[2] - s[0], 1, 0], [s[1] - R[1], 0, -1], [R[3] - s[1], 0, 1]].sort((a, b) => a[0] - b[0])[0], k = (H / 2) / Math.tan(c.fov / 2) / s[2], px = 18;
     const f = Math.hypot(B.F[0], B.F[2]) || 1, g = [B.F[0] / f, B.F[2] / f];   // the ground direction the camera looks along
+    const x0 = c.tx, z0 = c.tz;
     c.tx -= (B.r[0] * d[1] * px) / k; c.tz -= (B.r[2] * d[1] * px) / k;   // the room goes the way of the nearest edge of the content: the look-at goes the other way
     c.tx += (g[0] * d[2] * px) / (k * Math.sin(c.pitch)); c.tz += (g[1] * d[2] * px) / (k * Math.sin(c.pitch));
+    this.pan[0] += c.tx - x0; this.pan[1] += c.tz - z0;
     this.invalidate(); this.raf(() => this.stepUncover());
+  }
+  /** the selection is gone (or its room is clear of the panel): the look-at eases back the way the uncover pan took it, in as many frames as the pan may take (frames only while it moves) */
+  goBack() { if (!this.pan[0] && !this.pan[1]) return; this.back = 120; this.stepBack(); }
+  stepBack() {
+    if (!this.back || this.unc) return;
+    const k = 1 / this.back--; this.cam.tx -= this.pan[0] * k; this.cam.tz -= this.pan[1] * k; this.pan = [this.pan[0] * (1 - k), this.pan[1] * (1 - k)];
+    if (!this.back) { this.cam.tx -= this.pan[0]; this.cam.tz -= this.pan[1]; this.pan = [0, 0]; }
+    this.invalidate(); if (this.back) this.raf(() => this.stepBack());
   }
   invalidate() { this.dirty = true; if (!this.pending) { this.pending = true; this.raf(() => { this.pending = false; this.draw(); }); } }
   size() {

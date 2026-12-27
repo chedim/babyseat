@@ -225,6 +225,16 @@ scenario('a selected room behind the panel\'s content is uncovered: the camera p
   assert.ok(!inside(at()), 'the room is outside the content rectangle: ' + at().map(Math.round) + ' vs ' + R.map(Math.round)); assert.equal(t.raf.length, 0, 'and it stops: nothing is asked at rest'); assert.ok(n < 120, 'in under 120 frames: ' + n);
   const u = canvas(); u.sc.set({ mods: MODS }); u.sc.touched = true; const cam0 = { ...u.sc.cam }; u.sc.set({ mods: MODS, sel: null }); assert.deepEqual(u.sc.cam, cam0, 'no selection, no move'); assert.equal(u.raf.length, 0);
 });
+scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
+  const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; t.sc.cam = { ...t.sc.cam, tx: p.top[0], tz: p.top[2] }; t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
+  const run = (t) => { let n = 0; while (t.raf.length && n++ < 400) t.flush(); return n; };
+  let { t, p, home } = mk(); t.sc.set({ mods: MODS, sel: p.m.n }); run(t); assert.ok(Math.hypot(t.sc.cam.tx - home.tx, t.sc.cam.tz - home.tz) > 1, 'the pan is applied');
+  t.sc.set({ mods: MODS, sel: null }); assert.ok(t.raf.length >= 1, 'a frame is asked while it returns'); const n = run(t);
+  assert.ok(Math.abs(t.sc.cam.tx - home.tx) < 1e-6 && Math.abs(t.sc.cam.tz - home.tz) < 1e-6, 'back where it was: ' + [t.sc.cam.tx - home.tx, t.sc.cam.tz - home.tz]); assert.equal(t.raf.length, 0, 'at rest nothing is asked'); assert.ok(n <= 121, 'in about 120 frames: ' + n);
+  ({ t, p, home } = mk()); t.sc.set({ mods: MODS, sel: p.m.n }); run(t); t.sc.set({ mods: MODS, sel: p.m.n, style: 'building' }); run(t);
+  assert.deepEqual([t.sc.cam.tx, t.sc.cam.tz], [t.sc.built.cam.tx, t.sc.built.cam.tz], 'a style switch is the derived fit, no pan left');
+  ({ t, p, home } = mk()); t.sc.set({ mods: MODS, sel: p.m.n }); run(t); t.sc.set({ mods: MODS, sel: p.m.n }); assert.equal(t.raf.length, 0, 'the same selection again: no move');
+});
 scenario('the selection dims the rest; the filter dims the other states; the cables are drawn in green and blue only for a selection', () => {
   const lines = (v) => { const log = []; const ctx = new Proxy({}, { get: (_, p) => (p === 'measureText' ? () => ({ width: 1 }) : (...a) => { if (p === 'stroke') log.push(0); }), set: (_, p, x) => { if (p === 'strokeStyle' && x === '#6ee7a0') log.push('green'); if (p === 'strokeStyle' && x === '#7cc4ff') log.push('blue'); return true; } }); const sc = new ShipCanvas({ clientWidth: 900, clientHeight: 600, getContext: () => ctx }, { hidden: () => false }); sc.set({ mods: MODS, ...v }); return log; };
   assert.ok(!lines({}).includes('green')); const l = lines({ sel: 'pack_3' }); assert.ok(l.includes('green') && l.includes('blue'), 'its imports are green, its importers blue');
