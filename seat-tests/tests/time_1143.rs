@@ -200,13 +200,24 @@ fn anchors_that_lead_back_to_themselves_are_refused_with_a_reason() {
 }
 
 #[test]
+fn a_payload_may_write_a_class_the_pack_neither_owns_nor_imports() {
+    // the pack `time` is privileged (boot.c1f grants it: operator 2026-12-27), so rule B does not bind its payload
+    let mut w = start("any");
+    w.put("Future:p", "Future", json!({"offset": "1s", "after": T0, "do": {"entity": "Lamp:desk", "prop": "power", "value": "on"}}));
+    w.go(T0 + 1.0);
+    assert_eq!(w.g("p", "state"), json!("done"), "{}", w.g("p", "reason"));
+    assert_eq!(w.h.get("Lamp:desk", "power"), json!("on"), "the write reached a class of another pack");
+}
+
+#[test]
 fn a_write_that_is_refused_fails_the_future_with_the_reason_and_the_entity_stays() {
     let mut w = start("fail");
-    w.put("Future:f", "Future", json!({"offset": "1s", "after": T0, "do": {"entity": "Lamp:desk", "prop": "power", "value": "on"}}));
+    // `Lamp.power` is declared text: a number is refused by the engine whoever writes it
+    w.put("Future:f", "Future", json!({"offset": "1s", "after": T0, "do": {"entity": "Lamp:desk", "prop": "power", "value": 7}}));
     w.go(T0 + 1.0);
     assert_eq!(w.g("f", "state"), json!("failed"));
     let r = w.g("f", "reason");
-    assert!(r.as_str().map_or(false, |t| t.contains("Lamp:desk") && t.contains("pack time")), "the reason is the engine's refusal, not swallowed: {r}");
+    assert!(r.as_str().map_or(false, |t| t.contains("power")), "the reason is the engine's refusal, not swallowed: {r}");
     assert!(w.h.snapshot().contains_key("Future:f"), "a failed hypothesis is a record");
     assert!(w.h.get("Lamp:desk", "power").is_null(), "nothing was written");
     w.go(T0 + 100.0);
