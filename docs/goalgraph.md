@@ -30,6 +30,8 @@ A goal is worked as a graph of tasks, waits and cards. A planner pass writes the
 
 The planner and the workers are model turns. This seat refuses `membrane::llm.call`, so each pass is a message in the goal's own chat `goal-<name>` (the planner and all the workers of a goal share it), on the model `Pool:workers.model` names, and the turn's answer text is the reply (`planner_reply`, `worker_reply`): the last `FULFILLED` line of the planner's answer is the claim; the last `DONE` / `FAILED` / `STUCK` / `SPLIT` line of a worker's answer ends its task. A worker works its task to the end of its turn, with as many tool calls as it needs; `SPLIT` is only for a task too big for one turn. A worker answer with no verdict is one more step (twice at most), then the task is `stuck`.
 
+The pending lanes are what the mind (the reactor) is told of: the pool's pump, on each beat, writes `Chat:goal-<name>.lanes` (the ids still waiting for a reply) and `LaneIndex:main.chats` (the goal chats that have a lane now), and `Vm.lanes` (`link.c1f`) reads only those chats. It never lists the Chat class: every chat message is a Chat entity, so that read ran again at each message posted (`seat-tests/tests/lanes_storm_1143.rs`).
+
 ## What keeps it from getting stuck
 
 - A planner pass answers the reason it was called for when its reply lands, whether or not it wrote a plan (UNCHANGED, FULFILLED, an error, a refused plan). Without this a goal whose planner wrote no plan waited for ever. A refused plan is told to the next pass (`Your last plan was refused: ...`).

@@ -52,6 +52,15 @@
      "text": "PLAN",
      "reply": "FULFILLED: all done"
     }
+   },
+   {
+    "eid": "LaneIndex:main",
+    "class": "LaneIndex",
+    "props": {
+     "chats": [
+      "membrane::Chat:goal-gx"
+     ]
+    }
    }
   ],
   "writes": [
@@ -134,6 +143,15 @@
      "text": "DO IT",
      "reply": "DONE: built it"
     }
+   },
+   {
+    "eid": "LaneIndex:main",
+    "class": "LaneIndex",
+    "props": {
+     "chats": [
+      "membrane::Chat:goal-gx"
+     ]
+    }
    }
   ],
   "writes": [
@@ -207,6 +225,15 @@
     "class": "Chat",
     "props": {
      "text": "PLAN"
+    }
+   },
+   {
+    "eid": "LaneIndex:main",
+    "class": "LaneIndex",
+    "props": {
+     "chats": [
+      "membrane::Chat:goal-gx"
+     ]
     }
    }
   ],

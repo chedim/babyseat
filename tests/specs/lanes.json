@@ -24,6 +24,15 @@
     }
    },
    {
+    "eid": "LaneIndex:main",
+    "class": "LaneIndex",
+    "props": {
+     "chats": [
+      "membrane::Chat:goal-x"
+     ]
+    }
+   },
+   {
     "eid": "membrane::Chat:goal-x",
     "class": "Chat",
     "props": {
