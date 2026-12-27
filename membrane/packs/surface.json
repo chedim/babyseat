@@ -102,6 +102,7 @@
     "writes": [
       "Pack:door_tools.privileged",
       "Pack:head.privileged",
+      "Pack:mind.privileged",
       "Pack:reactor.privileged",
       "Pack:settings.privileged",
       "Pack:time.privileged"
@@ -1744,6 +1745,41 @@
       "sql_mode",
       "staged_peers",
       "started"
+    ]
+  },
+  "mind": {
+    "imports": [
+      "boot",
+      "llm_peer",
+      "time",
+      "chat"
+    ],
+    "classes": [
+      "Boot",
+      "Call",
+      "Case",
+      "Made",
+      "Mind"
+    ],
+    "members": 61,
+    "writes": [
+      "*.parents",
+      "*.retire",
+      "Made:*.adopters",
+      "Made:*.at",
+      "Made:*.case",
+      "Made:*.retire",
+      "Mind:main=Mind()",
+      "Pack:*.text",
+      "membrane::Chat:main.report"
+    ],
+    "claims": [],
+    "boot_facts": [],
+    "resident": [
+      "Mind",
+      "Case",
+      "Call",
+      "Made"
     ]
   }
 }

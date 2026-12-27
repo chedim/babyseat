@@ -105,7 +105,7 @@ fn a_define_of_a_subclass_that_fixes_the_property_closes_the_case() {
     assert_eq!(open_of(&h), J::Null, "nothing more is asked: no case is open");
     h.born("Box:2", "Box", props(json!({"n": 5})), "person");
     h.pump();
-    assert_eq!(h.get("Box:2", "price"), json!(20), "an instance that did not adopt is the base class, as before");
+    assert_eq!(h.get("Box:2", "price"), json!(20.0), "an instance that did not adopt is the base class, as before");
 }
 
 #[test]
@@ -129,13 +129,13 @@ fn a_refused_define_comes_back_with_the_engines_reason_and_the_old_class_keeps_r
 fn a_model_class_cannot_take_the_name_of_a_base_pack_nor_define_another_class() {
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");
-    answer(&h, "mind-1", vec![("define", json!({"class": "time", "text": "Future.at getter: 1\n"})), ("define", json!({"class": "Shop", "text": "Box.price getter: 3\n"})), ("define", json!({"class": "Peer", "text": "Peer.x getter: 1\n"}))]);
-    for c in ["time", "Shop", "Peer"] { assert!(!h.exists(&format!("Made:{c}")), "{c} was made: it was refused"); }
+    answer(&h, "mind-1", vec![("define", json!({"class": "time", "text": "Future.at getter: 1\n"})), ("define", json!({"class": "Shopper", "text": "Box.price getter: 3\n"})), ("define", json!({"class": "Peer", "text": "Peer.x getter: 1\n"}))]);
+    for c in ["time", "Shopper", "Peer"] { assert!(!h.exists(&format!("Made:{c}")), "{c} was made: it was refused"); }
     assert_eq!(h.get("Pack:time", "text"), J::Null, "the base pack time was not replaced");
     assert!(h.get("Box:1", "failed").is_object(), "the base class is exactly as before");
     let s = shown(&h, 2);
     assert!(s.contains("time") && s.contains("a pack of the seat"), "the reason names the pack: {s}");
-    assert!(s.contains("Shop") && s.contains("another class"), "a line that defines another class is refused: {s}");
+    assert!(s.contains("Shopper") && s.contains("another class"), "a line that defines another class is refused: {s}");
     assert!(s.contains("Peer") && s.contains("a pack of the seat"), "the name is compared without case: {s}");
 }
 
@@ -187,6 +187,7 @@ fn a_persons_unanswered_message_wakes_the_model_and_say_answers_it() {
 #[test]
 fn a_failed_future_opens_a_case_with_its_reason_and_its_write() {
     let (h, _c) = world(Some("claude"));
+    h.born("Lamp:1", "Lamp", props(json!({"power": 1})), "person");
     h.born("Future:f1", "Future", props(json!({"offset": "4s", "after": T0 - 100.0, "do": {"entity": "Lamp:1", "prop": "power", "value": 1}, "missed": T0 - 50.0})), "person");
     h.pump();
     assert_eq!(h.get("Future:f1", "state"), json!("failed"));

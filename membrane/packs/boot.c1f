@@ -14,7 +14,7 @@ Boot.up getter: this.started != None
 Boot.minute getter: num(words(replace(str(clock / 60), '.', ' '))[0]) * 60
 
 -- THE ROOT OF TRUST (docs/c1f-layers.md, "Privilege"): the host marks THIS pack privileged and nothing else. It grants the tools pack
--- (the model's MCP door, which writes any class the model's own packs own) and the `time` pack (a Future's payload is a write of any class) at the seat's start: a grant is a write, and the host records
+-- (the model's MCP door, which writes any class the model's own packs own), the `time` pack (a Future's payload is a write of any class) and the `mind` pack (it writes the packs and class lists of the model's classes and the chat's reply) at the seat's start: a grant is a write, and the host records
 -- `Pack:door_tools.granted_by` from the writer (this setter), never from a pack's own text.
 Boot.started on-setter grant-door-tools:
   ALWAYS:
@@ -23,3 +23,4 @@ Boot.started on-setter grant-door-tools:
     Pack:settings.privileged = True
     Pack:head.privileged = True
     Pack:time.privileged = True
+    Pack:mind.privileged = True
