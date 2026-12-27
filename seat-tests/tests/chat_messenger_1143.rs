@@ -377,3 +377,33 @@ fn the_reply_to_a_component_message_goes_into_that_component_chat() {
     assert!(!main.contains("boot loads every pack"), "and not in the project chat: {main}");
     assert!(!read(&run, "membrane::Chat:main", "unanswered").contains("why is boot slow"), "it is answered (the main chat's rule: a later reply clears it)");
 }
+#[test]
+fn an_answer_in_one_component_chat_does_not_answer_another_chat() {
+    let (run, _n, mut peer) = seat_with_grants("ms-ide-two", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    let _ = send_sid(&run, "ide-x", "question in x");
+    std::thread::sleep(Duration::from_millis(30));
+    let _ = send_sid(&run, "ide-y", "question in y");
+    reactor_reply(&mut peer, "one", "answer to the newest");
+    let end = Instant::now() + Duration::from_secs(30);
+    let w = loop { let w = read(&run, "membrane::Chat:main", "unanswered"); if !w.contains("\"about\":\"ide-y\"") || Instant::now() > end { break w; } std::thread::sleep(Duration::from_millis(100)); };
+    assert!(!w.contains("\"about\":\"ide-y\""), "the newest (y) is answered: {w}");
+    assert!(w.contains("\"about\":\"ide-x\""), "x still waits: the answer was in y's chat: {w}");
+    reactor_reply(&mut peer, "two", "answer to x");
+    let w2 = loop { let w = read(&run, "membrane::Chat:main", "unanswered"); if !w.contains("\"about\":\"ide-x\"") || Instant::now() > end { break w; } std::thread::sleep(Duration::from_millis(100)); };
+    assert!(!w2.contains("\"about\":\"ide-x\""), "the next answer goes to x: {w2}");
+    let x = run_code(&run, "[m.text for m in instances('ChatMessage') if startswith(m.eid, 'membrane::Chat:session:ide-x:message:') and m.sent_by == 'reactor']");
+    assert!(x.contains("answer to x") && !x.contains("answer to the newest"), "x's chat holds its own answer only: {x}");
+}
+#[test]
+fn an_answer_in_a_component_chat_leaves_the_project_chats_question_waiting() {
+    let (run, _n, mut peer) = seat_with_grants("ms-ide-proj", Some(json!(["*"])), &brain_facts("kitchen"));
+    link_up(&run);
+    let _ = send(&run, "project question");
+    std::thread::sleep(Duration::from_millis(30));
+    let _ = send_sid(&run, "ide-x", "question in x");
+    reactor_reply(&mut peer, "one", "answer in x");
+    let end = Instant::now() + Duration::from_secs(30);
+    let w = loop { let w = read(&run, "membrane::Chat:main", "unanswered"); if !w.contains("question in x") || Instant::now() > end { break w; } std::thread::sleep(Duration::from_millis(100)); };
+    assert!(w.contains("project question"), "the project question still waits: {w}");
+}

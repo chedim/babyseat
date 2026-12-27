@@ -223,11 +223,11 @@ Cliff.speak on-setter cliff-peer-speak:
     (this.reply_msg).reply = this.speak
     (this.reply_msg).replied_at = clock
   ELSE WHEN this.speak != None and startswith(this.chat, 'session:ide-'):
-    -- the answer to a component's message: a message of that chat, its time row, and the main chat's stamp moves so what it answered stops waiting (the same rule as the main chat's)
+    -- the answer to a component's message: a message of that chat, its time row, and ITS answered stamp moves (`ChatMark:<sid>.reply_at`, packs/chat.c1f) so what it answered stops waiting, and nothing of another chat does (the same rule as the main chat's, per chat)
     mid = words(replace(str(clock * 1000), '.', ' '))[0] + '-r' + this.cid
     membrane::Chat[this.chat]:message[mid] = ChatMessage(text: this.speak, at: (this.turn_at if this.turn_at != None else clock), sent_by: 'reactor', via: 'reactor')
     membrane::Chat:main:time[mid]:session[replace(this.chat, 'session:', '')] = ChatLine(chat: this.chat)
-    ('membrane::Chat:main').last_reply_at = (this.turn_at if this.turn_at != None else clock)
+    ('ChatMark:' + replace(this.chat, 'session:', '')).reply_at = (this.turn_at if this.turn_at != None else clock)
     ('Doorbell:chat').at = clock
   ELSE WHEN this.speak != None:
     mid = words(replace(str(clock * 1000), '.', ' '))[0] + '-r' + this.cid
