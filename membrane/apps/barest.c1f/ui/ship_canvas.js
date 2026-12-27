@@ -302,6 +302,14 @@ export function groupsOf(mods) {
   return ks.map((k) => ({ k, n: by[k].length, ids: by[k].sort((x, y) => dep.get(mods[x].n) - dep.get(mods[y].n) || (mods[x].n < mods[y].n ? -1 : mods[x].n > mods[y].n ? 1 : 0)) }));
 }
 export const pagesOf = (g) => Math.max(1, Math.ceil(g.n / PAGE));
+/** THE DEPTH CATALOGUE (docs/babyide.md, "The left wall is the depth catalogue"): inside a part the catalogue is one TAB per level, a grid rectangle two cells wide and half a cell high in the top row of the wall in front (the left wall is out of the 90 degree view at the inner levels), oldest leftmost, each labelled with its breadcrumb segment; the current one is lit, the older ones dim and receding (TAB_DIM, a PROPOSAL); derived from the same trail as the breadcrumb */
+export const TAB_DIM = [0.45, 0.65, 1];
+export function tabsOf(built, v) {
+  const d = built.depth | 0; if (!d) return [];
+  const w = (2 * CAGE) / NC, tr = (v && v.trail && v.trail.length ? v.trail : ['Project']).slice(0, d + 1), out = [];
+  for (let i = 0; i <= d; i++) { const a0 = -CAGE + i * 2 * w, a1 = a0 + 2 * w, v1 = CAGE, v0 = CAGE - 0.5 * w; out.push({ i, label: tr[i] || '', cur: i === d, poly: stripPoly(a0, a1, v0, v1), mid: [(a0 + a1) / 2, (v0 + v1) / 2], dim: TAB_DIM[Math.min(2, d - i === 0 ? 2 : i)] }); }
+  return out;
+}
 /** the strip round the cage: a runs along the front wall (-10..10), on to the right wall (10..30) and, the other way, to the left wall (-30..-10) */
 export const stripPt = (a, v) => (a <= -CAGE ? [-CAGE, v, -2 * CAGE - a] : a >= CAGE ? [CAGE, v, a - 2 * CAGE] : [a, v, -CAGE]);
 const wallN = (a) => (a < -CAGE ? [1, 0, 0] : a > CAGE ? [-1, 0, 0] : [0, 0, 1]);
@@ -420,6 +428,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   };
   for (const f of built.frame.faces) take(f, -1, 0);
   for (const f of built.extra || []) take(f, -1, 0);
+  const tabs = tabsOf(built, v); for (const t of tabs) { const fs = []; face(fs, [t.mid[0] * 2, t.mid[1] * 2, -2 * CAGE], t.poly, t.cur ? [52, 92, 150] : [26, 38, 60].map((c) => c * t.dim * 1.6), { mi: -1, n: [0, 0, 1], tab: t.i, st: BG }); take(fs[0], -1, 0); }
   for (const p of built.parts) { const dm = dim(p.m); for (const f of p.faces) take(f, p.mi, dm); }
   draw.sort((p, q) => q.z - p.z);
   const hits = [], tiles = []; let nf = 0;
@@ -432,7 +441,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     ctx.fillStyle = rgb(f.col, shade * hot * (isSel ? 1.25 : 1), d.dm); ctx.fill(); nf++;
     if (f.st) { const pl = built.cage && d.mi >= 0 && built.parts[d.mi].m.p; ctx.strokeStyle = pl ? '#7d8da1' : rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; if (ctx.setLineDash) ctx.setLineDash(pl ? [6, 4] : []); ctx.stroke(); if (pl && ctx.setLineDash) ctx.setLineDash([]); }   // a planned part is a blueprint: a dashed outline (6 on, 4 off: PROPOSALS) else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
     if (f.tile) tiles.push({ mi: d.mi, pts: d.pts });
-    if (d.mi >= 0 && !f.pod) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi }); else if (f.row !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, grp: f.row });
+    if (d.mi >= 0 && !f.pod) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi }); else if (f.tab !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, tab: f.tab }); else if (f.row !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, grp: f.row });
   }
   ctx.lineWidth = 0.6;   // the glass: faint, over the rooms, with its lines
   for (const d of ghosts) { ctx.beginPath(); ctx.moveTo(d.pts[0][0], d.pts[0][1]); for (let i = 1; i < d.pts.length; i++) ctx.lineTo(d.pts[i][0], d.pts[i][1]); ctx.closePath(); ctx.fillStyle = 'rgba(150,200,230,.07)'; ctx.fill(); ctx.strokeStyle = 'rgba(170,210,240,.28)'; ctx.stroke(); nf++; }
@@ -458,6 +467,12 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
         ctx.fillStyle = COL[c.kind]; ctx.beginPath(); ctx.moveTo(tip[0] + ux * s * 0.6, tip[1] + uy * s * 0.6); ctx.lineTo(tip[0] - ux * s - uy * s * 0.6, tip[1] - uy * s + ux * s * 0.6); ctx.lineTo(tip[0] - ux * s + uy * s * 0.6, tip[1] - uy * s - ux * s * 0.6); ctx.closePath(); ctx.fill();
       }
     }
+  }
+  if (tabs.length) {   // the tabs' labels: the full name of the level, wrapped to the tab's width on up to two lines
+    ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+    for (const t of tabs) { const P = project(cam, W, H, stripPt(t.mid[0] - (2 * CAGE) / NC + 0.2, t.mid[1]), B), Q = project(cam, W, H, stripPt(t.mid[0] + (2 * CAGE) / NC - 0.2, t.mid[1]), B), c = project(cam, W, H, stripPt(t.mid[0], t.mid[1]), B); if (!P || !Q || !c) continue; const wpx = Math.abs(Q[0] - P[0]), words = String(t.label).split(/(?<=[ ._-])/), lines = ['']; for (const wd of words) { const cur = lines[lines.length - 1]; if (cur && ctx.measureText(cur + wd).width > wpx) lines.push(wd); else lines[lines.length - 1] = cur + wd; }
+      for (let j = 0; j < lines.length; j++) { let ln = lines[j]; while (ln.length > 1 && ctx.measureText(ln).width > wpx) ln = ln.slice(0, -1); ctx.fillStyle = t.cur ? '#ffffff' : '#9fb0c4'; ctx.fillText(ln, c[0], c[1] + (j - (lines.length - 1) / 2) * 14); } }
+    ctx.textAlign = 'left';
   }
   if (built.menu) {   // the menu's own text: the group rows on the left wall, the page badges, the labels of the previous and the next group
     ctx.font = '13px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
@@ -753,6 +768,7 @@ export class ShipCanvas {
   click(e) {
     if (!this.wasClick || e.detail > 1) return; this.wasClick = false;
     { const p = this.xy(e), ch = (this.chips || []).find((q) => p[0] >= q.x && p[0] <= q.x + q.w && p[1] >= q.y && p[1] <= q.y + q.h); if (ch) { if (this.opt.onpick) this.opt.onpick(ch.n, true); return; } }   // a dependency label: select that component (one more focus step)
+    { const p = this.xy(e), tb = (this.hits || []).slice().reverse().find((h) => h.tab !== undefined && pointIn(h.poly, p[0], p[1])); if (tb) { const up = (this.built.depth | 0) - tb.tab; for (let i = 0; i < up && this.opt.onopen; i++) this.opt.onopen(null); return; } }   // a click on an older tab pops the stack to that level
     { const p = this.xy(e), row = (this.hits || []).slice().reverse().find((h) => h.grp !== undefined && pointIn(h.poly, p[0], p[1])); if (row) { this.goGroup(row.grp); return; } }   // a click on a group's row: go to that group
     if (this.built && this.built.cage && this.inside() && !(this.v && this.v.sel)) { const z = this.zoneAt(this.xy(e)); if (z) { if (!this.rot) this.snap(z); return; } }   // a click in an edge zone turns one step to that face
     const n = this.name(this.pickAt(...this.xy(e))); if (this.opt.onpick) this.opt.onpick(n && this.v && n === this.v.sel ? null : n);

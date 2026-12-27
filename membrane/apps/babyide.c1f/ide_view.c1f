@@ -122,6 +122,8 @@ IdeView.inn getter: before(this.lpath, '~') if this.lpath != None else None
 IdeView.incl getter: after(this.lpath, '~') if this.lpath != None and '~' in this.lpath else None
 IdeView.centerable getter: [${c}['n'] for c in (${this.inrow}['classes'] or []) if len(${c}['g'] or []) > 0] if this.inrow != None else []
 -- the corner's breadcrumb: the level the eye is at (the project, a part, a class)
+-- the levels of the breadcrumb, one name each (the depth catalogue's tabs are labelled by them)
+IdeView.trail getter: ['Project'] if this.inn == None else (['Project', str(this.inn)] if this.incl == None else ['Project', str(this.inn), str(this.incl)])
 IdeView.crumb getter: 'Project' if this.inn == None else ('Project › ' + str(this.inn) + (' › ' + str(this.incl) if this.incl != None else ''))
 IdeView.crumb on-setter ide-crumb-ui:
   WHEN this.son:
@@ -132,9 +134,9 @@ IdeView.inn on-setter ide-in-leave:
     this.csel = None
 IdeView.shipv getter:
   WHEN not this.son: None
-  ELSE WHEN this.inn != None and this.inrow != None and this.incl != None: {'mods': [{'n': g, 'l': 1, 'k': 'prop', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(g) + ' · property', str(this.incl) + ' · ' + str(this.inn)]} for g in (([${c}['g'] for c in (${this.inrow}['classes'] or []) if ${c}['n'] == this.incl] or [[]])[0])], 'sel': None, 'pick': None, 'depth': 2, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
-  ELSE WHEN this.inn != None and this.inrow != None: {'mods': [{'n': ${c}['n'], 'l': 1, 'k': 'class', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${c}['n']) + ' · class', 'Properties: ' + str(len(${c}['g'] or [])), join(${c}['g'] or [], ' ')]} for c in (${this.inrow}['classes'] or [])], 'sel': this.csel, 'pick': None, 'depth': 1, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
-  ELSE: {'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0, 'p': ${m}['planned'] == True} for m in this.mods], 'sel': this.sel, 'pick': this.pick, 'links': this.links, 'depth': 0, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
+  ELSE WHEN this.inn != None and this.inrow != None and this.incl != None: {'mods': [{'n': g, 'l': 1, 'k': 'prop', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(g) + ' · property', str(this.incl) + ' · ' + str(this.inn)]} for g in (([${c}['g'] for c in (${this.inrow}['classes'] or []) if ${c}['n'] == this.incl] or [[]])[0])], 'sel': None, 'pick': None, 'trail': this.trail, 'depth': 2, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
+  ELSE WHEN this.inn != None and this.inrow != None: {'mods': [{'n': ${c}['n'], 'l': 1, 'k': 'class', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${c}['n']) + ' · class', 'Properties: ' + str(len(${c}['g'] or [])), join(${c}['g'] or [], ' ')]} for c in (${this.inrow}['classes'] or [])], 'sel': this.csel, 'pick': None, 'trail': this.trail, 'depth': 1, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
+  ELSE: {'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0, 'p': ${m}['planned'] == True} for m in this.mods], 'sel': this.sel, 'pick': this.pick, 'links': this.links, 'trail': this.trail, 'depth': 0, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
 IdeView.shipv on-setter ide-ship-value:
   WHEN this.son:
     ('DomNode:ide:ship').ship = this.shipv

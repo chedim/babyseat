@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { WHEEL_DEPTH, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, poseOf, pointIn, cageOf, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { tabsOf, WHEEL_DEPTH, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, poseOf, pointIn, cageOf, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -376,9 +376,16 @@ scenario('the wheel by pointer position: over the list or empty wall up/down ste
   const q = t.sc.built.lay.q1, pj = project(t.sc.cam, 900, 600, [q.x, q.y, q.z]); t.sc.draw(); W({ deltaY: WHEEL_DEPTH, clientX: pj[0], clientY: pj[1] }); t.flush(); assert.deepEqual(log, [], 'over a tile: down does nothing at level 1'); assert.equal(t.sc.menu.g, 0);
   W({ deltaY: -WHEEL_DEPTH, clientX: pj[0], clientY: pj[1] }); assert.deepEqual(log, ['q1'], 'over a tile: up zooms in (enters it)'); W({ deltaY: -WHEEL_DEPTH, clientX: pj[0], clientY: pj[1] }); assert.equal(log.length, 1, 'one step per gesture'); t.flush();
   W({ deltaY: -WHEEL, clientX: 2, clientY: 2 }); t.flush(); assert.equal(t.sc.menu.g, 0, 'over empty space: up is the previous group (none before the first)'); W({ deltaX: WHEEL, clientX: pj[0], clientY: pj[1] }); t.flush(); assert.equal(t.sc.menu.p, 0, 'a one-page group: no page'); 
-  log.length = 0; t.sc.set({ mods: BIG.slice(0, 8), style: 'cage', depth: 1 }); t.flush(); t.sc.draw(); const f = t.sc.hits[0], fc = [f.poly.filter((_, i) => !(i % 2)).reduce((a, b) => a + b) / (f.poly.length / 2), f.poly.filter((_, i) => i % 2).reduce((a, b) => a + b) / (f.poly.length / 2)];
+  log.length = 0; t.sc.set({ mods: BIG.slice(0, 8), style: 'cage', depth: 1 }); t.flush(); t.sc.draw(); const f = t.sc.hits.find((h) => h.mi >= 0), fc = [f.poly.filter((_, i) => !(i % 2)).reduce((a, b) => a + b) / (f.poly.length / 2), f.poly.filter((_, i) => i % 2).reduce((a, b) => a + b) / (f.poly.length / 2)];
   W({ deltaY: WHEEL_DEPTH, clientX: fc[0], clientY: fc[1] }); assert.deepEqual(log, [null], 'inside a part: down goes back one level'); t.flush(); W({ deltaY: -WHEEL_DEPTH, clientX: fc[0], clientY: fc[1] }); assert.equal(log.length, 2); assert.ok(log[1] !== null, 'up over a tile enters it'); t.flush();
   t.sc.set({ mods: BIG.slice(0, 8), style: 'cage', depth: 2 }); t.flush(); log.length = 0; W({ deltaY: -WHEEL_DEPTH, clientX: fc[0], clientY: fc[1] }); assert.deepEqual(log, [], 'nothing is inside a property'); W({ deltaY: WHEEL_DEPTH, clientX: fc[0], clientY: fc[1] }); assert.deepEqual(log, [null]);
+});
+scenario('the depth catalogue: inside a part the left wall has one labelled tab per level (equal to the trail), the older ones dim, a click on an older tab pops to that level', () => {
+  const log = [], t = canvas({}); t.sc.opt.onopen = (n) => log.push(n); const trail = ['Project', 'door', 'Chat'];
+  assert.deepEqual(tabsOf({ depth: 0 }, { trail: ['Project'] }), [], 'level 1: the list itself is the catalogue');
+  t.sc.set({ mods: BIG.slice(0, 8), style: 'cage', depth: 2, trail }); t.flush(); t.sc.peel = null; t.sc.draw(); const tabs = tabsOf(t.sc.built, t.sc.v); assert.deepEqual(tabs.map((q) => q.label), trail, 'the labels are the breadcrumb segments'); assert.ok(tabs.at(-1).cur && !tabs[0].cur && tabs[0].dim < tabs[1].dim && tabs[1].dim < tabs[2].dim, 'older = dimmer');
+  const hit = t.sc.hits.filter((h) => h.tab !== undefined); assert.equal(hit.length, 3, 'a tab is a hit'); const h0 = hit.find((h) => h.tab === 0), c = [h0.poly.filter((_, i) => !(i % 2)).reduce((a, b) => a + b) / (h0.poly.length / 2), h0.poly.filter((_, i) => i % 2).reduce((a, b) => a + b) / (h0.poly.length / 2)];
+  t.ev.pointerdown({ clientX: c[0], clientY: c[1] }); t.ev.pointerup({ clientX: c[0], clientY: c[1] }); t.ev.click({ clientX: c[0], clientY: c[1], detail: 1 }); assert.deepEqual(log, [null, null], 'tab 0 from depth 2 pops two levels');
 });
 scenario('level 1: a part selected from outside the walls (a name chip, a dependency) brings its group and page to the front', () => {
   const t = canvas({}); t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); assert.deepEqual(t.sc.menu, { g: 0, p: 0 }); t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: 'p65' }); assert.equal(t.sc.menu.g, 1); assert.equal(t.sc.menu.p, 2, 'p65 is on page 3');
