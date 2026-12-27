@@ -667,13 +667,17 @@ export class ShipCanvas {
   /** the wheel: inside a cage it UN-LAYERS in steps (docs/babyide.md, "The wheel un-layers"); anywhere else it zooms */
   wheel(dy) {
     if (!(this.built && this.built.cage && this.inside())) { this.zoom(dy); return; }
+    if (this.passing || this.peel) { this.wacc = 0; return; }   // one gesture, one step: notches while a step runs are dropped; the next notch after it works
     this.wacc = (this.wacc || 0) + dy; if (Math.abs(this.wacc) < WHEEL) return;
     const dir = Math.sign(this.wacc); this.wacc = 0; this.step(dir);
   }
+  /** a step: in enters the selected part or the part under the pointer (not inside a property), out is the Back, or clears the selection at the project's level; the latch is released at the next frame (the host answers in the same round), never kept for ever */
   step(dir) {
-    if (this.passing) return;   // one gesture, one step: until the new level's value arrives
-    if (dir < 0) { const n = this.name(this.pickAt(...(this.ptr || [(this.cv.clientWidth || 800) / 2, (this.cv.clientHeight || 500) / 2]))); if (n && this.opt.onopen) { this.passing = true; this.opt.onopen(n); } }
-    else if (this.built.depth > 0 && this.opt.onopen) { this.passing = true; this.opt.onopen(null); }
+    const o = this.opt, d = this.built.depth, sel = this.v && this.v.sel; let did = false;
+    if (dir < 0 && d < 2) { const n = sel || this.name(this.pickAt(...(this.ptr || [(this.cv.clientWidth || 800) / 2, (this.cv.clientHeight || 500) / 2]))); if (n && o.onopen) { o.onopen(n); did = true; } }
+    else if (dir > 0 && d > 0 && o.onopen) { o.onopen(null); did = true; }
+    else if (dir > 0 && sel && o.onpick) { o.onpick(null); did = true; }
+    if (did) { this.passing = true; this.raf(() => { this.passing = false; }); }
   }
   zoom(dy) { this.touched = true; const c = this.cam, u = Math.max(0, Math.min(2, (c.u ?? 0) + dy * STEP)); Object.assign(c, { u }, zoomOf(u, this.fit.dist, this.built.radius)); this.invalidate(); }
   key(e) {

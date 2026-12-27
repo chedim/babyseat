@@ -333,6 +333,16 @@ scenario('arrow keys frame tiles: the first arrow frames the centre tile of the 
   key('ArrowDown'); assert.ok(t.sc.focus); key('Escape'); assert.equal(t.sc.focus, null, 'Escape clears the frame');
   t.sc.set({ ...L, sel: first }); key('ArrowRight'); assert.equal(t.sc.focus, null, 'with a part selected the arrows do not frame');
 });
+scenario('the stepped wheel works notch after notch: one step per notch even when the host changes nothing, a new gesture after a pause works, out at a level is the Back, out at level 1 with a selection clears it, in with a selection enters it', () => {
+  const log = [], t = canvas({ picks: log }); t.sc.opt.onopen = (n) => log.push(['open', n]); t.sc.opt.onpick = (n) => log.push(['pick', n]);
+  const L = (o) => ({ mods: MODS, style: 'cage', depth: 0, ...o }), notch = (dy) => { t.ev.wheel({ deltaY: dy, preventDefault() {} }); t.flush(); };
+  t.sc.set(L({})); t.flush(); t.sc.ptr = [450, 300]; t.sc.name = () => 'pack_3'; notch(-WHEEL); notch(-WHEEL); notch(-WHEEL); assert.deepEqual(log.map((x) => x[0]), ['open', 'open', 'open'], 'every notch in is a step even with no answer from the host: ' + JSON.stringify(log));
+  log.length = 0; t.sc.set(L({ depth: 1 })); t.flush(); notch(WHEEL); notch(WHEEL); assert.deepEqual(log, [['open', null], ['open', null]], 'out at a level is the Back, notch after notch');
+  log.length = 0; t.sc.set(L({ depth: 2 })); t.flush(); notch(-WHEEL); assert.deepEqual(log, [], 'nothing is inside a property'); notch(WHEEL); assert.deepEqual(log, [['open', null]]);
+  log.length = 0; t.sc.set(L({ sel: 'pack_3' })); t.flush(); notch(WHEEL); assert.deepEqual(log, [['pick', null]], 'out at level 1 with a selection clears it'); log.length = 0; t.sc.set(L({})); t.flush(); notch(WHEEL); assert.deepEqual(log, [], 'out at level 1 with nothing: nothing');
+  log.length = 0; t.sc.set(L({ sel: 'pack_3' })); t.flush(); t.sc.name = () => null; notch(-WHEEL); assert.deepEqual(log, [['open', 'pack_3']], 'in with a selection enters it');
+  log.length = 0; t.sc.set(L({})); t.flush(); t.sc.name = () => 'pack_3'; t.ev.wheel({ deltaY: -WHEEL, preventDefault() {} }); t.ev.wheel({ deltaY: -WHEEL, preventDefault() {} }); assert.equal(log.length, 1, 'one gesture, one step: a second notch in the same frame is not another step'); t.flush(); notch(-WHEEL); assert.equal(log.length, 2, 'a new notch after the frame works');
+});
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; OUT(t.sc, { tx: p.top[0], tz: p.top[2] }); t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
   const run = (t) => { let n = 0; while (t.raf.length && n++ < 400) t.flush(); return n; };
@@ -424,7 +434,7 @@ scenario('cage: the wheel un-layers in steps (one notch, one level step; never a
   W(-WHEEL / 2); assert.equal(opened.length, 0, 'half a notch is no step'); W(-WHEEL / 2); assert.deepEqual(opened, [MODS[2].n], 'one notch in = through the wall of the part under the pointer');
   W(-WHEEL); W(-WHEEL); assert.equal(opened.length, 1, 'a fast spin is one step until the new level arrives');
   assert.equal(JSON.stringify(t.sc.cam), c0, 'the wheel did not zoom: no field-of-view or distance change'); W(WHEEL); assert.equal(opened.length, 1, 'wheel out at the project level does nothing');
-  t.sc.set({ ...CAGEV, depth: 1 }); t.sc.pickAt = () => -1; W(-WHEEL); assert.equal(opened.length, 1, 'in on empty space: nothing'); W(WHEEL); assert.deepEqual(opened.slice(1), [null], 'out from a deeper level: one Back');
+  t.sc.set({ ...CAGEV, depth: 1 }); t.flush(); t.sc.pickAt = () => -1; W(-WHEEL); assert.equal(opened.length, 1, 'in on empty space: nothing'); W(WHEEL); assert.deepEqual(opened.slice(1), [null], 'out from a deeper level: one Back');
   t.sc.set({ ...CAGEV, depth: 1 }); W(WHEEL); assert.equal(opened.length, 3, 'the next level (a set) allows the next step'); t.sc.pickAt = pk;
   const o = canvas(); o.sc.set({ mods: MODS }); o.flush(); const f0 = o.sc.cam.fov; o.ev.wheel({ deltaY: -200, preventDefault() {}, clientX: 450, clientY: 300 }); assert.ok(o.sc.cam.fov < f0, 'the station keeps its smooth wheel zoom');
 });
