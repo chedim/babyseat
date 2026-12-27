@@ -292,33 +292,57 @@ export function cageOf(mods) {
   }
   return { lay, H: CAGE, R, fov: Math.PI / 2 };   // one wall fits the view
 }
-/** LEVEL 1, the flat GRID MAP (docs/babyide.md, "Level 1 is a flat grid map"): every part on the front wall, grouped by kind in bands (peers, packs, engine, apps, then other kinds by name), tiles of ONE size, the biggest square that lets all the bands fit the wall height; inside a band by import depth then name. Pure: the same parts, the same grid */
-export const GRIDW = 30, LABEL = 1.2, GRIDH = 17;   // PROPOSALS, NOT APPROVED: the wall is 30 wide, the grid fits 17 of its 20 units of height (a margin for the raised eye and the panels), a band's label strip 1.2 units high
-export function gridOf(mods) {
-  const { dep } = depthsOf(mods), ORDER = ['peer', 'pack', 'engine', 'app'], by = {};
-  for (const m of mods) (by[m.k] = by[m.k] || []).push(m);
-  const kinds = [...ORDER.filter((k) => by[k]), ...Object.keys(by).filter((k) => !ORDER.includes(k)).sort()], H = GRIDH;
-  for (const k of kinds) by[k].sort((a, b) => dep.get(a.n) - dep.get(b.n) || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));
-  const need = (c) => kinds.reduce((h, k) => h + LABEL + Math.ceil(by[k].length / c) * (GRIDW / c), 0);
-  let c = 1; while (c < 1000 && need(c) > H + 1e-9) c++;
-  const w = GRIDW / c, total = need(c), lay = {}, bands = []; let top = total / 2;
-  for (const k of kinds) {
-    const n = by[k].length, rows = Math.ceil(n / c), bot = top - LABEL - rows * w; bands.push({ k, n, u0: -GRIDW / 2, u1: GRIDW / 2, v0: bot, v1: top, lh: LABEL });
-    by[k].forEach((m, i) => { const r = Math.floor(i / c), u0 = -GRIDW / 2 + (i % c) * w, v1 = top - LABEL - r * w; lay[m.n] = { face: 'front', u0, u1: u0 + w, v0: v1 - w, v1, ...centreOf('front', u0, u0 + w, v1 - w, v1) }; });
-    top = bot;
+/** LEVEL 1, the GROUP MENU CAGE (docs/babyide.md, "Level 1 is the GROUP MENU CAGE"): the left wall lists the groups (kinds), the front wall holds the members of the current group, the right wall continues them (a tape of pages), the ceiling is the previous group, the floor the next */
+export const NC = 6, NR = 5, PAGE = NC * NR, MENUFOV = (110 * Math.PI) / 180;   // PROPOSALS, NOT APPROVED: 6 x 5 tiles per page wall, a 110 degree view
+const GORDER = ['peer', 'pack', 'engine', 'app'], VTOP = (NR * (2 * CAGE)) / NC / 2;
+export function groupsOf(mods) {
+  const { dep } = depthsOf(mods), by = {}; mods.forEach((m, i) => (by[m.k] = by[m.k] || []).push(i));
+  const ks = [...GORDER.filter((k) => by[k]), ...Object.keys(by).filter((k) => !GORDER.includes(k)).sort()];
+  return ks.map((k) => ({ k, n: by[k].length, ids: by[k].sort((x, y) => dep.get(mods[x].n) - dep.get(mods[y].n) || (mods[x].n < mods[y].n ? -1 : mods[x].n > mods[y].n ? 1 : 0)) }));
+}
+export const pagesOf = (g) => Math.max(1, Math.ceil(g.n / PAGE));
+/** the strip round the cage: a runs along the front wall (-10..10), on to the right wall (10..30) and, the other way, to the left wall (-30..-10) */
+export const stripPt = (a, v) => (a <= -CAGE ? [-CAGE, v, -2 * CAGE - a] : a >= CAGE ? [CAGE, v, a - 2 * CAGE] : [a, v, -CAGE]);
+const wallN = (a) => (a < -CAGE ? [1, 0, 0] : a > CAGE ? [-1, 0, 0] : [0, 0, 1]);
+const stripPoly = (a0, a1, v0, v1) => { const top = [], bot = [], mid = a0 < CAGE && a1 > CAGE ? [CAGE] : []; for (const a of [a0, ...mid, a1]) { top.push(stripPt(a, v1)); bot.unshift(stripPt(a, v0)); } return [...top, ...bot]; };
+/** the faces of the menu for a state {g, pf} (pf: the page at the front, fractional during the tape): sets each part's faces and the `lay` of the visible tiles; pure of the canvas */
+export function layMenu(built, ms) {
+  const M = built.menu, w = (2 * CAGE) / NC, G = M.groups, gi = Math.max(0, Math.min(G.length - 1, ms.g | 0)), lay = {}, rows = [], badges = [];
+  for (const p of built.parts) p.faces = [];
+  const tile = (p, poly, n, mid) => {
+    const m = p.m, st = m.s || 'stable', col = HULL[st] || HULL.stable, acc = hexRgb(ACCENT[st] || ACCENT.stable), ctr = mid.map((c) => c * 2);
+    face(p.faces, ctr, poly(0, 1), col, { mi: p.mi, st: BG, tile: true, n }); face(p.faces, ctr, poly(0, STRIP), acc, { mi: p.mi, em: true, n });
+  };
+  if (G.length) {
+    const cur = G[gi];
+    cur.ids.forEach((id, i) => {
+      const pg = Math.floor(i / PAGE), k = i % PAGE, c = k % NC, r = Math.floor(k / NC), a0 = (pg - ms.pf) * 2 * CAGE - CAGE + c * w, a1 = a0 + w, c0 = Math.max(a0, -CAGE), c1 = Math.min(a1, 3 * CAGE);
+      if (c1 - c0 < 0.02) return;
+      const v1 = VTOP - r * w, v0 = v1 - w, p = built.parts[id], mid = stripPt((c0 + c1) / 2, (v0 + v1) / 2);
+      tile(p, (f, t) => stripPoly(c0, c1, v0 + (v1 - v0) * f, v0 + (v1 - v0) * t), wallN((c0 + c1) / 2), mid); lay[p.m.n] = { face: 'front', u0: c0, u1: c1, v0, v1, x: mid[0], y: mid[1], z: mid[2] };
+    });
+    for (let q = 0; q < pagesOf(cur); q++) { const sl = q - ms.pf; if (sl > -0.7 && sl < 1.7) badges.push({ a: sl * 2 * CAGE, v: VTOP + 0.9, t: (q === 0 || sl < 0.5 ? cur.k.toUpperCase() + 'S' : '(cont.)') + ' page ' + (q + 1) + ' / ' + pagesOf(cur) + ' · ' + (q * PAGE + 1) + '-' + Math.min(cur.n, (q + 1) * PAGE) + ' of ' + cur.n }); }
+    const strip = (g, up) => g && g.ids.slice(0, NC).forEach((id, j) => { const u0 = -CAGE + j * w, u1 = u0 + w, y = up ? CAGE : -CAGE, P = (u, v) => [u, y, -v], mid = P(u0 + w / 2, 8.3); tile(built.parts[id], (f, t) => { const v0 = 6.6 + (3.4) * f, v1 = 6.6 + 3.4 * t; return [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)]; }, [0, up ? -1 : 1, 0], mid); });
+    strip(G[gi - 1], true); strip(G[gi + 1], false);
+    M.prev = G[gi - 1] || null; M.next = G[gi + 1] || null;
   }
-  return { lay, bands, c, w };
+  // the list wall: a backing and one row per group, in the upper half
+  const rh = Math.min(1.2, 7 / Math.max(1, G.length)), wall = [stripPt(-3 * CAGE, CAGE), stripPt(-CAGE, CAGE), stripPt(-CAGE, -CAGE), stripPt(-3 * CAGE, -CAGE)];
+  built.extra = []; face(built.extra, [-3 * CAGE, 0, 0], wall, [14, 20, 34], { mi: -1, n: [1, 0, 0], list: true });
+  G.forEach((g, i) => { const v1 = 8.6 - i * rh, poly = stripPoly(-13.2, -CAGE - 0.3, v1 - rh + 0.1, v1), cur = i === gi; rows.push({ i, k: g.k, n: g.n, poly, cur }); face(built.extra, [-30, 0, 0], poly, cur ? [40, 78, 130] : [24, 34, 54], { mi: -1, n: [1, 0, 0], row: i }); });
+  built.lay = lay; built.rows = rows; built.badges = badges; built.gi = gi;
 }
 const centreOf = (f, u0, u1, v0, v1) => { const [x, y, z] = FACE[f]((u0 + u1) / 2, (v0 + v1) / 2); return { x, y, z }; };
 function buildCage(v, mods) {
-  const flat = !((v && v.depth) | 0), { lay, R, fov } = flat ? { ...gridOf(mods), R: 0, fov: Math.PI / 2 } : cageOf(mods), bands = flat ? gridOf(mods).bands : null, radius = CAGE * Math.sqrt(3), parts = mods.map((m, mi) => {
+  const flat = !((v && v.depth) | 0), { lay, R, fov } = flat ? { lay: {}, R: 0, fov: MENUFOV } : cageOf(mods), radius = CAGE * Math.sqrt(3), parts = mods.map((m, mi) => {
+    if (flat) return { m, mi, marks: marksOf(v, m.n), faces: [], lines: [], top: [0, 0, 0], h: 0 };
     const t = lay[m.n], st = m.s || 'stable', col = HULL[st] || HULL.stable, acc = hexRgb(ACCENT[st] || ACCENT.stable), ctr = [t.x * 2, t.y * 2, t.z * 2], faces = [];
     const quad = (v0, v1) => [FACE[t.face](t.u0, v0), FACE[t.face](t.u1, v0), FACE[t.face](t.u1, v1), FACE[t.face](t.u0, v1)], cut = t.v0 + (t.v1 - t.v0) * STRIP;
     face(faces, ctr, quad(t.v0, t.v1), col, { mi, st: BG, tile: true });   // a dark seam round the tile tells the tiles apart (no gap: the tiles still cover the face)
     face(faces, ctr, quad(t.v0, cut), acc, { mi, em: true });
     return { m, mi, marks: marksOf(v, m.n), faces, lines: [], top: [t.x, t.y, t.z], h: 0 };
   });
-  return { parts, lay, style: 'cage', radius, cam: { ...CAM0, dist: radius / Math.tan(FOV_MIN / 2), inb: INSIDE * radius }, core: null, cage: true, R, fov, bands, depth: (v && v.depth) | 0, frame: { rooms: parts.length, corridors: 0, supports: [], faces: [] } };
+  return { parts, lay, style: 'cage', radius, cam: { ...CAM0, dist: radius / Math.tan(FOV_MIN / 2), inb: INSIDE * radius }, core: null, cage: true, R, fov, menu: flat ? { groups: groupsOf(mods) } : null, depth: (v && v.depth) | 0, frame: { rooms: parts.length, corridors: 0, supports: [], faces: [] } };
 }
 
 /** the rooms of a value: one per module, with its faces and lines at its place; the corridors in `frame`; the derived camera and the hole */
@@ -373,6 +397,7 @@ const rgb = (c, k = 1, mix = 0) => `rgb(${c.map((v, i) => Math.round(Math.min(25
 
 /** one frame of a built station on a 2D context; returns {hits: [{poly, mi}] in draw order, faces, lines} */
 export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   // `peel` {alpha, scale, clear}: one layer of a level step (docs/babyide.md, the wheel un-layers)
+  if (built.menu) layMenu(built, (v && v.menu) || { g: 0, pf: 0 });
   const B = basis(cam), sel = v && v.sel, mods = built.parts.map((p) => p.m), si = mods.findIndex((m) => m.n === sel), S = si >= 0 ? mods[si] : null;
   const near = (m) => !S || m.n === S.n || (v.depn ? m.n === v.depn : (S.i || []).includes(m.n) || (S.u || []).includes(m.n));
   const dim = (m) => (near(m) && (v.pick == null || m.s === v.pick) ? 0 : 0.62);
@@ -389,6 +414,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     (f.ghost ? ghosts : draw).push({ f, mi, dm, pts, z: zs / pts.length - (f.win || f.door ? 0.02 : 0) });
   };
   for (const f of built.frame.faces) take(f, -1, 0);
+  for (const f of built.extra || []) take(f, -1, 0);
   for (const p of built.parts) { const dm = dim(p.m); for (const f of p.faces) take(f, p.mi, dm); }
   draw.sort((p, q) => q.z - p.z);
   const hits = [], tiles = []; let nf = 0;
@@ -401,7 +427,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     ctx.fillStyle = rgb(f.col, shade * hot * (isSel ? 1.25 : 1), d.dm); ctx.fill(); nf++;
     if (f.st) { const pl = built.cage && d.mi >= 0 && built.parts[d.mi].m.p; ctx.strokeStyle = pl ? '#7d8da1' : rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; if (ctx.setLineDash) ctx.setLineDash(pl ? [6, 4] : []); ctx.stroke(); if (pl && ctx.setLineDash) ctx.setLineDash([]); }   // a planned part is a blueprint: a dashed outline (6 on, 4 off: PROPOSALS) else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
     if (f.tile) tiles.push({ mi: d.mi, pts: d.pts });
-    if (d.mi >= 0 && !f.pod) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi });
+    if (d.mi >= 0 && !f.pod) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi }); else if (f.row !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, grp: f.row });
   }
   ctx.lineWidth = 0.6;   // the glass: faint, over the rooms, with its lines
   for (const d of ghosts) { ctx.beginPath(); ctx.moveTo(d.pts[0][0], d.pts[0][1]); for (let i = 1; i < d.pts.length; i++) ctx.lineTo(d.pts[i][0], d.pts[i][1]); ctx.closePath(); ctx.fillStyle = 'rgba(150,200,230,.07)'; ctx.fill(); ctx.strokeStyle = 'rgba(170,210,240,.28)'; ctx.stroke(); nf++; }
@@ -428,10 +454,14 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
       }
     }
   }
-  if (built.bands) for (const b of built.bands) {   // the labelled bands of the grid map
-    const P = [[b.u0, b.v1], [b.u1, b.v1], [b.u1, b.v1 - b.lh], [b.u0, b.v1 - b.lh]].map((q) => project(cam, W, H, FACE.front(q[0], q[1]), B)); if (P.some((q) => !q)) continue;
-    ctx.beginPath(); ctx.moveTo(P[0][0], P[0][1]); for (let i = 1; i < 4; i++) ctx.lineTo(P[i][0], P[i][1]); ctx.closePath(); ctx.fillStyle = 'rgba(124,196,255,.13)'; ctx.fill();
-    ctx.font = '13px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left'; ctx.fillStyle = '#9fb0c4'; ctx.fillText(b.k + 's · ' + b.n, P[0][0] + 8, (P[0][1] + P[3][1]) / 2); ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
+  if (built.menu) {   // the menu's own text: the group rows on the left wall, the page badges, the labels of the previous and the next group
+    ctx.font = '13px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    const at = (p) => project(cam, W, H, p, B), put = (t, p, col) => { const q = at(p); if (q) { ctx.fillStyle = col; ctx.fillText(t, q[0], q[1]); } };
+    for (const r of built.rows) { const P = at(stripPt(-13, 8.6 - r.i * Math.min(1.2, 7 / Math.max(1, built.menu.groups.length)) - 0.55)); if (P) { ctx.fillStyle = r.cur ? '#ffffff' : '#9fb0c4'; ctx.fillText((r.cur ? '> ' : '') + r.k + 's · ' + r.n, P[0], P[1]); } }
+    for (const b of built.badges) put(b.t, stripPt(Math.max(b.a - CAGE + 0.5, -CAGE + 0.3), b.v), '#7cc4ff');
+    if (built.menu.prev) put('PREVIOUS: ' + built.menu.prev.k + 's · ' + built.menu.prev.n, [-CAGE + 0.5, CAGE, -6.2], '#9fb0c4');
+    if (built.menu.next) put('NEXT: ' + built.menu.next.k + 's · ' + built.menu.next.n, [-CAGE + 0.5, -CAGE, -6.2], '#9fb0c4');
+    ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
   if (built.cage) { const names = tileNames(ctx, tiles, built, si, hover); if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles }; }
   // the names: the rooms near the camera, the selected and the hovered one (the hovered one says its state)
@@ -477,9 +507,12 @@ function makeLive(cv) {
   const e = d.createElement('div'); e.setAttribute('role', 'status'); e.setAttribute('aria-live', 'polite'); Object.assign(e.style, { position: 'absolute', width: '1px', height: '1px', overflow: 'hidden', clip: 'rect(0 0 0 0)' }); cv.parentNode.appendChild(e); return e;
 }
 
+/** the cheat-sheet of the keys (`?`): one data list */
+export const KEYS = [['Up / Down', 'previous / next group (scroll up / down too)'], ['Left / Right', 'previous / next page (scroll left / right, shift+wheel)'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter', 'enter the selected part'], ['Escape', 'come out one step'], ['Space', 'home: first group, page 1'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['?', 'this list']];
+
 export class ShipCanvas {
   constructor(cv, opt = {}) {
-    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.focus = null; this.dep = null; this.face = 'front'; this.heading = 'front'; this.zone = null; this.rot = null; this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
+    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.focus = null; this.dep = null; this.menu = { g: 0, p: 0 }; this.tape = null; this.help = false; this.wacc = 0; this.face = 'front'; this.heading = 'front'; this.zone = null; this.rot = null; this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
     this.tip = opt.tip !== undefined ? opt.tip : makeTip(cv);   // the tooltip of the room under the pointer: a div beside the canvas, role=tooltip, never takes the pointer
     if (this.tip) { this.tip.hidden = true; this.tip.style.pointerEvents = 'none'; Object.assign(this.tip.style, { position: 'fixed', whiteSpace: 'pre', background: 'rgba(10,15,22,.92)', color: '#e8eef5', font: '12px/1.4 system-ui, sans-serif', padding: '6px 9px', borderRadius: '6px', border: '1px solid #2c3a4a', zIndex: '50' }); if (this.tip.setAttribute) this.tip.setAttribute('role', 'tooltip'); } this.down = null; this.last = null; this.sel = undefined;
     this.live = opt.live !== undefined ? opt.live : makeLive(cv);   // a polite live region that says the framed tile's name
@@ -496,7 +529,7 @@ export class ShipCanvas {
     on('pointerleave', () => this.pleave());
     on('click', (e) => this.click(e));
     on('dblclick', (e) => { const n = this.name(this.pickAt(...this.xy(e))); if (n && this.opt.onopen) this.opt.onopen(n); });   // the browser's own double-click: it enters the part (no timer, no threshold here)
-    on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.wheel(e.deltaY); }, { passive: false });
+    on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.wheel(e.deltaY, e.deltaX || 0, !!e.shiftKey); }, { passive: false });
     on('keydown', (e) => { if (this.key(e) && e.stopImmediatePropagation) e.stopImmediatePropagation(); }, { capture: true });   // the canvas takes its keys before the host does (docs/babyide.md, dependency navigation)
     if (globalThis.document && globalThis.document.addEventListener) globalThis.document.addEventListener('visibilitychange', () => { if (this.hidden()) this.release(); else if (this.dirty) this.draw(); });
     if (globalThis.addEventListener) globalThis.addEventListener('blur', () => this.release());
@@ -525,9 +558,15 @@ export class ShipCanvas {
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
     const was = this.v && this.v.sel, oldB = this.built, oldV = this.v; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
-    this.passing = false; this.rot = null; this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if ((v && v.sel) || lv !== was0) this.focus = null; if (!(v && v.sel) || lv !== was0 || (this.dep && !this.depTarget())) this.dep = null;
+    this.rot = null; this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if ((v && v.sel) || lv !== was0) this.focus = null; if (!(v && v.sel) || lv !== was0 || (this.dep && !this.depTarget())) this.dep = null;
+    if (this.built && this.built.menu) { const M = this.built.menu, g = Math.max(0, Math.min(M.groups.length - 1, this.menu.g)); this.menu = { g, p: M.groups.length ? Math.min(this.menu.p, pagesOf(M.groups[g]) - 1) : 0 }; this.tape = null;
+      if (this.v.sel && this.v.sel !== was) {   // a newly selected part (a name chip, a dependency) that is not on the walls: the menu goes to its group and page
+        const gi = M.groups.findIndex((g) => g.ids.some((id) => this.built.parts[id].m.n === this.v.sel));
+        if (gi >= 0) { const pg = Math.floor(M.groups[gi].ids.findIndex((id) => this.built.parts[id].m.n === this.v.sel) / PAGE); if (gi !== this.menu.g || (pg !== this.menu.p && pg !== this.menu.p + 1)) this.menu = { g: gi, p: pg }; }
+      }
+    }
     if (this.built) { this.fit = this.built.cam; if (this.built.cage && this.level !== undefined && lv !== was0) { this.face = this.heading = 'front'; }
-    if (!this.touched || (this.style && this.style !== this.built.style) || (this.built.cage && lv !== was0)) { this.cam = this.centre(); this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; if (this.built.cage && oldB && oldB.cage && was0 !== undefined && lv !== was0 && this.inside()) { this.peel = { old: oldB, oldV, dir: lv > was0 ? 'in' : 'out', i: 0 }; this.invalidate(); this.raf(() => this.stepPeel()); } }   // the camera is derived from the cells; a person's own orbit or zoom is kept
+    if (!this.touched || (this.style && this.style !== this.built.style) || (this.built.cage && lv !== was0)) { this.cam = this.centre(); this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; if (this.built.cage && oldB && oldB.cage && was0 !== undefined && lv !== was0 && this.inside()) { this.peel = { old: oldB, oldV: { ...oldV, menu: { g: this.menu.g, pf: this.menu.p } }, dir: lv > was0 ? 'in' : 'out', i: 0 }; this.invalidate(); this.raf(() => this.stepPeel()); } }   // the camera is derived from the cells; a person's own orbit or zoom is kept
     this.draw();
     if (this.built && (this.v.sel || null) !== (was || null) && (this.opt.raf || globalThis.requestAnimationFrame)) {
       if (this.v.sel) { this.back = 0; this.unc = 120; this.stepUncover(); }
@@ -576,17 +615,18 @@ export class ShipCanvas {
     const [W, H] = this.size(), now = () => (globalThis.performance ? performance.now() : 0), t0 = now();
     this.dirty = false;
     if (!this.built) { this.ctx.clearRect(0, 0, W, H); this.hits = []; return; }
-    let r; const pl = this.peel;
+    let r; const pl = this.peel, vv = this.mv();
     if (pl) {   // a level step: the inner layer first, the outer on top (it peels away / comes back); the hits are the new layer's
-      const k = pl.i / EASE, e = k * k * (3 - 2 * k), nu = pl.dir === 'in', inn = nu ? [this.built, this.v, e, 1] : [pl.old, pl.oldV, 1 - e, 1], out = nu ? [pl.old, pl.oldV, 1 - e, 1 + PEEL * e] : [this.built, this.v, e, 1 + PEEL * (1 - e)];
+      const k = pl.i / EASE, e = k * k * (3 - 2 * k), nu = pl.dir === 'in', inn = nu ? [this.built, vv, e, 1] : [pl.old, pl.oldV, 1 - e, 1], out = nu ? [pl.old, pl.oldV, 1 - e, 1 + PEEL * e] : [this.built, vv, e, 1 + PEEL * (1 - e)];
       const a = render(this.ctx, inn[0], inn[1], this.cam, W, H, -1, { alpha: inn[2], scale: inn[3], clear: true }), b = render(this.ctx, out[0], out[1], this.cam, W, H, -1, { alpha: out[2], scale: out[3], clear: false }); r = nu ? a : b;
-    } else r = render(this.ctx, this.built, this.dep ? { ...this.v, depn: this.depTarget() } : this.v, this.cam, W, H, this.hover);
+    } else r = render(this.ctx, this.built, vv, this.cam, W, H, this.hover);
     if (this.zone && !(this.v && this.v.sel) && !this.rot) this.hint(W, H);
     if (this.built.cage && this.v && this.v.sel && r.tiles && !pl) {   // the selected part is ALWAYS ringed; the dependency mode lights its target and the line to it
       const c = this.ctx, ring = (n, col, w, fill) => { const t = r.tiles.find((q) => this.built.parts[q.mi].m.n === n); if (!t) return null; c.beginPath(); c.moveTo(t.pts[0][0], t.pts[0][1]); for (let i = 1; i < t.pts.length; i++) c.lineTo(t.pts[i][0], t.pts[i][1]); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } c.strokeStyle = col; c.lineWidth = w; c.stroke(); return t; };
       const tg = this.dep ? this.depTarget() : null, a = ring(this.v.sel, '#ffffff', 3);
       if (tg && a) { const b = ring(tg, '#ffd166', 6, 'rgba(255,209,102,.18)'), ca = this.built.lay[this.v.sel], cb = this.built.lay[tg]; if (ca && cb) { const P = [ca, cb].map((q) => project(this.cam, W, H, [q.x, q.y, q.z])); if (P[0] && P[1]) { c.beginPath(); c.moveTo(P[0][0], P[0][1]); c.lineTo(P[1][0], P[1][1]); c.strokeStyle = '#ffd166'; c.lineWidth = 6; c.stroke(); } } }
     }
+    if (this.help) { const c = this.ctx, w = 520, h = 40 + KEYS.length * 24, x = (W - w) / 2, y = (H - h) / 2; c.fillStyle = 'rgba(10,15,22,.96)'; c.fillRect(x, y, w, h); c.strokeStyle = '#7cc4ff'; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); c.font = '13px system-ui, sans-serif'; c.textBaseline = 'middle'; c.fillStyle = '#ffffff'; c.fillText('Keys', x + 16, y + 20); KEYS.forEach((q, i) => { c.fillStyle = '#ffd166'; c.fillText(q[0], x + 16, y + 48 + i * 24); c.fillStyle = '#c8d4e2'; c.fillText(q[1], x + 190, y + 48 + i * 24); }); c.textBaseline = 'alphabetic'; }
     if (this.focus && r.tiles) { const t = r.tiles.find((q) => this.built.parts[q.mi].m.n === this.focus); if (t) { const c = this.ctx; c.beginPath(); c.moveTo(t.pts[0][0], t.pts[0][1]); for (let i = 1; i < t.pts.length; i++) c.lineTo(t.pts[i][0], t.pts[i][1]); c.closePath(); c.strokeStyle = '#ffd166'; c.lineWidth = 4; c.stroke(); } }   // the focus frame (docs/babyide.md): colour and width are PROPOSALS
     this.chipsDraw(W, H);
     this.hits = r.hits; this.last = { ms: now() - t0, faces: r.faces, lines: r.lines, W, H };
@@ -688,32 +728,45 @@ export class ShipCanvas {
   click(e) {
     if (!this.wasClick || e.detail > 1) return; this.wasClick = false;
     { const p = this.xy(e), ch = (this.chips || []).find((q) => p[0] >= q.x && p[0] <= q.x + q.w && p[1] >= q.y && p[1] <= q.y + q.h); if (ch) { if (this.opt.onpick) this.opt.onpick(ch.n, true); return; } }   // a dependency label: select that component (one more focus step)
+    { const p = this.xy(e), row = (this.hits || []).slice().reverse().find((h) => h.grp !== undefined && pointIn(h.poly, p[0], p[1])); if (row) { this.goGroup(row.grp); return; } }   // a click on a group's row: go to that group
     if (this.built && this.built.cage && this.inside() && !(this.v && this.v.sel)) { const z = this.zoneAt(this.xy(e)); if (z) { if (!this.rot) this.snap(z); return; } }   // a click in an edge zone turns one step to that face
     const n = this.name(this.pickAt(...this.xy(e))); if (this.opt.onpick) this.opt.onpick(n && this.v && n === this.v.sel ? null : n);
   }
   pleave() { this.down = null; this.ptr = null; this.zone = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
   /** the wheel: inside a cage it UN-LAYERS in steps (docs/babyide.md, "The wheel un-layers"); anywhere else it zooms */
-  wheel(dy) {
+  /** the wheel (docs/babyide.md, "Navigation"): at level 1 up/down is the previous/next GROUP and left/right (or shift) the previous/next PAGE, one step per notch; inside a part it does nothing; outside the cage it zooms */
+  wheel(dy, dx = 0, shift = false) {
     if (!(this.built && this.built.cage && this.inside())) { this.zoom(dy); return; }
-    if (this.passing || this.peel) { this.wacc = 0; return; }   // one gesture, one step: notches while a step runs are dropped; the next notch after it works
-    this.wacc = (this.wacc || 0) + dy; if (Math.abs(this.wacc) < WHEEL) return;
-    const dir = Math.sign(this.wacc); this.wacc = 0; this.step(dir);
+    if (this.peel || this.tape) { this.wacc = 0; return; }   // notches during a step are dropped; the next notch after it works
+    if (!this.built.menu) return;
+    const horiz = shift || Math.abs(dx) > Math.abs(dy); this.wacc = (this.wacc || 0) + (horiz ? dx || dy : dy); if (Math.abs(this.wacc) < WHEEL) return;
+    const dir = Math.sign(this.wacc); this.wacc = 0; if (horiz) this.pageStep(dir); else this.groupStep(dir);
   }
-  /** a step: in enters the selected part or the part under the pointer (not inside a property), out is the Back, or clears the selection at the project's level; the latch is released at the next frame (the host answers in the same round), never kept for ever */
-  step(dir) {
-    const o = this.opt, d = this.built.depth, sel = this.v && this.v.sel; let did = false;
-    if (dir < 0 && d < 2) { const n = sel || this.name(this.pickAt(...(this.ptr || [(this.cv.clientWidth || 800) / 2, (this.cv.clientHeight || 500) / 2]))); if (n && o.onopen) { o.onopen(n); did = true; } }
-    else if (dir > 0 && d > 0 && o.onopen) { o.onopen(null); did = true; }
-    else if (dir > 0 && sel && o.onpick) { o.onpick(null); did = true; }
-    if (did) { this.passing = true; this.raf(() => { this.passing = false; }); }
+  /** the menu's steps: a group is one cross-fade (the layer peel), a page is the tape sliding */
+  groupStep(d) {
+    const M = this.built && this.built.menu; if (!M || this.peel || this.tape) return;
+    const g = Math.max(0, Math.min(M.groups.length - 1, this.menu.g + d)); if (g === this.menu.g) return;
+    this.peel = { old: this.built, oldV: this.mv(), dir: 'in', i: 0 }; this.menu = { g, p: 0 }; this.hover = -1; this.invalidate(); this.raf(() => this.stepPeel());
   }
+  goGroup(i) { this.groupStep(i - this.menu.g); }
+  pageStep(d) {
+    const M = this.built && this.built.menu; if (!M || this.peel || this.tape || !M.groups.length) return;
+    const p = Math.max(0, Math.min(pagesOf(M.groups[this.menu.g]) - 1, this.menu.p + d)); if (p === this.menu.p) return;
+    this.tape = { from: this.menu.p, to: p, i: 0 }; this.invalidate(); this.raf(() => this.stepTape());
+  }
+  stepTape() { const t = this.tape; if (!t) return; t.i++; if (t.i >= EASE) { this.menu.p = t.to; this.tape = null; } this.invalidate(); if (this.tape) this.raf(() => this.stepTape()); }
+  /** the view the renderer gets: the value with the menu state (the page at the front is fractional while the tape slides) */
+  mv() { const t = this.tape, k = t ? t.i / EASE : 0, pf = t ? t.from + (t.to - t.from) * k * k * (3 - 2 * k) : this.menu.p; return { ...this.v, menu: { g: this.menu.g, pf }, ...(this.dep ? { depn: this.depTarget() } : {}) }; }
   zoom(dy) { this.touched = true; const c = this.cam, u = Math.max(0, Math.min(2, (c.u ?? 0) + dy * STEP)); Object.assign(c, { u }, zoomOf(u, this.fit.dist, this.built.radius)); this.invalidate(); }
   /** the name the dependency mode is on (the list is the order of the value's links) */
   depTarget() { const d = this.dep, L = this.v && Array.isArray(this.v.links) ? this.v.links.filter((l) => l.d === d.g) : []; return L.length ? L[d.i % L.length].n : null; }
   key(e) {
     const k = e.key, c = this.cam;
+    if (k === ' ' && this.built && this.built.menu && this.inside()) { this.menu = { g: 0, p: 0 }; this.tape = null; this.invalidate(); return; }   // home: the first group, page 1 (the host unwinds the rest)
     if (k === ' ' && this.built && this.built.cage && this.inside()) { if (e.preventDefault) e.preventDefault(); this.heading = 'front'; if (!this.rot && this.face !== 'front') this.turnTo('front'); return; }   // back to the start (the host unwinds the levels)
     if (this.built && this.built.cage && this.inside()) {
+      if (this.help) { this.help = false; this.invalidate(); return true; }   // any key closes the cheat-sheet
+      if (k === '?') { this.help = true; this.invalidate(); return true; }
       if (k === '+' || k === '=') return;   // the host opens the planned-part dialog (docs/babyide.md, "Planned parts")
       if (this.v && this.v.sel && this.built.depth === 0) {   // dependency navigation mode
         const L = Array.isArray(this.v.links) ? this.v.links : [], grp = (g) => L.filter((l) => l.d === g);
@@ -727,6 +780,7 @@ export class ShipCanvas {
         }
         return;
       }
+      if (k.startsWith('Arrow') && this.built.menu) { if (this.v && this.v.sel) return; if (e.preventDefault) e.preventDefault(); if (k === 'ArrowUp') this.groupStep(-1); else if (k === 'ArrowDown') this.groupStep(1); else this.pageStep(k === 'ArrowLeft' ? -1 : 1); return true; }
       if (k.startsWith('Arrow')) { if (this.v && this.v.sel) return; if (e.preventDefault) e.preventDefault(); this.frameKey(k); return true; }
       if (k === 'Enter' && this.focus && !(this.v && this.v.sel)) { const n = this.focus; this.focus = null; this.invalidate(); if (this.opt.onpick) this.opt.onpick(n); return true; }
       if (k === 'Escape' && this.focus) { this.focus = null; this.say(''); this.invalidate(); return true; }
