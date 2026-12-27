@@ -145,7 +145,7 @@ vector pack's: MAPPED, f16). `<key>` is the text's eid with `::` written `/` (th
   to be waiting; the next start counts exactly); a page of the backlog is asked again at a chat event or at the import's next page, so the very last page of an import is found at the next chat event or start.
 - WHEN IT FAILS (no model server, the model not installed (the reason says `ollama pull <model>`), a timeout, a wrong answer): `fail`/`reason`/`line`/`state: stuck` say why, the sentences stay pending, and the queue is held until the next
   change that is not its own: a chat event (message, turn start or end) or a new ask; then, with no turn running, it tries again. No timer, no loop, never an Error that stops a round.
-- REPLAY: the Fetch driver's receipt is a derived write (`driver:request`), but a write to a MAPPED class (`Vector`) is journalled whole and compact, so a replay of the journal remakes the vectors (docs/cliffvm.md, "MAPPED").
+- REPLAY: a driver's receipt is journalled (an outside write, `host:driver:<verb>`), and a write to a MAPPED class (`Vector`) is journalled whole and compact, because a vector is made by a rule from a peer's answer and a rule's write is derived: so a replay of the journal remakes the vectors (docs/cliffvm.md, "MAPPED").
 - Tests: `seat-tests/tests/embed_1143.rs` (in-process, receipts written by the test, one end-to-end test against a tiny model server in the test) and `seat-tests/tests/embed_process_1143.rs` (the real seat, a closed port).
 
 ### The field (#1143, step 3; `membrane/packs/field.c1f`, tests `seat-tests/tests/field_1143.rs`)

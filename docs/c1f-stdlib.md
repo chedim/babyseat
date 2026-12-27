@@ -113,6 +113,7 @@ A new builtin needs the operator's approval; it is an arm of `call` and a name i
   are an error. There is no list repetition and no `range`: no construct builds a list of N copies (open decision).
   Pinned by `cliffvm:tests/vector_arith_1143.rs`, shown in `Help:c1f`.
 - `concat` joins lists (`+` is vector addition); there is no `int()`; `clock` is epoch seconds.
+- Time and references (cliffvm 0.8.5; docs/cliffvm.md, "Time, references and the schedule line"): `time()` is now, `time(ref(this.p))` the time a property last changed, `time(<text>)` parses a time, `time(<number>)` is milliseconds from now; `ref(<entity>.<prop>)` makes a reference without reading the property; `cron_next(schedule, after)` is the next epoch second after `after` that a cron string matches. `time`, `ref` and `cron_next` are reserved names: a local, a loop name or a getter may not be called so.
 - Getters are eager and cached: a getter is recomputed when an input it read changes, a read returns the cache, and a recompute that gives the value it already held wakes none of its readers (early cutoff, docs/cliffhanger-fields.md rule 5).
 - A class a shipped pack declares is owned: other packs `IMPORT` it.
 
@@ -145,7 +146,7 @@ A bare line `name = expr` (no dotted target; a write always has one, like `this.
 - a local that holds a reasoned null passes it on like any value; `Why(...)` (`why_chain`) lists the locals of the getter evaluation it explains
   (`locals: {name: value}`, a null shows its reason);
 - the loader refuses a local that shadows a property of `this` (a name the class reads or writes as `this.<name>`, or a setter trigger),
-  a getter of the class, a builtin or reserved name (`len`, `recall`, `this`, `clock`, a pronoun ...), a loop name or an earlier local;
+  a getter of the class, a builtin or reserved name (`len`, `recall`, `this`, `clock`, `time`, `ref`, `cron_next`, a pronoun ...), a loop name or an earlier local;
   a local twice in one block is refused too; a block that ends in a local (no value) is refused; a local goes before the value.
 No other syntax was added (no `;`, no multi-line local).
 

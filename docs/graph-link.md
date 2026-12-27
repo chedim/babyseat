@@ -96,7 +96,7 @@ How frames meet a parallel engine (rounds, setters as transactions, what `res` s
 
 ## 5. Determinism and the journal (point 5)
 
-- A `val` is an outside write by the link driver: stamped like a driver receipt (`host.rs:92` `is_outside`; `fields.rs:1319` stamps `driver:<verb>` / `record:<verb>`). A read-once and a query answer are receipts of the effect (like `Fetch`/`SqlQuery`, journalled, `docs/cliffvm.md:280`): a replay applies them and never asks.
+- A `val` is an outside write by the link driver, RAM only: a replica is never stored or journalled. The journalled receipts are those of the seat's own driver verbs (`host:driver:<verb>`).
 - Replicas: not authoritative. At boot nothing is restored; subscribers resubscribe. Whether their `val` writes are JOURNALLED is a real choice (D17): journalled = a replay recomputes the getters that read them (cost: journal growth proportional to page churn);
   not journalled = the precedent of `Mem:host` (`host.rs:59` `SENSOR_WRITER`: "a reading of this process is not history"), replay diverges on getters of replicas. My pick: not journalled for the page's replicas of the seat (the page has no journal anyway), journalled for the seat's replicas of page values the MODEL decided on (slice 1+).
 - A forwarded `wr` is applied by the OWNER as an outside write with writer `link:<ns>:<person>` and journalled THERE. The sender journals only the effect request and the `res` receipt.
