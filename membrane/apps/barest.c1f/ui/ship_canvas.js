@@ -37,6 +37,7 @@ export const CAM0 = { yaw: 0, pitch: 0.95, dist: 150, fov: 0.4, tx: 0, ty: 0, tz
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const FOV_MIN = 0.4, FOV_MAX = 1.9, FOV0 = 1.2, STEP = 0.0005;   // PROPOSALS, NOT APPROVED: the field of view runs from FOV_MIN to FOV_MAX and starts at FOV0; one wheel unit moves the zoom `u` by STEP
+export const EDGE = 0.2, TOP = 1.5, TAU = 0.15;   // PROPOSALS, NOT APPROVED (docs/babyide.md, edge-turning): the edge zone as a share of the canvas's half-size, the top turning speed (rad/s) and the smoothing time (s)
 export const NEAR = 0.5, INSIDE = 0.5, CLOSEST = 0.03, EYE = 1.4;   // PROPOSALS, NOT APPROVED (docs/babyide.md, "One camera"): the near plane; inside = under this fraction of the radius; the closest distance is this fraction; the eye height at the closest
 export function basis(cam) {
   const ty = cam.ty + (cam.inb ? EYE * Math.max(0, 1 - cam.dist / cam.inb) : 0);   // inside, the look-at (and so the eye) rises to eye height
@@ -430,7 +431,7 @@ function makeTip(cv) {
 
 export class ShipCanvas {
   constructor(cv, opt = {}) {
-    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
+    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.tv = [0, 0]; this.ptr = null; this.turning = false; this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
     this.tip = opt.tip !== undefined ? opt.tip : makeTip(cv);   // the tooltip of the room under the pointer: a div beside the canvas, role=tooltip, never takes the pointer
     if (this.tip) { this.tip.hidden = true; this.tip.style.pointerEvents = 'none'; Object.assign(this.tip.style, { position: 'fixed', whiteSpace: 'pre', background: 'rgba(10,15,22,.92)', color: '#e8eef5', font: '12px/1.4 system-ui, sans-serif', padding: '6px 9px', borderRadius: '6px', border: '1px solid #2c3a4a', zIndex: '50' }); if (this.tip.setAttribute) this.tip.setAttribute('role', 'tooltip'); } this.down = null; this.last = null; this.sel = undefined;
     this.raf = opt.raf || ((f) => globalThis.requestAnimationFrame(f));
@@ -439,14 +440,12 @@ export class ShipCanvas {
     if (!this.ctx && opt.onfail) opt.onfail('no 2d context');
     const on = (t, f, o) => cv.addEventListener && cv.addEventListener(t, f, o);
     on('pointerdown', (e) => this.grab(e));
-    on('pointermove', (e) => { this.cl = [e.clientX, e.clientY]; if (this.locked) this.aim(e.movementX || 0, e.movementY || 0); else if (this.inside() && !this.down) this.aim(e.movementX || 0, e.movementY || 0); else this.pmove(this.xy(e)); });   // inside the mouse always aims, locked or not; the hover is by the pointer
+    on('pointermove', (e) => { this.cl = [e.clientX, e.clientY]; this.pmove(this.xy(e)); this.edge(this.xy(e)); });
     on('pointerup', (e) => { this.release(e); this.pup(this.xy(e)); });
     on('pointercancel', (e) => { this.release(e); this.down = null; });
     on('lostpointercapture', (e) => this.release(e));
     on('pointerleave', () => this.pleave());
-    on('pointerlockchange', () => this.lockChanged()); if (globalThis.document && globalThis.document.addEventListener) globalThis.document.addEventListener('pointerlockchange', () => this.lockChanged());
-    on('click', (e) => { if (!this.inside() || e.detail !== 2) return; const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500, n = this.name(this.pickAt(W / 2, H / 2)); if (n && this.opt.onopen) this.opt.onopen(n); });   // under the lock the second press of a double (the browser's own count, no timer) acts like the double-click
-    on('dblclick', (e) => { if (this.inside()) return; const n = this.name(this.pickAt(...this.xy(e))); if (n && this.opt.onopen) this.opt.onopen(n); });   // the browser's own double-click: it enters the part (no timer, no threshold here)
+    on('dblclick', (e) => { const n = this.name(this.pickAt(...this.xy(e))); if (n && this.opt.onopen) this.opt.onopen(n); });   // the browser's own double-click: it enters the part (no timer, no threshold here)
     on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.zoom(e.deltaY); }, { passive: false });
     on('keydown', (e) => this.key(e));
     if (globalThis.document && globalThis.document.addEventListener) globalThis.document.addEventListener('visibilitychange', () => { if (this.hidden()) this.release(); else if (this.dirty) this.draw(); });
@@ -523,8 +522,6 @@ export class ShipCanvas {
     this.dirty = false;
     if (!this.built) { this.ctx.clearRect(0, 0, W, H); this.hits = []; return; }
     const r = render(this.ctx, this.built, this.v, this.cam, W, H, this.hover);
-    if (this.cv.style) { if (this.inside()) this.cv.style.cursor = 'none'; else if (this.cv.style.cursor === 'none') this.cv.style.cursor = 'grab'; }   // inside the crosshair is the pointer
-    if (this.inside()) { const c = this.ctx; c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 1.5; c.beginPath(); c.moveTo(W / 2 - 9, H / 2); c.lineTo(W / 2 - 3, H / 2); c.moveTo(W / 2 + 3, H / 2); c.lineTo(W / 2 + 9, H / 2); c.moveTo(W / 2, H / 2 - 9); c.lineTo(W / 2, H / 2 - 3); c.moveTo(W / 2, H / 2 + 3); c.lineTo(W / 2, H / 2 + 9); c.stroke(); }   // the crosshair
     this.hits = r.hits; this.last = { ms: now() - t0, faces: r.faces, lines: r.lines, W, H };
   }
   /** the module under a point (an index into the parts, -1 for none): the front-most face drawn there */
@@ -543,12 +540,21 @@ export class ShipCanvas {
     const d = globalThis.document;
     if (this.sel !== undefined && d && d.body && d.body.style) { d.body.style.userSelect = this.sel; this.sel = undefined; }
   }
-  /** the lock came or went: the state is the browser's; the crosshair and the aim follow it */
-  lockChanged() { const l = this.isLocked(); if (l === this.locked) return; this.locked = l; this.setHover(-1); if (l) this.aimHover(); this.invalidate(); }
-  /** mouse-look: yaw and pitch turn with the same constants as the orbit; moving right looks right, moving up looks up; inside the pitch may go below the horizon */
-  aim(dx, dy, centre = true) { this.touched = true; this.cam.yaw += dx * 0.008; this.cam.pitch = Math.max(-1.45, Math.min(1.45, this.cam.pitch + dy * 0.006)); if (centre) this.aimHover(); this.invalidate(); }
-  /** the part under the crosshair (the centre of the canvas) is the hovered one */
-  aimHover() { const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500; this.cl = [W / 2, H / 2]; const h = this.built ? this.pickAt(W / 2, H / 2) : -1; if (h !== this.hover) this.setHover(h); else if (h >= 0) this.placeTip(W / 2, H / 2); }
+  /** edge-turning (docs/babyide.md, "Inside, the head turns by the edges"): the target angular speed from the pointer's depth in the edge zone, smoothed over frames */
+  edge(p) { this.ptr = p; this.kick(); }
+  target() {
+    if (!this.ptr || this.down || !this.inside()) return [0, 0];
+    const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500, ax = (x, h) => { const n = Math.abs(x - h) / h, d = Math.max(0, Math.min(1, (n - (1 - EDGE)) / EDGE)); return Math.sign(x - h) * TOP * d * d * (3 - 2 * d); };
+    return [ax(this.ptr[0], W / 2), ax(this.ptr[1], H / 2)];
+  }
+  kick() { if (!this.turning && (this.target().some((x) => x) || this.tv.some((x) => Math.abs(x) > 1e-4))) { this.turning = true; this.tt = this.clock(); this.raf(() => this.turnStep()); } }
+  clock() { return this.opt.now ? this.opt.now() : (globalThis.performance ? performance.now() : 0); }
+  turnStep() {
+    const t = this.clock(), dt = Math.max(0, Math.min(0.1, (t - this.tt) / 1000)) || 1 / 60, tg = this.target(), k = 1 - Math.exp(-dt / TAU); this.tt = t;
+    this.tv = this.tv.map((v, i) => v + (tg[i] - v) * k); const c = this.cam;
+    if (this.inside()) { c.yaw += this.tv[0] * dt; c.pitch = Math.max(-1.45, Math.min(1.45, c.pitch + this.tv[1] * dt)); this.touched = true; this.setHover(-1); this.invalidate(); }
+    if (tg.some((x) => x) || this.tv.some((x) => Math.abs(x) > 1e-3)) this.raf(() => this.turnStep()); else { this.turning = false; this.tv = [0, 0]; }
+  }
   pdown(p) { this.down = { x: p[0], y: p[1], moved: false, px: p[0], py: p[1] }; }
   pmove(p) {
     const d = this.down;
@@ -563,17 +569,13 @@ export class ShipCanvas {
   }
   pup(p) {
     const d = this.down; this.down = null;
-    if (d && !d.moved && !this.locked && this.inside()) this.lockAsk();   // any click inside (a user gesture) takes the lock back; it does nothing else
   }
-  pleave() { this.down = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
-  /** pointer lock: the browser's (or the test's) */
-  isLocked() { return this.opt.lock ? !!this.opt.lock.active() : !!(globalThis.document && globalThis.document.pointerLockElement === this.cv); }
-  lockAsk() { if (this.opt.lock) this.opt.lock.request(); else if (this.cv.requestPointerLock) this.cv.requestPointerLock(); }
+  pleave() { this.down = null; this.ptr = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
   zoom(dy) { this.touched = true; const c = this.cam, u = Math.max(0, Math.min(2, (c.u ?? 0) + dy * STEP)); Object.assign(c, { u }, zoomOf(u, this.fit.dist, this.built.radius)); this.invalidate(); }
   key(e) {
     const k = e.key, c = this.cam;
     if (k === 'ArrowLeft') c.yaw += 0.1; else if (k === 'ArrowRight') c.yaw -= 0.1; else if (k === 'ArrowUp') c.pitch = Math.min(1.45, c.pitch + 0.06); else if (k === 'ArrowDown') c.pitch = Math.max(this.inside() ? -1.45 : 0.08, c.pitch - 0.06);
-    else if (k === '+' || k === '=') { this.zoom(-100); return; } else if (k === '-') { this.zoom(100); return; } else if (k === 'l' || k === 'L') { if (this.inside() && !this.locked) this.lockAsk(); return; } else return;
+    else if (k === '+' || k === '=') { this.zoom(-100); return; } else if (k === '-') { this.zoom(100); return; } else return;
     this.touched = true;
     if (e.preventDefault) e.preventDefault();
     this.invalidate();

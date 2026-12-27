@@ -17,7 +17,7 @@ const OUT = (sc, o = {}) => { const d1 = 0.03 * sc.built.radius, u = 1 + Math.lo
 function canvas(opt = {}) {
   const { ctx, c } = stats(), ev = {}, raf = [], caught = [];
   const cv = { clientWidth: 900, clientHeight: 600, width: 0, height: 0, style: {}, getContext: () => ctx, addEventListener: (t, f) => { ev[t] = f; }, setPointerCapture: (id) => caught.push(id) };
-  const sc = new ShipCanvas(cv, { lock: opt.lock, raf: (f) => raf.push(f), hidden: () => opt.hidden && opt.hidden.v, onpick: (x) => opt.picks && opt.picks.push(x) });
+  const sc = new ShipCanvas(cv, { raf: (f) => raf.push(f), hidden: () => opt.hidden && opt.hidden.v, onpick: (x) => opt.picks && opt.picks.push(x) });
   return { sc, c, ev, raf, caught, flush: () => { while (raf.length) raf.shift()(); } };
 }
 
@@ -277,28 +277,25 @@ scenario('from the centre: faces across the near plane are drawn (clipped, finit
   t.raf.length = 0; t.sc.set({ mods: MODS, sel: b.parts[7].m.n }); assert.equal(t.raf.length, 0, 'no uncover pan while inside');
   OUT(t.sc, { pitch: 1.45, yaw: 0 }); t.sc.draw(); assert.ok(!t.sc.inside()); assert.ok(t.sc.hits.length > 0, 'and the outside picture draws');
 });
-scenario('pointer lock (the L key) inside: it asks for it; while locked movementX/Y aim (yaw += dx*0.008, pitch += dy*0.006, looking up allowed), with a crosshair; no click asks (the aim needs no lock); outside L does nothing; pointerlockchange sets the state', () => {
-  let locked = false, asked = 0; const t = canvas({ lock: { request: () => { asked++; }, active: () => locked } });
-  t.sc.set({ mods: MODS }); t.flush(); const spot = (f) => { for (let x = 10; x < 900; x += 15) for (let y = 10; y < 600; y += 15) if (f(t.sc.pickAt(x, y))) return [x, y]; };
-  const onPart = spot((i) => i >= 0), empty = spot((i) => i < 0), tap = (q) => { t.ev.pointerdown({ clientX: q[0], clientY: q[1], pointerId: 1 }); t.ev.pointerup({ clientX: q[0], clientY: q[1] }); };
-  assert.ok(onPart && empty); const pk0 = t.sc.opt.onopen; tap(onPart); tap(onPart); tap(empty); assert.equal(asked, 3, 'ANY click inside asks for the lock (a user gesture), on a part or not'); asked = 0; assert.equal(t.sc.cv.style.cursor, 'none', 'inside the system cursor is hidden');
-  t.sc.cam = { ...t.sc.cam, yaw: 0.3, pitch: 0.2 }; const y0 = t.sc.cam.yaw, p0 = t.sc.cam.pitch;
-  t.ev.pointermove({ clientX: 500, clientY: 320, movementX: 50, movementY: 20 }); assert.ok(Math.abs(t.sc.cam.yaw - (y0 + 50 * 0.008)) < 1e-9 && Math.abs(t.sc.cam.pitch - (p0 + 20 * 0.006)) < 1e-9, 'inside, an unlocked move aims at once (no button, no lock)'); t.sc.cam = { ...t.sc.cam, yaw: y0, pitch: p0 };
-  t.ev.keydown({ key: 'l' }); assert.equal(asked, 1, 'inside, L asks for the lock');
-  { const pk = t.sc.pickAt; t.sc.pickAt = (x, y) => (x === 450 && y === 300 ? 3 : -1); t.ev.pointermove({ clientX: 10, clientY: 10, movementX: 0, movementY: 0 }); assert.equal(t.sc.hover, 3, 'unlocked: the hover is by the crosshair (the screen centre), not by the hidden cursor');
-    const op = []; t.sc.opt.onopen = (x) => op.push(x); t.ev.click({ detail: 2, clientX: 10, clientY: 10 }); assert.deepEqual(op, [MODS[3].n], 'unlocked: the double-click acts at the crosshair'); t.ev.dblclick({ clientX: 10, clientY: 10 }); assert.equal(op.length, 1, 'the browser dblclick adds nothing inside (one action per double-click)'); t.sc.opt.onopen = pk0; t.sc.pickAt = pk; }
-  { const c2 = []; t.sc.ctx = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 1 }) : (...a) => { if (k === 'moveTo') c2.push(a); }), set: () => true }); t.sc.draw(); assert.ok(c2.some((a) => Math.abs(a[0] - 450) <= 12 && Math.abs(a[1] - 300) <= 12), 'the crosshair is drawn unlocked too'); }
-  locked = true; t.ev.pointerlockchange({}); assert.equal(t.sc.locked, true);
-  t.ev.pointermove({ clientX: 450, clientY: 300, movementX: 50, movementY: 20 }); assert.ok(Math.abs(t.sc.cam.yaw - (y0 + 50 * 0.008)) < 1e-9, 'moving right looks right'); assert.ok(Math.abs(t.sc.cam.pitch - (p0 + 20 * 0.006)) < 1e-9, 'moving down looks down');
-  t.ev.pointermove({ clientX: 450, clientY: 300, movementX: 0, movementY: -400 }); assert.ok(t.sc.cam.pitch < 0 && t.sc.cam.pitch >= -1.45, 'looking up is allowed: ' + t.sc.cam.pitch);
-  t.ev.pointermove({ clientX: 450, clientY: 300, movementX: 0, movementY: -4000 }); assert.equal(t.sc.cam.pitch, -1.45, 'and clamped');
-  t.flush(); const cx = []; const ctx2 = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 1 }) : (...a) => { if (k === 'moveTo') cx.push(a); }), set: () => true }); t.sc.ctx = ctx2; t.sc.draw(); assert.ok(cx.some((a) => Math.abs(a[0] - 450) <= 12 && Math.abs(a[1] - 300) <= 12), 'a crosshair at the centre while locked');
-  const opened = []; t.sc.opt.onopen = (x) => opened.push(x); const pk = t.sc.pickAt; t.sc.pickAt = () => 0;
-  t.ev.click({ detail: 1, clientX: 450, clientY: 300 }); assert.deepEqual(opened, [], 'locked: a single click does nothing else'); t.ev.click({ detail: 2, clientX: 450, clientY: 300 }); assert.deepEqual(opened, [MODS[0].n], 'locked: the second press of a double (click detail 2) at the crosshair opens the part');
-  t.sc.pickAt = () => -1; t.ev.click({ detail: 2 }); assert.equal(opened.length, 1, 'on empty space it does nothing'); t.sc.pickAt = pk;
-  locked = false; t.ev.pointerlockchange({}); assert.equal(t.sc.locked, false); const y1 = t.sc.cam.yaw; t.ev.pointermove({ clientX: 450, clientY: 300, movementX: 50, movementY: 0 }); assert.ok(Math.abs(t.sc.cam.yaw - (y1 + 0.4)) < 1e-9, 'after Esc (the lock gone) the aim still works');
-  t.ev.pointerdown({ clientX: 450, clientY: 300, pointerId: 1 }); const y2 = t.sc.cam.yaw; t.ev.pointermove({ clientX: 480, clientY: 300, movementX: 30, movementY: 0 }); assert.ok(Math.abs(t.sc.cam.yaw - (y2 - 30 * 0.008)) < 1e-9, 'a drag still turns the head, once (the drag is the grab, not the aim)'); t.ev.pointerup({ clientX: 480, clientY: 300 });
-  OUT(t.sc); asked = 0; t.sc.draw(); assert.notEqual(t.sc.cv.style.cursor, 'none', 'outside the cursor is the normal one'); t.ev.keydown({ key: 'L' }); assert.equal(asked, 0, 'outside: no lock'); tap([5, 5]); assert.equal(asked, 0, 'outside a click does not lock');
+scenario('edge-turning inside: the centre holds still; near the left edge the yaw turns left and the speed grows toward the edge; leaving the zone eases to a stop; no idle frames; the cursor stays normal, hover and double-click act at the pointer; a drag still turns; outside nothing turns', () => {
+  let now = 0; const t = canvas(); t.sc.opt.now = () => now; t.sc.set({ mods: MODS }); t.flush();
+  const step = (n, dt = 16) => { for (let i = 0; i < n && t.raf.length; i++) { now += dt; t.raf.shift()(); } };
+  const mv = (x, y) => t.ev.pointermove({ clientX: x, clientY: y }), at = () => t.sc.cam.yaw;
+  assert.ok(t.sc.inside(), 'inside'); const y0 = at(), p0 = t.sc.cam.pitch;
+  mv(450, 300); step(30); assert.equal(at(), y0, 'the centre holds still'); assert.equal(t.sc.cam.pitch, p0); assert.equal(t.raf.length, 0, 'no frame is asked for a pointer in the centre');
+  const speed = (x) => { t.sc.cam.yaw = 0; t.sc.tv = [0, 0]; mv(x, 300); step(40); const a = Math.abs(t.sc.cam.yaw); mv(450, 300); step(200); return a; };
+  const near = speed(80), mid = speed(30), edge = speed(0);   // the zone is 20 % of the half-width: 90 px of 450
+  assert.ok(speed(200) === 0, 'outside the zone: no turn'); assert.ok(near > 0 && mid > near && edge > mid, 'the speed grows toward the edge: ' + [near, mid, edge]);
+  t.sc.cam.yaw = 0; mv(0, 300); step(40); assert.ok(at() < 0, 'at the left edge it looks left'); t.sc.cam.yaw = 0; mv(900, 300); step(40); assert.ok(at() > 0, 'at the right edge it looks right');
+  const p1 = t.sc.cam.pitch; mv(450, 599); step(40); assert.ok(t.sc.cam.pitch > p1, 'the bottom edge looks down'); mv(450, 0); step(200); assert.ok(t.sc.cam.pitch >= -1.45, 'clamped');
+  mv(450, 300); step(1); step(3); const y2 = at(); step(300); const y3 = at(); assert.ok(Math.abs(y3 - y2) < 1e-3, 'leaving the zone eases to a stop'); assert.equal(t.raf.length, 0, 'and no frame is asked at rest');
+  mv(0, 300); step(10); mv(450, 300); step(2); assert.ok(t.raf.length >= 1, 'while the speed is smoothed to zero frames are asked');
+  step(300); assert.equal(t.raf.length, 0);
+  mv(0, 300); t.ev.pointerleave({}); const y4 = at(); step(300); assert.ok(Math.abs(at() - y4) < 0.6, 'leaving the canvas stops it (eased)'); assert.equal(t.raf.length, 0);
+  assert.notEqual(t.sc.cv.style.cursor, 'none', 'the cursor is never hidden');
+  const pk = t.sc.pickAt; t.sc.pickAt = (x, y) => (x === 12 && y === 34 ? 2 : -1); mv(12, 34); assert.equal(t.sc.hover, 2, 'the hover is at the pointer'); const op = []; t.sc.opt.onopen = (x) => op.push(x); t.ev.dblclick({ clientX: 12, clientY: 34 }); assert.deepEqual(op, [MODS[2].n], 'the double-click acts at the pointer'); t.sc.pickAt = pk;
+  t.ev.pointerdown({ clientX: 450, clientY: 300, pointerId: 1 }); const y5 = at(); t.ev.pointermove({ clientX: 480, clientY: 300 }); assert.ok(Math.abs(at() - (y5 - 30 * 0.008)) < 1e-9, 'a drag still turns the head'); t.ev.pointerup({ clientX: 480, clientY: 300 });
+  OUT(t.sc); t.sc.cam.yaw = 0; t.raf.length = 0; mv(0, 300); assert.equal(t.raf.length, 0, 'outside the pointer at an edge turns nothing'); assert.equal(t.sc.cam.yaw, 0);
 });
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; OUT(t.sc, { tx: p.top[0], tz: p.top[2] }); t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
