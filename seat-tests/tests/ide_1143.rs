@@ -155,7 +155,7 @@ fn a_module_lists_its_classes_and_their_getters_and_setters_from_its_own_text() 
     assert_eq!(m(&cs[0]), ["name:getter", "size · getter:getter", "size · setter:setter"], "members carry their kind, sorted by name; a name with two kinds is told apart");
     assert_eq!(m(&cs[1]), ["doors:lazy getter", "rooms:getter"]);
     let st = h.get("IdeBoard:main", "data")["structures"].clone();
-    assert_eq!(st["project"]["groups"][0]["label"], "All"); assert_eq!(st["project"]["groups"][1]["label"], "being worked on"); assert_eq!(st["part"]["groups"][0]["key"], "classes"); assert_eq!(st["class"]["groups"][3]["label"], "setters");
+    assert_eq!(st["project"]["groups"][0]["label"], "All"); assert_eq!(st["project"]["groups"][1]["label"], "what's new"); assert_eq!(st["project"]["groups"][1]["f"], "nw"); assert_eq!(st["project"]["groups"][2]["label"], "being worked on"); assert_eq!(st["part"]["groups"][0]["key"], "classes"); assert_eq!(st["class"]["groups"][3]["label"], "setters");
     assert_eq!(h.get("IdeModule:a", "classes"), json!([]), "a pack with no declaration has none");
     let d = h.get("IdeBoard:main", "data");
     assert_eq!(d["modules"].as_array().unwrap().iter().find(|r| r["id"] == "b").unwrap()["classes"][0]["n"], "Bee", "the board carries them");
@@ -219,4 +219,18 @@ fn plans_drive_the_progress_of_their_part_a_written_progress_wins_and_the_row_sa
     w(&h, "IdeModule:a", "progress", json!(0.9));
     until(&h, "the written one", || row("a")["progress"].as_f64() == Some(0.9));
     assert_eq!(row("a")["plans_left"].as_f64(), Some(6.0), "the count is still the plans'");
+}
+
+#[test]
+fn the_whats_new_field_is_new_when_a_news_line_is_newer_than_when_he_last_opened_the_part() {
+    let (h, _r) = loaded();
+    let nw = |id: &str| h.get("IdeBoard:main", "data")["modules"].as_array().unwrap().iter().find(|r| r["id"] == id).unwrap()["news"].clone();
+    assert!(nw("a").is_null() || nw("a") == json!(""), "no news: not new");
+    w(&h, "IdeModule:a", "news", json!([{"what": "a gets a door", "when": 1800000600}]));
+    until(&h, "new", || nw("a") == json!("new"));
+    w(&h, "IdeModule:a", "seen_at", json!(1800000700));
+    until(&h, "seen", || nw("a") != json!("new"));
+    w(&h, "IdeModule:a", "news", json!([{"what": "a gets a door", "when": 1800000600}, {"what": "and a window", "when": 1800000800}]));
+    until(&h, "new again", || nw("a") == json!("new"));
+    assert!(nw("b").is_null() || nw("b") == json!(""), "another part is untouched");
 }

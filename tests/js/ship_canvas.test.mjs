@@ -971,3 +971,17 @@ scenario('presence (docs/babycode.md, "Awareness"): the page tells the host only
   now = 1095; t2.sc.setHere(false); assert.deepEqual(log[3], [false, 1090], 'the window lost the focus: away at once'); assert.equal(timers.length, 0); t2.sc.setHere(false); assert.equal(log.length, 4, 'the same state is no write');
   now = 1200; for (let i = 0; i < 50; i++) t2.raf.shift && t2.raf.length && t2.raf.shift()(); assert.equal(log.length, 4, 'time alone changes nothing');
 });
+scenario('the teleport can name a group: "group:<label>" sends the left list to that group (page 1) and says "moved here by the agent", selects and pulses no part; an empty or unknown group means no teleport', () => {
+  const picked = [], ST = { groups: [{ key: 'all', label: 'All' }, { key: 'news', label: "what's new", f: 'nw', v: ['new'] }] };
+  const mk = (nw) => BIG.map((m) => (m.n === 'p03' ? { ...m, nw } : { ...m, nw: '' }));
+  const t = canvas({ now: () => 1e6, picks: picked }); t.sc.cv.clientWidth = 1440; t.sc.cv.clientHeight = 900; const focus = [];
+  t.sc.opt.onfocus = (n) => focus.push(n);
+  t.sc.set({ mods: mk('new'), structure: ST, style: 'cage', depth: 0, sel: null }); t.flush(); t.sc.menu = { g: 0, p: 1, pf: 1 }; t.sc.draw();
+  t.sc.set({ mods: mk('new'), structure: ST, style: 'cage', depth: 0, sel: null, focus: { n: "group:what's new", seq: 1 } }); t.sc.draw(); t.flush();
+  assert.equal(t.sc.menu.g, 1, 'the list is on the group'); assert.equal(t.sc.menu.p, 0, 'on its first page'); assert.deepEqual(focus, [], 'no part is selected'); assert.ok(!t.sc.pulse, 'nothing pulses'); assert.equal(t.sc.fmsg, true, 'the floor says it was the agent');
+  const t2 = canvas({ now: () => 1e6 }); t2.sc.cv.clientWidth = 1440; t2.sc.cv.clientHeight = 900; const f2 = []; t2.sc.opt.onfocus = (n) => f2.push(n);
+  t2.sc.set({ mods: mk(''), structure: ST, style: 'cage', depth: 0, sel: null }); t2.flush(); t2.sc.menu = { g: 0, p: 0, pf: 0 }; t2.sc.draw();
+  t2.sc.set({ mods: mk(''), structure: ST, style: 'cage', depth: 0, sel: null, focus: { n: "group:what's new", seq: 1 } }); t2.sc.draw(); t2.flush();
+  assert.equal(t2.sc.menu.g, 0, 'an empty group: no teleport'); assert.deepEqual(f2, []); assert.ok(!t2.sc.fmsg); assert.equal(t2.sc.fwant, null, 'and nothing is remembered');
+  t2.sc.set({ mods: mk(''), structure: ST, style: 'cage', depth: 0, sel: null, focus: { n: 'group:nothing such', seq: 2 } }); t2.sc.draw(); assert.equal(t2.sc.menu.g, 0, 'an unknown group: no teleport');
+});

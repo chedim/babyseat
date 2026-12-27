@@ -194,3 +194,23 @@ fn presence_says_whether_he_is_here_and_since_when_and_his_last_input_when_away(
     let t = wait("away", || { let (t, _) = call(port, "presence", json!({})); if t.contains("here=false") { Some(t) } else { None } });
     assert!(t.contains("since=200.5") && t.contains("away_since=190.25"), "{t}");
 }
+
+#[test]
+fn news_appends_stamped_lines_and_refuses_an_empty_one_and_teleport_takes_a_group() {
+    let (_run, port) = with_parts("bc-news");
+    let (t, e) = call(port, "news", json!({"part": "chat", "what": "component chats are separate"}));
+    assert!(!e, "{t}");
+    std::thread::sleep(Duration::from_millis(30));
+    let (t, e) = call(port, "news", json!({"part": "chat", "what": "a reply answers only its own chat"}));
+    assert!(!e, "{t}");
+    let n = wait("two lines", || { let v = read(port, "${'IdeModule:chat'}['news']"); if v.contains("only its own chat") { Some(v) } else { None } });
+    assert!(n.contains("component chats are separate") && n.find("separate").unwrap() < n.find("only its own").unwrap(), "oldest first: {n}");
+    assert!(n.contains("when"), "each line is stamped: {n}");
+    for args in [json!({"part": "chat", "what": "  "}), json!({"part": "chat"}), json!({"part": "nothing", "what": "x"})] {
+        let (t, e) = call(port, "news", args);
+        assert!(e && t.starts_with("refused"), "{t}");
+    }
+    let (t, e) = call(port, "teleport", json!({"part": "group:what's new"}));
+    assert!(!e, "a group is taken as written (the page decides): {t}");
+    wait("the group target", || { if read(port, "${'IdeFocus:main'}['target']") == "group:what's new" { Some(()) } else { None } });
+}

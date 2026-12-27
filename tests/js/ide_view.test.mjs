@@ -359,3 +359,9 @@ scenario('presence: the ship value carries the host\'s idle seconds (one place: 
   const since = p().since; w.tick(300); assert.equal(p().since, since, 'time alone writes nothing'); assert.equal(p().here, false);
   w.write(SHIP, 'presence', { here: true, last: 1300, time: w.t + 3 }); w.tick(0.1); assert.equal(p().here, true); assert.equal(p().last_input_at, 1234.5, 'the last input before leaving stays');
 });
+scenario('what\'s new: opening a part (selecting or entering it) stamps IdeModule.seen_at with the host\'s clock; the mods carry nw; (the group itself is data: ide_1143)', () => {
+  const w = home(); const ship = () => w.n(SHIP).ship || {}; w.f.load('IdeModule:b', 'IdeModule', '{}'); w.f.load('IdeModule:a', 'IdeModule', '{}');
+  w.write('IdeView:main', 'hit', { n: 'b', t: w.t + 1 }); w.tick(0.1); assert.equal(w.n('IdeView:main').sel, 'b'); assert.equal(typeof w.n('IdeModule:b').seen_at, 'number', 'selecting stamps seen_at');
+  assert.equal(w.n('IdeModule:a').seen_at ?? null, null, 'only the opened part');
+  assert.ok(ship().mods.every((m) => 'nw' in m), 'every mod carries nw');
+});

@@ -1137,7 +1137,9 @@ export class ShipCanvas {
   }
   /** the agent's teleport (docs/babycode.md, "The agent's teleport"): taken only when he is idle (not typing, no drag / grow / slide); then the host selects the part and the tile pulses */
   applyFocus() {
-    if (!this.fwant || typedIn() || this.dr || this.grow || this.peel || this.tape) return; const n = this.fwant; this.fwant = null; this.pulse = { n, i: 0, at: false }; this.fmsg = true;
+    if (!this.fwant || typedIn() || this.dr || this.grow || this.peel || this.tape) return; const n = this.fwant; this.fwant = null;
+    if (String(n).startsWith('group:')) { const M = this.built && this.built.menu, name = String(n).slice(6), gi = M ? M.groups.findIndex((g) => (g.label || g.k) === name || g.k === name) : -1; if (gi >= 0) { this.menu = { g: gi, p: 0 }; this.tape = null; this.fmsg = true; this.invalidate(); } return; }   /* a group of the left list: no part, no pulse; an empty (not listed) or unknown group is no teleport */
+    this.pulse = { n, i: 0, at: false }; this.fmsg = true;
     if (this.opt.onfocus) this.opt.onfocus(n); this.raf(() => this.pulseStep()); this.invalidate();
   }
   /** the beat of a tile whose part has an activity: a frame loop that runs only while some part has one (and the page is visible); the activity is the host's, so only the host's clearing ends it */
