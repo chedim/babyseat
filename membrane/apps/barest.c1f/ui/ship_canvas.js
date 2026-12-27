@@ -271,6 +271,7 @@ function buildShell(parts, lay) {
 
 // ---- the cube style (docs/babyide.md, "The cube style"): every part is a tile on an inner face of a cube around the eye; the faces are covered exactly ----
 export const CUBE = 10;   // PROPOSAL, NOT APPROVED: the half-edge of the cube (it only scales the picture: the radius is the corner's distance)
+export const RMIN = 4, TILE_H = 1 / 3, WHEEL = 100, EASE = 12;   // PROPOSALS, NOT APPROVED: the fewest cells to a face's edge, a tile's height as a share of the canvas, the wheel delta of one step (a notch), the frames of a step's move
 const STRIP = 0.1;   // PROPOSAL, NOT APPROVED: the state strip along the bottom of a tile, as a share of its height
 /** the face of a point (u, v in -H..H) of each cube face: u runs to the viewer's right, v up (floor and ceiling: v runs away from the viewer standing at the front) */
 const FACE = { front: (u, v) => [u, v, -CUBE], right: (u, v) => [CUBE, v, u], back: (u, v) => [-u, v, CUBE], left: (u, v) => [-CUBE, v, -u], floor: (u, v) => [u, -CUBE, -v], ceiling: (u, v) => [u, CUBE, -v] };
@@ -280,26 +281,24 @@ export function cubeOf(mods) {
   for (const m of mods) { const imp = (m.i || []).length > 0, f = !used.has(m.n) && imp ? 'ceiling' : used.has(m.n) && !imp ? 'floor' : null; if (f) (on[f] = on[f] || []).push(m); else rest.push(m); }
   rest.sort((a, b) => KO.indexOf(wingOf(a)[1]) - KO.indexOf(wingOf(b)[1]) || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));   // the rest in the kind order (peers, packs, engine, apps), cut into four runs of equal count: the walls are even and a kind stays together
   rest.forEach((m, i) => { const f = walls[Math.floor((i * 4) / rest.length)]; (on[f] = on[f] || []).push(m); });
-  for (const [f, ms] of Object.entries(on)) {
+  const R = Math.max(RMIN, Math.ceil(Math.sqrt(Math.max(1, ...Object.values(on).map((x) => x.length))))), w = (2 * CUBE) / R;
+  for (const [f, ms] of Object.entries(on)) {   // the same R x R grid on every face; the block of rows is centred, and the last row's tiles are
     ms.sort((a, b) => dep.get(a.n) - dep.get(b.n) || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));
-    const N = ms.length, R = Math.ceil(Math.sqrt(N)); let at = 0;
-    for (let r = 0; r < R; r++) {
-      const k = Math.floor((N * (r + 1)) / R) - Math.floor((N * r) / R), v0 = -CUBE + (2 * CUBE * r) / R, v1 = -CUBE + (2 * CUBE * (r + 1)) / R;
-      for (let c = 0; c < k; c++) { const m = ms[at++], u0 = -CUBE + (2 * CUBE * c) / k, u1 = -CUBE + (2 * CUBE * (c + 1)) / k; lay[m.n] = { face: f, u0, u1, v0, v1, ...centreOf(f, u0, u1, v0, v1) }; }
-    }
+    const rows = Math.ceil(ms.length / R), r0 = (R - rows) / 2;
+    ms.forEach((m, i) => { const r = Math.floor(i / R), k = r === rows - 1 ? ms.length - r * R : R, c = i % R, u0 = -CUBE + w * (c + (R - k) / 2), v0 = -CUBE + w * (r0 + r); lay[m.n] = { face: f, u0, u1: u0 + w, v0, v1: v0 + w, ...centreOf(f, u0, u0 + w, v0, v0 + w) }; });
   }
-  return { lay, H: CUBE };
+  return { lay, H: CUBE, R, fov: Math.max(FOV_MIN, Math.min(FOV_MAX, 2 * Math.atan(1 / (R * TILE_H)))) };
 }
 const centreOf = (f, u0, u1, v0, v1) => { const [x, y, z] = FACE[f]((u0 + u1) / 2, (v0 + v1) / 2); return { x, y, z }; };
 function buildCube(v, mods) {
-  const { lay } = cubeOf(mods), radius = CUBE * Math.sqrt(3), parts = mods.map((m, mi) => {
+  const { lay, R, fov } = cubeOf(mods), radius = CUBE * Math.sqrt(3), parts = mods.map((m, mi) => {
     const t = lay[m.n], st = m.s || 'stable', col = HULL[st] || HULL.stable, acc = hexRgb(ACCENT[st] || ACCENT.stable), ctr = [t.x * 2, t.y * 2, t.z * 2], faces = [];
     const quad = (v0, v1) => [FACE[t.face](t.u0, v0), FACE[t.face](t.u1, v0), FACE[t.face](t.u1, v1), FACE[t.face](t.u0, v1)], cut = t.v0 + (t.v1 - t.v0) * STRIP;
     face(faces, ctr, quad(t.v0, t.v1), col, { mi, st: BG });   // a dark seam round the tile tells the tiles apart (no gap: the tiles still cover the face)
     face(faces, ctr, quad(t.v0, cut), acc, { mi, em: true });
     return { m, mi, marks: marksOf(v, m.n), faces, lines: [], top: [t.x, t.y, t.z], h: 0 };
   });
-  return { parts, lay, style: 'cube', radius, cam: { ...CAM0, dist: radius / Math.tan(FOV_MIN / 2), inb: INSIDE * radius }, core: null, cube: true, frame: { rooms: parts.length, corridors: 0, supports: [], faces: [] } };
+  return { parts, lay, style: 'cube', radius, cam: { ...CAM0, dist: radius / Math.tan(FOV_MIN / 2), inb: INSIDE * radius }, core: null, cube: true, R, fov, depth: (v && v.depth) | 0, frame: { rooms: parts.length, corridors: 0, supports: [], faces: [] } };
 }
 
 /** the rooms of a value: one per module, with its faces and lines at its place; the corridors in `frame`; the derived camera and the hole */
@@ -446,7 +445,7 @@ export class ShipCanvas {
     on('lostpointercapture', (e) => this.release(e));
     on('pointerleave', () => this.pleave());
     on('dblclick', (e) => { const n = this.name(this.pickAt(...this.xy(e))); if (n && this.opt.onopen) this.opt.onopen(n); });   // the browser's own double-click: it enters the part (no timer, no threshold here)
-    on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.zoom(e.deltaY); }, { passive: false });
+    on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.wheel(e.deltaY); }, { passive: false });
     on('keydown', (e) => this.key(e));
     if (globalThis.document && globalThis.document.addEventListener) globalThis.document.addEventListener('visibilitychange', () => { if (this.hidden()) this.release(); else if (this.dirty) this.draw(); });
     if (globalThis.addEventListener) globalThis.addEventListener('blur', () => this.release());
@@ -475,15 +474,24 @@ export class ShipCanvas {
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left, e.clientY - r.top]; }
   set(v) {
     const was = this.v && this.v.sel; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
-    if (this.built) { this.fit = this.built.cam; if (!this.touched || (this.style && this.style !== this.built.style)) { this.cam = this.centre(); this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; }   // the camera is derived from the cells; a person's own orbit or zoom is kept
+    this.passing = false; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv;
+    if (this.built) { this.fit = this.built.cam; if (!this.touched || (this.style && this.style !== this.built.style)) { this.cam = this.centre(); this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; if (this.built.cube && was0 !== undefined && lv !== was0 && this.inside()) this.startEase(lv > was0 ? FOV_MIN : FOV_MAX); }   // the camera is derived from the cells; a person's own orbit or zoom is kept
     this.draw();
     if (this.built && (this.v.sel || null) !== (was || null) && (this.opt.raf || globalThis.requestAnimationFrame)) {
       if (this.v.sel) { this.back = 0; this.unc = 120; this.stepUncover(); }
       if (!this.unc) this.goBack();
     }
   }
+  /** a step between levels is ONE short move: the field of view eases from the end the eye came through to the new level's own, a frame at a time, only while it runs */
+  startEase(from) { this.ease = { from, n: EASE, i: 0 }; this.cam.fov = from; this.invalidate(); this.raf(() => this.stepEase()); }
+  stepEase() {
+    const e = this.ease; if (!e || !this.built || !this.built.cube) { this.ease = null; return; }
+    e.i++; const k = e.i / e.n, s = k * k * (3 - 2 * k); this.cam.fov = e.from + (this.built.fov - e.from) * Math.min(1, s); if (e.i >= e.n) { this.cam.fov = this.built.fov; this.ease = null; }
+    this.invalidate(); if (this.ease) this.raf(() => this.stepEase());
+  }
   /** the default camera: standing in the centre (the pivot is the eye), looking out, at the starting field of view */
-  centre() { const u = (FOV0 - FOV_MIN) / (FOV_MAX - FOV_MIN), c = { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, u }; return { ...c, ...zoomOf(u, this.fit.dist, this.built.radius) }; }
+  centre() { if (this.built.cube) return { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, u: 0, dist: 0, fov: this.built.fov };
+    const u = (FOV0 - FOV_MIN) / (FOV_MAX - FOV_MIN), c = { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, u }; return { ...c, ...zoomOf(u, this.fit.dist, this.built.radius) }; }
   /** the camera is inside the building: under the inside bound (a fraction of its radius) */
   inside() { return !!(this.cam.inb && this.cam.dist < this.cam.inb); }
   /** a selected room that is behind the panel's content: pan the look-at a few pixels per frame until it is outside (frames are asked only while it moves) */
@@ -543,7 +551,7 @@ export class ShipCanvas {
   /** edge-turning (docs/babyide.md, "Inside, the head turns by the edges"): the target angular speed from the pointer's depth in the edge zone, smoothed over frames */
   edge(p) { this.ptr = p; this.kick(); }
   target() {
-    if (!this.ptr || this.down || !this.inside()) return [0, 0];
+    if (!this.ptr || this.down || !this.inside() || (this.v && this.v.sel)) return [0, 0];   // a focused part holds the view still
     const W = this.cv.clientWidth || 800, H = this.cv.clientHeight || 500, ax = (x, h) => { const n = Math.abs(x - h) / h, d = Math.max(0, Math.min(1, (n - (1 - EDGE)) / EDGE)); return Math.sign(x - h) * TOP * d * d * (3 - 2 * d); };
     return [ax(this.ptr[0], W / 2), ax(this.ptr[1], H / 2)];
   }
@@ -571,11 +579,22 @@ export class ShipCanvas {
     const d = this.down; this.down = null;
   }
   pleave() { this.down = null; this.ptr = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
+  /** the wheel: inside a cube it UN-LAYERS in steps (docs/babyide.md, "The wheel un-layers"); anywhere else it zooms */
+  wheel(dy) {
+    if (!(this.built && this.built.cube && this.inside())) { this.zoom(dy); return; }
+    this.wacc = (this.wacc || 0) + dy; if (Math.abs(this.wacc) < WHEEL) return;
+    const dir = Math.sign(this.wacc); this.wacc = 0; this.step(dir);
+  }
+  step(dir) {
+    if (this.passing) return;   // one gesture, one step: until the new level's value arrives
+    if (dir < 0) { const n = this.name(this.pickAt(...(this.ptr || [(this.cv.clientWidth || 800) / 2, (this.cv.clientHeight || 500) / 2]))); if (n && this.opt.onopen) { this.passing = true; this.opt.onopen(n); } }
+    else if (this.built.depth > 0 && this.opt.onopen) { this.passing = true; this.opt.onopen(null); }
+  }
   zoom(dy) { this.touched = true; const c = this.cam, u = Math.max(0, Math.min(2, (c.u ?? 0) + dy * STEP)); Object.assign(c, { u }, zoomOf(u, this.fit.dist, this.built.radius)); this.invalidate(); }
   key(e) {
     const k = e.key, c = this.cam;
     if (k === 'ArrowLeft') c.yaw += 0.1; else if (k === 'ArrowRight') c.yaw -= 0.1; else if (k === 'ArrowUp') c.pitch = Math.min(1.45, c.pitch + 0.06); else if (k === 'ArrowDown') c.pitch = Math.max(this.inside() ? -1.45 : 0.08, c.pitch - 0.06);
-    else if (k === '+' || k === '=') { this.zoom(-100); return; } else if (k === '-') { this.zoom(100); return; } else return;
+    else if (k === '+' || k === '=') { this.wheel(-WHEEL); return; } else if (k === '-') { this.wheel(WHEEL); return; } else return;
     this.touched = true;
     if (e.preventDefault) e.preventDefault();
     this.invalidate();
