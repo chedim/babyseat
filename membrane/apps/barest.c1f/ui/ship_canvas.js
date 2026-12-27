@@ -270,7 +270,7 @@ function buildShell(parts, lay) {
 
 // ---- the cage style (docs/babycode.md, "The cage style"): every part is a tile on an inner face of a cage around the eye; the faces are covered exactly ----
 export const CAGE = 10;   // PROPOSAL, NOT APPROVED: the half-edge of the cage (it only scales the picture: the radius is the corner's distance)
-export const AXIS_LOCK = 6, FRICTION = 0.94, VSAMPLE = 80, SNAP_EASE = 0.35, RUBBER = 0.4, RMIN = 4, WHEEL = 100, EASE = 12;   // PROPOSALS, NOT APPROVED: the fewest cells to a face's edge, the wheel delta of one step (a notch), the frames of a step's move
+export const AXIS_LOCK = 6, FRICTION = 0.94, VSAMPLE = 80, SNAP_EASE = 0.35, RUBBER = 0.4, RMIN = 4, WHEEL = 100, WHEEL_GAP = 150, EASE = 12;   // PROPOSALS, NOT APPROVED: the fewest cells to a face's edge, the wheel delta of one step (a notch), the frames of a step's move
 const PANEL = [14, 22, 36], STRIP = 0.1;   // PROPOSAL, NOT APPROVED: the state strip along the bottom of a tile, as a share of its height
 /** LEVEL 1, the GROUP MENU CAGE (docs/babycode.md, "Level 1 is the GROUP MENU CAGE"): the left wall lists the groups (kinds), the front wall holds the members of the current group, the right wall continues them (a tape of pages), the ceiling is the previous group, the floor the next */
 const KCOL = { peer: '#6ee7a0', pack: '#7cc4ff', engine: '#ff7a70', app: '#b79cff' };   // a kind's colour mark (PROPOSALS)
@@ -733,7 +733,7 @@ export class ShipCanvas {
     on('pointerleave', () => this.pleave());
     on('click', (e) => this.click(e));
     on('dblclick', (e) => { const n = this.name(this.pickAt(...this.xy(e))); if (n) this.commitOpen(n); });   // the browser's own double-click: it enters the part (no timer, no threshold here)
-    on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.wheel(e.deltaY, e.deltaX || 0, !!e.shiftKey, e.clientX !== undefined ? this.xy(e) : null); }, { passive: false });
+    on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.wheel(e.deltaY, e.deltaX || 0, !!e.shiftKey, e.clientX !== undefined ? this.xy(e) : null, e.deltaMode || 0); }, { passive: false });
     // the canvas takes its keys before the host does, WHICHEVER element has the focus (docs/babycode.md, dependency navigation): the focus is lost to the body after a click on an overlay, a restart or a chat that hides; the one exception is a text field that is SHOWN and has the focus
     const keyH = (e) => { if (typedIn()) return; if (this.key(e) && e.stopImmediatePropagation) e.stopImmediatePropagation(); }, doc0 = globalThis.document;
     if (doc0 && doc0.addEventListener) doc0.addEventListener('keydown', keyH, true); else on('keydown', keyH, { capture: true });
@@ -926,16 +926,21 @@ export class ShipCanvas {
   pleave() { this.down = null; this.ptr = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
   /** the wheel: inside a cage it UN-LAYERS in steps (docs/babycode.md, "The wheel un-layers"); anywhere else it zooms */
   /** the wheel (docs/babycode.md, "Navigation", the table of the wheel by pointer position): scroll DOWN (deltaY > 0, I push the content away) goes IN, UP goes back OUT; at level 1 it is position-dependent: over a tile of the front or right wall down enters it, over the group list or empty space (ceiling, floor, bare wall) up/down are the previous/next group, horizontal (deltaX or shift) the page; inside a part down over a tile enters it, up goes back one level; outside the cage it zooms the camera */
-  wheel(dy, dx = 0, shift = false, pt = null) {
+  wheel(dy, dx = 0, shift = false, pt = null, mode = 0) {
     if (!(this.built && this.built.cage && this.inside())) { this.zoom(dy); return; }
-    const M = this.built.menu, horiz = shift || Math.abs(dx) > Math.abs(dy), p = pt || this.ptr || [(this.cv.clientWidth || 800) / 2, (this.cv.clientHeight || 500) / 2], n = this.name(this.pickAt(p[0], p[1])), onTile = n && (!M || (this.built.lay && this.built.lay[n])), o = this.opt;
-    if (this.popGeo && this.popGeo.hats.length && (this.hits || []).some((h) => h.hat && pointIn(h.poly, p[0], p[1]))) {   // over the raised grid the wheel PAGES its members (never the depth): a notch moves the window by a page
-      const deep = this.popGeo.hats[this.popGeo.hats.length - 1], pg = hatPaging(deep.node); this.wacc = (this.wacc || 0) + (horiz ? dx || dy : dy); if (Math.abs(this.wacc) < WHEEL) return; const dir = Math.sign(this.wacc); this.wacc = 0;
-      const to = Math.max(0, Math.min(pg.max, (this.hatOff | 0) + dir * pg.step)); if (to !== (this.hatOff | 0)) { this.hatOff = to; this.rf = null; this.invalidate(); } return;
+    const horiz = shift || Math.abs(dx) > Math.abs(dy), d = horiz ? (shift && !dx ? dy : dx || dy) : dy, p = pt || this.ptr || [(this.cv.clientWidth || 800) / 2, (this.cv.clientHeight || 500) / 2];
+    const hit = (this.hits || []).slice().reverse().find((h) => (h.hat || h.grp !== undefined || h.mi >= 0) && pointIn(h.poly, p[0], p[1])), xs = hit ? hit.poly.filter((_, k) => !(k % 2)) : [], ys = hit ? hit.poly.filter((_, k) => k % 2) : [];
+    const unit = Math.max(8, hit ? (horiz ? Math.max(...xs) - Math.min(...xs) : Math.max(...ys) - Math.min(...ys)) : (horiz ? (this.cv.clientWidth || 800) / NC : (this.cv.clientHeight || 500) / NR)), dir = Math.sign(d); if (!dir) return;
+    const notch = mode > 0 || (Number.isInteger(d) && Math.abs(d) >= WHEEL / 2), t = this.clock(); let steps;   /* a mouse wheel notch (lines, or a whole-number delta of at least half the old notch) is one step; anything else is a trackpad: its deltas add up and a step is made each time they pass one tile (docs/babycode.md, "The wheel moves the frame") */
+    if (notch) { steps = 1; this.wacc = 0; } else {
+      if (t - (this.wlast === undefined ? -1e9 : this.wlast) > WHEEL_GAP) { this.wacc = 0; this.wfirst = true; } if (Math.sign(this.wacc || dir) !== dir) this.wacc = 0;
+      this.wacc = (this.wacc || 0) + d; steps = 0; if (this.wfirst) { steps = 1; this.wfirst = false; this.wacc = 0; } while (Math.abs(this.wacc) >= unit) { steps++; this.wacc -= dir * unit; }
     }
-    if (horiz || M) {   // groups and pages: a notch (WHEEL) is a step; over a tile too (there is no depth wheel any more: a part is entered by double-click or Enter)
-      if (this.peel || this.tape) { this.wacc = 0; return; } if (horiz && !M) return;
-      this.wacc = (this.wacc || 0) + (horiz ? dx || dy : dy); if (Math.abs(this.wacc) < WHEEL) return; const dir = Math.sign(this.wacc); this.wacc = 0; if (horiz) this.pageStep(dir); else this.groupStep(dir); return;
+    this.wlast = t;
+    const key = horiz ? (dir > 0 ? 'ArrowRight' : 'ArrowLeft') : (dir > 0 ? 'ArrowDown' : 'ArrowUp'), e = { key, preventDefault() {} };
+    for (let n = 0; n < steps; n++) {
+      if (hit && hit.hat && this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) this.ringKey(key, e);   /* the frame of the raised grid under the pointer */
+      else if (this.built.menu) { this.listFocus = !!(hit && hit.grp !== undefined); this.gridKey(key, e); }   /* the list: over a group tile; else the wall's grid */
     }
   }
   /** the FRAME (docs/babycode.md, "Keyboard: the frame"): a cursor tile on the front wall's grid; arrows move it one tile, only the EDGES flip: right at the last column goes to the next page (first column, same row), left at the first column to the previous page (last column), left of page 1 column 1 focuses the group LIST (up/down there step the group, right returns to the grid), up at the top row and down at the bottom row do nothing; Enter picks the framed tile (Enter again enters it); Escape leaves the list */

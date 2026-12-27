@@ -336,12 +336,11 @@ scenario('level 1: a part selected from outside the walls (a name chip, a depend
   const t = canvas({}); t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); assert.deepEqual(t.sc.menu, { g: 0, p: 0 }); t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: 'p65' }); assert.equal(t.sc.menu.g, 1); assert.equal(t.sc.menu.p, 2, 'p65 is on page 3');
   t.sc.menu.p = 0; t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: 'p65' }); assert.equal(t.sc.menu.p, 0, 'the same selection does not pull the view back on a refresh');
 });
-scenario('level 1 input: up/down (arrows and wheel) step the group, left/right (arrows, shift+wheel, horizontal wheel) the page, a step drops notches during it, the ends do not wrap, Space is home, the wheel is not the depth control', () => {
+scenario('level 1 input: a group step and a page step are one animation each, a step during it is dropped, the ends do not wrap, Space opens the chat, Backspace is home', () => {
   const opened = [], t = canvas(); t.sc.opt.onopen = (n) => opened.push(n); t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); const key = (k) => t.ev.keydown({ key: k, preventDefault() {} }), wh = (o) => t.ev.wheel({ deltaX: 0, deltaY: 0, preventDefault() {}, ...o }), M = () => t.sc.menu;
   t.sc.ptr = [2, 2]; assert.deepEqual(M(), { g: 0, p: 0 }); key('ArrowUp'); assert.deepEqual(M(), { g: 0, p: 0 }, 'up from the grid changes no group'); key('ArrowDown'); assert.deepEqual(M(), { g: 0, p: 0 }, 'neither does down: the groups are on the list'); t.sc.groupStep(1); assert.ok(t.sc.peel, 'a group step is one animation'); assert.equal(M().g, 1); t.sc.groupStep(1); assert.equal(M().g, 1, 'a step during the step is dropped'); t.flush();
-  wh({ deltaY: WHEEL }); t.flush(); assert.equal(M().g, 2, 'scroll down: the next group'); wh({ deltaY: -WHEEL }); t.flush(); assert.equal(M().g, 1, 'scroll up: the previous group');
-  t.sc.pageStep(1); assert.ok(t.sc.tape, 'a page step is the tape'); t.flush(); assert.equal(M().p, 1); wh({ deltaY: WHEEL, shiftKey: true }); t.flush(); assert.equal(M().p, 2, 'shift+wheel: the next page'); wh({ deltaX: WHEEL }); t.flush(); assert.equal(M().p, 2, 'the last page: no wrap'); wh({ deltaX: -WHEEL }); t.flush(); assert.equal(M().p, 1); t.sc.pageStep(-1); t.flush(); assert.equal(M().p, 0);
-  t.sc.pageStep(1); t.flush(); let talks = 0; t.sc.opt.ontalk = () => talks++; t.ev.keydown({ key: ' ', preventDefault() {} }); assert.equal(talks, 1, 'Space opens the chat'); assert.notDeepEqual(M(), { g: 0, p: 0 }, 'and is not home'); t.ev.keydown({ key: 'Backspace', preventDefault() {} }); assert.deepEqual(M(), { g: 0, p: 0 }, 'Backspace is home'); assert.equal(talks, 1); wh({ deltaY: -WHEEL * 3 }); t.flush(); assert.deepEqual(opened, [], 'over empty space the wheel steps groups, it does not enter');
+  t.sc.pageStep(1); assert.ok(t.sc.tape, 'a page step is the tape'); t.flush(); assert.equal(M().p, 1); t.sc.pageStep(-1); t.flush(); assert.equal(M().p, 0);
+  t.sc.pageStep(1); t.flush(); let talks = 0; t.sc.opt.ontalk = () => talks++; t.ev.keydown({ key: ' ', preventDefault() {} }); assert.equal(talks, 1, 'Space opens the chat'); assert.notDeepEqual(M(), { g: 0, p: 0 }, 'and is not home'); t.ev.keydown({ key: 'Backspace', preventDefault() {} }); assert.deepEqual(M(), { g: 0, p: 0 }, 'Backspace is home'); assert.equal(talks, 1);
   const mid = canvas(); mid.sc.set({ mods: BIG.slice(70), style: 'cage', depth: 0 }); mid.flush(); mid.sc.pageStep(1); assert.equal(mid.sc.tape, null, 'no tape on a one-page group');
   
 });
@@ -586,13 +585,6 @@ scenario('the frame ring is exactly the framed cell and every label of the raise
   const lastFill = log.map((x) => x.k).lastIndexOf('fill'); for (const c of polys) for (const l of log.filter((x, ix) => ix > lastFill && x.k === 'text' && x.t && c.t.startsWith(x.t.replace('…', '')) && x.t.length > 1)) { seen++; assert.ok(inP(c.p, l.at[0] + 3, l.at[1]) || inP(c.p, l.at[0] + 10, l.at[1]), 'the label "' + l.t + '" of cell "' + c.t + '" sits inside it'); }
   assert.ok(seen >= 5, 'labels were drawn: ' + seen);
 });
-scenario('the wheel over the raised grid PAGES its members and never changes the depth; off the grid it is the depth as before', () => {
-  const opened = []; const t = popScene(); t.sc.opt.onopen = (n) => opened.push(n); popAt(t, 'p03', { info: { cells: [{ t: 'x' }] }, sub: { mods: SUB(60), structure: SUBST, sel: null } }); t.sc.draw();
-  const hat = t.sc.hits.find((h) => h.hat && !h.centre), mid = (p) => [p.filter((_, i) => i % 2 === 0).reduce((a, b) => a + b, 0) / (p.length / 2), p.filter((_, i) => i % 2).reduce((a, b) => a + b, 0) / (p.length / 2)];
-  const first0 = t.sc.popGeo.hats[0].cells[1].t, at = mid(hat.poly); t.sc.ptr = at; for (let i = 0; i < 6; i++) t.sc.wheel(120, 0, false, at); t.flush(); t.sc.draw();
-  assert.deepEqual(opened, [], 'the wheel over the grid did not change the depth'); assert.ok(t.sc.hatOff > 0, 'it paged the members'); assert.notEqual(t.sc.popGeo.hats[0].cells[1].t, first0, 'other members are shown');
-  for (let i = 0; i < 40; i++) t.sc.wheel(-120, 0, false, at); assert.equal(t.sc.hatOff, 0, 'and back to the first page');
-});
 scenario('selecting a part of the group you are in (being worked on, page 2) keeps the group and the page; only a part outside the visible group brings its own', () => {
   const mods = Array.from({ length: 160 }, (_, i) => mod('m' + String(i).padStart(3, '0'), { s: i % 2 ? 'under construction' : 'stable' })), t = canvas();
   const V = (sel) => ({ mods, style: 'cage', depth: 0, structure: PROJECT, sel }); t.sc.set(V(null)); t.flush(); t.sc.menu = { g: 1, p: 1 }; t.sc.set(V(null)); const at = { ...t.sc.menu }, g1 = t.sc.built.menu.groups[1], pick = mods[g1.ids[PAGE_OF(t) + 1]].n;
@@ -669,4 +661,23 @@ scenario('Shift+J goes in (the selected tile, as Enter), Shift+K goes one level 
   key('J', { shiftKey: true }); t.flush(); assert.deepEqual(opened, ['q1'], 'Shift+J enters the selected tile'); key('K', { shiftKey: true }); assert.deepEqual(opened, ['q1'], 'Shift+K at the top level has nowhere to go');
   t.sc.set({ mods: BIG.slice(0, 8), style: 'cage', depth: 1 }); t.flush(); t.sc.draw(); key('K', { shiftKey: true }); assert.deepEqual(opened, ['q1', null], 'Shift+K leaves one level out');
   assert.ok(KEYS.some((q) => /Shift\+J/.test(q[0])) && KEYS.some((q) => /Shift\+K/.test(q[0])), 'the cheat sheet lists them');
+});
+scenario('the wheel moves the focus frame exactly as the arrow keys do: a mouse notch is one step, a trackpad adds its deltas and steps each time they pass one tile (the first event of a gesture steps at once, a direction change drops the remainder, a pause is a new gesture); the scope under the pointer is the one that moves', () => {
+  const mk = () => { let now = 0; const t = canvas(); t.sc.clock = () => now; t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.sc.menu = { g: 1, p: 0 }; t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); t.adv = (ms) => { now += ms; }; return t; };
+  const tileAt = (t, n) => { const q = t.sc.built.lay[n], pj = project(t.sc.cam, t.sc.cv.clientWidth, t.sc.cv.clientHeight, [q.x, q.y, q.z]); return pj; };
+  const unitV = (t, p) => { const h = t.sc.hits.slice().reverse().find((x) => x.mi >= 0 && pointIn(x.poly, p[0], p[1])), ys = h.poly.filter((_, k) => k % 2); return Math.max(...ys) - Math.min(...ys); };
+  const key = (t, k) => t.ev.keydown({ key: k, preventDefault() {} }), wh = (t, o, p) => { t.sc.ptr = p; t.ev.wheel({ deltaX: 0, deltaY: 0, clientX: p[0], clientY: p[1], preventDefault() {}, ...o }); };
+  const A = mk(), pA = tileAt(A, 'p00'); const B = mk();
+  wh(A, { deltaY: 120 }, pA); key(B, 'ArrowDown'); assert.deepEqual(A.sc.frame, B.sc.frame, 'a mouse notch down = ArrowDown'); wh(A, { deltaX: 120 }, pA); key(B, 'ArrowRight'); assert.deepEqual(A.sc.frame, B.sc.frame, 'a notch right = ArrowRight'); wh(A, { deltaY: 120, shiftKey: true }, pA); key(B, 'ArrowRight'); assert.deepEqual(A.sc.frame, B.sc.frame, 'shift + notch = ArrowRight'); wh(A, { deltaY: -120 }, pA); key(B, 'ArrowUp'); assert.deepEqual(A.sc.frame, B.sc.frame, 'a notch up = ArrowUp');
+  const C = mk(), pC = tileAt(C, 'p00'), u = unitV(C, pC); for (const d of [4, 6, 3, 2]) { wh(C, { deltaY: d + 0.5 }, pC); C.adv(10); } assert.equal(C.sc.frame.r, 1, 'a short trackpad swipe makes one step');
+  const D = mk(), pD = tileAt(D, 'p00'); wh(D, { deltaY: 3.3 }, pD); for (let i = 0; i < 20; i++) { D.adv(10); wh(D, { deltaY: (u * 3.5) / 20 + 0.01 }, pD); } assert.equal(D.sc.frame.r, 4, 'a long swipe: the first step, then one per tile of delta (3 more), the OS inertia included: ' + JSON.stringify(D.sc.frame));
+  const E = mk(), pE = tileAt(E, 'p00'); wh(E, { deltaY: 3.3 }, pE); E.adv(10); wh(E, { deltaY: u * 0.6 }, pE); E.adv(10); wh(E, { deltaY: -u * 0.6 }, pE); E.adv(10); wh(E, { deltaY: -u * 0.6 }, pE); assert.equal(E.sc.frame.r, 0, 'a direction change drops the remainder: 0.6 tile up, then 0.6 more is one step up');
+  const F = mk(), pF = tileAt(F, 'p00'); wh(F, { deltaY: 3.3 }, pF); F.adv(400); wh(F, { deltaY: 3.3 }, pF); assert.equal(F.sc.frame.r, 2, 'after a pause the next small scroll is a new gesture and steps again');
+  const G = mk(); G.sc.frame = { c: NC - 1, r: 0 }; wh(G, { deltaX: 120 }, tileAt(G, 'p00')); assert.ok(G.sc.tape || G.sc.menu.p === 1, 'right at the last column goes to the next page, as the key does');
+});
+scenario('the wheel moves the frame of the scope under the pointer: over the raised grid its ring frame, over the left list the group (like Up / Down on the list), over the wall the page grid', () => {
+  const sub = { mods: SUB(20), structure: SUBST, sel: null }, t = popScene(); popAt(t, 'p14', { info: { cells: [{ t: 'a' }] }, sub }); t.sc.draw();
+  const cell = t.sc.hits.find((h) => h.hat && h.cell !== undefined), mid = (p) => [p.filter((_, i) => i % 2 === 0).reduce((a, b) => a + b, 0) / (p.length / 2), p.filter((_, i) => i % 2).reduce((a, b) => a + b, 0) / (p.length / 2)], at = mid(cell.poly);
+  t.sc.ptr = at; t.ev.wheel({ deltaX: 0, deltaY: 120, clientX: at[0], clientY: at[1], preventDefault() {} }); assert.ok(t.sc.rf && (t.sc.rf.c !== 0 || t.sc.rf.r !== 0), 'a notch over the raised grid moved its frame: ' + JSON.stringify(t.sc.rf));
+  const L = canvas(); L.sc.set({ mods: BIG, style: 'cage', depth: 0 }); L.flush(); L.sc.draw(); const row = L.sc.hits.find((h) => h.grp !== undefined), r = mid(row.poly); L.sc.ptr = r; const g0 = L.sc.menu.g; L.ev.wheel({ deltaX: 0, deltaY: 120, clientX: r[0], clientY: r[1], preventDefault() {} }); L.flush(); assert.equal(L.sc.menu.g, g0 + 1, 'a notch over the list steps the group');
 });
