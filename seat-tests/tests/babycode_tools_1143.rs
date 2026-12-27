@@ -125,3 +125,38 @@ fn chat_post_puts_an_agent_message_in_the_components_chat_and_chat_read_lists_it
     let (t, e) = call(port, "chat_post", json!({"component": "chat", "text": "  "}));
     assert!(e && t.starts_with("refused"), "{t}");
 }
+
+#[test]
+fn working_on_writes_the_five_ws_and_done_clears_them_and_an_empty_one_is_refused() {
+    let (_run, port) = with_parts("bc-act");
+    let (t, e) = call(port, "working_on", json!({"part": "chat", "who": "fork-7", "what": "per-chat stamps", "why": "he asked"}));
+    assert!(!e, "{t}");
+    let a = wait("the activity", || { let v = read(port, "${'IdeModule:chat'}['activity']"); if v.contains("fork-7") { Some(v) } else { None } });
+    for w in ["who", "what", "when", "why", "where"] { assert!(a.contains(&format!("'{w}'")) || a.contains(&format!("\"{w}\"")), "the five W's: {w} in {a}"); }
+    assert!(a.contains("per-chat stamps") && a.contains("he asked") && a.contains("chat"), "{a}");
+    assert_eq!(read(port, "type(${${'IdeModule:chat'}['activity']}['when'])").contains("null"), false, "when is stamped");
+    for missing in ["who", "what", "why"] {
+        let mut args = json!({"part": "chat", "who": "w", "what": "x", "why": "y"});
+        args[missing] = json!("  ");
+        let (t, e) = call(port, "working_on", args);
+        assert!(e && t.starts_with("refused") && t.contains(missing), "{missing}: {t}");
+    }
+    let (t, e) = call(port, "working_on", json!({"part": "chat", "done": true}));
+    assert!(!e, "{t}");
+    wait("cleared", || { if read(port, "${'IdeModule:chat'}['activity']").starts_with("null") { Some(()) } else { None } });
+}
+
+#[test]
+fn needs_you_lists_the_agents_unanswered_component_messages_in_the_five_ws() {
+    let (_run, port) = with_parts("bc-needs");
+    let (t, _) = call(port, "needs_you", json!({}));
+    assert!(t.contains("nothing"), "{t}");
+    let (t, e) = call(port, "chat_post", json!({"component": "chat", "text": "can I drop the old stamp?\nit blocks the rename"}));
+    assert!(!e, "{t}");
+    let t = wait("the entry", || { let (t, _) = call(port, "needs_you", json!({})); if t.contains("where=chat") { Some(t) } else { None } });
+    assert!(t.contains("who=agent") && t.contains("what=can I drop the old stamp?") && !t.contains("it blocks the rename") && t.contains("when=") && t.contains("why="), "{t}");
+    // he answers in that chat: it no longer waits
+    let r = read(port, "('membrane::Chat:session:ide-chat:message:his-1') = ChatMessage(text: 'yes drop it', at: clock + 5, sent_by: 'person')");
+    assert!(!r.starts_with("Error"), "{r}");
+    wait("answered", || { let (t, _) = call(port, "needs_you", json!({})); if t.contains("nothing") { Some(()) } else { None } });
+}
