@@ -318,8 +318,11 @@ export function layMenu(built, ms) {
     M.prev = G[gi - 1] || null; M.next = G[gi + 1] || null;
   }
   // the list wall: a backing and one SQUARE TILE per group on the same grid as the members (the same cell, filled from the top-left: a column of NR, then the next column)
-  const wall = [stripPt(-3 * CAGE, CAGE), stripPt(-CAGE, CAGE), stripPt(-CAGE, -CAGE), stripPt(-3 * CAGE, -CAGE)];
-  built.extra = []; face(built.extra, [-3 * CAGE, 0, 0], wall, [14, 20, 34], { mi: -1, n: [1, 0, 0], list: true });
+  built.extra = [];
+  // the EMPTY CELLS of the grid (everything is a rectangle on the grid, and every wall reads as a wall out to the window's sides): the left wall's cells and the free cells of the page walls, faint
+  const BLANK = [24, 34, 52], blank = (a0, a1, v0, v1, n) => { const c0 = Math.max(a0, -3 * CAGE), c1 = Math.min(a1, 3 * CAGE); if (c1 - c0 < 0.02) return; const mid = stripPt((c0 + c1) / 2, (v0 + v1) / 2); face(built.extra, mid.map((c) => c * 2), stripPoly(c0, c1, v0, v1), BLANK, { mi: -1, n, blank: true, em: true }); };
+  for (let c = 0; c < 6; c++) for (let r = 0; r < NR; r++) { if (c * NR + r < G.length) continue; const a1 = -CAGE - c * w, v1 = VTOP - r * w; blank(a1 - w, a1, v1 - w, v1, [1, 0, 0]); }
+  if (G.length) for (const pg of [Math.floor(ms.pf), Math.floor(ms.pf) + 1]) for (let k = 0; k < PAGE; k++) { if (pg * PAGE + k < G[gi].n) continue; const c = k % NC, r = Math.floor(k / NC), a0 = (pg - ms.pf) * 2 * CAGE - CAGE + c * w, v1 = VTOP - r * w; blank(a0, a0 + w, v1 - w, v1, wallN(a0 + w / 2)); }
   G.forEach((g, i) => {
     const c = Math.floor(i / NR), r = i % NR, a1 = -CAGE - c * w, a0 = a1 - w, v1 = VTOP - r * w + (ms.gs || 0) * w, v0 = v1 - w, cur = i === gi, poly = stripPoly(a0, a1, v0, v1), kc = hexRgb(KCOL[g.k] || '#8a97a8');
     rows.push({ i, k: g.k, n: g.n, poly, cur, mid: [(a0 + a1) / 2, (v0 + v1) / 2] });
