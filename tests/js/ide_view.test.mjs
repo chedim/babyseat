@@ -249,6 +249,11 @@ scenario('space on the canvas returns to the start: the stack is unwound to the 
   const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.write(SHIP, 'opened', { id: 'a', time: w.t + 2 }); assert.equal(w.n('Shell:main').topic, 'IdeIn:a');
   w.write(SHIP, 'key', { key: ' ', time: w.t + 3 }); assert.equal(w.n('Shell:main').stack.length, 0); assert.equal(w.n(SHIP).ship.sel, null); assert.equal(w.n(SHIP).ship.depth, 0); assert.equal(w.n('DomNode:ide:crumb').text, 'Project');
 });
+scenario('Escape: one press unselects and closes the details (a part selected); inside a part with a tile selected it clears the tile, the next press goes back one level', () => {
+  const w = home(), esc = () => w.write(SHIP, 'key', { key: 'Escape', time: w.t + (esc.c = (esc.c || 0) + 1) });
+  w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); assert.equal(w.n(SHIP).ship.sel, 'a'); assert.equal(w.n('Shell:main').topic, 'IdeModule:a'); esc(); assert.ok(w.n(SHIP).ship.sel == null, 'unselected'); assert.ok(!String(w.n('Shell:main').topic || '').startsWith('IdeModule:'), 'the details are closed');
+  w.write(SHIP, 'opened', { id: 'a', time: w.t + 20 }); assert.equal(w.n('IdeView:main').inn, 'a'); w.write(SHIP, 'picked', { id: 'Alpha', time: w.t + 21 }); assert.equal(w.n('IdeView:main').csel, 'Alpha'); esc(); assert.ok(w.n('IdeView:main').csel == null, 'the tile is cleared first'); assert.equal(w.n('IdeView:main').inn, 'a'); esc(); assert.ok(w.n('IdeView:main').inn == null, 'then back one level');
+});
 scenario('dependency labels: a selected part carries its links; a label click (picked with push) selects the target and pushes one more entry; Back returns to the previous selection', () => {
   const w = home(), st = () => w.n('Shell:main'), selOf = () => w.n(SHIP).ship.sel; w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 });
   const lk = w.n(SHIP).ship.links; assert.deepEqual(lk.filter((x) => x.d === 'out').map((x) => x.n), ['cliffvm']); assert.deepEqual(lk.filter((x) => x.d === 'in').map((x) => x.n).sort(), ['b', 'x']);

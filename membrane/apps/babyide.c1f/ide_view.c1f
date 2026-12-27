@@ -326,6 +326,7 @@ DomNode.opened on-setter ide-ship-open:
   WHEN this.eid == 'DomNode:ide:ship' and this.opened != None and ${this.opened}['id'] != None and ${'IdeView:main'}['inn'] == None and ${this.opened}['id'] in ${'IdeView:main'}['enterable']:
     ('Shell:main').push = {'view': 'now', 'topic': 'IdeIn:' + str(${this.opened}['id']), 'at': ${this.opened}['time']}
   ELSE WHEN this.eid == 'DomNode:ide:ship' and this.opened != None and ${this.opened}['id'] != None and ${'IdeView:main'}['inn'] != None and ${'IdeView:main'}['incl'] == None and ${this.opened}['id'] in ${'IdeView:main'}['centerable']:
+    ('IdeView:main').csel = None
     ('Shell:main').push = {'view': 'now', 'topic': 'IdeIn:' + str(${'IdeView:main'}['inn']) + '~' + str(${this.opened}['id']), 'at': ${this.opened}['time']}
   ELSE WHEN this.eid == 'DomNode:ide:ship' and this.opened != None and ${this.opened}['id'] == None and ${'IdeView:main'}['inn'] != None:
     ('Shell:main').pop = (${'Shell:main'}['pop'] or 0) + 1
@@ -333,7 +334,9 @@ DomNode.opened on-setter ide-ship-open:
     ('IdeView:main').hit = {'n': ${this.opened}['id'], 't': ${this.opened}['time'], 'push': False}
 -- Escape on the focused canvas leaves a part one level (the composer's own Escape only returns the focus: now_view.c1f now-esc)
 DomNode.key on-setter ide-ship-esc:
-  WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] != None:
+  WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] != None and ${'IdeView:main'}['csel'] != None:
+    ('IdeView:main').hit = {'n': None, 't': ${this.key}['time'], 'push': False}
+  ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] != None:
     ('Shell:main').pop = (${'Shell:main'}['pop'] or 0) + 1
   ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['sel'] != None:
     ('IdeView:main').hit = {'n': None, 't': ${this.key}['time'], 'push': False}

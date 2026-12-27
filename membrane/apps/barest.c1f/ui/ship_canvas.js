@@ -293,6 +293,7 @@ export function cageOf(mods) {
   return { lay, H: CAGE, R, fov: Math.PI / 2 };   // one wall fits the view
 }
 /** LEVEL 1, the GROUP MENU CAGE (docs/babyide.md, "Level 1 is the GROUP MENU CAGE"): the left wall lists the groups (kinds), the front wall holds the members of the current group, the right wall continues them (a tape of pages), the ceiling is the previous group, the floor the next */
+const KCOL = { peer: '#6ee7a0', pack: '#7cc4ff', engine: '#ff7a70', app: '#b79cff' };   // a kind's colour mark (PROPOSALS)
 export const NC = 6, NR = 5, PAGE = NC * NR, MENUFOV = (110 * Math.PI) / 180;   // PROPOSALS, NOT APPROVED: 6 x 5 tiles per page wall, a 110 degree view
 const GORDER = ['peer', 'pack', 'engine', 'app'], VTOP = (NR * (2 * CAGE)) / NC / 2;
 export function groupsOf(mods) {
@@ -326,10 +327,14 @@ export function layMenu(built, ms) {
     strip(G[gi - 1], true); strip(G[gi + 1], false);
     M.prev = G[gi - 1] || null; M.next = G[gi + 1] || null;
   }
-  // the list wall: a backing and one row per group, in the upper half
-  const rh = Math.min(1.2, 7 / Math.max(1, G.length)), wall = [stripPt(-3 * CAGE, CAGE), stripPt(-CAGE, CAGE), stripPt(-CAGE, -CAGE), stripPt(-3 * CAGE, -CAGE)];
+  // the list wall: a backing and one SQUARE TILE per group on the same grid as the members (the same cell, filled from the top-left: a column of NR, then the next column)
+  const wall = [stripPt(-3 * CAGE, CAGE), stripPt(-CAGE, CAGE), stripPt(-CAGE, -CAGE), stripPt(-3 * CAGE, -CAGE)];
   built.extra = []; face(built.extra, [-3 * CAGE, 0, 0], wall, [14, 20, 34], { mi: -1, n: [1, 0, 0], list: true });
-  G.forEach((g, i) => { const v1 = 8.6 - i * rh, poly = stripPoly(-13.2, -CAGE - 0.3, v1 - rh + 0.1, v1), cur = i === gi; rows.push({ i, k: g.k, n: g.n, poly, cur }); face(built.extra, [-30, 0, 0], poly, cur ? [40, 78, 130] : [24, 34, 54], { mi: -1, n: [1, 0, 0], row: i }); });
+  G.forEach((g, i) => {
+    const c = Math.floor(i / NR), r = i % NR, a1 = -CAGE - c * w, a0 = a1 - w, v1 = VTOP - r * w, v0 = v1 - w, cur = i === gi, poly = stripPoly(a0, a1, v0, v1), kc = hexRgb(KCOL[g.k] || '#8a97a8');
+    rows.push({ i, k: g.k, n: g.n, poly, cur, mid: [(a0 + a1) / 2, (v0 + v1) / 2] });
+    face(built.extra, [-30, 0, 0], poly, cur ? [52, 92, 150] : [26, 38, 60], { mi: -1, n: [1, 0, 0], row: i, st: BG }); face(built.extra, [-30, 0, 0], stripPoly(a0, a1, v0, v0 + (v1 - v0) * STRIP), kc, { mi: -1, n: [1, 0, 0], em: true });
+  });
   built.lay = lay; built.rows = rows; built.badges = badges; built.gi = gi;
 }
 const centreOf = (f, u0, u1, v0, v1) => { const [x, y, z] = FACE[f]((u0 + u1) / 2, (v0 + v1) / 2); return { x, y, z }; };
@@ -457,7 +462,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   if (built.menu) {   // the menu's own text: the group rows on the left wall, the page badges, the labels of the previous and the next group
     ctx.font = '13px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     const at = (p) => project(cam, W, H, p, B), put = (t, p, col) => { const q = at(p); if (q) { ctx.fillStyle = col; ctx.fillText(t, q[0], q[1]); } };
-    for (const r of built.rows) { const P = at(stripPt(-13, 8.6 - r.i * Math.min(1.2, 7 / Math.max(1, built.menu.groups.length)) - 0.55)); if (P) { ctx.fillStyle = r.cur ? '#ffffff' : '#9fb0c4'; ctx.fillText((r.cur ? '> ' : '') + r.k + 's · ' + r.n, P[0], P[1]); } }
+    ctx.textAlign = 'center'; for (const r of built.rows) { const P = at(stripPt(r.mid[0], r.mid[1] + 0.5)), Q = at(stripPt(r.mid[0], r.mid[1] - 0.5)); if (P && Q) { ctx.fillStyle = r.cur ? '#ffffff' : '#c8d4e2'; ctx.fillText(r.k + 's', P[0], P[1]); ctx.fillStyle = '#9fb0c4'; ctx.fillText(String(r.n), Q[0], Q[1]); if (r.cur) { const pts = r.poly.map((q) => at(q)); if (pts.every(Boolean)) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); } } } } ctx.textAlign = 'left';
     for (const b of built.badges) put(b.t, stripPt(Math.max(b.a - CAGE + 0.5, -CAGE + 0.3), b.v), '#7cc4ff');
     if (built.menu.prev) put('PREVIOUS: ' + built.menu.prev.k + 's · ' + built.menu.prev.n, [-CAGE + 0.5, CAGE, -6.2], '#9fb0c4');
     if (built.menu.next) put('NEXT: ' + built.menu.next.k + 's · ' + built.menu.next.n, [-CAGE + 0.5, -CAGE, -6.2], '#9fb0c4');
@@ -508,7 +513,7 @@ function makeLive(cv) {
 }
 
 /** the cheat-sheet of the keys (`?`): one data list */
-export const KEYS = [['Up / Down', 'previous / next group'], ['Left / Right', 'previous / next page'], ['Scroll over the list or empty wall', 'previous (up) / next (down) group'], ['Scroll up over a tile', 'zoom in: enter it (down: back out)'], ['Scroll left / right, shift+scroll', 'previous / next page'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter', 'enter the selected part'], ['Escape', 'come out one step'], ['Space', 'home: first group, page 1'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['?', 'this list']];
+export const KEYS = [['Up / Down', 'previous / next group'], ['Left / Right', 'previous / next page'], ['Scroll over the list or empty wall', 'previous (up) / next (down) group'], ['Scroll up over a tile', 'zoom in: enter it (down: back out)'], ['Scroll left / right, shift+scroll', 'previous / next page'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter', 'enter the selected part'], ['Escape', 'unselect (and leave the dependency mode, close the details); with nothing selected, back one level'], ['Space', 'home: first group, page 1'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['?', 'this list']];
 
 export class ShipCanvas {
   constructor(cv, opt = {}) {
@@ -774,7 +779,7 @@ export class ShipCanvas {
       if (k === '+' || k === '=') return;   // the host opens the planned-part dialog (docs/babyide.md, "Planned parts")
       if (this.v && this.v.sel && this.built.depth === 0) {   // dependency navigation mode
         const L = Array.isArray(this.v.links) ? this.v.links : [], grp = (g) => L.filter((l) => l.d === g);
-        if (k === 'Escape' && this.dep) { this.dep = null; this.say(''); this.invalidate(); return true; }
+        if (k === 'Escape' && this.dep) { this.dep = null; this.say(''); this.invalidate(); return; }   // one Escape leaves the mode AND (the host) unselects and closes the details
         if (k === 'Enter' && this.dep) { const n = this.depTarget(); this.dep = null; this.invalidate(); if (n && this.opt.onpick) this.opt.onpick(n, true); return true; }
         if (k.startsWith('Arrow') && L.length) {
           if (e.preventDefault) e.preventDefault();
