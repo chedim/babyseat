@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, poseOf, pointIn, cageOf, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { WHEEL_DEPTH, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, poseOf, pointIn, cageOf, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -17,7 +17,7 @@ const OUT = (sc, o = {}) => { const d1 = 0.03 * sc.built.radius, u = 1 + Math.lo
 function canvas(opt = {}) {
   const { ctx, c } = stats(), ev = {}, raf = [], caught = [];
   const cv = { clientWidth: 900, clientHeight: 600, width: 0, height: 0, style: {}, getContext: () => ctx, addEventListener: (t, f) => { ev[t] = f; }, setPointerCapture: (id) => caught.push(id) };
-  const sc = new ShipCanvas(cv, { raf: (f) => raf.push(f), hidden: () => opt.hidden && opt.hidden.v, onpick: (x) => opt.picks && opt.picks.push(x) });
+  const sc = new ShipCanvas(cv, { now: opt.now || (() => (globalThis.__t = (globalThis.__t || 0) + 1000)), timer: () => 0, raf: (f) => raf.push(f), hidden: () => opt.hidden && opt.hidden.v, onpick: (x) => opt.picks && opt.picks.push(x) });
   return { sc, c, ev, raf, caught, flush: () => { while (raf.length) raf.shift()(); } };
 }
 
@@ -361,16 +361,24 @@ scenario('level 1 is the group menu cage: groups in the kind order, the current 
   const faceOf = (n) => B.parts.find((p) => p.m.n === n); layMenu(B, { g: 1, pf: 0 }); assert.ok(faceOf('q1').faces.length > 0 && faceOf('e1').faces.length > 0, 'the previous group (ceiling) and the next group (floor) have tiles'); assert.ok(faceOf('q1').faces[0].v.every((q) => q[1] === CAGE) && faceOf('e1').faces[0].v.every((q) => q[1] === -CAGE));
   assert.equal(faceOf('a1').faces.length, 0, 'a group two away is not drawn');
 });
+scenario('the wheel feel for DEPTH: a light scroll over a tile does not enter it and the tile swells up to 5%, accumulated deltas enter once, the inertia tail does not step again, a pause starts a new gesture; groups keep the old notch', () => {
+  let clock = 0; const opened = []; const t = canvas({ now: () => clock }); t.sc.opt.onopen = (n) => opened.push(n); t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); const q = t.sc.built.lay.q1, pj = project(t.sc.cam, 900, 600, [q.x, q.y, q.z]);
+  const W = (dy) => { t.ev.wheel({ deltaX: 0, deltaY: dy, clientX: pj[0], clientY: pj[1], preventDefault() {} }); t.flush(); };
+  assert.equal(WHEEL, 100, 'groups keep the old notch'); assert.equal(WHEEL_DEPTH, 300, 'PROPOSAL: depth needs three times as much'); W(-40); assert.deepEqual(opened, [], 'a light scroll does not enter'); t.sc.draw(); const p1 = t.sc.pullNow; W(-60); t.sc.draw(); assert.ok(p1 > 0 && t.sc.pullNow > p1 && t.sc.pullNow < 0.08, 'the elastic pull grows with the scroll, with resistance, below the limit: ' + p1 + ' ' + t.sc.pullNow); assert.ok(t.sc.dprog > 0.3 && t.sc.dprog < 0.4); t.sc.draw(); assert.ok(t.sc.swell > 1 && t.sc.swell <= 1.05, 'the tile swells, at most 5%: ' + t.sc.swell);
+  clock += 20; W(-120); assert.deepEqual(opened, []); W(-150); assert.deepEqual(opened, ['q1'], 'accumulated deltas enter, once'); for (let i = 0; i < 12; i++) { clock += 30; W(-120); } assert.equal(opened.length, 1, 'the inertia tail does not step again');
+  clock += 400; t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.sc.peel = null; t.flush(); W(-300); assert.equal(opened.length, 2, 'after a pause a new gesture steps with one notch past the threshold'); clock += 400; t.sc.peel = null; t.sc.passing = false; W(-100); clock += 400; W(-100); assert.equal(opened.length, 2, 'two light scrolls apart do not add up');
+  t.sc.ptr = [2, 2]; clock += 400; t.ev.wheel({ deltaX: 0, deltaY: WHEEL, preventDefault() {} }); t.flush(); assert.equal(t.sc.menu.g, 1, 'over empty space a notch still steps a group');
+});
 scenario('the wheel by pointer position: over the list or empty wall up/down step groups; over a tile up ENTERS it (down does nothing at level 1); inside a part up enters a tile, down goes back; both directions tested; horizontal pages; one step per gesture', () => {
   const log = [], t = canvas(); t.sc.opt.onopen = (n) => log.push(n); const W = (o) => t.ev.wheel({ deltaX: 0, deltaY: 0, preventDefault() {}, ...o });
   t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); const row = t.sc.hits.find((h) => h.grp === 1), rc = [row.poly.filter((_, i) => !(i % 2)).reduce((a, b) => a + b) / (row.poly.length / 2), row.poly.filter((_, i) => i % 2).reduce((a, b) => a + b) / (row.poly.length / 2)];
   W({ deltaY: WHEEL, clientX: rc[0], clientY: rc[1] }); t.flush(); assert.equal(t.sc.menu.g, 1, 'over the list: down is the next group'); W({ deltaY: -WHEEL, clientX: rc[0], clientY: rc[1] }); t.flush(); assert.equal(t.sc.menu.g, 0, 'up is the previous group');
-  const q = t.sc.built.lay.q1, pj = project(t.sc.cam, 900, 600, [q.x, q.y, q.z]); t.sc.draw(); W({ deltaY: WHEEL, clientX: pj[0], clientY: pj[1] }); t.flush(); assert.deepEqual(log, [], 'over a tile: down does nothing at level 1'); assert.equal(t.sc.menu.g, 0);
-  W({ deltaY: -WHEEL, clientX: pj[0], clientY: pj[1] }); assert.deepEqual(log, ['q1'], 'over a tile: up zooms in (enters it)'); W({ deltaY: -WHEEL, clientX: pj[0], clientY: pj[1] }); assert.equal(log.length, 1, 'one step per gesture'); t.flush();
+  const q = t.sc.built.lay.q1, pj = project(t.sc.cam, 900, 600, [q.x, q.y, q.z]); t.sc.draw(); W({ deltaY: WHEEL_DEPTH, clientX: pj[0], clientY: pj[1] }); t.flush(); assert.deepEqual(log, [], 'over a tile: down does nothing at level 1'); assert.equal(t.sc.menu.g, 0);
+  W({ deltaY: -WHEEL_DEPTH, clientX: pj[0], clientY: pj[1] }); assert.deepEqual(log, ['q1'], 'over a tile: up zooms in (enters it)'); W({ deltaY: -WHEEL_DEPTH, clientX: pj[0], clientY: pj[1] }); assert.equal(log.length, 1, 'one step per gesture'); t.flush();
   W({ deltaY: -WHEEL, clientX: 2, clientY: 2 }); t.flush(); assert.equal(t.sc.menu.g, 0, 'over empty space: up is the previous group (none before the first)'); W({ deltaX: WHEEL, clientX: pj[0], clientY: pj[1] }); t.flush(); assert.equal(t.sc.menu.p, 0, 'a one-page group: no page'); 
   log.length = 0; t.sc.set({ mods: BIG.slice(0, 8), style: 'cage', depth: 1 }); t.flush(); t.sc.draw(); const f = t.sc.hits[0], fc = [f.poly.filter((_, i) => !(i % 2)).reduce((a, b) => a + b) / (f.poly.length / 2), f.poly.filter((_, i) => i % 2).reduce((a, b) => a + b) / (f.poly.length / 2)];
-  W({ deltaY: WHEEL, clientX: fc[0], clientY: fc[1] }); assert.deepEqual(log, [null], 'inside a part: down goes back one level'); t.flush(); W({ deltaY: -WHEEL, clientX: fc[0], clientY: fc[1] }); assert.equal(log.length, 2); assert.ok(log[1] !== null, 'up over a tile enters it'); t.flush();
-  t.sc.set({ mods: BIG.slice(0, 8), style: 'cage', depth: 2 }); t.flush(); log.length = 0; W({ deltaY: -WHEEL, clientX: fc[0], clientY: fc[1] }); assert.deepEqual(log, [], 'nothing is inside a property'); W({ deltaY: WHEEL, clientX: fc[0], clientY: fc[1] }); assert.deepEqual(log, [null]);
+  W({ deltaY: WHEEL_DEPTH, clientX: fc[0], clientY: fc[1] }); assert.deepEqual(log, [null], 'inside a part: down goes back one level'); t.flush(); W({ deltaY: -WHEEL_DEPTH, clientX: fc[0], clientY: fc[1] }); assert.equal(log.length, 2); assert.ok(log[1] !== null, 'up over a tile enters it'); t.flush();
+  t.sc.set({ mods: BIG.slice(0, 8), style: 'cage', depth: 2 }); t.flush(); log.length = 0; W({ deltaY: -WHEEL_DEPTH, clientX: fc[0], clientY: fc[1] }); assert.deepEqual(log, [], 'nothing is inside a property'); W({ deltaY: WHEEL_DEPTH, clientX: fc[0], clientY: fc[1] }); assert.deepEqual(log, [null]);
 });
 scenario('level 1: a part selected from outside the walls (a name chip, a dependency) brings its group and page to the front', () => {
   const t = canvas({}); t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); assert.deepEqual(t.sc.menu, { g: 0, p: 0 }); t.sc.set({ mods: BIG, style: 'cage', depth: 0, sel: 'p65' }); assert.equal(t.sc.menu.g, 1); assert.equal(t.sc.menu.p, 2, 'p65 is on page 3');
