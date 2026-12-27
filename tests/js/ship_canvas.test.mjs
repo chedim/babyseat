@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { pointIn, cubeOf, CUBE, RMIN, TILE_H, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { pointIn, cageOf, CAGE, RMIN, TILE_H, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -72,7 +72,7 @@ scenario('the building style: the same parts and rules, up to 5 floors by import
   assert.equal(new Set(Object.values(a).map(cellOf)).size, BR.length, 'no two rooms in one cell');
   for (const m of BR) assert.equal(a[m.n].k, Math.min(4, dep.get(m.n)), m.n + ' is on the floor of its import depth (at most 5 floors)');
   assert.ok(Math.max(...Object.values(a).map((p) => p.k)) === 4 && Math.max(...Object.values(bl(BR, 'station')).map((p) => p.k)) === 2, 'the building is taller than the station');
-  assert.deepEqual(Object.keys(STYLES).sort(), ['building', 'cube', 'station']); assert.equal(styleOf('nope'), 'station'); assert.equal(styleOf(undefined), 'station'); assert.equal(styleOf('building'), 'building');
+  assert.deepEqual(Object.keys(STYLES).sort(), ['building', 'cage', 'station']); assert.equal(styleOf('nope'), 'station'); assert.equal(styleOf(undefined), 'station'); assert.equal(styleOf('building'), 'building');
   assert.deepEqual(planOf(BR, 'nope').lay, planOf(BR, 'station').lay, 'an unknown style falls back to the station'); assert.deepEqual(planOf(BR).lay, planOf(BR, 'station').lay, 'and the default is the station');
   const built = buildParts({ mods: BR, style: 'building' }), { W, H, pw, ph } = REF, rect = [W / 2 - (pw * REF.core) / 2, H / 2 - (ph * REF.core) / 2, W / 2 + (pw * REF.core) / 2, H / 2 + (ph * REF.core) / 2];
   for (const p of built.parts) { const xs = [], ys = []; for (const f of p.faces) for (const q of f.v) { const s = project(built.cam, W, H, q); xs.push(s[0]); ys.push(s[1]); } assert.ok(!(Math.min(...xs) < rect[2] && Math.max(...xs) > rect[0] && Math.min(...ys) < rect[3] && Math.max(...ys) > rect[1]), p.m.n + ' is behind the middle of the panel (the atrium is empty)'); }
@@ -337,11 +337,11 @@ scenario('a hidden page draws nothing; it draws once when shown; at rest no time
   assert.equal(u.raf.length, 0, 'at rest nothing is scheduled');
 });
 
-// ---- the cube style: the parts tiled on the inner faces around the viewer (docs/babyide.md, "The cube style") ----
-const CUBEV = { mods: MODS, style: 'cube' };
-scenario('cube placement: deterministic, one tile per part, the face by the rule (top = ceiling, foundation = floor, the rest by kind), and every tile has the same size', () => {
-  const a = cubeOf(MODS), b = cubeOf([...MODS].reverse());
-  assert.deepEqual(a, b, 'the order of the list does not matter'); assert.deepEqual(cubeOf(MODS), a, 'deterministic');
+// ---- the cage style: the parts tiled on the inner faces around the viewer (docs/babyide.md, "The cage style") ----
+const CAGEV = { mods: MODS, style: 'cage' };
+scenario('cage placement: deterministic, one tile per part, the face by the rule (top = ceiling, foundation = floor, the rest by kind), and every tile has the same size', () => {
+  const a = cageOf(MODS), b = cageOf([...MODS].reverse());
+  assert.deepEqual(a, b, 'the order of the list does not matter'); assert.deepEqual(cageOf(MODS), a, 'deterministic');
   assert.equal(Object.keys(a.lay).length, MODS.length, 'every part has its tile');
   const used = new Set(MODS.flatMap((m) => m.i));
   for (const m of MODS) {
@@ -361,41 +361,41 @@ scenario('cube placement: deterministic, one tile per part, the face by the rule
   }
   assert.equal(a.R, Math.max(RMIN, Math.ceil(Math.sqrt(Math.max(...Object.values(by).map((t) => t.length))))), 'R from the fullest face');
 });
-scenario('cube build: the style is its own, the tiles face the centre, the eye is the origin, the radius derives from the edge, and an unknown style is still the station', () => {
-  const b = buildParts(CUBEV); assert.equal(b.style, 'cube'); assert.equal(b.parts.length, MODS.length); assert.equal(buildParts({ mods: MODS, style: 'nope' }).style, 'station');
-  assert.ok(Math.abs(b.radius - CUBE * Math.sqrt(3)) < 1e-9);
+scenario('cage build: the style is its own, the tiles face the centre, the eye is the origin, the radius derives from the edge, and an unknown style is still the station', () => {
+  const b = buildParts(CAGEV); assert.equal(b.style, 'cage'); assert.equal(b.parts.length, MODS.length); assert.equal(buildParts({ mods: MODS, style: 'nope' }).style, 'station');
+  assert.ok(Math.abs(b.radius - CAGE * Math.sqrt(3)) < 1e-9);
   for (const p of b.parts) for (const f of p.faces) { const mid = f.v.reduce((s, q) => s.map((c, i) => c + q[i] / f.v.length), [0, 0, 0]); assert.ok(f.n[0] * -mid[0] + f.n[1] * -mid[1] + f.n[2] * -mid[2] > 0, p.m.n + ': the tile faces the centre'); assert.equal(f.mi, p.mi); }
-  const { sc } = canvas(); sc.set(CUBEV); assert.ok(sc.inside(), 'the default camera stands in the cube'); assert.equal(basis(sc.cam).eye[0], 0); assert.equal(basis(sc.cam).eye[2], 0);
+  const { sc } = canvas(); sc.set(CAGEV); assert.ok(sc.inside(), 'the default camera stands in the cage'); assert.equal(basis(sc.cam).eye[0], 0); assert.equal(basis(sc.cam).eye[2], 0);
 });
 const tileH = (n) => {   // the projected height (as a share of the canvas) of one tile, looked at from the centre at its wall
-  const mods = Array.from({ length: n }, (_, i) => mod('m' + i, { k: 'pack', i: i ? ['m' + (i - 1)] : [], u: [] })), v = { mods, style: 'cube' }, { sc } = canvas(); sc.set(v);
+  const mods = Array.from({ length: n }, (_, i) => mod('m' + i, { k: 'pack', i: i ? ['m' + (i - 1)] : [], u: [] })), v = { mods, style: 'cage' }, { sc } = canvas(); sc.set(v);
   const p = sc.built.parts[Math.floor(n / 2)], e = basis(sc.cam).eye, t = p.top.map((c, i) => c - e[i]), l = Math.hypot(...t), cam = { ...sc.cam, yaw: Math.atan2(t[0], t[2]) + Math.PI, pitch: Math.asin(-t[1] / l) };
   const ys = p.faces[0].v.map((q) => project(cam, 900, 600, q)[1]); return { h: (Math.max(...ys) - Math.min(...ys)) / 600, fov: sc.cam.fov, R: sc.built.R };
 };
-scenario('cube: the tile keeps about the same size on every level (3 parts and 30 parts), the field of view is derived from the grid, never from the wheel; every part is reached by turning and is the pick at the crosshair-free centre', () => {
+scenario('cage: the tile keeps about the same size on every level (3 parts and 30 parts), the field of view is derived from the grid, never from the wheel; every part is reached by turning and is the pick at the crosshair-free centre', () => {
   const small = tileH(3), big = tileH(30), huge = tileH(120);
   for (const r of [small, big, huge]) assert.ok(r.h > 0.15 && r.h < 0.45, 'a tile is about a third of the height: ' + JSON.stringify(r));
   assert.ok(small.h / big.h < 1.25 && big.h / small.h < 1.25 && huge.h / big.h < 1.25 && big.h / huge.h < 1.25, 'within a ratio of 1.25 across levels: ' + [small.h, big.h, huge.h]);
   assert.ok(Math.abs(small.h - TILE_H) < 0.08, 'near TILE_H');
-  const { sc } = canvas(); sc.set(CUBEV); const W = 900, H = 600, ctx = new Proxy({}, { get: (_, p) => (p === 'measureText' ? (t) => ({ width: t.length * 6 }) : () => {}), set: () => true });
+  const { sc } = canvas(); sc.set(CAGEV); const W = 900, H = 600, ctx = new Proxy({}, { get: (_, p) => (p === 'measureText' ? (t) => ({ width: t.length * 6 }) : () => {}), set: () => true });
   for (const p of sc.built.parts) {
     const e = basis(sc.cam).eye, t = p.top.map((c, i) => c - e[i]), l = Math.hypot(...t), cam = { ...sc.cam, yaw: Math.atan2(t[0], t[2]) + Math.PI, pitch: Math.asin(-t[1] / l) };
-    const q = render(ctx, sc.built, CUBEV, cam, W, H), hit = [...q.hits].reverse().find((h) => pointIn(h.poly, W / 2, H / 2));
+    const q = render(ctx, sc.built, CAGEV, cam, W, H), hit = [...q.hits].reverse().find((h) => pointIn(h.poly, W / 2, H / 2));
     assert.ok(hit && hit.mi === p.mi, p.m.n + ' is under the centre when turned to it');
   }
 });
-scenario('cube: the wheel un-layers in steps (one notch, one level step; never a zoom; the eye stays at the origin); out from a deeper level is one Back', () => {
-  const opened = []; const t = canvas(); t.sc.opt.onopen = (x) => opened.push(x); t.sc.set(CUBEV); t.flush(); const c0 = JSON.stringify(t.sc.cam), W = (dy) => t.ev.wheel({ deltaY: dy, preventDefault() {}, clientX: 450, clientY: 300 });
+scenario('cage: the wheel un-layers in steps (one notch, one level step; never a zoom; the eye stays at the origin); out from a deeper level is one Back', () => {
+  const opened = []; const t = canvas(); t.sc.opt.onopen = (x) => opened.push(x); t.sc.set(CAGEV); t.flush(); const c0 = JSON.stringify(t.sc.cam), W = (dy) => t.ev.wheel({ deltaY: dy, preventDefault() {}, clientX: 450, clientY: 300 });
   const pk = t.sc.pickAt; t.sc.pickAt = () => 2;
   W(-WHEEL / 2); assert.equal(opened.length, 0, 'half a notch is no step'); W(-WHEEL / 2); assert.deepEqual(opened, [MODS[2].n], 'one notch in = through the wall of the part under the pointer');
   W(-WHEEL); W(-WHEEL); assert.equal(opened.length, 1, 'a fast spin is one step until the new level arrives');
   assert.equal(JSON.stringify(t.sc.cam), c0, 'the wheel did not zoom: no field-of-view or distance change'); W(WHEEL); assert.equal(opened.length, 1, 'wheel out at the project level does nothing');
-  t.sc.set({ ...CUBEV, depth: 1 }); t.sc.pickAt = () => -1; W(-WHEEL); assert.equal(opened.length, 1, 'in on empty space: nothing'); W(WHEEL); assert.deepEqual(opened.slice(1), [null], 'out from a deeper level: one Back');
-  t.sc.set({ ...CUBEV, depth: 1 }); W(WHEEL); assert.equal(opened.length, 3, 'the next level (a set) allows the next step'); t.sc.pickAt = pk;
+  t.sc.set({ ...CAGEV, depth: 1 }); t.sc.pickAt = () => -1; W(-WHEEL); assert.equal(opened.length, 1, 'in on empty space: nothing'); W(WHEEL); assert.deepEqual(opened.slice(1), [null], 'out from a deeper level: one Back');
+  t.sc.set({ ...CAGEV, depth: 1 }); W(WHEEL); assert.equal(opened.length, 3, 'the next level (a set) allows the next step'); t.sc.pickAt = pk;
   const o = canvas(); o.sc.set({ mods: MODS }); o.flush(); const f0 = o.sc.cam.fov; o.ev.wheel({ deltaY: -200, preventDefault() {}, clientX: 450, clientY: 300 }); assert.ok(o.sc.cam.fov < f0, 'the station keeps its smooth wheel zoom');
 });
-scenario('cube: cables are straight lines between tiles; a selection lights its own', () => {
-  const b = buildParts(CUBEV), sel = pipesOf(b, { ...CUBEV, sel: 'pack_3' });
+scenario('cage: cables are straight lines between tiles; a selection lights its own', () => {
+  const b = buildParts(CAGEV), sel = pipesOf(b, { ...CAGEV, sel: 'pack_3' });
   assert.ok(sel.length >= 2 && sel.every((c) => c.pts.length === 2), 'two points each'); assert.ok(sel.some((c) => c.kind === 'out') && sel.some((c) => c.kind === 'in'));
 });
 console.log(n + ' scenarios passed');

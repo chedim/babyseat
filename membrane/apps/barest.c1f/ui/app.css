@@ -305,9 +305,9 @@ code.md-code { font: .92em var(--mono); background: rgb(127 127 127 / .18); padd
 .nv-headline { position: absolute; left: 0; right: 0; bottom: 4px; text-align: center; font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: var(--warn); }
 .nv-headline[hidden] { display: none; }
 .nowview[data-surround] .nv-head { display: none; }
-/* the cube surround (docs/babyide.md, "The cube style"): the chat is a compact box in the bottom-left corner so the middle of the screen is the view; the corner's legend, Look group and filter chips are not shown. PROPOSALS, NOT APPROVED: 380 px / 90 vw wide, 46 vh high (at most 420 px), 16 px from the edges */
-.nowview[data-surround=cube] .nv-main { left: 16px; top: auto; bottom: 16px; transform: none; width: min(380px, 90vw); height: 46vh; max-height: 420px; }
-.nowview[data-surround=cube] .ide-corner { display: none; }
+/* the cage surround (docs/babyide.md, "The cage style"): the chat is a compact box in the bottom-left corner so the middle of the screen is the view; the corner's legend, Look group and filter chips are not shown. PROPOSALS, NOT APPROVED: 380 px / 90 vw wide, 46 vh high (at most 420 px), 16 px from the edges */
+.nowview[data-surround=cage] .nv-main { left: 16px; top: auto; bottom: 16px; transform: none; width: min(380px, 90vw); height: 46vh; max-height: 420px; }
+.nowview[data-surround=cage] .ide-corner { display: none; }
 .nv-headcells { position: absolute; inset: 0; width: 100%; height: 100%; display: block; user-select: none; -webkit-user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; pointer-events: none; }   /* the art cannot be selected, dragged or touched (docs/console-face.md 5g); the caption and the head's own box keep theirs */
 .nv-main.nv-voice { height: 68vh; border-color: transparent; background: none; box-shadow: none; backdrop-filter: none; }
 .nv-composer.nv-voice textarea, .nv-composer.nv-voice .nv-send { visibility: hidden; }

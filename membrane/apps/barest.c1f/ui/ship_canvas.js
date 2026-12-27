@@ -11,7 +11,7 @@
 const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 // PROPOSALS, NOT APPROVED (docs/babyide.md): a grid cell, the tallest room, the lane of the cables, how many cables and names are drawn at rest
 /** the styles of the surround (docs/babyide.md, "The styles of the surround"): the floors a style has (PROPOSALS) and whether it wraps the rooms in a facade; an unknown style is the station */
-export const STYLES = { station: { levels: 3 }, building: { levels: 5 }, cube: { cube: true } };   // the styles differ only by the floors; the grid (slabs, facade, parapet) is its own switch, `v.grid`
+export const STYLES = { station: { levels: 3 }, building: { levels: 5 }, cage: { cage: true } };   // the styles differ only by the floors; the grid (slabs, facade, parapet) is its own switch, `v.grid`
 export const styleOf = (x) => (Object.prototype.hasOwnProperty.call(STYLES, x) ? x : 'station');
 const PULL = 2.4;   // PROPOSAL: the pull of one cell towards a module imported by one other module
 export const CELL = 3.2, HMAX = 3.0, FLOOR = 3.4, SPAN = 20, NEAR_PIPES = 24, NEAR_NAMES = 14;
@@ -269,41 +269,41 @@ function buildShell(parts, lay) {
 }
 
 
-// ---- the cube style (docs/babyide.md, "The cube style"): every part is a tile on an inner face of a cube around the eye; the faces are covered exactly ----
-export const CUBE = 10;   // PROPOSAL, NOT APPROVED: the half-edge of the cube (it only scales the picture: the radius is the corner's distance)
+// ---- the cage style (docs/babyide.md, "The cage style"): every part is a tile on an inner face of a cage around the eye; the faces are covered exactly ----
+export const CAGE = 10;   // PROPOSAL, NOT APPROVED: the half-edge of the cage (it only scales the picture: the radius is the corner's distance)
 export const RMIN = 4, TILE_H = 1 / 3, WHEEL = 100, EASE = 12;   // PROPOSALS, NOT APPROVED: the fewest cells to a face's edge, a tile's height as a share of the canvas, the wheel delta of one step (a notch), the frames of a step's move
 const STRIP = 0.1;   // PROPOSAL, NOT APPROVED: the state strip along the bottom of a tile, as a share of its height
-/** the face of a point (u, v in -H..H) of each cube face: u runs to the viewer's right, v up (floor and ceiling: v runs away from the viewer standing at the front) */
-const FACE = { front: (u, v) => [u, v, -CUBE], right: (u, v) => [CUBE, v, u], back: (u, v) => [-u, v, CUBE], left: (u, v) => [-CUBE, v, -u], floor: (u, v) => [u, -CUBE, -v], ceiling: (u, v) => [u, CUBE, -v] };
+/** the face of a point (u, v in -H..H) of each cage face: u runs to the viewer's right, v up (floor and ceiling: v runs away from the viewer standing at the front) */
+const FACE = { front: (u, v) => [u, v, -CAGE], right: (u, v) => [CAGE, v, u], back: (u, v) => [-u, v, CAGE], left: (u, v) => [-CAGE, v, -u], floor: (u, v) => [u, -CAGE, -v], ceiling: (u, v) => [u, CAGE, -v] };
 /** where each part's tile is: the face by the rule (nobody imports it and it imports: ceiling; it imports nothing and is imported: floor; else the wall of its kind), the order by import depth then name, the rows share the height and the tiles of a row its width */
-export function cubeOf(mods) {
+export function cageOf(mods) {
   const { dep } = depthsOf(mods), used = new Set(mods.flatMap((m) => m.i || [])), on = {}, lay = {}, rest = [], KO = ['n', 'e', 's', 'w'], walls = ['front', 'right', 'back', 'left'];
   for (const m of mods) { const imp = (m.i || []).length > 0, f = !used.has(m.n) && imp ? 'ceiling' : used.has(m.n) && !imp ? 'floor' : null; if (f) (on[f] = on[f] || []).push(m); else rest.push(m); }
   rest.sort((a, b) => KO.indexOf(wingOf(a)[1]) - KO.indexOf(wingOf(b)[1]) || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));   // the rest in the kind order (peers, packs, engine, apps), cut into four runs of equal count: the walls are even and a kind stays together
   rest.forEach((m, i) => { const f = walls[Math.floor((i * 4) / rest.length)]; (on[f] = on[f] || []).push(m); });
-  const R = Math.max(RMIN, Math.ceil(Math.sqrt(Math.max(1, ...Object.values(on).map((x) => x.length))))), w = (2 * CUBE) / R;
+  const R = Math.max(RMIN, Math.ceil(Math.sqrt(Math.max(1, ...Object.values(on).map((x) => x.length))))), w = (2 * CAGE) / R;
   for (const [f, ms] of Object.entries(on)) {   // the same R x R grid on every face; the block of rows is centred, and the last row's tiles are
     ms.sort((a, b) => dep.get(a.n) - dep.get(b.n) || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));
     const rows = Math.ceil(ms.length / R), r0 = (R - rows) / 2;
-    ms.forEach((m, i) => { const r = Math.floor(i / R), k = r === rows - 1 ? ms.length - r * R : R, c = i % R, u0 = -CUBE + w * (c + (R - k) / 2), v0 = -CUBE + w * (r0 + r); lay[m.n] = { face: f, u0, u1: u0 + w, v0, v1: v0 + w, ...centreOf(f, u0, u0 + w, v0, v0 + w) }; });
+    ms.forEach((m, i) => { const r = Math.floor(i / R), k = r === rows - 1 ? ms.length - r * R : R, c = i % R, u0 = -CAGE + w * (c + (R - k) / 2), v0 = -CAGE + w * (r0 + r); lay[m.n] = { face: f, u0, u1: u0 + w, v0, v1: v0 + w, ...centreOf(f, u0, u0 + w, v0, v0 + w) }; });
   }
-  return { lay, H: CUBE, R, fov: Math.max(FOV_MIN, Math.min(FOV_MAX, 2 * Math.atan(1 / (R * TILE_H)))) };
+  return { lay, H: CAGE, R, fov: Math.max(FOV_MIN, Math.min(FOV_MAX, 2 * Math.atan(1 / (R * TILE_H)))) };
 }
 const centreOf = (f, u0, u1, v0, v1) => { const [x, y, z] = FACE[f]((u0 + u1) / 2, (v0 + v1) / 2); return { x, y, z }; };
-function buildCube(v, mods) {
-  const { lay, R, fov } = cubeOf(mods), radius = CUBE * Math.sqrt(3), parts = mods.map((m, mi) => {
+function buildCage(v, mods) {
+  const { lay, R, fov } = cageOf(mods), radius = CAGE * Math.sqrt(3), parts = mods.map((m, mi) => {
     const t = lay[m.n], st = m.s || 'stable', col = HULL[st] || HULL.stable, acc = hexRgb(ACCENT[st] || ACCENT.stable), ctr = [t.x * 2, t.y * 2, t.z * 2], faces = [];
     const quad = (v0, v1) => [FACE[t.face](t.u0, v0), FACE[t.face](t.u1, v0), FACE[t.face](t.u1, v1), FACE[t.face](t.u0, v1)], cut = t.v0 + (t.v1 - t.v0) * STRIP;
     face(faces, ctr, quad(t.v0, t.v1), col, { mi, st: BG });   // a dark seam round the tile tells the tiles apart (no gap: the tiles still cover the face)
     face(faces, ctr, quad(t.v0, cut), acc, { mi, em: true });
     return { m, mi, marks: marksOf(v, m.n), faces, lines: [], top: [t.x, t.y, t.z], h: 0 };
   });
-  return { parts, lay, style: 'cube', radius, cam: { ...CAM0, dist: radius / Math.tan(FOV_MIN / 2), inb: INSIDE * radius }, core: null, cube: true, R, fov, depth: (v && v.depth) | 0, frame: { rooms: parts.length, corridors: 0, supports: [], faces: [] } };
+  return { parts, lay, style: 'cage', radius, cam: { ...CAM0, dist: radius / Math.tan(FOV_MIN / 2), inb: INSIDE * radius }, core: null, cage: true, R, fov, depth: (v && v.depth) | 0, frame: { rooms: parts.length, corridors: 0, supports: [], faces: [] } };
 }
 
 /** the rooms of a value: one per module, with its faces and lines at its place; the corridors in `frame`; the derived camera and the hole */
 export function buildParts(v) {
-  const mods = (v && v.mods) || [], style = styleOf(v && v.style); if (STYLES[style].cube) return buildCube(v, mods);
+  const mods = (v && v.mods) || [], style = styleOf(v && v.style); if (STYLES[style].cage) return buildCage(v, mods);
   const plan = planOf(mods, style), lay = plan.lay;
   const parts = mods.map((m, mi) => ({ m, mi, marks: marksOf(v, m.n), ...buildPart(m, lay[m.n], { mi, pod: !!m.w }) }));
   const cor = corridors(parts, lay), supports = new Set(), occ = new Set(parts.map((p) => lay[p.m.n].i + ',' + lay[p.m.n].j + ',' + lay[p.m.n].k)), blocks = [];
@@ -328,10 +328,10 @@ const pathLen = (pts) => pts.reduce((s, p, k) => (k ? s + Math.hypot(...sub(p, p
 /** the cables to draw: {from, to, kind: out|in|rest|hover, pts, w, alpha, arrow}; an arrow points at the module that is imported, only for the selected room's own cables */
 export function pipesOf(built, v, hover = -1, N = NEAR_PIPES) {
   const by = new Map(built.parts.map((p) => [p.m.n, p])), sel = v && v.sel, hv = hover >= 0 && built.parts[hover] ? built.parts[hover].m.n : null, links = [], seen = new Set(), top = Math.max(0, ...built.parts.map((p) => p.top[1]));
-  for (const p of built.parts) for (const t of p.m.i || []) { const q = by.get(t), k = p.m.n + '>' + t; if (q && !seen.has(k)) { seen.add(k); links.push({ p, q, len: pathLen(built.cube ? [p.top, q.top] : route(p, q, top, built.core)) }); } }
+  for (const p of built.parts) for (const t of p.m.i || []) { const q = by.get(t), k = p.m.n + '>' + t; if (q && !seen.has(k)) { seen.add(k); links.push({ p, q, len: pathLen(built.cage ? [p.top, q.top] : route(p, q, top, built.core)) }); } }
   const rest = [], out = [];
   for (const l of links) {
-    const from = l.p.m.n, to = l.q.m.n, mine = sel && (from === sel || to === sel), pts = built.cube ? [l.p.top, l.q.top] : route(l.p, l.q, top, built.core, mine ? out.length * 0.35 : null);   // each of the selected room's cables has its own lane
+    const from = l.p.m.n, to = l.q.m.n, mine = sel && (from === sel || to === sel), pts = built.cage ? [l.p.top, l.q.top] : route(l.p, l.q, top, built.core, mine ? out.length * 0.35 : null);   // each of the selected room's cables has its own lane
     if (sel && from === sel) out.push({ from, to, kind: 'out', pts, w: 3.2, alpha: 0.95, arrow: true });
     else if (sel && to === sel) out.push({ from, to, kind: 'in', pts, w: 3.2, alpha: 0.95, arrow: true });
     else if (hv && (from === hv || to === hv)) out.push({ from, to, kind: 'hover', pts, w: 1.5, alpha: 0.5, arrow: false });
@@ -413,7 +413,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1) {
   for (const i of order) {
     const p = built.parts[i], s = project(cam, W, H, [p.top[0], p.top[1] + 0.2, p.top[2]], B); if (!s) continue;
     const t = p.m.n, w = (ctx.measureText ? ctx.measureText(t).width : t.length * 6.5) + 10, hot = i === hover || i === si;
-    if (!hot && shown >= NEAR_NAMES && !built.cube) continue;   // in the cube every tile in view says its name
+    if (!hot && shown >= NEAR_NAMES && !built.cage) continue;   // in the cage every tile in view says its name
     if (!hot && taken.some((r) => s[0] - w / 2 < r[2] && s[0] + w / 2 > r[0] && s[1] - 22 < r[3] && s[1] - 5 > r[1])) continue;
     taken.push([s[0] - w / 2, s[1] - 22, s[0] + w / 2, s[1] - 5]); if (!hot) shown++;
     ctx.fillStyle = hot ? 'rgba(10,15,22,.95)' : 'rgba(10,15,22,.7)'; ctx.fillRect(s[0] - w / 2, s[1] - 22, w, 17);
@@ -475,7 +475,7 @@ export class ShipCanvas {
   set(v) {
     const was = this.v && this.v.sel; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
     this.passing = false; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv;
-    if (this.built) { this.fit = this.built.cam; if (!this.touched || (this.style && this.style !== this.built.style)) { this.cam = this.centre(); this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; if (this.built.cube && was0 !== undefined && lv !== was0 && this.inside()) this.startEase(lv > was0 ? FOV_MIN : FOV_MAX); }   // the camera is derived from the cells; a person's own orbit or zoom is kept
+    if (this.built) { this.fit = this.built.cam; if (!this.touched || (this.style && this.style !== this.built.style)) { this.cam = this.centre(); this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; if (this.built.cage && was0 !== undefined && lv !== was0 && this.inside()) this.startEase(lv > was0 ? FOV_MIN : FOV_MAX); }   // the camera is derived from the cells; a person's own orbit or zoom is kept
     this.draw();
     if (this.built && (this.v.sel || null) !== (was || null) && (this.opt.raf || globalThis.requestAnimationFrame)) {
       if (this.v.sel) { this.back = 0; this.unc = 120; this.stepUncover(); }
@@ -485,12 +485,12 @@ export class ShipCanvas {
   /** a step between levels is ONE short move: the field of view eases from the end the eye came through to the new level's own, a frame at a time, only while it runs */
   startEase(from) { this.ease = { from, n: EASE, i: 0 }; this.cam.fov = from; this.invalidate(); this.raf(() => this.stepEase()); }
   stepEase() {
-    const e = this.ease; if (!e || !this.built || !this.built.cube) { this.ease = null; return; }
+    const e = this.ease; if (!e || !this.built || !this.built.cage) { this.ease = null; return; }
     e.i++; const k = e.i / e.n, s = k * k * (3 - 2 * k); this.cam.fov = e.from + (this.built.fov - e.from) * Math.min(1, s); if (e.i >= e.n) { this.cam.fov = this.built.fov; this.ease = null; }
     this.invalidate(); if (this.ease) this.raf(() => this.stepEase());
   }
   /** the default camera: standing in the centre (the pivot is the eye), looking out, at the starting field of view */
-  centre() { if (this.built.cube) return { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, u: 0, dist: 0, fov: this.built.fov };
+  centre() { if (this.built.cage) return { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, u: 0, dist: 0, fov: this.built.fov };
     const u = (FOV0 - FOV_MIN) / (FOV_MAX - FOV_MIN), c = { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, u }; return { ...c, ...zoomOf(u, this.fit.dist, this.built.radius) }; }
   /** the camera is inside the building: under the inside bound (a fraction of its radius) */
   inside() { return !!(this.cam.inb && this.cam.dist < this.cam.inb); }
@@ -579,9 +579,9 @@ export class ShipCanvas {
     const d = this.down; this.down = null;
   }
   pleave() { this.down = null; this.ptr = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
-  /** the wheel: inside a cube it UN-LAYERS in steps (docs/babyide.md, "The wheel un-layers"); anywhere else it zooms */
+  /** the wheel: inside a cage it UN-LAYERS in steps (docs/babyide.md, "The wheel un-layers"); anywhere else it zooms */
   wheel(dy) {
-    if (!(this.built && this.built.cube && this.inside())) { this.zoom(dy); return; }
+    if (!(this.built && this.built.cage && this.inside())) { this.zoom(dy); return; }
     this.wacc = (this.wacc || 0) + dy; if (Math.abs(this.wacc) < WHEEL) return;
     const dir = Math.sign(this.wacc); this.wacc = 0; this.step(dir);
   }

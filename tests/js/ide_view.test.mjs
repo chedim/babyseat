@@ -126,7 +126,7 @@ const SHIP = 'DomNode:ide:ship';
 const home = () => { const w = world(); w.open(); w.tick(); w.reply(DATA); w.tick(0.1); return w; };
 scenario('the station is the surround of the home panel: a canvas under the chat, the graph scene hidden, ONE value', () => {
   const w = home(); const sh = w.n('Shell:main');
-  assert.equal(sh.view, 'now'); assert.equal(w.n('Nav:now').title, undefined, 'home is not a tab'); assert.equal(w.n('NowView:main').surround, 'station'); assert.equal(w.n('DomNode:now:world').hidden, true); assert.ok(w.n('DomNode:now:world').scene == null, 'no graph scene is written behind the station');
+  assert.equal(sh.view, 'now'); assert.equal(w.n('Nav:now').title, undefined, 'home is not a tab'); assert.equal(w.n('NowView:main').surround, 'cage'); assert.equal(w.n('DomNode:now:world').hidden, true); assert.ok(w.n('DomNode:now:world').scene == null, 'no graph scene is written behind the station');
   assert.equal(w.n(SHIP).tag, 'canvas'); assert.equal(w.n(SHIP).parent, 'DomNode:now:root'); assert.match(w.n(SHIP).class, /nv-world/); assert.equal(w.n(SHIP).before, 'DomNode:now:main', 'under the centre panel'); assert.equal(w.n('DomNode:ide:sroot').parent, 'DomNode:now:root');
   const v = w.n(SHIP).ship; assert.equal(v.mods.length, 5); assert.equal(v.sel, null); assert.equal(v.pick, null);
   const b = v.mods.find((m) => m.n === 'b'); assert.deepEqual([b.l, b.s, b.w, b.i, b.u], [1, 'being rebuilt', true, ['a', 'cliffvm'], ['x']]);
@@ -136,11 +136,11 @@ scenario('the station is the surround of the home panel: a canvas under the chat
   assert.equal(w.log.slice(k).filter((e) => e.eid.startsWith('DomNode:ide:') && e.prop !== 'request').length, 0, 'the same data writes nothing to the canvas');
 });
 scenario('the style of the surround is chosen from the graph: the list is held by NowView, writing the prop redraws the canvas value without a restart, the selection stays, an unknown value is the station', () => {
-  const w = home(); assert.deepEqual(w.n('NowView:main').surrounds, ['station', 'building', 'cube']); assert.equal(w.n('NowView:main').surround_style, 'station'); assert.equal(w.n(SHIP).ship.style, 'station'); assert.equal(w.n('DomNode:now:root')['data-surround'], 'station');
+  const w = home(); assert.deepEqual(w.n('NowView:main').surrounds, ['cage', 'station', 'building']); assert.equal(w.n('NowView:main').surround_style, 'cage', 'a fresh page opens in the cage'); assert.equal(w.n(SHIP).ship.style, 'cage'); assert.equal(w.n('DomNode:now:root')['data-surround'], 'cage');
   w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); assert.equal(w.n(SHIP).ship.sel, 'a');
   w.write('NowView:main', 'surround', 'building'); assert.equal(w.n('NowView:main').surround_style, 'building'); assert.equal(w.n(SHIP).ship.style, 'building', 'the canvas is told the new style'); assert.equal(w.n(SHIP).ship.sel, 'a', 'the selection stays'); assert.equal(w.n('DomNode:now:root')['data-surround'], 'building');
   assert.equal(w.n(SHIP).ship.mods.length, 5, 'the same data'); assert.equal(w.n(SHIP).tag, 'canvas', 'the same canvas');
-  w.write('NowView:main', 'surround', 'nonsense'); assert.equal(w.n(SHIP).ship.style, 'station', 'an unknown style falls back to the station'); assert.equal(w.n(SHIP).ship.sel, 'a');
+  w.write('NowView:main', 'surround', 'nonsense'); assert.equal(w.n(SHIP).ship.style, 'cage', 'an unknown style falls back to the default, the cage'); assert.equal(w.n(SHIP).ship.sel, 'a');
   w.write('NowView:main', 'surround', 'building'); w.write('NowView:main', 'surround', 'station'); assert.equal(w.n(SHIP).ship.style, 'station');
 });
 scenario('the filter of the ship dims the others through the value', () => {
@@ -206,7 +206,7 @@ scenario('the hovered part is written to Station:main.hover (its name, none on l
 });
 
 scenario('the Look group holds the Grid chip and no style chips (the page has no control for the style: the styles stay graph-held)', () => {
-  const w = home(); assert.deepEqual(w.n('NowView:main').surrounds, ['station', 'building', 'cube']); assert.equal(w.n('DomNode:ide:styl').text, 'Look'); assert.equal(w.n('DomNode:ide:sty').role, 'group');
+  const w = home(); assert.deepEqual(w.n('NowView:main').surrounds, ['cage', 'station', 'building']); assert.equal(w.n('DomNode:ide:styl').text, 'Look'); assert.equal(w.n('DomNode:ide:sty').role, 'group');
   assert.equal(w.n('DomNode:ide:grid').parent, 'DomNode:ide:sty', 'the Grid chip is in the Look group'); assert.ok(!w.log.some((e) => String(e.eid).startsWith('DomNode:ide:sty:')), 'no style chip is made');
 });
 
@@ -216,6 +216,11 @@ scenario('a surround written from outside (the seat writes the page\'s own entit
   w.write('NowView:main', 'surround', 'station'); assert.equal(st(), 'station');
 });
 
+scenario('a surround written after the start persists: the default applies only while the value is unset, and the start setter (run again) does not override it', () => {
+  const w = home(); assert.equal(w.n('NowView:main').surround, 'cage'); w.write('NowView:main', 'surround', 'station'); w.tick(3); assert.equal(w.n('NowView:main').surround, 'station'); assert.equal(w.n(SHIP).ship.style, 'station');
+  w.write('NowView:main', 'on', false); w.tick(0.1); w.write('NowView:main', 'on', true); w.tick(3); assert.equal(w.n('NowView:main').surround, 'station', 'the start setter keeps a set value'); assert.equal(w.n('DomNode:now:root')['data-surround'], 'station');
+  w.write('NowView:main', 'surround', 'cage'); w.tick(3); assert.equal(w.n(SHIP).ship.style, 'cage');
+});
 scenario('a double-click on a part is the one action: a part with classes is ENTERED (the chat panel stays, {now, IdeIn:<module>}, its classes are the rooms), one without opens its component page; inside it selects a class (the project selection is kept); Back and Escape leave', () => {
   const w = home(); w.write(SHIP, 'opened', { id: 'b', time: w.t + 1 }); assert.equal(w.n('Shell:main').topic, 'IdeModule:b', 'no classes: the component page'); assert.equal(w.n(SHIP).ship.sel, 'b'); w.write('DomNode:shell:back', 'clicked', w.t + 2); assert.equal(w.n('Shell:main').stack.length, 0);
   w.write(SHIP, 'opened', { id: 'a', time: w.t + 3 }); const sh = w.n('Shell:main'); assert.equal(sh.view, 'now'); assert.equal(sh.topic, 'IdeIn:a'); assert.equal(sh.stack.length, 1); assert.equal(w.n('DomNode:shell:back').hidden, false, 'the shell\'s Back is shown');
