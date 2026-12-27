@@ -1,0 +1,53 @@
+# mind: a model woken only by cases, editing the graph with two verbs (first slice, #1143)
+
+Built (this slice): the pack `membrane/packs/mind.c1f` (the name `mind` is a proposal, not approved). It sits NEXT TO the reactor: the reactor stays, nothing is removed or switched, Memo is not touched. The decision it follows is the operator's (12-27) and the design is in docs/time.md ("What the model does", "Die on error"). Tests: `seat-tests/tests/mind_1143.rs`, in-process, with a FAKE model (replies fed through `LinkVal` as in `reactor_ask_1143.rs`); no inference runs anywhere.
+
+## What exists now
+
+### Cases
+A `Case:<key>` is an entity per thing that needs the model. It carries `kind`, `target`, `prop` (an `error` case), `at` (when it was opened) and these getters: `open`, `reason`, `definition`, `record`, `neighbours`, `did`, and `view` (the text the model reads). Cases are plain entities, so BabyCode can show them. A case is closed when its target stops failing or its message is answered; there is no dismiss verb. The same target that fails again opens the same case again.
+
+| kind | opened by | closed when |
+|---|---|---|
+| `error` | an entity of class `Error` (`instances('Error')`): one case per property in its `failed`, the reason is `failed[prop]` | that property is no longer in `failed` |
+| `future` | a `Future` whose `state` is `failed` (the reason is its `reason`) | the Future is not `failed` (a Future never runs again once failed, so this case stays open; it is shown once and not asked again while its view is the same) |
+| `refused` | an entity that carries `refused`, a write that was refused (below) | `refused` is cleared |
+| `message` | a person's message in `Chat:main.unanswered` | it is no longer there (the chat answered it) |
+
+What the `refused` finder can and cannot see. It reads `refused` of every LOADED entity (`instances('Entity')`), except `Future`, `Request` and `Case`. A receipt is written without waking its readers, so the finder is read again once a minute (`Mind.tick`, a proposal, not approved); a refusal is seen within that minute. An entity the engine has evicted from memory, a receipt that was cleared in between, and the refusals of a peer's entities are not seen. A refused PACK text is not a case of its own: it comes back to the model as the result of its `define` (below).
+
+What a case carries:
+- `definition`: for an `error` or `refused` case, the definition of the failing property: for the first class of the target's class list that has a `Getter:<Class>:<prop>`, its pack, its layers and its expression (`Getter.expr`), and the text of the pack when the pack is the model's own (`Pack:<name>.text`; the packs of the seat's folders are files, so for them the expression is the definition). A `future` case shows the Future's `do` write and its anchor instead.
+- `record`: the target's own stored values (every property it holds, but the failed ones, `parents` and `failed`), and when the case was opened.
+- `neighbours`: the entities named by the case's id and by the string values of the record that are ids of entities that exist, each with its class list (`Entity.summary`).
+- `did`: what the model has already done about this case and what came of it (the next section).
+
+### The wake
+`Mind:main` (made at the start) wakes the model. It asks when a case is open, nothing is in flight (`open`), the seat is not paused (`Pause:main`), the model peer is not down, and the case's `view` differs from what was last shown for it (`sent`); an unchanged case is not asked twice. The model is the chat's: `Chat:main.server` and `.settings`, the same source the reactor reads; with no `server` nothing wakes. The ask is written as the reactor writes it: `membrane::LlmMsg:mind-<n>:s` (the system text) and `:0` (the case), `LlmTool:mind-<n>:<i>` and `LlmRequest:mind-<n>`, read through `llm_peer`'s `answer`. ONE request is in flight at a time (the oldest open case first). The request carries no history: the system text and the case only.
+
+The system text says what the model has: a graph of entities whose definitions are c1f text, a case that needs it, and three tools; and what it is for: to make the case close. Its three tools:
+- `define(class, text, adopt?)`: below.
+- `remove(class)`: below.
+- `say(text)`: the reply to the person whose message is open. It writes `report` of `Chat:main`, the reactor's own reply path (`chat.c1f`, `Chat.report`), stamped with the time of the ask, so the reply answers the messages that were there when the model was asked and no later one. With nobody waiting the chat drops it.
+
+An answer in the state `error` is asked again the way the reactor asks again (`reactor.c1f`, `Reactor.pause`): the failed answers in a row, the next ask not before `retry_at` (1, 2, 4 ... 256 s, then 900 s: the reactor's numbers, copied, proposals, not approved), and a case view that changed ends the wait. `Mind:main.note` says why nothing is asked ("asks again at ..."). The result of a call comes back to the model in the NEXT view of the case (`did`), not in a conversation round: the request never has history. A define the engine refused shows the engine's own reason there.
+
+### `define(class, text, adopt)`
+One class, one pack of its own: the class and the pack share the name and the model never says "pack". `text` is the class's c1f text: its getters and setters, each getter ending in an `ELSE`; `super.<prop>` reaches what the entity's other classes give. The seat writes `Pack:<class>.text` (`PACK <class> 1` then the model's text), so the engine's own check runs and a refused text comes back as the result with the engine's reason while the old class keeps running. The pack is NOT privileged (the seat never grants it) and a class of the model's may not take the name of a pack that is not the model's (refused with a reason: the packs of the seat, and every pack that is loaded and not in `Made`): the model never changes a base class. A line of the text that defines a property of another class is refused for the same reason (one class per define). `adopt` is a list of entity ids: each one's class list gets the class FIRST (the switch). A later `define` of the same class replaces the text; the adopters keep it. `Made:<class>` records the model's class: its text, its adopters, the case it was made for, and when.
+
+### `remove(class)`
+Removes the model's pack (`Pack:<class>.text` emptied) and drops the class from its adopters, so the base is exactly as before. It leaves a tombstone `Tomb:<class>-<ms>`: the last text, the adopters, the case in flight when it was removed (`case`, and `named` true when that case named the class: its target or its definition is the class), and when. A class that is not the model's is refused with a reason.
+
+## Not built
+- Auto-death. A class that fails shows up as a case (its target carries `Error`, its definition is the model's class and its writer is shown with it), and the MODEL decides whether to fix or `remove` it. Zero tolerance is the design; nothing here kills a class by itself.
+- The reactor's replacement in Memo, and any switch of Memo to this pack.
+- A receipt-driven `Future` state (a `Future` that waits for an effect's receipt).
+- A real model run: the tests play the model.
+- The prompt is the slice's first text; it is to be read against a real model.
+
+## A scratch seat from these packs (no model, so nothing wakes)
+```
+D=$(mktemp -d)                       # a fresh folder: nothing of any other seat
+$ROOT/bin/seat-launcher --root $ROOT --store $D/seat.sqlite --data-dir $D --port 0
+```
+`$ROOT` is a dist folder made by `scripts/dist/fetch_cliffvm.sh` with this repo's `membrane/packs` and `membrane/apps` in it (docs/cliffvm.md, "Run a seat"). No `chat_server` fact is given and the chat has no `server`, so `Mind:main` asks no one: write a failing getter through the door (`entity_write` of `Pack:x.text`) and read `Case:*` with `entity_query kind:Case` to see the cases open. Give it a model only to run a real inference, which is not part of this slice.
