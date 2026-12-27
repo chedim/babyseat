@@ -575,6 +575,14 @@ export const setImageMaker = (f) => { imageMaker = f; imageCache.clear(); };
 export const IMG_DIM = 0.35;   /* PROPOSAL, NOT APPROVED: the alpha of the dark overlay under a tile's text */
 const imageOf = (svg) => { if (!svg) return null; if (!imageCache.has(svg)) imageCache.set(svg, imageMaker(svg)); const im = imageCache.get(svg); return im && im.complete !== false && (im.naturalWidth || im.width) ? im : null; };
 /** the tile's image, clipped to the tile and cover-fitted, with a dark overlay so the text stays readable */
+/** the progress bar of a part being worked on: the filled part (the regular tile background) grows from the bottom of the tile up; the rest of the tile is the state's negative colour */
+export const WORKING = new Set(['under construction', 'being rebuilt']), NEG_COL = [150, 72, 68];   /* NEG_COL: the red of the unfilled part, PROPOSAL, NOT APPROVED */
+export const progressOf = (m) => { const x = Number(m && m.pr); return Number.isFinite(x) ? Math.max(0, Math.min(1, x)) : 0; };
+function drawTileBar(ctx, pts, pr, style) {
+  if (!(pr > 0) || pts.length < 4 || !ctx.transform) return; const c = cornersOf(pts), ex = [(c.tr[0] - c.tl[0]) / 100, (c.tr[1] - c.tl[1]) / 100], ey = [(c.bl[0] - c.tl[0]) / 100, (c.bl[1] - c.tl[1]) / 100];
+  ctx.save(); ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.clip();
+  ctx.transform(ex[0], ex[1], ey[0], ey[1], c.tl[0], c.tl[1]); ctx.fillStyle = style; ctx.fillRect(0, 100 * (1 - pr), 100, 100 * pr); ctx.restore();
+}
 function drawTileImage(ctx, pts, svg) {
   const im = imageOf(svg); if (!im || pts.length < 4 || !ctx.transform) return;
   const c = cornersOf(pts), ex = [(c.tr[0] - c.tl[0]) / 100, (c.tr[1] - c.tl[1]) / 100], ey = [(c.bl[0] - c.tl[0]) / 100, (c.bl[1] - c.tl[1]) / 100], iw = im.naturalWidth || im.width, ih = im.naturalHeight || im.height, k = Math.max(100 / iw, 100 / ih), dw = iw * k, dh = ih * k;
@@ -631,7 +639,8 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     ctx.beginPath(); ctx.moveTo(d.pts[0][0], d.pts[0][1]);
     for (let i = 1; i < d.pts.length; i++) ctx.lineTo(d.pts[i][0], d.pts[i][1]);
     ctx.closePath();
-    ctx.globalAlpha = base * (isSel ? 1 : al); ctx.fillStyle = rgb(f.col, shade * hot * (isSel ? 1.25 : 1), d.dm); ctx.fill(); nf++;
+    const wk = f.tile && f.m && d.mi >= 0 && WORKING.has(f.m.s || 'stable'), lit = shade * hot * (isSel ? 1.25 : 1); ctx.globalAlpha = base * (isSel ? 1 : al); ctx.fillStyle = rgb(wk ? NEG_COL : f.col, lit, d.dm); ctx.fill(); nf++;
+    if (wk) drawTileBar(ctx, d.pts, progressOf(f.m), rgb(HULL.stable, lit, d.dm));   /* the bar: under the image, the icon and the name */
     if (f.st) { const pl = built.cage && d.mi >= 0 && built.parts[d.mi].m.p; ctx.strokeStyle = pl ? '#7d8da1' : rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; if (ctx.setLineDash) ctx.setLineDash(pl ? [6, 4] : []); ctx.stroke(); if (pl && ctx.setLineDash) ctx.setLineDash([]); }   // a planned part is a blueprint: a dashed outline (6 on, 4 off: PROPOSALS) else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
     if (f.tile) { const t = { mi: d.mi, pts: d.pts, m: f.m && d.mi < 0 ? f.m : undefined }; mine.push(t); if (!t.m) tiles.push(t); }
     if (f.tile && f.m) { const sv = f.m.img || imgByName.get(f.sub !== undefined ? f.sub : f.m.n); if (sv) drawTileImage(ctx, d.pts, sv); }   /* the tile's image under the icon, name and ring */
@@ -1010,7 +1019,7 @@ export class ShipCanvas {
     this.wlast = t;
     const key = horiz ? (dir > 0 ? 'ArrowRight' : 'ArrowLeft') : (dir > 0 ? 'ArrowDown' : 'ArrowUp'), e = { key, preventDefault() {} };
     for (let n = 0; n < steps; n++) {
-      if (hit && hit.hat && this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) this.ringKey(key, e);   /* the frame of the raised grid under the pointer */
+      if (hit && hit.hat && !this.listFocus && this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) this.ringKey(key, e);   /* the frame of the raised grid under the pointer */
       else if (this.built.menu) { if (!this.listFocus && !this.frame) this.listFocus = !!(hit && hit.grp !== undefined); this.gridKey(key, e); }   /* the scope of the FRAME (the list while it is there, else the grid, as the arrow keys); the pointer decides only while no frame exists */
     }
   }
@@ -1052,7 +1061,7 @@ export class ShipCanvas {
       if (this.opt.onpick) this.opt.onpick(n); return true; }
     if (k === ' ') { if (!this.listFocus) { const n = this.frameName(); if (n && this.opt.onbulk) { this.opt.onbulk(n); this.lastTile = { g: this.menu.g, X: (this.tape ? this.tape.to : this.menu.p) * NC + f.c, r: f.r }; } } return true; }   /* Space toggles the framed tile in the bulk set of the level (marked, counted on the floor); it selects and enters nothing */
     if (this.listFocus) {
-      if (k === 'ArrowDown') this.groupStep(1); else if (k === 'ArrowUp') this.groupStep(-1); else if (k === 'ArrowRight') { this.listFocus = false; f.c = 0; f.r = Math.min(f.r, Math.max(0, Math.ceil(onPage / NC) - 1)); } this.invalidate(); return true;
+      if (k === 'ArrowDown') this.groupStep(1); else if (k === 'ArrowUp') this.groupStep(-1); else if (k === 'ArrowRight') { this.listFocus = false; if (this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) { this.invalidate(); return true; } f.c = 0; f.r = Math.min(f.r, Math.max(0, Math.ceil(onPage / NC) - 1)); } this.invalidate(); return true;
     }
     if (k === 'ArrowRight') { if (f.c < NC - 1 && has(f.c + 1, f.r)) f.c++; else if (p < pages - 1) { if (this.tape || this.peel) return true; this.pageStep(1); const on2 = Math.min(PAGE, g.n - (p + 1) * PAGE); this.frame = { c: 0, r: Math.min(f.r, Math.max(0, Math.ceil(on2 / NC) - 1)) }; } }
     else if (k === 'ArrowLeft') { if (f.c > 0) f.c--; else if (p > 0) { if (this.tape || this.peel) return true; this.pageStep(-1); this.frame = { c: NC - 1, r: f.r }; } else this.listFocus = true; }
@@ -1111,7 +1120,8 @@ export class ShipCanvas {
       if (this.lens) { if (!cell.centre && cell.id != null && this.opt.onpick) this.opt.onpick(cell.id, true); return true; } if (cell.centre) { if (this.v.sel && this.popGeo.hats.length === 1) this.commitOpen(this.v.sel); } else if (cell.id != null && this.opt.onsub) this.opt.onsub(cell.id); return true; }
     if (k === ' ') { if (e.preventDefault) e.preventDefault(); const cell = h.cells.find((x) => x.rc.c === f.c && x.rc.r === f.r); if (cell && !cell.centre && !this.lens && cell.id != null && this.opt.onbulk) this.opt.onbulk(cell.id); return true; }   /* Space toggles the framed member in the bulk set, nothing more */
     if (!d) return false; if (e.preventDefault) e.preventDefault(); 
-    const to = h.cells.find((x) => x.rc.c === f.c + d[0] && x.rc.r === f.r + d[1]); if (to) { f.c = to.rc.c; f.r = to.rc.r; } this.invalidate(); return true;
+    const to = h.cells.find((x) => x.rc.c === f.c + d[0] && x.rc.r === f.r + d[1]); if (to) { f.c = to.rc.c; f.r = to.rc.r; } else if (k === 'ArrowLeft' && this.popGeo.hats.length === 1 && this.built.menu && !h.cells.some((x) => x.rc.c < f.c)) this.listFocus = true;   /* left of the raised grid's first column: the left-face list of this level (docs/babycode.md, "Leaving the raised grid to the left") */
+    this.invalidate(); return true;
   }
   key(e) {
     const k = e.key, c = this.cam; if (typedIn()) return; if (this.lc && !e.ctrlKey && !e.metaKey && !e.altKey && this.lensCageKey(k, e)) return true;
@@ -1128,6 +1138,7 @@ export class ShipCanvas {
       if (k.startsWith('Arrow') && e.shiftKey && this.built.menu && !(this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) && !this.listFocus) { this.blockKey(k, e); return true; }   /* Shift+arrow: the block mode (bulk set) */
       if (!(k === 'Shift')) this.anch = null;   /* any other key ends a block: the set is kept */
       if (k === '+' || k === '=') return;   // the host opens the planned-part dialog (docs/babycode.md, "Planned parts")
+      if (this.listFocus && this.built.menu && this.popGeo && this.popGeo.hats.length && this.v && this.v.sel && (k.startsWith('Arrow') || k === 'Enter')) return this.gridKey(k, e);   /* the list has the frame: it walks the groups, Right goes back into the raised grid at the same cell */
       if (this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) { const o = this.ringKey(k, e); if (o) return true; }   // a selected part: the frame lives in its raised grid
       if (this.built.menu && (k.startsWith('Arrow') || k === 'Enter' || k === ' ' || (k === 'Escape' && this.listFocus))) return this.gridKey(k, e);   // the FRAME: arrows move it over the tiles of the page, the edges flip pages, left of the first column is the group list
     }
