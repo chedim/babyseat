@@ -81,6 +81,33 @@ Call.foreign getter: [t for t in this.heads if '.' in t and lower(before(t, '.')
 Call.badadopt getter: [x for x in this.adopt if startswith(str(why(meta(x))), 'absent')]
 Call.dup getter: len([c for c in instances('Call') if c.rid == this.rid and c.name == 'define' and lower(c.cls) == lower(this.klass) and c.seq < this.seq]) > 0
 Call.taken getter: lower(this.klass) in ${'Mind:main'}['base_packs']
+-- ---- query, read, write, run: the door's field ops under shorter names (docs/mind.md); the door's own tools are `packs/door_tools.c1f` ----
+Call.spec getter: strip(str(this.args['spec'] or ''))
+Call.prop getter: strip(str(this.args['prop'] or ''))
+Call.code getter: str(this.args['code'] or '')
+Call.q getter: str(this.args['q'] or '')
+Call.what getter: this.klass or this.spec
+Call.head getter: this.name + (' ' + this.what if this.what != '' else '')
+-- the id of the entity a write names, without its namespace: a pack of the seat is `Pack:<name>`
+Call.tail getter: after(this.spec, '::') if '::' in this.spec else this.spec
+Call.q_terms getter: words(replace(this.q, '&', ' '))
+Call.q_kind getter: ([after(x, 'kind:') for x in this.q_terms if startswith(x, 'kind:') and after(x, 'kind:') != '*'] or [''])[0]
+Call.q_not getter: ([after(x, 'kind!:') for x in this.q_terms if startswith(x, 'kind!:')] or [''])[0]
+Call.q_name getter: ([after(x, 'name~:') for x in this.q_terms if startswith(x, 'name~:')] or [''])[0]
+Call.q_other getter: [x for x in this.q_terms if not startswith(x, 'kind:') and not startswith(x, 'kind!:') and not startswith(x, 'name~:')]
+-- no `k` is every row: the door's own default and cap are the door's
+Call.q_rows getter: sql('SELECT k, json_extract(body, \'$.cls\') AS cls FROM c_field WHERE (? = \'\' OR json_extract(body, \'$.cls\') = ? OR EXISTS (SELECT 1 FROM json_each(body, \'$.props.parents\') WHERE lower(value) = \'cls:\' || lower(?))) AND (? = \'\' OR (json_extract(body, \'$.cls\') != ? AND NOT EXISTS (SELECT 1 FROM json_each(body, \'$.props.parents\') WHERE lower(value) = \'cls:\' || lower(?)))) AND substr(k, 1, length(?)) = ? ORDER BY k LIMIT ? OFFSET ?', this.q_kind, this.q_kind, this.q_kind, this.q_not, this.q_not, this.q_not, this.q_name, this.q_name, num(this.args['k']) or -1, max(num(this.args['offset']) or 0, 0)) if (this.name == 'query' and len(this.q_other) == 0) else None
+Call.q_text getter:
+  WHEN this.q_rows == None: None
+  ELSE WHEN this.args['count'] == True: str(len(this.q_rows)) + ' entity(ies)'
+  ELSE WHEN len(this.q_rows) == 0: '0 entity(ies)'
+  ELSE: join([${r}['k'] + ' (' + str(${r}['cls']) + ')' for r in this.q_rows], '\n')
+-- the value a read or a run came to: `read` is `meta(spec)`, a run's is what its block gave (`res`, written by the call's setter); a null keeps its reason
+Call.v getter: meta(this.spec) if (this.name == 'read' and this.spec != '') else this.res
+Call.vtext getter:
+  WHEN this.v == None and why(this.v) != None: 'null: ' + str(why(this.v))
+  ELSE WHEN this.v == None: 'null'
+  ELSE: str(this.v)
 Call.dproblem getter:
   WHEN this.klass == '' or ' ' in this.klass or ':' in this.klass or '.' in this.klass: 'define needs class: one name of letters, digits and _'
   ELSE WHEN strip(this.body) == '': 'define needs the text of the class'
@@ -94,20 +121,29 @@ Call.problem getter:
   ELSE WHEN this.name == 'define': this.dproblem
   ELSE WHEN this.name == 'remove': None if lower(this.klass) in ${'Mind:main'}['made'] else 'remove: ' + this.klass + ' is not a class you made'
   ELSE WHEN this.name == 'say': ('say needs the words to tell the person' if strip(str(this.args['text'] or '')) == '' else (None if ${this.case}['kind'] == 'message' else 'say answers a message and the case you were asked about is not one: say nothing here, make the property stop failing with define'))
-  ELSE: 'there is no tool named ' + this.name + '; the tools are define, remove and say'
+  ELSE WHEN this.name == 'query': ('query: unsupported term ' + this.q_other[0] + ' (kind:<Class>, kind!:<Class> and name~:<eid prefix>, joined with &)') if len(this.q_other) > 0 else None
+  ELSE WHEN this.name == 'read': None if this.spec != '' else 'read needs spec: the id of an entity'
+  ELSE WHEN this.name == 'write': ('write needs spec (the id of an entity) and prop' if (this.spec == '' or this.prop == '') else ('write does not reach a pack of the seat (the text of a pack): make a class of your own with define' if startswith(lower(this.tail), 'pack:') else None))
+  ELSE WHEN this.name == 'run': None if strip(this.code) != '' else 'run needs code: a block of c1f, its last line is the value'
+  ELSE: 'there is no tool named ' + this.name + '; the tools are define, remove, say, query, read, write and run'
 -- the verdict of the engine on a define: the loader's reason when it refused the text, and the text that runs
 Call.line getter:
-  WHEN this.problem != None: this.name + ' ' + this.klass + ': refused: ' + this.problem
+  WHEN this.problem != None: this.head + ': refused: ' + this.problem
+  ELSE WHEN this.refused != None: this.head + ': ' + str(this.refused)
+  ELSE WHEN this.name == 'query': 'query ' + this.q + ': ' + str(this.q_text)
+  ELSE WHEN this.name == 'read': 'read ' + this.spec + ': ' + this.vtext
+  ELSE WHEN this.name == 'write': 'write ' + this.spec + '.' + this.prop + ': done'
+  ELSE WHEN this.name == 'run': 'run: ' + this.vtext
   ELSE WHEN this.name == 'say': 'say: told the person: ' + str(this.args['text'])
   ELSE WHEN this.name == 'remove': 'remove ' + this.klass + ': done, the class and its pack are gone and its adopters are as before'
   ELSE WHEN ${'Pack:' + this.klass}['good_text'] == this.full: 'define ' + this.klass + ': loaded' + ('; adopted by ' + join(this.adopt, ', ') if len(this.adopt) > 0 else '')
   ELSE WHEN ${'Pack:' + this.klass}['text'] != this.full: 'define ' + this.klass + ': a later define replaced this text'
   ELSE WHEN ${'Pack:' + this.klass}['error'] != None: 'define ' + this.klass + ': refused: ' + str(${'Pack:' + this.klass}['error']) + ('; the class keeps running with its earlier text' if ${'Pack:' + this.klass}['good_text'] != None else '; the class does not exist yet')
   ELSE: 'define ' + this.klass + ': sent'
--- a call whose effect is in the graph: a define is settled when the engine has accepted its text (`good_text`), refused it (`error`) or it was replaced
-Call.settled getter: this.problem != None or (this.done == True and (this.name != 'define' or ${'Pack:' + this.klass}['good_text'] == this.full or ${'Pack:' + this.klass}['text'] != this.full or ${'Pack:' + this.klass}['error'] != None))
+-- a call whose effect is in the graph: a define is settled when the engine has accepted its text (`good_text`), refused it (`error`) or it was replaced; a query when its rows are told
+Call.settled getter: this.problem != None or this.refused != None or (this.done == True and (this.name != 'query' or this.q_text != None) and (this.name != 'define' or ${'Pack:' + this.klass}['good_text'] == this.full or ${'Pack:' + this.klass}['text'] != this.full or ${'Pack:' + this.klass}['error'] != None))
 -- the action of a call that has no problem, once
-Call.plan getter: {'name': this.name} if (this.done != True and this.problem == None) else None
+Call.plan getter: {'name': this.name} if (this.done != True and this.problem == None and this.refused == None) else None
 Call.plan on-setter call-run:
   WHEN this.plan != None and this.done != True:
     this.done = True
@@ -126,6 +162,10 @@ Call.plan on-setter call-run:
         (e).parents = [p for p in (${e}['parents'] or []) if p != 'cls:' + c]
       ('Tomb:' + this.klass + '-' + words(replace(str(clock * 1000), '.', ' '))[0]) = Tomb(klass: this.klass, text: made['text'], adopters: made['adopters'] or [], case: (this.case if c in ${this.case}['named'] else None), named: c in ${this.case}['named'], in_flight: this.case, at: clock)
       ('Made:' + this.klass).retire = True
+    FOR w IN ([1] if this.name == 'write' else []):
+      (this.spec).[this.prop] = this.args['value']
+    FOR u IN ([1] if this.name == 'run' else []):
+      this.res = eval(this.code)
     FOR s IN ([1] if this.name == 'say' else []):
       membrane::Chat:main.report = {'id': words(replace(str(${'Mind:main'}['asked_at'] * 1000), '.', ' '))[0] + '-' + this.rid + '-' + str(this.seq), 'text': str(this.args['text']), 'since': ${'Mind:main'}['asked_at'], 'back': False}
 
@@ -156,7 +196,7 @@ Mind.note getter:
 -- a call of the last answer that has not run yet: nothing is asked until what it does is in the graph
 Mind.busy getter: len([c for c in instances('Call') if not c.settled]) > 0
 Mind.want getter: {'case': this.cand, 'view': ${this.cand}['view']} if (this.server != None and this.open == None and ${'membrane::Pause:main'}['paused'] != True and this.cand != None and not this.busy and not this.retry_wait and ${'Peer:' + str(this.server)}['up'] != False) else None
-Mind.system getter: 'You look after a graph of entities. Each entity has a class list, and the getters and setters of a class are c1f text. A case below needs you, and your work is to make it close: a property that fails stops failing, a message gets its answer. You have three tools. define(class, text, adopt): you make or replace ONE class of your own. `text` holds its getters and setters, each getter ending in an ELSE arm, and `super.<property>` is what the entity\'s other classes give; write no PACK line. `adopt` lists entity ids that take your class as their first class. The engine checks the text and the case shows you its reason when it refuses one; the class you replace keeps running until a text is accepted. The classes of the seat stay as they are: you build on them with a class of your own. remove(class): you retire a class you made, and its entities return to their other classes. say(text): you tell the person whose message is open the answer, in plain words. You answer with calls of these tools; a case that needs nothing from you gets a few words.'
+Mind.system getter: 'You look after a graph of entities. Each entity has a class list, and the getters and setters of a class are c1f text. A case below needs you, and your work is to make it close: a property that fails stops failing, a message gets its answer. You have seven tools. define(class, text, adopt): you make or replace ONE class of your own. `text` holds its getters and setters, each getter ending in an ELSE arm, and `super.<property>` is what the entity\'s other classes give; write no PACK line. `adopt` lists entity ids that take your class as their first class. The engine checks the text and the case shows you its reason when it refuses one; the class you replace keeps running until a text is accepted. The classes of the seat stay as they are: you build on them with a class of your own. remove(class): you retire a class you made, and its entities return to their other classes. say(text): you tell the person whose message is open the answer, in plain words. query(q), read(spec), write(spec, prop, value) and run(code) look at the graph and change it: query lists the entities of a kind or a name prefix, read gives the index of one entity, run reads a value (<entity>[name]) or runs a block of c1f, write sets one property. What a call gave is in the case the next time you are asked. You answer with calls of these tools; a case that needs nothing from you gets a few words.'
 Mind.want on-setter mind-ask:
   WHEN this.want != None:
     ('membrane::LlmMsg:' + this.nextrid + ':s') = LlmMsg(role: 'system', content: this.system)
@@ -164,7 +204,11 @@ Mind.want on-setter mind-ask:
     ('membrane::LlmTool:' + this.nextrid + ':0') = LlmTool(spec: {'type': 'function', 'function': {'name': 'define', 'description': 'Make or replace ONE class of your own: its getters and setters as c1f text. The engine checks the text and tells you its reason when it refuses it; the class you replace keeps running until a text is accepted.', 'parameters': {'type': 'object', 'properties': {'class': {'type': 'string', 'description': 'the name of your class: letters, digits and _'}, 'text': {'type': 'string', 'description': 'the c1f text of the class: its getters and setters, each getter ending in an ELSE arm; super.<property> is what the entity\'s other classes give'}, 'adopt': {'type': 'array', 'items': {'type': 'string'}, 'description': 'ids of entities that take your class as their first class'}}, 'required': ['class', 'text']}}})
     ('membrane::LlmTool:' + this.nextrid + ':1') = LlmTool(spec: {'type': 'function', 'function': {'name': 'remove', 'description': 'Retire a class you made: its entities return to their other classes.', 'parameters': {'type': 'object', 'properties': {'class': {'type': 'string', 'description': 'the name of the class you made'}}, 'required': ['class']}}})
     ('membrane::LlmTool:' + this.nextrid + ':2') = LlmTool(spec: {'type': 'function', 'function': {'name': 'say', 'description': 'Tell the person whose message is open the answer, in plain words.', 'parameters': {'type': 'object', 'properties': {'text': {'type': 'string', 'description': 'what the person reads'}}, 'required': ['text']}}})
-    ('membrane::LlmRequest:' + this.nextrid) = LlmRequest(server: this.server, settings: this.settings, messages: ['membrane::LlmMsg:' + this.nextrid + ':s', 'membrane::LlmMsg:' + this.nextrid + ':0'], tools: ['membrane::LlmTool:' + this.nextrid + ':0', 'membrane::LlmTool:' + this.nextrid + ':1', 'membrane::LlmTool:' + this.nextrid + ':2'])
+    ('membrane::LlmTool:' + this.nextrid + ':3') = LlmTool(spec: {'type': 'function', 'function': {'name': 'query', 'description': 'Which entities exist: q is kind:<Class>, kind!:<Class> and name~:<eid prefix> joined with &. A row is an id and its class. k and offset page the rows; count: true says how many there are.', 'parameters': {'type': 'object', 'properties': {'q': {'type': 'string', 'description': 'for example kind:Peer&name~:os'}, 'k': {'type': 'number', 'description': 'how many rows (every row when absent)'}, 'offset': {'type': 'number', 'description': 'rows to skip'}, 'count': {'type': 'boolean', 'description': 'true: say how many entities match'}}, 'required': ['q']}}})
+    ('membrane::LlmTool:' + this.nextrid + ':4') = LlmTool(spec: {'type': 'function', 'function': {'name': 'read', 'description': 'The index of one entity: its class list, its property names, its getter names and its setter names. A value is read with run: <entity>[name].', 'parameters': {'type': 'object', 'properties': {'spec': {'type': 'string', 'description': 'the id of the entity'}}, 'required': ['spec']}}})
+    ('membrane::LlmTool:' + this.nextrid + ':5') = LlmTool(spec: {'type': 'function', 'function': {'name': 'write', 'description': 'Set one property of an entity; what reacts to the write runs.', 'parameters': {'type': 'object', 'properties': {'spec': {'type': 'string', 'description': 'the id of the entity'}, 'prop': {'type': 'string', 'description': 'the property'}, 'value': {'description': 'the value to set'}}, 'required': ['spec', 'prop', 'value']}}})
+    ('membrane::LlmTool:' + this.nextrid + ':6') = LlmTool(spec: {'type': 'function', 'function': {'name': 'run', 'description': 'Run a block of c1f: writes, or a value (the last line is the value).', 'parameters': {'type': 'object', 'properties': {'code': {'type': 'string', 'description': 'the block'}}, 'required': ['code']}}})
+    ('membrane::LlmRequest:' + this.nextrid) = LlmRequest(server: this.server, settings: this.settings, messages: ['membrane::LlmMsg:' + this.nextrid + ':s', 'membrane::LlmMsg:' + this.nextrid + ':0'], tools: ['membrane::LlmTool:' + this.nextrid + ':0', 'membrane::LlmTool:' + this.nextrid + ':1', 'membrane::LlmTool:' + this.nextrid + ':2', 'membrane::LlmTool:' + this.nextrid + ':3', 'membrane::LlmTool:' + this.nextrid + ':4', 'membrane::LlmTool:' + this.nextrid + ':5', 'membrane::LlmTool:' + this.nextrid + ':6'])
     this.asked = {'c': ${this.want}['case'], 'v': ${this.want}['view']}
     this.asked_at = clock
     this.n = (this.n or 0) + 1

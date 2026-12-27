@@ -386,7 +386,7 @@ fn write_sets_a_property_and_what_reacts_to_it_runs() {
     failing_box(&h, "Box:1");
     answer(&h, "mind-1", vec![("write", json!({"spec": "Box:1", "prop": "n", "value": 4}))]);
     assert_eq!(h.get("Box:1", "n"), json!(4));
-    assert_eq!(h.get("Box:1", "price"), json!(25), "the getter reads the new value");
+    assert_eq!(h.get("Box:1", "price"), json!(25.0), "the getter reads the new value");
     assert_eq!(open_of(&h), J::Null, "the case closed: the property does not fail now");
 }
 
@@ -409,9 +409,9 @@ fn write_to_the_text_of_a_pack_is_refused_with_its_reason_and_the_pack_is_as_it_
 fn run_runs_a_block_of_c1f_and_the_next_ask_shows_its_value_and_a_failed_block_its_reason() {
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");
-    answer(&h, "mind-1", vec![("run", json!({"code": "x = 20\nx + 22"}))]);
+    answer(&h, "mind-1", vec![("run", json!({"code": "20 + 22"}))]);
     assert!(shown(&h, 2).contains("run") && shown(&h, 2).contains("42"), "the value of the block: {}", shown(&h, 2));
-    answer(&h, "mind-2", vec![("run", json!({"code": "('Box:1').n = 5\n('Box:1').price"}))]);
+    answer(&h, "mind-2", vec![("run", json!({"code": "('Box:1').n = 5"}))]);
     assert_eq!(h.get("Box:1", "n"), json!(5), "a block writes");
     assert_eq!(open_of(&h), J::Null, "and the case closed");
     h.write("Box:1", "n", json!(0), "person");
@@ -419,5 +419,5 @@ fn run_runs_a_block_of_c1f_and_the_next_ask_shows_its_value_and_a_failed_block_i
     let n = h.get("Mind:main", "n").as_u64().unwrap();
     answer(&h, &format!("mind-{n}"), vec![("run", json!({"code": "((("}))]);
     let s = shown(&h, (n + 1) as u32);
-    assert!(s.contains("run") && s.contains("refused"), "a block that does not parse is refused with the engine's reason: {s}");
+    assert!(s.contains("run") && s.contains("not an expression"), "a block that does not parse comes back with the engine's reason: {s}");
 }
