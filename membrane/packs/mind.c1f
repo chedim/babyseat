@@ -93,7 +93,7 @@ Call.problem getter:
   WHEN this.done == True: None
   ELSE WHEN this.name == 'define': this.dproblem
   ELSE WHEN this.name == 'remove': None if lower(this.klass) in ${'Mind:main'}['made'] else 'remove: ' + this.klass + ' is not a class you made'
-  ELSE WHEN this.name == 'say': None if strip(str(this.args['text'] or '')) != '' else 'say needs the words to tell the person'
+  ELSE WHEN this.name == 'say': ('say needs the words to tell the person' if strip(str(this.args['text'] or '')) == '' else (None if ${this.case}['kind'] == 'message' else 'say answers a message and the case you were asked about is not one: say nothing here, make the property stop failing with define'))
   ELSE: 'there is no tool named ' + this.name + '; the tools are define, remove and say'
 -- the verdict of the engine on a define: the loader's reason when it refused the text, and the text that runs
 Call.line getter:

@@ -28,7 +28,7 @@ What a case carries:
 The system text says what the model has: a graph of entities whose definitions are c1f text, a case that needs it, and three tools; and what it is for: to make the case close. Its three tools:
 - `define(class, text, adopt?)`: below.
 - `remove(class)`: below.
-- `say(text)`: the reply to the person whose message is open. It writes `report` of `Chat:main`, the reactor's own reply path (`chat.c1f`, `Chat.report`), stamped with the time of the ask, so the reply answers the messages that were there when the model was asked and no later one. With nobody waiting the chat drops it.
+- `say(text)`: the reply to the person whose message is open. It is for a message case only: asked about any other case, a `say` is refused with its reason (it comes back like any refused call) and nothing reaches the chat. It writes `report` of `Chat:main`, the reactor's own reply path (`chat.c1f`, `Chat.report`), stamped with the time of the ask, so the reply answers the messages that were there when the model was asked and no later one. With nobody waiting the chat drops it.
 
 An answer in the state `error` is asked again the way the reactor asks again (`reactor.c1f`, `Reactor.pause`): the failed answers in a row, the next ask not before `retry_at` (1, 2, 4 ... 256 s, then 900 s: the reactor's numbers, copied, proposals, not approved), and a case view that changed ends the wait. `Mind:main.note` says why nothing is asked ("asks again at ..."). The result of a call comes back to the model in the NEXT view of the case (`did`), not in a conversation round: the request never has history. A define the engine refused shows the engine's own reason there.
 

@@ -300,3 +300,19 @@ fn a_case_never_asked_goes_before_a_case_that_was_asked_and_stays_open() {
     assert_eq!(open_of(&h), json!("mind-4"));
     assert!(shown(&h, 4).contains("are you there?"), "the message is asked before the case that was asked three times: {}", shown(&h, 4));
 }
+
+/// `say` answers a message and nothing else (Memo, 12-27: asked about a failing property, the model used `say` to tell of its failure, and that text became the answer to the person's unanswered message): outside a message case it is refused with its reason, nothing reaches the chat, and the message stays unanswered
+#[test]
+fn say_outside_a_message_case_is_refused_and_reaches_no_one() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    let m = "membrane::Chat:main:message:100-q1";
+    h.born(m, "ChatMessage", props(json!({"text": "are you there?", "at": T0 - 1.0, "speaker": "person"})), "person");
+    h.write(CHAT, "waiting", json!([m]), "person");
+    h.pump();
+    assert!(shown(&h, 1).contains("Box:1"), "the ask is about the failing property: {}", shown(&h, 1));
+    answer(&h, "mind-1", vec![("say", json!({"text": "I could not fix the box."}))]);
+    assert_eq!(h.get(CHAT, "members").as_array().map(|a| a.len()).unwrap_or(0), 0, "nothing was said to the person");
+    assert!(h.get(CHAT, "unanswered").as_array().map(|a| a.len()).unwrap_or(0) == 1, "the message is still unanswered: {:?}", h.get(CHAT, "unanswered"));
+    assert!(h.get("Call:mind-1-0", "problem").as_str().unwrap_or("").contains("message"), "the model is told why: {:?}", h.get("Call:mind-1-0", "problem"));
+}
