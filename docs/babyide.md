@@ -139,6 +139,10 @@ A DOUBLE-CLICK on a part (the browser's `dblclick`) that has no classes, or its 
 
 The older view stays as the fallback: three decks (`Bridge · apps`, `Decks · packs`, `Engine room · engine and peers`; the deck view keeps those names), a node per module, coloured by state: solid border stable, thick `--accent` border under construction, thick double `--bad` border being rebuilt, dashed and faded parked. The buttons above the decks are the filter by state (with the counts) and the legend. A click on a node opens the shell's detail panel with the card, marks the node, what it imports (green outline) and what imports it (dotted).
 
+### The front wall is the dominant surface
+
+PROPOSAL, NOT APPROVED: the cage is seen with a 94 degree vertical field of view, so the front wall is about 78% of the window height and 58 to 62% of the width in a normal window (16:10 and narrower); the side walls are oblique strips. Tiles stay square (6 x 5 per page) and are well over 44 px. A very wide window (2560 x 1080: 39% of the width) keeps the wall as tall and the empty cells fill the sides; more columns for wide windows are not built. The kind icons and marks on a tile are drawn in the tile's own corner frame (its top-left corner and its edges as axes), so they sit at the same tile-local place on every wall.
+
 ### Every cube type has its own structure (data)
 
 The seat writes these in `IdeBoard.structures` (`ide.c1f`). Detectable today from a pack's text: getters, lazy getters and setters (a name with two kinds shows as `name · kind`). Not detectable: a pack's own, extended and instance classes (one `classes` group), and a class's fields and triggers (no such filter is listed).

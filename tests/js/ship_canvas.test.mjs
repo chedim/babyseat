@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { ICONS, textBasis, tabsOf, WHEEL_DEPTH, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { ICONS, cornersOf, iconBox, textBasis, tabsOf, WHEEL_DEPTH, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -308,7 +308,7 @@ scenario('dependency navigation: with a part selected an arrow enters the mode, 
 const BIG = [...Array.from({ length: 70 }, (_, i) => mod('p' + String(i).padStart(2, '0'), { k: 'pack' })), mod('e1', { k: 'engine' }), mod('q1', { k: 'peer' }), mod('q2', { k: 'peer' }), mod('a1', { k: 'app' })];
 scenario('level 1 is the group menu cage: groups in the kind order, the current group on the front wall, the next page on the right wall, previous group on the ceiling, next on the floor; the tape slides; page badges', () => {
   const gs = groupsOf(BIG); assert.deepEqual(gs.map((g) => [g.k, g.n]), [['peer', 2], ['pack', 70], ['engine', 1], ['app', 1]], 'kind order and counts'); assert.deepEqual(groupsOf([...BIG].reverse()).map((g) => g.n), [2, 70, 1, 1]); assert.equal(pagesOf(gs[1]), Math.ceil(70 / PAGE));
-  const t = canvas({}); t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); const B = t.sc.built; assert.ok(B.menu, 'level 1 is the menu'); assert.equal(B.fov, (110 * Math.PI) / 180);
+  const t = canvas({}); t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); const B = t.sc.built; assert.ok(B.menu, 'level 1 is the menu'); assert.equal(B.fov, (94 * Math.PI) / 180);
   layMenu(B, { g: 1, pf: 0 }); const lay = B.lay, names = Object.keys(lay); assert.equal(names.length, 2 * PAGE, 'the front page and the right page are laid');
   const first = lay.p00, right = lay['p' + String(PAGE).padStart(2, '0')]; assert.equal(first.z, -CAGE, 'page 1 is on the front wall'); assert.equal(right.x, CAGE, 'page 2 is on the right wall'); assert.ok(first.u0 === -CAGE && right.u0 >= CAGE);
   layMenu(B, { g: 1, pf: 1 }); assert.equal(B.lay.p00, undefined, 'page 1 has slid away behind the list wall'); assert.equal(B.lay['p' + String(PAGE).padStart(2, '0')].z, -CAGE, 'page 2 is at the front');
@@ -396,7 +396,7 @@ scenario('level 1 input: up/down (arrows and wheel) step the group, left/right (
 });
 scenario('level 1: the group list is tiles on the same grid as the members (the same cell size, the current one marked), all on screen at 1400x900 and 900x600, a click on a tile goes to its group; ? shows the cheat-sheet from the data list; enter by double-click', () => {
   for (const [W, H] of [[1400, 900], [900, 600]]) {
-    const t = canvas(); t.sc.cv.clientWidth = W; t.sc.cv.clientHeight = H; t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); const rows = t.sc.hits.filter((h) => h.grp !== undefined); assert.equal(rows.length, 4, 'a row per group at ' + W + 'x' + H);
+    const t = canvas({ now: () => 1e6 }); t.sc.cv.clientWidth = W; t.sc.cv.clientHeight = H; t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); const rows = t.sc.hits.filter((h) => h.grp !== undefined); assert.equal(rows.length, 4, 'a row per group at ' + W + 'x' + H);
     for (const r of rows) { const ys = r.poly.filter((_, i) => i % 2), xs = r.poly.filter((_, i) => !(i % 2)); assert.ok(Math.min(...ys) >= 0 && Math.max(...ys) <= H && Math.min(...xs) >= 0 && Math.max(...xs) < W * 0.5, 'tile ' + r.grp + ' is on the canvas, on the left'); }
     const ctr = (r) => [r.poly.filter((_, i) => !(i % 2)).reduce((x, y) => x + y) / (r.poly.length / 2), r.poly.filter((_, i) => i % 2).reduce((x, y) => x + y) / (r.poly.length / 2)]; for (const r of rows) for (const o of rows) if (o !== r) assert.ok(!pointIn(o.poly, ...ctr(r)), 'rows do not overlap');
     const r2 = rows.find((h) => h.grp === 2), cx = r2.poly.filter((_, i) => !(i % 2)).reduce((a, b) => a + b) / (r2.poly.length / 2), cy = r2.poly.filter((_, i) => i % 2).reduce((a, b) => a + b) / (r2.poly.length / 2);
@@ -518,4 +518,23 @@ scenario('the class cube is a filter by member type: All, then the types that ex
   assert.deepEqual(g[0].ids.map((i) => mods[i].n), ['alpha', 'boom', 'text', 'text · getter', 'text · setter', 'zeta'], 'All: by name, one name side by side'); assert.deepEqual(g[1].ids.map((i) => mods[i].n), ['text', 'text · getter', 'zeta'], 'getters only');
   const LINE = { groups: [{ key: 'red', label: 'red line', f: 'colour', v: ['red'] }, { key: 'blue', label: 'blue line', f: 'colour', v: ['blue'] }] }; const st = [{ n: 'one', colour: 'red', k: 'station', s: 'stable', l: 1, i: [], u: [] }, { n: 'two', colour: 'blue', k: 'station', s: 'stable', l: 1, i: [], u: [] }, { n: 'three', colour: 'red', k: 'station', s: 'stable', l: 1, i: [], u: [] }];
   const t = canvas(); t.sc.set({ mods: st, style: 'cage', depth: 0, structure: LINE }); t.flush(); t.sc.draw(); assert.deepEqual(t.sc.built.rows.map((r) => [r.label, r.n]), [['red line', 2], ['blue line', 1]], 'a cube type nobody coded renders its own groups');
+});
+scenario('the front wall is the dominant surface: about 78% of the window height (PROPOSAL), and 58% or more of the width in a normal window; tiles are square (within 5%) and at least 44 px; a very wide window keeps the wall tall and fills the sides with empty cells (more columns are a later step)', () => {
+  for (const [W, H] of [[1440, 900], [1728, 1117], [900, 600], [2560, 1080]]) {
+    const t = canvas(); t.sc.cv.clientWidth = W; t.sc.cv.clientHeight = H; t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); t.sc.menu = { g: 1, p: 0, pf: 0 }; t.sc.draw();
+    const hs = t.sc.hits.filter((h) => h.mi >= 0 && t.sc.built.parts[h.mi].m.k === 'pack' && t.sc.built.parts[h.mi].m.n < 'p30' && h.poly), P = (h) => (Array.isArray(h.poly[0]) ? h.poly : h.poly.reduce((a, v, i) => (i % 2 ? (a[a.length - 1].push(v), a) : (a.push([v]), a)), [])), xs = hs.flatMap((h) => P(h).map((p) => p[0])), ys = hs.flatMap((h) => P(h).map((p) => p[1]));
+    assert.ok(hs.length >= 30); const hf = (Math.max(...ys) - Math.min(...ys)) / H, wf = (Math.max(...xs) - Math.min(...xs)) / W; assert.ok(hf >= 0.74, W + 'x' + H + ' wall height ' + hf.toFixed(2)); if (W / H < 1.7) assert.ok(wf >= 0.55, W + 'x' + H + ' wall width ' + wf.toFixed(2));
+    for (const h of hs.filter((x) => x.poly.length === 8 && !hs.some((y) => y !== x && y.mi === x.mi && y.poly.length === 8 && Math.abs(P(y)[2][0] - P(y)[0][0]) * Math.abs(P(y)[2][1] - P(y)[0][1]) > Math.abs(P(x)[2][0] - P(x)[0][0]) * Math.abs(P(x)[2][1] - P(x)[0][1])))) { const a = P(h), w = Math.hypot(a[1][0] - a[0][0], a[1][1] - a[0][1]), d = Math.hypot(a[3][0] - a[0][0], a[3][1] - a[0][1]); assert.ok(Math.abs(w / d - 1) < 0.05 && w >= 44, W + 'x' + H + ' tile ' + w.toFixed(0) + 'x' + d.toFixed(0)); }
+  }
+});
+scenario('icons sit at the same tile-local place on the front, right and left walls: the box corners are inside the real quad and edge-parallel to it (trapezoids included)', () => {
+  const mods = Array.from({ length: 70 }, (_, i) => mod('p' + String(i).padStart(2, '0'), { k: i % 2 ? 'peer' : 'pack' })); const t = canvas({ now: () => 1e6 }); t.sc.cv.clientWidth = 1440; t.sc.cv.clientHeight = 900; t.sc.set({ mods, style: 'cage', depth: 0 }); t.flush(); t.sc.menu = { g: 0, p: 0, pf: 0 }; t.sc.draw();
+  assert.ok(t.sc.icons.length > 10); let side = 0;
+  for (const ic of t.sc.icons) {
+    const h = t.sc.hits.find((x) => x.mi === ic.mi && x.poly && x.poly.length === 8); if (!h) continue; const c = cornersOf([[h.poly[0], h.poly[1]], [h.poly[2], h.poly[3]], [h.poly[4], h.poly[5]], [h.poly[6], h.poly[7]]]), A = (p, q) => [q[0] - p[0], q[1] - p[1]], cross = (a, b) => a[0] * b[1] - a[1] * b[0], ex = A(c.tl, c.tr), ey = A(c.tl, c.bl);
+    const [p0, p1, , p3] = ic.box, u = A(p0, p1), v = A(p0, p3); assert.ok(Math.abs(cross(u, ex)) < 1e-6 * Math.hypot(...u) * Math.hypot(...ex) + 1e-6, 'edges parallel (top)'); assert.ok(Math.abs(cross(v, ey)) < 1e-6 * Math.hypot(...v) * Math.hypot(...ey) + 1e-6, 'edges parallel (left)');
+    for (const p of ic.box) { const d = A(c.tl, p), det = cross(ex, ey), a = cross(d, ey) / det, b = cross(ex, d) / det; assert.ok(a > 0.05 && a < 0.27 && b > 0.05 && b < 0.27, 'inside, at the same tile-local place: ' + a.toFixed(3) + ',' + b.toFixed(3)); }
+    if (Math.abs(ex[1]) > 0.5 || Math.abs(ey[0]) > 0.5) side++;
+  }
+  assert.ok(side > 0, 'some tiles are seen at an angle (the side walls)'); assert.deepEqual(iconBox([[0, 0], [100, 0], [100, 100], [0, 100]]).map((p) => p.map(Math.round)), [[6, 6], [26, 6], [26, 26], [6, 26]]);
 });

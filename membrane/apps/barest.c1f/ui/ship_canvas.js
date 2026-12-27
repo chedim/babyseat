@@ -274,7 +274,7 @@ export const AXIS_LOCK = 6, FRICTION = 0.94, VSAMPLE = 80, SNAP_EASE = 0.35, RUB
 const STRIP = 0.1;   // PROPOSAL, NOT APPROVED: the state strip along the bottom of a tile, as a share of its height
 /** LEVEL 1, the GROUP MENU CAGE (docs/babyide.md, "Level 1 is the GROUP MENU CAGE"): the left wall lists the groups (kinds), the front wall holds the members of the current group, the right wall continues them (a tape of pages), the ceiling is the previous group, the floor the next */
 const KCOL = { peer: '#6ee7a0', pack: '#7cc4ff', engine: '#ff7a70', app: '#b79cff' };   // a kind's colour mark (PROPOSALS)
-export const NC = 6, NR = 5, PAGE = NC * NR, MENUFOV = (110 * Math.PI) / 180;   // PROPOSALS, NOT APPROVED: 6 x 5 tiles per page wall, a 110 degree view
+export const NC = 6, NR = 5, PAGE = NC * NR, MENUFOV = (94 * Math.PI) / 180;   // PROPOSALS, NOT APPROVED: 6 x 5 tiles per page wall, a 94 degree (vertical) view: the front wall (16.7 of 20 units tall at 10 units away) is about 78% of the window height, the side walls are oblique strips
 const GORDER = ['peer', 'pack', 'engine', 'app'], VTOP = (NR * (2 * CAGE)) / NC / 2;
 export function groupsOf(mods, structure) {
   const { dep } = depthsOf(mods), cmp = (x, y) => dep.get(mods[x].n) - dep.get(mods[y].n) || (mods[x].n < mods[y].n ? -1 : mods[x].n > mods[y].n ? 1 : 0);
@@ -430,15 +430,22 @@ export const ICONS = {
 };
 /** a class member's type as a short mark (the class cube) */
 export const MARKS = { getter: 'get', 'lazy getter': 'lazy', setter: 'set', trigger: 'on', field: 'fld' };
-/** the icon or mark of each tile in view, drawn flat on the tile's own plane (the affine of the projected tile, so it follows the wall) */
+/** the corners of a projected tile in screen order: top-left, top-right, bottom-left (a wall seen at an angle is a trapezoid: its OWN corners, not the box a centred affine fits to it) */
+export function cornersOf(q) {
+  const s = q.slice().sort((a, b) => a[1] - b[1]), top = s.slice(0, 2).sort((a, b) => a[0] - b[0]), bot = s.slice(2).sort((a, b) => a[0] - b[0]);
+  return { tl: top[0], tr: top[1], bl: bot[0], br: bot[1] };
+}
+/** where the icon's 20-unit box (at 6, 6 of the tile's 100-unit box) lies on the tile: the tile-local frame is anchored at the tile's own top-left corner, with its edges as axes, so the icon sits at the same place of every tile on every wall */
+export const iconBox = (q) => { const c = cornersOf(q), at = (u, v) => [c.tl[0] + (c.tr[0] - c.tl[0]) * u + (c.bl[0] - c.tl[0]) * v, c.tl[1] + (c.tr[1] - c.tl[1]) * u + (c.bl[1] - c.tl[1]) * v]; return [at(0.06, 0.06), at(0.26, 0.06), at(0.26, 0.26), at(0.06, 0.26)]; };
+/** the icon or mark of each tile in view, drawn through the tile's own corner frame (so it follows the wall) */
 function drawIcons(ctx, tiles, built) {
   const out = [];
   for (const tl of tiles) {
     const k = built.parts[tl.mi].m.k, ic = ICONS[k], mk = MARKS[k]; if (!(ic || mk) || tl.pts.length !== 4 || !ctx.transform) continue;
-    const T = textBasis(tl.pts, 1); if (!(T.w > 20)) continue;
-    ctx.save(); ctx.transform(T.a, T.b, T.c, T.d, T.e, T.f); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+    const c = cornersOf(tl.pts), ex = [(c.tr[0] - c.tl[0]) / 100, (c.tr[1] - c.tl[1]) / 100], ey = [(c.bl[0] - c.tl[0]) / 100, (c.bl[1] - c.tl[1]) / 100]; if (Math.hypot(ex[0], ex[1]) * 100 < 20) continue;
+    ctx.save(); ctx.transform(ex[0], ex[1], ey[0], ey[1], c.tl[0], c.tl[1]); ctx.strokeStyle = 'rgba(255,255,255,.8)'; ctx.fillStyle = 'rgba(255,255,255,.8)'; ctx.lineWidth = 2.4; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
     if (ic) ic(ctx, 6, 6); else { ctx.font = '700 13px system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'left'; ctx.fillText(mk, 6, 6); }
-    ctx.restore(); out.push({ mi: tl.mi, kind: k });
+    ctx.restore(); out.push({ mi: tl.mi, kind: k, box: iconBox(tl.pts) });
   }
   return out;
 }
