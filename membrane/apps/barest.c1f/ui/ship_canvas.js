@@ -377,6 +377,7 @@ export function layMenu(built, ms, ex = {}) {
   for (const y of [-VTOP, VTOP]) face(built.extra, [0, y * 2, 0], [[-CAGE, y, -CAGE], [CAGE, y, -CAGE], [CAGE, y, CAGE], [-CAGE, y, CAGE]], [16, 24, 38], { mi: -1, n: [0, y > 0 ? -1 : 1, 0], em: true, layer: 0 });
   built.lay = lay; built.rows = rows; built.badges = badges; built.gi = gi;
 }
+export const BULK_COL = '#ffd24a';   /* PROPOSAL, NOT APPROVED: the ring of a tile in the bulk set */
 export const POP_DIM = [1, 0.55, 0.35];   /* PROPOSAL, NOT APPROVED: alpha of a level by its distance below the open child (0 = the child itself); the last value repeats */
 export const dimAlpha = (dist, k) => 1 - (1 - POP_DIM[Math.min(dist, POP_DIM.length - 1)]) * k;
 export const POP_FRAMES = 10, POP_DEPTH_TILES = 0.35, POP_MARGIN = 12, POP_EYE = 1.5, POP_INNER = 0.62, GROW_FRAMES = 8;   // PROPOSALS, NOT APPROVED: ten eased frames, 0.35 tile edges out (a short leg), a hat that is the parent grid minus one tile on every side (4 x 3 cells of the parent's own size), kept 12 px inside the window, never nearer to the eye than 1.5 units, an inner hat 0.62 of its outer hat, eight frames for the hat to grow to the front wall
@@ -558,7 +559,7 @@ function drawIcons(ctx, tiles, built) {
 /** one frame of a built station on a 2D context; returns {hits: [{poly, mi}] in draw order, faces, lines} */
 export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   // `peel` {alpha, clear}: one layer of a level step (docs/babycode.md, the wheel un-layers)
   built.subNode = v && v.pop && v.pop.k > 0 ? subChain(v).slice(-1)[0] || null : null; built.popK = v && v.pop ? v.pop.k : 0;
-  { const pm = v && v.pop && v.pop.k > 0.05 ? built.parts.find((p) => p.m.n === v.pop.id) : null; if (built.menu) layMenu(built, (v && v.menu) || { g: 0, pf: 0 }, { details: pm ? [{ t: 'Lens: ' + LENSES[(v.pop.lens | 0) % 3] + '  (Tab)', lens: true }, ...deepInfo(v, pm.m)] : null}); }
+  { const pm = v && v.pop && v.pop.k > 0.05 ? built.parts.find((p) => p.m.n === v.pop.id) : null; if (built.menu) layMenu(built, (v && v.menu) || { g: 0, pf: 0 }, { details: ((d0, nb) => (nb ? [...(d0 || []), { t: nb + ' in the bulk selection' }] : d0))(pm ? [{ t: 'Lens: ' + LENSES[(v.pop.lens | 0) % 3] + '  (Tab)', lens: true }, ...deepInfo(v, pm.m)] : null, v && v.bulk ? v.bulk.length : 0)}); }
   const B = basis(cam), sel = v && v.sel, mods = built.parts.map((p) => p.m), si = mods.findIndex((m) => m.n === sel), S = si >= 0 ? mods[si] : null;
   const near = (m) => !S || m.n === S.n || (v.depn ? m.n === v.depn : (S.i || []).includes(m.n) || (S.u || []).includes(m.n));
   const dim = (m) => (near(m) && (v.pick == null || m.s === v.pick) ? 0 : 0.62);
@@ -584,8 +585,9 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   const hits = [], tiles = []; let nf = 0;
   ctx.lineJoin = 'round';
   const base = ctx.globalAlpha;
+  const bulkSet = new Set(v && v.bulk ? v.bulk : []);
   const paint = (items, al = 1) => {   /* one level of the raised grids (0 = the wall): its faces, then its rings; the caller draws its names and icons next, and only then the next level (docs/babycode.md, "Paint order") */
-    const mine = [], rg = [];
+    const mine = [], rg = [], bk = [];
   for (const d of items) {
     const f = d.f, shade = f.em ? 1 : 0.38 + 0.62 * Math.max(0, dot(f.n, LIGHT)), hot = d.mi === hover && hover >= 0 ? 1.3 : 1, isSel = d.mi === si && si >= 0;
     ctx.beginPath(); ctx.moveTo(d.pts[0][0], d.pts[0][1]);
@@ -595,9 +597,11 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     if (f.st) { const pl = built.cage && d.mi >= 0 && built.parts[d.mi].m.p; ctx.strokeStyle = pl ? '#7d8da1' : rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; if (ctx.setLineDash) ctx.setLineDash(pl ? [6, 4] : []); ctx.stroke(); if (pl && ctx.setLineDash) ctx.setLineDash([]); }   // a planned part is a blueprint: a dashed outline (6 on, 4 off: PROPOSALS) else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
     if (f.tile) { const t = { mi: d.mi, pts: d.pts, m: f.m && d.mi < 0 ? f.m : undefined }; mine.push(t); if (!t.m) tiles.push(t); }
     if (f.ring) rg.push(d.pts);
+    if (f.tile && f.m && bulkSet.has(f.sub !== undefined ? f.sub : f.m.n)) bk.push(d.pts);   /* a tile in the bulk set */
     if (d.mi >= 0 && !f.pod && !f.accent) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi }); else if (f.tab !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, tab: f.tab }); else if (f.row !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, grp: f.row }); else if (f.hat) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: popMi, hat: true }); else if (f.cell !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: f.dep || f.sub ? -1 : popMi, cell: f.cell, dep: f.dep, sub: f.sub, hat: f.lvl !== undefined }); else if (f.floor) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, cell: -1 });
   }
   for (const q of rg) { ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); }   // the selected tile of a raised grid carries the same white ring as the selected tile of the wall
+    for (const q of bk) { ctx.beginPath(); ctx.moveTo(q[0][0], q[0][1]); for (let i = 1; i < q.length; i++) ctx.lineTo(q[i][0], q[i][1]); ctx.closePath(); ctx.strokeStyle = BULK_COL; ctx.lineWidth = 3; ctx.stroke(); }   // PROPOSAL, NOT APPROVED: a gold ring
     ctx.globalAlpha = base; return mine;
   };
   const byLevel = new Map(); for (const d of draw) { const L = d.f.lvl !== undefined && (d.f.leg || d.f.cell !== undefined || d.f.accent && d.f.lvl !== undefined) ? d.f.lvl + 1 : 0; if (!byLevel.has(L)) byLevel.set(L, []); byLevel.get(L).push(d); }
@@ -713,7 +717,7 @@ function makeLive(cv) {
 /** the cheat-sheet of the keys (`?`): one data list */
 /** the arrows as data: key -> [dx, dy] over a grid (y grows downward on the screen) */
 export const DIR = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
-export const KEYS = [['Arrows', 'move the frame over what is on screen at the deepest level (the raised grid of a selected part; else the page: the edges flip pages, left of page 1 goes to the list)'], ['Tab', 'walk the floor\'s dependency cells (Enter jumps)'], ['Enter', 'pick the framed tile (again: enter it)'], ['Scroll over the list or empty wall', 'previous (up) / next (down) group'], ['Scroll down over a tile', 'push in: enter it (up: back out)'], ['Scroll left / right, shift+scroll', 'previous / next page'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter, Shift+J', 'enter the selected part'], ['Shift+K', 'leave: one level out'], ['Escape', 'retract the raised grid, then unselect (close the details); with nothing selected, back one level'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['Backspace', 'home of this level'], ['Space', 'open the chat'], ['any letter', 'type to the chat'], ['?', 'this list']];
+export const KEYS = [['Arrows', 'move the frame over what is on screen at the deepest level (the raised grid of a selected part; else the page: the edges flip pages, left of page 1 goes to the list)'], ['Tab', 'walk the floor\'s dependency cells (Enter jumps)'], ['Enter', 'pick the framed tile (again: enter it)'], ['Scroll over the list or empty wall', 'previous (up) / next (down) group'], ['Scroll down over a tile', 'push in: enter it (up: back out)'], ['Scroll left / right, shift+scroll', 'previous / next page'], ['Click', 'select a part (again: unselect)'], ['Double-click, Enter, Shift+J', 'enter the selected part'], ['Shift+K', 'leave: one level out'], ['Escape', 'retract the raised grid, then unselect (close the details); with nothing selected, back one level'], ['Arrows, a part selected', 'walk its dependencies; Enter selects the lit one'], ['+', 'plan a new component'], ['Backspace', 'home of this level'], ['Space', 'add / remove the framed tile in the bulk selection of this level (Escape clears it)'], ['Shift + arrows', 'block mode: the bulk selection is the rectangle between where the frame was and the frame'], ['i', 'open the chat'], ['any letter', 'type to the chat'], ['?', 'this list']];
 
 /** is a text field that is shown the focus owner (then the keys are its, not the canvas's)? */
 const typedIn = () => { const a = globalThis.document && globalThis.document.activeElement; return !!(a && a.closest && a.closest('input, textarea, select, [contenteditable]') && (!a.getClientRects || a.getClientRects().length)); };
@@ -926,6 +930,10 @@ export class ShipCanvas {
     { const p = this.xy(e), h = (this.hits || []).slice().reverse().find((q) => (q.hat || q.cell !== undefined) && pointIn(q.poly, p[0], p[1])); if (h) { if (h.back && this.opt.onpick) this.opt.onpick('#back', false); else if (h.lens) this.cycleLens(1); else if (h.sub !== undefined && this.opt.onsub) this.opt.onsub(h.sub); return; } }   // the hat: a dependency cell selects its target, the rest is no click on empty space
     { const p = this.xy(e), tb = (this.hits || []).slice().reverse().find((h) => h.tab !== undefined && pointIn(h.poly, p[0], p[1])); if (tb) { const up = (this.built.depth | 0) - tb.tab; for (let i = 0; i < up && this.opt.onopen; i++) this.opt.onopen(null); return; } }   // a click on an older tab pops the stack to that level
     { const p = this.xy(e), row = (this.hits || []).slice().reverse().find((h) => h.grp !== undefined && pointIn(h.poly, p[0], p[1])); if (row) { this.goGroup(row.grp); return; } }   // a click on a group's row: go to that group
+    { const mi = this.pickAt(...this.xy(e)), tl = this.built.menu && mi >= 0 ? this.tileOf(mi) : null;   /* Shift+click: the block between the anchor and the clicked tile; Ctrl/Cmd+click: toggle the tile (as Space); the clicked tile gets the frame */
+      if (tl && e.shiftKey) { this.blockStart(this.frame || { c: 0, r: 0 }); this.blockTo(tl); this.frameTo(this.name(mi)); this.lastTile = { g: this.menu.g, ...tl }; return; }
+      if (tl && (e.ctrlKey || e.metaKey) && this.opt.onbulk) { this.opt.onbulk(this.name(mi)); this.frameTo(this.name(mi)); this.lastTile = { g: this.menu.g, ...tl }; return; }
+      if (tl) { this.anch = null; this.lastTile = { g: this.menu.g, ...tl }; } }
     const n = this.name(this.pickAt(...this.xy(e))); this.frameTo(n); if (this.opt.onpick) this.opt.onpick(n && this.v && n === this.v.sel ? null : n);
   }
   pleave() { this.down = null; this.ptr = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
@@ -949,6 +957,19 @@ export class ShipCanvas {
     }
   }
   /** the FRAME (docs/babycode.md, "Keyboard: the frame"): a cursor tile on the front wall's grid; arrows move it one tile, only the EDGES flip: right at the last column goes to the next page (first column, same row), left at the first column to the previous page (last column), left of page 1 column 1 focuses the group LIST (up/down there step the group, right returns to the grid), up at the top row and down at the bottom row do nothing; Enter picks the framed tile (Enter again enters it); Escape leaves the list */
+  /** Shift+arrow (block mode): the frame moves as the arrow does, then the block follows it (blockTo) */
+  blockKey(k, e) { const M = this.built.menu, g = M.groups[Math.min(this.menu.g, M.groups.length - 1)]; if (!g) return; const f0 = this.frame || (this.frame = { c: 0, r: 0 }); this.blockStart(f0, true); this.gridKey(k, e); this.blockTo({ X: (this.tape ? this.tape.to : this.menu.p) * NC + f0.c, r: f0.r }); }
+  /** the anchor of a block: kept while a block runs, else the last Space-toggled or clicked tile of this group, else the frame's tile (docs/babycode.md, "Block mode") */
+  blockStart(f0, key) { if (this.anch && this.anch.g === this.menu.g) return; const F = { X: this.menu.p * NC + f0.c, r: f0.r }, T = this.lastTile && this.lastTile.g === this.menu.g ? this.lastTile : null, L = T && (!key || (T.X === F.X && T.r === F.r)) ? T : F; this.anch = { g: this.menu.g, X: L.X, r: L.r, pre: new Set(this.v && this.v.bulk ? this.v.bulk : []), blk: new Set() }; }
+  /** the rectangle of tiles, in tape coordinates (column = page * NC + c), between the anchor and `b`: the host takes the change as one `bulkblock` {add, drop}; moving back drops only what the block itself added */
+  blockTo(b) {
+    const M = this.built.menu, g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], a = this.anch, names = new Set(); if (!g || !a) return;
+    for (let X = Math.min(a.X, b.X); X <= Math.max(a.X, b.X); X++) for (let r = Math.min(a.r, b.r); r <= Math.max(a.r, b.r); r++) { const i = Math.floor(X / NC) * PAGE + r * NC + (X % NC); if (i < g.ids.length) names.add(this.built.parts[g.ids[i]].m.n); }
+    const add = [...names].filter((n) => !a.pre.has(n)), drop = [...a.blk].filter((n) => !names.has(n)); a.blk = new Set(add);
+    if ((add.length || drop.length) && this.opt.onbulkblock) this.opt.onbulkblock({ add, drop });
+  }
+  /** the tile (tape column, row) of a part in the current group, or null */
+  tileOf(mi) { const M = this.built.menu, g = M && M.groups[Math.min(this.menu.g, M.groups.length - 1)], i = g ? g.ids.indexOf(mi) : -1; return i < 0 ? null : { X: Math.floor(i / PAGE) * NC + (i % PAGE) % NC, r: Math.floor((i % PAGE) / NC) }; }
   cols() { return NC; }   // the columns of the grid for this window (the test reads it)
   frameName() { const M = this.built && this.built.menu; if (!M || !M.groups.length) return null; const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], f = this.frame || { c: 0, r: 0 }, id = g.ids[this.menu.p * PAGE + f.r * NC + f.c]; return id === undefined ? null : this.built.parts[id].m.n; }
   frameTo(n) { const M = this.built && this.built.menu; if (!M || !M.groups.length || n == null) return; const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], i = g.ids.findIndex((x) => this.built.parts[x].m.n === n); if (i < 0 || Math.floor(i / PAGE) !== this.menu.p) return; const k = i % PAGE; this.frame = { c: k % NC, r: Math.floor(k / NC) }; this.listFocus = false; }
@@ -959,6 +980,7 @@ export class ShipCanvas {
     if (k === 'Escape') { this.listFocus = false; this.invalidate(); return true; }
     if (k === 'Enter') { if (this.listFocus) { this.listFocus = false; this.invalidate(); return true; } const n = this.frameName(); if (!n) return; const v = this.v; if (v && v.sel === n) { this.commitOpen(n); return true; }   // Enter never deselects: on the selected tile it GOES (the hat grows to the front wall; a part with no next level opens its page)
       if (this.opt.onpick) this.opt.onpick(n); return true; }
+    if (k === ' ') { if (!this.listFocus) { const n = this.frameName(); if (n && this.opt.onbulk) { this.opt.onbulk(n); this.lastTile = { g: this.menu.g, X: (this.tape ? this.tape.to : this.menu.p) * NC + f.c, r: f.r }; } } return true; }   /* Space toggles the framed tile in the bulk set of the level (marked, counted on the floor); it selects and enters nothing */
     if (this.listFocus) {
       if (k === 'ArrowDown') this.groupStep(1); else if (k === 'ArrowUp') this.groupStep(-1); else if (k === 'ArrowRight') { this.listFocus = false; f.c = 0; f.r = Math.min(f.r, Math.max(0, Math.ceil(onPage / NC) - 1)); } this.invalidate(); return true;
     }
@@ -1008,20 +1030,23 @@ export class ShipCanvas {
     const h = this.popGeo.hats[this.popGeo.hats.length - 1], f = this.ringFrame(h), d = DIR[k];
     if (k === 'Tab') { if (e.preventDefault) e.preventDefault(); this.cycleLens(e.shiftKey ? -1 : 1); return true; }
     if (k === 'Enter') { const cell = h.cells.find((x) => x.rc.c === f.c && x.rc.r === f.r); if (!cell) return false; if (this.lens) { if (!cell.centre && cell.id != null && this.opt.onpick) this.opt.onpick(cell.id, true); return true; } if (cell.centre) { if (this.v.sel && this.popGeo.hats.length === 1) this.commitOpen(this.v.sel); } else if (cell.id != null && this.opt.onsub) this.opt.onsub(cell.id); return true; }
+    if (k === ' ') { if (e.preventDefault) e.preventDefault(); const cell = h.cells.find((x) => x.rc.c === f.c && x.rc.r === f.r); if (cell && !cell.centre && !this.lens && cell.id != null && this.opt.onbulk) this.opt.onbulk(cell.id); return true; }   /* Space toggles the framed member in the bulk set, nothing more */
     if (!d) return false; if (e.preventDefault) e.preventDefault(); 
     const to = h.cells.find((x) => x.rc.c === f.c + d[0] && x.rc.r === f.r + d[1]); if (to) { f.c = to.rc.c; f.r = to.rc.r; } this.invalidate(); return true;
   }
   key(e) {
     const k = e.key, c = this.cam; if (typedIn()) return;   // the canvas never takes a key while a text field has the focus (Backspace is the chat's, not home)
     if (k === 'Backspace' && this.built && this.built.menu && this.inside()) { this.menu = { g: 0, p: 0 }; this.tape = null; this.invalidate(); return; }   // home: the first group, page 1 (the host clears the selection)
-    if (k === ' ' && this.opt.ontalk) { if (e.preventDefault) e.preventDefault(); this.opt.ontalk(); return true; }   // Space opens the chat on demand (the host: ui/chat_hide.js)
+    if (k === 'i' && !e.ctrlKey && !e.metaKey && !e.altKey && this.opt.ontalk) { if (e.preventDefault) e.preventDefault(); this.opt.ontalk(); return true; }   // i opens the chat on demand (the host: ui/chat_hide.js)
     if (this.built && this.built.cage && this.inside()) {
       if (this.help) { this.help = false; this.invalidate(); return true; }   // any key closes the cheat-sheet
       if (k === '?') { this.help = true; this.invalidate(); return true; }
       if (e.shiftKey && (k === 'J' || k === 'K')) { if (k === 'J') { const en = { ...e, key: 'Enter' }; if (this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) this.ringKey('Enter', en); else if (this.built.menu) this.gridKey('Enter', en); }   /* exactly Enter, on the frame */ else if (this.built.depth > 0 && this.opt.onopen) { if (e.preventDefault) e.preventDefault(); this.opt.onopen(null); } return true; }   /* Shift+J goes in (as Enter on the selected tile), Shift+K goes one level out; plain h j k l are not keys */
+      if (k.startsWith('Arrow') && e.shiftKey && this.built.menu && !(this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) && !this.listFocus) { this.blockKey(k, e); return true; }   /* Shift+arrow: the block mode (bulk set) */
+      if (!(k === 'Shift')) this.anch = null;   /* any other key ends a block: the set is kept */
       if (k === '+' || k === '=') return;   // the host opens the planned-part dialog (docs/babycode.md, "Planned parts")
       if (this.popGeo && this.popGeo.hats.length && this.v && this.v.sel) { const o = this.ringKey(k, e); if (o) return true; }   // a selected part: the frame lives in its raised grid
-      if (this.built.menu && (k.startsWith('Arrow') || k === 'Enter' || (k === 'Escape' && this.listFocus))) return this.gridKey(k, e);   // the FRAME: arrows move it over the tiles of the page, the edges flip pages, left of the first column is the group list
+      if (this.built.menu && (k.startsWith('Arrow') || k === 'Enter' || k === ' ' || (k === 'Escape' && this.listFocus))) return this.gridKey(k, e);   // the FRAME: arrows move it over the tiles of the page, the edges flip pages, left of the first column is the group list
     }
     if (k === 'ArrowLeft') c.yaw += 0.1; else if (k === 'ArrowRight') c.yaw -= 0.1; else if (k === 'ArrowUp') c.pitch = Math.min(1.45, c.pitch + 0.06); else if (k === 'ArrowDown') c.pitch = Math.max(this.inside() ? -1.45 : 0.08, c.pitch - 0.06);
     else if (k === '+' || k === '=') { this.wheel(-WHEEL); return; } else if (k === '-') { this.wheel(WHEEL); return; } else return;

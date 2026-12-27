@@ -132,8 +132,9 @@ IdeView.crumb on-setter ide-crumb-ui:
     ('DomNode:ide:crumb').text = this.crumb
 IdeView.inrow getter: ([m for m in this.mods if ${m}['name'] == this.inn] or [None])[0]
 IdeView.inn on-setter ide-in-leave:
-  WHEN this.inn == None:
-    this.csel = None
+  ALWAYS:
+    this.csel = None if this.inn == None else this.csel
+    this.bulk = None   -- a new level starts with an empty bulk set
 -- the PREVIEW of the next level under the selection (docs/babycode.md, "Selecting a part previews the next level"): a selected part previews its classes, a class chosen inside that hat (`psel`) previews its members, and inside a part the selected class previews its members; one nested value {mods, structure, sel, info, sub}
 IdeView.subclasses getter: [{'n': ${c}['n'], 'l': 1, 'k': 'class', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${c}['n']) + ' · class', 'Properties: ' + str(len(${c}['g'] or []))]} for c in (${this.selrow}['classes'] or [])] if this.selrow != None and this.inn == None else []
 IdeView.pclass getter: ([c for c in (${this.selrow}['classes'] or []) if ${c}['n'] == this.psel] or [None])[0] if this.selrow != None and this.psel != None and this.inn == None else None
@@ -142,13 +143,22 @@ IdeView.pmembers getter: [{'n': ${g}['n'], 'l': 1, 'k': ${g}['k'], 's': 'stable'
 IdeView.cmembers getter: [{'n': ${g}['n'], 'l': 1, 'k': ${g}['k'], 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${g}['n']) + ' · ' + str(${g}['k'])]} for g in (${this.cclass}['m'] or [])] if this.cclass != None else []
 IdeView.sub getter:
   WHEN not this.son: None
-  ELSE WHEN this.inn == None and len(this.subclasses) > 0: {'mods': this.subclasses, 'structure': ${this.d}['structures']['part'], 'sel': this.psel if this.pclass != None else None, 'info': {'cells': [{'t': str(this.psel) + ' · class'}, {'t': 'Members: ' + str(len(this.pmembers))}]}, 'sub': ({'mods': this.pmembers, 'structure': ${this.d}['structures']['class'], 'sel': this.msel if this.msel in [g['n'] for g in this.pmembers] else None, 'info': {'cells': [{'t': str(this.msel) + ' · ' + str(([g['k'] for g in this.pmembers if g['n'] == this.msel] or [''])[0])}]}} if this.pclass != None else None)}
-  ELSE WHEN this.inn != None and this.cclass != None: {'mods': this.cmembers, 'structure': ${this.d}['structures']['class'], 'sel': None}
+  ELSE WHEN this.inn == None and len(this.subclasses) > 0: {'bulk': this.bulk or [], 'mods': this.subclasses, 'structure': ${this.d}['structures']['part'], 'sel': this.psel if this.pclass != None else None, 'info': {'cells': [{'t': str(this.psel) + ' · class'}, {'t': 'Members: ' + str(len(this.pmembers))}]}, 'sub': ({'mods': this.pmembers, 'structure': ${this.d}['structures']['class'], 'sel': this.msel if this.msel in [g['n'] for g in this.pmembers] else None, 'info': {'cells': [{'t': str(this.msel) + ' · ' + str(([g['k'] for g in this.pmembers if g['n'] == this.msel] or [''])[0])}]}} if this.pclass != None else None)}
+  ELSE WHEN this.inn != None and this.cclass != None: {'bulk': this.bulk or [], 'mods': this.cmembers, 'structure': ${this.d}['structures']['class'], 'sel': None}
   ELSE: None
 IdeView.sel on-setter ide-psel-clear:
   ALWAYS:
     this.psel = None
+    this.bulk = None
     this.msel = None
+-- Space on a framed tile toggles it in the BULK set of the level (a list of names, `IdeView.bulk`; read by the canvas, which marks the tiles and counts them on the floor); nothing acts on the set yet
+DomNode.bulked on-setter ide-ship-bulk:
+  WHEN this.eid == 'DomNode:ide:ship' and this.bulked != None and ${this.bulked}['id'] != None:
+    ('IdeView:main').bulk = [x for x in (${'IdeView:main'}['bulk'] or []) if x != ${this.bulked}['id']] if ${this.bulked}['id'] in (${'IdeView:main'}['bulk'] or []) else concat(${'IdeView:main'}['bulk'] or [], [${this.bulked}['id']])
+-- Shift+arrows (block mode): the canvas sends the names a rectangle added and the names it gives back; the set keeps what was there
+DomNode.bulkblock on-setter ide-ship-bulkblock:
+  WHEN this.eid == 'DomNode:ide:ship' and this.bulkblock != None:
+    ('IdeView:main').bulk = concat([x for x in (${'IdeView:main'}['bulk'] or []) if x not in ${this.bulkblock}['drop']], [x for x in ${this.bulkblock}['add'] if x not in (${'IdeView:main'}['bulk'] or [])])
 -- a sub-tile chosen inside the hat selects that class under the selected part (a second click on it clears it)
 DomNode.subpicked on-setter ide-ship-sub:
   WHEN this.eid == 'DomNode:ide:ship' and this.subpicked != None and ${this.subpicked}['id'] != None and ${this.subpicked}['id'] in [str(g['n']) for g in ${'IdeView:main'}['pmembers']]:
@@ -159,9 +169,9 @@ DomNode.subpicked on-setter ide-ship-sub:
 
 IdeView.shipv getter:
   WHEN not this.son: None
-  ELSE WHEN this.inn != None and this.inrow != None and this.incl != None: {'mods': [{'n': g['n'], 'l': 1, 'k': g['k'], 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(g['n']) + ' · ' + str(g['k']), str(this.incl) + ' · ' + str(this.inn)]} for g in (([${c}['m'] for c in (${this.inrow}['classes'] or []) if ${c}['n'] == this.incl] or [[]])[0])], 'structure': ${this.d}['structures']['class'], 'sel': None, 'pick': None, 'trail': this.trail, 'enter': this.enter, 'depth': 2, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
-  ELSE WHEN this.inn != None and this.inrow != None: {'mods': [{'n': ${c}['n'], 'l': 1, 'k': 'class', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${c}['n']) + ' · class', 'Properties: ' + str(len(${c}['g'] or [])), join(${c}['g'] or [], ' ')]} for c in (${this.inrow}['classes'] or [])], 'sel': this.csel, 'pick': None, 'trail': this.trail, 'structure': ${this.d}['structures']['part'], 'sub': this.sub, 'enter': this.enter, 'depth': 1, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
-  ELSE: {'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0, 'p': ${m}['planned'] == True} for m in this.mods], 'sel': this.sel, 'pick': this.pick, 'info': this.info, 'sub': this.sub, 'structure': ${this.d}['structures']['project'], 'trail': this.trail, 'enter': this.enter, 'depth': 0, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
+  ELSE WHEN this.inn != None and this.inrow != None and this.incl != None: {'bulk': this.bulk or [], 'mods': [{'n': g['n'], 'l': 1, 'k': g['k'], 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(g['n']) + ' · ' + str(g['k']), str(this.incl) + ' · ' + str(this.inn)]} for g in (([${c}['m'] for c in (${this.inrow}['classes'] or []) if ${c}['n'] == this.incl] or [[]])[0])], 'structure': ${this.d}['structures']['class'], 'sel': None, 'pick': None, 'trail': this.trail, 'enter': this.enter, 'depth': 2, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
+  ELSE WHEN this.inn != None and this.inrow != None: {'bulk': this.bulk or [], 'mods': [{'n': ${c}['n'], 'l': 1, 'k': 'class', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${c}['n']) + ' · class', 'Properties: ' + str(len(${c}['g'] or [])), join(${c}['g'] or [], ' ')]} for c in (${this.inrow}['classes'] or [])], 'sel': this.csel, 'pick': None, 'trail': this.trail, 'structure': ${this.d}['structures']['part'], 'sub': this.sub, 'enter': this.enter, 'depth': 1, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
+  ELSE: {'bulk': this.bulk or [], 'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0, 'p': ${m}['planned'] == True} for m in this.mods], 'sel': this.sel, 'pick': this.pick, 'info': this.info, 'sub': this.sub, 'structure': ${this.d}['structures']['project'], 'trail': this.trail, 'enter': this.enter, 'depth': 0, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
 IdeView.shipv on-setter ide-ship-value:
   WHEN this.son:
     ('DomNode:ide:ship').ship = this.shipv
@@ -363,7 +373,9 @@ DomNode.opened on-setter ide-ship-open:
     ('IdeView:main').hit = {'n': ${this.opened}['id'], 't': ${this.opened}['time'], 'push': False}
 -- Escape on the focused canvas leaves a part one level (the composer's own Escape only returns the focus: now_view.c1f now-esc)
 DomNode.key on-setter ide-ship-esc:
-  WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] != None and ${'IdeView:main'}['csel'] != None:
+  WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and len(${'IdeView:main'}['bulk'] or []) > 0:
+    ('IdeView:main').bulk = None   -- the first Escape clears the bulk set, before anything is unselected or left
+  ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] != None and ${'IdeView:main'}['csel'] != None:
     ('IdeView:main').hit = {'n': None, 't': ${this.key}['time'], 'push': False}
   ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == 'Escape' and ${'IdeView:main'}['inn'] == None and ${'IdeView:main'}['msel'] != None:
     ('IdeView:main').msel = None

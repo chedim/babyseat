@@ -27,7 +27,7 @@ scenario('hidden by default: only an icon in the corner, the box away, no counte
   const { root, ch } = rig(); assert.equal(ch.shown, false); assert.ok(root.cls.has('nv-chat-away')); assert.equal(ch.icon.tag, 'button'); assert.equal(ch.icon.text, '', 'no text label: the glyph is drawn'); assert.equal(ch.icon.attrs.tabindex, '-1', 'it never takes the focus'); assert.ok(ch.icon.cls.has('nv-chat-icon')); assert.equal(ch.count.textContent, '', 'no count at 0');
 });
 scenario('a typed letter shows the box first (the existing auto-focus then puts it in the input); the canvas keys do not', () => {
-  const { root, ch, doc } = rig(); doc.fire('keydown', { key: ' ' }); doc.fire('keydown', { key: '?' }); doc.fire('keydown', { key: 'ArrowUp' }); assert.equal(ch.shown, false, 'space, ?, arrows are the canvas keys'); doc.fire('keydown', { key: 'h' }); assert.equal(ch.shown, true); assert.ok(!root.cls.has('nv-chat-away'));
+  const { root, ch, doc } = rig(); doc.fire('keydown', { key: ' ' }); doc.fire('keydown', { key: '?' }); doc.fire('keydown', { key: 'ArrowUp' }); doc.fire('keydown', { key: 'i' }); assert.equal(ch.shown, false, 'space, i, ?, arrows are the canvas keys (the canvas opens the chat on i)'); doc.fire('keydown', { key: 'h' }); assert.equal(ch.shown, true); assert.ok(!root.cls.has('nv-chat-away'));
 });
 scenario('typing in an input of the page does not open the chat', () => {
   const { ch, doc } = rig(); doc.activeElement = { closest: () => ({}) }; doc.fire('keydown', { key: 'h' }); assert.equal(ch.shown, false);

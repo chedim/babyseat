@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { wrapName, FLAT_ROW, frontH, faceRect, ringOrder, LISTW, VTOP, menuCam, gridCols, setGrid, FRONT_H, FRONT_TOP, FRONT_W, BULK_COL, POP_DIM, dimAlpha, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, textBasis, tabsOf, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, pointIn, plural, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -340,7 +340,7 @@ scenario('level 1 input: a group step and a page step are one animation each, a 
   const opened = [], t = canvas(); t.sc.opt.onopen = (n) => opened.push(n); t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); const key = (k) => t.ev.keydown({ key: k, preventDefault() {} }), wh = (o) => t.ev.wheel({ deltaX: 0, deltaY: 0, preventDefault() {}, ...o }), M = () => t.sc.menu;
   t.sc.ptr = [2, 2]; assert.deepEqual(M(), { g: 0, p: 0 }); key('ArrowUp'); assert.deepEqual(M(), { g: 0, p: 0 }, 'up from the grid changes no group'); key('ArrowDown'); assert.deepEqual(M(), { g: 0, p: 0 }, 'neither does down: the groups are on the list'); t.sc.groupStep(1); assert.ok(t.sc.peel, 'a group step is one animation'); assert.equal(M().g, 1); t.sc.groupStep(1); assert.equal(M().g, 1, 'a step during the step is dropped'); t.flush();
   t.sc.pageStep(1); assert.ok(t.sc.tape, 'a page step is the tape'); t.flush(); assert.equal(M().p, 1); t.sc.pageStep(-1); t.flush(); assert.equal(M().p, 0);
-  t.sc.pageStep(1); t.flush(); let talks = 0; t.sc.opt.ontalk = () => talks++; t.ev.keydown({ key: ' ', preventDefault() {} }); assert.equal(talks, 1, 'Space opens the chat'); assert.notDeepEqual(M(), { g: 0, p: 0 }, 'and is not home'); t.ev.keydown({ key: 'Backspace', preventDefault() {} }); assert.deepEqual(M(), { g: 0, p: 0 }, 'Backspace is home'); assert.equal(talks, 1);
+  t.sc.pageStep(1); t.flush(); let talks = 0; t.sc.opt.ontalk = () => talks++; t.ev.keydown({ key: ' ', preventDefault() {} }); assert.equal(talks, 0, 'Space no longer opens the chat'); t.ev.keydown({ key: 'i', preventDefault() {} }); assert.equal(talks, 1, 'i opens the chat'); t.ev.keydown({ key: 'i', ctrlKey: true, preventDefault() {} }); assert.equal(talks, 1, 'Ctrl+i does not'); assert.notDeepEqual(M(), { g: 0, p: 0 }, 'and is not home'); t.ev.keydown({ key: 'Backspace', preventDefault() {} }); assert.deepEqual(M(), { g: 0, p: 0 }, 'Backspace is home'); assert.equal(talks, 1);
   const mid = canvas(); mid.sc.set({ mods: BIG.slice(70), style: 'cage', depth: 0 }); mid.flush(); mid.sc.pageStep(1); assert.equal(mid.sc.tape, null, 'no tape on a one-page group');
   
 });
@@ -712,4 +712,38 @@ scenario('the wheel moves the scope the FRAME is in, not the pointer\'s: scrolli
   w({ deltaX: -120 }); assert.ok(t.sc.listFocus, 'a notch left from column 0 focuses the list'); const g0 = t.sc.menu.g;
   w({ deltaY: 120 }); assert.ok(t.sc.listFocus, 'a notch down stays in the list'); assert.equal(t.sc.menu.g, g0 + 1, 'and steps the group'); w({ deltaY: 120 }); assert.equal(t.sc.menu.g, g0 + 2); assert.ok(t.sc.listFocus); w({ deltaY: -120 }); assert.equal(t.sc.menu.g, g0 + 1, 'up steps back'); assert.ok(t.sc.listFocus);
   w({ deltaX: 120 }); assert.ok(!t.sc.listFocus, 'a notch right returns to the grid');
+});
+scenario('Space toggles the framed tile in the bulk set (the host writes it back), selects and enters nothing; the tiles of the set get the bulk ring and the floor counts them; Enter on a selected tile still enters', () => {
+  const bulks = [], picks = [], opened = [], t = canvas(); t.sc.opt.onbulk = (n) => bulks.push(n); t.sc.opt.onpick = (n) => picks.push(n); t.sc.opt.onopen = (n) => opened.push(n);
+  t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.sc.menu = { g: 1, p: 0 }; t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); t.sc.draw();
+  const key = (k) => t.ev.keydown({ key: k, preventDefault() {} }); t.sc.frame = { c: 0, r: 0 }; const n = t.sc.frameName();
+  key(' '); assert.deepEqual(bulks, [n], 'Space reports the framed tile'); assert.deepEqual(picks, [], 'it selects nothing'); assert.deepEqual(opened, [], 'and enters nothing'); key('ArrowRight'); key(' '); assert.equal(bulks.length, 2); assert.notEqual(bulks[1], n);
+  const strokes = []; const rec = () => { t.sc.ctx = new Proxy({ globalAlpha: 1 }, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'stroke') return () => strokes.push(o.strokeStyle); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } }); };
+  rec(); t.sc.draw(); const base = strokes.filter((c) => c === BULK_COL).length; assert.equal(base, 0, 'no ring without a set');
+  t.sc.set({ mods: BIG, style: 'cage', depth: 0, bulk: [n, bulks[1]] }); strokes.length = 0; rec(); t.sc.draw(); assert.equal(strokes.filter((c) => c === BULK_COL).length, 2, 'one ring per tile of the set');
+  t.sc.v = { ...t.sc.v, sel: n }; t.sc.frame = { c: 0, r: 0 }; key('Enter'); t.flush(); assert.equal(picks.length, 0, 'Enter on the selected tile does not pick'); 
+  const r = popScene(); const subs = []; r.sc.opt.onbulk = (id) => subs.push(id); popAt(r, 'p03', { bulk: ['x'], info: { cells: [{ t: 'a' }] }, sub: { mods: SUB(6, 'getter'), structure: SUBST, sel: null } }); r.sc.draw(); r.ev.keydown({ key: 'ArrowRight', preventDefault() {} }); r.ev.keydown({ key: ' ', preventDefault() {} }); assert.equal(subs.length, 1, 'Space in the raised grid toggles the framed member'); assert.ok(r.sc.built.floorSrc.some((c) => /1 in the bulk selection/.test(c.t)), 'the floor counts the set');
+});
+scenario('block mode: Shift+Right x2 and Shift+Down x1 from an anchor select a 3x2 block, reversing shrinks it (the earlier set stays), Space toggles inside, any key without Shift ends the block', () => {
+  const t = canvas(); let set = new Set(['keep']); const log = []; t.sc.opt.onbulkblock = (b) => { log.push(b); b.drop.forEach((x) => set.delete(x)); b.add.forEach((x) => set.add(x)); t.sc.v.bulk = [...set]; }; t.sc.opt.onbulk = (n) => { set.has(n) ? set.delete(n) : set.add(n); t.sc.v.bulk = [...set]; };
+  t.sc.set({ mods: BIG, style: 'cage', depth: 0, bulk: ['keep'] }); t.sc.menu = { g: 1, p: 0 }; t.sc.set({ mods: BIG, style: 'cage', depth: 0, bulk: ['keep'] }); t.flush(); t.sc.draw();
+  const key = (k, sh) => t.ev.keydown({ key: k, shiftKey: !!sh, preventDefault() {} }); t.sc.frame = { c: 1, r: 1 }; t.sc.ptr = [2, 2];
+  const M = t.sc.built.menu, g = M.groups[1], nm = (c, r) => t.sc.built.parts[g.ids[r * NC + c]].m.n;
+  key('ArrowRight', true); key('ArrowRight', true); key('ArrowDown', true); assert.deepEqual(t.sc.frame, { c: 3, r: 2 });
+  const want = []; for (let r = 1; r <= 2; r++) for (let c = 1; c <= 3; c++) want.push(nm(c, r)); assert.deepEqual([...set].filter((x) => x !== 'keep').sort(), want.slice().sort(), 'a 3x2 block'); assert.ok(set.has('keep'), 'what was there stays');
+  key('ArrowLeft', true); assert.deepEqual([...set].filter((x) => x !== 'keep').sort(), [nm(1, 1), nm(2, 1), nm(1, 2), nm(2, 2)].sort(), 'moving back shrinks it (2x2)');
+  key('ArrowUp', true); key('ArrowUp', true); assert.ok(t.sc.frame.r >= 0);
+  key('ArrowRight'); assert.equal(t.sc.anch, null, 'a plain arrow ends the block'); const n0 = set.size; key('ArrowRight', true); assert.ok(set.size >= n0, 'a new block starts at the frame and keeps the old set');
+  const fn = t.sc.frameName(), had = set.has(fn); key(' '); assert.equal(set.has(fn), !had, 'Space toggles the framed tile inside the block'); key(' '); assert.equal(set.has(fn), had);
+  const strokes = []; t.sc.ctx = new Proxy({ globalAlpha: 1 }, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'stroke') return () => strokes.push(o.strokeStyle); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } }); t.sc.draw(); assert.ok(strokes.filter((c) => c === BULK_COL).length >= 4, 'the set is marked by the one tile component');
+});
+scenario('Shift+click selects the block between the anchor (the last clicked or Space-toggled tile) and the clicked tile, Ctrl+click toggles one tile, a plain click is unchanged and gets the frame', () => {
+  const t = canvas(); const set = new Set(), picks = []; t.sc.opt.onpick = (n) => picks.push(n); t.sc.opt.onbulkblock = (b) => { b.drop.forEach((x) => set.delete(x)); b.add.forEach((x) => set.add(x)); t.sc.v.bulk = [...set]; }; t.sc.opt.onbulk = (n) => { set.has(n) ? set.delete(n) : set.add(n); t.sc.v.bulk = [...set]; };
+  t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.sc.menu = { g: 1, p: 0 }; t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); t.sc.draw();
+  const at = (n) => { const q = t.sc.built.lay[n], p = project(t.sc.cam, t.sc.cv.clientWidth, t.sc.cv.clientHeight, [q.x, q.y, q.z]); return p; };
+  const g = t.sc.built.menu.groups[1], nm = (c, r) => t.sc.built.parts[g.ids[r * NC + c]].m.n;
+  const click = (n, o = {}) => { const q = at(n); t.ev.pointerdown({ clientX: q[0], clientY: q[1] }); t.ev.pointerup({ clientX: q[0], clientY: q[1] }); t.ev.click({ detail: 1, clientX: q[0], clientY: q[1], ...o }); t.sc.draw(); };
+  click(nm(0, 0)); assert.deepEqual(picks, [nm(0, 0)], 'a plain click picks as before'); assert.deepEqual(t.sc.frame, { c: 0, r: 0 }, 'and takes the frame');
+  click(nm(2, 1), { shiftKey: true }); assert.equal(picks.length, 1, 'Shift+click picks nothing'); assert.deepEqual([...set].sort(), [nm(0, 0), nm(1, 0), nm(2, 0), nm(0, 1), nm(1, 1), nm(2, 1)].sort(), 'the 3x2 block from the clicked anchor'); assert.deepEqual(t.sc.frame, { c: 2, r: 1 });
+  click(nm(4, 4), { ctrlKey: true }); assert.ok(set.has(nm(4, 4)), 'Ctrl+click toggles one tile'); click(nm(4, 4), { metaKey: true }); assert.ok(!set.has(nm(4, 4)), 'again removes it'); assert.equal(picks.length, 1);
 });

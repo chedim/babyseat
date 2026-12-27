@@ -1,6 +1,6 @@
 // The cage's chat is hidden by default and comes on demand (docs/babycode.md, "The chat is on demand"). Hidden: only an icon in the bottom-left corner with a counter of the unread messages from the agent;
 // shown: the chat box floats in the centre. The class `nv-chat-away` on the root hides the box (app.css). CONSTANTS ARE PROPOSALS, NOT APPROVED.
-const PRINTABLE_NOT_TYPING = new Set([' ', '?', '+', '=']);   // the canvas's own keys: they are not a start of typing
+const PRINTABLE_NOT_TYPING = new Set([' ', 'i', '?', '+', '=']);   // the canvas's own keys: they are not a start of typing
 
 export class ChatHide {
   /** root: the `.nowview` element; opt: doc (default document), observe(el, fn) (default MutationObserver) */
@@ -36,7 +36,7 @@ export class ChatHide {
   }
   show() { this.shown = true; this.unread = 0; this.seen = this.seatCount(); this.paint(); }
   hide() { this.shown = false; this.over = false; const i = this.input(); if (i && i.blur) i.blur(); this.refocus(); this.seen = this.seatCount(); this.paint(); }   // the focus goes back to the canvas
-  /** Space on the canvas, or the icon: open the chat on demand (the input has the focus) */
+  /** `i` on the canvas, or the icon: open the chat on demand (the input has the focus) */
   talk() { this.show(); this.focusInput(); this.later(() => this.focusInput()); }
   /** focus the input (it is rendered now) with the caret after what is in it */
   focusInput() { const i = this.input(); if (!i || !i.focus) return; i.focus(); if (i.setSelectionRange && i.value) i.setSelectionRange(i.value.length, i.value.length); }

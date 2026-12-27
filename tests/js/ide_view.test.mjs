@@ -317,3 +317,15 @@ scenario('a LEAF (a getter or a setter) picked in a class\'s raised grid is sele
   }
   w.write(SHIP, 'subpicked', { id: 'one', time: w.t + 9 }); w.tick(0.1); w.write(SHIP, 'key', { key: 'Escape', time: w.t + 10 }); w.tick(0.1); const v = w.n(SHIP).ship; assert.equal(v.sub.sub.sel, null, 'Escape unselects the leaf first'); assert.equal(v.sub.sel, 'Alpha', 'the class is still selected');
 });
+scenario('the bulk set: a bulked id toggles in IdeView.bulk and rides in the ship value; Escape clears it first; selecting a part (a new level) clears it', () => {
+  const w = home(); w.write(SHIP, 'bulked', { id: 'a', time: w.t + 1 }); w.tick(0.1); w.write(SHIP, 'bulked', { id: 'b', time: w.t + 2 }); w.tick(0.1);
+  assert.deepEqual(w.n('IdeView:main').bulk, ['a', 'b']); assert.deepEqual(w.n(SHIP).ship.bulk, ['a', 'b'], 'the canvas gets the set');
+  w.write(SHIP, 'bulked', { id: 'a', time: w.t + 3 }); w.tick(0.1); assert.deepEqual(w.n('IdeView:main').bulk, ['b'], 'again removes it');
+  w.write(SHIP, 'picked', { id: 'a', time: w.t + 4 }); w.tick(0.1); w.write(SHIP, 'bulked', { id: 'b', time: w.t + 5 }); w.tick(0.1); w.write(SHIP, 'bulked', { id: 'c', time: w.t + 6 }); w.tick(0.1);
+  w.write(SHIP, 'key', { key: 'Escape', time: w.t + 7 }); w.tick(0.1); assert.deepEqual(w.n('IdeView:main').bulk || [], [], 'Escape clears the set'); assert.equal(w.n(SHIP).ship.sel, 'a', 'and nothing else: the part is still selected');
+  w.write(SHIP, 'bulked', { id: 'b', time: w.t + 8 }); w.tick(0.1); w.write(SHIP, 'picked', { id: 'b', time: w.t + 9 }); w.tick(0.1); assert.deepEqual(w.n('IdeView:main').bulk || [], [], 'selecting another part is a new level: the set is cleared');
+});
+scenario('a block (Shift+arrows) adds its names to the bulk set and gives back only what it drops', () => {
+  const w = home(); w.write(SHIP, 'bulked', { id: 'x', time: w.t + 1 }); w.tick(0.1); w.write(SHIP, 'bulkblock', { add: ['a', 'b'], drop: [], time: w.t + 2 }); w.tick(0.1);
+  assert.deepEqual(w.n('IdeView:main').bulk, ['x', 'a', 'b']); w.write(SHIP, 'bulkblock', { add: [], drop: ['b'], time: w.t + 3 }); w.tick(0.1); assert.deepEqual(w.n('IdeView:main').bulk, ['x', 'a'], 'shrinking drops the block\'s own tile; the earlier one stays');
+});
