@@ -37,7 +37,6 @@ export const CAM0 = { yaw: 0, pitch: 0.95, dist: 150, fov: 0.4, tx: 0, ty: 0, tz
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const FOV_MIN = 0.4, FOV_MAX = 1.9, FOV0 = 1.2, STEP = 0.0005;   // PROPOSALS, NOT APPROVED: the field of view runs from FOV_MIN to FOV_MAX and starts at FOV0; one wheel unit moves the zoom `u` by STEP
-export const EDGE = 0.2;   // PROPOSAL, NOT APPROVED (docs/babyide.md, face-snapping): the edge zone as a share of the canvas's half-size
 export const NEAR = 0.5, INSIDE = 0.5, CLOSEST = 0.03, EYE = 1.4;   // PROPOSALS, NOT APPROVED (docs/babyide.md, "One camera"): the near plane; inside = under this fraction of the radius; the closest distance is this fraction; the eye height at the closest
 export function basis(cam) {
   const ty = cam.ty + (cam.inb ? EYE * Math.max(0, 1 - cam.dist / cam.inb) : 0);   // inside, the look-at (and so the eye) rises to eye height
@@ -272,26 +271,7 @@ function buildShell(parts, lay) {
 // ---- the cage style (docs/babyide.md, "The cage style"): every part is a tile on an inner face of a cage around the eye; the faces are covered exactly ----
 export const CAGE = 10;   // PROPOSAL, NOT APPROVED: the half-edge of the cage (it only scales the picture: the radius is the corner's distance)
 export const AXIS_LOCK = 6, FRICTION = 0.94, VSAMPLE = 80, SNAP_EASE = 0.35, RUBBER = 0.4, RMIN = 4, WHEEL = 100, WHEEL_DEPTH = 300, WHEEL_GAP = 150, SWELL = 0.05, PULL_LIMIT = 0.08, PULL_K = 150, EASE = 12, PEEL_FRAMES = 18, PEEL_OUT = 1.8, PEEL_IN = 0.55, ANCESTOR_SCALE = [0.55, 0.3], ANCESTOR_ALPHA = 0.2;   // PROPOSALS, NOT APPROVED: the fewest cells to a face's edge, the wheel delta of one step (a notch), the frames of a step's move
-const YAW = { front: 0, right: -Math.PI / 2, back: Math.PI, left: Math.PI / 2 }, POLE = Math.PI / 2 - 0.01;
-/** the resting pose that looks squarely at a face (the ceiling and the floor keep the heading of the wall they came from) */
-export const poseOf = (face, heading = 'front') => (face === 'ceiling' ? { yaw: YAW[heading], pitch: -POLE } : face === 'floor' ? { yaw: YAW[heading], pitch: POLE } : { yaw: YAW[face], pitch: 0 });
 const STRIP = 0.1;   // PROPOSAL, NOT APPROVED: the state strip along the bottom of a tile, as a share of its height
-/** the face of a point (u, v in -H..H) of each cage face: u runs to the viewer's right, v up (floor and ceiling: v runs away from the viewer standing at the front) */
-const FACE = { front: (u, v) => [u, v, -CAGE], right: (u, v) => [CAGE, v, u], back: (u, v) => [-u, v, CAGE], left: (u, v) => [-CAGE, v, -u], floor: (u, v) => [u, -CAGE, -v], ceiling: (u, v) => [u, CAGE, -v] };
-/** where each part's tile is: the face by the rule (nobody imports it and it imports: ceiling; it imports nothing and is imported: floor; else the wall of its kind), the order by import depth then name, the rows share the height and the tiles of a row its width */
-export function cageOf(mods) {
-  const { dep } = depthsOf(mods), used = new Set(mods.flatMap((m) => m.i || [])), on = {}, lay = {}, rest = [], KO = ['n', 'e', 's', 'w'], walls = ['front', 'right', 'back', 'left'];
-  for (const m of mods) { const imp = (m.i || []).length > 0, f = !used.has(m.n) && imp ? 'ceiling' : used.has(m.n) && !imp ? 'floor' : null; if (f) (on[f] = on[f] || []).push(m); else rest.push(m); }
-  rest.sort((a, b) => KO.indexOf(wingOf(a)[1]) - KO.indexOf(wingOf(b)[1]) || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));   // the rest in the kind order (peers, packs, engine, apps), cut into four runs of equal count: the walls are even and a kind stays together
-  rest.forEach((m, i) => { const f = walls[Math.floor((i * 4) / rest.length)]; (on[f] = on[f] || []).push(m); });
-  const R = Math.max(RMIN, Math.ceil(Math.sqrt(Math.max(1, ...Object.values(on).map((x) => x.length))))), w = (2 * CAGE) / R;
-  for (const [f, ms] of Object.entries(on)) {   // the same R x R grid on every face; the block of rows is centred, and the last row's tiles are
-    ms.sort((a, b) => dep.get(a.n) - dep.get(b.n) || (a.n < b.n ? -1 : a.n > b.n ? 1 : 0));
-    const rows = Math.ceil(ms.length / R), r0 = (R - rows) / 2;
-    ms.forEach((m, i) => { const r = Math.floor(i / R), k = r === rows - 1 ? ms.length - r * R : R, c = i % R, u0 = -CAGE + w * (c + (R - k) / 2), v0 = -CAGE + w * (r0 + r); lay[m.n] = { face: f, u0, u1: u0 + w, v0, v1: v0 + w, ...centreOf(f, u0, u0 + w, v0, v0 + w) }; });
-  }
-  return { lay, H: CAGE, R, fov: Math.PI / 2 };   // one wall fits the view
-}
 /** LEVEL 1, the GROUP MENU CAGE (docs/babyide.md, "Level 1 is the GROUP MENU CAGE"): the left wall lists the groups (kinds), the front wall holds the members of the current group, the right wall continues them (a tape of pages), the ceiling is the previous group, the floor the next */
 const KCOL = { peer: '#6ee7a0', pack: '#7cc4ff', engine: '#ff7a70', app: '#b79cff' };   // a kind's colour mark (PROPOSALS)
 export const NC = 6, NR = 5, PAGE = NC * NR, MENUFOV = (110 * Math.PI) / 180;   // PROPOSALS, NOT APPROVED: 6 x 5 tiles per page wall, a 110 degree view
@@ -301,6 +281,8 @@ export function groupsOf(mods) {
   const ks = [...GORDER.filter((k) => by[k]), ...Object.keys(by).filter((k) => !GORDER.includes(k)).sort()];
   return ks.map((k) => ({ k, n: by[k].length, ids: by[k].sort((x, y) => dep.get(mods[x].n) - dep.get(mods[y].n) || (mods[x].n < mods[y].n ? -1 : mods[x].n > mods[y].n ? 1 : 0)) }));
 }
+/** a group's name in the plural: the kinds add an s, a class is classes */
+export const plural = (k) => (k === 'class' ? 'classes' : k + 's');
 export const pagesOf = (g) => Math.max(1, Math.ceil(g.n / PAGE));
 /** THE DEPTH CATALOGUE (docs/babyide.md, "The left wall is the depth catalogue"): inside a part the catalogue is one TAB per level, a grid rectangle two cells wide and half a cell high in the top row of the wall in front (the left wall is out of the 90 degree view at the inner levels), oldest leftmost, each labelled with its breadcrumb segment; the current one is lit, the older ones dim and receding (TAB_DIM, a PROPOSAL); derived from the same trail as the breadcrumb */
 export const TAB_DIM = [0.45, 0.65, 1];
@@ -330,7 +312,7 @@ export function layMenu(built, ms) {
       const v1 = VTOP - r * w, v0 = v1 - w, p = built.parts[id], mid = stripPt((c0 + c1) / 2, (v0 + v1) / 2);
       tile(p, (f, t) => stripPoly(c0, c1, v0 + (v1 - v0) * f, v0 + (v1 - v0) * t), wallN((c0 + c1) / 2), mid); lay[p.m.n] = { face: 'front', u0: c0, u1: c1, v0, v1, x: mid[0], y: mid[1], z: mid[2] };
     });
-    for (let q = 0; q < pagesOf(cur); q++) { const sl = q - ms.pf; if (sl > -0.7 && sl < 1.7) badges.push({ a: sl * 2 * CAGE, v: VTOP + 0.9, t: (q === 0 || sl < 0.5 ? cur.k.toUpperCase() + 'S' : '(cont.)') + ' page ' + (q + 1) + ' / ' + pagesOf(cur) + ' · ' + (q * PAGE + 1) + '-' + Math.min(cur.n, (q + 1) * PAGE) + ' of ' + cur.n }); }
+    for (let q = 0; q < pagesOf(cur); q++) { const sl = q - ms.pf; if (sl > -0.7 && sl < 1.7) badges.push({ a: sl * 2 * CAGE, v: VTOP + 0.9, t: (q === 0 || sl < 0.5 ? plural(cur.k).toUpperCase() : '(cont.)') + ' page ' + (q + 1) + ' / ' + pagesOf(cur) + ' · ' + (q * PAGE + 1) + '-' + Math.min(cur.n, (q + 1) * PAGE) + ' of ' + cur.n }); }
     const strip = (g, up) => g && g.ids.slice(0, NC).forEach((id, j) => { const u0 = -CAGE + j * w, u1 = u0 + w, y = up ? CAGE : -CAGE, P = (u, v) => [u, y, -v], mid = P(u0 + w / 2, 8.3); tile(built.parts[id], (f, t) => { const v0 = 6.6 + (3.4) * f, v1 = 6.6 + 3.4 * t; return [P(u0, v0), P(u1, v0), P(u1, v1), P(u0, v1)]; }, [0, up ? -1 : 1, 0], mid); });
     strip(G[gi - 1], true); strip(G[gi + 1], false);
     M.prev = G[gi - 1] || null; M.next = G[gi + 1] || null;
@@ -345,20 +327,10 @@ export function layMenu(built, ms) {
   });
   built.lay = lay; built.rows = rows; built.badges = badges; built.gi = gi;
 }
-const centreOf = (f, u0, u1, v0, v1) => { const [x, y, z] = FACE[f]((u0 + u1) / 2, (v0 + v1) / 2); return { x, y, z }; };
-function buildCage(v, mods) {
-  const flat = !((v && v.depth) | 0), { lay, R, fov } = flat ? { lay: {}, R: 0, fov: MENUFOV } : cageOf(mods), radius = CAGE * Math.sqrt(3), parts = mods.map((m, mi) => {
-    if (flat) return { m, mi, marks: marksOf(v, m.n), faces: [], lines: [], top: [0, 0, 0], h: 0 };
-    const t = lay[m.n], st = m.s || 'stable', col = HULL[st] || HULL.stable, acc = hexRgb(ACCENT[st] || ACCENT.stable), ctr = [t.x * 2, t.y * 2, t.z * 2], faces = [];
-    const quad = (v0, v1) => [FACE[t.face](t.u0, v0), FACE[t.face](t.u1, v0), FACE[t.face](t.u1, v1), FACE[t.face](t.u0, v1)], cut = t.v0 + (t.v1 - t.v0) * STRIP;
-    face(faces, ctr, quad(t.v0, t.v1), col, { mi, st: BG, tile: true });   // a dark seam round the tile tells the tiles apart (no gap: the tiles still cover the face)
-    face(faces, ctr, quad(t.v0, cut), acc, { mi, em: true });
-    return { m, mi, marks: marksOf(v, m.n), faces, lines: [], top: [t.x, t.y, t.z], h: 0 };
-  });
-  return { parts, lay, style: 'cage', radius, cam: { ...CAM0, dist: radius / Math.tan(FOV_MIN / 2), inb: INSIDE * radius }, core: null, cage: true, R, fov, menu: flat ? { groups: groupsOf(mods) } : null, depth: (v && v.depth) | 0, frame: { rooms: parts.length, corridors: 0, supports: [], faces: [] } };
+function buildCage(v, mods) {   // every level is the menu cage: the members laid by `layMenu` at each frame
+  const radius = CAGE * Math.sqrt(3), parts = mods.map((m, mi) => ({ m, mi, marks: marksOf(v, m.n), faces: [], lines: [], top: [0, 0, 0], h: 0 }));
+  return { parts, lay: {}, style: 'cage', radius, cam: { ...CAM0, dist: radius / Math.tan(FOV_MIN / 2), inb: INSIDE * radius }, core: null, cage: true, R: 0, fov: MENUFOV, menu: { groups: groupsOf(mods) }, depth: (v && v.depth) | 0, frame: { rooms: parts.length, corridors: 0, supports: [], faces: [] } };
 }
-
-/** the rooms of a value: one per module, with its faces and lines at its place; the corridors in `frame`; the derived camera and the hole */
 export function buildParts(v) {
   const mods = (v && v.mods) || [], style = styleOf(v && v.style); if (STYLES[style].cage) return buildCage(v, mods);
   const plan = planOf(mods, style), lay = plan.lay;
@@ -476,7 +448,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   if (built.menu) {   // the menu's own text: the group rows on the left wall, the page badges, the labels of the previous and the next group
     ctx.font = '13px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     const at = (p) => project(cam, W, H, p, B), put = (t, p, col) => { const q = at(p); if (q) { ctx.fillStyle = col; ctx.fillText(t, q[0], q[1]); } };
-    for (const r of built.rows) { const pts = r.poly.map((q) => at(q)); if (!pts.every(Boolean)) continue; skewText(ctx, pts, 1, [{ t: r.k + 's', col: r.cur ? '#ffffff' : '#c8d4e2' }, { t: String(r.n), col: '#9fb0c4' }]); if (r.cur) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); } }
+    for (const r of built.rows) { const pts = r.poly.map((q) => at(q)); if (!pts.every(Boolean)) continue; skewText(ctx, pts, 1, [{ t: plural(r.k), col: r.cur ? '#ffffff' : '#c8d4e2' }, { t: String(r.n), col: '#9fb0c4' }]); if (r.cur) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); } }
     for (const b of built.badges) { const a = Math.max(b.a - CAGE + 0.5, -CAGE + 0.3), P = stripPt(a, b.v), P2 = stripPt(a + 0.4, b.v), ex = [P2[0] - P[0], P2[1] - P[1], P2[2] - P[2]].map((c) => c / 0.4); wallLine(ctx, cam, W, H, B, b.t, P, ex, [0, 1, 0], 14, '#7cc4ff'); }
     if (built.menu.prev) wallLine(ctx, cam, W, H, B, 'PREVIOUS: ' + built.menu.prev.k + 's · ' + built.menu.prev.n, [-CAGE + 0.5, CAGE, -6.2], [1, 0, 0], [0, 0, -1], 14, '#9fb0c4');
     if (built.menu.next) wallLine(ctx, cam, W, H, B, 'NEXT: ' + built.menu.next.k + 's · ' + built.menu.next.n, [-CAGE + 0.5, -CAGE, -6.2], [1, 0, 0], [0, 0, 1], 14, '#9fb0c4');
@@ -550,7 +522,7 @@ export const KEYS = [['Up / Down', 'previous / next group'], ['Left / Right', 'p
 
 export class ShipCanvas {
   constructor(cv, opt = {}) {
-    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.focus = null; this.dep = null; this.menu = { g: 0, p: 0 }; this.tape = null; this.help = false; this.wacc = 0; this.passing = false; this.anc = []; this.opened = null; this.wlast = -1e9; this.wlatch = false; this.dr = null; this.dacc = 0; this.dprog = 0; this.dtile = null; this.clock = opt.now || (() => (globalThis.performance ? performance.now() : Date.now())); this.face = 'front'; this.heading = 'front'; this.zone = null; this.rot = null; this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
+    this.cv = cv; this.opt = opt; this.v = null; this.built = null; this.cam = { ...CAM0 }; this.touched = false; this.unc = 0; this.range = [20, 460]; this.hover = -1; this.hn = null; this.cl = [0, 0]; this.ptr = null; this.chips = []; this.dep = null; this.menu = { g: 0, p: 0 }; this.tape = null; this.help = false; this.wacc = 0; this.passing = false; this.anc = []; this.opened = null; this.wlast = -1e9; this.wlatch = false; this.dr = null; this.dacc = 0; this.dprog = 0; this.dtile = null; this.clock = opt.now || (() => (globalThis.performance ? performance.now() : Date.now())); this.pan = [0, 0]; this.back = 0; this.hits = []; this.dirty = false; this.pending = false;
     this.tip = opt.tip !== undefined ? opt.tip : makeTip(cv);   // the tooltip of the room under the pointer: a div beside the canvas, role=tooltip, never takes the pointer
     if (this.tip) { this.tip.hidden = true; this.tip.style.pointerEvents = 'none'; Object.assign(this.tip.style, { position: 'fixed', whiteSpace: 'pre', background: 'rgba(10,15,22,.92)', color: '#e8eef5', font: '12px/1.4 system-ui, sans-serif', padding: '6px 9px', borderRadius: '6px', border: '1px solid #2c3a4a', zIndex: '50' }); if (this.tip.setAttribute) this.tip.setAttribute('role', 'tooltip'); } this.down = null; this.last = null; this.sel = undefined;
     this.live = opt.live !== undefined ? opt.live : makeLive(cv);   // a polite live region that says the framed tile's name
@@ -561,7 +533,7 @@ export class ShipCanvas {
     const on = (t, f, o) => cv.addEventListener && cv.addEventListener(t, f, o);
     if (cv.style) cv.style.touchAction = 'none';   // a touch drives the canvas, never scrolls or zooms the page
     on('pointerdown', (e) => { if (this.pid != null && e.pointerId != null && e.pointerId !== this.pid) return; this.pid = e.pointerId == null ? null : e.pointerId; this.grab(e); });   // only the first pointer drives
-    on('pointermove', (e) => { if (this.pid != null && e.pointerId != null && e.pointerId !== this.pid) return; this.cl = [e.clientX, e.clientY]; this.pmove(this.xy(e)); this.edge(this.xy(e)); });
+    on('pointermove', (e) => { if (this.pid != null && e.pointerId != null && e.pointerId !== this.pid) return; this.cl = [e.clientX, e.clientY]; this.pmove(this.xy(e)); this.ptr = this.xy(e); });
     on('pointerup', (e) => { if (this.pid != null && e.pointerId != null && e.pointerId !== this.pid) return; this.pid = null; this.release(e); this.pup(this.xy(e)); });
     on('pointercancel', (e) => { if (this.pid != null && e.pointerId != null && e.pointerId !== this.pid) return; this.pid = null; this.release(e); this.pup(this.xy(e), true); this.down = null; });   // a cancel is a release with the momentum so far
     on('lostpointercapture', (e) => this.release(e));
@@ -600,17 +572,18 @@ export class ShipCanvas {
   vw() { return (this.cv.clientWidth || 800) - (this.ox || 0); }
   xy(e) { const r = this.cv.getBoundingClientRect ? this.cv.getBoundingClientRect() : { left: 0, top: 0 }; return [e.clientX - r.left - (this.ox || 0), e.clientY - r.top]; }
   set(v) {
-    const was = this.v && this.v.sel, oldB = this.built, oldV = this.v; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
-    this.passing = false; this.rot = null; this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if ((v && v.sel) || lv !== was0) this.focus = null; if (!(v && v.sel) || lv !== was0 || (this.dep && !this.depTarget())) this.dep = null;
+    const was = this.v && this.v.sel, oldB = this.built, oldV = this.v, oldMenu = this.menu; this.v = v && typeof v === 'object' ? v : null; this.built = this.v ? buildParts(this.v) : null; this.setHover(-1);
+    this.passing = false; this.peel = null; const lv = this.built ? this.built.depth : 0, was0 = this.level; this.level = lv; if (!(v && v.sel) || lv !== was0 || (this.dep && !this.depTarget())) this.dep = null;
+    if (this.built && lv !== was0 && was0 !== undefined) { if (lv > was0) this.menu = { g: 0, p: 0 }; else { const e = this.anc[this.anc.length - 1]; this.menu = e && e.menu ? { ...e.menu } : { g: 0, p: 0 }; } }   // a level of its own: a new one starts at its first group, coming back restores the one left
     if (this.built && this.built.menu) { const M = this.built.menu, g = Math.max(0, Math.min(M.groups.length - 1, this.menu.g)); this.menu = { g, p: M.groups.length ? Math.min(this.menu.p, pagesOf(M.groups[g]) - 1) : 0 }; this.tape = null;
       if (this.v.sel && this.v.sel !== was) {   // a newly selected part (a name chip, a dependency) that is not on the walls: the menu goes to its group and page
         const gi = M.groups.findIndex((g) => g.ids.some((id) => this.built.parts[id].m.n === this.v.sel));
         if (gi >= 0) { const pg = Math.floor(M.groups[gi].ids.findIndex((id) => this.built.parts[id].m.n === this.v.sel) / PAGE); if (gi !== this.menu.g || (pg !== this.menu.p && pg !== this.menu.p + 1)) this.menu = { g: gi, p: pg }; }
       }
     }
-    if (this.built) { this.fit = this.built.cam; if (this.built.cage && this.level !== undefined && lv !== was0) { this.face = this.heading = 'front'; }
-    if (!this.touched || (this.style && this.style !== this.built.style) || (this.built.cage && lv !== was0)) { this.cam = this.centre(); this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; if (this.built.cage && oldB && oldB.cage && was0 !== undefined && lv !== was0 && this.inside()) { { const dirn = lv > was0 ? 'in' : 'out', mv0 = { ...oldV, menu: { g: this.menu.g, pf: this.menu.p } }; let origin = null;
-      if (dirn === 'in') { origin = this.tileCentre(this.opened || (oldV && oldV.sel), oldB); this.anc.push({ built: oldB, v: mv0, origin }); } else { const e = this.anc.pop(); origin = e ? e.origin : null; }
+    if (this.built) { this.fit = this.built.cam;
+    if (!this.touched || (this.style && this.style !== this.built.style) || (this.built.cage && lv !== was0)) { this.cam = this.centre(); this.pan = [0, 0]; this.back = 0; } this.style = this.built.style; if (this.built.cage && oldB && oldB.cage && was0 !== undefined && lv !== was0 && this.inside()) { { const dirn = lv > was0 ? 'in' : 'out', mv0 = { ...oldV, menu: { g: oldMenu.g, pf: oldMenu.p } }; let origin = null;
+      if (dirn === 'in') { origin = this.tileCentre(this.opened || (oldV && oldV.sel), oldB); this.anc.push({ built: oldB, v: mv0, origin, menu: { ...oldMenu } }); } else { const e = this.anc.pop(); origin = e ? e.origin : null; }
       if (lv === 0) this.anc = []; this.opened = null; this.peel = { old: oldB, oldV: mv0, dir: dirn, i: 0, origin }; } this.invalidate(); this.raf(() => this.stepPeel()); } }   // the camera is derived from the cells; a person's own orbit or zoom is kept
     this.draw();
     if (this.built && (this.v.sel || null) !== (was || null) && (this.opt.raf || globalThis.requestAnimationFrame)) {
@@ -628,7 +601,7 @@ export class ShipCanvas {
   /** a step between levels is ONE short animation: the layers peel (docs/babyide.md): frames only while it runs */
   stepPeel() { const p = this.peel; if (!p) return; p.i++; if (p.i >= (p.flat ? EASE : PEEL_FRAMES)) this.peel = null; this.invalidate(); if (this.peel) this.raf(() => this.stepPeel()); }
   /** the default camera: standing in the centre (the pivot is the eye), looking out, at the starting field of view */
-  centre() { if (this.built.cage) return { ...this.fit, ...poseOf(this.face, this.heading), tx: 0, ty: 0, tz: 0, u: 0, dist: 0, fov: this.built.fov };
+  centre() { if (this.built.cage) return { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, u: 0, dist: 0, fov: this.built.fov };
     const u = (FOV0 - FOV_MIN) / (FOV_MAX - FOV_MIN), c = { ...this.fit, yaw: 0, pitch: 0, tx: 0, ty: 0, tz: 0, u }; return { ...c, ...zoomOf(u, this.fit.dist, this.built.radius) }; }
   /** the camera is inside the building: under the inside bound (a fraction of its radius) */
   inside() { return !!(this.cam.inb && this.cam.dist < this.cam.inb); }
@@ -682,7 +655,6 @@ export class ShipCanvas {
       this.drawAnc(W, H, 0, true); r = render(this.ctx, this.built, vv, this.cam, W, H, this.hover, this.anc.length ? { alpha: 1, clear: false } : null);
       if (pull) c.restore();
     }
-    if (this.zone && !(this.v && this.v.sel) && !this.rot) this.hint(W, H);
     if (this.built.cage && this.v && this.v.sel && r.tiles && !pl) {   // the selected part is ALWAYS ringed; the dependency mode lights its target and the line to it
       const c = this.ctx, ring = (n, col, w, fill) => { const t = r.tiles.find((q) => this.built.parts[q.mi].m.n === n); if (!t) return null; c.beginPath(); c.moveTo(t.pts[0][0], t.pts[0][1]); for (let i = 1; i < t.pts.length; i++) c.lineTo(t.pts[i][0], t.pts[i][1]); c.closePath(); if (fill) { c.fillStyle = fill; c.fill(); } c.strokeStyle = col; c.lineWidth = w; c.stroke(); return t; };
       const tg = this.dep ? this.depTarget() : null, a = ring(this.v.sel, '#ffffff', 3);
@@ -690,7 +662,6 @@ export class ShipCanvas {
     }
     if (this.dprog > 0 && this.dtile && r.tiles) { const t = r.tiles.find((q) => this.built.parts[q.mi].m.n === this.dtile); if (t) { const c = this.ctx, g = 1 + SWELL * this.dprog, cx = t.pts.reduce((a, q) => a + q[0], 0) / t.pts.length, cy = t.pts.reduce((a, q) => a + q[1], 0) / t.pts.length; c.beginPath(); t.pts.forEach((q, i) => { const x = cx + (q[0] - cx) * g, y = cy + (q[1] - cy) * g; if (i) c.lineTo(x, y); else c.moveTo(x, y); }); c.closePath(); c.fillStyle = 'rgba(255,255,255,.10)'; c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 2; c.stroke(); this.swell = g; } }   // the resistance: the tile under the pointer grows up to SWELL (5%) with accumulated / WHEEL_DEPTH
     if (this.help) { const c = this.ctx, w = 520, h = 40 + KEYS.length * 24, x = (W - w) / 2, y = (H - h) / 2; c.fillStyle = 'rgba(10,15,22,.96)'; c.fillRect(x, y, w, h); c.strokeStyle = '#7cc4ff'; c.lineWidth = 1; c.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1); c.font = '13px system-ui, sans-serif'; c.textBaseline = 'middle'; c.fillStyle = '#ffffff'; c.fillText('Keys', x + 16, y + 20); KEYS.forEach((q, i) => { c.fillStyle = '#ffd166'; c.fillText(q[0], x + 16, y + 48 + i * 24); c.fillStyle = '#c8d4e2'; c.fillText(q[1], x + 190, y + 48 + i * 24); }); c.textBaseline = 'alphabetic'; }
-    if (this.focus && r.tiles) { const t = r.tiles.find((q) => this.built.parts[q.mi].m.n === this.focus); if (t) { const c = this.ctx; c.beginPath(); c.moveTo(t.pts[0][0], t.pts[0][1]); for (let i = 1; i < t.pts.length; i++) c.lineTo(t.pts[i][0], t.pts[i][1]); c.closePath(); c.strokeStyle = '#ffd166'; c.lineWidth = 4; c.stroke(); } }   // the focus frame (docs/babyide.md): colour and width are PROPOSALS
     this.chipsDraw(W, H);
     this.hits = r.hits; this.last = { ms: now() - t0, faces: r.faces, lines: r.lines, W, H };
   }
@@ -709,15 +680,7 @@ export class ShipCanvas {
     if (more) { c.fillStyle = '#8a97a8'; c.fillText('+' + more + ' more', x, 56 + (maxRows - 1) * rh + (rh - 4) / 2); }
     c.textAlign = 'start'; c.textBaseline = 'alphabetic';
   }
-  /** the hover hint of an edge zone: a soft highlight along that edge and a chevron pointing to the neighbouring face */
-  hint(W, H) {
-    const c = this.ctx, z = this.zone, zw = (EDGE * W) / 2, zh = (EDGE * H) / 2, v = z === 'left' || z === 'right', g = v ? c.createLinearGradient(z === 'left' ? 0 : W, 0, z === 'left' ? zw : W - zw, 0) : c.createLinearGradient(0, z === 'up' ? 0 : H, 0, z === 'up' ? zh : H - zh);
-    if (g && g.addColorStop) { g.addColorStop(0, 'rgba(160,200,255,.28)'); g.addColorStop(1, 'rgba(160,200,255,0)'); c.fillStyle = g; } else c.fillStyle = 'rgba(160,200,255,.12)';
-    c.fillRect(z === 'right' ? W - zw : 0, z === 'down' ? H - zh : 0, v ? zw : W, v ? H : zh);
-    const cx = z === 'left' ? 22 : z === 'right' ? W - 22 : W / 2, cy = z === 'up' ? 22 : z === 'down' ? H - 22 : H / 2, d = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[z];
-    c.strokeStyle = 'rgba(220,235,255,.85)'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath();
-    c.moveTo(cx - d[0] * 6 - d[1] * 9, cy - d[1] * 6 - d[0] * 9); c.lineTo(cx + d[0] * 6, cy + d[1] * 6); c.lineTo(cx - d[0] * 6 + d[1] * 9, cy - d[1] * 6 + d[0] * 9); c.stroke();
-  }
+  say(t) { if (this.live) this.live.textContent = t; }
   /** the module under a point (an index into the parts, -1 for none): the front-most face drawn there */
   pickAt(x, y) { for (let i = this.hits.length - 1; i >= 0; i--) if (pointIn(this.hits[i].poly, x, y)) return this.hits[i].mi; return -1; }
   name(i) { return i >= 0 && this.built && this.built.parts[i] ? this.built.parts[i].m.n : null; }
@@ -733,43 +696,6 @@ export class ShipCanvas {
   release() {
     const d = globalThis.document;
     if (this.sel !== undefined && d && d.body && d.body.style) { d.body.style.userSelect = this.sel; this.sel = undefined; }
-  }
-  /** face-snapping (docs/babyide.md, "The camera always rests squarely on ONE FACE"): entering an edge zone turns one eased step to the neighbouring face */
-  zoneAt(p) { if (!this.built || !this.built.depth) return null;   // the flat grid map has no edges to turn at
-    const W = this.vw(), H = this.cv.clientHeight || 500; return p[0] < (EDGE * W) / 2 ? 'left' : p[0] > W - (EDGE * W) / 2 ? 'right' : p[1] < (EDGE * H) / 2 ? 'up' : p[1] > H - (EDGE * H) / 2 ? 'down' : null; }
-  edge(p) {
-    this.ptr = p; const z = this.built && this.built.cage && this.inside() ? this.zoneAt(p) : null;
-    if (z !== this.zone) { this.zone = z; this.invalidate(); }   // the hint is drawn when the pointer moves into or out of a zone
-  }
-  /** the arrow keys of the cage overview (docs/babyide.md, "The arrow keys move a focus frame") */
-  frameKey(k) {
-    const lay = this.built.lay, names = Object.keys(lay).sort(), dir = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }[k], cu = (q) => (q.u0 + q.u1) / 2, cv = (q) => (q.v0 + q.v1) / 2, by = (a, b) => a[0] - b[0] || (a[1] < b[1] ? -1 : 1);
-    const here = this.focus && lay[this.focus]; let to = null;
-    if (!here) { const on = names.filter((n) => lay[n].face === this.face); to = (on.length ? on : names).map((n) => [on.length ? Math.hypot(cu(lay[n]), cv(lay[n])) : Math.hypot(lay[n].x - FACE[this.face](0, 0)[0], lay[n].y - FACE[this.face](0, 0)[1], lay[n].z - FACE[this.face](0, 0)[2]), n]).sort(by)[0][1]; }
-    else {
-      const [dx, dy] = { left: [-1, 0], right: [1, 0], up: [0, 1], down: [0, -1] }[dir], cand = names.filter((n) => n !== this.focus && lay[n].face === here.face).map((n) => { const a = (cu(lay[n]) - cu(here)) * dx + (cv(lay[n]) - cv(here)) * dy, l = Math.abs((cu(lay[n]) - cu(here)) * dy) + Math.abs((cv(lay[n]) - cv(here)) * dx); return [a + 2 * l, n, a]; }).filter((x) => x[2] > 1e-6).sort(by);
-      if (cand.length) to = cand[0][1];
-      else if (!this.rot && this.built.depth > 0) { const nx = this.nextFace(dir), on = names.filter((n) => lay[n].face === nx.to); if (on.length) { to = on.map((n) => [Math.hypot(lay[n].x - here.x, lay[n].y - here.y, lay[n].z - here.z), n]).sort(by)[0][1]; this.heading = nx.heading; this.turnTo(nx.to); } }
-    }
-    if (to && to !== this.focus) { this.focus = to; this.say(to); this.invalidate(); }
-  }
-  say(t) { if (this.live) this.live.textContent = t; }
-  nextFace(dir) {
-    const W = ['front', 'right', 'back', 'left'], f = this.face, h = this.heading; let to, heading;
-    if (W.includes(f)) { const i = W.indexOf(f); to = dir === 'right' ? W[(i + 1) % 4] : dir === 'left' ? W[(i + 3) % 4] : dir === 'up' ? 'ceiling' : 'floor'; heading = W.includes(to) ? to : f; }
-    else { const i = W.indexOf(h); to = dir === 'left' ? W[(i + 3) % 4] : dir === 'right' ? W[(i + 1) % 4] : (f === 'ceiling') === (dir === 'down') ? h : W[(i + 2) % 4]; heading = to; }
-    return { to, heading };
-  }
-  snap(dir) {
-    const nx = this.nextFace(dir); this.heading = nx.heading; this.turnTo(nx.to);
-  }
-  turnTo(face) {
-    const to = poseOf(face, this.heading), c = this.cam; this.face = face; this.rot = { from: { yaw: c.yaw, pitch: c.pitch }, to, i: 0 }; this.setHover(-1); this.raf(() => this.stepRot());
-  }
-  stepRot() {
-    const r = this.rot; if (!r) return; r.i++; const k = Math.min(1, r.i / EASE), e = k * k * (3 - 2 * k), dy = ((r.to.yaw - r.from.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
-    this.cam.yaw = r.i >= EASE ? r.to.yaw : r.from.yaw + dy * e; this.cam.pitch = r.from.pitch + (r.to.pitch - r.from.pitch) * e; if (r.i >= EASE) this.rot = null;
-    this.invalidate(); if (this.rot) this.raf(() => this.stepRot());
   }
   pdown(p) { this.down = { x: p[0], y: p[1], moved: false, px: p[0], py: p[1] }; if (this.dr && this.dr.mom) { this.dr.mom = false; this.dr.vel = 0; this.down.grab = true; this.dr.base = this.dr.off; } }   // a press during momentum stops it (a grab)
   /** the drag of the menu (docs/babyide.md, "Drag and flick"): the axis is locked by the first AXIS_LOCK px; the list (vertical) or the tape (horizontal) follows the pointer 1:1 in tiles / pages and the release carries its velocity */
@@ -821,10 +747,9 @@ export class ShipCanvas {
     { const p = this.xy(e), ch = (this.chips || []).find((q) => p[0] >= q.x && p[0] <= q.x + q.w && p[1] >= q.y && p[1] <= q.y + q.h); if (ch) { if (this.opt.onpick) this.opt.onpick(ch.n, true); return; } }   // a dependency label: select that component (one more focus step)
     { const p = this.xy(e), tb = (this.hits || []).slice().reverse().find((h) => h.tab !== undefined && pointIn(h.poly, p[0], p[1])); if (tb) { const up = (this.built.depth | 0) - tb.tab; for (let i = 0; i < up && this.opt.onopen; i++) this.opt.onopen(null); return; } }   // a click on an older tab pops the stack to that level
     { const p = this.xy(e), row = (this.hits || []).slice().reverse().find((h) => h.grp !== undefined && pointIn(h.poly, p[0], p[1])); if (row) { this.goGroup(row.grp); return; } }   // a click on a group's row: go to that group
-    if (this.built && this.built.cage && this.inside() && !(this.v && this.v.sel)) { const z = this.zoneAt(this.xy(e)); if (z) { if (!this.rot) this.snap(z); return; } }   // a click in an edge zone turns one step to that face
     const n = this.name(this.pickAt(...this.xy(e))); if (this.opt.onpick) this.opt.onpick(n && this.v && n === this.v.sel ? null : n);
   }
-  pleave() { this.down = null; this.ptr = null; this.zone = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
+  pleave() { this.down = null; this.ptr = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
   /** the wheel: inside a cage it UN-LAYERS in steps (docs/babyide.md, "The wheel un-layers"); anywhere else it zooms */
   /** the wheel (docs/babyide.md, "Navigation", the table of the wheel by pointer position): scroll UP (deltaY < 0) is zoom IN, DOWN is zoom out; at level 1 it is position-dependent: over a tile of the front or right wall up enters it, over the group list or empty space (ceiling, floor, bare wall) up/down are the previous/next group, horizontal (deltaX or shift) the page; inside a part up over a tile enters it, down goes back one level; outside the cage it zooms the camera */
   wheel(dy, dx = 0, shift = false, pt = null) {
@@ -837,7 +762,7 @@ export class ShipCanvas {
     // DEPTH (docs/babyide.md, the wheel table): a higher threshold, a pause (WHEEL_GAP ms) is a new gesture, the tail of a gesture after a step is ignored, the tile under the pointer shows the resistance
     const t = this.clock(); if (t - this.wlast > WHEEL_GAP) { this.dacc = 0; this.wlatch = false; this.dprog = 0; } this.wlast = t;
     if (this.wlatch || this.peel || this.passing) { this.dacc = 0; this.wlatch = true; return; }
-    if (M && dy > 0) return;   // level 1 over a tile: down does nothing
+    if (M && dy > 0 && !this.built.depth) return;   // level 1 over a tile: down does nothing
     const canIn = dy < 0 && this.built.depth < 2 && n && (!this.v || !Array.isArray(this.v.enter) || this.v.enter.includes(n)), canOut = dy > 0 && this.built.depth > 0; if (!canIn && !canOut) return;
     this.dacc = (this.dacc || 0) + dy; if (Math.abs(this.dacc) < WHEEL_DEPTH) { this.dprog = Math.abs(this.dacc) / WHEEL_DEPTH; this.dtile = n; this.invalidate(); this.armReset(); return; }
     const dir = Math.sign(this.dacc); this.dacc = 0; this.dprog = 0; this.wlatch = true;
@@ -867,7 +792,6 @@ export class ShipCanvas {
   key(e) {
     const k = e.key, c = this.cam;
     if (k === ' ' && this.built && this.built.menu && this.inside()) { this.menu = { g: 0, p: 0 }; this.tape = null; this.invalidate(); return; }   // home: the first group, page 1 (the host unwinds the rest)
-    if (k === ' ' && this.built && this.built.cage && this.inside()) { if (e.preventDefault) e.preventDefault(); this.heading = 'front'; if (!this.rot && this.face !== 'front') this.turnTo('front'); return; }   // back to the start (the host unwinds the levels)
     if (this.built && this.built.cage && this.inside()) {
       if (this.help) { this.help = false; this.invalidate(); return true; }   // any key closes the cheat-sheet
       if (k === '?') { this.help = true; this.invalidate(); return true; }
@@ -885,9 +809,6 @@ export class ShipCanvas {
         return;
       }
       if (k.startsWith('Arrow') && this.built.menu) { if (this.v && this.v.sel) return; if (e.preventDefault) e.preventDefault(); if (k === 'ArrowUp') this.groupStep(-1); else if (k === 'ArrowDown') this.groupStep(1); else this.pageStep(k === 'ArrowLeft' ? -1 : 1); return true; }
-      if (k.startsWith('Arrow')) { if (this.v && this.v.sel) return; if (e.preventDefault) e.preventDefault(); this.frameKey(k); return true; }
-      if (k === 'Enter' && this.focus && !(this.v && this.v.sel)) { const n = this.focus; this.focus = null; this.invalidate(); if (this.opt.onpick) this.opt.onpick(n); return true; }
-      if (k === 'Escape' && this.focus) { this.focus = null; this.say(''); this.invalidate(); return true; }
     }
     if (k === 'ArrowLeft') c.yaw += 0.1; else if (k === 'ArrowRight') c.yaw -= 0.1; else if (k === 'ArrowUp') c.pitch = Math.min(1.45, c.pitch + 0.06); else if (k === 'ArrowDown') c.pitch = Math.max(this.inside() ? -1.45 : 0.08, c.pitch - 0.06);
     else if (k === '+' || k === '=') { this.wheel(-WHEEL); return; } else if (k === '-') { this.wheel(WHEEL); return; } else return;

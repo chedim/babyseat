@@ -245,9 +245,9 @@ scenario('select, move the selection, and unselect in every way: a tile click se
   w.write(SHIP, 'picked', { id: 'a', time: w.t + 8 }); w.write('DomNode:shell:back', 'clicked', w.t + 9); assert.equal(selOf(), null, 'Back clears it');
   w.write(SHIP, 'picked', { id: 'a', time: w.t + 10 }); w.write(SHIP, 'key', { key: 'Enter', time: w.t + 11 }); assert.equal(st().topic, 'IdeIn:a', 'Enter on the selected part enters it'); w.write(SHIP, 'key', { key: 'Escape', time: w.t + 12 }); assert.equal(st().topic, 'IdeModule:a', 'Escape: entered -> selected'); assert.equal(selOf(), 'a'); w.write(SHIP, 'key', { key: 'Escape', time: w.t + 13 }); assert.equal(selOf(), null, 'selected -> nothing'); assert.equal(st().stack.length, 0);
 });
-scenario('space on the canvas returns to the start: the stack is unwound to the root and the selection cleared, from an entered part too', () => {
+scenario('space on the canvas is home of THIS level: the host clears the selection and leaves the level where it is (the canvas goes to its first group and page)', () => {
   const w = home(); w.write(SHIP, 'picked', { id: 'a', time: w.t + 1 }); w.write(SHIP, 'opened', { id: 'a', time: w.t + 2 }); assert.equal(w.n('Shell:main').topic, 'IdeIn:a');
-  w.write(SHIP, 'key', { key: ' ', time: w.t + 3 }); assert.equal(w.n('Shell:main').stack.length, 0); assert.equal(w.n(SHIP).ship.sel, null); assert.equal(w.n(SHIP).ship.depth, 0); assert.equal(w.n('DomNode:ide:crumb').text, 'Project');
+  w.write(SHIP, 'key', { key: ' ', time: w.t + 3 }); assert.equal(w.n('Shell:main').topic, 'IdeIn:a', 'the level stays'); assert.equal(w.n(SHIP).ship.sel, null); assert.equal(w.n(SHIP).ship.depth, 1);
 });
 scenario('Escape: one press unselects and closes the details (a part selected); inside a part with a tile selected it clears the tile, the next press goes back one level', () => {
   const w = home(), esc = () => w.write(SHIP, 'key', { key: 'Escape', time: w.t + (esc.c = (esc.c || 0) + 1) });

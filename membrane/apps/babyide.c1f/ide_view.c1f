@@ -349,8 +349,7 @@ DomNode.key on-setter ide-ship-esc:
   ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] in ['+', '=']:
     ('IdeView:main').plan = ${this.key}['time']
   ELSE WHEN this.eid == 'DomNode:ide:ship' and ${this.key}['key'] == ' ':
-    ('DomNode:shell:nav:home').clicked = ${this.key}['time']
-    ('IdeView:main').sel = None
+    ('IdeView:main').sel = None   -- Space is home of THIS level: the canvas goes to its first group and page; the host only clears the selection
 
 -- a part, opened from the ship or from its list of parts: it is the topic of an activity pushed on the shell's stack (the Now page, the chat); empty space clears the selection
 IdeView.hit on-setter ide-hit:
