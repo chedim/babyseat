@@ -362,6 +362,18 @@ scenario('level 1 is a flat grid map: every part on ONE wall, equal tiles, group
   u.sc.zone = null; u.ev.pointermove({ clientX: 5, clientY: 300 }); assert.equal(u.sc.zone, null, 'no edge zones on the flat wall'); u.ev.click({ detail: 1, clientX: 5, clientY: 300 }); assert.equal(u.sc.rot, null, 'no turning');
   const k = (key) => u.ev.keydown({ key, preventDefault() {} }); for (let i = 0; i < 40; i++) k('ArrowRight'); assert.equal(u.sc.face, 'front', 'the arrows never leave the wall'); assert.equal(u.sc.built.lay[u.sc.focus].face, 'front');
 });
+scenario('dependency navigation: with a part selected an arrow enters the mode, up/down switch imports and imported by, left/right cycle, Enter selects the dependency (a push) and leaves, Escape leaves first without clearing the selection, the camera never moves, the selected part is ringed', () => {
+  const picks = [], t = canvas({ picks }); const V = { mods: MODS, style: 'cage', depth: 0, sel: 'pack_3', links: [{ n: 'pack_2', d: 'out' }, { n: 'cliffvm', d: 'out' }, { n: 'pack_4', d: 'in' }] };
+  t.sc.opt.onpick = (n, push) => picks.push([n, push]); let stopped = 0; const ev = (key) => ({ key, preventDefault() {}, stopImmediatePropagation() { stopped++; } }), k = (key) => t.ev.keydown(ev(key)), cur = () => (t.sc.dep ? t.sc.depTarget() : null);
+  t.sc.set(V); t.flush(); const cam0 = JSON.stringify(t.sc.cam), strokes = [], st = {}; t.sc.ctx = new Proxy(t.sc.ctx, { get: (o, p) => (p === 'stroke' ? () => strokes.push([st.strokeStyle, st.lineWidth]) : p in st ? st[p] : o[p]), set: (o, p, v) => { st[p] = v; return true; } });
+  assert.equal(cur(), null); stopped = 0; k('Escape'); assert.equal(stopped, 0, 'Escape with no mode is the host\'s');
+  k('ArrowRight'); assert.equal(cur(), 'pack_2', 'the first arrow enters the mode on the first import'); k('ArrowRight'); assert.equal(cur(), 'cliffvm'); k('ArrowRight'); assert.equal(cur(), 'pack_2', 'wraps'); k('ArrowLeft'); assert.equal(cur(), 'cliffvm');
+  k('ArrowDown'); assert.equal(cur(), 'pack_4', 'down: imported by'); k('ArrowRight'); assert.equal(cur(), 'pack_4', 'one entry wraps to itself'); k('ArrowUp'); assert.equal(cur(), 'pack_2', 'up: imports, from its first');
+  t.sc.draw(); assert.ok(strokes.some((s) => s[0] === '#ffffff' && s[1] === 3), 'the selected part is ringed'); assert.ok(strokes.some((s) => s[0] === '#ffd166' && s[1] === 6), 'the lit line to the dependency'); assert.equal(JSON.stringify(t.sc.cam), cam0, 'the camera did not move');
+  stopped = 0; k('Escape'); assert.equal(cur(), null, 'Escape leaves the mode'); assert.equal(stopped, 1, 'and the host does not see it'); assert.deepEqual(picks, [], 'the selection stays');
+  k('ArrowRight'); k('ArrowDown'); assert.equal(cur(), 'pack_4'); k('Enter'); assert.deepEqual(picks, [['pack_4', true]], 'Enter selects the dependency as one more focus step'); assert.equal(cur(), null);
+  t.sc.set({ ...V, links: [] }); k('ArrowRight'); assert.equal(cur(), null, 'no dependencies, no mode'); t.sc.set({ ...V, depth: 1 }); k('ArrowRight'); assert.equal(cur(), null, 'not inside a part');
+});
 scenario('the uncover pan goes back: a cleared selection (or a selection that is not behind the panel) eases the look-at back to where it was, frames only while it moves; a style switch resets it to the derived fit', () => {
   const mk = () => { const t = canvas(), built = buildParts({ mods: MODS }); t.sc.set({ mods: MODS }); t.sc.touched = true; const p = built.parts[7]; OUT(t.sc, { tx: p.top[0], tz: p.top[2] }); t.sc.draw(); t.flush(); return { t, p, home: { tx: t.sc.cam.tx, tz: t.sc.cam.tz } }; };
   const run = (t) => { let n = 0; while (t.raf.length && n++ < 400) t.flush(); return n; };
