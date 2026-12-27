@@ -640,3 +640,9 @@ scenario('where the members go: pairs opposite each other across the centre, 3 o
   for (const n of [1, 2, 3, 4, 8]) { const got = ringOrder(5, 5).slice(1, 1 + n).map((q) => q.c + ',' + q.r), set = new Set(got); if (n % 2 === 0) assert.ok(got.every((k) => { const [c, r] = k.split(',').map(Number); return set.has((-c || 0) + ',' + (-r || 0)); }), n + ' members: centrally symmetric'); }
   const big = ringOrder(7, 7).slice(9, 9 + 16).map((q) => [q.c, q.r]); for (let i = 0; i < big.length; i += 2) assert.deepEqual([big[i + 1][0], big[i + 1][1]], [-big[i][0] || 0, -big[i][1] || 0], 'ring 2 also comes in opposite pairs (PROPOSAL)');
 });
+scenario('every raised grid has the SAME stem as the first: the depth between a grid and the one it grows from is one constant (the first stem), at 1, 2 and 3 levels deep', () => {
+  const sub3 = { mods: SUB(40), structure: SUBST, sel: 'c03', sub: { mods: SUB(30, 'getter'), structure: SUBST, sel: 'c02', sub: { mods: SUB(20, 'getter'), structure: SUBST, sel: null } } };
+  const t = popScene(); const g = popAt(t, 'p14', { info: { cells: [{ t: 'a' }] }, sub: sub3 }); assert.equal(g.hats.length, 3, 'three nested grids');
+  const z = g.hats.map((h) => h.hat[0][2]); const steps = [z[0] - (g.tile ? g.tile[0][2] : 0)]; const legs = [g.leg, ...g.hats.slice(1).map((h, i) => h.hat[0][2] - g.hats[i].hat[0][2])];
+  for (let i = 1; i < legs.length; i++) assert.ok(Math.abs(legs[i] - legs[0]) < 1e-6, 'hat ' + i + ' is raised by ' + legs[i].toFixed(4) + ', the first stem is ' + legs[0].toFixed(4)); void steps;
+});
