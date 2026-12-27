@@ -1,4 +1,4 @@
-// The project as a blocky station of rooms and corridors in real 3D (membrane/apps/barest.c1f/ui/ship_canvas.js; docs/babyide.md, "The ship"), with a fake 2D context in Node: the part of a module is deterministic and comes from its own data, a state changes the hull,
+// The project as a blocky station of rooms and corridors in real 3D (membrane/apps/barest.c1f/ui/ship_canvas.js; docs/babycode.md, "The ship"), with a fake 2D context in Node: the part of a module is deterministic and comes from its own data, a state changes the hull,
 // the layout keeps a module's place, a click picks the right module in a fixed camera, a drag orbits and is not a click, the hover changes the picture only when the part under the pointer changes, a hidden page draws nothing,
 // and nothing runs at rest (no timer, no frame asked).
 import { readFileSync } from 'node:fs';
@@ -8,7 +8,7 @@ import { wrapName, ringOrder, POP_COLS, POP_ROWS, ICONS, cornersOf, iconBox, tex
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
-const MODS = [mod('cliffvm', { l: 0, k: 'engine', u: ['a'] }), mod('graphlink-os', { l: 0, k: 'peer', s: 'parked' }), ...NAMES.map((n, i) => mod(n, { i: i ? ['pack_' + (i - 1)] : ['cliffvm'], u: i < 29 ? ['pack_' + (i + 1)] : [], s: i % 7 === 3 ? 'under construction' : (i % 11 === 5 ? 'being rebuilt' : 'stable') })), mod('babyide', { l: 2, k: 'app', i: ['pack_1', 'pack_2'], w: true }), mod('barest', { l: 2, k: 'app', i: ['pack_3'] })];
+const MODS = [mod('cliffvm', { l: 0, k: 'engine', u: ['a'] }), mod('graphlink-os', { l: 0, k: 'peer', s: 'parked' }), ...NAMES.map((n, i) => mod(n, { i: i ? ['pack_' + (i - 1)] : ['cliffvm'], u: i < 29 ? ['pack_' + (i + 1)] : [], s: i % 7 === 3 ? 'under construction' : (i % 11 === 5 ? 'being rebuilt' : 'stable') })), mod('babycode', { l: 2, k: 'app', i: ['pack_1', 'pack_2'], w: true }), mod('barest', { l: 2, k: 'app', i: ['pack_3'] })];
 let n = 0;
 const scenario = (name, fn) => { fn(); n++; console.log('  ok', name); };
 
@@ -33,7 +33,7 @@ scenario('the layout follows the architecture: the floor is the import depth, a 
   assert.deepEqual(layoutOf(MODS), a, 'deterministic'); assert.deepEqual(layoutOf([...MODS].reverse()), a, 'the order of the list does not matter');
   assert.equal(new Set(Object.values(a).map(cellOf)).size, MODS.length, 'no two rooms in one cell');
   for (const [n, p] of Object.entries(a)) assert.ok(!core.cells.has(cellOf(p)), n + ' is outside the hole');
-  assert.equal(dep.get('cliffvm'), 0); assert.equal(dep.get('graphlink-os'), 0); assert.equal(dep.get('pack_0'), 1); assert.equal(dep.get('pack_1'), 2); assert.equal(dep.get('pack_5'), 6); assert.equal(dep.get('babyide'), 4);
+  assert.equal(dep.get('cliffvm'), 0); assert.equal(dep.get('graphlink-os'), 0); assert.equal(dep.get('pack_0'), 1); assert.equal(dep.get('pack_1'), 2); assert.equal(dep.get('pack_5'), 6); assert.equal(dep.get('babycode'), 4);
   for (const m of MODS) assert.equal(a[m.n].k, Math.min(2, dep.get(m.n)), m.n + ' is on the floor of its import depth (at most 3 floors)');
   assert.ok(a.cliffvm.k === 0 && a['graphlink-os'].k === 0 && a.pack_0.k > 0 && a.pack_10.k === 2, 'what imports nothing is on the bottom floor, what imports others above it');
   for (const m of MODS) assert.equal(a[m.n].y, a[m.n].k * 3.4);
@@ -455,7 +455,7 @@ scenario('a hidden page draws nothing; it draws once when shown; at rest no time
   assert.equal(u.raf.length, 0, 'at rest nothing is scheduled');
 });
 
-// ---- the cage style: the parts tiled on the inner faces around the viewer (docs/babyide.md, "The cage style") ----
+// ---- the cage style: the parts tiled on the inner faces around the viewer (docs/babycode.md, "The cage style") ----
 const CAGEV = { mods: MODS, style: 'cage', depth: 1 };
 scenario('cage build: the style is its own, the tiles face the centre, the eye is the origin, the radius derives from the edge, and an unknown style is still the station', () => {
   const b = buildParts(CAGEV); assert.equal(b.style, 'cage'); assert.equal(b.parts.length, MODS.length); assert.equal(buildParts({ mods: MODS, style: 'nope' }).style, 'station');
@@ -526,7 +526,7 @@ scenario('entering a popped part: the wheel push pulls the hat toward the front 
   const opened = [], t = popScene(); t.sc.opt.onopen = (n) => opened.push(n); popAt(t, 'p01', { sub: { mods: SUB(10), structure: SUBST, sel: null } });
   const g0 = t.sc.built.popGeo.hats[0].hat; t.sc.commitOpen('p01'); assert.deepEqual(opened, [], 'not yet: the hat grows first'); assert.ok(t.sc.grow, 'a grow animation runs'); t.sc.draw(); const g1 = t.sc.built.popGeo.hats[0].hat; assert.ok(g1[1][0] - g1[0][0] > g0[1][0] - g0[0][0], 'the hat is bigger'); t.flush(); assert.deepEqual(opened, ['p01'], 'then the level changes'); assert.equal(t.sc.grow, null);
 });
-// the structures below are the shape `IdeBoard.structures` writes on the seat (docs/babyide.md, "Every cube type has its own structure")
+// the structures below are the shape `IdeBoard.structures` writes on the seat (docs/babycode.md, "Every cube type has its own structure")
 const PROJECT = { groups: [{ key: 'all', label: 'All' }, { key: 'working', label: 'being worked on', f: 's', v: ['under construction', 'being rebuilt'] }, { key: 'shipping', label: 'shipping', f: 's', v: ['shipping'] }, { key: 'stable', label: 'stable', f: 's', v: ['stable'] }, { key: 'parked', label: 'parked', f: 's', v: ['parked'] }, { key: 'planned', label: 'planned', f: 's', v: ['planned'] }, { key: 'state', f: 's', rest: true }] };
 const CLASSC = { groups: [{ key: 'all', label: 'All' }, { key: 'getter', label: 'getters', f: 'k', v: ['getter'] }, { key: 'lazy', label: 'lazy getters', f: 'k', v: ['lazy getter'] }, { key: 'setter', label: 'setters', f: 'k', v: ['setter'] }, { key: 'kind', f: 'k', rest: true }] };
 scenario('the project cube is a filter by STATE: All first, then the states that exist with their counts; being worked on holds only what is under construction or being rebuilt; kind is data, not a group', () => {

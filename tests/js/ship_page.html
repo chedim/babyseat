@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<!-- The station around the home panel, on the real host with the real stylesheet (docs/babyide.md, "The station"): run by ship_page.test.mjs in headless Chrome. -->
+<!-- The station around the home panel, on the real host with the real stylesheet (docs/babycode.md, "The station"): run by ship_page.test.mjs in headless Chrome. -->
 <link rel="stylesheet" href="/membrane/apps/barest.c1f/ui/app.css">
 <style>html, body { margin: 0; height: 100%; } #mount { position: fixed; inset: 0; }</style>
 <body>
@@ -14,7 +14,7 @@ const txt = async (p) => (await fetch(p)).text();
 try {
   const packs = {};
   for (const [n, p] of [['fetch', '/membrane/packs/fetch.c1f'], ['shell_view', '/membrane/apps/barest.c1f/shell_view.c1f'], ['now_view', '/membrane/apps/barest.c1f/now_view.c1f'],
-    ['ide_data', '/membrane/apps/babyide.c1f/ide_data.c1f'], ['ide_view', '/membrane/apps/babyide.c1f/ide_view.c1f']]) packs[n] = await txt(p);
+    ['ide_data', '/membrane/apps/babycode.c1f/ide_data.c1f'], ['ide_view', '/membrane/apps/babycode.c1f/ide_view.c1f']]) packs[n] = await txt(p);
   const host = await start(document.getElementById('mount'), { packs });
   window.__host = host; res.errors = host.errors; host.schedule = (fn) => setTimeout(fn, 0);
   const pack = (eid, prop, v) => { host.f.write(eid, prop, JSON.stringify(v), 1); host.pending.push({ eid, prop, new: v }); host.flush(); };

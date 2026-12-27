@@ -20,7 +20,7 @@ HeadView.voice getter: ${'VoicePage:main'}['running'] == True
 HeadView.speaking getter: ${'VoicePage:main'}['speaking'] == True
 HeadView.sv getter: ${'NowView:main'}['sv']
 HeadView.word getter: str(${this.sv}['mood_word'] or 'neutral')
--- the head is alive while the Now page is drawn (`on`) and no app surround is: under a surround (`NowView.surround`, babyide's station) it is not shown and nothing is drawn for it; voice mode (`voice`) only changes the layout
+-- the head is alive while the Now page is drawn (`on`) and no app surround is: under a surround (`NowView.surround`, babycode's station) it is not shown and nothing is drawn for it; voice mode (`voice`) only changes the layout
 HeadView.live getter: this.on == True and ${'NowView:main'}['surround'] == None
 HeadView.dials getter: ${this.sv}['mood']
 HeadView.ch getter: 'Character:' + str(this.character or 'baby')

@@ -1,4 +1,4 @@
-// The station around the home panel, in headless Chrome on the real host and the real stylesheet (docs/babyide.md, "The station"): the surround is the station drawn on a real canvas (pixels, a frame well under a long task), the centre panel (the chat)
+// The station around the home panel, in headless Chrome on the real host and the real stylesheet (docs/babycode.md, "The station"): the surround is the station drawn on a real canvas (pixels, a frame well under a long task), the centre panel (the chat)
 // floats over it with the station visible on all sides; a real click on a part pushes the component page into the SAME panel (the composer stays empty), Back pops, a drag outside the panel orbits and is not a click, a drag that starts inside the
 // panel does not turn the station, and at rest nothing runs (no long task, no frames).
 // The modules are this repository's own (packs and apps, read from the tree). SHOTS=<folder> saves station.png, station-selected.png and component.png.
@@ -27,7 +27,7 @@ for (const n of ['cliffvm', 'graphlink-fs', 'graphlink-os', 'graphlink-http']) {
 const STATES = ['shipping', 'shipping', 'stable', 'stable', 'under construction', 'being rebuilt', 'parked'];
 for (const [i, m] of mods.entries()) { m.imports = [...new Set(m.imports.map((x) => (names.has(x) ? x : 'cliffvm')).filter((x) => x !== m.name))]; m.state = STATES[i % STATES.length]; m.note = ''; m.branch = ''; m.since = null; m.doc = null; m.commits = [{ h: 'abc123', s: 'a commit of ' + m.name, at: 1 }]; m.worked_by = []; }
 for (const m of mods) m.used_by = mods.filter((x) => x.imports.includes(m.name)).map((x) => x.name);
-mods.find((m) => m.name === 'babyide').worked_by = ['babyclaude'];
+mods.find((m) => m.name === 'babycode').worked_by = ['babyclaude'];
 const DATA = { states: ['stable', 'under construction', 'being rebuilt', 'parked'], workers: [], modules: mods };
 
 const srv = spawn('python3', ['-m', 'http.server', String(port), '--bind', '127.0.0.1'], { cwd: repo, stdio: 'ignore' });
@@ -176,7 +176,7 @@ try {
     { const cov = await call(`(() => { const s = api.ship(), cv = document.querySelector('canvas.ide-station'), r = cv.getBoundingClientRect(), bad = []; for (const h of s.hits) { if (h.grp == null && h.mi < 0) continue; const xs = h.poly.filter((_, i) => !(i % 2)), ys = h.poly.filter((_, i) => i % 2), x = r.left + (Math.min(...xs) + Math.max(...xs)) / 2, y = r.top + (Math.min(...ys) + Math.max(...ys)) / 2; if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue; const e = document.elementFromPoint(x, y); if (e !== cv && !e.closest('.nv-rail')) bad.push([h.grp, h.mi, e.className]); } return bad; })()`); assert.deepEqual(cov, [], 'the hidden chat and its icon cover no list or grid tile: ' + tag); }
     await shot('size-' + w + 'x' + h + '-' + dpr + '.png');
   }
-  { // the selected part pops out of its grid in the cage: a hat of info cells (docs/babyide.md, "The selected part pops out"); the picture is the REAL page
+  { // the selected part pops out of its grid in the cage: a hat of info cells (docs/babycode.md, "The selected part pops out"); the picture is the REAL page
     await send('Emulation.setDeviceMetricsOverride', { width: 1440, height: 900, deviceScaleFactor: 1, mobile: false }); await sleep(300);
     await call(`(() => api.pack('NowView:main', 'surround', 'cage'))()`); await sleep(500); await call(`(() => { const s = api.ship(); s.raf = (f) => requestAnimationFrame(f); s.pending = false; s.invalidate(); })()`);
     await call(`(() => api.pack('IdeView:main', 'hit', { n: ${JSON.stringify(at.name)}, t: 60 }))()`); await sleep(500);

@@ -1,4 +1,4 @@
-//! babyide, the map of the project (docs/babyide.md, `membrane/apps/babyide.c1f`, #1143): modules and their edges are READ from a fixture repository (the `IMPORT` lines, folders of packs and apps),
+//! babycode, the map of the project (docs/babycode.md, `membrane/apps/babycode.c1f`, #1143): modules and their edges are READ from a fixture repository (the `IMPORT` lines, folders of packs and apps),
 //! the commits and the dirty state from the text `git log` / `git status` print (written as text: the os peer's Process is not started here), and what is written on a module wins over what was derived.
 mod common;
 use cliffvm::host::{Host, Options};
@@ -21,7 +21,7 @@ fn fixture() -> std::path::PathBuf {
 }
 fn host() -> Host {
     let h = Host::open({ let mut o = Options::new(None); o.effects = true; o }).unwrap();
-    for (n, p) in [("entity", "membrane/packs/entity.c1f"), ("boot", "membrane/packs/boot.c1f"), ("fs", "membrane/packs/fs.c1f"), ("ide", "membrane/apps/babyide.c1f/ide.c1f")] {
+    for (n, p) in [("entity", "membrane/packs/entity.c1f"), ("boot", "membrane/packs/boot.c1f"), ("fs", "membrane/packs/fs.c1f"), ("ide", "membrane/apps/babycode.c1f/ide.c1f")] {
         h.load_pack(n, &text(p)).unwrap_or_else(|e| panic!("pack {n}: {e}"));
     }
     h.rebuild();

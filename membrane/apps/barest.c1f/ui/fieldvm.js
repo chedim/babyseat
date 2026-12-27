@@ -373,7 +373,7 @@ class Host {
       if (ev.defaultPrevented || ev.isComposing || ev.key.length !== 1 || ev.ctrlKey || ev.metaKey || ev.altKey || ev.buttons) return;
       const a = doc.activeElement;
       if (a && a.closest && a.closest('input, textarea, select, button, a[href], [contenteditable]:not([contenteditable=false])')) return;
-      if ([...doc.querySelectorAll('dialog[open], [aria-modal=true]')].some((e) => e.getClientRects().length)) return;   // a SHOWN dialog only (a hidden one, like babyide's planned-part dialog, takes no keys)
+      if ([...doc.querySelectorAll('dialog[open], [aria-modal=true]')].some((e) => e.getClientRects().length)) return;   // a SHOWN dialog only (a hidden one, like babycode's planned-part dialog, takes no keys)
       ev.preventDefault();
       this.feed('Shell:main', 'Shell', { typed: { text: ev.key, at: this.now() } }, true);
     };

@@ -1,4 +1,4 @@
-// The map's page packs (membrane/apps/babyide.c1f: ide_data, ide_view; docs/babyide.md) on the wasm engine in Node, with the shell. The test plays the HOST: a `Fetch:<x>.request` is answered by a write of `request_result`
+// The map's page packs (membrane/apps/babycode.c1f: ide_data, ide_view; docs/babycode.md) on the wasm engine in Node, with the shell. The test plays the HOST: a `Fetch:<x>.request` is answered by a write of `request_result`
 // and the CLOCK is `tick`. Asserted: the tab registers, nothing is read while it is not in front, the read is the door's `run_cliff` of `IdeBoard:main.data`, the nodes on their decks coloured by state, babyclaude beside its module,
 // the state filter, the click that opens the card and marks the edges, a failed read, and that nothing is drawn between data changes.
 import { readFileSync } from 'node:fs';
@@ -9,7 +9,7 @@ import { initSync, Field } from '../../membrane/apps/barest.c1f/ui/fieldvm_core.
 const ui = new URL('../../membrane/apps/barest.c1f/ui/', import.meta.url);
 initSync({ module: readFileSync(fileURLToPath(new URL('fieldvm_core_bg.wasm', ui))) });
 const read = (p) => readFileSync(fileURLToPath(new URL(p, import.meta.url)), 'utf8');
-const app = (n) => read('../../membrane/apps/babyide.c1f/' + n + '.c1f');
+const app = (n) => read('../../membrane/apps/babycode.c1f/' + n + '.c1f');
 
 const T0 = 1_800_000_000;           // 2027-01-15 08:00:00 UTC
 const DAY = 86400;
@@ -58,7 +58,7 @@ const node = (w, m) => w.n('DomNode:ide:node:' + m);
 scenario('the shell registers the Map tab', () => {
   const w = world(); w.open();
   assert.equal(w.n('Nav:ide').title, 'Map'); assert.ok(w.n('Nav:ide').order > 10);
-  assert.equal(w.n('Nav:ship').title, undefined, 'the station is not a tab: it is around the home panel'); assert.equal(w.n('Home:ide').view, undefined, 'babyide writes no Home: the chat is home');
+  assert.equal(w.n('Nav:ship').title, undefined, 'the station is not a tab: it is around the home panel'); assert.equal(w.n('Home:ide').view, undefined, 'babycode writes no Home: the chat is home');
 });
 
 scenario('the station is the home: it is read once the page is drawn, one call at a time, the door run_cliff of IdeBoard:main.data; the Map tab asks no second one', () => {
@@ -180,7 +180,7 @@ scenario('a canvas that cannot draw says so in the corner note and the chat stay
   assert.equal(w.n('Shell:main').view, 'now'); assert.equal(w.n('DomNode:ide:snote').hidden, false); assert.match(w.n('DomNode:ide:snote').text, /cannot draw/); w.write('DomNode:shell:nav:ide', 'clicked', w.t + 2); assert.equal(w.n('Nav:ide').active, true);
 });
 
-// the dim of the ship is a function of the selection (`IdeView.sel`) and the filter: every way out of a selection clears it (docs/babyide.md, "The ship", "What clears the selection")
+// the dim of the ship is a function of the selection (`IdeView.sel`) and the filter: every way out of a selection clears it (docs/babycode.md, "The ship", "What clears the selection")
 scenario('a node picked in the Map tab and its card closed (Close, Back, Esc) leaves no selection to dim the ship', () => {
   for (const close of [(w) => w.write('DomNode:shell:panelclose', 'clicked', w.t + 2), (w) => w.write('DomNode:shell:back', 'clicked', w.t + 2), (w) => w.write('DomNode:shell:panel', 'key', { key: 'Escape' })]) {
     const w = home(); w.show('ide'); w.write('DomNode:ide:node:a', 'clicked', w.t + 1); assert.equal(w.n('IdeView:main').sel, 'a'); assert.equal(w.n('Shell:main').view, 'card');

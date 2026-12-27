@@ -117,7 +117,7 @@ try {
       await sleep(150); const png = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(shots, 'voice-happy.png'), Buffer.from(png.result.data, 'base64'));
       await call("api.mood('neutral', null)"); await sleep(300); const p2 = await send('Page.captureScreenshot', { format: 'png' }); writeFileSync(path.join(shots, 'voice-neutral.png'), Buffer.from(p2.result.data, 'base64'));
     }
-    // under a surround (babyide's station: `.nowview[data-surround]`) the head is not shown and nothing is drawn for it; without one it is shown and drawn
+    // under a surround (babycode's station: `.nowview[data-surround]`) the head is not shown and nothing is drawn for it; without one it is shown and drawn
     if (w === 1200) {
       await call('api.voice(false)'); await call('api.clock(false)'); await call("api.mood('neutral', null)"); const on = await call('api.hd()'); assert.ok(on.shown && on.headVal, 'without a surround the head is shown and has its value: ' + JSON.stringify(on));
       await call("api.surround('station')"); await sleep(200); const dS = (await call('api.face()')).draws, off = await call('api.hd()'); assert.ok(!off.shown, 'under a surround the head is not shown');

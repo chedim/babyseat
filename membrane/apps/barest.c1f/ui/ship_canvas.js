@@ -1,4 +1,4 @@
-// THE PROJECT AS A STATION OF ROOMS AND CORRIDORS, DRAWN BY THE BROWSER (docs/babyide.md, "The station"; the file and class keep the name `ship`, the host hook and the `ship` value too): the engine decides WHAT (the modules, their states, the import edges,
+// THE PROJECT AS A STATION OF ROOMS AND CORRIDORS, DRAWN BY THE BROWSER (docs/babycode.md, "The station"; the file and class keep the name `ship`, the host hook and the `ship` value too): the engine decides WHAT (the modules, their states, the import edges,
 // the selection, the filter, who works where) and writes it as ONE value, the `ship` of one canvas DomNode; this module draws it in real 3D (a perspective projection on the 2D canvas, the faces sorted far to near and flat shaded: the painter's algorithm,
 // no library, no WebGL) and nothing else. The canvas is the SURROUND of the home ui's centre panel (docs/shell-activities.md). Every module is a ROOM (a flat box with a lit window strip and a door notch) on a coarse square grid; the rooms are grouped in four
 // SECTORS by kind (engine south, peers north, packs east, apps west; a kind grows up and into the next sector when its own is full), joined by short corridors, and the station grows cell by cell in shells AROUND AN EMPTY CORE: the cells under the centre panel's projected footprint are reserved and never hold a room. The default camera is derived from the cells.
@@ -9,8 +9,8 @@
 //   partOf(mod)  coreOf(cam)  planOf(mods)  layoutOf(mods)  buildPart(mod, at)  buildParts(value)  pipesOf(built, v, hover)  labelsOf(built, cam, v, hover)  marksOf(v, name)  project(cam, W, H, p)  pointIn(poly, x, y)   the pure parts (tests/js/ship_canvas.test.mjs)
 
 const fnv = (s) => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
-// PROPOSALS, NOT APPROVED (docs/babyide.md): a grid cell, the tallest room, the lane of the cables, how many cables and names are drawn at rest
-/** the styles of the surround (docs/babyide.md, "The styles of the surround"): the floors a style has (PROPOSALS) and whether it wraps the rooms in a facade; an unknown style is the station */
+// PROPOSALS, NOT APPROVED (docs/babycode.md): a grid cell, the tallest room, the lane of the cables, how many cables and names are drawn at rest
+/** the styles of the surround (docs/babycode.md, "The styles of the surround"): the floors a style has (PROPOSALS) and whether it wraps the rooms in a facade; an unknown style is the station */
 export const STYLES = { station: { levels: 3 }, building: { levels: 5 }, cage: { cage: true } };   // the styles differ only by the floors; the grid (slabs, facade, parapet) is its own switch, `v.grid`
 export const styleOf = (x) => (Object.prototype.hasOwnProperty.call(STYLES, x) ? x : 'station');
 const PULL = 2.4;   // PROPOSAL: the pull of one cell towards a module imported by one other module
@@ -37,7 +37,7 @@ export const CAM0 = { yaw: 0, pitch: 0.95, dist: 150, fov: 0.4, tx: 0, ty: 0, tz
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 export const FOV_MIN = 0.4, FOV_MAX = 1.9, FOV0 = 1.2, STEP = 0.0005;   // PROPOSALS, NOT APPROVED: the field of view runs from FOV_MIN to FOV_MAX and starts at FOV0; one wheel unit moves the zoom `u` by STEP
-export const NEAR = 0.5, INSIDE = 0.5, CLOSEST = 0.03, EYE = 1.4;   // PROPOSALS, NOT APPROVED (docs/babyide.md, "One camera"): the near plane; inside = under this fraction of the radius; the closest distance is this fraction; the eye height at the closest
+export const NEAR = 0.5, INSIDE = 0.5, CLOSEST = 0.03, EYE = 1.4;   // PROPOSALS, NOT APPROVED (docs/babycode.md, "One camera"): the near plane; inside = under this fraction of the radius; the closest distance is this fraction; the eye height at the closest
 export function basis(cam) {
   const ty = cam.ty + (cam.inb ? EYE * Math.max(0, 1 - cam.dist / cam.inb) : 0);   // inside, the look-at (and so the eye) rises to eye height
   const cp = Math.cos(cam.pitch), eye = [cam.tx + cam.dist * cp * Math.sin(cam.yaw), ty + cam.dist * Math.sin(cam.pitch), cam.tz + cam.dist * cp * Math.cos(cam.yaw)];
@@ -268,11 +268,11 @@ function buildShell(parts, lay) {
 }
 
 
-// ---- the cage style (docs/babyide.md, "The cage style"): every part is a tile on an inner face of a cage around the eye; the faces are covered exactly ----
+// ---- the cage style (docs/babycode.md, "The cage style"): every part is a tile on an inner face of a cage around the eye; the faces are covered exactly ----
 export const CAGE = 10;   // PROPOSAL, NOT APPROVED: the half-edge of the cage (it only scales the picture: the radius is the corner's distance)
 export const AXIS_LOCK = 6, FRICTION = 0.94, VSAMPLE = 80, SNAP_EASE = 0.35, RUBBER = 0.4, RMIN = 4, WHEEL = 100, WHEEL_DEPTH = 300, WHEEL_GAP = 150, SWELL = 0.05, PULL_LIMIT = 0.08, PULL_K = 150, EASE = 12, PEEL_FRAMES = 18, PEEL_OUT = 1.8, PEEL_IN = 0.55, ANCESTOR_SCALE = [0.55, 0.3], ANCESTOR_ALPHA = 0.2;   // PROPOSALS, NOT APPROVED: the fewest cells to a face's edge, the wheel delta of one step (a notch), the frames of a step's move
 const PANEL = [14, 22, 36], STRIP = 0.1;   // PROPOSAL, NOT APPROVED: the state strip along the bottom of a tile, as a share of its height
-/** LEVEL 1, the GROUP MENU CAGE (docs/babyide.md, "Level 1 is the GROUP MENU CAGE"): the left wall lists the groups (kinds), the front wall holds the members of the current group, the right wall continues them (a tape of pages), the ceiling is the previous group, the floor the next */
+/** LEVEL 1, the GROUP MENU CAGE (docs/babycode.md, "Level 1 is the GROUP MENU CAGE"): the left wall lists the groups (kinds), the front wall holds the members of the current group, the right wall continues them (a tape of pages), the ceiling is the previous group, the floor the next */
 const KCOL = { peer: '#6ee7a0', pack: '#7cc4ff', engine: '#ff7a70', app: '#b79cff' };   // a kind's colour mark (PROPOSALS)
 export const NC = 6, NR = 5, PAGE = NC * NR, MENUFOV = (70 * Math.PI) / 180, MENUPITCH = (2 * Math.PI) / 180, MENUTZ = 10;   // PROPOSALS, NOT APPROVED: 6 x 5 tiles per page wall, a 70 degree (vertical) view from an eye 10 units behind the cube's centre, tilted 2 degrees down: the front wall is about 60% of the window height (17% to 77%), the ceiling about 11% above it and the floor about 17% below it, each tall enough for a row or two of cells; the side walls are oblique strips
 const GORDER = ['peer', 'pack', 'engine', 'app'], VTOP = (NR * (2 * CAGE)) / NC / 2;
@@ -294,7 +294,7 @@ export function groupsOf(mods, structure) {
 /** a group's name in the plural: the kinds add an s, a class is classes */
 export const plural = (k) => (k === 'class' ? 'classes' : k + 's');
 export const pagesOf = (g) => Math.max(1, Math.ceil(g.n / PAGE));
-/** THE DEPTH CATALOGUE (docs/babyide.md, "The left wall is the depth catalogue"): inside a part the catalogue is one TAB per level, a grid rectangle two cells wide and half a cell high in the top row of the wall in front (the left wall is out of the 90 degree view at the inner levels), oldest leftmost, each labelled with its breadcrumb segment; the current one is lit, the older ones dim and receding (TAB_DIM, a PROPOSAL); derived from the same trail as the breadcrumb */
+/** THE DEPTH CATALOGUE (docs/babycode.md, "The left wall is the depth catalogue"): inside a part the catalogue is one TAB per level, a grid rectangle two cells wide and half a cell high in the top row of the wall in front (the left wall is out of the 90 degree view at the inner levels), oldest leftmost, each labelled with its breadcrumb segment; the current one is lit, the older ones dim and receding (TAB_DIM, a PROPOSAL); derived from the same trail as the breadcrumb */
 export const TAB_DIM = [0.45, 0.65, 1];
 export function tabsOf(built, v) {
   const d = built.depth | 0; if (!d) return [];
@@ -357,7 +357,7 @@ export function popCells(v, m) {
   if (c.length > FLOOR_CELLS) c = [...c.slice(0, FLOOR_CELLS - 1), { t: '+' + (c.length - FLOOR_CELLS + 1) + ' more' }];
   return c;
 }
-/** the RING PATTERN of a hat (docs/babyide.md, "Selecting a part previews the next level"): the selected component is the CENTRE cell and its sub-members grow around it in concentric square rings (ring 1 = the 8 neighbours, ring 2 the next 16, ...), each ring clockwise from its top-left, clipped to a window of POP_COLS x POP_ROWS cells (the parent grid minus one tile on each side) in which the centre sits at column 1, row 1; returns [{c, r}] (column and row relative to the centre) in filling order, the centre first */
+/** the RING PATTERN of a hat (docs/babycode.md, "Selecting a part previews the next level"): the selected component is the CENTRE cell and its sub-members grow around it in concentric square rings (ring 1 = the 8 neighbours, ring 2 the next 16, ...), each ring clockwise from its top-left, clipped to a window of POP_COLS x POP_ROWS cells (the parent grid minus one tile on each side) in which the centre sits at column 1, row 1; returns [{c, r}] (column and row relative to the centre) in filling order, the centre first */
 export function ringOrder(cols = POP_COLS, rows = POP_ROWS) {
   const cx = Math.floor((cols - 1) / 2), cy = Math.floor((rows - 1) / 2), out = [{ c: 0, r: 0 }], inside = (c, r) => c + cx >= 0 && c + cx < cols && r + cy >= 0 && r + cy < rows;
   for (let k = 1; k <= Math.max(cols, rows); k++) {
@@ -412,7 +412,7 @@ function fitScreen(scr, cx, cy, cz, cw, ch) {
   }
   return [cx, cy, sc];
 }
-/** the drawer of the selected tile (docs/babyide.md, "Selecting a part previews the next level"): a LEG up from the wall's tile and a raised GRID in rings around the selected part (its sub-structure), a grid nested INSIDE it for a selected sub-tile (a matryoshka), the deepest selection's details on the FLOOR (drawn by `layMenu`); `k` 0..1 is the eased progress, `g` 0..1 the growth to the front wall; bounded by the cage: never past the eye margin, never through the walls, kept inside the window */
+/** the drawer of the selected tile (docs/babycode.md, "Selecting a part previews the next level"): a LEG up from the wall's tile and a raised GRID in rings around the selected part (its sub-structure), a grid nested INSIDE it for a selected sub-tile (a matryoshka), the deepest selection's details on the FLOOR (drawn by `layMenu`); `k` 0..1 is the eased progress, `g` 0..1 the growth to the front wall; bounded by the cage: never past the eye margin, never through the walls, kept inside the window */
 function popOf(built, v, pop, scr) {
   const L = built.lay[pop.id], part = built.parts.find((p) => p.m.n === pop.id); if (!L || !part) return null;
   const w = (2 * CAGE) / NC, k = pop.k, e = k * k * (3 - 2 * k), g = pop.g || 0, chain = subChain(v), node = chain[0] || null, am = (L.u0 + L.u1) / 2, N = wallN(am), mid = [L.x, L.y, L.z], D = POP_DEPTH_TILES * w * e;
@@ -487,7 +487,7 @@ export function labelsOf(built, cam, v, hover = -1, K = NEAR_NAMES, W = 0, H = 0
 const BG = [10, 15, 22];
 const rgb = (c, k = 1, mix = 0) => `rgb(${c.map((v, i) => Math.round(Math.min(255, v * k) * (1 - mix) + BG[i] * mix)).join(',')})`;
 
-/** the KIND of a part is an ICON in the tile's top-left corner (docs/babyide.md, "Every cube type has its own structure"): one data table of drawing functions on a 20-unit box at (x, y); PROPOSALS, NOT APPROVED (peer = plug, pack = box, engine = gear, app = window, view = eye) */
+/** the KIND of a part is an ICON in the tile's top-left corner (docs/babycode.md, "Every cube type has its own structure"): one data table of drawing functions on a 20-unit box at (x, y); PROPOSALS, NOT APPROVED (peer = plug, pack = box, engine = gear, app = window, view = eye) */
 export const ICONS = {
   peer: (c, x, y) => { c.beginPath(); c.moveTo(x + 7, y + 1); c.lineTo(x + 7, y + 8); c.moveTo(x + 13, y + 1); c.lineTo(x + 13, y + 8); c.moveTo(x + 4, y + 8); c.lineTo(x + 16, y + 8); c.lineTo(x + 16, y + 13); c.lineTo(x + 4, y + 13); c.closePath(); c.moveTo(x + 10, y + 13); c.lineTo(x + 10, y + 19); c.stroke(); },
   pack: (c, x, y) => { c.strokeRect(x + 2, y + 6, 16, 12); c.beginPath(); c.moveTo(x + 2, y + 10); c.lineTo(x + 18, y + 10); c.moveTo(x + 2, y + 6); c.lineTo(x + 5, y + 2); c.lineTo(x + 15, y + 2); c.lineTo(x + 18, y + 6); c.stroke(); },
@@ -518,7 +518,7 @@ function drawIcons(ctx, tiles, built) {
   return out;
 }
 /** one frame of a built station on a 2D context; returns {hits: [{poly, mi}] in draw order, faces, lines} */
-export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   // `peel` {alpha, clear}: one layer of a level step (docs/babyide.md, the wheel un-layers)
+export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   // `peel` {alpha, clear}: one layer of a level step (docs/babycode.md, the wheel un-layers)
   built.subNode = v && v.pop && v.pop.k > 0 ? subChain(v).slice(-1)[0] || null : null; built.popK = v && v.pop ? v.pop.k : 0;
   { const pm = v && v.pop && v.pop.k > 0.05 ? built.parts.find((p) => p.m.n === v.pop.id) : null; if (built.menu) layMenu(built, (v && v.menu) || { g: 0, pf: 0 }, { details: pm ? deepInfo(v, pm.m) : null, feed: v && Array.isArray(v.ceil) ? v.ceil : null }); }
   const B = basis(cam), sel = v && v.sel, mods = built.parts.map((p) => p.m), si = mods.findIndex((m) => m.n === sel), S = si >= 0 ? mods[si] : null;
@@ -615,7 +615,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   return { hits, faces: nf, lines: nl };
 }
 
-/** LABELS FOLLOW THE WALL (docs/babyide.md, "Navigation"): the transform that maps a local box (100 wide, 100 * asp high, the baseline along x, y down) onto a projected quad of four points in cyclic order (either direction, any start): the baseline is the quad's more horizontal edge pair, so the text shears and compresses with the wall; the affine form of the wall's projection (exact on the front wall) */
+/** LABELS FOLLOW THE WALL (docs/babycode.md, "Navigation"): the transform that maps a local box (100 wide, 100 * asp high, the baseline along x, y down) onto a projected quad of four points in cyclic order (either direction, any start): the baseline is the quad's more horizontal edge pair, so the text shears and compresses with the wall; the affine form of the wall's projection (exact on the front wall) */
 export function textBasis(q, asp = 1) {
   const e = q.map((p, i) => [q[(i + 1) % 4][0] - p[0], q[(i + 1) % 4][1] - p[1]]), h0 = Math.abs(e[0][0]) + Math.abs(e[2][0]), h1 = Math.abs(e[1][0]) + Math.abs(e[3][0]), k = h0 >= h1 ? 0 : 1;
   let b = [(e[k][0] - e[k + 2][0]) / 2, (e[k][1] - e[k + 2][1]) / 2], d = [(e[1 - k][0] - e[3 - k][0]) / 2, (e[1 - k][1] - e[3 - k][1]) / 2];
@@ -633,7 +633,7 @@ function skewText(ctx, q, asp, lines, o = {}) {
 }
 /** a text lying on a wall: from the 3D point P along ex (L long), centred on P's height with ey up (a height of 1.2) */
 const wallLine = (ctx, cam, W, H, B, t, P, ex, ey, L, col) => { const pts = [[0, 0], [L, 0], [L, 1], [0, 1]].map(([u, v]) => { const g = -0.6 + 1.2 * v; return project(cam, W, H, [P[0] + ex[0] * u + ey[0] * g, P[1] + ex[1] * u + ey[1] * g, P[2] + ex[2] * u + ey[2] * g], B); }); if (pts.every(Boolean)) skewText(ctx, pts, 1.2 / L, [{ t, col }], { left: true }); };
-/** the cage's names (docs/babyide.md, "Names: every tile says its name"): each tile in view draws its own name centred in the tile, wrapped to two lines and clipped with an ellipsis to the tile's projected width */
+/** the cage's names (docs/babycode.md, "Names: every tile says its name"): each tile in view draws its own name centred in the tile, wrapped to two lines and clipped with an ellipsis to the tile's projected width */
 function tileNames(ctx, tiles, built, si, hover) {
   const out = []; ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
   const wid = (t) => (ctx.measureText ? ctx.measureText(t).width : t.length * 6.5);
@@ -686,7 +686,7 @@ export class ShipCanvas {
     on('click', (e) => this.click(e));
     on('dblclick', (e) => { const n = this.name(this.pickAt(...this.xy(e))); if (n) this.commitOpen(n); });   // the browser's own double-click: it enters the part (no timer, no threshold here)
     on('wheel', (e) => { if (e.preventDefault) e.preventDefault(); this.wheel(e.deltaY, e.deltaX || 0, !!e.shiftKey, e.clientX !== undefined ? this.xy(e) : null); }, { passive: false });
-    // the canvas takes its keys before the host does, WHICHEVER element has the focus (docs/babyide.md, dependency navigation): the focus is lost to the body after a click on an overlay, a restart or a chat that hides; the one exception is a text field that is SHOWN and has the focus
+    // the canvas takes its keys before the host does, WHICHEVER element has the focus (docs/babycode.md, dependency navigation): the focus is lost to the body after a click on an overlay, a restart or a chat that hides; the one exception is a text field that is SHOWN and has the focus
     const keyH = (e) => { if (typedIn()) return; if (this.key(e) && e.stopImmediatePropagation) e.stopImmediatePropagation(); }, doc0 = globalThis.document;
     if (doc0 && doc0.addEventListener) doc0.addEventListener('keydown', keyH, true); else on('keydown', keyH, { capture: true });
     if (globalThis.document && globalThis.document.addEventListener) globalThis.document.addEventListener('visibilitychange', () => { if (this.hidden()) this.release(); else if (this.dirty) this.draw(); });
@@ -736,14 +736,14 @@ export class ShipCanvas {
       if (!this.unc) this.goBack();
     }
   }
-  /** the ancestor levels behind the current one: dim, smaller (docs/babyide.md, "Depth cues"); `skip` leaves out the nearest while it is the outer layer of a step */
+  /** the ancestor levels behind the current one: dim, smaller (docs/babycode.md, "Depth cues"); `skip` leaves out the nearest while it is the outer layer of a step */
   drawAnc(W, H, skip, clear) {
     const c = this.ctx, n = this.anc.length - skip; if (clear) { c.fillStyle = '#0a0f16'; c.fillRect(0, 0, W, H); }
     for (let i = 0; i < n; i++) { const j = n - 1 - i, e = this.anc[i], s = ANCESTOR_SCALE[Math.min(j, ANCESTOR_SCALE.length - 1)]; c.save(); c.translate(W / 2, H / 2); c.scale(s, s); c.translate(-W / 2, -H / 2); render(c, e.built, e.v, this.cam, W, H, -1, { alpha: ANCESTOR_ALPHA, clear: false }); c.restore(); }
   }
   /** the screen centre of the tile of a part in the last drawn picture (the origin the next level grows from) */
   tileCentre(name, B) { const mi = B ? B.parts.findIndex((p) => p.m.n === name) : -1, h = (this.hits || []).find((q) => q.mi === mi); if (!h) return null; const xs = h.poly.filter((_, i) => !(i % 2)), ys = h.poly.filter((_, i) => i % 2); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; }
-  /** a step between levels is ONE short animation: the layers peel (docs/babyide.md): frames only while it runs */
+  /** a step between levels is ONE short animation: the layers peel (docs/babycode.md): frames only while it runs */
   stepPeel() { const p = this.peel; if (!p) return; p.i++; if (p.i >= (p.flat ? EASE : PEEL_FRAMES)) this.peel = null; this.invalidate(); if (this.peel) this.raf(() => this.stepPeel()); }
   /** the default camera: standing in the centre (the pivot is the eye), looking out, at the starting field of view */
   centre() { if (this.built.cage) return { ...this.fit, yaw: 0, pitch: MENUPITCH, tx: 0, ty: -EYE, tz: MENUTZ, u: 0, dist: 0, fov: this.built.fov };
@@ -833,7 +833,7 @@ export class ShipCanvas {
     if (this.sel !== undefined && d && d.body && d.body.style) { d.body.style.userSelect = this.sel; this.sel = undefined; }
   }
   pdown(p) { this.down = { x: p[0], y: p[1], moved: false, px: p[0], py: p[1] }; if (this.dr && this.dr.mom) { this.dr.mom = false; this.dr.vel = 0; this.down.grab = true; this.dr.base = this.dr.off; } }   // a press during momentum stops it (a grab)
-  /** the drag of the menu (docs/babyide.md, "Drag and flick"): the axis is locked by the first AXIS_LOCK px; the list (vertical) or the tape (horizontal) follows the pointer 1:1 in tiles / pages and the release carries its velocity */
+  /** the drag of the menu (docs/babycode.md, "Drag and flick"): the axis is locked by the first AXIS_LOCK px; the list (vertical) or the tape (horizontal) follows the pointer 1:1 in tiles / pages and the release carries its velocity */
   dragMenu(p) {
     const d = this.down, dx = p[0] - d.x, dy = p[1] - d.y; let dr = this.dr;
     if (!dr || !dr.axis) { if (Math.hypot(dx, dy) < AXIS_LOCK) return true; dr = this.dr = { axis: Math.abs(dy) > Math.abs(dx) ? 'v' : 'h', off: 0, base: 0, vel: 0, mom: false, S: [] }; const px = this.dragPx(dr.axis); dr.px = px; }
@@ -887,8 +887,8 @@ export class ShipCanvas {
     const n = this.name(this.pickAt(...this.xy(e))); this.frameTo(n); if (this.opt.onpick) this.opt.onpick(n && this.v && n === this.v.sel ? null : n);
   }
   pleave() { this.down = null; this.ptr = null; if (this.hover !== -1) { this.setHover(-1); this.invalidate(); } }
-  /** the wheel: inside a cage it UN-LAYERS in steps (docs/babyide.md, "The wheel un-layers"); anywhere else it zooms */
-  /** the wheel (docs/babyide.md, "Navigation", the table of the wheel by pointer position): scroll DOWN (deltaY > 0, I push the content away) goes IN, UP goes back OUT; at level 1 it is position-dependent: over a tile of the front or right wall down enters it, over the group list or empty space (ceiling, floor, bare wall) up/down are the previous/next group, horizontal (deltaX or shift) the page; inside a part down over a tile enters it, up goes back one level; outside the cage it zooms the camera */
+  /** the wheel: inside a cage it UN-LAYERS in steps (docs/babycode.md, "The wheel un-layers"); anywhere else it zooms */
+  /** the wheel (docs/babycode.md, "Navigation", the table of the wheel by pointer position): scroll DOWN (deltaY > 0, I push the content away) goes IN, UP goes back OUT; at level 1 it is position-dependent: over a tile of the front or right wall down enters it, over the group list or empty space (ceiling, floor, bare wall) up/down are the previous/next group, horizontal (deltaX or shift) the page; inside a part down over a tile enters it, up goes back one level; outside the cage it zooms the camera */
   wheel(dy, dx = 0, shift = false, pt = null) {
     if (!(this.built && this.built.cage && this.inside())) { this.zoom(dy); return; }
     const M = this.built.menu, horiz = shift || Math.abs(dx) > Math.abs(dy), p = pt || this.ptr || [(this.cv.clientWidth || 800) / 2, (this.cv.clientHeight || 500) / 2], n = this.name(this.pickAt(p[0], p[1])), onTile = n && (!M || (this.built.lay && this.built.lay[n])), o = this.opt;
@@ -896,7 +896,7 @@ export class ShipCanvas {
       if (this.peel || this.tape) { this.wacc = 0; return; } if (horiz && !M) return;
       this.wacc = (this.wacc || 0) + (horiz ? dx || dy : dy); if (Math.abs(this.wacc) < WHEEL) return; const dir = Math.sign(this.wacc); this.wacc = 0; if (horiz) this.pageStep(dir); else this.groupStep(dir); return;
     }
-    // DEPTH (docs/babyide.md, the wheel table): a higher threshold, a pause (WHEEL_GAP ms) is a new gesture, the tail of a gesture after a step is ignored, the tile under the pointer shows the resistance
+    // DEPTH (docs/babycode.md, the wheel table): a higher threshold, a pause (WHEEL_GAP ms) is a new gesture, the tail of a gesture after a step is ignored, the tile under the pointer shows the resistance
     const t = this.clock(); if (t - this.wlast > WHEEL_GAP) { this.dacc = 0; this.wlatch = false; this.dprog = 0; } this.wlast = t;
     if (this.wlatch || this.peel || this.passing) { this.dacc = 0; this.wlatch = true; return; }
     if (M && dy < 0 && !this.built.depth) return;   // level 1 over a tile: up (out) does nothing: there is no level to leave
@@ -908,7 +908,7 @@ export class ShipCanvas {
   }
   /** the feedback of an unfinished depth gesture is cleared once the wheel has been quiet for WHEEL_GAP ms: checked on frames, only while a gesture is unfinished and the clock moves (no timer) */
   armReset() { if (this.wchk) return; this.wchk = 1; this.wchkT = null; const f = () => { const t = this.clock(); if (t - this.wlast >= WHEEL_GAP) { this.wchk = 0; this.dacc = 0; this.dprog = 0; this.wlatch = false; this.invalidate(); return; } if (t === this.wchkT) { this.wchk = 0; return; } this.wchkT = t; this.raf(f); }; this.raf(f); }
-  /** the FRAME (docs/babyide.md, "Keyboard: the frame"): a cursor tile on the front wall's grid; arrows move it one tile, only the EDGES flip: right at the last column goes to the next page (first column, same row), left at the first column to the previous page (last column), left of page 1 column 1 focuses the group LIST (up/down there step the group, right returns to the grid), up at the top row and down at the bottom row do nothing; Enter picks the framed tile (Enter again enters it); Escape leaves the list */
+  /** the FRAME (docs/babycode.md, "Keyboard: the frame"): a cursor tile on the front wall's grid; arrows move it one tile, only the EDGES flip: right at the last column goes to the next page (first column, same row), left at the first column to the previous page (last column), left of page 1 column 1 focuses the group LIST (up/down there step the group, right returns to the grid), up at the top row and down at the bottom row do nothing; Enter picks the framed tile (Enter again enters it); Escape leaves the list */
   frameName() { const M = this.built && this.built.menu; if (!M || !M.groups.length) return null; const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], f = this.frame || { c: 0, r: 0 }, id = g.ids[this.menu.p * PAGE + f.r * NC + f.c]; return id === undefined ? null : this.built.parts[id].m.n; }
   frameTo(n) { const M = this.built && this.built.menu; if (!M || !M.groups.length || n == null) return; const g = M.groups[Math.min(this.menu.g, M.groups.length - 1)], i = g.ids.findIndex((x) => this.built.parts[x].m.n === n); if (i < 0 || Math.floor(i / PAGE) !== this.menu.p) return; const k = i % PAGE; this.frame = { c: k % NC, r: Math.floor(k / NC) }; this.listFocus = false; }
   gridKey(k, e) {
@@ -950,7 +950,7 @@ export class ShipCanvas {
     if ((want === this.popId && want && this.popK < 1) || (want !== this.popId) || (!want && this.popK > 0)) this.invalidate();
   }
   mv() { const t = this.tape, k = t ? t.i / EASE : 0; let pf = t ? t.from + (t.to - t.from) * k * k * (3 - 2 * k) : this.menu.p; const dr = this.dr; if (dr && dr.axis === 'h') pf += dr.off; return { ...this.v, menu: { g: this.menu.g, pf, gs: dr && dr.axis === 'v' ? dr.off : 0 }, ...(this.dep ? { depn: this.depTarget() } : {}), pop: this.popId && this.popK > 0 ? { id: this.popId, k: this.popK, g: this.growG() } : null }; }
-  /** how far the popped hat has grown toward the front wall: the wheel's push (up to 0.45 of the way, the elastic pull) and then the grow animation to the wall (docs/babyide.md) */
+  /** how far the popped hat has grown toward the front wall: the wheel's push (up to 0.45 of the way, the elastic pull) and then the grow animation to the wall (docs/babycode.md) */
   growG() { if (this.grow) return 0.45 + 0.55 * (this.grow.i / GROW_FRAMES); return this.dtile && this.dtile === this.popId && this.dprog ? 0.45 * this.dprog : 0; }
   /** entering a part: its hat GROWS to the front wall and then the level changes (the host's `opened`); a part that is not popped yet opens at once */
   commitOpen(n) { const o = this.opt; if (this.grow) return; if (n && n === this.popId && this.popK > 0.5 && this.built && this.built.cage && this.built.depth === 0) { this.grow = { i: 0, n }; this.dprog = 0; this.invalidate(); this.raf(() => this.stepGrow()); } else if (o.onopen) o.onopen(n); }
@@ -965,7 +965,7 @@ export class ShipCanvas {
     if (this.built && this.built.cage && this.inside()) {
       if (this.help) { this.help = false; this.invalidate(); return true; }   // any key closes the cheat-sheet
       if (k === '?') { this.help = true; this.invalidate(); return true; }
-      if (k === '+' || k === '=') return;   // the host opens the planned-part dialog (docs/babyide.md, "Planned parts")
+      if (k === '+' || k === '=') return;   // the host opens the planned-part dialog (docs/babycode.md, "Planned parts")
       if (k === 'Enter' && !this.dep && this.v && this.v.sel && this.built.depth === 0 && this.popId === this.v.sel && Array.isArray(this.v.enter) && this.v.enter.includes(this.v.sel)) { this.commitOpen(this.v.sel); return true; }   // Enter enters the popped part: its hat grows to the front wall
       if (this.v && this.v.sel && this.built.depth === 0) {   // dependency navigation mode
         const L = Array.isArray(this.v.links) ? this.v.links : [], grp = (g) => L.filter((l) => l.d === g);

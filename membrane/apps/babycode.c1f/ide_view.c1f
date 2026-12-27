@@ -4,7 +4,7 @@ IMPORT fetch 1
 IMPORT shell_view 1
 IMPORT now_view 1
 IMPORT ide_data 1
--- THE MAP, A VIEW PACK (docs/babyide.md, "The page"): the STATION is the surround of babyide's home ui (docs/shell-activities.md): the modules as rooms of a 3D space station drawn on a canvas under the chat panel (ui/ship_canvas.js); a click on a part pushes the Now page (the chat) with the module as its TOPIC and its card above the chat; Back returns to the chat. The deck view below (the Map tab) is the older one: the modules of the project as nodes on three decks (the apps on top, the packs, the engine and the peers below), coloured by state, babyclaude beside the module it is at. It follows the view-pack contract of
+-- THE MAP, A VIEW PACK (docs/babycode.md, "The page"): the STATION is the surround of babycode's home ui (docs/shell-activities.md): the modules as rooms of a 3D space station drawn on a canvas under the chat panel (ui/ship_canvas.js); a click on a part pushes the Now page (the chat) with the module as its TOPIC and its card above the chat; Back returns to the chat. The deck view below (the Map tab) is the older one: the modules of the project as nodes on three decks (the apps on top, the packs, the engine and the peers below), coloured by state, babyclaude beside the module it is at. It follows the view-pack contract of
 -- shell_view.c1f: it registers `Nav:ide` (order 32), draws into `DomNode:shell:slot:ide` when first shown and reads `IdeData:main` (ide_data.c1f). It only reads, and it draws when the data or a pick changes: nothing runs between.
 --   IdeView:main    {pick, sel, on}: `pick` is the state the buttons filter by (none: all), `sel` the module whose card is open.
 -- A node is `DomNode:ide:node:<module>`; a deck is `DomNode:ide:deck:<layer>` with its heading `DomNode:ide:deckh:<layer>`; a state button is `DomNode:ide:chip:<state | all>`.
@@ -114,8 +114,8 @@ DomNode.clicked on-setter ide-click:
     ('Shell:main').push = {'view': 'card', 'topic': this.eid, 'at': this.clicked}
 
 
--- ---- THE SHIP: babyide's home. A canvas draws the parts (ui/ship_canvas.js); this pack writes ONE value, `ship` {mods, sel, pick}, when the data, the selection or the filter change ----
--- INSIDE a part (docs/babyide.md, "Inside a part"): a double-click pushes {now, IdeIn:<module>} (the chat panel stays); the canvas then shows the module's classes as rooms
+-- ---- THE SHIP: babycode's home. A canvas draws the parts (ui/ship_canvas.js); this pack writes ONE value, `ship` {mods, sel, pick}, when the data, the selection or the filter change ----
+-- INSIDE a part (docs/babycode.md, "Inside a part"): a double-click pushes {now, IdeIn:<module>} (the chat panel stays); the canvas then shows the module's classes as rooms
 IdeView.enterable getter: [${m}['name'] for m in this.mods if len(${m}['classes'] or []) > 0]
 IdeView.lpath getter: str(after(str(${'Shell:main'}['topic']), 'IdeIn:')) if startswith(str(${'Shell:main'}['topic'] or ''), 'IdeIn:') else None
 IdeView.inn getter: before(this.lpath, '~') if this.lpath != None else None
@@ -134,7 +134,7 @@ IdeView.inrow getter: ([m for m in this.mods if ${m}['name'] == this.inn] or [No
 IdeView.inn on-setter ide-in-leave:
   WHEN this.inn == None:
     this.csel = None
--- the PREVIEW of the next level under the selection (docs/babyide.md, "Selecting a part previews the next level"): a selected part previews its classes, a class chosen inside that hat (`psel`) previews its members, and inside a part the selected class previews its members; one nested value {mods, structure, sel, info, sub}
+-- the PREVIEW of the next level under the selection (docs/babycode.md, "Selecting a part previews the next level"): a selected part previews its classes, a class chosen inside that hat (`psel`) previews its members, and inside a part the selected class previews its members; one nested value {mods, structure, sel, info, sub}
 IdeView.subclasses getter: [{'n': ${c}['n'], 'l': 1, 'k': 'class', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${c}['n']) + ' · class', 'Properties: ' + str(len(${c}['g'] or []))]} for c in (${this.selrow}['classes'] or [])] if this.selrow != None and this.inn == None else []
 IdeView.pclass getter: ([c for c in (${this.selrow}['classes'] or []) if ${c}['n'] == this.psel] or [None])[0] if this.selrow != None and this.psel != None and this.inn == None else None
 IdeView.cclass getter: ([c for c in (${this.inrow}['classes'] or []) if ${c}['n'] == this.csel] or [None])[0] if this.inrow != None and this.csel != None and this.incl == None else None
@@ -153,7 +153,7 @@ DomNode.subpicked on-setter ide-ship-sub:
   WHEN this.eid == 'DomNode:ide:ship' and this.subpicked != None and ${this.subpicked}['id'] != None:
     ('IdeView:main').psel = None if ${'IdeView:main'}['psel'] == ${this.subpicked}['id'] else ${this.subpicked}['id']
 
--- the CEILING of the cage is the global status feed: what runs, waits and is next (the right-now events but the done ones: the strip keeps the past) (docs/babyide.md, "the room"); the canvas shows the first six
+-- the CEILING of the cage is the global status feed: what runs, waits and is next (the right-now events but the done ones: the strip keeps the past) (docs/babycode.md, "the room"); the canvas shows the first six
 IdeView.feed getter: [{'t': str(${e}['t'])} for e in (${'NowView:main'}['events'] or []) if ${e}['c'] != 'done']
 IdeView.shipv getter:
   WHEN not this.son: None
@@ -187,7 +187,7 @@ IdeView.shipui on-setter ide-ship-ui:
     FOR j IN [j for j in instances('DomNode') if startswith(j.eid, 'DomNode:ide:sc:') and not (j.eid in [${x}['k'] for x in ${this.shipui}['chips']])]:
       (j.eid).retire = True
 
--- THE STYLES OF THE SURROUND (docs/babyide.md): the graph holds the list and the style in force; `NowView:main.surround` picks one by being written (no restart); a value that is not in the list is the station
+-- THE STYLES OF THE SURROUND (docs/babycode.md): the graph holds the list and the style in force; `NowView:main.surround` picks one by being written (no restart); a value that is not in the list is the station
 NowView.surrounds getter: ['cage', 'station', 'building']
 NowView.surround_style getter:
   WHEN this.surround in this.surrounds: this.surround
@@ -411,13 +411,13 @@ IdeView.selimps getter: ${this.selrow}['imports'] or []
 IdeView.selused getter: ${this.selrow}['used_by'] or []
 IdeView.tmod getter: after(str(${'Shell:main'}['topic']), 'IdeModule:') if startswith(str(${'Shell:main'}['topic'] or ''), 'IdeModule:') else None
 IdeView.trow getter: ([m for m in this.mods if ${m}['name'] == this.tmod] or [None])[0]
--- the selected part's INFO: the cells of its hat on the ship (docs/babyide.md, "The selected part pops out"): the facts the details panel listed, then one cell per import (`o` out) and per importer (`o` in) that selects that part; None inside a part (the tile's own tip lines are the cells)
+-- the selected part's INFO: the cells of its hat on the ship (docs/babycode.md, "The selected part pops out"): the facts the details panel listed, then one cell per import (`o` out) and per importer (`o` in) that selects that part; None inside a part (the tile's own tip lines are the cells)
 IdeView.info getter:
   WHEN ${'NowView:main'}['on'] != True or this.inn != None or this.trow == None: None
   ELSE: {'cells': concat([{'t': str(${this.trow}['name']) + ' · ' + str(${this.trow}['kind'])}, {'t': 'State: ' + str(${this.trow}['state'])}, {'t': 'Note: ' + str(${this.trow}['note'] or '-')}, {'t': 'Branch: ' + str(${this.trow}['branch'] or '-')}, {'t': 'Classes: ' + str(len(${this.trow}['classes'] or []))}, {'t': 'Docs: ' + str(${this.trow}['doc'] or '-')}, {'t': 'Working here: ' + (join(${this.trow}['worked_by'] or [], ' ') or '-')}, {'t': 'Last commit: ' + (join([str(${c}['h']) + ' ' + str(${c}['s']) for c in head(${this.trow}['commits'] or [], 1)], '') or '-')}], [{'t': '-> ' + str(n), 'd': n, 'o': 'out'} for n in (${this.trow}['imports'] or [])], [{'t': '<- ' + str(n), 'd': n, 'o': 'in'} for n in (${this.trow}['used_by'] or [])])}
 
 
--- ---- THE + DIALOG: a planned part (docs/babyide.md, "Planned parts") ----
+-- ---- THE + DIALOG: a planned part (docs/babycode.md, "Planned parts") ----
 IdeView.kinds getter: ${this.d}['kinds'] or []
 IdeView.kinds on-setter ide-dlg-types:
   ALWAYS:

@@ -2,7 +2,7 @@ PACK ide_data 1
 IMPORT dom 1
 IMPORT fetch 1
 IMPORT shell_view 1
--- THE MAP'S READ, A PAGE PACK (docs/babyide.md, "The page"): the one call the Map tab makes. It runs in the PAGE's engine (it imports `dom`; the door sends it with `GET /ui/fieldvm`).
+-- THE MAP'S READ, A PAGE PACK (docs/babycode.md, "The page"): the one call the Map tab makes. It runs in the PAGE's engine (it imports `dom`; the door sends it with `GET /ui/fieldvm`).
 --   IdeData:main    {data, note, wait, last, seq}: `data` is the seat's `IdeBoard:main.data` ({modules, workers, states}), `note` the reason the last read failed (empty when it did not).
 -- While the Map tab (`Nav:ide`) is in front, on the shell's tick, ONE `run_cliff` of the door reads the value (a call out is asked again after 30 s, the next one is `status_ms` after the last). Nothing else reads, nothing is written to the seat.
 

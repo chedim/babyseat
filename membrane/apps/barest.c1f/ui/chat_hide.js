@@ -1,4 +1,4 @@
-// The cage's chat is hidden by default and comes on demand (docs/babyide.md, "The chat is on demand"). Hidden: only an icon in the bottom-left corner with a counter of the unread messages from the agent;
+// The cage's chat is hidden by default and comes on demand (docs/babycode.md, "The chat is on demand"). Hidden: only an icon in the bottom-left corner with a counter of the unread messages from the agent;
 // shown: the chat box floats in the centre. The class `nv-chat-away` on the root hides the box (app.css). CONSTANTS ARE PROPOSALS, NOT APPROVED.
 const PRINTABLE_NOT_TYPING = new Set([' ', '?', '+', '=']);   // the canvas's own keys: they are not a start of typing
 

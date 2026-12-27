@@ -1,4 +1,4 @@
-// the chat is hidden by default and comes on demand in the cage (docs/babyide.md, "The chat is on demand"): a state machine on a minimal DOM and a fake clock
+// the chat is hidden by default and comes on demand in the cage (docs/babycode.md, "The chat is on demand"): a state machine on a minimal DOM and a fake clock
 import assert from 'node:assert/strict';
 import { ChatHide } from '../../membrane/apps/barest.c1f/ui/chat_hide.js';
 
