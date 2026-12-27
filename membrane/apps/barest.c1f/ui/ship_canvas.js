@@ -470,17 +470,16 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   }
   if (tabs.length) {   // the tabs' labels: the full name of the level, wrapped to the tab's width on up to two lines
     ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
-    for (const t of tabs) { const P = project(cam, W, H, stripPt(t.mid[0] - (2 * CAGE) / NC + 0.2, t.mid[1]), B), Q = project(cam, W, H, stripPt(t.mid[0] + (2 * CAGE) / NC - 0.2, t.mid[1]), B), c = project(cam, W, H, stripPt(t.mid[0], t.mid[1]), B); if (!P || !Q || !c) continue; const wpx = Math.abs(Q[0] - P[0]), words = String(t.label).split(/(?<=[ ._-])/), lines = ['']; for (const wd of words) { const cur = lines[lines.length - 1]; if (cur && ctx.measureText(cur + wd).width > wpx) lines.push(wd); else lines[lines.length - 1] = cur + wd; }
-      for (let j = 0; j < lines.length; j++) { let ln = lines[j]; while (ln.length > 1 && ctx.measureText(ln).width > wpx) ln = ln.slice(0, -1); ctx.fillStyle = t.cur ? '#ffffff' : '#9fb0c4'; ctx.fillText(ln, c[0], c[1] + (j - (lines.length - 1) / 2) * 14); } }
+    for (const t of tabs) { const pts = t.poly.map((q) => project(cam, W, H, q, B)); if (!pts.every(Boolean)) continue; const sc = textBasis(pts, 0.25).w / 100, words = String(t.label).split(/(?<=[ ._-])/), lines = ['']; ctx.font = 12 / sc + 'px system-ui, sans-serif'; for (const wd of words) { const cur = lines[lines.length - 1]; if (cur && ctx.measureText(cur + wd).width > 94) lines.push(wd); else lines[lines.length - 1] = cur + wd; } skewText(ctx, pts, 0.25, lines.map((t2) => ({ t: t2, col: t.cur ? '#ffffff' : '#9fb0c4' }))); }
     ctx.textAlign = 'left';
   }
   if (built.menu) {   // the menu's own text: the group rows on the left wall, the page badges, the labels of the previous and the next group
     ctx.font = '13px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     const at = (p) => project(cam, W, H, p, B), put = (t, p, col) => { const q = at(p); if (q) { ctx.fillStyle = col; ctx.fillText(t, q[0], q[1]); } };
-    ctx.textAlign = 'center'; for (const r of built.rows) { const P = at(stripPt(r.mid[0], r.mid[1] + 0.5)), Q = at(stripPt(r.mid[0], r.mid[1] - 0.5)); if (P && Q) { ctx.fillStyle = r.cur ? '#ffffff' : '#c8d4e2'; ctx.fillText(r.k + 's', P[0], P[1]); ctx.fillStyle = '#9fb0c4'; ctx.fillText(String(r.n), Q[0], Q[1]); if (r.cur) { const pts = r.poly.map((q) => at(q)); if (pts.every(Boolean)) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); } } } } ctx.textAlign = 'left';
-    for (const b of built.badges) put(b.t, stripPt(Math.max(b.a - CAGE + 0.5, -CAGE + 0.3), b.v), '#7cc4ff');
-    if (built.menu.prev) put('PREVIOUS: ' + built.menu.prev.k + 's · ' + built.menu.prev.n, [-CAGE + 0.5, CAGE, -6.2], '#9fb0c4');
-    if (built.menu.next) put('NEXT: ' + built.menu.next.k + 's · ' + built.menu.next.n, [-CAGE + 0.5, -CAGE, -6.2], '#9fb0c4');
+    for (const r of built.rows) { const pts = r.poly.map((q) => at(q)); if (!pts.every(Boolean)) continue; skewText(ctx, pts, 1, [{ t: r.k + 's', col: r.cur ? '#ffffff' : '#c8d4e2' }, { t: String(r.n), col: '#9fb0c4' }]); if (r.cur) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]); ctx.closePath(); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; ctx.stroke(); } }
+    for (const b of built.badges) { const a = Math.max(b.a - CAGE + 0.5, -CAGE + 0.3), P = stripPt(a, b.v), P2 = stripPt(a + 0.4, b.v), ex = [P2[0] - P[0], P2[1] - P[1], P2[2] - P[2]].map((c) => c / 0.4); wallLine(ctx, cam, W, H, B, b.t, P, ex, [0, 1, 0], 14, '#7cc4ff'); }
+    if (built.menu.prev) wallLine(ctx, cam, W, H, B, 'PREVIOUS: ' + built.menu.prev.k + 's · ' + built.menu.prev.n, [-CAGE + 0.5, CAGE, -6.2], [1, 0, 0], [0, 0, -1], 14, '#9fb0c4');
+    if (built.menu.next) wallLine(ctx, cam, W, H, B, 'NEXT: ' + built.menu.next.k + 's · ' + built.menu.next.n, [-CAGE + 0.5, -CAGE, -6.2], [1, 0, 0], [0, 0, 1], 14, '#9fb0c4');
     ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
   if (built.cage) { const names = tileNames(ctx, tiles, built, si, hover); if (peel) ctx.globalAlpha = 1; return { hits, faces: nf, lines: nl, names, tiles }; }
@@ -500,16 +499,35 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   return { hits, faces: nf, lines: nl };
 }
 
+/** LABELS FOLLOW THE WALL (docs/babyide.md, "Navigation"): the transform that maps a local box (100 wide, 100 * asp high, the baseline along x, y down) onto a projected quad of four points in cyclic order (either direction, any start): the baseline is the quad's more horizontal edge pair, so the text shears and compresses with the wall; the affine form of the wall's projection (exact on the front wall) */
+export function textBasis(q, asp = 1) {
+  const e = q.map((p, i) => [q[(i + 1) % 4][0] - p[0], q[(i + 1) % 4][1] - p[1]]), h0 = Math.abs(e[0][0]) + Math.abs(e[2][0]), h1 = Math.abs(e[1][0]) + Math.abs(e[3][0]), k = h0 >= h1 ? 0 : 1;
+  let b = [(e[k][0] - e[k + 2][0]) / 2, (e[k][1] - e[k + 2][1]) / 2], d = [(e[1 - k][0] - e[3 - k][0]) / 2, (e[1 - k][1] - e[3 - k][1]) / 2];
+  if (b[0] < 0) b = [-b[0], -b[1]]; if (d[1] < 0) d = [-d[0], -d[1]];
+  const c = q.reduce((a, p) => [a[0] + p[0] / 4, a[1] + p[1] / 4], [0, 0]), H = 100 * asp;
+  return { a: b[0] / 100, b: b[1] / 100, c: d[0] / H, d: d[1] / H, e: c[0] - (b[0] + d[0]) / 2, f: c[1] - (b[1] + d[1]) / 2, w: Math.hypot(b[0], b[1]), h: Math.hypot(d[0], d[1]), H };
+}
+/** draws lines [{t, col}] centred (or from the left) in the quad through its transform; the font is 12 screen px along the baseline, its height follows the wall; clipped to the box; returns [{t, x, y, w}] in the screen */
+function skewText(ctx, q, asp, lines, o = {}) {
+  const T = textBasis(q, asp), s = T.w / 100, fs = 12 / s, out = []; if (!(s > 0.05) || !ctx.transform) return out;
+  ctx.save(); ctx.transform(T.a, T.b, T.c, T.d, T.e, T.f); ctx.beginPath(); ctx.rect(0, 0, 100, T.H); ctx.clip(); ctx.font = fs + 'px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = o.left ? 'left' : 'center';
+  const wid = (t) => (ctx.measureText ? ctx.measureText(t).width : t.length * 6.5 / s), ws = lines.map((l) => { ctx.font = '12px system-ui, sans-serif'; return wid(l.t) / (ctx.measureText ? 1 : s); }); ctx.font = fs + 'px system-ui, sans-serif';
+  lines.forEach((l, i) => { const y = T.H / 2 + (i - (lines.length - 1) / 2) * fs * 1.2, x = o.left ? 2 / s : 50; ctx.fillStyle = l.col; ctx.fillText(l.t, x, y); out.push({ t: l.t, x: T.e + T.a * x + T.c * y, y: T.f + T.b * x + T.d * y, w: ws[i] }); });
+  ctx.restore(); return out;
+}
+/** a text lying on a wall: from the 3D point P along ex (L long), centred on P's height with ey up (a height of 1.2) */
+const wallLine = (ctx, cam, W, H, B, t, P, ex, ey, L, col) => { const pts = [[0, 0], [L, 0], [L, 1], [0, 1]].map(([u, v]) => { const g = -0.6 + 1.2 * v; return project(cam, W, H, [P[0] + ex[0] * u + ey[0] * g, P[1] + ex[1] * u + ey[1] * g, P[2] + ex[2] * u + ey[2] * g], B); }); if (pts.every(Boolean)) skewText(ctx, pts, 1.2 / L, [{ t, col }], { left: true }); };
 /** the cage's names (docs/babyide.md, "Names: every tile says its name"): each tile in view draws its own name centred in the tile, wrapped to two lines and clipped with an ellipsis to the tile's projected width */
 function tileNames(ctx, tiles, built, si, hover) {
   const out = []; ctx.font = '12px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
   const wid = (t) => (ctx.measureText ? ctx.measureText(t).width : t.length * 6.5);
   const clip = (t, w) => { if (wid(t) <= w) return t; let k = t.length; while (k > 1 && wid(t.slice(0, k) + '…') > w) k--; return t.slice(0, k) + '…'; };
   for (const tl of tiles) {
-    const xs = tl.pts.map((p) => p[0]), ys = tl.pts.map((p) => p[1]), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2, w = Math.max(...xs) - Math.min(...xs) - 8, name = built.parts[tl.mi].m.n;
+    const xs = tl.pts.map((p) => p[0]), ys = tl.pts.map((p) => p[1]), x = (Math.min(...xs) + Math.max(...xs)) / 2, y = (Math.min(...ys) + Math.max(...ys)) / 2, w = (tl.pts.length === 4 ? textBasis(tl.pts.map((q) => [q[0], q[1]])).w : Math.max(...xs) - Math.min(...xs)) - 8, name = built.parts[tl.mi].m.n;
     let lines = [name];
     if (wid(name) > w) { const cut = [...name.matchAll(/[_.-]/g)].map((m) => m.index + 1).sort((a, b) => Math.abs(a - name.length / 2) - Math.abs(b - name.length / 2))[0] || Math.ceil(name.length / 2); lines = [name.slice(0, cut), name.slice(cut)].map((l) => clip(l, w)); }
     const hot = tl.mi === hover || tl.mi === si; ctx.fillStyle = hot ? '#ffffff' : '#c8d4e2';
+    if (tl.pts.length === 4) { const col = ctx.fillStyle; for (const o of skewText(ctx, tl.pts.map((q) => [q[0], q[1]]), 1, lines.map((t) => ({ t, col })))) out.push({ ...o, mi: tl.mi, tw: Math.max(w, 1) }); continue; }
     lines.forEach((t, i) => { const ly = y + (i - (lines.length - 1) / 2) * 14; ctx.fillText(t, x, ly); out.push({ t, mi: tl.mi, x, y: ly, w: wid(t), tw: Math.max(w, 1) }); });
   }
   ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';

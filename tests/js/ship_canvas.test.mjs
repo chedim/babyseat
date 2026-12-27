@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert/strict';
-import { tabsOf, WHEEL_DEPTH, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, poseOf, pointIn, cageOf, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
+import { textBasis, tabsOf, WHEEL_DEPTH, groupsOf, pagesOf, layMenu, stripPt, NC, NR, PAGE, KEYS, poseOf, pointIn, cageOf, CAGE, RMIN, WHEEL, FOV0, FOV_MIN, FOV_MAX, EYE, render, clipNear, basis, partOf, layoutOf, planOf, depthsOf, sectorOf, coreOf, buildPart, buildParts, project, pipesOf, labelsOf, marksOf, ShipCanvas, CELL, REF, CAM0, ACCENT, contentRect, cornerRect, STYLES, styleOf } from '../../membrane/apps/barest.c1f/ui/ship_canvas.js';
 
 const mod = (n, o) => ({ n, l: 1, k: 'pack', s: 'stable', i: [], u: [], w: false, d: null, ...o });
 const NAMES = Array.from({ length: 30 }, (_, i) => 'pack_' + i);
@@ -379,6 +379,12 @@ scenario('the wheel by pointer position: over the list or empty wall up/down ste
   log.length = 0; t.sc.set({ mods: BIG.slice(0, 8), style: 'cage', depth: 1 }); t.flush(); t.sc.draw(); const f = t.sc.hits.find((h) => h.mi >= 0), fc = [f.poly.filter((_, i) => !(i % 2)).reduce((a, b) => a + b) / (f.poly.length / 2), f.poly.filter((_, i) => i % 2).reduce((a, b) => a + b) / (f.poly.length / 2)];
   W({ deltaY: WHEEL_DEPTH, clientX: fc[0], clientY: fc[1] }); assert.deepEqual(log, [null], 'inside a part: down goes back one level'); t.flush(); W({ deltaY: -WHEEL_DEPTH, clientX: fc[0], clientY: fc[1] }); assert.equal(log.length, 2); assert.ok(log[1] !== null, 'up over a tile enters it'); t.flush();
   t.sc.set({ mods: BIG.slice(0, 8), style: 'cage', depth: 2 }); t.flush(); log.length = 0; W({ deltaY: -WHEEL_DEPTH, clientX: fc[0], clientY: fc[1] }); assert.deepEqual(log, [], 'nothing is inside a property'); W({ deltaY: WHEEL_DEPTH, clientX: fc[0], clientY: fc[1] }); assert.deepEqual(log, [null]);
+});
+scenario('labels follow the wall: the text transform of a quad has the baseline along the quad\'s top edge and the height along its side, identity scale on a flat front quad, a squashed quad squashes the text', () => {
+  const T0 = textBasis([[100, 100], [200, 100], [200, 200], [100, 200]]); assert.deepEqual([T0.a, T0.b, T0.c, T0.d, T0.e, T0.f], [1, 0, 0, 1, 100, 100], 'a flat square: the identity (a 100 box on 100 px)');
+  const L = [[300, 110], [400, 140], [400, 240], [300, 250]], TL = textBasis(L); assert.ok(Math.abs(TL.b / TL.a - ((140 - 110 + 0) / 100 + (240 - 250) / 100 * 0) ) < 0.2 && TL.b > 0, 'an oblique wall: the baseline leans down to the right with the top edge'); assert.ok(Math.abs(TL.b / TL.a - (30 + (240 - 250) * -1) / 2 / 100) < 0.15, 'the slope is the mean of the top and bottom edges: ' + TL.b / TL.a);
+  const C = textBasis([[100, 100], [200, 100], [190, 120], [110, 120]], 1); assert.ok(C.d < 0.25 * 1 && Math.hypot(C.c, C.d) < 0.3, 'a ceiling quad is squashed: the text height shrinks'); const F = textBasis([[200, 120], [110, 120], [100, 100], [190, 100]]); assert.ok(F.a > 0 && F.d > 0, 'any start and direction: upright text');
+  const t = canvas({}), calls = []; t.sc.ctx = new Proxy(t.sc.ctx, { get: (o, k) => (k === 'transform' ? (...a) => calls.push(a) : o[k]) }); t.sc.set({ mods: BIG, style: 'cage', depth: 0 }); t.flush(); t.sc.draw(); assert.ok(calls.length > 20, 'tile names, rows and badges go through a transform: ' + calls.length); assert.ok(calls.some((c) => Math.abs(c[1]) > 0.02), 'a wall quad with a sloped baseline exists (a text that leans with its wall)');
 });
 scenario('the depth catalogue: inside a part the left wall has one labelled tab per level (equal to the trail), the older ones dim, a click on an older tab pops to that level', () => {
   const log = [], t = canvas({}); t.sc.opt.onopen = (n) => log.push(n); const trail = ['Project', 'door', 'Chat'];
