@@ -343,3 +343,10 @@ scenario('a part\'s image (SVG text) rides in the ship value as img, none withou
   const w = home(), d2 = JSON.parse(JSON.stringify(DATA)); d2.modules.find((m) => m.name === 'a').image = '<svg>x</svg>'; w.tick(31); w.reply(d2); w.tick(0.1); const ms = w.n(SHIP).ship.mods;
   assert.equal(ms.find((m) => m.n === 'a').img, '<svg>x</svg>'); assert.ok(!ms.find((m) => m.n !== 'a').img, 'a part with none has none');
 });
+scenario('the agent\'s teleport: IdeFocus:main.target rides in the ship value as {n, seq}; the same target written twice fires twice (seq); the canvas\'s `focused` selects the part with a Back entry; from inside a part the page leaves to the project level and then selects', () => {
+  const w = home(); const ship = () => w.n(SHIP).ship || {}; w.f.load('IdeFocus:main', 'IdeFocus', '{}');
+  w.write('IdeFocus:main', 'target', 'a'); w.tick(0.1); assert.deepEqual(ship().focus, { n: 'a', seq: 1 }, 'the request rides in the ship value');
+  w.write('IdeFocus:main', 'target', null); w.tick(0.1); w.write('IdeFocus:main', 'target', 'a'); w.tick(0.1); assert.equal(ship().focus.seq, 2, 'written again: a new seq');
+  w.write(SHIP, 'focused', { id: 'b', time: w.t + 1 }); w.tick(0.1); assert.equal(w.n('IdeView:main').sel, 'b', 'the canvas asked: the part is selected'); assert.equal(w.n('Shell:main').stack.length, 1, 'with a Back entry');
+  w.write(SHIP, 'opened', { id: 'a', time: w.t + 3 }); w.tick(0.1); assert.equal(w.n('IdeView:main').inn, 'a', 'inside a part'); w.write(SHIP, 'focused', { id: 'b', time: w.t + 5 }); w.tick(0.1); assert.equal(w.n('IdeView:main').inn || null, null, 'the page left to the project level'); assert.equal(w.n('IdeView:main').sel, 'b', 'and selected the part'); assert.equal(w.n('Shell:main').topic, 'IdeModule:b');
+});

@@ -171,7 +171,7 @@ IdeView.shipv getter:
   WHEN not this.son: None
   ELSE WHEN this.inn != None and this.inrow != None and this.incl != None: {'bulk': this.bulk or [], 'mods': [{'n': g['n'], 'l': 1, 'k': g['k'], 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(g['n']) + ' · ' + str(g['k']), str(this.incl) + ' · ' + str(this.inn)]} for g in (([${c}['m'] for c in (${this.inrow}['classes'] or []) if ${c}['n'] == this.incl] or [[]])[0])], 'structure': ${this.d}['structures']['class'], 'sel': None, 'pick': None, 'trail': this.trail, 'enter': this.enter, 'depth': 2, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
   ELSE WHEN this.inn != None and this.inrow != None: {'bulk': this.bulk or [], 'mods': [{'n': ${c}['n'], 'l': 1, 'k': 'class', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${c}['n']) + ' · class', 'Properties: ' + str(len(${c}['g'] or [])), join(${c}['g'] or [], ' ')]} for c in (${this.inrow}['classes'] or [])], 'sel': this.csel, 'pick': None, 'trail': this.trail, 'structure': ${this.d}['structures']['part'], 'sub': this.sub, 'enter': this.enter, 'depth': 1, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
-  ELSE: {'keys': ${this.d}['keys'], 'bulk': this.bulk or [], 'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0, 'img': ${m}['image'], 'pr': ${m}['progress'], 'p': ${m}['planned'] == True, 'loc': str(${m}['path']) if ${m}['planned'] == True else None, 'dsc': str(${m}['note']) if ${m}['planned'] == True else None} for m in this.mods], 'sel': this.sel, 'pick': this.pick, 'info': this.info, 'sub': this.sub, 'structure': ${this.d}['structures']['project'], 'trail': this.trail, 'enter': this.enter, 'depth': 0, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
+  ELSE: {'focus': this.focus, 'keys': ${this.d}['keys'], 'bulk': this.bulk or [], 'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0, 'img': ${m}['image'], 'pr': ${m}['progress'], 'p': ${m}['planned'] == True, 'loc': str(${m}['path']) if ${m}['planned'] == True else None, 'dsc': str(${m}['note']) if ${m}['planned'] == True else None} for m in this.mods], 'sel': this.sel, 'pick': this.pick, 'info': this.info, 'sub': this.sub, 'structure': ${this.d}['structures']['project'], 'trail': this.trail, 'enter': this.enter, 'depth': 0, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
 IdeView.shipv on-setter ide-ship-value:
   WHEN this.son:
     ('DomNode:ide:ship').ship = this.shipv
@@ -360,6 +360,21 @@ DomNode.hovered on-setter ide-ship-hover:
   WHEN this.eid == 'DomNode:ide:ship' and this.hovered != None:
     ('Station:main').hover = ${this.hovered}['id']
 
+-- THE AGENT'S TELEPORT (docs/babycode.md, "The agent's teleport"): the agent writes `IdeFocus:main.target` (a part name); `seq` counts the writes so the same target can be sent again. The canvas asks (`focused`) once he is idle; the selection is then the same as a click's, with a Back entry. From inside a part the page leaves to the project level in one step first (the climbing transition is not built).
+IdeFocus.target on-setter ide-focus-ask:
+  WHEN this.eid == 'IdeFocus:main' and this.target != None:
+    this.seq = (this.seq or 0) + 1
+IdeView.focus getter: {'n': ${'IdeFocus:main'}['target'], 'seq': ${'IdeFocus:main'}['seq'] or 0} if ${'IdeFocus:main'}['target'] != None else None
+DomNode.focused on-setter ide-ship-focus:
+  WHEN this.eid == 'DomNode:ide:ship' and this.focused != None and ${this.focused}['id'] != None and ${'IdeView:main'}['inn'] == None:
+    ('IdeView:main').hit = {'n': ${this.focused}['id'], 't': ${this.focused}['time'], 'push': True}
+  ELSE WHEN this.eid == 'DomNode:ide:ship' and this.focused != None and ${this.focused}['id'] != None:
+    ('IdeFocus:main').pend = {'n': ${this.focused}['id'], 't': ${this.focused}['time']}
+    ('Shell:main').stack = [e for e in ${'Shell:main'}['stack'] if not startswith(str(${e}['topic'] or ''), 'IdeIn:')]
+IdeView.inn on-setter ide-focus-land:
+  WHEN this.inn == None and ${'IdeFocus:main'}['pend'] != None:
+    ('IdeView:main').hit = {'n': ${${'IdeFocus:main'}['pend']}['n'], 't': ${${'IdeFocus:main'}['pend']}['t'], 'push': True}
+    ('IdeFocus:main').pend = None
 -- a double-click on a part (the canvas writes `opened` only for a room) is the one action on the canvas: a module with classes is entered, any other part opens its component page, inside a part it selects a class
 DomNode.opened on-setter ide-ship-open:
   WHEN this.eid == 'DomNode:ide:ship' and this.opened != None and ${this.opened}['id'] != None and ${'IdeView:main'}['inn'] == None and ${this.opened}['id'] in ${'IdeView:main'}['enterable']:
