@@ -116,15 +116,24 @@ DomNode.clicked on-setter ide-click:
 -- ---- THE SHIP: babyide's home. A canvas draws the parts (ui/ship_canvas.js); this pack writes ONE value, `ship` {mods, sel, pick}, when the data, the selection or the filter change ----
 -- INSIDE a part (docs/babyide.md, "Inside a part"): a double-click pushes {now, IdeIn:<module>} (the chat panel stays); the canvas then shows the module's classes as rooms
 IdeView.enterable getter: [${m}['name'] for m in this.mods if len(${m}['classes'] or []) > 0]
-IdeView.inn getter: after(str(${'Shell:main'}['topic']), 'IdeIn:') if startswith(str(${'Shell:main'}['topic'] or ''), 'IdeIn:') else None
+IdeView.lpath getter: str(after(str(${'Shell:main'}['topic']), 'IdeIn:')) if startswith(str(${'Shell:main'}['topic'] or ''), 'IdeIn:') else None
+IdeView.inn getter: before(this.lpath, '~') if this.lpath != None else None
+IdeView.incl getter: after(this.lpath, '~') if this.lpath != None and '~' in this.lpath else None
+IdeView.centerable getter: [${c}['n'] for c in (${this.inrow}['classes'] or []) if len(${c}['g'] or []) > 0] if this.inrow != None else []
+-- the corner's breadcrumb: the level the eye is at (the project, a part, a class)
+IdeView.crumb getter: 'Project' if this.inn == None else ('Project › ' + str(this.inn) + (' › ' + str(this.incl) if this.incl != None else ''))
+IdeView.crumb on-setter ide-crumb-ui:
+  WHEN this.son:
+    ('DomNode:ide:crumb').text = this.crumb
 IdeView.inrow getter: ([m for m in this.mods if ${m}['name'] == this.inn] or [None])[0]
 IdeView.inn on-setter ide-in-leave:
   WHEN this.inn == None:
     this.csel = None
 IdeView.shipv getter:
   WHEN not this.son: None
-  ELSE WHEN this.inn != None and this.inrow != None: {'mods': [{'n': ${c}['n'], 'l': 1, 'k': 'class', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${c}['n']) + ' · class', 'Properties: ' + str(len(${c}['g'] or [])), join(${c}['g'] or [], ' ')]} for c in (${this.inrow}['classes'] or [])], 'sel': this.csel, 'pick': None, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
-  ELSE: {'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0} for m in this.mods], 'sel': this.sel, 'pick': this.pick, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
+  ELSE WHEN this.inn != None and this.inrow != None and this.incl != None: {'mods': [{'n': g, 'l': 1, 'k': 'prop', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(g) + ' · property', str(this.incl) + ' · ' + str(this.inn)]} for g in (([${c}['g'] for c in (${this.inrow}['classes'] or []) if ${c}['n'] == this.incl] or [[]])[0])], 'sel': None, 'pick': None, 'depth': 2, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
+  ELSE WHEN this.inn != None and this.inrow != None: {'mods': [{'n': ${c}['n'], 'l': 1, 'k': 'class', 's': 'stable', 'i': [], 'u': [], 'w': False, 'tip': [str(${c}['n']) + ' · class', 'Properties: ' + str(len(${c}['g'] or [])), join(${c}['g'] or [], ' ')]} for c in (${this.inrow}['classes'] or [])], 'sel': this.csel, 'pick': None, 'depth': 1, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
+  ELSE: {'mods': [{'n': ${m}['name'], 'l': ${m}['layer'], 'k': ${m}['kind'], 's': ${m}['state'], 'i': ${m}['imports'] or [], 'u': ${m}['used_by'] or [], 'w': len(${m}['worked_by'] or []) > 0} for m in this.mods], 'sel': this.sel, 'pick': this.pick, 'depth': 0, 'style': ${'NowView:main'}['surround_style'], 'grid': ${'NowView:main'}['grid'] == True}
 IdeView.shipv on-setter ide-ship-value:
   WHEN this.son:
     ('DomNode:ide:ship').ship = this.shipv
@@ -191,6 +200,10 @@ NowView.on on-setter station-draw:
     ('DomNode:ide:sbar').parent = 'DomNode:ide:sroot'
     ('DomNode:ide:sbar').tag = 'div'
     ('DomNode:ide:sbar').class = 'ide-bar'
+    ('DomNode:ide:crumb').parent = 'DomNode:now:root'
+    ('DomNode:ide:crumb').tag = 'span'
+    ('DomNode:ide:crumb').class = 'ide-crumb'
+    ('DomNode:ide:crumb').text = 'Project'
     ('DomNode:ide:styl').parent = 'DomNode:ide:sroot'
     ('DomNode:ide:styl').tag = 'span'
     ('DomNode:ide:styl').class = 'ide-leg'
@@ -251,6 +264,10 @@ DomNode.hovered on-setter ide-ship-hover:
 DomNode.opened on-setter ide-ship-open:
   WHEN this.eid == 'DomNode:ide:ship' and this.opened != None and ${this.opened}['id'] != None and ${'IdeView:main'}['inn'] == None and ${this.opened}['id'] in ${'IdeView:main'}['enterable']:
     ('Shell:main').push = {'view': 'now', 'topic': 'IdeIn:' + str(${this.opened}['id']), 'at': ${this.opened}['time']}
+  ELSE WHEN this.eid == 'DomNode:ide:ship' and this.opened != None and ${this.opened}['id'] != None and ${'IdeView:main'}['inn'] != None and ${'IdeView:main'}['incl'] == None and ${this.opened}['id'] in ${'IdeView:main'}['centerable']:
+    ('Shell:main').push = {'view': 'now', 'topic': 'IdeIn:' + str(${'IdeView:main'}['inn']) + '~' + str(${this.opened}['id']), 'at': ${this.opened}['time']}
+  ELSE WHEN this.eid == 'DomNode:ide:ship' and this.opened != None and ${this.opened}['id'] == None and ${'IdeView:main'}['inn'] != None:
+    ('Shell:main').pop = (${'Shell:main'}['pop'] or 0) + 1
   ELSE WHEN this.eid == 'DomNode:ide:ship' and this.opened != None and ${this.opened}['id'] != None:
     ('IdeView:main').hit = {'n': ${this.opened}['id'], 't': ${this.opened}['time']}
 -- Escape on the focused canvas leaves a part one level (the composer's own Escape only returns the focus: now_view.c1f now-esc)
