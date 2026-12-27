@@ -567,7 +567,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
   built.popGeo = null; let popMi = -1;
   if (built.cage && v && v.pop && v.pop.k > 0 && built.lay && built.lay[v.pop.id]) { const g = popOf(built, v, v.pop, { W, H, project: (p) => project(cam, W, H, p, B), ppu: (H / 2) / Math.tan(cam.fov / 2) / (CAGE * 0.97) }); if (g) { built.popGeo = g.geo; popMi = built.parts.findIndex((p) => p.m.n === v.pop.id); for (const f of g.faces) take(f, f.leg ? popMi : -1, 0); } }
   draw.sort((p, q) => p.layer - q.layer || q.z - p.z);   // a layer is drawn over the one below whatever the depth of their centres (the sub-menu's panel over the list, the hat over everything)
-  const hits = [], tiles = []; let nf = 0;
+  const hits = [], tiles = [], legs = []; let nf = 0;
   ctx.lineJoin = 'round';
   for (const d of draw) {
     const f = d.f, shade = f.em ? 1 : 0.38 + 0.62 * Math.max(0, dot(f.n, LIGHT)), hot = d.mi === hover && hover >= 0 ? 1.3 : 1, isSel = d.mi === si && si >= 0;
@@ -577,6 +577,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     ctx.fillStyle = rgb(f.col, shade * hot * (isSel ? 1.25 : 1), d.dm); ctx.fill(); nf++;
     if (f.st) { const pl = built.cage && d.mi >= 0 && built.parts[d.mi].m.p; ctx.strokeStyle = pl ? '#7d8da1' : rgb(f.st, 1, d.dm); ctx.lineWidth = 1.6; if (ctx.setLineDash) ctx.setLineDash(pl ? [6, 4] : []); ctx.stroke(); if (pl && ctx.setLineDash) ctx.setLineDash([]); }   // a planned part is a blueprint: a dashed outline (6 on, 4 off: PROPOSALS) else if (!f.win && !f.door) { ctx.strokeStyle = 'rgba(255,255,255,.08)'; ctx.lineWidth = 0.5; ctx.stroke(); }
     if (f.tile) tiles.push({ mi: d.mi, pts: d.pts });
+    if (f.leg) legs.push(d.pts.flatMap((p) => [p[0], p[1]]));
     if (d.mi >= 0 && !f.pod && !f.accent) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: d.mi }); else if (f.tab !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, tab: f.tab }); else if (f.row !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, grp: f.row }); else if (f.hat) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: popMi, hat: true }); else if (f.cell !== undefined) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: f.dep || f.sub ? -1 : popMi, cell: f.cell, dep: f.dep, sub: f.sub, hat: f.lvl !== undefined }); else if (f.floor) hits.push({ poly: d.pts.flatMap((p) => [p[0], p[1]]), mi: -1, cell: -1 });
   }
   ctx.lineWidth = 0.6;   // the glass: faint, over the rooms, with its lines
@@ -614,7 +615,7 @@ export function render(ctx, built, v, cam, W, H, hover = -1, peel = null) {   //
     for (const t of tabs) { const pts = t.poly.map((q) => project(cam, W, H, q, B)); if (!pts.every(Boolean)) continue; const sc = textBasis(pts, 0.25).w / 100, words = String(t.label).split(/(?<=[ ._-])/), lines = ['']; ctx.font = 12 / sc + 'px system-ui, sans-serif'; for (const wd of words) { const cur = lines[lines.length - 1]; if (cur && ctx.measureText(cur + wd).width > 94) lines.push(wd); else lines[lines.length - 1] = cur + wd; } skewText(ctx, pts, 0.25, lines.map((t2) => ({ t: t2, col: t.cur ? '#ffffff' : '#9fb0c4' }))); }
     ctx.textAlign = 'left';
   }
-  const hatC = hits.filter((h) => h.hat), hatX = hatC.flatMap((h) => h.poly.filter((_, i) => !(i % 2))), hatY = hatC.flatMap((h) => h.poly.filter((_, i) => i % 2)), underHat = (x, y) => hatC.length > 0 && x >= Math.min(...hatX) && x <= Math.max(...hatX) && y >= Math.min(...hatY) && y <= Math.max(...hatY);   // the menu's text is not drawn through the hat
+  built.legs = legs; const hatC = hits.filter((h) => h.hat), hatX = hatC.flatMap((h) => h.poly.filter((_, i) => !(i % 2))), hatY = hatC.flatMap((h) => h.poly.filter((_, i) => i % 2)), underHat = (x, y) => legs.some((q) => pointIn(q, x, y)) || hatC.length > 0 && x >= Math.min(...hatX) && x <= Math.max(...hatX) && y >= Math.min(...hatY) && y <= Math.max(...hatY);   // the menu's text is not drawn through the hat
   if (built.menu) {   // the menu's own text: the group rows on the left wall, the page badges, the labels of the previous and the next group
     ctx.font = '13px system-ui, sans-serif'; ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
     const at = (p) => project(cam, W, H, p, B), put = (t, p, col) => { const q = at(p); if (q) { ctx.fillStyle = col; ctx.fillText(t, q[0], q[1]); } };

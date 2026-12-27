@@ -660,3 +660,15 @@ scenario('selecting a part of the group you are in (being worked on, page 2) kee
   t.sc.set(V('m000')); t.flush(); assert.equal(t.sc.menu.g, 0, 'a part that is not in the shown group goes to a group that has it');
 });
 function PAGE_OF(t) { return 5 * t.sc.cols(); }
+scenario('the stem of the raised grid is drawn above the parent grid: no parent label or icon shows through the stem', () => {
+  let covered = 0; for (const id of ['p03', 'p10', 'p11', 'p12', 'p13', 'p14', 'p17', 'p19', 'p20', 'p27', 'p30', 'p35']) {
+  const t = popScene(); popAt(t, id, { info: { cells: [{ t: 'x' }] }, sub: { mods: SUB(20), structure: SUBST, sel: null } });
+  const texts = [], stack = []; let M = [1, 0, 0, 1, 0, 0]; const st = {};
+  t.sc.ctx = new Proxy(st, { get: (o, p) => { if (p === 'measureText') return (x) => ({ width: x.length * 6 }); if (p === 'save') return () => stack.push(M.slice()); if (p === 'restore') return () => { M = stack.pop() || [1, 0, 0, 1, 0, 0]; };
+    if (p === 'setTransform') return (a, b, c, d, e, f) => { M = [a, b, c, d, e, f]; }; if (p === 'transform') return (a, b, c, d, e, f) => { M = [M[0] * a + M[2] * b, M[1] * a + M[3] * b, M[0] * c + M[2] * d, M[1] * c + M[3] * d, M[0] * e + M[2] * f + M[4], M[1] * e + M[3] * f + M[5]]; };
+    if (p === 'translate') return (x, y) => { M = [M[0], M[1], M[2], M[3], M[0] * x + M[2] * y + M[4], M[1] * x + M[3] * y + M[5]]; }; if (p === 'fillText') return (x, X, Y) => texts.push([x, M[0] * X + M[2] * Y + M[4], M[1] * X + M[3] * Y + M[5]]); if (p in o) return o[p]; return () => {}; }, set: (o, p, v) => { o[p] = v; return true; } });
+  t.sc.draw(); const r = t.sc.built.legs || []; if (!r.length) continue;
+  const W = t.sc.cv.clientWidth, H = t.sc.cv.clientHeight, cells = t.sc.popGeo.hats[0].cells.map((c) => c.q.map((p) => project(t.sc.cam, W, H, p)).flatMap((p) => [p[0], p[1]]));
+  const hid = texts.filter((x) => [0, 8, 16, 24, 32, 40].some((dx) => [-3, -9].some((dy) => r.some((q) => pointIn(q, x[1] + dx, x[2] + dy)) && !cells.some((c) => pointIn(c, x[1] + dx, x[2] + dy)))));
+  assert.deepEqual(hid, [], id + ': every text inside a stem face belongs to the raised grid itself (no parent label shows through)'); }
+});
