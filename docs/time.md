@@ -21,18 +21,18 @@ The flow: a Future is written, `at` is planned and written to the peer; when the
 - **Cycles.** Anchors that lead back to the Future itself (`a` after `b` after `a`, or a Future after itself) are refused: `problem` names the ring, `at` is null, nothing is armed. Breaking the ring (writing another `after`) arms them again. The walk along the anchors is as long as there are Futures, never longer.
 - **A Future that has fired never moves.** Rewriting its `after` or `offset` changes nothing; what hangs on it keeps its time.
 - **Restart.** The peer's timers are RAM. At the seat's start (`future-boot`) every pending Future whose time has already passed is SKIPPED, as cron does: it is `failed` with the reason "its time passed while the seat was down" (a record, not a silent loss), and nothing is caught up. The others are armed again.
-- **Not built, of this slice.** An external effect is not held `pending` until its receipt arrives: `done` means the payload write was accepted by the engine (for a write to a peer's entity, handed to its link), not that the peer's effect finished. What the engine offers today is the peer's own receipt properties on its entity (`status`, `rc`) and `Pending` for foreign reads; a Future that waits for one is not built. Also not built, and untouched: `before` (reading the past), `seek`, the langolier, a schedule field on getter and setter definitions, anchors on a property's last write (the engine has no per-property time), a getter's own pending, any model call, catch-up of a missed run.
-- **Open, not decided by the operator.** (1) Follow or lock at arming: built is follow (the simplest: `at` is a getter), a lock would copy the anchor's time when the Future is armed. (2) Catch-up of a run missed while the seat was down: skipped today. (3) (decided: the pack is privileged, so a Future's payload is a write of any class.) (4) The name of the peer entity (`cron::Cron:future:<id>`) shares the peer's `Cron:` namespace with the seat's own `Cron:` entities. Tests: `seat-tests/tests/time_1143.rs` (fast, on a fake clock and a played peer: the real peer is `cron_peer_1143.rs`'s).
+- **Decided, not yet built in the pack (operator, 12-27).** A pending Future FOLLOWS its anchor (built). A run missed while the seat was down FAILS with the reason "its time passed while the seat was down" and nothing is caught up in the engine: the woken model writes a new Future if it still matters (built). The states become `scheduled` (waiting for its time), `queued` (delivered to the peer), `pending` (the peer sent the change to the outside thing and waits for the answer: the engine's meaning of pending), `done` (the response arrived; a synchronous effect goes from queued straight to done), `failed`, `cancelled`. The peer owns queued, pending and done; a peer whose link is gone fails its in-flight Futures with that reason; a receipt deadline is optional and written by the Future's author as an offset from its queued moment; there are no heartbeats. The pack today still calls the wait for its time `pending`, has no `queued`, and reads `done` as "the engine accepted the write"; whether today's peers write these states on a payload target is not checked.
+- **Not built, of this slice.** Everything under "Design, not built" below. Tests: `seat-tests/tests/time_1143.rs` (fast, on a fake clock and a played peer: the real peer is `cron_peer_1143.rs`'s). The name of the peer entity (`cron::Cron:future:<id>`) shares the peer's `Cron:` namespace with the seat's own `Cron:` entities.
 
 ## Design, not built
 
-The rest of this page is the design; the Future above is its first slice.
+The rest of this page is the design agreed on 12-27 (decided points say so); the Future above is its first slice.
 
 ## What the model does
 
-The model is asleep until a **case** wakes it. A case is an `ELSE` that fired (a getter returned an absent with a reason) or a hypothesis that failed. The wake brings the case, the definition involved, its record, the neighbouring entities and the nearby failed hypotheses, and nothing else. The model answers with ordinary tool calls:
+The model is asleep until a **case** wakes it. A case is an `ELSE` that fired (a getter returned an absent with a reason), a refused write, or a hypothesis that failed. The wake brings the case, the definition involved, its record, the neighbouring entities and the nearby failed hypotheses, and nothing else. The model answers with ordinary tool calls:
 
-- `define`: write or replace a getter or a setter. Every definition ends in an `ELSE` that carries the case as its reason. A reply to a person is a setter; a check is a getter.
+- `define`: write or replace a getter, a setter or a class (one verb). Every getter and setter ends in an `ELSE` that carries the case as its reason. A reply to a person is a setter; a check is a getter. A class is a declaration (the types of its properties); a bad declaration is refused on the spot, in the tool result, with its reason, and a write against a class that is refused at run time is a case that names the class and the writer (the model decides which to fix). A class has no `ELSE` of its own.
 - `remove`: delete one. The deleted definition stays as a failed hypothesis.
 - a position (`seek`, below) instead of a separate look or schedule verb.
 
@@ -46,48 +46,46 @@ A getter derives from what is: it reads the past and the present. A setter makes
 
 | layer | what | rule |
 |---|---|---|
-| observations | receipts, probe results, messages, a person's remarks, the delivery of a reply to the chat | append-only, never overridden |
+| observations | receipts, probe results, messages, a person's remarks, the delivery of a reply to the chat | append-only, never overridden (the langolier may coarsen and finally forget them, never rewrite) |
 | explanations | getters | may be rewritten at any time; the log is folded through the new getter again |
 | predictions | future entries and failed hypotheses | editable until they resolve; a cancelled future stays as a failed hypothesis |
 
-A reply has three states: written (a pending intention, still editable or cancellable), delivered (the delivery to the chat is the observation that fixes it) and read (a person's reaction, a further observation).
+A reply has three states: written (a pending intention, still editable or cancellable), delivered (the delivery to the chat is the observation that fixes it) and read (a person's reaction, a further observation). Effect receipts are observations, so they must be journalled (decided; today they are derived writes and are NOT in the journal: a change in cliffvm).
 
 ## Die on error
 
-A definition that falls through dies at that moment and leaves a tombstone: its definition and the case that killed it. The tombstone wakes the model, which writes the next version or a variant. Zero tolerance: one bad observation kills a rule. Rules that keep holding live on. Defences against a rule that cannot fail: a prediction must be able to fail; a write nothing reads is flagged; a rule cannot consume error objects, only the model or a person clears one.
+A definition that falls through dies at that moment and leaves a tombstone: its definition and the case that killed it. The tombstone wakes the model, which writes the next version or a variant. Zero tolerance: one bad observation kills a rule (decided). Rules that keep holding live on. Defences against a rule that cannot fail: a prediction must be able to fail; a write nothing reads is flagged; a rule cannot consume error objects, only the model or a person clears one.
 
 ## Time
 
-**Schedule on a definition.** A getter or a setter may carry an optional schedule; without one it never runs on a clock. Two forms arm to one absolute time:
+**The schedule line** (spelling approved in shape, the grammar is not built). A getter or a setter may end with an optional schedule line, part of the definition's own text: rewriting the definition arms it again, removing it disarms it; without a line it never runs on a clock. The engine arms every scheduled definition from the definition itself at start.
 
-- a cron string for a calendar pattern;
-- a duration plus an anchor for a relative one (the anchor is the creation, the last run, or a named moment such as a property's last write). The engine turns it into one absolute "at T" when it arms.
+```
+offset 4s after Boot.started     -- 4 s after that moment (getter or setter)
+offset 4s before Boot.started    -- reads the graph as it was 4 s before it (getter only: a setter cannot act in the past)
+every 1h                         -- recurring
+```
 
-The engine arms every scheduled definition from the definition itself at start, so a schedule dies with its definition. **open:** a run that came due while the seat was down is skipped today; whether a definition may ask for one catch-up run.
+A cron string is the calendar form. The anchor is any moment in the graph: a property's change, the moment a condition (or a trigger) became true, a receipt's arrival, the calendar, or a time expression such as `min(A + 4s, B + 5s)`; there are no boolean operators on offsets (the booleans live in the condition). A definition without an offset is offset zero after its own trigger. The schedule line arms to one absolute epoch second; an unresolved anchor leaves it unarmed.
 
-**Seek.** The model carries a cursor on the timeline and slides it. A wake starts with the cursor on the case's own time. A bare offset (`seek(-5m)`) slides from the cursor's last position; a named anchor is stable; `seek(now)` returns to the live graph. A seeked view is a second read-only graph (a fork) built for that wake and dropped when it ends; it never moves the live graph or another reader's view, and it fires no effects. Sliding forward folds pending future entries in without running them.
+**Times in the field language** (designed, built in the cliffvm scratch clone `prop-time`, not released): `time()` is the current time in the view being read (`clock` stays); `time(ref(this.beats))` is the time that property last changed (a same-value write is not a change; a getter's value counts when it flips; null with a reason before a first value); `time(text)` parses a small grammar (an ISO date and time, a signed duration, `now`); `time(number)` is milliseconds relative to now. `ref(path)` makes a reference to a property and `ref of <type>` is the same concept on the declaring side (spelled like `list of <type>`). Later, with the time index: `after(tm, ref)` and `before(tm, ref)` (the first change after, the last change before a moment; strict) and `at(ref, tm)`.
 
-**Future entries.** The graph is extended into the future: an entry is a value change, a getter activation or a setter write dated later than now. An external effect in the future is pending until its receipt arrives, then done; a failure or a passed deadline resolves it to its `ELSE`. **open:** the representation of a future entry.
+**Seek.** The model carries a cursor on the timeline and slides it. A wake starts with the cursor on the case's own time. A bare offset (`seek(-5m)`) slides from the cursor's last position; a named anchor is stable; `seek(now)` returns to the live graph. A seeked view is a second read-only graph (a fork) built for that wake and dropped when it ends; it never moves the live graph or another reader's view, and it fires no effects. Sliding forward folds pending future entries in without running them. A time index over the journal, keyed by (entity, property, journal order), answers "this property at T" without replay: measured at a million journal lines, a lookup is about 1.25 us, building the index 0.32 s (plus about 1 s to read the journal), 156 bytes per line, against 23.6 s for replay from line 0. Because the journal's order is not guaranteed to follow its timestamps (the clock can be set back), the index keys on the order and keeps the highest timestamp seen so far as the cut.
+
+**Future entries.** The graph is extended into the future: an entry is a value change, a getter activation or a setter write dated later than now. The `Future` above is the first slice. An external effect in the future is pending until its receipt arrives, then done; a failure or a passed deadline resolves it to its `ELSE`. **open:** the representation of the other future entries (a held value change or a getter activation) and the what-if run with no effects.
 
 ## Forgetting (the langolier)
 
-One number drives it: the disk budget, set by the owner; unset, nothing is eaten. When the journal passes the budget, the oldest, finest detail is folded into the next coarser level, then deleted; this is real deletion. Age decides the order, with protection: an observation that more getters read is eaten later, and the protection yields to disk pressure. What was eaten leaves a marker ("forgotten before X, resolution Y") so a seek knows its horizon and a blurry answer is never read as a precise one. Replay then starts from the oldest remaining snapshot. **open (proposal, not approved):** the weighing of age against use (rank by age divided by one plus the number of readers, eat from the top), and a floor: nothing newer than the oldest open prediction is eaten.
+One number drives it: the disk budget, set by the owner; unset, nothing is eaten. When the journal and its index pass the budget, the langolier COARSENS the past: a property's oldest entries merge into coarser time buckets (the last value per bucket), then buckets merge again; only a stretch that is already coarsest and still over budget is deleted, which is real deletion. The order is decided (approved 12-27): a stretch ranks by its age divided by one plus the number of getters that read what is in it, and the highest rank is coarsened first, so protection by use slows the loss and gives way under pressure. A floor: nothing newer than the oldest open prediction is coarsened. What was eaten leaves a marker ("coarsened to X from Y", "forgotten before Z") so a seek knows its horizon and a blurry answer is never read as a precise one; each property keeps its last entry before the horizon as its base value.
 
 ## What the engine has and lacks (cliffvm 0.8.4)
 
-Has: an absent with a reason (`Absent:`, `why`), the class `Error` that wakes readers, `Pending:` for foreign reads with an optional wall-time timeout, a journal of outside writes (`Born`, `Write` with `ts`), `Host::replay` into a separate host, an injectable clock, `<entity>.updated` per entity, `Getter:` and `Setter:` entities with their reads.
+Has: an absent with a reason (`Absent:`, `why`), the class `Error` that wakes readers, `Pending:` for foreign reads with an optional wall-time timeout, a journal of outside writes (`Born`, `Write` with `ts`), `Host::replay` into a separate host, an injectable clock, `<entity>.updated` per entity, `Getter:` and `Setter:` entities with their reads, typed declarations (`text`, `number`, `bool`, `object`, `list of <type>`, a class name).
 
-Lacks: the schedule as a field of a definition (which a prediction needs); a held future-dated entry; a getter or builtin that reads the journal or a past time (a builtin sees one read-only core); a read-only host rule and a what-if run with no effects; snapshots and any measurement of replay time (replay always starts at line 0); a per-property last-write time; the schedule as part of a definition (cron timers are the peer's memory and the seat re-plans them at boot).
-
-A past view is wrong for what the journal does not hold: effect receipts, peer replicas, pack files edited since (unless written through the journal) and virtual-class entities. **open:** what a snapshot must keep so that observed receipts survive.
+Lacks: the schedule line on a definition; the time functions above (built in a scratch clone only); the property-reference value kind; the time index; the langolier; journalling of effect receipts (today derived writes stamped `trigger:field:driver:<verb>` are not outside writes); a held future-dated entry and a read-only host rule with a what-if run that fires no effects; cron timers are the peer's memory and the seat re-plans them at boot. A past view is wrong for what the journal does not hold: peer replicas (RAM only), pack files edited since (unless written through the journal), virtual-class entities, and until receipts are journalled the receipts.
 
 ## Open points, in the order they are decided
 
-1. (decided: a prediction is a getter plus a one-shot schedule at its deadline.)
-2. The representation of a future entry and the what-if run with no effects.
-3. What a snapshot keeps (receipts and observations).
-4. The weighing of age against use, and the floor for open predictions.
-5. Catch-up after a restart.
-6. Replay cost: measure it before choosing snapshot spacing.
-7. Where a new kind of thing (a class) fits, if it is neither a getter nor a setter.
-8. Which parts go in cliffvm and which stay in packs.
+Decided: a prediction is a getter plus a one-shot schedule; follow (not lock); a missed run fails with its reason; the Future states above; the time functions, `ref` and the time index; receipts are journalled; the langolier's order and floor; a class is defined with the same verb.
+
+Not yet: the representation of the other future entries and the what-if run with no effects; the schedule grammar in cliffvm; the `scheduled`/`queued` rename and the peers' transitions in the time pack (a read of the peer protocol first); which parts stay in packs and which go to cliffvm beyond the above; whether `clock` is retired in favour of `time()`; the model's wake (the driver that calls an inference peer) and the switch of Memo, which needs the owner's yes and the scope of the wipe.
