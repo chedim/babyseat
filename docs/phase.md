@@ -70,3 +70,9 @@ A phase that has to wait writes a `Future` (docs/time.md) from a setter; the `Fu
 
 ## The peers are the index (operator, 2026-12-27)
 A peer says what it offers with two properties of its own `Peer:<name>` entity: `purpose` (one short sentence) and `help` (the help entity to read, `Help:os`). The page of the default watcher lists EVERY `Peer` that has a `purpose`, under `PEERS`, as `<name>: <purpose>, see <help>`, whatever else reads them. There is no second class (an earlier draft had a `Beacon` class; it repeated the name and the link state `Peer` already has, and `Peer.up` already says whether the peer is there). A peer writes `purpose` and `help` once, when it connects. No `purpose` is written by this change.
+
+## Any phase can define a phase (operator, 2026-12-27)
+The slot `phase` (the object `{class, text}`) and its setter are the class `Definer`, in the pack `phase`; the default watcher is `Phase` plus `Definer` plus the pile. Any other phase takes the slot by declaring `<Class>.defines getter: True`: its invocations then carry `cls:definer` in their class list next to `cls:phase`, so `phase (object)` is one of its OUT slots and its setter is the one the default watcher uses (the same checks). Proposal, not approved: the declaration is that getter.
+
+The class a phase defines records who defined it: the factory entity `Phase:<Class>` has `by`, the class of the invocation that wrote it (`Default`, `Reply`, ...). **A raised or failed step returns to its definer:** the pile (the default watcher's) leaves out the failures of a class whose `by` is another phase, and `Definer.child_failures` lists, for the invocation, the failures of the classes it defined (each with the reason the child gave); a definer's own `situations` getter uses it, and its page shows them under `YOUR PHASES THAT FAILED`. A class whose definer is `Default` stays in the pile.
+
