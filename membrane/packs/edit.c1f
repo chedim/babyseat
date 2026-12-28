@@ -102,3 +102,7 @@ Edit.snap on-setter run-wanted:
 -- state this pack writes
 PROP Edit.applied: bool
 PROP Edit.want: object
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP Edit.pre: text
+PROP Edit.post: text

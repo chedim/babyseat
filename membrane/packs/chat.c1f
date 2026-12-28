@@ -311,3 +311,10 @@ PROP Request.cm_id: text
 
 -- the bell a message rings for the reactor (the time of the last ring)
 PROP Doorbell.at: number
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP Chat.delivered: list of text
+PROP ChatMessage.mood: text
+PROP ChatMessage.reply: text
+PROP ChatMessage.replied_at: number
+PROP ChatMark.reply_at: number

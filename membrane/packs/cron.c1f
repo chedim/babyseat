@@ -88,3 +88,6 @@ Cron.rang on-setter cron-fire:
 -- state this pack writes
 PROP Cron.base: number
 PROP Cron.dropped: number
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP Cron.fired: object

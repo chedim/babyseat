@@ -26,3 +26,6 @@ Grammar.reply on-setter label-words:
 -- state this pack writes
 PROP Grammar.open: text
 PROP Grammar.asked: list of text
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP Word.grammar: bool

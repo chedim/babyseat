@@ -204,3 +204,11 @@ PROP SemText.emb_n: number
 PROP EmbedAsk.of: text
 PROP EmbedAsk.state: text
 PROP EmbedAsk.at: number
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP EmbedQueue.after: text
+PROP EmbedQueue.fail: text
+PROP EmbedQueue.hold: text
+PROP EmbedQueue.cache: any
+PROP EmbedQueue.pass_n: number
+PROP SemText.embedded: bool
