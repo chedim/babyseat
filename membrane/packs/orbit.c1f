@@ -50,3 +50,8 @@ Orbit.turn on-setter orbit-yaw:
 Orbit.zoom on-setter orbit-zoom:
   WHEN this.zoom != None and this.cam_dist is Num and this.home is Num:
     (this.camera).dist = max(0.3 * this.home, min(3 * this.home, this.cam_dist * exp(0 - this.zoom['d'] * this.unit * 0.001)))
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP Orbit.home: number
+PROP Orbit.drag: object
+PROP Orbit.last: object

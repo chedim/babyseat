@@ -77,3 +77,7 @@ Mood.line getter: this.top or 'no mood yet'
 Mood.dials getter:
   WHEN this.weights == None or len(this.weights) != len(this.words): this.neutral
   ELSE: {'bright': dot(this.weights, [this.presets[w]['bright'] for w in this.words]), 'pace': dot(this.weights, [this.presets[w]['pace'] for w in this.words]), 'wires': dot(this.weights, [this.presets[w]['wires'] for w in this.words]), 'tint': dot(this.weights, [this.presets[w]['tint'] for w in this.words]), 'r': dot(this.weights, [this.presets[w]['r'] for w in this.words]), 'g': dot(this.weights, [this.presets[w]['g'] for w in this.words]), 'b': dot(this.weights, [this.presets[w]['b'] for w in this.words])}
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP MoodTerm.embed: bool
+PROP Mood.recent: list of text

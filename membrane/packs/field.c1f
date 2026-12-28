@@ -196,3 +196,29 @@ SemText.field_done on-setter field-apply:
     FOR g IN this.field_done['mv']:
       (g['key']).field_moves = concat(${g['key']}['field_moves'] or [], [{'e': r['e'], 's': r['s'], 'm': r['m']} for r in g['rows']])
     this.field_n = this.field_go
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP FieldTerm.embed: bool
+PROP FieldStep.e: text
+PROP FieldStep.t: text
+PROP FieldStep.s: number
+PROP FieldStep.x: text
+PROP FieldStep.o: number
+PROP FieldStep.prev: text
+PROP FieldStep.src: text
+PROP FieldStep.n0: number
+PROP FieldStep.k0: number
+PROP FieldStep.a0: list of number
+PROP FieldStep.spec: bool
+PROP FieldStep.mat: bool
+PROP FieldStep.mean: bool
+PROP FieldState.n: number
+PROP FieldState.run_k: number
+PROP FieldState.run_acc: list of number
+PROP FieldState.ep_seq: number
+PROP FieldState.eps: list of object
+PROP FieldEpisode.i: number
+PROP FieldEpisode.n: number
+PROP FieldBg.n: number
+PROP Entity.field_pend: list of object
+PROP SemText.field_moves: list of object
