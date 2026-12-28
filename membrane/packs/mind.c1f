@@ -39,7 +39,6 @@ Case.reason getter:
   WHEN this.kind == 'error': str(this.failed[this.prop]) if this.prop in keys(this.failed) else 'it does not fail now'
   ELSE WHEN this.kind == 'future': str(${this.target}['reason'] or 'it failed')
   ELSE WHEN this.kind == 'refused': str(${this.target}['refused'] or '')
-  ELSE WHEN this.kind == 'message': str(${this.target}['text'] or '')
   ELSE: ''
 -- the class list of the target, and the classes by name
 Case.plist getter: ${this.target}['parents'] or ['cls:' + lower(str(${this.target}['cls']))]
@@ -47,22 +46,22 @@ Case.classes getter: [replace(str(p), 'cls:', '') for p in this.plist]
 -- the definition of the failing property: the Getter entity of the first class of the target that defines it
 Case.gl getter: [x for x in [[g.eid for g in instances('Getter') if lower(g.eid) == 'getter:' + c + ':' + lower(str(this.prop))] for c in this.classes] if len(x) > 0]
 Case.gid getter: this.gl[0][0] if (this.kind == 'error' and len(this.gl) > 0) else None
-Case.definition getter:
-  WHEN this.gid != None: {'class': before(after(this.gid, 'Getter:'), ':'), 'prop': this.prop, 'pack': ${this.gid}['pack'], 'layers': ${this.gid}['layers'], 'expr': ${this.gid}['expr'], 'text': ${'Pack:' + str(${this.gid}['pack'])}['text']}
-  ELSE WHEN this.kind == 'future': {'write': ${this.target}['do'], 'anchor': ${this.target}['after'], 'offset': ${this.target}['offset']}
-  ELSE: None
--- the classes this case names: the target's and the definition's
-Case.named getter: concat([lower(c) for c in this.classes], [lower(str(this.definition['pack']))] if this.gid != None else [])
 Case.rprops getter: [p for p in (meta(this.target)['properties'] if meta(this.target) is Dict else []) if p != 'parents' and p != 'failed' and p != 'refused' and not (p in keys(this.failed)) and not (this.kind == 'message' and (p == 'prev' or p == 'next'))]
-Case.values getter: dict([[p, ${this.target}[p]] for p in this.rprops])
-Case.record getter: {'opened': this.at, 'values': this.values}
--- the entities named by the target's values and the reason: ids that exist
-Case.blob getter: fold(str(this.values) + ' ' + this.reason, [replace(acc, ch, ' ') for ch in ['{', '}', '[', ']', '"', '\'', ',', '(', ')']])
-Case.ids getter: distinct([t for t in words(this.blob) if ':' in t and t != this.target and not startswith(str(why(meta(t))), 'absent')])
-Case.neighbours getter: [{'id': t, 'is': ${t}['summary']} for t in this.ids]
--- what the model did about this case, and what came of each call
--- what the model reads
-Case.view getter: join(concat(['Case ' + this.eid + ' (' + this.kind + '): ' + this.target + ' needs you.', 'Reason: ' + this.reason, 'Classes of ' + this.target + ': ' + join(this.plist, ', ')], ['Defined by (' + str(this.definition['class']) + '.' + str(this.prop) + ', pack ' + str(this.definition['pack']) + '): ' + str(this.definition['expr'])] if this.gid != None else [], ['The text of pack ' + str(this.definition['pack']) + ':\n' + str(this.definition['text'])] if (this.gid != None and this.definition['text'] != None) else [], ['The write it holds: ' + str(this.definition['write']) + ', anchor ' + str(this.definition['anchor']) + ', offset ' + str(this.definition['offset'])] if this.kind == 'future' else [], ['Its values: ' + str(this.record)], ['Near it: ' + join([n['id'] + ' (' + str(n['is']) + ')' for n in this.neighbours], '; ')] if len(this.neighbours) > 0 else []), '\n')
+-- the pack of the failing getter, when it is the model's own: its text is what the model fixes
+Case.pack_text getter: str(${'Pack:' + str(${this.gid}['pack'])}['text']) if (this.gid != None and ${'Pack:' + str(${this.gid}['pack'])}['text'] != None) else None
+-- THE CASE AS SOURCE (docs/mind.md): the model reads cliffhanger, no prose. A reason is a quoted text; the target is its constructor line; what is true now is a write line
+Case.qr getter: '"' + replace(replace(str(this.reason), '\\', '\\\\'), '"', '\\"') + '"'
+Case.ctor getter: this.target + ' = ' + str(${this.target}['cls']) + '(' + join([p + ': ' + (('"' + replace(replace(str(${this.target}[p]), '\\', '\\\\'), '"', '\\"') + '"') if ${this.target}[p] is Text else str(${this.target}[p])) for p in this.rprops], ', ') + ')'
+Case.state getter:
+  WHEN this.kind == 'error': this.target + '.failed = {"' + str(this.prop) + '": ' + this.qr + '}'
+  ELSE WHEN this.kind == 'refused': this.target + '.refused = ' + this.qr
+  ELSE WHEN this.kind == 'future': this.target + '.reason = ' + this.qr
+  ELSE: None
+Case.line getter: this.state if this.state != None else this.ctor
+Case.view getter:
+  WHEN this.kind == 'error': join(concat([this.pack_text] if this.pack_text != None else [], [this.state]), '\n')
+  ELSE WHEN this.kind == 'refused' or this.kind == 'future': join([this.ctor, this.state], '\n')
+  ELSE: this.ctor
 
 -- ---- the classes the model made ---------------------------------------------------------------------------------------------------------
 Made.klass getter: replace(this.eid, 'Made:', '')
@@ -82,7 +81,7 @@ Mind.made getter: [lower(replace(m.eid, 'Made:', '')) for m in instances('Made')
 -- the names of the packs that are not the model's (the seat's packs): the packs of its getters and setters, less the classes the model made
 Mind.base_packs getter: [p for p in distinct(concat([lower(str(g.pack)) for g in instances('Getter')], [lower(str(s.pack)) for s in instances('Setter')])) if not (p in this.made)]
 -- the pile: one line for each open case, the first case in full (a person's message first, else the oldest)
-Mind.lines getter: [str(${q}['kind']) + ' ' + str(${q}['target']) + ': ' + str(${q}['reason']) for q in this.queue]
+Mind.lines getter: [str(${q}['line']) for q in this.queue]
 Mind.first getter: (([q for q in this.queue if ${q}['kind'] == 'message'] or this.queue) or [None])[0]
 -- the pile as it is asked: the open cases and the views the model would be shown
 -- a class the engine refused is news too: its line (the reason) is part of what the model is shown, so the pile is asked again
@@ -110,12 +109,12 @@ Default.slotdoc getter: ['phase (object): {"class": a name of letters, digits an
 Default.slots getter: ['phase']
 Default.first getter: ${'Mind:main'}['first']
 
--- every peer, always: the map of what the graph offers (a peer that wrote a purpose and a help says them)
+-- every peer, always: the map of what the graph offers (a peer that wrote a purpose says it)
 Default.peers getter: [replace(p.eid, 'Peer:', '') + ((': ' + str(p.purpose)) if p.purpose != None else '') for p in instances('Peer')]
 Default.made_lines getter: [m.line for m in instances('Made')]
--- THE PAGE FITS THE MODEL: the room is the limit of the model asked (`Peer:<server>.limit`, characters; none when the peer announces none, then nothing is cut). What stays whole is the fixed part (purpose, peers, made classes, help, the slot); what varies (the first case, the pile, what is new) shares the rest equally, and a line over its share is cut at it, its start (kind, target) kept. A refusal's chain is read by reference (`ChatRefusal:<id>`, its `summary`), not carried whole. The room and the share are written inside `page`: a getter in between was read stale at the ask.
+-- THE PAGE FITS THE MODEL: the room is the limit of the model asked (`Peer:<server>.limit`, characters; none when the peer announces none, then nothing is cut). What stays whole is the fixed part (purpose, peers, made classes, the slot); what varies (the first case, the pile, what is new) shares the rest equally, and a line over its share is cut at it, its start (kind, target) kept. A refusal's chain is read by reference (`ChatRefusal:<id>`, its `summary`), not carried whole. The room and the share are written inside `page`: a getter in between was read stale at the ask.
 Default.fixed_lines getter: concat([this.purpose], this.peers, this.made_lines, this.slotdoc)
-Default.page getter: join(concat(['DEFAULT', this.purpose, 'FIRST CASE', (clip(str(${this.first}['view']), max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) if ((${'Mind:main'}['server'] != None and ${'Peer:' + str(${'Mind:main'}['server'])}['limit'] != None) and len(str(${this.first}['view'])) > max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) else str(${this.first}['view']))], ['PILE'], [(clip(ln, max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) if ((${'Mind:main'}['server'] != None and ${'Peer:' + str(${'Mind:main'}['server'])}['limit'] != None) and len(ln) > max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) else ln) for ln in ${'Mind:main'}['lines']], ['PEERS'] if len(this.peers) > 0 else [], this.peers, ['MADE'] if len(this.made_lines) > 0 else [], this.made_lines, ['HELP'], ['OUT'], this.slotdoc, ['NEW SINCE THE LAST ASK'] if len(this.args['new'] or []) > 0 else [], [(clip(ln, max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) if ((${'Mind:main'}['server'] != None and ${'Peer:' + str(${'Mind:main'}['server'])}['limit'] != None) and len(ln) > max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) else ln) for ln in [str(${q}['kind']) + ' ' + str(${q}['target']) + ': ' + str(${q}['reason']) for q in (this.args['new'] or [])]]), '\n')
+Default.page getter: join(concat(['DEFAULT', this.purpose, 'FIRST CASE', (clip(str(${this.first}['view']), max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) if ((${'Mind:main'}['server'] != None and ${'Peer:' + str(${'Mind:main'}['server'])}['limit'] != None) and len(str(${this.first}['view'])) > max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) else str(${this.first}['view']))], ['PILE'], [(clip(ln, max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) if ((${'Mind:main'}['server'] != None and ${'Peer:' + str(${'Mind:main'}['server'])}['limit'] != None) and len(ln) > max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) else ln) for ln in ${'Mind:main'}['lines']], ['PEERS'] if len(this.peers) > 0 else [], this.peers, ['MADE'] if len(this.made_lines) > 0 else [], this.made_lines, ['OUT'], this.slotdoc, ['NEW SINCE THE LAST ASK'] if len(this.args['new'] or []) > 0 else [], [(clip(ln, max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) if ((${'Mind:main'}['server'] != None and ${'Peer:' + str(${'Mind:main'}['server'])}['limit'] != None) and len(ln) > max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) else ln) for ln in [str(${q}['line']) for q in (this.args['new'] or [])]]), '\n')
 -- the invocation to make: when the model is there, the pile is not empty and this pile was not asked
 Default.situations getter:
   WHEN this.factory != True: []

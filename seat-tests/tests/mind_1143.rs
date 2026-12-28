@@ -87,8 +87,8 @@ fn a_failing_property_opens_a_case_and_the_default_watcher_shows_the_pile_with_t
     assert_eq!(queue(&h), vec!["Case:e-Box-1-price"]);
     assert_eq!(open_of(&h), json!(rid(1)), "one request is out");
     let s = shown(&h, 1);
-    assert!(s.contains("DEFAULT") && s.contains("error Box:1"), "the pile has a line for the case: {s}");
-    assert!(s.contains("Box:1 needs you") && s.contains("Reason:"), "the first case in full: {s}");
+    assert!(s.contains("DEFAULT") && s.contains("Box:1.failed = {\"price\": \"arithmetic: division by zero\"}"), "the pile has the state line of the case: {s}");
+    assert!(!s.contains("needs you") && !s.contains("Reason:"), "no prose: {s}");
     assert!(!s.contains("other"), "nothing else of the graph is shown: {s}");
     assert!(tool_names(&h, 1).is_empty(), "the request carries no tool at all: the answer is the function's return value");
     assert!(shown(&h, 1).contains("phase (object)") && !shown(&h, 1).contains("reply"), "the only OUT slot is phase: the default watcher has no reply exit");
@@ -140,13 +140,13 @@ fn while_an_ask_is_out_the_pile_grows_and_the_next_ask_shows_all_of_it_with_what
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");
     assert!(h.exists(&req(1)), "the first case is asked");
-    assert!(shown(&h, 1).contains("error Box:1") && !shown(&h, 1).contains("Box:2"), "{}", shown(&h, 1));
+    assert!(shown(&h, 1).contains("Box:1.failed") && !shown(&h, 1).contains("Box:2"), "{}", shown(&h, 1));
     failing_box(&h, "Box:2");
     assert!(!h.exists(&req(2)), "one ask at a time: the model is busy, the pile grows");
     answer(&h, &rid(1), vec![]);
     assert!(h.exists(&req(2)), "the changed pile is asked once the answer is in");
     let s = shown(&h, 2);
-    assert!(s.contains("error Box:1") && s.contains("error Box:2"), "the whole pile is one page: {s}");
+    assert!(s.contains("Box:1.failed") && s.contains("Box:2.failed"), "the whole pile is one page: {s}");
     let (before, after) = s.split_once("NEW SINCE THE LAST ASK").unwrap_or_else(|| panic!("the page marks what is new: {s}"));
     assert!(after.contains("Box:2") && !after.contains("Box:1"), "only the case that came while the model was busy is under the marker: {after}");
     assert!(before.contains("Box:1"), "the old line stays in the pile: {before}");
@@ -410,4 +410,77 @@ fn the_system_text_of_a_phase_tells_the_model_who_it_is_and_what_it_is() {
     assert!(s.contains("semantic symbiont for its user") && s.contains("graph peers"), "{s}");
     assert!(s.contains("IN is what you see and OUT is what you can set"), "the step's own rules stay: {s}");
     assert!(!s.contains("stages") && !s.contains("examine"), "nothing of the reactor's tools or stages: {s}");
+}
+
+/// a class of the model's whose `done` is an Error until its `reply` is written (what the seat showed as "it does not fail now" while the property did fail)
+const WAITS: &str = "PROP Waits.reply: text\nWaits.done getter: True if this.reply != None else Error('no reply yet')\n";
+
+#[test]
+fn a_case_of_a_waiting_getter_is_open_and_says_what_the_entity_holds() {
+    let (h, _c) = world(Some("claude"));
+    h.load_pack("waits", &format!("PACK waits 1\n{WAITS}")).unwrap();
+    h.rebuild();
+    h.born("Waits:1", "Waits", props(json!({})), "person");
+    h.pump();
+    assert_eq!(h.get("Waits:1", "failed"), json!({"done": "no reply yet"}), "the entity fails");
+    assert_eq!(h.get("Case:e-Waits-1-done", "failed"), json!({"done": "no reply yet"}), "the case reads what its target holds");
+    assert_eq!(h.get("Case:e-Waits-1-done", "open"), json!(true));
+    assert_eq!(queue(&h), vec!["Case:e-Waits-1-done"]);
+    h.write("Waits:1", "reply", json!("hi"), "person");
+    h.pump();
+    assert_eq!(h.get("Case:e-Waits-1-done", "open"), json!(false), "the case closes when the property stops failing");
+    assert!(queue(&h).is_empty());
+    h.write("Waits:1", "reply", json!(null), "person");
+    h.pump();
+    assert_eq!(h.get("Waits:1", "failed"), json!({"done": "no reply yet"}), "it fails again");
+    assert_eq!(h.get("Case:e-Waits-1-done", "open"), json!(true), "and the same case is open again: it read what its target holds now");
+    assert_eq!(queue(&h), vec!["Case:e-Waits-1-done"]);
+}
+
+/// the live shape: a class the model wrote through the slot `phase`, whose factory has a `done` that is an Error until a reply is written
+const HOLD: &str = "IMPORT phase 1\nPROP Hold.reply: text\nHold.situations getter: [] if this.factory == True else []\nHold.done getter: True if this.reply != None else Error('no reply yet')\n";
+
+#[test]
+fn the_case_of_a_class_the_model_wrote_reads_what_its_factory_holds() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer(&h, &rid(1), vec![("phase", json!({"class": "Hold", "text": HOLD}))]);
+    h.pump();
+    let f = h.get("Phase:Hold", "failed");
+    assert_eq!(f, json!({"done": "no reply yet"}), "the factory fails: {f}");
+    assert_eq!(h.get("Case:e-Phase-Hold-done", "failed"), f, "the case reads the same");
+    assert_eq!(h.get("Case:e-Phase-Hold-done", "open"), json!(true));
+    assert!(!h.get("Case:e-Phase-Hold-done", "reason").as_str().unwrap_or("").contains("does not fail now"));
+}
+
+/// THE CASE AS SOURCE (docs/mind.md; operator 12-28: "cases in cliffhanger code", no prose, no comments)
+#[test]
+fn a_message_case_is_the_constructor_line_of_the_message_and_has_no_reason() {
+    let (h, _c) = world(Some("claude"));
+    message(&h, "200-q2", "boop? \"q\"", T0 - 1.0);
+    assert_eq!(h.get("Case:m-200-q2", "view"), json!("membrane::Chat:main:message:200-q2 = ChatMessage(at: 1799999999.0, text: \"boop? \\\"q\\\"\")"));
+    assert_eq!(h.get("Case:m-200-q2", "reason"), json!(""), "a message is not a reason");
+}
+
+#[test]
+fn a_failing_case_is_the_state_line_and_the_text_of_the_pack_when_it_is_the_models_own() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    assert_eq!(h.get("Case:e-Box-1-price", "view"), json!("Box:1.failed = {\"price\": \"arithmetic: division by zero\"}"), "a class of the seat: the state line only");
+    answer(&h, &rid(1), vec![("phase", json!({"class": "Hold", "text": HOLD}))]);
+    let v = h.get("Case:e-Phase-Hold-done", "view").as_str().unwrap_or("").to_string();
+    assert!(v.starts_with("PACK Hold 1\n") && v.contains("Hold.done getter: True if this.reply != None else Error('no reply yet')"), "the class text the model wrote: {v}");
+    assert!(v.ends_with("Phase:Hold.failed = {\"done\": \"no reply yet\"}"), "{v}");
+    assert!(!v.contains("Defined by") && !v.contains("Classes of") && !v.contains("Near it") && !v.contains("Reason:"), "{v}");
+}
+
+#[test]
+fn a_refused_case_is_the_constructor_line_and_the_refusal_as_a_write_line() {
+    let (h, c) = world(Some("claude"));
+    h.born("Lamp:1", "Lamp", props(json!({"power": 1})), "person");
+    h.pump();
+    h.write("Lamp:1", "power", json!("text"), "person");
+    h.pump();
+    go(&h, &c, T0 + 61.0);
+    assert_eq!(h.get("Case:r-Lamp-1", "view"), json!("Lamp:1 = Lamp(power: 1)\nLamp:1.refused = \"Lamp:1.power is a number: \\\"text\\\" was refused\""));
 }
