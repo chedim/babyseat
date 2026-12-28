@@ -392,3 +392,19 @@ fn the_answering_class_of_the_chat_help_posts_its_reply() {
     assert!(h.exists(&id), "the reply is posted: refused {:?}", h.get(CHAT, "refused"));
     assert_eq!(h.get(&id, "text"), json!("boop back"));
 }
+
+/// a class the model mends and the engine refuses again shows the engine's reason in the MADE line, not "a later phase replaced this text" (operator, 12-28)
+#[test]
+fn a_mended_class_the_engine_refuses_shows_the_reason_in_its_line() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    failing_box(&h, "Box:2");
+    failing_box(&h, "Box:3");
+    let good = "IMPORT phase 1\nPROP Bad.reply: text\nBad.situations getter: []\n";
+    let bad = "IMPORT phase 1\nPROP Bad.reply: text\nBad.situations getter: [{'key': 'a', 'args': {'id': m.eid.split(':')[-1]}} for m in ${'membrane::Chat:main'}['unanswered']] if this.factory == True else []\n";
+    answer(&h, &rid(1), vec![("phase", json!({"class": "Bad", "text": good}))]);
+    answer(&h, &rid(2), vec![("phase", json!({"class": "Bad", "text": bad}))]);
+    let lines = h.get("Phase:default", "made_lines");
+    let line = lines.as_array().unwrap().iter().filter_map(|l| l.as_str()).find(|l| l.contains("Bad")).unwrap_or_else(|| panic!("{lines:?}")).to_string();
+    assert!(line.contains("refused") && line.contains("no methods"), "the line carries the engine's reason: {line}");
+}

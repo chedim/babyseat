@@ -72,9 +72,8 @@ Made.text getter: after(str(${'Pack:' + this.klass}['good_text']), '\n') if ${'P
 -- what the engine said of a class the model wrote
 Made.line getter:
   WHEN this.problem != None: 'phase ' + this.klass + ': refused: ' + this.problem
-  ELSE WHEN ${'Pack:' + this.klass}['good_text'] == this.full: 'phase ' + this.klass + ': loaded'
-  ELSE WHEN ${'Pack:' + this.klass}['text'] != this.full: 'phase ' + this.klass + ': a later phase replaced this text'
   ELSE WHEN ${'Pack:' + this.klass}['error'] != None: 'phase ' + this.klass + ': refused: ' + str(${'Pack:' + this.klass}['error']) + ('; the class keeps running with its earlier text' if ${'Pack:' + this.klass}['good_text'] != None else '')
+  ELSE WHEN ${'Pack:' + this.klass}['good_text'] != None: 'phase ' + this.klass + ': loaded'
   ELSE: 'phase ' + this.klass + ': sent'
 
 -- ---- the pile and the default watcher -----------------------------------------------------------------------------------------------------
