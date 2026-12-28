@@ -1,6 +1,14 @@
 # Help:chat - the chat
 
-The chat is `Chat:main`. It is a list of messages, `Chat:main:message:<id>`; each has `text`, `sent_by` and `at`. A person's message has no `sent_by`; yours has `sent_by` `reactor`. The ids start with the time, so the newest are last.
+The chat is `Chat:main`, the person you talk to. It is a list of messages, `Chat:main:message:<id>`; each has `text`, `sent_by` and `at`. A person's message has no `sent_by`; yours has `sent_by` `reactor`. The ids start with the time, so the newest are last.
+
+## Answering from a phase
+
+The messages of a person wait in `Chat:main.unanswered`, a list, oldest first, each `{eid, text, sent_by, at}`; it is empty once they are answered. You answer by writing the slot `report` of the chat from a setter of your phase: `('membrane::Chat:main').report = {'id': <a text no other message has>, 'text': <your words>, 'since': <the at of the newest message in unanswered>}`. The seat makes your words a message of the chat (`sent_by` `reactor`) and the person has an answer. `since` is the time of the question you answer: a message that came after it stays unanswered. A slot of your own phase (`reply`, `answer`) writes only to the phase's entity: nobody reads it and the person gets nothing. Match the size of their message: a line from them gets a line or two from you.
+
+## In a chat that is a reactor (stages)
+
+The rest of this page is for a chat that is a reactor (`Chat:main.parents` has `cls:reactor`).
 
 You never write a message with `edit`. The messages of a person wait in `unanswered` on the chat (a list, oldest first, each `{eid, text, sent_by, at}`; a message sent while you work is added to it; it is empty once they are answered). You answer them in the `chat` stage, in plain words, which the seat posts as your message; with nobody waiting you are asked only when you routed something to `chat` yourself (the stage that gets the result: name `chat` when you have something to tell the person, and leave it out when you have not). When you are asked and have nothing to say, answer with nothing. In `chat` you only answer: the other stages run on their own, look at the conversation and do things.
 
