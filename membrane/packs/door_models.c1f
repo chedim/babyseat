@@ -13,7 +13,9 @@ Request.m_post getter: this.method == 'POST'
 -- the allowed methods (the door answers 405 + allow): the list is read-only, the minds' route reads and posts; a minds route with no
 -- Minds seat answers 503 whatever the method (None: the family answers itself)
 Request.m_models getter: None if (this.m_minds and this.mind_seat == None) else (['GET', 'POST'] if (this.m_minds or this.m_opts) else ['GET'])
-Request.m_need getter: this.m_list or this.m_post or this.m_opts
+-- a GET of the options with models already known reads them (the page's boot read took a second every call, a fetch of the backend's live list); a POST still checks against the live list
+Request.m_known getter: this.m_opts == True and not this.m_post and len(instances('Model')) > 0
+Request.m_need getter: (this.m_list or this.m_post or this.m_opts) and not this.m_known
 Request.m_ask getter: {'id': this.eid} if (this.entrant and this.o_models == True and this.m_need and this.models_asked != True) else None
 Request.m_ask on-setter models-ask:
   WHEN this.m_ask != None:
@@ -181,7 +183,7 @@ Request.op_post_go on-setter opts-applied:
     this.opts_applied = True
 
 Request.opts_reply getter:
-  WHEN this.models_ready != True: None
+  WHEN this.models_ready != True and not this.m_known: None
   ELSE WHEN not this.m_post: {'status': 200, 'body': this.op_body}
   ELSE WHEN this.op_err != None: {'status': 400, 'body': {'error': this.op_err}}
   ELSE WHEN this.err != None: {'status': 400, 'body': {'error': this.err}}
