@@ -7,7 +7,7 @@ RESIDENT Phase
 -- A FACTORY entity (`factory: True`, named by `kname`) makes the invocations: its `situations` getter lists what needs a run, `{key, args}` each, and the make setter makes `Phase:<kname>:<key>` (the id's first word names the pack that may write it, so a factory's invocations are `Phase:` entities) for the ones that have none yet.
 
 -- the names of this base: they are not the model's, so they are not shown (IN) and are not slots (OUT)
-Phase.mine getter: ['mine', 'klass', 'slots', 'kinds', 'idx', 'ins', 'outs', 'page', 'sys', 'server', 'settings', 'rid', 'req', 'ans', 'state', 'want', 'got', 'done', 'situations', 'fresh_s', 'have', 'calls', 'bad']
+Phase.mine getter: ['mine', 'raised', 'could', 'klass', 'slots', 'kinds', 'idx', 'ins', 'outs', 'page', 'sys', 'server', 'settings', 'rid', 'req', 'ans', 'state', 'want', 'got', 'done', 'situations', 'fresh_s', 'have', 'calls', 'bad']
 -- the model's own class: the first class of the entity that is not the base
 Phase.klass getter: ([replace(str(p), 'cls:', '') for p in (this.parents or []) if str(p) != 'cls:phase' and str(p) != 'cls:error'] or ['phase'])[0]
 -- the slots the model may set: the properties the setters of the entity's classes react to, less the base's own
@@ -19,7 +19,7 @@ Phase.ins getter: [g + ' = ' + str(${this.eid}[g]) for g in meta(this.eid)['gett
 Phase.outs getter: [x[1] + ' (' + x[2] + ')' for x in this.idx]
 Phase.page getter: 'PHASE ' + this.klass + '\nIN\n' + join(this.ins, '\n') + '\nOUT\n' + join(this.outs, '\n')
 -- what the model is told: what it has and what to do
-Phase.sys getter: 'You are one step of a graph that changes itself. IN is what you see and OUT is what you can set. Answer with one JSON object: its keys are OUT names and its values are what they take; a slot you leave out stays as it is.'
+Phase.sys getter: 'You are one step of a graph that changes itself. IN is what you see and OUT is what you can set. Answer with one JSON object: its keys are OUT names and its values are what they take; a slot you leave out stays as it is. If you cannot do the step with these slots, answer {"error": "why"} and give your reason.'
 Phase.server getter: ${'membrane::Chat:main'}['server']
 Phase.settings getter: ${'membrane::Chat:main'}['settings']
 Phase.rid getter: 'ph-' + replace(replace(this.eid, '::', '-'), ':', '-')
@@ -33,6 +33,8 @@ Phase.state getter:
   ELSE: 'lost'
 -- the step worked: true once it was answered without an error; a phase says in its own `done` how its step is known to have worked
 Phase.done getter: True if (this.answered == True and this.err == None) else None
+-- the model raised instead of answering: the step failed with the model's own reason; a failure on its own getter, so a phase's `done` of its own does not hide it, and the pile shows it
+Phase.could getter: Error('phase ' + this.eid + ' could not: ' + this.raised) if this.raised != None else None
 
 -- ---- the ask: one request for one invocation -----------------------------------------------------------------------------------------------
 Phase.want getter: {'page': this.page} if (this.state == 'idle' and this.factory != True and len(this.slots) > 0 and this.server != None and ${'membrane::Pause:main'}['paused'] != True and ${'Peer:' + str(this.server)}['up'] != False) else None
@@ -52,7 +54,8 @@ Phase.got getter:
   ELSE: None
 Phase.got on-setter phase-got:
   WHEN this.got != None:
-    this.calls = [{'name': k, 'value': ${this.got}['obj'][k]} for k in keys(${this.got}['obj'])] if ${this.got}['obj'] is Dict else []
+    this.raised = str(${this.got}['obj']['error']) if (${this.got}['obj'] is Dict and 'error' in keys(${this.got}['obj'])) else None
+    this.calls = [{'name': k, 'value': ${this.got}['obj'][k]} for k in keys(${this.got}['obj'])] if (${this.got}['obj'] is Dict and this.raised == None) else []
     this.err = ${this.got}['error'] or (None if ${this.got}['obj'] is Dict else 'the answer is not one JSON object')
     this.err_at = clock if this.err != None else None
     FOR mid IN (${this.req}['messages'] or []):

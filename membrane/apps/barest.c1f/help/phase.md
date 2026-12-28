@@ -21,3 +21,5 @@ FixPrice.n on-setter fixprice-apply:
 - To hand a result on, a setter makes an entity of the next class: `('Next:' + k) = Next(args: {...})`, then `('Next:' + k).parents = ['cls:next', 'cls:phase']`.
 - `done` is a getter of the class: `True` when the step worked, `Error('why')` when it did not.
 - A phase shows a help page as one of its getters: `${'Help:os'}['text']`.
+
+If the step cannot be done with the slots you have, answer `{"error": "<why>"}`: nothing is written, and your reason goes to the default watcher, who can rewrite the phase.
