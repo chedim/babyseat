@@ -192,5 +192,6 @@ Request.r_models getter: this.list_reply if this.m_list else (this.opts_reply if
 
 -- what the models route has done for a request
 PROP Request.models_asked: bool
+PROP Request.models_ready: bool
 PROP Request.minds_applied: bool
 PROP Request.opts_applied: bool

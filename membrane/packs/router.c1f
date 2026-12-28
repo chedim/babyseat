@@ -13,6 +13,14 @@ RESIDENT Minds
 --   `Router:seat.refresh = {id: <the request's eid>}` -- the tag rows become Model entities and the request is told (models_ready).
 -- Not here (still the Python router): the live scoring and the ladder (embeddings), outages, ceilings, spend, imprints.
 
+-- what a model row keeps (written by the tag fetch and by the launcher's rungs)
+PROP Model.backend: text
+PROP Model.kind: text
+PROP Model.size: number
+PROP Model.capabilities: list of text
+PROP Model.listed: bool
+PROP Model.rung: bool
+
 Router.backend getter: ([b.seat_backend for b in instances('Boot') if b.seat_backend != None] or [''])[0]
 Router.on getter: ([b.router_on for b in instances('Boot')] or [False])[0] == True
 
