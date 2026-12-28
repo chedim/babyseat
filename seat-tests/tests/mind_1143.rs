@@ -30,7 +30,7 @@ fn open_world(store: &std::path::Path, c: &Time, server: Option<&str>, fresh: bo
     o.clock = Box::new(move || f64::from_bits(cc.load(Ordering::SeqCst)));
     let h = Host::open(o).unwrap();
     h.load_app(&repo().join("membrane/packs/boot.c1f"), true).unwrap();
-    for n in ["entity", "fs", "edit", "fetch", "sql", "store", "door", "door_tools", "semtext", "mentions", "router", "chat", "llm", "cron", "time", "peer", "llm_peer", "phase", "mind"] {
+    for n in ["entity", "fs", "edit", "fetch", "sql", "store", "door", "door_tools", "semtext", "mentions", "router", "chat", "llm", "cron", "time", "peer", "llm_peer", "phase", "link", "reactor", "mind"] {
         h.load_pack(n, &pack(n)).unwrap_or_else(|e| panic!("pack {n}: {e}"));
     }
     // a pack of a class the model may fix: `Box.price` fails while `n` is 0
@@ -63,7 +63,7 @@ fn answer_raw(h: &Host, rid: &str, cs: Vec<(&str, J)>) {
     let obj: Map<String, J> = cs.into_iter().map(|(n, v)| (n.to_string(), v)).collect();
     feed(h, rid, "done", Some(J::Object(obj).to_string()));
 }
-/// an answer that defines a class carries its prediction (docs/mind.md, "Expectations"): the helper gives one that holds, for the tests that are about something else
+/// an answer that defines a class carries its prediction (docs/mind.md, "Predictions"): the helper gives one that holds, for the tests that are about something else
 fn answer(h: &Host, rid: &str, mut cs: Vec<(&str, J)>) {
     if cs.iter().any(|(n, _)| *n == "phase") && !cs.iter().any(|(n, _)| *n == "expect" || *n == "within") {
         cs.push(("expect", json!("True")));
@@ -709,7 +709,7 @@ fn a_name_the_class_does_not_define_is_refused_with_the_nearest_name_and_told_to
     assert!(shown(&h, 2).contains("Did you mean chat?"), "the next page carries the refusal: {}", shown(&h, 2));
 }
 
-// ---- the prediction every class the model defines carries (docs/mind.md, "Expectations") --------------------------------------------------
+// ---- the prediction every class the model defines carries (docs/mind.md, "Predictions") --------------------------------------------------
 
 /// the Teach call of the class the engine or the seat refused is answered, so the pile is asked again
 fn teach_refused(h: &Host, class: &str) {
@@ -727,12 +727,12 @@ fn an_answer_with_a_class_and_no_prediction_is_refused_with_the_reason() {
     answer_raw(&h, &rid(1), vec![("phase", json!({"class": "Works", "text": WORKS}))]);
     let why = h.get("Made:Works", "problem").as_str().unwrap_or("").to_string();
     assert!(why.contains("expect"), "no expect: {why}");
-    assert!(!h.exists("Pack:Works") && !h.exists("Expectation:w1"), "nothing was loaded and no prediction was made");
+    assert!(!h.exists("Pack:Works") && !h.exists("Prediction:w1"), "nothing was loaded and no prediction was made");
     teach_refused(&h, "Works");
     answer_raw(&h, &rid(2), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!("entity('Box:1').n == 0"))]);
     let why = h.get("Made:Works", "problem").as_str().unwrap_or("").to_string();
     assert!(why.contains("within"), "no within: {why}");
-    assert!(!h.exists("Pack:Works") && !h.exists("Expectation:w2"));
+    assert!(!h.exists("Pack:Works") && !h.exists("Prediction:w2"));
 }
 
 /// `within` is a whole number of seconds; `expect` is a Python expression the transpiler takes, in its own words and not those of the wrapper's lines
@@ -745,7 +745,7 @@ fn a_prediction_that_is_not_a_whole_number_of_seconds_or_not_an_expression_is_re
         answer_raw(&h, &rid(1), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!("True")), ("within", within.clone())]);
         let why = h.get("Made:Works", "problem").as_str().unwrap_or("").to_string();
         assert!(why.contains("within") && why.contains("whole"), "{within}: {why}");
-        assert!(!h.exists("Pack:Works") && !h.exists("Expectation:w1"), "{within}: refused, nothing loaded");
+        assert!(!h.exists("Pack:Works") && !h.exists("Prediction:w1"), "{within}: refused, nothing loaded");
     }
     for (expect, said) in [("entity('Box:1'.n ==", "not valid Python"), ("self.nosuch == 1", "no property nosuch")] {
         let (h, _c) = world(Some("claude"));
@@ -753,7 +753,7 @@ fn a_prediction_that_is_not_a_whole_number_of_seconds_or_not_an_expression_is_re
         answer_raw(&h, &rid(1), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!(expect)), ("within", json!(30))]);
         let why = h.get("Made:Works", "problem").as_str().unwrap_or("").to_string();
         assert!(why.starts_with("expect: ") && why.contains(said) && !why.contains("line 4"), "{expect}: the transpiler's words for the expression, not the wrapper's line: {why}");
-        assert!(!h.exists("Pack:Works") && !h.exists("Expectation:w1"));
+        assert!(!h.exists("Pack:Works") && !h.exists("Prediction:w1"));
     }
 }
 
@@ -763,15 +763,15 @@ fn a_prediction_that_holds_wakes_nothing() {
     let (h, c) = world(Some("claude"));
     failing_box(&h, "Box:1");
     answer(&h, &rid(1), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!("entity('Box:1').n == 0")), ("within", json!(30))]);
-    assert_eq!(h.get("Expectation:w1", "klass"), json!("Works"));
-    assert_eq!(h.get("Expectation:w1", "within"), json!(30));
-    assert_eq!(h.get("Expectation:w1", "state"), json!("pending"), "its time has not come");
+    assert_eq!(h.get("Prediction:w1", "klass"), json!("Works"));
+    assert_eq!(h.get("Prediction:w1", "within"), json!(30));
+    assert_eq!(h.get("Prediction:w1", "state"), json!("open"), "its time has not come");
     go(&h, &c, T0 + 29.0);
-    assert_eq!(h.get("Expectation:w1", "state"), json!("pending"), "not before its second");
+    assert_eq!(h.get("Prediction:w1", "state"), json!("open"), "not before its second");
     let before = queue(&h);
     go(&h, &c, T0 + 30.0);
-    assert_eq!(h.get("Expectation:w1", "state"), json!("holds"), "it came true");
-    assert!(!h.exists("Case:p-Expectation-w1"), "a prediction that holds is no case");
+    assert_eq!(h.get("Prediction:w1", "state"), json!("hit"), "it came true");
+    assert!(!h.exists("Case:p-Prediction-w1"), "a prediction that holds is no case");
     assert_eq!(queue(&h), before, "the pile did not move");
 }
 
@@ -781,20 +781,20 @@ fn a_prediction_that_fails_opens_a_case_and_the_watcher_is_asked_again() {
     let (h, c) = world(Some("claude"));
     failing_box(&h, "Box:1");
     answer(&h, &rid(1), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!("entity('Box:1').n == 5")), ("within", json!(30))]);
-    assert_eq!(h.get("Expectation:w1", "state"), json!("pending"));
+    assert_eq!(h.get("Prediction:w1", "state"), json!("open"));
     go(&h, &c, T0 + 29.0);
-    assert!(!h.exists("Case:p-Expectation-w1"), "not before its second");
+    assert!(!h.exists("Case:p-Prediction-w1"), "not before its second");
     go(&h, &c, T0 + 30.0);
-    assert_eq!(h.get("Expectation:w1", "state"), json!("failed"));
-    assert_eq!(h.get("Case:p-Expectation-w1", "kind"), json!("prediction"));
-    assert_eq!(h.get("Case:p-Expectation-w1", "open"), json!(true));
-    let page = shown_of(&h, &teach_rid("p-Expectation-w1"));
-    assert!(page.contains("class Works(Phase):") && page.contains("Expectation:w1 = Expectation(") && page.contains("Expectation:w1.reason = \""), "the Teach call is shown the class, the prediction and the reason: {page}");
+    assert_eq!(h.get("Prediction:w1", "state"), json!("miss"));
+    assert_eq!(h.get("Case:p-Prediction-w1", "kind"), json!("prediction"));
+    assert_eq!(h.get("Case:p-Prediction-w1", "open"), json!(true));
+    let page = shown_of(&h, &teach_rid("p-Prediction-w1"));
+    assert!(page.contains("class Works(Phase):") && page.contains("Prediction:w1 = Prediction(") && page.contains("Prediction:w1.reason = \""), "the Teach call is shown the class, the prediction and the reason: {page}");
     assert!(!h.exists(&req(2)), "the model's own case is taught before the watcher sees it");
-    answer(&h, &teach_rid("p-Expectation-w1"), vec![("lesson", json!("a class that waits for nothing does nothing"))]);
+    answer(&h, &teach_rid("p-Prediction-w1"), vec![("lesson", json!("a class that waits for nothing does nothing"))]);
     assert!(h.exists(&req(2)), "the pile is asked again");
     let next = shown(&h, 2);
-    assert!(next.contains("Expectation:w1.reason = \"") && next.contains("n == 5"), "the page says what was expected and what was seen: {next}");
+    assert!(next.contains("Prediction:w1.reason = \"") && next.contains("n == 5"), "the page says what was expected and what was seen: {next}");
 }
 
 /// the case closes when the world becomes what the model expected
@@ -804,11 +804,11 @@ fn a_failed_prediction_closes_when_it_comes_true() {
     failing_box(&h, "Box:1");
     answer(&h, &rid(1), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!("entity('Box:1').n == 5")), ("within", json!(30))]);
     go(&h, &c, T0 + 30.0);
-    assert_eq!(h.get("Case:p-Expectation-w1", "open"), json!(true));
+    assert_eq!(h.get("Case:p-Prediction-w1", "open"), json!(true));
     h.write("Box:1", "n", json!(5), "person");
     h.pump();
-    assert_eq!(h.get("Expectation:w1", "state"), json!("holds"));
-    assert_eq!(h.get("Case:p-Expectation-w1", "open"), json!(false), "it came true");
+    assert_eq!(h.get("Prediction:w1", "state"), json!("hit"));
+    assert_eq!(h.get("Case:p-Prediction-w1", "open"), json!(false), "it came true");
 }
 
 /// the prediction of a class that answers a person: `the chat has nothing unanswered` holds once the reply landed, and fails (a case) when the class ran on nothing
@@ -820,14 +820,14 @@ fn the_prediction_of_a_class_that_answers_a_person_holds_when_the_reply_lands_an
     answer(&h, &rid(1), vec![("phase", json!({"class": "AnswerChat", "text": ANSWER_CHAT})), ("expect", json!(expect)), ("within", json!(30))]);
     answer(&h, "ph-Phase-AnswerChat-a", vec![("reply", json!("boop back"))]);
     go(&h, &c, T0 + 30.0);
-    assert_eq!(h.get("Expectation:w1", "state"), json!("holds"), "the person was answered: {}", h.get("Expectation:w1", "reason"));
+    assert_eq!(h.get("Prediction:w1", "state"), json!("hit"), "the person was answered: {}", h.get("Prediction:w1", "reason"));
     let (h, c) = world(Some("claude"));
     message(&h, "100-q1", "boop?", T0 - 1.0);
     answer(&h, &rid(1), vec![("phase", json!({"class": "AnswerChat", "text": ANSWER_CHAT})), ("expect", json!(expect)), ("within", json!(30))]);
     go(&h, &c, T0 + 30.0);
-    assert_eq!(h.get("Expectation:w1", "state"), json!("failed"), "the class never answered");
-    assert_eq!(h.get("Case:p-Expectation-w1", "open"), json!(true));
-    assert!(h.get("Expectation:w1", "reason").as_str().unwrap_or("").contains("AnswerChat expected len(entity('membrane::Chat:main').unanswered) == 0 within 30 s: it gave False"), "{}", h.get("Expectation:w1", "reason"));
+    assert_eq!(h.get("Prediction:w1", "state"), json!("miss"), "the class never answered");
+    assert_eq!(h.get("Case:p-Prediction-w1", "open"), json!(true));
+    assert!(h.get("Prediction:w1", "reason").as_str().unwrap_or("").contains("AnswerChat expected len(entity('membrane::Chat:main').unanswered) == 0 within 30 s: it gave False"), "{}", h.get("Prediction:w1", "reason"));
 }
 
 /// an expression that cannot be read when its time comes (an entity that does not exist) fails the prediction with the engine's reason, and is no `error` case of its own
@@ -837,29 +837,37 @@ fn an_expression_that_cannot_be_read_fails_the_prediction_with_the_reason() {
     failing_box(&h, "Box:1");
     answer(&h, &rid(1), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!("1 / entity('Box:1').n == 1")), ("within", json!(30))]);
     go(&h, &c, T0 + 30.0);
-    assert_eq!(h.get("Expectation:w1", "state"), json!("failed"));
-    let reason = h.get("Expectation:w1", "reason").as_str().unwrap_or("").to_string();
+    assert_eq!(h.get("Prediction:w1", "state"), json!("miss"));
+    let reason = h.get("Prediction:w1", "reason").as_str().unwrap_or("").to_string();
     assert!(reason.contains("it failed:") && reason.contains("division by zero"), "{reason}");
-    assert!(!h.exists("Case:e-Expectation-w1-seen") && !h.exists("Case:e-Expectation-w1-state") && !h.exists("Case:e-Expectation-w1-reason"), "the failure is the prediction's, not a case of a failing getter");
+    assert!(!h.exists("Case:e-Prediction-w1-seen") && !h.exists("Case:e-Prediction-w1-state") && !h.exists("Case:e-Prediction-w1-reason"), "the failure is the prediction's, not a case of a failing getter");
 }
 
-/// a seat that was down when a deadline passed does not run the prediction late (the engine's one-shot rule): what the pile then holds is the engine's own reason, not a silent pending
+/// a seat that was down when a deadline passed reads the verdict when it starts (the clock is past `by`): a miss with what the expression gave, not a silent open
 #[test]
-fn a_prediction_whose_time_passed_while_the_seat_was_down_says_so() {
+fn a_prediction_whose_time_passed_while_the_seat_was_down_is_judged_when_the_seat_starts() {
     let c: Time = Arc::new(AtomicU64::new(T0.to_bits()));
     let store = std::env::temp_dir().join(format!("mind-{}-{}.sqlite3", std::process::id(), common::unique()));
     let h = open_world(&store, &c, Some("claude"), true);
     failing_box(&h, "Box:1");
     answer(&h, &rid(1), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!("entity('Box:1').n == 5")), ("within", json!(30))]);
-    assert_eq!(h.get("Expectation:w1", "state"), json!("pending"));
+    assert_eq!(h.get("Prediction:w1", "state"), json!("open"));
     go(&h, &c, T0 + 1.0);
     drop(h);
     at_time(&c, T0 + 300.0);
     let h = open_world(&store, &c, Some("claude"), false);
     h.pump();
     go(&h, &c, T0 + 301.0);
-    assert_eq!(h.get("Expectation:w1", "state"), json!("failed"), "nothing was observed by its time");
-    let reason = h.get("Expectation:w1", "reason").as_str().unwrap_or("").to_string();
-    assert!(reason.contains("Works expected entity('Box:1').n == 5 within 30 s: ") && reason.contains("its time passed while the seat was down"), "{reason}");
-    assert!(!h.exists("Case:e-Expectation-w1-due"), "no case of the failing getter under it: a failed prediction is its own kind of case");
+    assert_eq!(h.get("Prediction:w1", "state"), json!("miss"), "nothing was observed by its time");
+    let reason = h.get("Prediction:w1", "reason").as_str().unwrap_or("").to_string();
+    assert!(reason.contains("Works expected entity('Box:1').n == 5 within 30 s: it gave"), "{reason}");
+    assert!(!h.exists("Case:e-Prediction-w1-holds") && !h.exists("Case:e-Prediction-w1-verdict"), "no case of a getter under it: a missed prediction is its own kind of case");
+}
+
+/// the mind is loaded together with the reactor pack and the packs it imports: a class the mind declares that another pack owns refuses the whole pack (live 12-28: `declares on Prediction, which belongs to pack reactor`, the seat had no mind), and a world without the reactor never saw it
+#[test]
+fn the_mind_pack_loads_with_the_reactor_pack_of_the_seat() {
+    let (h, _c) = world(Some("claude"));
+    assert_eq!(h.get("Pack:reactor", "loaded"), json!(true), "the reactor is in the world");
+    assert_eq!(h.get("Pack:mind", "loaded"), json!(true), "the mind loaded beside it");
 }
