@@ -11,24 +11,20 @@ Peer.sent getter: this.post_rc == 0 if this.post_rc != None else None
 Boot.started on-setter chat-peer:
   ALWAYS:
     ('Peer:chat').purpose = 'the person you talk to: their messages wait in membrane::Chat:main.unanswered; you answer by writing membrane::Chat:main.report = {text, since} (a bare Chat:main is not this chat)'
-    ('Peer:chat').help = 'Help:chat'
 
 -- THE PEERS THE LAUNCH FACT DECLARES SAY WHAT THEY OFFER (operator, 12-28): the seat makes `Peer:<name>` for each declared peer (the name the fact gives it), and the pack gives it its words each start, so an erased store loses none
 Boot.started on-setter peer-os:
   FOR p IN [q for q in (this.peers if this.peers is List else []) if str(q['ns'] or q['name']) == 'os']:
     ('Peer:' + str(p['name'])).purpose = 'run commands: create an os:Process; its result lands on it'
-    ('Peer:' + str(p['name'])).help = 'Help:os'
 Boot.started on-setter peer-fs:
   FOR p IN [q for q in (this.peers if this.peers is List else []) if str(q['ns'] or q['name']) == 'fs']:
     ('Peer:' + str(p['name'])).purpose = "read, write and list files under the seat's folder"
-    ('Peer:' + str(p['name'])).help = 'Help:files'
 Boot.started on-setter peer-http:
   FOR p IN [q for q in (this.peers if this.peers is List else []) if str(q['ns'] or q['name']) == 'http']:
     ('Peer:' + str(p['name'])).purpose = 'fetch a URL'
 Boot.started on-setter peer-sql:
   FOR p IN [q for q in (this.peers if this.peers is List else []) if str(q['ns'] or q['name']) == 'sql']:
     ('Peer:' + str(p['name'])).purpose = 'read and write a SQLite file'
-    ('Peer:' + str(p['name'])).help = 'Help:sql'
 
 Boot.started on-setter peer-channel:
   ALWAYS:
@@ -43,9 +39,8 @@ Peer.up getter: this.entry == None or ${'Vm:' + str(${this.entry}['ns'] or repla
 -- A MODEL PEER AS ONE PHRASE for the line a request that cannot be served comes back as (docs/reactor.md, "A request that cannot be served comes back"): its name and what it reads
 Peer.phrase getter: replace(this.eid, 'Peer:', '') + ((' (reads ' + before(str(this.context) + '.', '.') + ' tokens)') if this.context is Num else '')
 
--- what the peer offers (docs/phase.md, "The peers are the index"): one short sentence, and the help entity to read
+-- what the peer offers (docs/phase.md, "The peers are the index"): one short sentence
 PROP Peer.purpose: text
-PROP Peer.help: text
 
 -- the settings the launcher knows about a peer it started with a model (the wizard writes them from the launch facts `staged_peers` and `peer_contexts`; docs/reactor.md)
 PROP Peer.staged: bool

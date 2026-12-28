@@ -16,9 +16,6 @@ const PRODUCTS: [&str; 3] = ["babyseat", "opencode", "Claude Code"];
 fn texts() -> Vec<(String, String)> {
     let r = repo();
     let mut out = vec![];
-    let mut helps: Vec<_> = std::fs::read_dir(r.join("membrane/apps/barest.c1f/help")).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().map_or(false, |x| x == "md")).collect();
-    helps.sort();
-    for p in helps { out.push((format!("Help:{}", p.file_stem().unwrap().to_string_lossy()), std::fs::read_to_string(&p).unwrap())); }
     // the default banner: the whole pack (its labels and its wording)
     out.push(("default banner".into(), std::fs::read_to_string(r.join("membrane/apps/barest.c1f/default_banner.c1f")).unwrap()));
     out
@@ -41,5 +38,5 @@ fn the_shipped_model_facing_text_names_no_product() {
 #[test]
 fn the_texts_are_found() {
     let t = texts();
-    assert!(t.len() >= 11, "the help topics and the banner: {}", t.len());
+    assert!(!t.is_empty(), "the banner: {}", t.len());
 }

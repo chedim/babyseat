@@ -75,8 +75,3 @@ A path written `cliffvm:<path>` is a file of the engine's repository, github.com
 | [append-write.md](append-write.md) | an append write for c1f: design, not built |
 | [lexicon-design.md](lexicon-design.md) | a lexicon in the graph: design, nothing built |
 | [logo/README.md](logo/README.md) | the logo files |
-
-## The model's own pages
-
-The topics the model reads with `entity_read Help:<topic>` are files in `membrane/apps/barest.c1f/help/` (`start`, `c1f`, `packs`, `upgrade`, `banner`, `cliff`, `semtext`, `sql`, `legacy`, `ha`, `settings`, `environment`, `page`, `script`, `edit`, `peers`);
-every code block in them is a test (`seat-tests/tests/help_1143.rs`).

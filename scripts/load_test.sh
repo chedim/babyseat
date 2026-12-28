@@ -6,7 +6,7 @@
 # Prints "failed R of N" per file and exits non-zero if any run failed.
 set -u
 RUNS=${1:-3}; [ $# -gt 0 ] && shift
-FILES=${*:-"session_1143 chat_process help_1143 seat_process"}
+FILES=${*:-"session_1143 chat_process seat_process"}
 cd "$(dirname "$0")/../native" || exit 2
 CORES=$(sysctl -n hw.ncpu 2>/dev/null || nproc)
 PIDS=""

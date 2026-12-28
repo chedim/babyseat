@@ -97,15 +97,6 @@ fn a_failing_property_opens_a_case_and_the_default_watcher_shows_the_pile_with_t
 }
 
 #[test]
-fn the_page_carries_the_help_of_a_phase_so_the_model_knows_how_one_is_written() {
-    let (h, _c) = world(Some("claude"));
-    h.born("Help:phase", "Help", props(json!({"text": "HOW A PHASE IS WRITTEN"})), "person");
-    h.pump();
-    failing_box(&h, "Box:1");
-    assert!(shown(&h, 1).contains("HOW A PHASE IS WRITTEN"), "{}", shown(&h, 1));
-}
-
-#[test]
 fn the_slot_phase_writes_a_class_and_makes_its_factory() {
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");
@@ -279,13 +270,13 @@ fn a_phase_other_than_the_default_watcher_also_makes_the_face_say_working() {
 #[test]
 fn the_page_of_the_default_watcher_lists_every_peer() {
     let (h, _c) = world(Some("claude"));
-    h.born("Peer:os", "Peer", props(json!({"purpose": "runs commands: write a Process with argv", "help": "Help:os"})), "person");
+    h.born("Peer:os", "Peer", props(json!({"purpose": "runs commands: write a Process with argv"})), "person");
     h.born("Peer:quiet", "Peer", props(json!({})), "person");
     h.pump();
     failing_box(&h, "Box:1");
     let page = shown(&h, 1);
     assert!(page.contains("PEERS"), "the page has the peers: {page}");
-    assert!(page.contains("os: runs commands: write a Process with argv, see Help:os"), "{page}");
+    assert!(page.contains("os: runs commands: write a Process with argv"), "{page}");
     assert!(page.lines().any(|l| l == "quiet"), "a peer with no purpose is listed by its name: {page}");
 }
 
@@ -359,39 +350,6 @@ fn zz_time_long_reasons() {
     eprintln!("TIME ids {:?} queue {}", t1.elapsed(), queue(&h).len());
 }
 
-/// the answering class of `Help:chat` is true: loaded as written, it makes one run for what waits, and its reply is posted (the help is a test)
-#[test]
-fn the_answering_class_of_the_chat_help_posts_its_reply() {
-    let (h, _c) = world(Some("claude"));
-    let help = std::fs::read_to_string(repo().join("membrane/apps/barest.c1f/help/chat.md")).unwrap();
-    let a = help.rfind("```c1f\n").expect("the help has the class") + 7;
-    let body: String = help[a..].lines().take_while(|l| *l != "```").filter(|l| !l.starts_with("-- ")).collect::<Vec<_>>().join("\n");
-    h.load_pack("answerchat", &format!("{body}\n")).unwrap();
-    h.rebuild();
-    message(&h, "100-q1", "boop", T0 - 1.0);
-    h.born("Phase:AnswerChat", "AnswerChat", props(json!({})), "person");
-    h.write("Phase:AnswerChat", "parents", json!(["cls:answerchat", "cls:phase"]), "person");
-    h.pump();
-    h.write("Phase:AnswerChat", "factory", json!(true), "person");
-    h.write("Phase:AnswerChat", "kname", json!("AnswerChat"), "person");
-    h.pump();
-    let sits = h.get("Phase:AnswerChat", "situations");
-    assert_eq!(sits.as_array().map(|a| a.len()), Some(1), "one run for what waits: {sits:?}");
-    let key = sits[0]["key"].as_str().unwrap().to_string();
-    let run = format!("Phase:AnswerChat:{key}");
-    h.born(&run, "AnswerChat", props(json!({})), "person");
-    h.write(&run, "parents", json!(["cls:answerchat", "cls:phase"]), "person");
-    h.pump();
-    h.write(&run, "args", sits[0]["args"].clone(), "person");
-    h.pump();
-    assert!(h.get(&run, "waiting").as_str().unwrap_or("").contains("boop"), "the run reads what waits");
-    h.write(&run, "reply", json!("boop back"), "person");
-    for _ in 0..4 { h.pump(); }
-    let id = format!("membrane::Chat:main:message:{}-r", (T0 - 1.0) as i64 * 1000);
-    assert!(h.exists(&id), "the reply is posted: refused {:?}", h.get(CHAT, "refused"));
-    assert_eq!(h.get(&id, "text"), json!("boop back"));
-}
-
 /// a class the model mends and the engine refuses again shows the engine's reason in the MADE line, not "a later phase replaced this text" (operator, 12-28)
 #[test]
 fn a_mended_class_the_engine_refuses_shows_the_reason_in_its_line() {
@@ -449,7 +407,7 @@ fn the_system_text_of_a_phase_tells_the_model_who_it_is_and_what_it_is() {
     failing_box(&h, "Box:1");
     let s = system(&h, 1);
     assert!(s.starts_with("You are a self-modifying programmable dynamic graph"), "no name is set: {s}");
-    assert!(s.contains("semantic symbiont for its user") && s.contains("graph peers") && s.contains("Help:index"), "{s}");
+    assert!(s.contains("semantic symbiont for its user") && s.contains("graph peers"), "{s}");
     assert!(s.contains("IN is what you see and OUT is what you can set"), "the step's own rules stay: {s}");
     assert!(!s.contains("stages") && !s.contains("examine"), "nothing of the reactor's tools or stages: {s}");
 }

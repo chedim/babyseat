@@ -246,37 +246,6 @@ fn no_tool_is_offered_and_the_system_text_names_none() {
     for old in ["define(", "query(", "run(", "say(", "seven tools"] { assert!(!sys.contains(old), "{old} left in the system text: {sys}"); }
 }
 
-/// the example of `Help:phase` (a ```c1f block with `-- given`/`-- write`/`-- reads` lines, as `help_1143` runs them) loads on the packs of this seat and reads as the page says: the page is the model's only lesson on writing a phase
-#[test]
-fn the_example_of_help_phase_loads_and_reads_as_the_page_says() {
-    let text = std::fs::read_to_string(repo().join("membrane/apps/barest.c1f/help/phase.md")).unwrap();
-    let body: String = text.split("```c1f\n").nth(1).expect("a c1f block").split("```").next().unwrap().to_string();
-    let (h, _c) = world();
-    h.load_pack("fixprice", &body).unwrap_or_else(|e| panic!("the example does not load: {e}"));
-    h.rebuild();
-    for l in body.lines() {
-        if let Some(r) = l.strip_prefix("-- given ") {
-            let (eid, p) = r.split_once(' ').unwrap();
-            h.born(eid, eid.split(':').next().unwrap(), serde_json::from_str::<J>(p).unwrap().as_object().unwrap().clone(), "person");
-            h.pump();
-        } else if let Some(r) = l.strip_prefix("-- write ") {
-            let (t, v) = r.split_once(" = ").unwrap();
-            let (e, p) = t.rsplit_once('.').unwrap();
-            h.write(e, p, serde_json::from_str(v).unwrap(), "person");
-            h.pump();
-        } else if let Some(r) = l.strip_prefix("-- reads ") {
-            let (t, v) = r.split_once(" = ").unwrap();
-            let (e, p) = t.rsplit_once('.').unwrap();
-            assert_eq!(h.get(e, p), serde_json::from_str::<J>(v).unwrap(), "{t}");
-        }
-    }
-    // and the factory of the example makes a run for an entity whose price fails
-    failing_box(&h, "Box:1");
-    assert_eq!(h.get("Phase:FixPrice:Box-1", "state"), json!("asking"), "the example's situations getter covers an entity whose price fails");
-    assert!(h.get("Phase:fixprice", "state").is_string(), "the factory is there");
-}
-
-
 /// the model cannot do the step with its slots: it RAISES with a reason (`{"error": "<why>"}`): no slot is written, `could` is an Error with those words and the failure is a case in the pile, so the default watcher can rewrite the phase (operator, 12-27: "respond by writing a reasoned Error")
 #[test]
 fn a_reply_that_raises_writes_no_slot_and_fails_the_step_with_the_reason_of_the_model() {
@@ -300,6 +269,4 @@ fn the_instructions_tell_the_model_how_to_raise() {
     failing_box(&h, "Box:1");
     invoke(&h, "FixBox:1", "FixBox", json!({"box": "Box:1"}));
     assert!(system(&h, "ph-FixBox-1").contains("error"), "the system text names the raise: {}", system(&h, "ph-FixBox-1"));
-    let help = std::fs::read_to_string(format!("{}/../membrane/apps/barest.c1f/help/phase.md", env!("CARGO_MANIFEST_DIR"))).unwrap();
-    assert!(help.contains("{\"error\""), "Help:phase says how to raise");
 }

@@ -20,10 +20,9 @@ fn decl(ns: &str) -> J { json!({"name": format!("memo-{ns}"), "ns": ns}) }
 #[test]
 fn a_declared_peer_says_what_it_offers() {
     let h = started(json!([decl("os"), decl("fs"), decl("http"), decl("sql")]));
-    for (ns, help) in [("os", Some("Help:os")), ("fs", Some("Help:files")), ("http", None), ("sql", Some("Help:sql"))] {
+    for ns in ["os", "fs", "http", "sql"] {
         let e = format!("Peer:memo-{ns}");
         assert!(h.get(&e, "purpose").as_str().map(|s| !s.is_empty()).unwrap_or(false), "{e} has a purpose: {:?}", h.get(&e, "purpose"));
-        assert_eq!(h.get(&e, "help"), help.map(|s| json!(s)).unwrap_or(J::Null), "{e} help");
     }
 }
 

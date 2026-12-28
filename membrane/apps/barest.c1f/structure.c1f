@@ -11,9 +11,8 @@ IMPORT boot 1
 StructurePart.kind getter: 'structure'
 StructurePart.page_rows getter: sort_by([{'k': v.eid, 'line': replace(v.eid, 'Vm:', '') + ' (' + str(v.kind) + ', ' + str(v.state) + (', hidden' if v.hidden == True else '') + ')'} for v in instances('Vm')], 'k')
 StructurePart.goal_rows getter: sort_by([{'k': g.eid, 'line': g.eid + ' ' + str(g.status or 'open')} for g in instances('Goal')], 'k')
-StructurePart.help_rows getter: sort_by([{'k': h.eid, 'line': replace(h.eid, 'Help:', '')} for h in instances('Help')], 'k')
 StructurePart.words getter:
-  join(concat(['WHAT THE GRAPH HOLDS RIGHT NOW (live, from the seat):'], ['Pages and peers: ' + join(pluck(this.page_rows, 'line'), ', ') if len(this.page_rows) > 0 else 'Pages and peers: none connected'], ['Goals: ' + join(pluck(this.goal_rows, 'line'), ', ') if len(this.goal_rows) > 0 else 'Goals: none'], ['Help topics: ' + join(pluck(this.help_rows, 'line'), ', ')] if len(this.help_rows) > 0 else []), '\n')
+  join(concat(['WHAT THE GRAPH HOLDS RIGHT NOW (live, from the seat):'], ['Pages and peers: ' + join(pluck(this.page_rows, 'line'), ', ') if len(this.page_rows) > 0 else 'Pages and peers: none connected'], ['Goals: ' + join(pluck(this.goal_rows, 'line'), ', ') if len(this.goal_rows) > 0 else 'Goals: none']), '\n')
 -- BORN with the seat: the instance is `Banner:structure` (the eid class is Banner, so the turn's banner list finds it; its kind is StructurePart, which owns `words`).
 Boot.started on-setter seed-structure:
   WHEN ${'membrane::Banner:structure'}['seeded'] != True:

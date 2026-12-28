@@ -19,5 +19,4 @@ fn the_chat_is_a_peer_with_a_purpose_and_a_help() {
     h.pump();
     let purpose = h.get("Peer:chat", "purpose");
     assert!(purpose.as_str().map_or(false, |p| p.contains("membrane::Chat:main.report") && p.contains("membrane::Chat:main.unanswered")), "the purpose names the chat by its whole id (a bare Chat:main is another entity): {purpose}");
-    assert_eq!(h.get("Peer:chat", "help"), serde_json::json!("Help:chat"));
 }
