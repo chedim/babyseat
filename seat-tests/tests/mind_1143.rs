@@ -363,7 +363,7 @@ fn a_mended_class_the_engine_refuses_shows_the_reason_in_its_line() {
     answer(&h, &rid(2), vec![("phase", json!({"class": "Bad", "text": bad}))]);
     let lines = h.get("Phase:default", "made_lines");
     let line = lines.as_array().unwrap().iter().filter_map(|l| l.as_str()).find(|l| l.contains("Bad")).unwrap_or_else(|| panic!("{lines:?}")).to_string();
-    assert!(line.contains("refused") && line.contains("no methods"), "the line carries the engine's reason: {line}");
+    assert!(line.contains("Pack:Bad.error = ") && line.contains("no methods") && line.contains("PACK Bad 1"), "the line is the class as written and the engine's reason as a write: {line}");
 }
 
 /// the model's own `{"error": why}` to the default watcher closes that ask: the reason stays on the run, and it is no new case of the pile (operator, 12-28: the watcher made junk by answering "I can't" and being asked again about its own answer)

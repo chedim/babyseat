@@ -68,12 +68,12 @@ Made.klass getter: replace(this.eid, 'Made:', '')
 -- the text that runs: what the loader last accepted, less the header line the seat adds
 Made.text getter: after(str(${'Pack:' + this.klass}['good_text']), '\n') if ${'Pack:' + this.klass}['good_text'] != None else None
 
--- what the engine said of a class the model wrote
+-- what the engine said of a class the model wrote, as source: a refused text is the class as written, then the engine's reason as a write line; a class that loaded is `Pack:<class>.loaded = True`
+Made.qe getter: '"' + replace(replace(str(this.problem or ${'Pack:' + this.klass}['error']), '\\', '\\\\'), '"', '\\"') + '"'
 Made.line getter:
-  WHEN this.problem != None: 'phase ' + this.klass + ': refused: ' + this.problem
-  ELSE WHEN ${'Pack:' + this.klass}['error'] != None: 'phase ' + this.klass + ': refused: ' + str(${'Pack:' + this.klass}['error']) + ('; the class keeps running with its earlier text' if ${'Pack:' + this.klass}['good_text'] != None else '')
-  ELSE WHEN ${'Pack:' + this.klass}['good_text'] != None: 'phase ' + this.klass + ': loaded'
-  ELSE: 'phase ' + this.klass + ': sent'
+  WHEN this.problem != None: 'Pack:' + this.klass + '.error = ' + this.qe
+  ELSE WHEN ${'Pack:' + this.klass}['error'] != None: join(concat([str(this.full)] if this.full != None else [], ['Pack:' + this.klass + '.error = ' + this.qe], ['Pack:' + this.klass + '.loaded = True'] if ${'Pack:' + this.klass}['good_text'] != None else []), '\n')
+  ELSE: 'Pack:' + this.klass + '.loaded = ' + ('True' if ${'Pack:' + this.klass}['good_text'] != None else 'False')
 
 -- ---- the pile and the default watcher -----------------------------------------------------------------------------------------------------
 Mind.server getter: ${'membrane::Chat:main'}['server']
@@ -85,7 +85,7 @@ Mind.lines getter: [str(${q}['line']) for q in this.queue]
 Mind.first getter: (([q for q in this.queue if ${q}['kind'] == 'message'] or this.queue) or [None])[0]
 -- the pile as it is asked: the open cases and the views the model would be shown
 -- a class the engine refused is news too: its line (the reason) is part of what the model is shown, so the pile is asked again
-Mind.sig getter: str([[[q, ${q}['view']] for q in this.queue], [m.line for m in instances('Made') if startswith(str(m.line), 'phase ') and 'refused' in str(m.line)]])
+Mind.sig getter: str([[[q, ${q}['view']] for q in this.queue], [m.line for m in instances('Made') if '.error = ' in str(m.line)]])
 -- the invocations of the default watcher, the one that is out, and the ones that were asked about this very pile
 Mind.runs getter: [e for e in instances('Phase') if e.klass == 'default' and e.factory != True]
 Mind.open getter: ([e.rid for e in this.runs if e.state == 'asking'] or [None])[0]
