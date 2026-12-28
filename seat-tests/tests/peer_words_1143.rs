@@ -21,7 +21,7 @@ fn decl(ns: &str) -> J { json!({"name": format!("memo-{ns}"), "ns": ns}) }
 fn a_declared_peer_says_what_it_offers() {
     let h = started(json!([decl("os"), decl("fs"), decl("http"), decl("sql")]));
     for (ns, help) in [("os", Some("Help:os")), ("fs", Some("Help:files")), ("http", None), ("sql", Some("Help:sql"))] {
-        let e = format!("Peer:{ns}");
+        let e = format!("Peer:memo-{ns}");
         assert!(h.get(&e, "purpose").as_str().map(|s| !s.is_empty()).unwrap_or(false), "{e} has a purpose: {:?}", h.get(&e, "purpose"));
         assert_eq!(h.get(&e, "help"), help.map(|s| json!(s)).unwrap_or(J::Null), "{e} help");
     }
@@ -30,6 +30,6 @@ fn a_declared_peer_says_what_it_offers() {
 #[test]
 fn a_peer_the_fact_does_not_declare_gets_no_words() {
     let h = started(json!([decl("os")]));
-    assert!(h.get("Peer:os", "purpose").is_string());
-    for ns in ["fs", "http", "sql"] { assert!(h.get(&format!("Peer:{ns}"), "purpose").is_null(), "Peer:{ns} is not declared"); }
+    assert!(h.get("Peer:memo-os", "purpose").is_string());
+    for ns in ["fs", "http", "sql"] { assert!(h.get(&format!("Peer:memo-{ns}"), "purpose").is_null(), "Peer:memo-{ns} is not declared"); }
 }
