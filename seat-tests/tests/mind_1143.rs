@@ -408,6 +408,18 @@ fn a_mended_class_the_engine_refuses_shows_the_reason_in_its_line() {
     assert!(line.contains("refused") && line.contains("no methods"), "the line carries the engine's reason: {line}");
 }
 
+/// the model's own `{"error": why}` to the default watcher closes that ask: the reason stays on the run, and it is no new case of the pile (operator, 12-28: the watcher made junk by answering "I can't" and being asked again about its own answer)
+#[test]
+fn the_default_watchers_own_error_answer_makes_no_case_and_no_new_ask() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    let before = queue(&h);
+    answer(&h, &rid(1), vec![("error", json!("this is not mine to fix"))]);
+    assert_eq!(h.get("Phase:Default:w1", "raised"), json!("this is not mine to fix"), "the reason stays on the run");
+    assert_eq!(queue(&h), before, "the pile did not grow a case for the error: {:?}", queue(&h));
+    assert!(!h.exists(&req(2)), "the same pile is not asked again about its own refusal");
+}
+
 /// a class the engine refuses changes what the model is shown (its line says the reason), so the pile is asked again; without it the watcher sat silent with a refused class and an unchanged pile
 #[test]
 fn a_class_the_engine_refuses_is_asked_again_with_its_reason() {
