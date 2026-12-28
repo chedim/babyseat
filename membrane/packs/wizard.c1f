@@ -27,13 +27,13 @@ Boot.started on-setter launch-peer-contexts:
   WHEN this.peer_contexts is Dict:
     FOR n IN [str(x) for x in keys(this.peer_contexts) if ${'Peer:' + str(x)}['context'] == None]:
       ('Peer:' + n).context = this.peer_contexts[n]
--- `chat_server` and `chat_settings`: the chat is made a reactor on that model peer as the answered form does (`parents`, `server`, `settings`), only while it has no `server`
+-- `chat_server` and `chat_settings`: the chat gets that model peer as its `server` as the answered form does (`parents`, `server`, `settings`), only while it has no `server`
 Boot.started on-setter launch-chat-reactor:
   WHEN this.chat_server != None:
     FOR c IN ([1] if len([x for x in instances('Chat') if x.eid == 'membrane::Chat:main']) == 0 else []):
       membrane::Chat:main = Chat(name: 'main')
     FOR r IN ([1] if ${'membrane::Chat:main'}['server'] == None else []):
-      ('membrane::Chat:main').parents = ['cls:Chat', 'cls:reactor']
+      ('membrane::Chat:main').parents = ['cls:Chat']
       ('membrane::Chat:main').server = str(this.chat_server)
       ('membrane::Chat:main').settings = this.chat_settings if this.chat_settings is Dict else {}
 -- missing: the model or the name is not chosen yet and the form is not answered; it asks at once, whatever the seat can list. It reads the launch facts and the saved name itself, not the `chosen` of the Setting rows: on a fresh store those rows are made in this same start round and have no `chosen` yet, so the seat that was launched with both facts would be asked (settings.c1f says what is chosen: a model in force, a name from a person or a launch fact)
@@ -69,7 +69,7 @@ Form.answer on-setter wizard-save:
       -- one SQLite file: a `graphlink-sql` peer over the fact `sql_db` (`sql_mode`: ro, the default, or rw); with no `sql_db` there is no sql peer here
       FOR d IN ([1] if ${'membrane::Wizard:main'}['sql_db'] != '' else []):
         ('Peer:sql').entry = {'name': 'sql', 'ns': 'sql', 'ring_bytes': 262144, 'run': {'argv': ['graphlink-sql', 'serve', '--peer', 'sql', '--ns', 'sql', '--db', ${'membrane::Wizard:main'}['sql_db'], '--mode', ${'membrane::Wizard:main'}['sql_mode'], '--nap-ms', '500', '--die-with-parent', '--token-file', ${'membrane::Wizard:main'}['tokens'] + '/sql.token', '--queue-bytes', '1048576', '--window', '64', '--stall-s', '600', '--reassembly-bytes', '1099511627776'], 'restart_wait_s': 5, 'max_restarts': 60, 'reset_after_s': 60}, 'v2': {'queue_bytes': 1048576, 'window': 64, 'reassembly_bytes': 1099511627776, 'stall_s': 600}}
-      ('membrane::Chat:main').parents = ['cls:Chat', 'cls:reactor']
+      ('membrane::Chat:main').parents = ['cls:Chat']
       ('membrane::Chat:main').server = sw_b
       ('membrane::Chat:main').settings = {'model': m}
     FOR n IN [${a}['value'] for a in this.answer if ${a}['name'] == 'name' and strip(str(${a}['value'])) != '']:

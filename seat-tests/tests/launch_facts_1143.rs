@@ -38,7 +38,7 @@ fn launch_facts_on(list: &str) {
     }
     assert_eq!(h.get("membrane::Chat:main", "server"), json!("legion-4b"));
     assert_eq!(h.get("membrane::Chat:main", "settings"), json!({"max_new": 2048, "enable_thinking": false}));
-    assert_eq!(h.get("membrane::Chat:main", "parents"), json!(["cls:Chat", "cls:reactor"]));
+    assert_eq!(h.get("membrane::Chat:main", "parents"), json!(["cls:Chat"]));
 }
 
 /// the launcher knows the context it started a model with: the fact `peer_contexts` says it, so the size check (docs/reactor.md, "One check for every request") has a limit on a seat whose owner never wrote `Peer:<name>.context` by hand

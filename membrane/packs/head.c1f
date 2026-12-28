@@ -96,13 +96,10 @@ Reactor.verdict on-setter head-settle:
     FOR w IN ([1] if not ${this.verdict}['ok'] else []):
       this.flaw = ${this.verdict}['why']
 
--- THE BIRTH: the seat's start makes the chat mind (`Talk:main`, below). There is no `I`: the work is entities of their own, each with a head.
+-- THE BIRTH: the seat's start makes the chat a plain chat (operator, 12-28: the chat is not a reactor; the default watcher and the phases answer it). There is no `I`: the work is entities of their own, each with a head.
 Boot.started on-setter head-born:
   WHEN this.started != None:
-    ('membrane::Chat:main').parents = ['cls:Chat', 'cls:reactor']
-    -- the head peer sees a reactor when it changes: a head that was stored and has not changed since the restart would never be asked, so each start stamps it
-    ('membrane::Chat:main').turn_at = this.started
-    ('membrane::Chat:main').stack = [{'t': 'membrane::Chat:main', 'c': ''}]
+    ('membrane::Chat:main').parents = ['cls:Chat']
 
 -- THE REACTOR (operator, 2026-12-17: no separate Head entity; an entity just implements the Reactor class): an entity that carries the class `Reactor` (in its `parents` list) is served by the head peer, one model call at a time,
 -- and asked again only when its prompt changed: an idle one costs nothing. Its stack, reply and the rest of what the model works with are properties of the entity itself.
