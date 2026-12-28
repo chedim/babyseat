@@ -23,3 +23,7 @@ FixPrice.n on-setter fixprice-apply:
 - A phase shows a help page as one of its getters: `${'Help:os'}['text']`.
 
 If the step cannot be done with the slots you have, answer `{"error": "<why>"}`: nothing is written, and your reason goes to the default watcher, who can rewrite the phase.
+
+## Reading a class you wrote, and mending it
+
+The text of every class you wrote is at `Pack:<ClassName>` (`text`, the whole text; `error`, what the engine said when it refused one), under the exact name you gave the class, capital letters and all. A phase of yours can show it on its page: a getter reads `${'Pack:FixPrice'}['text']`, so one of your phases can be the examine of your own classes. A class that fails or is refused is mended by writing the SAME class name again with the corrected text: the new text replaces the old one, and the failing runs are asked again. A new name leaves the old class in the pile as it was. A property that holds an entity id is a text: read the entity it names with `${this.args['target']}['eid']`, and import the pack that owns the class you write to (`IMPORT chat` for `membrane::Chat:main`).

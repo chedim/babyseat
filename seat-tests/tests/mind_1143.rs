@@ -329,3 +329,19 @@ fn a_peer_with_no_limit_gets_the_page_whole() {
 
 
 
+
+/// the text of a class the model wrote is readable from a getter of another class it writes (`Pack:<Class>.text`, the exact class name): the model builds its own examine (operator, 12-28)
+#[test]
+fn a_class_the_model_writes_can_read_the_text_of_another_class_it_wrote() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    failing_box(&h, "Box:2");
+    answer(&h, &rid(1), vec![("phase", json!({"class": "FixBox", "text": FIXBOX}))]);
+    h.pump();
+    let peek = "IMPORT phase 1\nPROP Peek.seen: text\nPeek.src getter: str(${'Pack:FixBox'}['text'])\n";
+    answer(&h, &rid(2), vec![("phase", json!({"class": "Peek", "text": peek}))]);
+    h.born("Peek:1", "Peek", props(json!({})), "person");
+    h.pump();
+    let src = h.get("Peek:1", "src");
+    assert!(src.as_str().unwrap_or("").contains("FixBox.n"), "the getter reads the text of the other class: {src:?}");
+}
