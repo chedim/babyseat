@@ -56,6 +56,8 @@ fn answer(h: &Host, rid: &str, cs: Vec<(&str, J)>) {
     let obj: Map<String, J> = cs.into_iter().map(|(n, v)| (n.to_string(), v)).collect();
     feed(h, rid, "done", Some(J::Object(obj).to_string()));
 }
+/// the c1f the transpiler makes of the model's Python (what the seat loads behind its own header)
+fn c1f_of(py: &str) -> String { cliffvm::pyc1f::python_to_c1f(py, &Default::default()).unwrap_or_else(|d| panic!("{}", d.iter().map(cliffvm::pyc1f::render).collect::<Vec<_>>().join(" | "))).c1f }
 fn failing_box(h: &Host, id: &str) { h.born(id, "Box", props(json!({"n": 0})), "person"); h.pump(); }
 /// the request id of the n-th invocation of the default watcher
 fn rid(n: u32) -> String { format!("ph-Phase-Default-w{n}") }
@@ -74,11 +76,8 @@ fn message(h: &Host, id: &str, text: &str, at: f64) -> String {
     h.pump();
     m
 }
-/// a phase written the way the model writes it: it covers every box whose price fails, shows the count, and its slot `n` writes the count of the box
-const FIXBOX: &str = "IMPORT phase 1\nIMPORT shop 1\nPROP FixBox.n: number\n\
-FixBox.situations getter: [{'key': replace(x.eid, ':', '-'), 'args': {'box': x.eid}} for x in instances('Box') if 'price' in keys(x.failed or {})] if this.factory == True else []\n\
-FixBox.count getter: ${this.args['box']}['n']\n\
-FixBox.n on-setter fixbox-apply:\n  WHEN this.n != None:\n    (this.args['box']).n = this.n\n";
+/// a phase written the way the model writes it (Python): it covers every box whose price fails, shows the count, and its slot `n` writes the count of the box
+const FIXBOX: &str = "class FixBox(Phase):\n    n: float\n\n    @property\n    def situations(self):\n        return [{'key': replace(x.eid, ':', '-'), 'args': {'box': x.eid}} for x in instances('Box') if 'price' in keys(x.failed or {})] if self.factory == True else []\n\n    @property\n    def count(self):\n        return entity(self.args['box'])['n']\n\n    @on_set('n')\n    def fixbox_apply(self):\n        if self.n != None:\n            entity(self.args['box']).n = self.n\n";
 
 #[test]
 fn a_failing_property_opens_a_case_and_the_default_watcher_shows_the_pile_with_two_slots_and_no_tool() {
@@ -113,7 +112,7 @@ fn a_class_text_that_carries_its_own_pack_line_is_loaded_under_the_seats_pack_li
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");
     // the model writes a PACK line of its own (lower case, as the pack files are named): the seat's line is the one the pack has
-    let text = format!("PACK fixbox 1\n{FIXBOX}");
+    let text = format!("pack('fixbox', '1')\n{FIXBOX}");
     answer(&h, &rid(1), vec![("phase", json!({"class": "FixBox", "text": text}))]);
     assert_eq!(h.get("Pack:FixBox", "good_text").is_string(), true, "the engine accepted it: {:?}", h.get("Pack:FixBox", "error"));
     assert_eq!(h.get("Pack:FixBox", "text").as_str().unwrap_or("").matches("PACK ").count(), 1, "one PACK line, the seat's");
@@ -253,7 +252,7 @@ fn the_face_says_working_while_a_request_is_out_to_the_model_and_idle_after_the_
 #[test]
 fn a_phase_other_than_the_default_watcher_also_makes_the_face_say_working() {
     let (h, _c) = world(Some("claude"));
-    h.load_pack("fixbox", &format!("PACK fixbox 1\n{FIXBOX}")).unwrap();
+    h.load_pack("fixbox", &format!("PACK fixbox 1\nIMPORT phase\nIMPORT shop\n{}", c1f_of(FIXBOX))).unwrap();
     h.rebuild();
     failing_box(&h, "Box:1");
     h.born("Phase:FixBox", "Phase", props(json!({"factory": true, "kname": "FixBox"})), "person");
@@ -328,7 +327,7 @@ fn a_class_the_model_writes_can_read_the_text_of_another_class_it_wrote() {
     failing_box(&h, "Box:2");
     answer(&h, &rid(1), vec![("phase", json!({"class": "FixBox", "text": FIXBOX}))]);
     h.pump();
-    let peek = "IMPORT phase 1\nPROP Peek.seen: text\nPeek.src getter: str(${'Pack:FixBox'}['text'])\n";
+    let peek = "class Peek(Phase):\n    seen: str\n\n    @property\n    def src(self):\n        return str(entity('Pack:FixBox')['text'])\n";
     answer(&h, &rid(2), vec![("phase", json!({"class": "Peek", "text": peek}))]);
     h.born("Peek:1", "Peek", props(json!({})), "person");
     h.pump();
@@ -357,13 +356,13 @@ fn a_mended_class_the_engine_refuses_shows_the_reason_in_its_line() {
     failing_box(&h, "Box:1");
     failing_box(&h, "Box:2");
     failing_box(&h, "Box:3");
-    let good = "IMPORT phase 1\nPROP Bad.reply: text\nBad.situations getter: []\n";
-    let bad = "IMPORT phase 1\nPROP Bad.reply: text\nBad.situations getter: [{'key': 'a', 'args': {'id': m.eid.split(':')[-1]}} for m in ${'membrane::Chat:main'}['unanswered']] if this.factory == True else []\n";
+    let good = "class Bad(Phase):\n    reply: str\n\n    @property\n    def situations(self):\n        return []\n";
+    let bad = BAD;
     answer(&h, &rid(1), vec![("phase", json!({"class": "Bad", "text": good}))]);
     answer(&h, &rid(2), vec![("phase", json!({"class": "Bad", "text": bad}))]);
     let lines = h.get("Phase:default", "made_lines");
     let line = lines.as_array().unwrap().iter().filter_map(|l| l.as_str()).find(|l| l.contains("Bad")).unwrap_or_else(|| panic!("{lines:?}")).to_string();
-    assert!(line.contains("Pack:Bad.error = ") && line.contains("no methods") && line.contains("PACK Bad 1"), "the line is the class as written and the engine's reason as a write: {line}");
+    assert!(line.contains("Pack:Bad.error = ") && line.contains("declared twice") && line.contains("class Bad(Phase):"), "the line is the class as written and the engine's reason as a write: {line}");
 }
 
 /// the model's own `{"error": why}` to the default watcher closes that ask: the reason stays on the run, and it is no new case of the pile (operator, 12-28: the watcher made junk by answering "I can't" and being asked again about its own answer)
@@ -383,12 +382,12 @@ fn the_default_watchers_own_error_answer_makes_no_case_and_no_new_ask() {
 fn a_class_the_engine_refuses_is_asked_again_with_its_reason() {
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");
-    let bad = "IMPORT phase 1\nPROP Bad.reply: text\nBad.situations getter: [{'key': 'a', 'args': {'id': m.eid.split(':')[-1]}} for m in ${'membrane::Chat:main'}['unanswered']] if this.factory == True else []\n";
+    let bad = BAD;
     answer(&h, &rid(1), vec![("phase", json!({"class": "Bad", "text": bad}))]);
     let key = format!("x-Bad-{}", (h.get("Made:Bad", "at").as_f64().unwrap() * 1000.0) as i64);
-    answer(&h, &teach_rid(&key), vec![("lesson", json!("a class has no methods"))]);
+    answer(&h, &teach_rid(&key), vec![("lesson", json!("a property is declared once"))]);
     assert!(h.exists(&req(2)), "the refusal is news: the pile is asked again");
-    assert!(shown(&h, 2).contains("no methods"), "and the page says why: {}", shown(&h, 2));
+    assert!(shown(&h, 2).contains("declared twice"), "and the page says why: {}", shown(&h, 2));
 }
 
 /// the model is told who it is and what it is (operator, 12-28: the prompt "that was telling Memo who it is and what it is"): the system text of every phase says so; the reactor's text went with the reactor
@@ -415,6 +414,9 @@ fn the_system_text_of_a_phase_tells_the_model_who_it_is_and_what_it_is() {
 }
 
 /// a class of the model's whose `done` is an Error until its `reply` is written (what the seat showed as "it does not fail now" while the property did fail)
+/// a class the transpiler takes and the engine refuses: its property is declared twice (line 3 of the Python)
+const BAD: &str = "class Bad(Phase):\n    reply: str\n    reply: str\n";
+
 const WAITS: &str = "PROP Waits.reply: text\nWaits.done getter: True if this.reply != None else Error('no reply yet')\n";
 
 #[test]
@@ -440,7 +442,7 @@ fn a_case_of_a_waiting_getter_is_open_and_says_what_the_entity_holds() {
 }
 
 /// the live shape: a class the model wrote through the slot `phase`, whose factory has a `done` that is an Error until a reply is written
-const HOLD: &str = "IMPORT phase 1\nPROP Hold.reply: text\nHold.situations getter: [] if this.factory == True else []\nHold.done getter: True if this.reply != None else Error('no reply yet')\n";
+const HOLD: &str = "class Hold(Phase):\n    reply: str\n\n    @property\n    def situations(self):\n        return []\n\n    @property\n    def done(self):\n        return True if self.reply != None else Error('no reply yet')\n";
 
 #[test]
 fn the_case_of_a_class_the_model_wrote_reads_what_its_factory_holds() {
@@ -471,7 +473,8 @@ fn a_failing_case_is_the_state_line_and_the_text_of_the_pack_when_it_is_the_mode
     assert_eq!(h.get("Case:e-Box-1-price", "view"), json!("Box:1.failed = {\"price\": \"arithmetic: division by zero\"}"), "a class of the seat: the state line only");
     answer(&h, &rid(1), vec![("phase", json!({"class": "Hold", "text": HOLD}))]);
     let v = h.get("Case:e-Phase-Hold-done", "view").as_str().unwrap_or("").to_string();
-    assert!(v.starts_with("PACK Hold 1\n") && v.contains("Hold.done getter: True if this.reply != None else Error('no reply yet')"), "the class text the model wrote: {v}");
+    assert!(v.starts_with("class Hold(Phase):") && v.contains("def done(self):") && v.contains("Error('no reply yet')"), "the class the model wrote, shown as Python: {v}");
+    assert!(!v.contains("PACK ") && !v.contains("IMPORT ") && !v.contains("pack(") && !v.contains("requires("), "none of the lines the seat wrote: {v}");
     assert!(v.ends_with("Phase:Hold.failed = {\"done\": \"no reply yet\"}"), "{v}");
     assert!(!v.contains("Defined by") && !v.contains("Classes of") && !v.contains("Near it") && !v.contains("Reason:"), "{v}");
 }
@@ -534,18 +537,18 @@ fn an_error_of_a_class_of_the_seat_is_not_taught() {
 fn a_class_the_engine_refuses_is_taught_before_the_pile_is_asked_again() {
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");
-    let bad = "IMPORT phase 1\nPROP Bad.reply: text\nBad.situations getter: [{'key': 'a', 'args': {'id': m.eid.split(':')[-1]}} for m in ${'membrane::Chat:main'}['unanswered']] if this.factory == True else []\n";
+    let bad = BAD;
     answer(&h, &rid(1), vec![("phase", json!({"class": "Bad", "text": bad}))]);
     let made = h.get("Made:Bad", "at").as_f64().unwrap();
     let key = format!("x-Bad-{}", (made * 1000.0) as i64);
     let page = h.get(&format!("membrane::LlmMsg:{}:0", teach_rid(&key)), "content").as_str().unwrap_or("").to_string();
     assert_eq!(page.lines().next(), Some("PHASE teach"), "the refusal is taught: {page}");
-    assert!(page.contains("PACK Bad 1") && page.contains("Pack:Bad.error = \"") && page.contains("no methods"), "the class as written, then the reason: {page}");
+    assert!(page.contains("class Bad(Phase):") && page.contains("Pack:Bad.error = \"") && page.contains("declared twice") && !page.contains("PACK Bad 1"), "the class as written, then the reason: {page}");
     assert!(!h.exists(&req(2)), "the pile is not asked again before the lesson");
-    answer(&h, &teach_rid(&key), vec![("lesson", json!("a class has no methods: write getters and setters"))]);
-    assert_eq!(h.get(&format!("Lesson:{key}"), "text"), json!("a class has no methods: write getters and setters"));
+    answer(&h, &teach_rid(&key), vec![("lesson", json!("a property is declared once"))]);
+    assert_eq!(h.get(&format!("Lesson:{key}"), "text"), json!("a property is declared once"));
     assert!(h.exists(&req(2)), "now the refusal is news");
-    assert!(shown(&h, 2).contains("no methods"), "{}", shown(&h, 2));
+    assert!(shown(&h, 2).contains("declared twice"), "{}", shown(&h, 2));
 }
 
 /// a Teach call that fails does not hold a refused class back either
@@ -553,7 +556,7 @@ fn a_class_the_engine_refuses_is_taught_before_the_pile_is_asked_again() {
 fn a_teach_call_that_fails_does_not_hold_a_refused_class_back() {
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");
-    let bad = "IMPORT phase 1\nPROP Bad.reply: text\nBad.situations getter: [{'key': 'a', 'args': {'id': m.eid.split(':')[-1]}} for m in ${'membrane::Chat:main'}['unanswered']] if this.factory == True else []\n";
+    let bad = BAD;
     answer(&h, &rid(1), vec![("phase", json!({"class": "Bad", "text": bad}))]);
     let made = h.get("Made:Bad", "at").as_f64().unwrap();
     let key = format!("x-Bad-{}", (made * 1000.0) as i64);
@@ -576,11 +579,67 @@ fn a_run_of_asks_with_refused_classes_makes_no_case_about_a_case_body() {
     let mut t = T0;
     for i in 1..=14u32 {
         failing_box(&h, &format!("Box:{i}"));
-        let bad = format!("IMPORT phase 1\nPROP Bad{i}.reply: text\nBad{i}.situations getter: [{{'key': 'a', 'args': {{}}}}] if this.factory == True else []\nBad{i}.x getter: this.y.z(\n");
+        let bad = format!("class Bad{i}(Phase):\n    reply: str\n    reply: str\n");
         t += 5.0; at_time(&c, t);
         answer(&h, &rid(i), vec![("phase", json!({"class": format!("Bad{i}"), "text": bad}))]);
         go(&h, &c, t + 1.0);
     }
     let n = queue(&h).iter().filter(|k| k.contains("CaseBody") || k.contains("Identifier")).count();
     assert_eq!(n, 0, "no case is about a body or an identifier: {:?}", queue(&h).iter().take(3).collect::<Vec<_>>());
+}
+
+// ---- the model writes and reads Python (docs/phase.md, cliffvm:docs/python-c1f.md) ---------------------------------------------------
+
+/// the answer to a person, as the model writes it: a class that extends Phase whose setter writes the chat's report
+const ANSWER_CHAT: &str = "class AnswerChat(Phase):\n    reply: str\n\n    @property\n    def situations(self):\n        return [{'key': 'a', 'args': {'since': entity('membrane::Chat:main')['newest_unanswered']['at']}}] if (self.factory == True and entity('membrane::Chat:main')['unanswered'] != None) else []\n\n    @on_set('reply')\n    def send(self):\n        if self.reply != None:\n            entity('membrane::Chat:main').report = {'text': self.reply, 'since': self.args['since']}\n";
+const JS: &str = "class FixBox extends Phase {\n  get n() { return 1; }\n}\n";
+
+#[test]
+fn the_page_names_the_technology_the_python_may_use() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    assert!(shown(&h, 1).contains("Pydantic, Django ORM, APScheduler"), "{}", shown(&h, 1));
+}
+
+#[test]
+fn the_model_answers_a_person_with_a_python_class() {
+    let (h, _c) = world(Some("claude"));
+    message(&h, "100-q1", "boop?", T0 - 1.0);
+    assert!(h.exists(&req(1)), "the message is asked");
+    answer(&h, &rid(1), vec![("phase", json!({"class": "AnswerChat", "text": ANSWER_CHAT}))]);
+    assert_eq!(h.get("Pack:AnswerChat", "good_text").is_string(), true, "the engine accepted the transpiled class: {:?}", h.get("Pack:AnswerChat", "error"));
+    assert!(h.get("Pack:AnswerChat", "text").as_str().unwrap_or("").starts_with("PACK AnswerChat 1\nIMPORT "), "the seat wrote the header: {:?}", h.get("Pack:AnswerChat", "text"));
+    assert_eq!(h.get("Phase:AnswerChat:a", "state"), json!("asking"), "the class covers the message");
+    answer(&h, "ph-Phase-AnswerChat-a", vec![("reply", json!("boop back"))]);
+    let m = "membrane::Chat:main:message:1799999999000-r";
+    assert!(h.exists(m), "the reply landed in the chat: {:?}", h.get(CHAT, "refused"));
+    assert_eq!(h.get(m, "text"), json!("boop back"));
+    assert_eq!(h.get("Case:m-100-q1", "open"), json!(false), "the message is answered");
+}
+
+/// the model's own mistakes are told in its own lines: a class in JavaScript is the refusal of the class (Made, taught, shown again), with the class as written
+#[test]
+fn a_class_in_javascript_is_refused_with_the_reason_and_shown_back_as_written() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer(&h, &rid(1), vec![("phase", json!({"class": "FixBox", "text": JS}))]);
+    assert_eq!(h.exists("Pack:FixBox"), false, "nothing was written to the engine");
+    let why = h.get("Made:FixBox", "problem").as_str().unwrap_or("").to_string();
+    assert!(why.starts_with("line 1, col ") && why.contains("`extends`: not valid Python"), "the transpiler's words: {why}");
+    let key = format!("x-FixBox-{}", (h.get("Made:FixBox", "at").as_f64().unwrap() * 1000.0) as i64);
+    let page = h.get(&format!("membrane::LlmMsg:{}:0", teach_rid(&key)), "content").as_str().unwrap_or("").to_string();
+    assert!(page.contains("class FixBox extends Phase {") && page.contains("Pack:FixBox.error = \"line 1, col ") && page.contains("not valid Python"), "the class as written, then the reason: {page}");
+    answer(&h, &teach_rid(&key), vec![("lesson", json!("write Python"))]);
+    assert!(shown(&h, 2).contains("class FixBox extends Phase {") && shown(&h, 2).contains("not valid Python"), "the pile is asked again with the refusal: {}", shown(&h, 2));
+}
+
+/// a class the engine refuses after the transpiler took it: the engine's `line N` is the line of the model's Python, not of the c1f behind the seat's header
+#[test]
+fn an_engine_refusal_of_a_python_class_names_the_line_of_the_python() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer(&h, &rid(1), vec![("phase", json!({"class": "Bad", "text": BAD}))]);
+    let line = h.get("Phase:default", "made_lines").as_array().unwrap().iter().filter_map(|l| l.as_str()).find(|l| l.contains("Bad")).unwrap().to_string();
+    assert!(line.contains("line 3: PROP Bad.reply is declared twice"), "{line}");
+    assert!(!line.contains("IMPORT"), "{line}");
 }
