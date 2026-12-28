@@ -425,7 +425,7 @@ fn a_case_of_a_waiting_getter_is_open_and_says_what_the_entity_holds() {
     h.born("Waits:1", "Waits", props(json!({})), "person");
     h.pump();
     assert_eq!(h.get("Waits:1", "failed"), json!({"done": "no reply yet"}), "the entity fails");
-    assert_eq!(h.get("Case:e-Waits-1-done", "failed"), json!({"done": "no reply yet"}), "the case reads what its target holds");
+    assert_eq!(h.get("Case:e-Waits-1-done", "fails"), json!({"done": "no reply yet"}), "the case reads what its target holds");
     assert_eq!(h.get("Case:e-Waits-1-done", "open"), json!(true));
     assert_eq!(queue(&h), vec!["Case:e-Waits-1-done"]);
     h.write("Waits:1", "reply", json!("hi"), "person");
@@ -450,7 +450,7 @@ fn the_case_of_a_class_the_model_wrote_reads_what_its_factory_holds() {
     h.pump();
     let f = h.get("Phase:Hold", "failed");
     assert_eq!(f, json!({"done": "no reply yet"}), "the factory fails: {f}");
-    assert_eq!(h.get("Case:e-Phase-Hold-done", "failed"), f, "the case reads the same");
+    assert_eq!(h.get("Case:e-Phase-Hold-done", "fails"), f, "the case reads the same");
     assert_eq!(h.get("Case:e-Phase-Hold-done", "open"), json!(true));
     assert!(!h.get("Case:e-Phase-Hold-done", "reason").as_str().unwrap_or("").contains("does not fail now"));
 }

@@ -3,6 +3,7 @@ IMPORT boot 1
 IMPORT llm_peer 1
 IMPORT time 1
 IMPORT chat 1
+IMPORT semtext 1
 IMPORT phase 1
 RESIDENT Mind
 RESIDENT Case
@@ -29,15 +30,15 @@ Mind.fresh on-setter mind-open-cases:
 -- the open cases, the oldest first
 Mind.queue getter: [d['k'] for d in sort_by([{'k': c.eid, 'at': c.at} for c in instances('Case') if c.open == True and c.taught == True], 'at', False)]
 
-Case.failed getter: ${this.target}['failed'] or {}
+Case.fails getter: ${this.target}['failed'] or {}
 Case.open getter:
-  WHEN this.kind == 'error': this.prop in keys(this.failed)
+  WHEN this.kind == 'error': this.prop in keys(this.fails)
   ELSE WHEN this.kind == 'future': ${this.target}['state'] == 'failed'
   ELSE WHEN this.kind == 'refused': ${this.target}['refused'] != None and ${'Mind:main'}['tick'] != None
   ELSE WHEN this.kind == 'message': this.target in [m['eid'] for m in (${'membrane::Chat:main'}['unanswered'] or [])]
   ELSE: False
 Case.reason getter:
-  WHEN this.kind == 'error': str(this.failed[this.prop]) if this.prop in keys(this.failed) else 'it does not fail now'
+  WHEN this.kind == 'error': str(this.fails[this.prop]) if this.prop in keys(this.fails) else 'it does not fail now'
   ELSE WHEN this.kind == 'future': str(${this.target}['reason'] or 'it failed')
   ELSE WHEN this.kind == 'refused': str(${this.target}['refused'] or '')
   ELSE: ''
@@ -47,7 +48,7 @@ Case.classes getter: [replace(str(p), 'cls:', '') for p in this.plist]
 -- the definition of the failing property: the Getter entity of the first class of the target that defines it
 Case.gl getter: [x for x in [[g.eid for g in instances('Getter') if lower(g.eid) == 'getter:' + c + ':' + lower(str(this.prop))] for c in this.classes] if len(x) > 0]
 Case.gid getter: this.gl[0][0] if (this.kind == 'error' and len(this.gl) > 0) else None
-Case.rprops getter: [p for p in (meta(this.target)['properties'] if meta(this.target) is Dict else []) if p != 'parents' and p != 'failed' and p != 'refused' and not (p in keys(this.failed)) and not (this.kind == 'message' and (p == 'prev' or p == 'next'))]
+Case.rprops getter: [p for p in (meta(this.target)['properties'] if meta(this.target) is Dict else []) if p != 'parents' and p != 'failed' and p != 'refused' and not (p in keys(this.fails)) and not (this.kind == 'message' and (p == 'prev' or p == 'next'))]
 -- the pack of the failing getter, when it is the model's own: its text is what the model fixes
 Case.pack_text getter: str(${'Pack:' + str(${this.gid}['pack'])}['text']) if (this.gid != None and ${'Pack:' + str(${this.gid}['pack'])}['text'] != None) else None
 -- THE CASE AS SOURCE (docs/mind.md): the model reads cliffhanger, no prose. A reason is a quoted text; the target is its constructor line; what is true now is a write line
@@ -98,8 +99,7 @@ Mind.first getter: (([q for q in this.queue if ${q}['kind'] == 'message'] or thi
 Mind.first_body getter: str(${this.first}['view']) if this.first != None else None
 Mind.first_body on-setter mind-first-body:
   WHEN this.first_body != None:
-    CaseBody:main = SemText(text: this.first_body)
-    CaseBody:main.mention = True
+    CaseBody:main = SemText(text: this.first_body, mention: True)
 -- the pile as it is asked: the open cases and the views the model would be shown
 -- a class the engine refused is news too: its line (the reason) is part of what the model is shown, so the pile is asked again
 Mind.sig getter: str([[[q, ${q}['view']] for q in this.queue], [m.line for m in instances('Made') if '.error = ' in str(m.line) and m.taught == True]])
@@ -108,15 +108,15 @@ Mind.runs getter: [e for e in instances('Phase') if e.klass == 'default' and e.f
 Mind.open getter: ([e.rid for e in this.runs if e.state == 'asking'] or [None])[0]
 Mind.same getter: [e for e in this.runs if e.args['sig'] == this.sig]
 -- the answers of this pile that failed in a row, and when the next ask may be (the reactor's pause: 1, 2, 4 ... 256 s, then 900 s: copied, proposals, not approved)
-Mind.failed getter: sort_by([{'k': e.eid, 'at': e.err_at} for e in this.same if e.err != None], 'at', False)
-Mind.pause getter: [1, 2, 4, 8, 16, 32, 64, 128, 256][len(this.failed) - 1] if len(this.failed) > 0 and len(this.failed) < 10 else 900
-Mind.retry_at getter: (this.failed[len(this.failed) - 1]['at'] + this.pause) if len(this.failed) > 0 else None
+Mind.failures getter: sort_by([{'k': e.eid, 'at': e.err_at} for e in this.same if e.err != None], 'at', False)
+Mind.pause getter: [1, 2, 4, 8, 16, 32, 64, 128, 256][len(this.failures) - 1] if len(this.failures) > 0 and len(this.failures) < 10 else 900
+Mind.retry_at getter: (this.failures[len(this.failures) - 1]['at'] + this.pause) if len(this.failures) > 0 else None
 Mind.retry_wait getter: this.retry_at != None and clock < this.retry_at
 -- a pile that was asked and did not fail is not asked again; a failed one waits for the pause
 Mind.wait getter: len([e for e in this.same if e.err == None]) > 0 or this.retry_wait
 Mind.note getter:
   WHEN this.server == None: 'no model: the chat has no server, so nothing is asked'
-  ELSE WHEN this.retry_wait: 'the last answer failed (' + str(${this.failed[len(this.failed) - 1]['k']}['err']) + '): asked again at ' + str(this.retry_at)
+  ELSE WHEN this.retry_wait: 'the last answer failed (' + str(${this.failures[len(this.failures) - 1]['k']}['err']) + '): asked again at ' + str(this.retry_at)
   ELSE: ''
 
 -- the default watcher: a phase whose invocation shows the pile
@@ -185,8 +185,7 @@ Teach.situations getter: concat([{'key': c.key, 'args': {'case': c.eid, 'key': c
 PROP Teach.lesson: text
 Teach.lesson on-setter teach-keep:
   WHEN this.lesson != None:
-    ('Lesson:' + this.args['key']) = SemText(text: this.lesson)
-    ('Lesson:' + this.args['key']).mention = True
+    ('Lesson:' + this.args['key']) = SemText(text: this.lesson, mention: True)
 
 -- the state the mind writes (each property is written once at birth or by a setter of this pack)
 PROP Case.kind: text

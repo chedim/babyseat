@@ -93,11 +93,13 @@ SemText.mention on-setter mention-spans:
       Span:of[this.skey]['p'][r['start']].armed = True
 
 Span.sentence_no getter: len([s for s in ${this.of}['sentences'] if s['start'] <= this.start]) - 1
+-- the key of the entity a span mentions: a `::` in the text would read as a peer's namespace (`membrane::Chat:main` is an entity of the class Chat, owned by the pack chat), so it is written `/`
+Span.ekey getter: replace(this.lemma, '::', '/')
 Span.target getter:
   WHEN this.classified != True: None
-  ELSE WHEN this.layer == 'word': Word:lemma[this.lemma]
-  ELSE WHEN this.layer == 'identifier': Identifier:name[this.lemma]
-  ELSE WHEN this.layer == 'path': Path:path[this.lemma]
+  ELSE WHEN this.layer == 'word': Word:lemma[this.ekey]
+  ELSE WHEN this.layer == 'identifier': Identifier:name[this.ekey]
+  ELSE WHEN this.layer == 'path': Path:path[this.ekey]
   ELSE: None
 
 -- the classified spans of this text, as rows; only while a mention is under way (a text that was mentioned, or never, reads nothing of the spans). It reads the spans the
@@ -106,7 +108,7 @@ Span.target getter:
 -- `mentioned` is the `mention` value last finished (written ONCE per mention, by `record-mentions`: a field write a round already made is refused, so the setter above does not reset it): a new value of `mention` is a mention under way again.
 SemText.mention_done getter:
   WHEN this.mention == None or this.mentioned == this.mention: []
-  ELSE: [{'id': s.layer + ':' + s.lemma, 'layer': s.layer, 'k': s.lemma, 'sent': s.sentence_no} for s in [Span:of[this.skey][r['l']][r['start']] for r in (this.mention_spans or [])] if s.forms != None and s.classified == True]
+  ELSE: [{'id': s.layer + ':' + s.lemma, 'layer': s.layer, 'k': s.ekey, 'sent': s.sentence_no} for s in [Span:of[this.skey][r['l']][r['start']] for r in (this.mention_spans or [])] if s.forms != None and s.classified == True]
 SemText.mention_table getter:
   WHEN this.mention_n == None or this.mention_n == 0 or len(this.mention_done) != this.mention_n: None
   ELSE: group_by(this.mention_done, 'id')
