@@ -35,3 +35,7 @@ Request.o_link getter: this.route == '/ui/link'
 Request.m_link getter: ['POST']
 -- no answer of its own: the request is held, and the driver writes `respond` (a getter that is None leaves the request open)
 Request.r_link getter: None
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP LinkAllow.done: bool
+PROP LinkAllow.prefixes: list of text

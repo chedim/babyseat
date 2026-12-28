@@ -18,3 +18,6 @@ Person.shut getter: {'read': [p['target'] for p in (this.deny or []) if p['verb'
 Boot.started on-setter people-groups:
   FOR g IN [g for g in [['admin', [{'verb': 'read', 'target': '*'}, {'verb': 'write', 'target': '*'}, {'verb': 'run', 'target': '*'}]], ['known', [{'verb': 'read', 'target': ''}]], ['strangers', [{'verb': 'read', 'target': 'Chat:'}, {'verb': 'write', 'target': 'Chat:'}]]] if ${'Group:' + g[0]}['eid'] == None]:
     ('Group:' + g[0]).allow = g[1]
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP Group.allow: list of object

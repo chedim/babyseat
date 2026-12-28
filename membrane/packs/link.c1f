@@ -122,3 +122,6 @@ LinkWrite.verdict getter: 'accept' if this.allowed else 'refused: no rule of the
 
 -- when the link first came up
 PROP Boot.lk_since: number
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP Peers.born: number

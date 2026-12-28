@@ -40,3 +40,7 @@ Placements.ids on-setter retire-stale:
   WHEN this.ids != None:
     FOR e IN [p.eid for p in instances('Placed') if p.eid not in this.ids]:
       (e).retire = True
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP Placements.born: number
+PROP Placed.names: list of text
