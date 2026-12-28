@@ -91,7 +91,7 @@ fn a_failing_property_opens_a_case_and_the_default_watcher_shows_the_pile_with_t
     assert!(s.contains("Box:1 needs you") && s.contains("Reason:"), "the first case in full: {s}");
     assert!(!s.contains("other"), "nothing else of the graph is shown: {s}");
     assert!(tool_names(&h, 1).is_empty(), "the request carries no tool at all: the answer is the function's return value");
-    assert!(shown(&h, 1).contains("reply") && shown(&h, 1).contains("phase"), "the page lists the OUT slots");
+    assert!(shown(&h, 1).contains("phase (object)") && !shown(&h, 1).contains("reply"), "the only OUT slot is phase: the default watcher has no reply exit");
     let sys = system(&h, 1);
     assert!(sys.len() < 400, "the system text is short: {} chars: {sys}", sys.len());
     for old in ["define(", "query(", "run(", "say(", "seven tools", "remove("] { assert!(!sys.contains(old), "{old} left in the system text: {sys}"); }
@@ -153,48 +153,6 @@ fn while_an_ask_is_out_the_pile_grows_and_the_next_ask_shows_all_of_it_with_what
     assert!(!h.exists(&req(3)), "a pile that did not change is not asked twice");
 }
 
-#[test]
-fn a_persons_unanswered_message_is_in_the_pile_and_the_slot_reply_answers_it() {
-    let (h, _c) = world(Some("claude"));
-    message(&h, "100-q1", "what is the price of box one?", T0 - 1.0);
-    assert_eq!(queue(&h), vec!["Case:m-100-q1"]);
-    assert_eq!(open_of(&h), json!(rid(1)));
-    assert!(shown(&h, 1).contains("what is the price of box one?"), "{}", shown(&h, 1));
-    answer(&h, &rid(1), vec![("reply", json!("It is 12."))]);
-    assert_eq!(h.get(CHAT, "unanswered"), J::Null, "the chat counts the message answered");
-    assert_eq!(h.get("Case:m-100-q1", "open"), json!(false));
-    let said: Vec<J> = h.get(CHAT, "members").as_array().cloned().unwrap_or_default();
-    assert_eq!(said.len(), 1, "one reply is attached to the chat");
-    assert_eq!(h.get(said[0].as_str().unwrap(), "text"), json!("It is 12."));
-    assert_eq!(h.get(said[0].as_str().unwrap(), "sent_by"), json!("reactor"));
-}
-
-#[test]
-fn a_reply_with_no_message_in_the_pile_reaches_no_one() {
-    let (h, _c) = world(Some("claude"));
-    failing_box(&h, "Box:1");
-    assert_eq!(open_of(&h), json!(rid(1)), "the pile is asked");
-    answer(&h, &rid(1), vec![("reply", json!("The class 'FaceCustom' cannot be adopted."))]);
-    assert_eq!(h.get("Phase:default", "made"), json!(1), "the answer was taken");
-    assert!(h.get(CHAT, "members").as_array().map(|a| a.is_empty()).unwrap_or(true), "nothing was said in the chat: {:?}", h.get(CHAT, "members"));
-}
-
-#[test]
-fn a_reply_is_named_by_the_time_of_its_ask_so_it_orders_between_the_messages() {
-    let (h, c) = world(Some("claude"));
-    message(&h, "1799999990000-q1", "first?", 1_799_999_990.0);
-    at_time(&c, 1_800_000_010.0);
-    h.pump();
-    answer(&h, &rid(1), vec![("reply", json!("one."))]);
-    let said: Vec<String> = h.get(CHAT, "members").as_array().cloned().unwrap_or_default().iter().map(|x| x.as_str().unwrap().to_string()).collect();
-    assert_eq!(said.len(), 1, "one reply: {said:?}");
-    let id = said[0].rsplit(":message:").next().unwrap().to_string();
-    let ms: u64 = id.split('-').next().unwrap().parse().unwrap_or_else(|_| panic!("the reply's id starts with its time in milliseconds: {id}"));
-    assert!(ms > 1_799_999_990_000 && ms <= 1_800_000_010_000, "after the message it answers, not after the clock: {id}");
-    assert!(id.as_str() < "1800000020000-q2", "the reply sorts before the person's next message: {id}");
-}
-
-/// a message case shows the message and what is needed to answer it, never the messages it is linked to (`prev`, `next`): through them the model read its own earlier replies and answered the old question again
 #[test]
 fn a_message_case_does_not_show_the_neighbouring_messages_of_the_chat() {
     let (h, _c) = world(Some("claude"));
@@ -319,4 +277,18 @@ fn the_page_of_the_default_watcher_lists_every_peer_that_has_a_purpose() {
     assert!(page.contains("PEERS"), "the page has the peers: {page}");
     assert!(page.contains("os: runs commands: write a Process with argv, see Help:os"), "{page}");
     assert!(!page.contains("quiet:"), "a peer with no purpose is not listed: {page}");
+}
+
+
+/// the default watcher has no reply exit (operator, 12-27): a person's message is in the pile, and an answer that names `reply` writes nothing to the chat
+#[test]
+fn a_persons_message_is_in_the_pile_and_the_default_watcher_has_no_reply_exit() {
+    let (h, _c) = world(Some("claude"));
+    message(&h, "100-q1", "what is the price of box one?", T0 - 1.0);
+    assert_eq!(queue(&h), vec!["Case:m-100-q1"]);
+    assert!(shown(&h, 1).contains("what is the price of box one?"), "{}", shown(&h, 1));
+    assert!(!shown(&h, 1).contains("reply"), "the page offers no reply: {}", shown(&h, 1));
+    answer(&h, &rid(1), vec![("reply", json!("It is 12."))]);
+    assert!(h.get(CHAT, "unanswered") != J::Null, "no exit answered the message: it is still unanswered");
+    assert!(h.get(CHAT, "members").as_array().map(|a| a.is_empty()).unwrap_or(true), "nothing was written to the chat");
 }
