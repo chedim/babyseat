@@ -244,3 +244,12 @@ PROP Heard.at: number
 PROP Heard.novec: bool
 PROP Heard.vec: list of number
 PROP Heard.of: text
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP Heard.flog: list of number
+PROP Heard.plog: any
+PROP Heard.head_guess: text
+PROP Heard.model_guess: text
+PROP Heard.earned: bool
+PROP Heard.truth: text
+PROP VoiceHead.w: object

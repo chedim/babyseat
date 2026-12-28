@@ -195,3 +195,12 @@ PROP Request.ha_sent: bool
 -- state this pack writes
 PROP HaCall.claimed: object
 PROP HaCall.result: object
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP HaCall.claim_log: list of object
+PROP HaCall.finish_log: list of object
+PROP HaCatalog.entities: any
+PROP HaCatalog.services: any
+PROP HaCatalog.received: object
+PROP HaAllow.services: list of text
+PROP HaAllow.entities: list of text

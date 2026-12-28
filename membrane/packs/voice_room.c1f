@@ -86,3 +86,9 @@ Request.vr_reply getter:
 
 -- the voice client the request wrote
 PROP Request.vr_written: bool
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP VoiceClient.kind: text
+PROP VoiceClient.mic: text
+PROP VoiceClient.out: text
+PROP VoiceClient.on: bool
