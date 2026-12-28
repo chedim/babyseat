@@ -178,11 +178,18 @@ Default.job on-setter default-define:
     ('Pack:' + ${this.job}['k']).text = 'PACK ' + ${this.job}['k'] + ' 1\n' + join(concat(['IMPORT ' + p for p in this.imports], [${this.job}['c1f']]), '\n')
     ('Phase:' + ${this.job}['k']) = Phase(kname: ${this.job}['k'], factory: True)
     ('Phase:' + ${this.job}['k']).parents = ['cls:' + lower(${this.job}['k']), 'cls:phase']
-    ('Made:' + ${this.job}['k']) = Made(klass: ${this.job}['k'], full: ${this.job}['py'], head: 1 + len(this.imports), at: clock)
--- a text with a problem is told in the next page, as one line of the classes the model made
+    ('Made:' + ${this.job}['k']) = Made(klass: ${this.job}['k'])
+    ('Made:' + ${this.job}['k']).full = ${this.job}['py']
+    ('Made:' + ${this.job}['k']).head = 1 + len(this.imports)
+    ('Made:' + ${this.job}['k']).problem = None
+    ('Made:' + ${this.job}['k']).at = clock
+-- a text with a problem is told in the next page, as one line of the classes the model made; a class answered again under its name has its line written again (a constructor on an existing entity writes nothing)
 Default.problem on-setter default-refuse:
   WHEN this.problem != None and this.tr['why'] != None:
-    ('Made:' + this.k) = Made(klass: this.k, full: this.py, problem: this.problem, at: clock)
+    ('Made:' + this.k) = Made(klass: this.k)
+    ('Made:' + this.k).full = this.py
+    ('Made:' + this.k).problem = this.problem
+    ('Made:' + this.k).at = clock
   ELSE WHEN this.problem != None:
     ('Made:invalid-' + replace(this.eid, ':', '-')) = Made(klass: 'invalid', problem: this.problem, at: clock)
 
