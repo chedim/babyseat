@@ -50,7 +50,13 @@ Case.gl getter: [x for x in [[g.eid for g in instances('Getter') if lower(g.eid)
 Case.gid getter: this.gl[0][0] if (this.kind == 'error' and len(this.gl) > 0) else None
 Case.rprops getter: [p for p in (meta(this.target)['properties'] if meta(this.target) is Dict else []) if p != 'parents' and p != 'failed' and p != 'refused' and not (p in keys(this.fails)) and not (this.kind == 'message' and (p == 'prev' or p == 'next'))]
 -- the pack of the failing getter, when it is the model's own: its text is what the model fixes
-Case.pack_text getter: str(${'Pack:' + str(${this.gid}['pack'])}['text']) if (this.gid != None and ${'Pack:' + str(${this.gid}['pack'])}['text'] != None) else None
+Case.pack_c1f getter: join([ln for ln in split(str(${'Pack:' + str(${this.gid}['pack'])}['text']), '\n') if not startswith(ln, 'PACK ') and not startswith(ln, 'IMPORT ')], '\n') if (this.gid != None and ${'Pack:' + str(${this.gid}['pack'])}['text'] != None) else None
+-- the Python of that class: as the model wrote it, else its c1f shown as Python (the c1f itself when it cannot be)
+Case.made_py getter: ([m.full for m in instances('Made') if m.full != None and m.problem == None and lower(m.klass) == lower(str(${this.gid}['pack']))] or [None])[0] if this.gid != None else None
+Case.pack_text getter:
+  WHEN this.made_py != None: this.made_py
+  ELSE WHEN this.pack_c1f != None: [(this.pack_c1f if r is Error else r) for r in [c1f_to_py(this.pack_c1f)]][0]
+  ELSE: None
 -- THE CASE AS SOURCE (docs/mind.md): the model reads cliffhanger, no prose. A reason is a quoted text; the target is its constructor line; what is true now is a write line
 Case.qr getter: '"' + replace(replace(replace(str(this.reason), '\\', '\\\\'), '"', '\\"'), '\n', '\\n') + '"'
 Case.ctor getter: this.target + ' = ' + str(${this.target}['cls']) + '(' + join([p + ': ' + (('"' + replace(replace(replace(str(${this.target}[p]), '\\', '\\\\'), '"', '\\"'), '\n', '\\n') + '"') if ${this.target}[p] is Text else str(${this.target}[p])) for p in this.rprops], ', ') + ')'
@@ -75,9 +81,11 @@ Made.klass getter: replace(this.eid, 'Made:', '')
 Made.text getter: after(str(${'Pack:' + this.klass}['good_text']), '\n') if ${'Pack:' + this.klass}['good_text'] != None else None
 
 -- what the engine said of a class the model wrote, as source: a refused text is the class as written, then the engine's reason as a write line; a class that loaded is `Pack:<class>.loaded = True`
-Made.qe getter: '"' + replace(replace(replace(str(this.problem or ${'Pack:' + this.klass}['error']), '\\', '\\\\'), '"', '\\"'), '\n', '\\n') + '"'
+-- the engine's reason names the lines of the c1f behind the seat's header: the model is told the lines of its own Python
+-- the engine's reason names the lines of the c1f behind the seat's header: the model is told the lines of its own Python (one getter: a page that builds on a chain of getters showed a stale value at the moment of the ask)
+Made.qe getter: '"' + replace(replace(replace(py_error(str(this.full), str(this.problem or ${'Pack:' + this.klass}['error']), this.head or 0) if (this.problem == None and this.full != None) else str(this.problem or ${'Pack:' + this.klass}['error']), '\\', '\\\\'), '"', '\\"'), '\n', '\\n') + '"'
 Made.line getter:
-  WHEN this.problem != None: 'Pack:' + this.klass + '.error = ' + this.qe
+  WHEN this.problem != None: join(concat([str(this.full)] if this.full != None else [], ['Pack:' + this.klass + '.error = ' + this.qe]), '\n')
   ELSE WHEN ${'Pack:' + this.klass}['error'] != None: join(concat([str(this.full)] if this.full != None else [], ['Pack:' + this.klass + '.error = ' + this.qe], ['Pack:' + this.klass + '.loaded = True'] if ${'Pack:' + this.klass}['good_text'] != None else []), '\n')
   ELSE: 'Pack:' + this.klass + '.loaded = ' + ('True' if ${'Pack:' + this.klass}['good_text'] != None else 'False')
 
@@ -121,7 +129,7 @@ Mind.note getter:
 
 -- the default watcher: a phase whose invocation shows the pile
 Default.purpose getter: 'The pile below is what no phase covers: failed properties, failed futures, refused writes and messages from people. Close it: write a phase for a kind of case (slot phase).'
-Default.slotdoc getter: ['phase (object): {"class": a name of letters, digits and _, "text": the getters and setters of a class that extends Phase, with a situations getter that lists what needs a run}']
+Default.slotdoc getter: ['phase (object): {"class": a name of letters, digits and _, "text": a Python class that extends Phase (Pydantic, Django ORM, APScheduler), with a situations property that lists what needs a run}']
 -- the slots of the page: what the model may set
 Default.slots getter: ['phase']
 Default.first getter: ${'Mind:main'}['first']
@@ -145,29 +153,37 @@ PROP Default.phase: object
 
 -- the slot `phase`: a class of the model's own; the class and its pack share the name; the seat adds the `PACK` line, the engine checks the text and the factory `Phase:<class>` makes the invocations
 Default.k getter: str(this.phase['class'] or '') if this.phase != None else ''
--- the seat writes the PACK line: a line of that kind in the model's text (in any case) is dropped
-Default.t getter: join([ln for ln in split(str(this.phase['text'] or ''), '\n') if not startswith(lower(ln), 'pack ')], '\n') if this.phase != None else ''
+-- the model writes PYTHON (cliffvm:docs/python-c1f.md); `py_to_c1f` makes the c1f of it, or an Error that says what it refused (line and column in the model's text). The refusal is read inside a comprehension, so it is a value of this getter and no failure of the entity
+Default.py getter: str(this.phase['text'] or '') if this.phase != None else ''
+Default.tr getter: [{'c1f': (None if r is Error else r), 'why': (str(why(r)) if r is Error else None)} for r in [py_to_c1f(this.py)]][0] if strip(this.py) != '' else {'c1f': '', 'why': None}
+-- the seat writes the PACK line: a line of that kind in the c1f (in any case) is dropped
+Default.t getter: join([ln for ln in split(str(this.tr['c1f'] or ''), '\n') if not startswith(lower(ln), 'pack ')], '\n')
+-- the packs of the seat the model's class may name (it imports them all: the model writes no IMPORT)
+Default.imports getter: [p for p in ${'Mind:main'}['base_packs']]
 -- the first word of every line of the text that starts a definition (a `PROP` line names its class by its second word)
 Default.heads getter: [words(ln)[1] if (words(ln)[0] == 'PROP' and len(words(ln)) > 1) else words(ln)[0] for ln in split(this.t, '\n') if len(words(ln)) > 0 and not startswith(ln, ' ') and not startswith(ln, '--')]
 Default.foreign getter: [x for x in this.heads if '.' in x and lower(before(x, '.')) != lower(this.k)]
 Default.problem getter:
   WHEN this.phase == None: None
   ELSE WHEN this.k == '' or ' ' in this.k or ':' in this.k or '.' in this.k: 'phase needs class: one name of letters, digits and _'
-  ELSE WHEN strip(this.t) == '': 'phase needs the text of the class'
+  ELSE WHEN strip(this.py) == '': 'phase needs the text of the class'
   ELSE WHEN lower(this.k) in ${'Mind:main'}['base_packs']: this.k + ' is the name of a pack of the seat (a pack you did not make): the classes of the seat stay as they are, so make a class of your own with another name'
+  ELSE WHEN this.tr['why'] != None: this.tr['why']
   ELSE WHEN len(this.foreign) > 0: 'the text defines ' + this.foreign[0] + ', a property of another class: one phase is one class, ' + this.k
   ELSE: None
 -- the class to write, once the text has no problem; the setters act on these getters (a setter sees the getters as they were before its own write)
-Default.job getter: {'k': this.k, 'full': 'PACK ' + this.k + ' 1\n' + this.t} if (this.phase != None and this.problem == None) else None
+Default.job getter: {'k': this.k, 'py': this.py, 'c1f': this.t} if (this.phase != None and this.problem == None) else None
 Default.job on-setter default-define:
   WHEN this.job != None:
-    ('Pack:' + ${this.job}['k']).text = ${this.job}['full']
+    ('Pack:' + ${this.job}['k']).text = 'PACK ' + ${this.job}['k'] + ' 1\n' + join(concat(['IMPORT ' + p for p in this.imports], [${this.job}['c1f']]), '\n')
     ('Phase:' + ${this.job}['k']) = Phase(kname: ${this.job}['k'], factory: True)
     ('Phase:' + ${this.job}['k']).parents = ['cls:' + lower(${this.job}['k']), 'cls:phase']
-    ('Made:' + ${this.job}['k']) = Made(klass: ${this.job}['k'], full: ${this.job}['full'], at: clock)
+    ('Made:' + ${this.job}['k']) = Made(klass: ${this.job}['k'], full: ${this.job}['py'], head: 1 + len(this.imports), at: clock)
 -- a text with a problem is told in the next page, as one line of the classes the model made
 Default.problem on-setter default-refuse:
-  WHEN this.problem != None:
+  WHEN this.problem != None and this.tr['why'] != None:
+    ('Made:' + this.k) = Made(klass: this.k, full: this.py, problem: this.problem, at: clock)
+  ELSE WHEN this.problem != None:
     ('Made:invalid-' + replace(this.eid, ':', '-')) = Made(klass: 'invalid', problem: this.problem, at: clock)
 
 -- the seat started: the pile has its default watcher, whose count of invocations is kept across restarts (the keys of the earlier ones are not used again); an ask that was out has no request any more, so its invocation is lost and the pile is asked again
@@ -194,6 +210,7 @@ PROP Case.prop: text
 PROP Case.at: number
 PROP Made.klass: text
 PROP Made.full: text
+PROP Made.head: number
 PROP Made.problem: text
 PROP Made.at: number
 PROP Mind.started: number
