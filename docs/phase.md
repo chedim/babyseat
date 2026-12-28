@@ -4,6 +4,25 @@ Built (this slice): the pack `membrane/packs/phase.c1f` (the name `phase` is a p
 
 The idea (the operator's, 12-27): what the model needs to know about a process lives in the pipeline, not in the model. A **phase** is an ordinary class: a getter that looks back (what is in hand, what the model is shown), ONE model call, a setter that looks forward (what the answer does), and a getter that says whether the step worked. The strong model writes a phase once, after a case that no phase fits has woken it; a small model then runs it every time. Nothing here is a router or a registry: a phase is found the way every class is, and what one phase writes is what the next phase's `when` reads.
 
+## Design, not built (operator, 2026-12-27): a phase is a temporal bridge from getters to setters
+
+Status: design, branch `main`. What is below this section is the first slice that IS built (a class with `when`, `page`, `answer`, `done`); this design replaces it, and the built slice goes when this one is built.
+
+A **phase** is a bridge across time between two sets:
+- **`reads`**: a set of getters. They are the past and the present; their current values are the page the model is shown.
+- **`writes`**: a set of setters. They are the future; their signatures are what the model fills in, and its answer is calls on them.
+- **The bridge**: ONE model call, from the values of `reads` to calls on `writes`.
+
+A phase has no code of its own and no free `answer` text to parse: it says what is looked at and what may be done, and the page is rendered from those two lists. The model writes a phase by choosing the two lists (the index of what the graph can do is the list of its setters and getters, and a phase is made of them).
+
+**Routing is free.** A setter in `writes` changes a property, which changes a getter that another phase has in its `reads`; chaining is two phases that share a value, and no phase names the next one. There is no `target` argument, no `exits`/`default` table, no `input` the seat writes and no reachability check: a setter nobody writes to never runs.
+
+**No tools.** In this mode the model has no `query`/`read`/`write`/`run`/`say`/`define`; it gets a page and answers with calls on the `writes` of the phase. Writing a new phase is itself a phase (its setter makes a phase), the first one the pack ships: it takes any case no phase takes. The reply to a person is a setter on the chat in some phase's `writes`, not a tool.
+
+**Cases.** A case stays the entity that `mind` makes from a failed property (docs/mind.md); the open decisions are below.
+
+**Not decided** (each is the operator's): what `when` is (my lean: the getters of `reads` hold); what `done` is (a getter among the reads that the setters change); how a set of cases becomes one page (a phase reads all open cases its `when` holds for: one ask per wake, not per case); whether an unhandled kind wakes the strong model at all; the one model per phase.
+
 ## The base class `Phase`
 `Phase:<name>` is an entity of class `Phase`; a phase is made by writing a class of its own (`define`, docs/mind.md) and adopting that entity. The model's class comes first in the entity's class list and `Phase` behind it, so the model overrides only what changes and `super.<prop>` reaches the base, as for every class it makes (docs/cliffvm.md, "multi-class": the class list is searched nearest first, the first `WHEN` that holds wins, an `ELSE` ends the search).
 
