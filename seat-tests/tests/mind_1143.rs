@@ -390,6 +390,26 @@ fn a_class_the_engine_refuses_is_asked_again_with_its_reason() {
     assert!(shown(&h, 2).contains("declared twice"), "and the page says why: {}", shown(&h, 2));
 }
 
+/// the model answers the SAME class name again, and the text is refused for another reason: the class's line carries the NEW reason and the pile is asked again (live 12-28: the first refusal stayed on `Made:<class>` for ever, the later answers were refused in silence and the watcher sat idle with the message unanswered)
+#[test]
+fn a_class_answered_again_with_another_refusal_shows_the_new_reason_and_is_asked_again() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    let a = "class Bad(Phase):\n    @property\n    def situations(self):\n        return list([])\n";
+    let b = "class Bad(Phase):\n    @property\n    def situations(self):\n        return [].order_by('x')\n";
+    answer(&h, &rid(1), vec![("phase", json!({"class": "Bad", "text": a}))]);
+    let key = format!("x-Bad-{}", (h.get("Made:Bad", "at").as_f64().unwrap() * 1000.0) as i64);
+    answer(&h, &teach_rid(&key), vec![("lesson", json!("a list is written with brackets"))]);
+    assert!(h.exists(&req(2)), "the first refusal asks again");
+    answer(&h, &rid(2), vec![("phase", json!({"class": "Bad", "text": b}))]);
+    let problem = h.get("Made:Bad", "problem").to_string();
+    assert!(problem.contains("order_by"), "the class's refusal is the latest one: {problem}");
+    let key2 = format!("x-Bad-{}", (h.get("Made:Bad", "at").as_f64().unwrap() * 1000.0) as i64);
+    answer(&h, &teach_rid(&key2), vec![("lesson", json!("a method is a function"))]);
+    assert!(h.exists(&req(3)), "the new refusal is news: the pile is asked a third time");
+    assert!(shown(&h, 3).contains("order_by"), "and the page says why: {}", shown(&h, 3));
+}
+
 /// the model is told who it is and what it is (operator, 12-28: the prompt "that was telling Memo who it is and what it is"): the system text of every phase says so; the reactor's text went with the reactor
 #[test]
 fn the_launch_fact_seat_name_is_the_name_the_system_text_gives_the_model() {
