@@ -759,3 +759,6 @@ Boot.old_rounds on-setter sweep-old-rounds:
   WHEN this.old_rounds != None:
     FOR r IN this.old_rounds:
       (r).retire = True
+
+-- the rounds this reactor has made (the request id of the next one counts from it)
+PROP Reactor.n: number

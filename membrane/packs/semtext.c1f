@@ -47,3 +47,6 @@ Span.text getter: head(tail(${this.of}['text'], len(${this.of}['text']) - this.s
 -- the lemma of a span: the form a word is counted under. Lowercase only, no stemming (operator decision); a CLASS of the span changes it
 -- (mentions.c1f: `SemPlural.lemma`), nearest class first.
 Span.lemma getter: lower(this.text)
+
+-- the term a text is the seed of (a mood phrase or a field term: the name of the seed it embeds to)
+PROP SemText.term: text
