@@ -42,3 +42,7 @@ RecallPart.words getter:
 Boot.started on-setter seed-recall:
   WHEN ${'membrane::Banner:recall'}['seeded'] != True:
     membrane::Banner:recall = RecallPart(seeded: True)
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP RecallPart.latest: text
+PROP RecallPart.waiting: list of text

@@ -16,3 +16,6 @@ FaceData.of on-setter seed-characters:
   WHEN this.of == 'main':
     FOR n IN keys(this.chars):
       ('Character:' + n) = Character(name: n, data: this.chars[n])
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP Character.data: object
