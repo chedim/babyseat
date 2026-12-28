@@ -295,6 +295,3 @@ MdClock.late on-setter md-clock-revert:
       (${d}['eid']).text = 'Copy'
       (${d}['live']).text = ''
     this.due = [d for d in this.due if this.tick - ${d}['at'] < this.hold]
-
--- state this pack writes
-PROP DomNode.copy: object

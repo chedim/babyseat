@@ -360,7 +360,3 @@ Fetch.sv on-setter shell-signout-done:
     ('DomNode:shell:root').reload = True if ${this.sv}['ok'] else None
     ('DomNode:shell:error').hidden = ${this.sv}['ok'] == True
     ('DomNode:shell:error').text = '' if ${this.sv}['ok'] else 'Sign out did not work: ' + str(${this.sv}['why'])
-
--- state this pack writes
-PROP Shell.polling: bool
-PROP Shell.seq: number

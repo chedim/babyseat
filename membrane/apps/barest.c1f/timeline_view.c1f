@@ -335,10 +335,3 @@ Panel.picked on-setter timeline-panel-pick:
   WHEN this.owner == 'timeline' and this.picked != None and ${'Nav:field'}['title'] != None:
     ('Scene:field').selected = this.picked
     ('Shell:main').view = 'field'
-
--- state this pack writes
-PROP TimelineView.back: number
-PROP TimelineView.last: number
-PROP TimelineView.seq: number
-PROP TimelineView.span: number
-PROP TimelineView.polling: bool
