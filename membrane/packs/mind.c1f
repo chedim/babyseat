@@ -110,10 +110,10 @@ Default.slotdoc getter: ['phase (object): {"class": a name of letters, digits an
 Default.slots getter: ['phase', 'reply']
 Default.first getter: ${'Mind:main'}['first']
 
--- every beacon, always: the index of what the graph offers
-Default.beacons getter: [str(b.line) for b in instances('Beacon') if b.line != None]
+-- every peer that says what it offers, always: the index of what the graph offers
+Default.peers getter: [replace(p.eid, 'Peer:', '') + ': ' + str(p.purpose) + ', see ' + str(p.help) for p in instances('Peer') if p.purpose != None]
 Default.made_lines getter: [m.line for m in instances('Made')]
-Default.page getter: join(concat(['DEFAULT', this.purpose, 'FIRST CASE', str(${this.first}['view'])], ['PILE'], ${'Mind:main'}['lines'], ['BEACONS'] if len(this.beacons) > 0 else [], this.beacons, ['MADE'] if len(this.made_lines) > 0 else [], this.made_lines, ['HELP'], [str(${'Help:phase'}['text'] or '')], ['OUT'], this.slotdoc, ['NEW SINCE THE LAST ASK'] if len(this.args['new'] or []) > 0 else [], [str(${q}['kind']) + ' ' + str(${q}['target']) + ': ' + str(${q}['reason']) for q in (this.args['new'] or [])]), '\n')
+Default.page getter: join(concat(['DEFAULT', this.purpose, 'FIRST CASE', str(${this.first}['view'])], ['PILE'], ${'Mind:main'}['lines'], ['PEERS'] if len(this.peers) > 0 else [], this.peers, ['MADE'] if len(this.made_lines) > 0 else [], this.made_lines, ['HELP'], [str(${'Help:phase'}['text'] or '')], ['OUT'], this.slotdoc, ['NEW SINCE THE LAST ASK'] if len(this.args['new'] or []) > 0 else [], [str(${q}['kind']) + ' ' + str(${q}['target']) + ': ' + str(${q}['reason']) for q in (this.args['new'] or [])]), '\n')
 -- the invocation to make: when the model is there, the pile is not empty and this pile was not asked
 Default.situations getter:
   WHEN this.factory != True: []
