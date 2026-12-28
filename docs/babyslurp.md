@@ -51,7 +51,7 @@ One more getter, `SlurpSession.parse_<harness>`, and one arm `SlurpSession.raw g
 
 ## Not built yet (what is missing)
 - Polling. `Cron:<x>.fired` could write `go` (the pm app's standup does the same with a chat message), but the sidecar seat declares no cron peer; with one, `Cron.fired on-setter` writing `Slurp:<x>.go` is the whole job. Until then a person or Claude writes `go`.
-- Loading the app on a `seat-launcher` seat: the launcher loads only the barest app. A seat started with `cliffvm run <packs> membrane/apps/barest.c1f membrane/apps/babyslurp.c1f` has it; on a launcher seat the packs are written to `Pack:<name>` (Help:packs).
+- Loading the app on a `seat-launcher` seat: the launcher loads only the barest app. A seat started with `cliffvm run <packs> membrane/apps/barest.c1f membrane/apps/babyslurp.c1f` has it; on a launcher seat the packs are written to `Pack:<name>`.
 - Other harnesses, a sessions filter by date, the `ai-title` line of Claude Code as the title.
 
 ## Tests

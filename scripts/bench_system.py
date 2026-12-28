@@ -1,7 +1,7 @@
 #!/usr/bin/env python3 -I
 """End-to-end (REAL model in the loop) pilot on an EMPTY cliffvm seat, docs/bench-system-pilot.md (#1143).
 
-System under test: the barest app as shipped (default doctrine, default banner, Help entities, the tools), the real `claude` CLI through the
+System under test: the barest app as shipped (default doctrine, default banner, the tools), the real `claude` CLI through the
 operator's login (--fact chat_auth=login; ANTHROPIC_API_KEY is removed from the seat's environment, never read, printed or stored), an empty store.
 Nothing is edited for the bench. One real turn at a time; private seat on `--port 0` (never 4096); the release cliffvm binary.
 

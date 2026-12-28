@@ -17,12 +17,11 @@ Everything that follows is one of: a table entry (define once), a reference (cal
 
 | piece | what it does for the channel | where |
 |---|---|---|
-| a getter, a method, a port (`Command`, `Channel`) | a table entry: defined once, then a short reference (`entity_read X.report`, `Command:git.run {args}`) | `Help:c1f`, `proc.c1f`, `cliffvm:src/channel.rs` |
+| a getter, a method, a port (`Command`, `Channel`) | a table entry: defined once, then a short reference (`entity_read X.report`, `Command:git.run {args}`) | `proc.c1f`, `cliffvm:src/channel.rs` |
 | `Channel` | a port that stays open: state lives in the program, so a send carries only the new input and a receipt only the new output | `docs/cliffvm.md`, "Channels" |
 | `match` with `count`, `collect`, `sum`, grouping | the question travels, not the rows | `docs/cliffvm.md`, "`match`" |
-| a verb | a table entry with a name: a read verb is a getter, a do verb a setter in front of a port, and it describes itself; a convention taught in `Help:c1f` ("Verbs: a shortcut you name"), no class or pack ships for it | `Help:c1f` |
 | a cached lazy getter (`lazy cached`) | a table entry kept consistent: a change of anything it read drops it, and the next read computes it again | `docs/cliffvm.md`, "Lazy getters" |
-| the banner and recall | the history, compressed and lossy: what is kept is the lines closest to the ask | `Help:semtext` |
+| the banner and recall | the history, compressed and lossy: what is kept is the lines closest to the ask | `docs/semtext-and-legs.md` |
 | unloading from memory | the table's hot part kept small (memory only; nothing on disk is aged out) | `docs/cliffvm.md`, "EAGER UNLOAD" |
 
 Consistency is the part that makes the rest safe: a reference to a stale entry corrupts the message, so a cached value must be dropped when what it read changes. That is why a cached getter keeps its read set and why the unload rule is "nothing a getter kept is wrong after an unload".

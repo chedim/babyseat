@@ -7,7 +7,7 @@ VIRTUAL Span
 --   sentences words identifiers paths urls numbers
 --                the layers: `[{start, end, text}]`, offsets in chars, each recomputed when `text` changes. They are getters over the
 --                native tokenizer (`spans`, docs/c1f-stdlib.md): the tokenizer is INTERNAL to this pack: a model reads these properties
---                and never calls `spans` itself (Help:semtext does not teach it).
+--                and never calls `spans` itself.
 -- STORAGE: the default, lazy. A body is stored and loaded when it is first referenced, like the message it belongs to; making it RESIDENT would load
 -- every text ever said at start.
 -- The span ENTITIES (virtual children of the text) are in the same pack, below.

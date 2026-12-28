@@ -1,6 +1,6 @@
 //! The shipped model-facing text is domain-neutral (#1120, operator 2026-11-11; the Python tests that pinned it went with the Python seat, #1143).
 //! babyseat is a general tool (a boat, a trip, a home, research); code is one domain among them. The texts the model reads on its own seat:
-//! the Help topics, the doctrine the chat turn sends, and the default banner. They name no product and no software-only example. The
+//! the doctrine the chat turn sends, and the default banner. They name no product and no software-only example. The
 //! rules are the ones `tests/test_neutral_doctrine_1120.py` enforced (the CODE_ONLY phrases), plus the product names.
 use std::path::PathBuf;
 
@@ -9,7 +9,6 @@ fn repo() -> PathBuf { std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..
 /// the phrases of a software project's day (a review, a build): examples must work for a boat or a trip too
 const CODE_ONLY: [&str; 10] = ["issue link", "issue to build", "PR head", "its CI", "CI going green", "CI takes", "pull request", "pytest", "unit test", "git commit"];
 /// the seat's own brand and the coding clients: the model's text is about its field and its work, not about the product it runs in
-/// (a home system such as Home Assistant is a DOMAIN the seat may serve, so Help:ha and the topic list name it)
 const PRODUCTS: [&str; 3] = ["babyseat", "opencode", "Claude Code"];
 
 /// (name, text) of every shipped model-facing text

@@ -1,6 +1,6 @@
 # Settings: the rows, the write door and the feed (BUILT, #1143)
 
-Status: built and tested. The server side is `membrane/packs/settings.c1f` (tests `seat-tests/tests/settings_1143.rs`, the model's page `Help:settings`). The page has no Settings window: the Now page is the only
+Status: built and tested. The server side is `membrane/packs/settings.c1f` (tests `seat-tests/tests/settings_1143.rs`). The page has no Settings window: the Now page is the only
 interface of the page (docs/ui-rebuild-plan.md), and a setting changes through the write door below (`entity_write` of `Setting:<id>.set`, by the model or by a person's tool, docs/entity-api.md). The only window
 that writes settings is the first-use wizard (below), for the chat's model and the name. The design questions this page once carried were answered by the operator on 2026-11-14 and are recorded as the rules below.
 

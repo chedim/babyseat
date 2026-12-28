@@ -53,18 +53,6 @@ fn a_reply_to_a_pack_target_loads_its_text_and_a_refused_text_comes_back_as_its_
 }
 
 #[test]
-fn a_pack_target_shows_the_c1f_help_and_another_target_does_not() {
-    let h = host();
-    h.born("Help:c1f", "Help", props(json!({"text": "HOW TO WRITE C1F"})), "person");
-    h.born("Pack:mine", "Pack", props(json!({})), "person");
-    h.born("Reactor:1", "Reactor", props(json!({})), "person");
-    target(&h, "Pack:mine");
-    assert!(prompt(&h).contains("\nHELP HOW TO WRITE C1F"), "{}", prompt(&h));
-    target(&h, "Reactor:1");
-    assert!(!prompt(&h).contains("HELP"), "{}", prompt(&h));
-}
-
-#[test]
 fn the_owners_fields_are_not_shown_to_the_model_when_the_target_is_the_reactor() {
     let h = host();
     h.born("Reactor:1", "Reactor", props(json!({"server": "claude", "settings": {"max_new": 7}, "mood": "calm"})), "person");

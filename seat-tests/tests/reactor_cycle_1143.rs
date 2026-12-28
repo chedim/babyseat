@@ -555,7 +555,7 @@ fn the_arguments_that_name_an_entity_a_property_or_a_model_get_the_values_the_gr
     staged(&h);
     let sug = |h: &Host| h.get("Reactor:1", "ssug");
     assert_eq!(h.get("Reactor:1", "sname"), json!("examine"));
-    assert_eq!(sug(&h), json!(["Reactor:1, Help:index"]), "examine: the entities the question shows, and the help index");
+    assert_eq!(sug(&h), json!(["Reactor:1"]), "examine: the entities the question shows");
     say(&h, "Reactor-1-1", full("examine"));
     assert_eq!(sug(&h), json!(["", "Peer:claude"]), "think: no suggestion for the topic, the staged peers for the model");
     say(&h, "Reactor-1-2", full("think"));

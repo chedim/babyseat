@@ -1,8 +1,0 @@
-PACK pm_help 1
-IMPORT boot 1
-IMPORT help 1
--- THE APP'S HELP TOPIC FOR MEMO: `Help:pm` is the markdown file `help/pm.md` of this app's folder (the barest app's `help.c1f` does the same for its own topics; the folder is the app_dirs entry named `pm.c1f`).
--- The topic is listed in the structure banner with the others (the Help topics by name), so the model finds it without an edit of the barest `Help:index`.
-Boot.started on-setter pm-seed-help:
-  ALWAYS:
-    Help:pm.file = ([d for d in (this.app_dirs or []) if endswith(d, 'pm.c1f')] or ['.'])[0] + '/help/pm.md'

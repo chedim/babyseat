@@ -206,7 +206,7 @@ SemText.ask_vecs getter:
 
 -- ---- MEMORY: the model's own notes, and what a note reminds of (#1143) -----------------------------------------------------------------
 -- `Memory:<id>.text = "..."` (entity_write, or a pack's `Memory:<id> = Memory(text: ...)`) makes a SemText that is mentioned at once and whose write answers with
--- WHAT IT REMINDS OF: `reminds` (a getter of SemText, so a Memory, a message's body and a help page read it alike; a Memory's `associations` is its alias), ONE short text (a header that says it is context, not instructions, then a line per association), read by the reply
+-- WHAT IT REMINDS OF: `reminds` (a getter of SemText, so a Memory and a message's body read it alike; a Memory's `associations` is its alias), ONE short text (a header that says it is context, not instructions, then a line per association), read by the reply
 -- of the write (door_tools.c1f `rx_lines`) in place of the reactions of the round (a note's reactions are the spans of its words: noise).
 --   * A Memory differs from a SemText in that its recall is always asked for (`asked`) and its call always made (`recall_on`) and its own embedding call (above; its own entity `Fetch:recall:note:<key>`, so two notes written
 --     close together never share one) embeds its SENTENCES (`ask_input`, at most the queue's batch of 64): the call writes the note's sentence `Vector`s (packs/embed.c1f

@@ -4,7 +4,7 @@
 
 ## What exists today
 
-- **Packs and apps.** A pack is a `.c1f` file whose first lines may say `PACK <name> <version>` and `IMPORT <pack> <major>` (docs/c1f-layers.md). An app is a folder `<name>.c1f/` of packs with data, UI and help, and it is one layer (docs/c1f-layers.md). A layer can override only what it imports.
+- **Packs and apps.** A pack is a `.c1f` file whose first lines may say `PACK <name> <version>` and `IMPORT <pack> <major>` (docs/c1f-layers.md). An app is a folder `<name>.c1f/` of packs with data and UI, and it is one layer (docs/c1f-layers.md). A layer can override only what it imports.
 - **Loading.** The seat loads its apps from its apps folders at boot. Packs written at run time as `Pack:` entities load on the fly; they are not yet spread across VMs by capability.
 - **Distribution.** The seat's packaging and install lanes distribute the WHOLE seat (the dist folder, the launcher, the Home Assistant component). There is no way to add one app from a source address.
 

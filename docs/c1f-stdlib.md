@@ -41,7 +41,7 @@ and a fact marked `wired` must be written by the launcher (cli.rs, host.rs, `scr
 `[{start, end, text}]`, the layer's spans sorted and non-overlapping, `start`/`end` in chars (the unit of `len`, `head`, `tail`), `text`
 the surface. `layer` is one of `sentence word identifier path url number`; another name is an error that lists them. Typed
 `List(Dict)`; a pack cannot do this itself (UAX #29 tables are compiled in). `Msg.sents getter: spans(this.text, 'sentence')`.
-It is INTERNAL: only the SemText pack (`membrane/packs/semtext.c1f`) calls it, and a model reads a text's `sentences`, `words`, ... properties instead (`Help:semtext`, which never teaches `spans`).
+It is INTERNAL: only the SemText pack (`membrane/packs/semtext.c1f`) calls it, and a model reads a text's `sentences`, `words`, ... properties instead.
 There is no `slice` builtin: a span's `text` is already cut, and `head(tail(t, len(t) - start), end - start)` cuts by offsets when a
 pack holds only the offsets.
 
@@ -111,7 +111,7 @@ A new builtin needs the operator's approval; it is an arm of `call` and a name i
 - Lists are vectors: `+ - * /` on lists are element-wise and return floats; a length-1 list or a number broadcasts, so
   `[1] * N` is the vector `[N]` (not N ones) and `[x + 1 for x in [1] * N]` is `[N + 1.0]`; lengths that do not match (neither 1)
   are an error. There is no list repetition and no `range`: no construct builds a list of N copies (open decision).
-  Pinned by `cliffvm:tests/vector_arith_1143.rs`, shown in `Help:c1f`.
+  Pinned by `cliffvm:tests/vector_arith_1143.rs`.
 - `concat` joins lists (`+` is vector addition); there is no `int()`; `clock` is epoch seconds.
 - Time and references (cliffvm 0.8.5; docs/cliffvm.md, "Time, references and the schedule line"): `time()` is now, `time(ref(this.p))` the time a property last changed, `time(<text>)` parses a time, `time(<number>)` is milliseconds from now; `ref(<entity>.<prop>)` makes a reference without reading the property; `cron_next(schedule, after)` is the next epoch second after `after` that a cron string matches. `time`, `ref` and `cron_next` are reserved names: a local, a loop name or a getter may not be called so.
 - Getters are eager and cached: a getter is recomputed when an input it read changes, a read returns the cache, and a recompute that gives the value it already held wakes none of its readers (early cutoff, docs/cliffhanger-fields.md rule 5).
@@ -130,7 +130,7 @@ A bare line `name = expr` (no dotted target; a write always has one, like `this.
     base + tax
   ```
 - a setter's body: locals feed the writes (and FOR loops) below them, per branch; a local made inside a FOR ends with it;
-- **Nulls and their reasons** (#1143; `cliffvm:tests/semantics_1143.rs`): reading a property an entity does not hold is the null `absent: <entity>.<property>`, an entity that is not there (not stored, not collected, not waiting to be loaded) the null `absent: <entity> does not exist` (`View::attr`; a getter that computed `None` is a plain null, `Core.nulled`; `Help:c1f`, "Nulls and Errors", says the same). A reasoned null inside a list or a dict is kept: in an expression it is the element itself; in a
+- **Nulls and their reasons** (#1143; `cliffvm:tests/semantics_1143.rs`): reading a property an entity does not hold is the null `absent: <entity>.<property>`, an entity that is not there (not stored, not collected, not waiting to be loaded) the null `absent: <entity> does not exist` (`View::attr`; a getter that computed `None` is a plain null, `Core.nulled`). A reasoned null inside a list or a dict is kept: in an expression it is the element itself; in a
   value a getter HOLDS (in memory; JSON, where every null is plain: what is sent is unchanged) the engine remembers the reason beside it in `Core.why` under `<prop> NUL <path>` (`expr::nested_nulls`, set by the getter that holds it, replaced with its next value, dropped with the entity) and a read of the held list or dict puts the
   reasoned nulls back (`overlay_nested`). `str` of a list or a dict writes such a null as `{"$null": "<reason>"}` (`expr::to_json_shown`; a null without a reason stays `null`), which is what `run_cliff` prints. Not covered: a nested null a SETTER wrote (setter values keep plain nulls).
 - **Error: a failure is not a null** (#1143; `docs/c1f-error.md`, `cliffvm:tests/error_*_1143.rs`). `null` = not initialised, absent, not applicable (it keeps its

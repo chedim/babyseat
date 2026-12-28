@@ -12,10 +12,9 @@ Every number below that is marked (proposal) is a default nobody approved yet; t
 | `pm_export.c1f` | the seat | the Markdown and iCalendar getters and the export paths |
 | `pm_github.c1f` | the seat | `GithubSync` |
 | `pm_digest.c1f` | the seat | `Cron:pm-standup` and the digest |
-| `pm_help.c1f`, `help/pm.md` | the seat | the topic `Help:pm` for Memo |
 | `pm_data.c1f`, `board_view.c1f`, `timeline_view.c1f` | the page | the Board and Timeline tabs |
 
-The folder is an app, one layer ABOVE the barest app (docs/c1f-layers.md): `cliffvm run <the packs of apps/barest.packs> membrane/apps/barest.c1f membrane/apps/pm.c1f`. The door sends the three page packs to the page with the barest app's own (they `IMPORT dom`). The barest app's `help.c1f` takes its folder from the LAST of `app_dirs` (the lowest layer) so that a layer above it does not move its topics. `seat-launcher` of the pinned engine (`CLIFFVM_VERSION`) loads the packs of `apps/graph.packs` and `apps/seat.packs` and the barest app and no other app, so the app is started by that command, or by a launcher that names it (not built: that is in the engine's repository); the dist build does not ship the folder. Without either, the same packs can be written as `Pack:<name>` entities, in the order of the table (`pm` first), as the model loads any pack (docs/cliffvm.md, "Pack entities"); the help topic and the page tabs then come only if their packs are written too.
+The folder is an app, one layer ABOVE the barest app (docs/c1f-layers.md): `cliffvm run <the packs of apps/barest.packs> membrane/apps/barest.c1f membrane/apps/pm.c1f`. The door sends the three page packs to the page with the barest app's own (they `IMPORT dom`). `seat-launcher` of the pinned engine (`CLIFFVM_VERSION`) loads the packs of `apps/graph.packs` and `apps/seat.packs` and the barest app and no other app, so the app is started by that command, or by a launcher that names it (not built: that is in the engine's repository); the dist build does not ship the folder. Without either, the same packs can be written as `Pack:<name>` entities, in the order of the table (`pm` first), as the model loads any pack (docs/cliffvm.md, "Pack entities"); the page tabs then come only if their packs are written too.
 
 ## The entities
 
@@ -115,13 +114,9 @@ Two tabs the app adds to the page (the view-pack contract of `shell_view.c1f`, d
 
 Tests: `tests/js/pm_view.test.mjs` (the packs in the wasm engine: the registration, the read, the columns and cards, the filter, the panel, the timeline order and its `Now` line, a failed read, no read while the tab is not in front) and, on the seat side, `pm_1143.rs` (`PmBoard:main.data`).
 
-## Help for Memo
-
-`Help:pm` (`help/pm.md` of this folder; `pm_help.c1f` seeds it) tells Memo the entities, the one status write, what to read and the export, GitHub and standup writes, in tables of writes and reads. It has no code block: the blocks of the barest help are run by `help_1143.rs`, and a table row is not one. The topic shows in the structure banner with the other Help topics.
-
 ## Tests
 
-- `seat-tests/tests/pm_1143.rs`: the packs in the host on a fake clock (the entities, the status door and its refusals, every getter on a small graph, the seed, the exports parsed back, the GitHub sync on a fake http peer, the digest), and the whole barest seat with the app above it (the app loads clean, the barest help is unmoved, `Help:pm`, a model's writes). The http peer, the fs peer and the cron peer are not started: the seat's requests are read from what it forwards, and the peers' answers are fed the way the link feeds them (`feed_val`).
+- `seat-tests/tests/pm_1143.rs`: the packs in the host on a fake clock (the entities, the status door and its refusals, every getter on a small graph, the seed, the exports parsed back, the GitHub sync on a fake http peer, the digest), and the whole barest seat with the app above it (the app loads clean, a model's writes). The http peer, the fs peer and the cron peer are not started: the seat's requests are read from what it forwards, and the peers' answers are fed the way the link feeds them (`feed_val`).
 - `tests/js/pm_view.test.mjs`: the page packs on the wasm engine.
 
 Not run: a real http peer against a real or local GitHub-like server, a real fs peer writing the exports, a real page in a browser (the view test draws into the engine's DomNodes, not a browser), the app started by `cliffvm run` with a door and a `run_cliff` read of `PmBoard:main.data`.

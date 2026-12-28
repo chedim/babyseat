@@ -657,23 +657,6 @@ fn whole() -> (Host, String, String) {
 }
 
 #[test]
-fn the_app_loads_on_the_whole_seat_and_the_barest_help_still_reads_its_own_folder() {
-    let (h, barest, _pm) = whole();
-    assert_eq!(get(&h, "Boot:seat", "help_dir"), json!(barest), "with a layer above the barest app the help folder is still the barest app's");
-    assert_eq!(get(&h, "Help:start", "file"), json!(format!("{barest}/help/start.md")));
-    assert_eq!(get(&h, "Project:memo", "state"), json!("active"), "the app's start ran with the seat's");
-}
-
-#[test]
-fn the_app_has_a_help_topic_for_memo_that_is_a_file_of_its_own_folder() {
-    let (h, _barest, pm) = whole();
-    assert_eq!(get(&h, "Help:pm", "file"), json!(format!("{pm}/help/pm.md")));
-    let text = std::fs::read_to_string(format!("{pm}/help/pm.md")).expect("the help file is there");
-    for name in ["Project", "PmTask", "Milestone", "Sprint", "GithubSync", "export_md", "export_ics", "Cron:pm-standup", "to", "next_task", "burndown"] { assert!(text.contains(name), "the help names {name}"); }
-    assert!(!text.contains("```c1f") && !text.contains("```cliff"), "no code block in this help: a block of the barest help is a test (help_1143.rs), and this help's examples are writes in a table");
-}
-
-#[test]
 fn memos_model_reaches_the_app_with_the_entity_writes_it_has() {
     let (h, _b, _p) = whole();
     // what `entity_write` does: a write makes the entity (its class from its id) and a setter reacts

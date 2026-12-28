@@ -258,21 +258,6 @@ fn request_rows_of_an_earlier_run_are_retired_when_the_seat_starts() {
     assert!(terminate(&mut run));
 }
 
-#[test]
-fn help_topics_are_entities_the_model_lists_and_reads() {
-    let (mut run, port) = seat("help", true);
-    let (list, _) = wait("the help topics", || { let (l, e) = call(port, "entity_query", json!({"q": "kind:Help"})); (l.lines().count() == 16).then_some((l, e)) });
-    for t in ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "ha", "settings", "page", "environment", "edit", "peers", "script"] { assert!(list.contains(&format!("Help:{t} (Help)")), "{list}"); }
-    for t in ["start", "c1f", "packs", "upgrade", "banner", "cliff", "semtext", "sql", "legacy", "ha", "settings", "page", "environment", "edit", "peers", "script"] {
-        let disk = std::fs::read_to_string(repo().join(format!("membrane/apps/barest.c1f/help/{t}.md"))).unwrap();
-        let (text, err) = wait("the topic's text", || { let (x, e) = call(port, "run_cliff", json!({"code": format!("${{'{}'}}['{}']", format!("Help:{t}"), "text")})); (x.len() > 100).then_some((x, e)) });
-        assert!(!err && text == disk, "Help:{t}.text is the file's text");
-    }
-    let (whole, _) = call(port, "entity_read", json!({"spec": "Help:c1f"}));
-    assert!(whole.contains("\"file\"") && whole.contains("\"text\"") && !whole.contains("the language of the field"), "the index names the stored `file` and the getter `text`, and holds no value: {}", &whole[..whole.len().min(200)]);
-    assert!(terminate(&mut run));
-}
-
 // ---- the banner is the model's (#1143) ---------------------------------------------------------------------------------------------------
 fn banner(port: u16) -> String { call(port, "run_cliff", json!({"code": "${'membrane::Banner:admin:main'}['text']"})).0 }
 const MINE: &str = "PACK mine 1\nIMPORT default_banner 1\nBanner.text getter: 'stops done: ' + str(len([s for s in instances('Stop') if s.done == True]))\n";

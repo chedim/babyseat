@@ -129,8 +129,7 @@ objects. Each slice is **red → green** before the next.
 4. Hot primitives (incremental, pushdown, budget-aware).
 5. Chat on the append-only log; the reactor and peers on sources.
 6. Boot recomputes the projection from packs + sources; `MAPPED`/warm-boot removed.
-7. Docs: `docs/cliffvm.md`, `docs/c1f-stdlib.md`, `docs/porting-brief.md` (rule 3 changes: the store goes), and the model's
-   help topics.
+7. Docs: `docs/cliffvm.md`, `docs/c1f-stdlib.md` and `docs/porting-brief.md` (rule 3 changes: the store goes).
 
 ## Dropped
 

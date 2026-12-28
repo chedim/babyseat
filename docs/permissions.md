@@ -8,7 +8,7 @@ Status: **slices 1 and 2 are built** (the `Person` and `Group` entities with the
 - **The rule** is `Person.reach` and `Person.shut`: the targets a person may read, write or run (their own `allow` and every group's `allow`), and the targets their own `deny` shuts. A call is allowed when one reach target covers the entity id and no shut target does; otherwise it is refused (default deny). A name with no `Person:` entity reaches nothing.
 - **Two special targets** (proposals, not approved; a plain prefix cannot say them): the empty target covers the seat's own graph, which is every id with no `::`; `*` covers everything, peers' namespaces included. Any other target is a prefix of the id.
 - **The guard** is in the MCP door. The actor of a call is `ChatMessage.acting_for` of the message named by the call's `X-Turn` header; a call with no such message (the page, a token, cron, a watcher) is the owner and is not checked. `entity_read` and `entity_query` need `read` on the id (the query's `name~:` prefix); `entity_write`, `entity_create`, `entity_update` and `entity_delete` need `write` on an id of the seat's own graph and `run` on an id with `::`; `run_cliff` runs arbitrary code, so it needs `run` on `*`. A refused call changes nothing and the reply is `refused: <person> may not <verb> <id> (groups: <groups>); ...`.
-- **Not built yet:** the guard on the reactor's own `edit` and `think` writes, a worker acting with the requester's permissions, who writes `acting_for` (slice 3: the speaker on the chat line), introductions, the help topic, the audit view.
+- **Not built yet:** the guard on the reactor's own `edit` and `think` writes, a worker acting with the requester's permissions, who writes `acting_for` (slice 3: the speaker on the chat line), introductions, the audit view.
 
 ## 1. What exists today (verified in the tree)
 
@@ -76,7 +76,7 @@ The person never sees that text raw: the chat's last step words it from the refu
 
 ## 6. What the model sees
 
-The prompt names the speaker and their groups, and nothing more: `Ann (known)`. It is not told the lists. When it needs them (to say what Ann may do, or to propose a change), it reads `Person:Ann` and the groups' `allow` with `entity_read`; the help page says so. The prompt stays small and the rules stay in the graph, where the guard reads them.
+The prompt names the speaker and their groups, and nothing more: `Ann (known)`. It is not told the lists. When it needs them (to say what Ann may do, or to propose a change), it reads `Person:Ann` and the groups' `allow` with `entity_read`. The prompt stays small and the rules stay in the graph, where the guard reads them.
 
 ## 7. How a person changes groups
 
@@ -113,10 +113,9 @@ Every slice is docs first, then a failing functional test, then the c1f. None is
 2. **The guard on the two doors.** Tests: a stranger asks the model to run a command -> the write is refused with the true text and nothing runs; a known person reads a file -> allowed; a worker serving a stranger cannot run a command either; a turn with no person (cron) acts for the owner and is unchanged. A test per door, so a new one cannot skip it.
 3. **The speaker on the chat line.** The page's message is the owner's; an utterance resolves to a person (needs voice presence's identity). Tests: the same person typed and spoken has one set of groups.
 4. **Introductions and recovery.** Tests: the admin introduces a stranger and the stranger's group changes; a known person's introduction is refused; the owner repairs a lockout with one write; nothing in a person's words can remove the owner's reach.
-5. **The model's help** (`entity_read Help:permissions`): what the speaker's name and groups mean, how to ask for a change, restraint. Every code block in it is a test (`help_1143`).
-6. **The audit view** over the journal. Test: a denied call and an allowed one both appear with their writer.
+5. **The audit view** over the journal. Test: a denied call and an allowed one both appear with their writer.
 
-Slices 1 and 2 must exist before voice presence's `stranger` level means anything: until they do, a stranger's words are only labelled, not limited. Slices 7 and 8 (homes, recall scoped by who asks) are late and are in section 13; the Linux-user mapping is section 12.
+Slices 1 and 2 must exist before voice presence's `stranger` level means anything: until they do, a stranger's words are only labelled, not limited. Slices 6 and 7 (homes, recall scoped by who asks) are late and are in section 13; the Linux-user mapping is section 12.
 
 ## 12. Optional later slice: persons as Linux users (design, not built)
 
@@ -147,7 +146,7 @@ Decision 8: where recall is scoped. Pick: in the recall query's scope, so a priv
 
 **Later, potential feature (an idea of the operator's, 2026-12-24; not designed further, not built): the speaker's identity as a recall key.** The voice fingerprint (`vec`, docs/voice-presence.md) is a different space from text meaning, so it is never compared with the text embeddings. It resolves to a person (or a stranger), and recall then filters or boosts by that person: "what did Ann say about the boat?" is the text's meaning plus "the speaker is Ann". For that, a heard utterance is stored tagged with who said it. A "who said this?" lookup could also match a new utterance to past ones by voice, for example to merge two strangers who turn out to be one person. The fingerprint carries identity, not tone or mood: mood from speech would need a different model. Privacy: a stranger's vectors in recall follow the same retention clock and the same forget rule as the voiceprint (docs/voice-presence.md), so `forget stranger N` removes them from recall too.
 
-Build slices 7 and 8 (late; docs first, then a failing scene, then the c1f):
+Build slices 6 and 7 (late; docs first, then a failing scene, then the c1f):
 
-7. **Homes and the graph subtree.** Scenes: introducing Ann makes her folder and her `Person:Ann:` subtree and a stranger gets neither; the admin reads Ann's folder and Bob (known) is refused; `forget` of a stranger removes the temporary area and nothing else.
-8. **Recall scoped by who asks.** Scenes: Ann's private note is not recalled when Bob asks (not in the candidates, not in the prompt) and is recalled when Ann asks; a note shared to a group both belong to is recalled for both; a stranger recalls nothing private; deleting a person states and does what the admin chose with their files.
+6. **Homes and the graph subtree.** Scenes: introducing Ann makes her folder and her `Person:Ann:` subtree and a stranger gets neither; the admin reads Ann's folder and Bob (known) is refused; `forget` of a stranger removes the temporary area and nothing else.
+7. **Recall scoped by who asks.** Scenes: Ann's private note is not recalled when Bob asks (not in the candidates, not in the prompt) and is recalled when Ann asks; a note shared to a group both belong to is recalled for both; a stranger recalls nothing private; deleting a person states and does what the admin chose with their files.

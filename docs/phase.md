@@ -38,8 +38,8 @@ A phase the model wrote covers its kind from then on: its factory makes an invoc
 ## No tools
 In this mode the model has no `query`, `read`, `write`, `run`, `say`, `define`, `remove`: it gets a page and returns values for the slots of that page: its answer is the return value of the function, one JSON object, and nothing in the request is a tool. What a tool did is now a slot: `define` is the slot `phase` of the default watcher, `write` the setter of any phase that writes a property, `read`/`query` a getter in the page of the phase that needs them. `remove` and the tombstones are gone (pruning is not decided).
 
-## The model's prompts and help
-The system text of a phase (`Phase.sys`) says who the model is and what it is (the graph's name from `Setting:chat.name`, a self-modifying programmable dynamic graph that works as a symbiont for its user, with its peers and its help) and what a step is (IN, OUT, one JSON object); the page says what this phase is for. It is the `gabout` text of the reactor, with the reactor's tools and stages left out. There are no help pages: the seat ships none (operator, 2026-12-28: "remove all help pages").
+## The model's prompts
+The system text of a phase (`Phase.sys`) says who the model is and what it is (the graph's name from `Setting:chat.name`, a self-modifying programmable dynamic graph that works as a symbiont for its user, with its peers) and what a step is (IN, OUT, one JSON object); the page says what this phase is for. It is the `gabout` text of the reactor, with the reactor's tools and stages left out. There are no help pages: the seat ships none (operator, 2026-12-28: "remove all help pages").
 
 ## Time
 A phase that has to wait writes a `Future` (docs/time.md) from a setter; the `Future` fires and its write lands on a slot or makes an entity. `done` is a getter that can be an `Error` after a deadline.
@@ -57,7 +57,6 @@ A phase that has to wait writes a `Future` (docs/time.md) from a setter; the `Fu
 2. **One ask out per phase** (an invocation has at most one request); the default watcher is also one at a time, since it is one invocation at a time.
 3. **`when` is gone**: which situations a phase covers is its `situations` getter. **`done`** is a getter of the class, `True` once answered by default.
 4. **The pile keeps the finders** of docs/mind.md (`error`, `future`, `refused`, `message`) rather than a global scan of `meta(eid)['uncovered']`: `meta` is per entity, a scan of every entity of the seat on each change is not proven cheap, and the four finders already name the reason of each failure. A message is not a failed getter yet (the chat keeps `unanswered`, a list for the mind).
-5. **Help is a getter of the phase** (no tool reads it).
 
 ## Not built
 - The pile as the uncovered getters of every entity (any value that moved, not only failures): needs a cheap way to ask the engine for the uncovered set of all classes, and a size for the page.

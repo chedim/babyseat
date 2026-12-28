@@ -1,6 +1,6 @@
 //! The structure part of the banner (operator 2026-11-28: push what is on the graph instead of making the model go looking): `Banner:structure` is a banner part (the
 //! multi-banner mechanism, like `Banner:recall`) whose `words` say what the seat has right now: the pages and peers connected (name, kind, state, hidden), the goals (id, status)
-//! and the Help topics (names). Every test runs on the SHIPPED packs of the barest seat.
+//! Every test runs on the SHIPPED packs of the barest seat.
 use cliffvm::host::{self, Host, Options};
 use serde_json::{json, Map, Value as J};
 use std::path::PathBuf;
@@ -26,13 +26,6 @@ fn seat() -> Host {
 }
 const S: &str = "membrane::Banner:structure";
 fn words(h: &Host) -> String { h.get(S, "words").as_str().unwrap_or("").to_string() }
-
-#[test]
-fn the_part_is_born_with_the_seat_and_names_the_help_topics() {
-    let h = seat();
-    let w = words(&h);
-    assert!(w.contains("Help topics") && w.contains("start") && w.contains("page"), "the Help topics are named: {w}");
-}
 
 #[test]
 fn a_connected_page_is_listed_with_its_name_state_and_whether_it_is_hidden() {

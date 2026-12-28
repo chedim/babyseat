@@ -1725,24 +1725,6 @@ fn a_write_of_the_round_that_is_not_there_now_is_shown_to_say_as_not_done() {
     assert!(t.contains("NOT THERE NOW") && t.contains("did not run"), "{t}");
 }
 
-// ---- how a program is run, taken from the page Help:os (docs/reactor.md, "Prompts") ----
-fn help_os(h: &Host) {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
-    let text = std::fs::read_to_string(root.join("membrane/apps/barest.c1f/help/os.md")).unwrap();
-    h.born("Help:os", "Help", props(json!({"text": text})), "person");
-    h.pump();
-}
-#[test]
-fn the_edit_question_carries_both_steps_of_running_a_program_as_the_page_help_os_writes_them() {
-    let h = host();
-    staged(&h);
-    help_os(&h);
-    to_edit(&h);
-    let q = user(&h, "Reactor-1-4");
-    for w in ["`created`: described, not running", "os::Processes:running", "To run `uname -a`, when `edit` asks you:", "write `members` of `os::Processes:running`", "Read what happened on the same entity:"] {
-        assert!(q.contains(w), "{w}: {q}");
-    }
-}
 #[test]
 fn a_program_that_is_created_and_not_attached_is_shown_to_say_as_not_running() {
     let h = host();

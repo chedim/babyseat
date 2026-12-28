@@ -1,7 +1,6 @@
 # Cliffhanger fields: the design (issue #994)
 
-The design of cliffvm's field language (getters, setters, packs), BUILT in the cliffvm repository (`cliffvm:src/`) and used by every pack of the release; the sections below keep the reasoning. The syntax a model writes is taught by `Help:c1f` and `Help:packs`
-(`membrane/apps/barest.c1f/help/`), each code block of which is a test. The reference of what the host does is docs/cliffvm.md.
+The design of cliffvm's field language (getters, setters, packs), BUILT in the cliffvm repository (`cliffvm:src/`) and used by every pack of the release; the sections below keep the reasoning. The reference of what the host does is docs/cliffvm.md.
 Syntax source: github.com/chedim/cliffhanger README (read 2026-11-09). Where the README is silent
 the doc says so ("MEMBRANE EXTENSION") instead of inventing cliffhanger syntax.
 

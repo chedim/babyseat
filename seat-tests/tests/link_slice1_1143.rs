@@ -1,7 +1,7 @@
 //! The graph link, slice 1 (#1143, docs/graph-link.md "Slice 1: built"): the page tells the seat what it loaded and what it can do. The seat side, on the shipped
 //! barest seat (no real `claude`, an ephemeral port): `GET /ui/fieldvm` names the page (`page`: `p` + 8 hex digits, one per load, and the entity `Link:page` the page's packs read),
 //! the classes `Vm` (stored, one row per page, swept when the seat starts) and `Page` (virtual, held by its `Vm`) take the page's writes through the ordinary door (`POST /mcp`
-//! `entity_write`), the SEAT stamps `Vm.seen`, `Vm.state` is `connected` or `stale` by the fact `link_lease_s` (slice 2: the lease of a page that talks), and `Help:page` tells a model how to read it all.
+//! `entity_write`), the SEAT stamps `Vm.seen`, `Vm.state` is `connected` or `stale` by the fact `link_lease_s` (slice 2: the lease of a page that talks). 
 #![cfg(feature = "bin")]
 mod common;
 
@@ -129,13 +129,6 @@ fn a_restart_sweeps_the_page_roots() {
     let run = start(&dir, &[]);
     std::thread::sleep(Duration::from_millis(500));
     assert_eq!(call(run.port, "entity_query", json!({"q": "kind:Vm"})), "0 entity(ies)", "the tabs of the last run are gone");
-}
-
-#[test]
-fn the_help_topic_tells_a_model_how_to_read_the_page() {
-    let run = start(&tmp("h"), &[]);
-    let t = call(run.port, "run_cliff", json!({"code": "${'Help:page'}['text']"}));
-    assert!(t.contains("entity_query") && t.contains("kind:Vm") && t.contains("caps"), "{t}");
 }
 
 #[test]

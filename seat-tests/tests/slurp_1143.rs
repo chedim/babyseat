@@ -282,12 +282,6 @@ fn projects_limits_which_folders_are_read() {
 }
 
 #[test]
-fn the_app_has_its_help_page_and_the_docs_list_it() {
-    assert!(text("membrane/apps/babyslurp.c1f/help/babyslurp.md").contains("Help:babyslurp"));
-    assert!(text("docs/README.md").contains("babyslurp.md"));
-}
-
-#[test]
 fn a_round_of_fat_lines_stays_inside_the_step_budget() {
     // 20 lines, 4 times the default batch of 600 words each, every one naming a token, so the masking scan runs on all of it
     let fat = |i: usize| format!("token notes {}", (0..600).map(|w| format!("word{}", (w * 7 + i) % 97)).collect::<Vec<_>>().join(" "));

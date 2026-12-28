@@ -109,7 +109,7 @@ Written here so the link and the engine are built to fit; none of it is decided 
 
 ## 7. Decisions for the operator
 
-1. Is the rule "a setter's writes happen together or not at all" the sentence the model's help should carry? Not written into help yet.
+1. Is the rule "a setter's writes happen together or not at all" a sentence to tell the model? Not written anywhere yet.
 2. Build order if this is ever built: read how the serial engine orders getters between setters (section 5), then a frontier that runs serially but records read and write sets, then the conflict check with the journal-equality test, and only then threads. No thread before the test.
 3. `res` carrying `r` and the frame boundary rule of section 6 go into the graphlink frame spec; neither is added until the operator agrees.
 4. Getters between setters (section 5c, item 4): the serial engine computes one getter, drains the setters it triggers, then the next, so a getter can read what an earlier same-level getter's setter chain wrote. Is the rule "a getter loses to an earlier getter's setter chain when it read what the chain wrote" the right way to keep equality, or should the first version keep getters serial and only parallelise the pure per-entity getters (a getter that reads nothing a setter writes)? [the second: it is the shape of the measured cost, and it needs no new rule]

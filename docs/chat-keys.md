@@ -39,7 +39,7 @@ new mechanism (one extra tiny entity per message); it is the cheapest one that k
 - packs/door_session.c1f: the session list, create, delete, status (the sid is cut out of the running turns' KEYS), the message POST, `GET /session/<sid>/message` (`ml_*`), the one row, abort, the event producers.
 - packs/legacy_import.c1f: writes `membrane::Chat:session[this.cur]:message[id]` directly (the sid needs no filter) and the time row.
 - packs/ha.c1f: the metrics read the turn keys (`membrane::Chat:%:message:%:turn`).
-- Help text updated: help/semtext.md. Not changed: hidden prefixes (`Chat:session:`, `Chat:main` cover every new key; the default entry `Chat:message:` matches nothing on a new store and is kept for old ones), `Chat:main.last_turn`, the banner, the page's JS (ids are opaque `<ms>-<n8>` strings, `before` is whatever the route sent).
+- Not changed: hidden prefixes (`Chat:session:`, `Chat:main` cover every new key; the default entry `Chat:message:` matches nothing on a new store and is kept for old ones), `Chat:main.last_turn`, the banner, the page's JS (ids are opaque `<ms>-<n8>` strings, `before` is whatever the route sent).
 - The page's `GET /membrane/chat/messages`: with `sid` = one session, `sid=` = the main chat, no `sid` = every turn (time rows). Unchanged for the page.
 
 ## The two routes' queries (tests: seat-tests/tests/chat_keys_1143.rs)

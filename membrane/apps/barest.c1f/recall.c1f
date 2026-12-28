@@ -5,7 +5,7 @@ IMPORT chat 1
 IMPORT boot 1
 -- THE RECALL PART OF THE BANNER (#1143). `Banner:recall` is a banner PART (the multi-banner mechanism, packs/chat_turn.c1f `banner_more`): its `words` hold the lines recalled for the
 -- message the turn is answering (the ask), and the turn shows them after the main banner. Like the main banner it is the model's: reassign its `parents` to a class of your own that
--- defines `words` (Help:banner); writing `Banner:recall.words` is refused because a getter owns it.
+-- defines `words`; writing `Banner:recall.words` is refused because a getter owns it.
 -- THE RECALL ITSELF is not here: the part reads `recall` of the ask's body (`SemText.recall`, packs/mentions.c1f), the cliffvm builtin `recall(ask)` (docs/recall-tool.md): computed where it is read,
 -- once per read, with no flag on a message. This part picks the ask and words the lines.
 -- THE ASK is the oldest queued message whose turn has not started, else the latest (a setter below hears `queued`).
