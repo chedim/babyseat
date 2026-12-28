@@ -4,7 +4,7 @@ The chat is `membrane::Chat:main` (its whole id: a bare `Chat:main` is another e
 
 ## Answering from a phase
 
-The messages of a person wait in `membrane::Chat:main.unanswered` (read it as `${'membrane::Chat:main'}['unanswered']`), a list, oldest first, each `{eid, text, sent_by, at}`; it is empty once they are answered. You answer by writing the slot `report` of the chat from a setter of your phase: `('membrane::Chat:main').report = {'id': <a text no other message has>, 'text': <your words>, 'since': <the at of the newest message in unanswered>}`. The seat makes your words a message of the chat (`sent_by` `reactor`) and the person has an answer. `since` is the time of the question you answer: a message that came after it is not answered by your reply: the reply is refused, and the refusal holds your words and the messages that wait, so you answer them all in one reply. The refusal names a link, `membrane::ChatRefusal:<id>`, that holds your refused words, the messages that waited and the link before it (`prev`); a getter of your class can read it, and its `summary` tells the chain. A slot of your own phase (`reply`, `answer`) writes only to the phase's entity: nobody reads it and the person gets nothing. Match the size of their message: a line from them gets a line or two from you.
+The messages of a person wait in `membrane::Chat:main.unanswered` (read it as `${'membrane::Chat:main'}['unanswered']`), a list, oldest first, each `{eid, text, sent_by, at}`; it is empty once they are answered. You answer by writing the slot `report` of the chat from a setter of your phase: `('membrane::Chat:main').report = {'text': <your words>, 'since': <the at of the newest message in unanswered>}`. The seat makes your words a message of the chat (`sent_by` `reactor`) and names it itself, so you give no id; the person has an answer. `since` is the time of the question you answer: a message that came after it is not answered by your reply: the reply is refused, and the refusal holds your words and the messages that wait, so you answer them all in one reply. The refusal names a link, `membrane::ChatRefusal:<id>`, that holds your refused words, the messages that waited and the link before it (`prev`); a getter of your class can read it, and its `summary` tells the chain. A slot of your own phase (`reply`, `answer`) writes only to the phase's entity: nobody reads it and the person gets nothing. Match the size of their message: a line from them gets a line or two from you.
 
 ## In a chat that is a reactor (stages)
 
@@ -45,7 +45,7 @@ AnswerChat.situations getter: [{'key': 'a-' + str(${'membrane::Chat:main'}['newe
 AnswerChat.waiting getter: join([str(m['text']) for m in ${'membrane::Chat:main'}['unanswered']], '\n')
 AnswerChat.reply on-setter answerchat-send:
   WHEN this.reply != None:
-    membrane::Chat:main.report = {'id': 'a-' + str(this.args['since']), 'text': this.reply, 'since': this.args['since']}
+    membrane::Chat:main.report = {'text': this.reply, 'since': this.args['since']}
 -- given Phase:answerchat {"factory": true, "kname": "AnswerChat"}
 -- write Phase:answerchat.parents = ["cls:answerchat", "cls:phase"]
 -- reads Phase:answerchat.slots = ["reply"]

@@ -266,16 +266,16 @@ Chat.recent getter: [str(${m}['speaker']) + ': ' + str(${m}['text'] or '') for m
 Chat.unanswered getter: this.waiting_now if len(this.waiting_now) > 0 else None
 -- the newest of them: the message a reply is for and `Vm:<ns>.unprocessed` (link.c1f)
 Chat.newest_unanswered getter: (this.waiting_now[len(this.waiting_now) - 1]) if len(this.waiting_now) > 0 else None
--- THE REACTOR'S REPORT IS THE CHAT'S WORDS (docs/reactor.md, "What the model answers"): the final `return` of the main chat's reactor writes `report` {id, text, since}; its text is made into the reactor's message and attached to the chat while a person is waiting (`unanswered`) and their message was there when the model was asked (`since`: the time of that ask) or the model was shown something it holds (`sent`'s `h`), never otherwise. The id makes two equal texts two reports, and it is the id of the message posted.
+-- THE REACTOR'S REPORT IS THE CHAT'S WORDS (docs/reactor.md, "What the model answers"): the final `return` of the main chat's reactor writes `report` {text, since} (the chat names the message it makes: `<since in ms>-r`; an `id` a writer passes is not used); its text is made into the reactor's message and attached to the chat while a person is waiting (`unanswered`) and their message was there when the model was asked (`since`: the time of that ask) or the model was shown something it holds (`sent`'s `h`), never otherwise. The name of the message posted is the chat's: the `since` in milliseconds and `-r`.
 Chat.report on-setter chat-report:
   WHEN this.report != None and this.eid == 'membrane::Chat:main' and ((this.unanswered != None and ${this.report}['since'] != None and ${this.newest_unanswered}['at'] <= ${this.report}['since']) or len((${this.sent}['h'] if this.sent != None else []) or []) > 0 or ${this.report}['back'] == True):
-    rid = str(${this.report}['id'])
+    rid = words(replace(str((${this.report}['since'] or clock) * 1000), '.', ' '))[0] + '-r'
     -- the reply is stamped with the time of the question it answers: a message that came after the question was composed stays unanswered
     membrane::Chat:main:message[rid] = ChatMessage(text: ${this.report}['text'], at: (${this.report}['since'] or clock), sent_by: 'reactor', via: ('account' if ${this.report}['back'] == True else 'reactor'), mood: ${'Mood:main'}['word'])
     this.members = concat(this.members or [], ['membrane::Chat:main:message:' + rid])
   -- a reply the chat cannot post is REFUSED, and the reason holds the whole chain (the default watcher reads it in the pile): the reply, and the messages that wait
   ELSE WHEN this.report != None and this.eid == 'membrane::Chat:main' and this.unanswered != None and ${this.report}['back'] != True and len((${this.sent}['h'] if this.sent != None else []) or []) == 0 and (${this.report}['since'] == None or ${this.newest_unanswered}['at'] > ${this.report}['since']):
-    rid = str(${this.report}['id'])
+    rid = words(replace(str((${this.report}['since'] or clock) * 1000), '.', ' '))[0] + '-r'
     ('membrane::ChatRefusal:' + rid) = ChatRefusal(text: ${this.report}['text'], since: ${this.report}['since'], waiting: [m['eid'] for m in this.unanswered], at: clock, prev: this.last_refusal)
     this.last_refusal = 'membrane::ChatRefusal:' + rid
     this.refused = 'the reply ' + rid + ' was not posted: ' + ('it has no since (write since = the at of the newest message in unanswered, it is the time of your ask)' if ${this.report}['since'] == None else 'messages came in after its since ' + str(${this.report}['since']) + ', so it does not answer them') + '. Its words and the messages that wait are in membrane::ChatRefusal:' + rid

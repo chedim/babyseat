@@ -10,7 +10,7 @@ Peer.sent getter: this.post_rc == 0 if this.post_rc != None else None
 -- THE CHAT IS A PEER (operator, 12-28): `Peer:chat` says what it offers, like every peer, so the page of the default watcher lists it
 Boot.started on-setter chat-peer:
   ALWAYS:
-    ('Peer:chat').purpose = 'the person you talk to: their messages wait in membrane::Chat:main.unanswered; you answer by writing membrane::Chat:main.report = {id, text, since} (a bare Chat:main is not this chat)'
+    ('Peer:chat').purpose = 'the person you talk to: their messages wait in membrane::Chat:main.unanswered; you answer by writing membrane::Chat:main.report = {text, since} (a bare Chat:main is not this chat)'
     ('Peer:chat').help = 'Help:chat'
 
 Boot.started on-setter peer-channel:

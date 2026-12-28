@@ -29,35 +29,34 @@ fn person(h: &Host, at: f64) {
 }
 
 fn refused(h: &Host) -> String { h.get(CHAT, "refused").as_str().unwrap_or("").to_string() }
-const L1: &str = "membrane::ChatRefusal:100-r1";
-const L2: &str = "membrane::ChatRefusal:101-r2";
+const L1: &str = "membrane::ChatRefusal:5000-r";
+const L2: &str = "membrane::ChatRefusal:6000-r";
 
 #[test]
 fn a_reply_with_no_since_is_refused_and_the_link_holds_the_reply_and_what_waits() {
     let h = host();
     person(&h, 10.0);
-    h.write(CHAT, "report", json!({"id": "100-r1", "text": "my whole answer"}), "person");
+    h.write(CHAT, "report", json!({"text": "my whole answer"}), "person");
     for _ in 0..4 { h.pump(); }
-    assert!(!h.exists("membrane::Chat:main:message:100-r1"));
+    let l1 = h.get(CHAT, "last_refusal").as_str().unwrap_or("").to_string();
+    assert!(l1.starts_with("membrane::ChatRefusal:") && l1.ends_with("-r"), "the chat named the link itself: {l1}");
     let r = refused(&h);
-    assert!(r.contains("since") && r.contains(L1), "the reason names the missing since and the link: {r}");
+    assert!(r.contains("since") && r.contains(&l1), "the reason names the missing since and the link: {r}");
     assert!(!r.contains("my whole answer"), "the reason is short, the link holds the words: {r}");
-    assert_eq!(h.get(L1, "text"), json!("my whole answer"));
-    assert_eq!(h.get(L1, "waiting"), json!([P]));
-    assert_eq!(h.get(CHAT, "last_refusal"), json!(L1));
+    assert_eq!(h.get(&l1, "text"), json!("my whole answer"));
+    assert_eq!(h.get(&l1, "waiting"), json!([P]));
 }
 
 #[test]
 fn a_reply_older_than_a_follow_up_is_refused_and_the_links_form_a_chain() {
     let h = host();
     person(&h, 10.0);
-    h.write(CHAT, "report", json!({"id": "100-r1", "text": "first", "since": 5.0}), "person");
+    h.write(CHAT, "report", json!({"text": "first", "since": 5.0}), "person");
     for _ in 0..4 { h.pump(); }
-    assert!(!h.exists("membrane::Chat:main:message:100-r1"));
     assert!(refused(&h).contains("since 5") && refused(&h).contains(L1), "{}", refused(&h));
     assert_eq!(h.get(L1, "waiting"), json!([P]), "the link names the message that came after");
     assert_eq!(h.get(L1, "prev"), J::Null);
-    h.write(CHAT, "report", json!({"id": "101-r2", "text": "second", "since": 6.0}), "person");
+    h.write(CHAT, "report", json!({"text": "second", "since": 6.0}), "person");
     for _ in 0..4 { h.pump(); }
     assert_eq!(h.get(L2, "prev"), json!(L1), "the second link points at the first");
     assert_eq!(h.get(CHAT, "last_refusal"), json!(L2));
@@ -69,9 +68,9 @@ fn a_reply_older_than_a_follow_up_is_refused_and_the_links_form_a_chain() {
 fn a_reply_asked_after_the_message_is_posted_stamped_with_its_since() {
     let h = host();
     person(&h, 10.0);
-    h.write(CHAT, "report", json!({"id": "100-r1", "text": "boop back", "since": 12.0}), "person");
+    h.write(CHAT, "report", json!({"text": "boop back", "since": 12.0}), "person");
     for _ in 0..4 { h.pump(); }
-    let m = "membrane::Chat:main:message:100-r1";
+    let m = "membrane::Chat:main:message:12000-r";
     assert!(h.exists(m));
     assert_eq!(h.get(m, "at"), json!(12.0));
     assert_eq!(refused(&h), "");

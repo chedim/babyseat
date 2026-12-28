@@ -142,9 +142,17 @@ fn run_cliff(b: &Block, at: &str) {
 fn every_example_in_the_help_loads_and_reads_as_the_help_says() {
     let mut n = 0;
     let mut seen = 0;
+    let mut failed: Vec<String> = Vec::new();
     for t in TOPICS {
-        for b in blocks(t) { n += 1; seen += 1; run(&b, n); }
+        for b in blocks(t) {
+            n += 1; seen += 1;
+            // every example is run; the failures are told all together (one run shows the whole list)
+            if let Err(e) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(&b, n))) {
+                failed.push(e.downcast_ref::<String>().cloned().or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string())).unwrap_or_else(|| "panicked".into()));
+            }
+        }
     }
+    assert!(failed.is_empty(), "{} of {seen} examples fail:\n{}", failed.len(), failed.join("\n"));
     assert!(seen >= 20, "the help carries its examples: {seen}");
 }
 

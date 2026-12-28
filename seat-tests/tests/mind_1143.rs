@@ -387,7 +387,7 @@ fn the_answering_class_of_the_chat_help_posts_its_reply() {
     assert!(h.get(&run, "waiting").as_str().unwrap_or("").contains("boop"), "the run reads what waits");
     h.write(&run, "reply", json!("boop back"), "person");
     for _ in 0..4 { h.pump(); }
-    let id = format!("membrane::Chat:main:message:{key}");
+    let id = format!("membrane::Chat:main:message:{}-r", (T0 - 1.0) as i64 * 1000);
     assert!(h.exists(&id), "the reply is posted: refused {:?}", h.get(CHAT, "refused"));
     assert_eq!(h.get(&id, "text"), json!("boop back"));
 }
