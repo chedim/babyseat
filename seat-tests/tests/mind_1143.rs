@@ -582,3 +582,18 @@ fn a_newline_in_a_message_is_escaped_in_the_case_source() {
     let v = h.get(&format!("Case:m-{}", "200-q2"), "view").as_str().unwrap_or("").to_string();
     assert!(v.contains("line one\\nline two") && !v.contains("line one\nline two"), "{m}: {v}");
 }
+/// asks that each refuse a class never make a case about a case (live: two refused classes naming `IMPORT` in one round collided in `record-mentions`; the refusal became a case whose body named it again: 3000 refused writes and 170 MB at the 12th ask)
+#[test]
+fn a_run_of_asks_with_refused_classes_makes_no_case_about_a_case_body() {
+    let (h, c) = world(Some("claude"));
+    let mut t = T0;
+    for i in 1..=14u32 {
+        failing_box(&h, &format!("Box:{i}"));
+        let bad = format!("IMPORT phase 1\nPROP Bad{i}.reply: text\nBad{i}.situations getter: [{{'key': 'a', 'args': {{}}}}] if this.factory == True else []\nBad{i}.x getter: this.y.z(\n");
+        t += 5.0; at_time(&c, t);
+        answer(&h, &rid(i), vec![("phase", json!({"class": format!("Bad{i}"), "text": bad}))]);
+        go(&h, &c, t + 1.0);
+    }
+    let n = queue(&h).iter().filter(|k| k.contains("CaseBody") || k.contains("Identifier")).count();
+    assert_eq!(n, 0, "no case is about a body or an identifier: {:?}", queue(&h).iter().take(3).collect::<Vec<_>>());
+}
