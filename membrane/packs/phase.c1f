@@ -1,18 +1,89 @@
 PACK phase 1
 IMPORT boot 1
+IMPORT llm_peer 1
 RESIDENT Phase
--- THE STAGE PACK (docs/phase.md, #1143; the name `phase` is a proposal, not approved). The base class `Phase`: a class the model extends with `define` (its class in front of `Phase` in the class list, so it overrides only what changes and `super.<prop>` reaches this base). A phase is `Phase:<name>`, an entity adopted by the model's class.
--- A phase looks back (`when`: does it take the case in hand; `page`: what the model is shown), the model is asked ONCE by `mind` with that page, and a phase looks forward: `mind` writes `answer` ({text, case}) and the phase's setter on `answer` is its `apply`. `done` is the check; it falls through as an `Error`, which `mind`'s finder turns into a case.
+-- THE PHASE PACK (docs/phase.md, #1143; the name `phase` is a proposal, not approved). The base class `Phase`: a class the model writes extends it (its class stands in front of `Phase` in the entity's class list, `parents: ['cls:<class>', 'cls:phase']`).
+-- The GETTERS of the model's class are what the model is shown (IN); its SETTERS are what the model writes (OUT: one slot for each property a setter of the class reacts to, its type from the `PROP` line). EVERY ENTITY of the class is ONE invocation: one page, one model call, one set of writes, and it stays as the record. To call a phase, make an entity of its class (the constructor's `args` are the arguments); a setter of one phase making an entity of another class is the hand-off, and nothing else routes.
+-- A FACTORY entity (`factory: True`, named by `kname`) makes the invocations: its `situations` getter lists what needs a run, `{key, args}` each, and the make setter makes `Phase:<kname>:<key>` (the id's first word names the pack that may write it, so a factory's invocations are `Phase:` entities) for the ones that have none yet.
 
--- the case `mind` has chosen to ask next: what every phase reads to decide whether it takes it (`${this.hand}['kind']`, `['target']`, `['reason']`)
-Phase.hand getter: ${'Mind:main'}['cand']
--- the base takes nothing
-Phase.when getter: False
--- what the model is shown for this step: the plain case page of `mind` until a phase says otherwise
-Phase.page getter:
-  WHEN this.hand != None: ${this.hand}['view']
-  ELSE: None
--- the step worked: null until there is an answer; a phase that never said how it is known to have worked fails once it has one
-Phase.done getter:
-  WHEN this.answer == None: None
-  ELSE: Error('phase ' + this.eid + ' has no check: a phase says in done how its step is known to have worked')
+-- the names of this base: they are not the model's, so they are not shown (IN) and are not slots (OUT)
+Phase.mine getter: ['mine', 'klass', 'slots', 'kinds', 'idx', 'ins', 'outs', 'page', 'sys', 'server', 'settings', 'rid', 'req', 'ans', 'state', 'want', 'got', 'done', 'situations', 'fresh_s', 'have', 'calls', 'bad']
+-- the model's own class: the first class of the entity that is not the base
+Phase.klass getter: ([replace(str(p), 'cls:', '') for p in (this.parents or []) if str(p) != 'cls:phase' and str(p) != 'cls:error'] or ['phase'])[0]
+-- the slots the model may set: the properties the setters of the entity's classes react to, less the base's own
+Phase.slots getter: [p for p in distinct([s['prop'] for s in meta(this.eid)['setters']]) if not (p in this.mine)]
+Phase.kinds getter: [[t['prop'], str(t['type'])] for t in meta(this.eid)['types']]
+-- each slot with its place, its type in the words of the `PROP` line (text when none) and its JSON type
+Phase.idx getter: fold([], [concat(acc, [[len(acc), p, str(([k[1] for k in this.kinds if k[0] == p] or ['text'])[0])]]) for p in this.slots])
+Phase.ins getter: [g + ' = ' + str(${this.eid}[g]) for g in meta(this.eid)['getters'] if not (g in this.mine)]
+Phase.outs getter: [x[1] + ' (' + x[2] + ')' for x in this.idx]
+Phase.page getter: 'PHASE ' + this.klass + '\nIN\n' + join(this.ins, '\n') + '\nOUT\n' + join(this.outs, '\n')
+-- what the model is told: what it has and what to do
+Phase.sys getter: 'You are one step of a graph that changes itself. IN is what you see and OUT is what you can set. Set a slot by calling the tool of its name with the value; the slots you leave alone stay as they are.'
+Phase.server getter: ${'membrane::Chat:main'}['server']
+Phase.settings getter: ${'membrane::Chat:main'}['settings']
+Phase.rid getter: 'ph-' + replace(replace(this.eid, '::', '-'), ':', '-')
+Phase.req getter: 'membrane::LlmRequest:' + this.rid
+Phase.ans getter: ${this.req}['answer']
+-- idle (not asked), asking (its request exists and is to the model the chat has now), lost (the request is gone: the seat restarted, or the chat's model changed), answered
+Phase.state getter:
+  WHEN this.answered == True: 'answered'
+  ELSE WHEN this.asked_at == None: 'idle'
+  ELSE WHEN this.server != None and ${this.req}['server'] == this.server: 'asking'
+  ELSE: 'lost'
+-- the step worked: true once it was answered without an error; a phase says in its own `done` how its step is known to have worked
+Phase.done getter: True if (this.answered == True and this.err == None) else None
+
+-- ---- the ask: one request for one invocation -----------------------------------------------------------------------------------------------
+Phase.want getter: {'page': this.page} if (this.state == 'idle' and this.factory != True and len(this.slots) > 0 and this.server != None and ${'membrane::Pause:main'}['paused'] != True and ${'Peer:' + str(this.server)}['up'] != False) else None
+Phase.want on-setter phase-ask:
+  WHEN this.want != None:
+    ('membrane::LlmMsg:' + this.rid + ':s') = LlmMsg(role: 'system', content: this.sys)
+    ('membrane::LlmMsg:' + this.rid + ':0') = LlmMsg(role: 'user', content: ${this.want}['page'])
+    FOR sp IN this.idx:
+      ('membrane::LlmTool:' + this.rid + ':' + str(sp[0])) = LlmTool(spec: {'type': 'function', 'function': {'name': sp[1], 'description': 'Set ' + sp[1] + ' (' + sp[2] + ')', 'parameters': {'type': 'object', 'properties': {'value': {'type': ('number' if sp[2] == 'number' else ('boolean' if sp[2] == 'bool' else ('object' if sp[2] == 'object' else ('array' if startswith(sp[2], 'list') else 'string'))))}}, 'required': ['value']}}})
+    ('membrane::LlmRequest:' + this.rid) = LlmRequest(server: this.server, settings: this.settings, messages: ['membrane::LlmMsg:' + this.rid + ':s', 'membrane::LlmMsg:' + this.rid + ':0'], tools: ['membrane::LlmTool:' + this.rid + ':' + str(sp[0]) for sp in this.idx])
+    this.asked_at = clock
+
+-- ---- the answer: calls on the slots ---------------------------------------------------------------------------------------------------------
+Phase.got getter: ({'calls': (${this.ans}['tool_calls'] or []), 'error': None} if ${this.ans}['state'] == 'done' else ({'calls': [], 'error': str(${this.ans}['error'] or 'the answer failed')} if ${this.ans}['state'] == 'error' else None)) if this.state == 'asking' else None
+Phase.got on-setter phase-got:
+  WHEN this.got != None:
+    this.calls = [{'name': str(c['name']), 'value': (c['arguments'] if c['arguments'] is Dict else json(str(c['arguments'])))['value']} for c in ${this.got}['calls']]
+    this.err = ${this.got}['error']
+    this.err_at = clock if ${this.got}['error'] != None else None
+    FOR mid IN (${this.req}['messages'] or []):
+      (mid).retire = True
+    FOR tid IN (${this.req}['tools'] or []):
+      (tid).retire = True
+    (this.req).retire = True
+    this.answered = True
+-- the calls of the answer are written one run later: a value the slot refuses (a wrong type) undoes that run only, and the record of the answer stays
+Phase.bad getter: [c['name'] for c in (this.calls or []) if not (c['name'] in this.slots)]
+Phase.calls on-setter phase-apply:
+  WHEN this.calls != None:
+    FOR c IN [c for c in this.calls if c['name'] in this.slots]:
+      (this.eid).[c['name']] = c['value']
+
+-- a request that is gone (the seat restarted, or the chat's model changed) is given up: the invocation is retired and its factory makes it again
+Phase.state on-setter phase-lost:
+  WHEN this.state == 'lost':
+    FOR mid IN (${this.req}['messages'] or []):
+      (mid).retire = True
+    FOR tid IN (${this.req}['tools'] or []):
+      (tid).retire = True
+    FOR r IN ([this.req] if ${this.req}['server'] != None else []):
+      (r).retire = True
+    this.retire = True
+
+-- ---- the factory: one invocation for each situation ----------------------------------------------------------------------------------------
+Phase.situations getter: []
+-- the invocations that exist (the list moves when one is made, answered-and-kept stays, or one is retired: the factory makes a retired one again)
+Phase.have getter: [e.eid for e in instances('Phase')]
+Phase.fresh_s getter: [s for s in this.situations if this.factory == True and not (('Phase:' + this.kname + ':' + str(s['key'])) in this.have)]
+Phase.fresh_s on-setter phase-make:
+  WHEN len(this.fresh_s) > 0:
+    FOR s IN this.fresh_s:
+      ('Phase:' + this.kname + ':' + str(s['key'])) = Phase(args: s['args'])
+      ('Phase:' + this.kname + ':' + str(s['key'])).parents = ['cls:' + this.klass, 'cls:phase']
+    this.made = (this.made or 0) + len(this.fresh_s)

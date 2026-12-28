@@ -6,11 +6,10 @@ IMPORT chat 1
 IMPORT phase 1
 RESIDENT Mind
 RESIDENT Case
-RESIDENT Call
+RESIDENT Default
 RESIDENT Made
--- THE MIND PACK, first slice (docs/mind.md, #1143; the name `mind` is a proposal, not approved). A model woken only by CASES, which edits the graph with `define`, `remove` and `say`. It sits next to the reactor and changes nothing of it.
--- `Case:<key>` is a thing that needs the model: an entity whose property failed (`error`), a Future that ended `failed` (`future`), a write that was refused and left `refused` on its target (`refused`), a person's message nobody has answered (`message`).
--- `Mind:main` asks the model about one open case, the one asked fewest times and among equals the oldest, one request at a time; `Call:<rid>-<i>` is each call the model made, with what came of it; `Made:<class>` is a class the model made; `Tomb:<class>-<ms>` is what `remove` leaves.
+-- THE MIND PACK (docs/mind.md, docs/phase.md, #1143; the name `mind` is a proposal, not approved). The CASES are the pile of what needs the model; the DEFAULT WATCHER is one phase (`Default`, a class of the phase pack) whose invocation shows the pile to the model. The model has NO tools: it answers with calls on the slots of the page (`phase`: write a class that extends `Phase`; `reply`: answer the person whose message is in the pile).
+-- `Case:<key>` is a thing that needs the model: an entity whose property failed (`error`), a Future that ended `failed` (`future`), a write that was refused and left `refused` on its target (`refused`), a person's message nobody has answered (`message`). `Made:<class>` is a class the model made.
 
 -- ---- the cases --------------------------------------------------------------------------------------------------------------------------
 Mind.tick getter: num(words(replace(str(clock / 60), '.', ' '))[0])
@@ -62,187 +61,100 @@ Case.blob getter: fold(str(this.values) + ' ' + this.reason, [replace(acc, ch, '
 Case.ids getter: distinct([t for t in words(this.blob) if ':' in t and t != this.target and not startswith(str(why(meta(t))), 'absent')])
 Case.neighbours getter: [{'id': t, 'is': ${t}['summary']} for t in this.ids]
 -- what the model did about this case, and what came of each call
-Case.did getter: [d['l'] for d in sort_by([{'l': c.line, 's': c.seq} for c in instances('Call') if c.case == this.eid], 's', False)]
 -- what the model reads
-Case.view getter: join(concat(['Case ' + this.eid + ' (' + this.kind + '): ' + this.target + ' needs you.', 'Reason: ' + this.reason, 'Classes of ' + this.target + ': ' + join(this.plist, ', ')], ['Defined by (' + str(this.definition['class']) + '.' + str(this.prop) + ', pack ' + str(this.definition['pack']) + '): ' + str(this.definition['expr'])] if this.gid != None else [], ['The text of pack ' + str(this.definition['pack']) + ':\n' + str(this.definition['text'])] if (this.gid != None and this.definition['text'] != None) else [], ['The write it holds: ' + str(this.definition['write']) + ', anchor ' + str(this.definition['anchor']) + ', offset ' + str(this.definition['offset'])] if this.kind == 'future' else [], ['Its values: ' + str(this.record)], ['Near it: ' + join([n['id'] + ' (' + str(n['is']) + ')' for n in this.neighbours], '; ')] if len(this.neighbours) > 0 else [], ['What you did about it:'] if len(this.did) > 0 else [], this.did), '\n')
-
--- ---- the calls the model made -----------------------------------------------------------------------------------------------------------
-Call.args getter:
-  WHEN this.raw is Dict: this.raw
-  ELSE:
-    j = json(str(this.raw))
-    {} if (j is Error or not (j is Dict)) else j
-Call.klass getter: str(this.args['class'] or '')
-Call.body getter: str(this.args['text'] or '')
-Call.full getter: 'PACK ' + this.klass + ' 1\n' + this.body
-Call.adopt getter: [str(x) for x in (this.args['adopt'] or [])]
--- the first word of every line of the text that starts a definition (a `PROP` line names its class by its second word)
-Call.heads getter: [words(ln)[1] if (words(ln)[0] == 'PROP' and len(words(ln)) > 1) else words(ln)[0] for ln in split(this.body, '\n') if len(words(ln)) > 0 and not startswith(ln, ' ') and not startswith(ln, '--')]
-Call.foreign getter: [t for t in this.heads if '.' in t and lower(before(t, '.')) != lower(this.klass)]
-Call.badadopt getter: [x for x in this.adopt if startswith(str(why(meta(x))), 'absent')]
-Call.dup getter: len([c for c in instances('Call') if c.rid == this.rid and c.name == 'define' and lower(c.cls) == lower(this.klass) and c.seq < this.seq]) > 0
-Call.taken getter: lower(this.klass) in ${'Mind:main'}['base_packs']
--- ---- query, read, write, run: the door's field ops under shorter names (docs/mind.md); the door's own tools are `packs/door_tools.c1f` ----
-Call.spec getter: strip(str(this.args['spec'] or ''))
-Call.prop getter: strip(str(this.args['prop'] or ''))
-Call.code getter: str(this.args['code'] or '')
-Call.q getter: str(this.args['q'] or '')
-Call.what getter: this.klass or this.spec
-Call.head getter: this.name + (' ' + this.what if this.what != '' else '')
--- the id of the entity a write names, without its namespace: a pack of the seat is `Pack:<name>`
-Call.tail getter: after(this.spec, '::') if '::' in this.spec else this.spec
-Call.q_terms getter: words(replace(this.q, '&', ' '))
-Call.q_kind getter: ([after(x, 'kind:') for x in this.q_terms if startswith(x, 'kind:') and after(x, 'kind:') != '*'] or [''])[0]
-Call.q_not getter: ([after(x, 'kind!:') for x in this.q_terms if startswith(x, 'kind!:')] or [''])[0]
-Call.q_name getter: ([after(x, 'name~:') for x in this.q_terms if startswith(x, 'name~:')] or [''])[0]
-Call.q_other getter: [x for x in this.q_terms if not startswith(x, 'kind:') and not startswith(x, 'kind!:') and not startswith(x, 'name~:')]
--- no `k` is every row: the door's own default and cap are the door's
-Call.q_rows getter: sql('SELECT k, json_extract(body, \'$.cls\') AS cls FROM c_field WHERE (? = \'\' OR json_extract(body, \'$.cls\') = ? OR EXISTS (SELECT 1 FROM json_each(body, \'$.props.parents\') WHERE lower(value) = \'cls:\' || lower(?))) AND (? = \'\' OR (json_extract(body, \'$.cls\') != ? AND NOT EXISTS (SELECT 1 FROM json_each(body, \'$.props.parents\') WHERE lower(value) = \'cls:\' || lower(?)))) AND substr(k, 1, length(?)) = ? ORDER BY k LIMIT ? OFFSET ?', this.q_kind, this.q_kind, this.q_kind, this.q_not, this.q_not, this.q_not, this.q_name, this.q_name, num(this.args['k']) or -1, max(num(this.args['offset']) or 0, 0)) if (this.name == 'query' and len(this.q_other) == 0) else None
-Call.q_text getter:
-  WHEN this.q_rows == None: None
-  ELSE WHEN this.args['count'] == True: str(len(this.q_rows)) + ' entity(ies)'
-  ELSE WHEN len(this.q_rows) == 0: '0 entity(ies)'
-  ELSE: join([${r}['k'] + ' (' + str(${r}['cls']) + ')' for r in this.q_rows], '\n')
--- the value a read or a run came to: `read` is `meta(spec)`, a run's is what its block gave (`res`, written by the call's setter); a null keeps its reason
-Call.v getter: meta(this.spec) if (this.name == 'read' and this.spec != '') else this.res
-Call.vtext getter:
-  WHEN this.v == None and why(this.v) != None: 'null: ' + str(why(this.v))
-  ELSE WHEN this.v == None: 'null'
-  ELSE: str(this.v)
-Call.dproblem getter:
-  WHEN this.klass == '' or ' ' in this.klass or ':' in this.klass or '.' in this.klass: 'define needs class: one name of letters, digits and _'
-  ELSE WHEN strip(this.body) == '': 'define needs the text of the class'
-  ELSE WHEN this.taken: this.klass + ' is the name of a pack of the seat (a pack you did not make): the classes of the seat stay as they are, so make a class of your own with another name'
-  ELSE WHEN len(this.foreign) > 0: 'the text defines ' + this.foreign[0] + ', a property of another class: one define is one class, ' + this.klass
-  ELSE WHEN this.dup: 'the class ' + this.klass + ' is defined once in an answer'
-  ELSE WHEN len(this.badadopt) > 0: 'adopt names ' + this.badadopt[0] + ', which is not an entity'
-  ELSE: None
-Call.problem getter:
-  WHEN this.done == True: None
-  ELSE WHEN this.name == 'define': this.dproblem
-  ELSE WHEN this.name == 'remove': None if lower(this.klass) in ${'Mind:main'}['made'] else 'remove: ' + this.klass + ' is not a class you made'
-  ELSE WHEN this.name == 'say': ('say needs the words to tell the person' if strip(str(this.args['text'] or '')) == '' else (None if ${this.case}['kind'] == 'message' else 'say answers a message and the case you were asked about is not one: say nothing here, make the property stop failing with define'))
-  ELSE WHEN this.name == 'query': ('query: unsupported term ' + this.q_other[0] + ' (kind:<Class>, kind!:<Class> and name~:<eid prefix>, joined with &)') if len(this.q_other) > 0 else None
-  ELSE WHEN this.name == 'read': None if this.spec != '' else 'read needs spec: the id of an entity'
-  ELSE WHEN this.name == 'write': ('write needs spec (the id of an entity) and prop' if (this.spec == '' or this.prop == '') else ('write does not reach a pack of the seat (the text of a pack): make a class of your own with define' if startswith(lower(this.tail), 'pack:') else None))
-  ELSE WHEN this.name == 'run': None if strip(this.code) != '' else 'run needs code: a block of c1f, its last line is the value'
-  ELSE: 'there is no tool named ' + this.name + '; the tools are define, remove, say, query, read, write and run'
--- the verdict of the engine on a define: the loader's reason when it refused the text, and the text that runs
-Call.line getter:
-  WHEN this.problem != None: this.head + ': refused: ' + this.problem
-  ELSE WHEN this.refused != None: this.head + ': ' + str(this.refused)
-  ELSE WHEN this.name == 'query': 'query ' + this.q + ': ' + str(this.q_text)
-  ELSE WHEN this.name == 'read': 'read ' + this.spec + ': ' + this.vtext
-  ELSE WHEN this.name == 'write': 'write ' + this.spec + '.' + this.prop + ': done'
-  ELSE WHEN this.name == 'run': 'run: ' + this.vtext
-  ELSE WHEN this.name == 'say': 'say: told the person: ' + str(this.args['text'])
-  ELSE WHEN this.name == 'remove': 'remove ' + this.klass + ': done, the class and its pack are gone and its adopters are as before'
-  ELSE WHEN ${'Pack:' + this.klass}['good_text'] == this.full: 'define ' + this.klass + ': loaded' + ('; adopted by ' + join(this.adopt, ', ') if len(this.adopt) > 0 else '')
-  ELSE WHEN ${'Pack:' + this.klass}['text'] != this.full: 'define ' + this.klass + ': a later define replaced this text'
-  ELSE WHEN ${'Pack:' + this.klass}['error'] != None: 'define ' + this.klass + ': refused: ' + str(${'Pack:' + this.klass}['error']) + ('; the class keeps running with its earlier text' if ${'Pack:' + this.klass}['good_text'] != None else '; the class does not exist yet')
-  ELSE: 'define ' + this.klass + ': sent'
--- a call whose effect is in the graph: a define is settled when the engine has accepted its text (`good_text`), refused it (`error`) or it was replaced; a query when its rows are told
-Call.settled getter: this.problem != None or this.refused != None or (this.done == True and (this.name != 'query' or this.q_text != None) and (this.name != 'define' or ${'Pack:' + this.klass}['good_text'] == this.full or ${'Pack:' + this.klass}['text'] != this.full or ${'Pack:' + this.klass}['error'] != None))
--- the action of a call that has no problem, once
-Call.plan getter: {'name': this.name} if (this.done != True and this.problem == None and this.refused == None) else None
-Call.plan on-setter call-run:
-  WHEN this.plan != None and this.done != True:
-    this.done = True
-    c = lower(this.klass)
-    made = ${'Made:' + this.klass}
-    FOR d IN ([1] if this.name == 'define' else []):
-      ('Pack:' + this.klass).text = this.full
-      ('Made:' + this.klass).adopters = distinct(concat(made['adopters'] or [], this.adopt))
-      ('Made:' + this.klass).case = made['case'] or this.case
-      ('Made:' + this.klass).at = made['at'] or clock
-      FOR e IN this.adopt:
-        (e).parents = concat(['cls:' + c], [p for p in (${e}['parents'] or ['cls:' + lower(str(${e}['cls']))]) if p != 'cls:' + c and p != 'cls:error'])
-    FOR r IN ([1] if this.name == 'remove' else []):
-      ('Pack:' + this.klass).text = ''
-      FOR e IN (made['adopters'] or []):
-        (e).parents = [p for p in (${e}['parents'] or []) if p != 'cls:' + c]
-      ('Tomb:' + this.klass + '-' + words(replace(str(clock * 1000), '.', ' '))[0]) = Tomb(klass: this.klass, text: made['text'], adopters: made['adopters'] or [], case: (this.case if c in ${this.case}['named'] else None), named: c in ${this.case}['named'], in_flight: this.case, at: clock)
-      ('Made:' + this.klass).retire = True
-    FOR w IN ([1] if this.name == 'write' else []):
-      (this.spec).[this.prop] = this.args['value']
-    FOR u IN ([1] if this.name == 'run' else []):
-      this.res = eval(this.code)
-    FOR s IN ([1] if this.name == 'say' else []):
-      membrane::Chat:main.report = {'id': words(replace(str(${'Mind:main'}['asked_at'] * 1000), '.', ' '))[0] + '-' + this.rid + '-' + str(this.seq), 'text': str(this.args['text']), 'since': ${'Mind:main'}['asked_at'], 'back': False}
+Case.view getter: join(concat(['Case ' + this.eid + ' (' + this.kind + '): ' + this.target + ' needs you.', 'Reason: ' + this.reason, 'Classes of ' + this.target + ': ' + join(this.plist, ', ')], ['Defined by (' + str(this.definition['class']) + '.' + str(this.prop) + ', pack ' + str(this.definition['pack']) + '): ' + str(this.definition['expr'])] if this.gid != None else [], ['The text of pack ' + str(this.definition['pack']) + ':\n' + str(this.definition['text'])] if (this.gid != None and this.definition['text'] != None) else [], ['The write it holds: ' + str(this.definition['write']) + ', anchor ' + str(this.definition['anchor']) + ', offset ' + str(this.definition['offset'])] if this.kind == 'future' else [], ['Its values: ' + str(this.record)], ['Near it: ' + join([n['id'] + ' (' + str(n['is']) + ')' for n in this.neighbours], '; ')] if len(this.neighbours) > 0 else []), '\n')
 
 -- ---- the classes the model made ---------------------------------------------------------------------------------------------------------
 Made.klass getter: replace(this.eid, 'Made:', '')
 -- the text that runs: what the loader last accepted, less the header line the seat adds
 Made.text getter: after(str(${'Pack:' + this.klass}['good_text']), '\n') if ${'Pack:' + this.klass}['good_text'] != None else None
 
--- ---- the wake ---------------------------------------------------------------------------------------------------------------------------
+-- what the engine said of a class the model wrote
+Made.line getter:
+  WHEN this.problem != None: 'phase ' + this.klass + ': refused: ' + this.problem
+  ELSE WHEN ${'Pack:' + this.klass}['good_text'] == this.full: 'phase ' + this.klass + ': loaded'
+  ELSE WHEN ${'Pack:' + this.klass}['text'] != this.full: 'phase ' + this.klass + ': a later phase replaced this text'
+  ELSE WHEN ${'Pack:' + this.klass}['error'] != None: 'phase ' + this.klass + ': refused: ' + str(${'Pack:' + this.klass}['error']) + ('; the class keeps running with its earlier text' if ${'Pack:' + this.klass}['good_text'] != None else '')
+  ELSE: 'phase ' + this.klass + ': sent'
+
+-- ---- the pile and the default watcher -----------------------------------------------------------------------------------------------------
 Mind.server getter: ${'membrane::Chat:main'}['server']
-Mind.settings getter: ${'membrane::Chat:main'}['settings']
 Mind.made getter: [lower(replace(m.eid, 'Made:', '')) for m in instances('Made')]
 -- the names of the packs that are not the model's (the seat's packs): the packs of its getters and setters, less the classes the model made
 Mind.base_packs getter: [p for p in distinct(concat([lower(str(g.pack)) for g in instances('Getter')], [lower(str(s.pack)) for s in instances('Setter')])) if not (p in this.made)]
-Mind.rid getter: 'mind-' + str(this.n)
-Mind.nextrid getter: 'mind-' + str((this.n or 0) + 1)
-Mind.open getter: this.rid if (this.n != None and this.fin != this.n and ${'membrane::LlmRequest:' + this.rid}['server'] == this.server) else None
--- the case asked fewest times goes first, among equals a person's message, then the oldest (`queue` is by age and the sort keeps it): a case the model keeps failing does not hold the others back
-Mind.fresh_q getter: [q for q in this.queue if len([s for s in (this.sent or []) if s['c'] == q and s['v'] == ${q}['view']]) == 0]
-Mind.cand getter: ([d['k'] for d in sort_by([{'k': q, 'n': 2 * len([s for s in (this.sent or []) if s['c'] == q]) + (0 if ${q}['kind'] == 'message' else 1)} for q in this.fresh_q], 'n', False)] or [None])[0]
-Mind.pause getter: [1, 2, 4, 8, 16, 32, 64, 128, 256][this.fails - 1] if (this.fails or 0) > 0 and this.fails < 10 else 900
-Mind.same_fail getter: this.fview != None and this.cand != None and this.fview['c'] == this.cand and this.fview['v'] == ${this.cand}['view']
-Mind.retry_wait getter: this.retry_at != None and this.same_fail and clock < this.retry_at
+-- the pile: one line for each open case, the first case in full (a person's message first, else the oldest)
+Mind.lines getter: [str(${q}['kind']) + ' ' + str(${q}['target']) + ': ' + str(${q}['reason']) for q in this.queue]
+Mind.first getter: (([q for q in this.queue if ${q}['kind'] == 'message'] or this.queue) or [None])[0]
+-- the pile as it is asked: the open cases and the views the model would be shown
+Mind.sig getter: str([[q, ${q}['view']] for q in this.queue])
+-- the invocations of the default watcher, the one that is out, and the ones that were asked about this very pile
+Mind.runs getter: [e for e in instances('Phase') if e.klass == 'default' and e.factory != True]
+Mind.open getter: ([e.rid for e in this.runs if e.state == 'asking'] or [None])[0]
+Mind.same getter: [e for e in this.runs if e.args['sig'] == this.sig]
+-- the answers of this pile that failed in a row, and when the next ask may be (the reactor's pause: 1, 2, 4 ... 256 s, then 900 s: copied, proposals, not approved)
+Mind.failed getter: sort_by([{'k': e.eid, 'at': e.err_at} for e in this.same if e.err != None], 'at', False)
+Mind.pause getter: [1, 2, 4, 8, 16, 32, 64, 128, 256][len(this.failed) - 1] if len(this.failed) > 0 and len(this.failed) < 10 else 900
+Mind.retry_at getter: (this.failed[len(this.failed) - 1]['at'] + this.pause) if len(this.failed) > 0 else None
+Mind.retry_wait getter: this.retry_at != None and clock < this.retry_at
+-- a pile that was asked and did not fail is not asked again; a failed one waits for the pause
+Mind.wait getter: len([e for e in this.same if e.err == None]) > 0 or this.retry_wait
 Mind.note getter:
   WHEN this.server == None: 'no model: the chat has no server, so nothing is asked'
-  ELSE WHEN this.retry_wait: 'the last answer failed (' + str(this.lasterr) + '): asked again at ' + str(this.retry_at)
+  ELSE WHEN this.retry_wait: 'the last answer failed (' + str(${this.failed[len(this.failed) - 1]['k']}['err']) + '): asked again at ' + str(this.retry_at)
   ELSE: ''
--- a call of the last answer that has not run yet: nothing is asked until what it does is in the graph
-Mind.busy getter: len([c for c in instances('Call') if not c.settled]) > 0
--- the phase that takes the case in hand (docs/phase.md): among the `Phase` entities whose `when` holds, the first by entity id (a tie-break, a proposal, not approved)
-Mind.phase getter: ([d['k'] for d in sort_by([{'k': x.eid} for x in instances('Phase') if not (x.when is Error) and x.when == True], 'k', False)] or [None])[0]
-Mind.want getter: {'case': this.cand, 'view': ${this.cand}['view'], 'phase': this.phase, 'page': (${this.phase}['page'] if (this.phase != None and not (${this.phase}['page'] is Error) and ${this.phase}['page'] != None) else ${this.cand}['view'])} if (this.server != None and this.open == None and ${'membrane::Pause:main'}['paused'] != True and this.cand != None and not this.busy and not this.retry_wait and ${'Peer:' + str(this.server)}['up'] != False) else None
-Mind.system getter: 'You look after a graph of entities. Each entity has a class list, and the getters and setters of a class are c1f text. A case below needs you, and your work is to make it close: a property that fails stops failing, a message gets its answer. You have seven tools. define(class, text, adopt): you make or replace ONE class of your own. `text` holds its getters and setters, each getter ending in an ELSE arm, and `super.<property>` is what the entity\'s other classes give; write no PACK line. `adopt` lists entity ids that take your class as their first class. The engine checks the text and the case shows you its reason when it refuses one; the class you replace keeps running until a text is accepted. The classes of the seat stay as they are: you build on them with a class of your own. remove(class): you retire a class you made, and its entities return to their other classes. say(text): you tell the person whose message is open the answer, in plain words. query(q), read(spec), write(spec, prop, value) and run(code) look at the graph and change it: query lists the entities of a kind or a name prefix, read gives the index of one entity, run reads a value (<entity>[name]) or runs a block of c1f, write sets one property. The graph carries its own help as `Help:<topic>` entities: Help:index lists the topics, and run reads one (Help:os[text]): Help:os says how a program is run, Help:files how a file is read and written. What a call gave is in the case the next time you are asked. You answer with calls of these tools; a case that needs nothing from you gets a few words.'
-Mind.want on-setter mind-ask:
-  WHEN this.want != None:
-    ('membrane::LlmMsg:' + this.nextrid + ':s') = LlmMsg(role: 'system', content: this.system)
-    ('membrane::LlmMsg:' + this.nextrid + ':0') = LlmMsg(role: 'user', content: ${this.want}['page'])
-    ('membrane::LlmTool:' + this.nextrid + ':0') = LlmTool(spec: {'type': 'function', 'function': {'name': 'define', 'description': 'Make or replace ONE class of your own: its getters and setters as c1f text. The engine checks the text and tells you its reason when it refuses it; the class you replace keeps running until a text is accepted.', 'parameters': {'type': 'object', 'properties': {'class': {'type': 'string', 'description': 'the name of your class: letters, digits and _'}, 'text': {'type': 'string', 'description': 'the c1f text of the class: its getters and setters, each getter ending in an ELSE arm; super.<property> is what the entity\'s other classes give'}, 'adopt': {'type': 'array', 'items': {'type': 'string'}, 'description': 'ids of entities that take your class as their first class'}}, 'required': ['class', 'text']}}})
-    ('membrane::LlmTool:' + this.nextrid + ':1') = LlmTool(spec: {'type': 'function', 'function': {'name': 'remove', 'description': 'Retire a class you made: its entities return to their other classes.', 'parameters': {'type': 'object', 'properties': {'class': {'type': 'string', 'description': 'the name of the class you made'}}, 'required': ['class']}}})
-    ('membrane::LlmTool:' + this.nextrid + ':2') = LlmTool(spec: {'type': 'function', 'function': {'name': 'say', 'description': 'Tell the person whose message is open the answer, in plain words.', 'parameters': {'type': 'object', 'properties': {'text': {'type': 'string', 'description': 'what the person reads'}}, 'required': ['text']}}})
-    ('membrane::LlmTool:' + this.nextrid + ':3') = LlmTool(spec: {'type': 'function', 'function': {'name': 'query', 'description': 'Which entities exist: q is kind:<Class>, kind!:<Class> and name~:<eid prefix> joined with &. A row is an id and its class. k and offset page the rows; count: true says how many there are.', 'parameters': {'type': 'object', 'properties': {'q': {'type': 'string', 'description': 'for example kind:Peer&name~:os'}, 'k': {'type': 'number', 'description': 'how many rows (every row when absent)'}, 'offset': {'type': 'number', 'description': 'rows to skip'}, 'count': {'type': 'boolean', 'description': 'true: say how many entities match'}}, 'required': ['q']}}})
-    ('membrane::LlmTool:' + this.nextrid + ':4') = LlmTool(spec: {'type': 'function', 'function': {'name': 'read', 'description': 'The index of one entity: its class list, its property names, its getter names and its setter names. A value is read with run: <entity>[name].', 'parameters': {'type': 'object', 'properties': {'spec': {'type': 'string', 'description': 'the id of the entity'}}, 'required': ['spec']}}})
-    ('membrane::LlmTool:' + this.nextrid + ':5') = LlmTool(spec: {'type': 'function', 'function': {'name': 'write', 'description': 'Set one property of an entity; what reacts to the write runs.', 'parameters': {'type': 'object', 'properties': {'spec': {'type': 'string', 'description': 'the id of the entity'}, 'prop': {'type': 'string', 'description': 'the property'}, 'value': {'description': 'the value to set'}}, 'required': ['spec', 'prop', 'value']}}})
-    ('membrane::LlmTool:' + this.nextrid + ':6') = LlmTool(spec: {'type': 'function', 'function': {'name': 'run', 'description': 'Run a block of c1f: writes, or a value (the last line is the value).', 'parameters': {'type': 'object', 'properties': {'code': {'type': 'string', 'description': 'the block'}}, 'required': ['code']}}})
-    ('membrane::LlmRequest:' + this.nextrid) = LlmRequest(server: this.server, settings: this.settings, messages: ['membrane::LlmMsg:' + this.nextrid + ':s', 'membrane::LlmMsg:' + this.nextrid + ':0'], tools: ['membrane::LlmTool:' + this.nextrid + ':0', 'membrane::LlmTool:' + this.nextrid + ':1', 'membrane::LlmTool:' + this.nextrid + ':2', 'membrane::LlmTool:' + this.nextrid + ':3', 'membrane::LlmTool:' + this.nextrid + ':4', 'membrane::LlmTool:' + this.nextrid + ':5', 'membrane::LlmTool:' + this.nextrid + ':6'])
-    this.asked = {'c': ${this.want}['case'], 'v': ${this.want}['view'], 's': ${this.want}['phase']}
-    this.asked_at = clock
-    this.n = (this.n or 0) + 1
 
--- ---- the answer -------------------------------------------------------------------------------------------------------------------------
-Mind.req getter: 'membrane::LlmRequest:' + str(this.open)
-Mind.ans getter: ${this.req}['answer'] if this.open != None else None
-Mind.got getter: ({'id': this.open, 'calls': ${this.ans}['tool_calls'], 'error': None} if ${this.ans}['state'] == 'done' else ({'id': this.open, 'calls': None, 'error': str(${this.ans}['error'] or 'the answer failed')} if ${this.ans}['state'] == 'error' else None)) if this.ans != None else None
-Mind.got on-setter mind-got:
-  WHEN this.got != None:
-    bad = ${this.got}['error'] != None
-    again = bad and this.fview != None and this.fview == this.asked
-    t = (this.fails or 0) if again else 0
-    this.fails = (t + 1) if bad else 0
-    this.fview = this.asked if bad else None
-    this.lasterr = ${this.got}['error']
-    this.retry_at = (clock + ([1, 2, 4, 8, 16, 32, 64, 128, 256][t] if t < 9 else 900)) if bad else None
-    this.sent = this.sent if bad else concat(this.sent or [], [this.asked])
-    FOR s IN ([this.asked['s']] if (not bad and this.asked['s'] != None) else []):
-      (s).answer = {'text': ${this.ans}['text'], 'case': this.asked['c']}
-    FOR c IN fold([], [concat(acc, [[len(acc), x]]) for x in (${this.got}['calls'] or [])]):
-      ('Call:' + this.rid + '-' + str(c[0])) = Call(name: str(c[1]['name']), raw: c[1]['arguments'], case: this.asked['c'], rid: this.rid, seq: this.n * 1000 + c[0], at: clock)
-    FOR mid IN (${this.req}['messages'] or []):
-      (mid).retire = True
-    FOR tid IN (${this.req}['tools'] or []):
-      (tid).retire = True
-    (this.req).retire = True
-    this.fin = this.n
+-- the default watcher: a phase whose invocation shows the pile
+Default.purpose getter: 'The pile below is what no phase covers: failed properties, failed futures, refused writes and messages from people. Close it: write a phase for a kind of case (slot phase), or answer a message in plain words (slot reply).'
+Default.slotdoc getter: ['phase (object): {"class": a name of letters, digits and _, "text": the getters and setters of a class that extends Phase, with a situations getter that lists what needs a run}', 'reply (text): the answer to the person whose message is in the pile']
+-- the slots of the page: what the model may set
+Default.slots getter: ['phase', 'reply']
+Default.first getter: ${'Mind:main'}['first']
 
--- the seat started: a request that was out is gone with it (its reply died with the seat): `Mind:main` is born once and keeps its counters, so the ask that was out counts as finished and the case is asked again; the ids of the earlier asks are not used again
+Default.made_lines getter: [m.line for m in instances('Made')]
+Default.page getter: join(concat(['DEFAULT', this.purpose, 'FIRST CASE', str(${this.first}['view'])], ['PILE'], ${'Mind:main'}['lines'], ['MADE'] if len(this.made_lines) > 0 else [], this.made_lines, ['HELP'], [str(${'Help:phase'}['text'] or '')], ['OUT'], this.slotdoc, ['NEW SINCE THE LAST ASK'] if len(this.args['new'] or []) > 0 else [], [str(${q}['kind']) + ' ' + str(${q}['target']) + ': ' + str(${q}['reason']) for q in (this.args['new'] or [])]), '\n')
+-- the invocation to make: when the model is there, the pile is not empty and this pile was not asked
+Default.situations getter:
+  WHEN this.factory != True: []
+  ELSE WHEN len(${'Mind:main'}['queue']) == 0 or ${'Mind:main'}['server'] == None or ${'Mind:main'}['wait'] or ${'Mind:main'}['open'] != None or ${'membrane::Pause:main'}['paused'] == True: []
+  ELSE: [{'key': 'w' + str((this.made or 0) + 1), 'args': {'sig': ${'Mind:main'}['sig'], 'no': (this.made or 0) + 1, 'ids': ${'Mind:main'}['queue'], 'new': [q for q in ${'Mind:main'}['queue'] if not (q in (head(sort_by([{'k': e.eid, 'no': e.args['no'], 'ids': e.args['ids']} for e in ${'Mind:main'}['runs']], 'no', True), 1)[0]['ids'] if len(${'Mind:main'}['runs']) > 0 else []))]}}]
+
+-- the slot `reply`: the answer to the person whose message is in the pile, written as a reply of the chat, named by the time of the ask so the chat orders it between the messages
+PROP Default.reply: text
+PROP Default.phase: object
+Default.reply on-setter default-reply:
+  WHEN this.reply != None:
+    FOR s IN ([1] if len([q for q in ${'Mind:main'}['queue'] if ${q}['kind'] == 'message']) > 0 else []):
+      membrane::Chat:main.report = {'id': words(replace(str(this.asked_at * 1000), '.', ' '))[0] + '-' + this.rid, 'text': str(this.reply), 'since': this.asked_at, 'back': False}
+
+-- the slot `phase`: a class of the model's own; the class and its pack share the name; the seat adds the `PACK` line, the engine checks the text and the factory `Phase:<class>` makes the invocations
+Default.k getter: str(this.phase['class'] or '') if this.phase != None else ''
+Default.t getter: str(this.phase['text'] or '') if this.phase != None else ''
+-- the first word of every line of the text that starts a definition (a `PROP` line names its class by its second word)
+Default.heads getter: [words(ln)[1] if (words(ln)[0] == 'PROP' and len(words(ln)) > 1) else words(ln)[0] for ln in split(this.t, '\n') if len(words(ln)) > 0 and not startswith(ln, ' ') and not startswith(ln, '--')]
+Default.foreign getter: [x for x in this.heads if '.' in x and lower(before(x, '.')) != lower(this.k)]
+Default.problem getter:
+  WHEN this.phase == None: None
+  ELSE WHEN this.k == '' or ' ' in this.k or ':' in this.k or '.' in this.k: 'phase needs class: one name of letters, digits and _'
+  ELSE WHEN strip(this.t) == '': 'phase needs the text of the class'
+  ELSE WHEN lower(this.k) in ${'Mind:main'}['base_packs']: this.k + ' is the name of a pack of the seat (a pack you did not make): the classes of the seat stay as they are, so make a class of your own with another name'
+  ELSE WHEN len(this.foreign) > 0: 'the text defines ' + this.foreign[0] + ', a property of another class: one phase is one class, ' + this.k
+  ELSE: None
+-- the class to write, once the text has no problem; the setters act on these getters (a setter sees the getters as they were before its own write)
+Default.job getter: {'k': this.k, 'full': 'PACK ' + this.k + ' 1\n' + this.t} if (this.phase != None and this.problem == None) else None
+Default.job on-setter default-define:
+  WHEN this.job != None:
+    ('Pack:' + ${this.job}['k']).text = ${this.job}['full']
+    ('Phase:' + ${this.job}['k']) = Phase(kname: ${this.job}['k'], factory: True)
+    ('Phase:' + ${this.job}['k']).parents = ['cls:' + lower(${this.job}['k']), 'cls:phase']
+    ('Made:' + ${this.job}['k']) = Made(klass: ${this.job}['k'], full: ${this.job}['full'], at: clock)
+-- a text with a problem is told in the next page, as one line of the classes the model made
+Default.problem on-setter default-refuse:
+  WHEN this.problem != None:
+    ('Made:invalid-' + replace(this.eid, ':', '-')) = Made(klass: 'invalid', problem: this.problem, at: clock)
+
+-- the seat started: the pile has its default watcher, whose count of invocations is kept across restarts (the keys of the earlier ones are not used again); an ask that was out has no request any more, so its invocation is lost and the pile is asked again
 Boot.started on-setter mind-boot:
   ALWAYS:
-    Mind:main = Mind(n: 0, fin: 0, fails: 0)
-    Mind:main.fin = ${'Mind:main'}['n']
+    Mind:main = Mind(started: this.started)
+    Phase:default = Phase(kname: 'Default', factory: True)
+    Phase:default.parents = ['cls:default', 'cls:phase']

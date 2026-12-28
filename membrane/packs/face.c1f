@@ -43,8 +43,8 @@ Face.state getter:
   ELSE: 'idle'
 
 -- ---- the glow: what is working (docs/console-face.md 5f2) -----------------------------------------------------------------------------------------------------------
--- working = a turn is open (`Chat:main.open`), the mind has a request out to the model (`Mind:main.open`, docs/mind.md) or the head peer says it is not idle: the same facts the page's `busy` has always read (apps/barest.c1f/now_view.c1f); NOT a count of runs, there is no floor
-Face.working getter: this.opened or ${'Mind:main'}['open'] != None or str(${'Vm:head'}['doing'] or 'idle') != 'idle'
+-- working = a turn is open (`Chat:main.open`), a phase has a request out to the model (`state` of an entity of `Phase` is `asking`, docs/phase.md) or the head peer says it is not idle: the same facts the page's `busy` has always read (apps/barest.c1f/now_view.c1f); NOT a count of runs, there is no floor
+Face.working getter: this.opened or len([p for p in instances('Phase') if p.state == 'asking']) > 0 or str(${'Vm:head'}['doing'] or 'idle') != 'idle'
 -- the numbers the renderers apply, moved here from ui/scene.js (a read lights a dot to 0.6 of a write, a cloud lights at most once every 0.7 s (42 frames), a lit target falls 0.004 a frame = 0.24 a second)
 Face.glow_read_level getter: 0.6
 Face.glow_write_level getter: 1

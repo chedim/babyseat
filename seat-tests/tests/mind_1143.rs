@@ -59,7 +59,7 @@ fn answer(h: &Host, rid: &str, cs: Vec<(&str, J)>) {
 }
 fn failing_box(h: &Host, id: &str) { h.born(id, "Box", props(json!({"n": 0})), "person"); h.pump(); }
 /// the request id of the n-th invocation of the default watcher
-fn rid(n: u32) -> String { format!("ph-Default-w{n}") }
+fn rid(n: u32) -> String { format!("ph-Phase-Default-w{n}") }
 fn req(n: u32) -> String { format!("membrane::LlmRequest:{}", rid(n)) }
 fn system(h: &Host, n: u32) -> String { h.get(&format!("membrane::LlmMsg:{}:s", rid(n)), "content").as_str().unwrap_or("").to_string() }
 fn shown(h: &Host, n: u32) -> String { h.get(&format!("membrane::LlmMsg:{}:0", rid(n)), "content").as_str().unwrap_or("").to_string() }
@@ -90,7 +90,7 @@ fn a_failing_property_opens_a_case_and_the_default_watcher_shows_the_pile_with_t
     let s = shown(&h, 1);
     assert!(s.contains("DEFAULT") && s.contains("error Box:1"), "the pile has a line for the case: {s}");
     assert!(s.contains("Box:1 needs you") && s.contains("Reason:"), "the first case in full: {s}");
-    assert!(!s.contains("Box:1.other") && !s.contains("7"), "nothing else of the graph is shown: {s}");
+    assert!(!s.contains("other"), "nothing else of the graph is shown: {s}");
     assert_eq!(tool_names(&h, 1), vec!["phase", "reply"], "the slots are the only tools: no define, remove, say, query, read, write or run");
     let sys = system(&h, 1);
     assert!(sys.len() < 400, "the system text is short: {} chars: {sys}", sys.len());
@@ -123,10 +123,10 @@ fn a_phase_the_model_wrote_takes_its_kind_and_the_pile_is_not_asked_again_about_
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");
     answer(&h, &rid(1), vec![("phase", json!({"class": "FixBox", "text": FIXBOX}))]);
-    assert_eq!(h.get("FixBox:Box-1", "state"), json!("asking"), "the new phase's factory made the invocation for the situation and it was asked");
-    assert!(shown_of(&h, "ph-FixBox-Box-1").contains("count = 0"), "{}", shown_of(&h, "ph-FixBox-Box-1"));
+    assert_eq!(h.get("Phase:FixBox:Box-1", "state"), json!("asking"), "the new phase's factory made the invocation for the situation and it was asked");
+    assert!(shown_of(&h, "ph-Phase-FixBox-Box-1").contains("count = 0"), "{}", shown_of(&h, "ph-Phase-FixBox-Box-1"));
     assert!(!h.exists(&req(2)), "the default watcher is not asked again about the same pile");
-    answer(&h, "ph-FixBox-Box-1", vec![("n", json!(5))]);
+    answer(&h, "ph-Phase-FixBox-Box-1", vec![("n", json!(5))]);
     assert_eq!(h.get("Box:1", "price"), json!(20.0), "the phase fixed the box");
     assert_eq!(h.get("Case:e-Box-1-price", "open"), json!(false), "the case closed because the property stopped failing");
     assert_eq!(queue(&h), Vec::<String>::new(), "the pile is empty");
@@ -135,21 +135,22 @@ fn a_phase_the_model_wrote_takes_its_kind_and_the_pile_is_not_asked_again_about_
 fn shown_of(h: &Host, rid: &str) -> String { h.get(&format!("membrane::LlmMsg:{rid}:0"), "content").as_str().unwrap_or("").to_string() }
 
 #[test]
-fn the_pile_is_one_ask_and_what_is_new_since_the_last_ask_is_marked() {
+fn while_an_ask_is_out_the_pile_grows_and_the_next_ask_shows_all_of_it_with_what_is_new_marked() {
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");
+    assert!(h.exists(&req(1)), "the first case is asked");
+    assert!(shown(&h, 1).contains("error Box:1") && !shown(&h, 1).contains("Box:2"), "{}", shown(&h, 1));
     failing_box(&h, "Box:2");
-    assert!(h.exists(&req(1)) && !h.exists(&req(2)), "one request holds the pile");
-    let s = shown(&h, 1);
-    assert!(s.contains("error Box:1") && s.contains("error Box:2"), "both cases are lines of the one page: {s}");
+    assert!(!h.exists(&req(2)), "one ask at a time: the model is busy, the pile grows");
     answer(&h, &rid(1), vec![]);
-    assert!(!h.exists(&req(2)), "a pile that did not change is not asked twice");
-    failing_box(&h, "Box:3");
-    assert!(h.exists(&req(2)), "a changed pile is asked");
-    let s2 = shown(&h, 2);
-    let (before, after) = s2.split_once("NEW SINCE THE LAST ASK").unwrap_or_else(|| panic!("the page marks what is new: {s2}"));
-    assert!(after.contains("Box:3") && !after.contains("Box:1") && !after.contains("Box:2"), "only the new case is under the marker: {after}");
-    assert!(before.contains("Box:1") && before.contains("Box:2"), "the old lines stay in the pile: {before}");
+    assert!(h.exists(&req(2)), "the changed pile is asked once the answer is in");
+    let s = shown(&h, 2);
+    assert!(s.contains("error Box:1") && s.contains("error Box:2"), "the whole pile is one page: {s}");
+    let (before, after) = s.split_once("NEW SINCE THE LAST ASK").unwrap_or_else(|| panic!("the page marks what is new: {s}"));
+    assert!(after.contains("Box:2") && !after.contains("Box:1"), "only the case that came while the model was busy is under the marker: {after}");
+    assert!(before.contains("Box:1"), "the old line stays in the pile: {before}");
+    answer(&h, &rid(2), vec![]);
+    assert!(!h.exists(&req(3)), "a pile that did not change is not asked twice");
 }
 
 #[test]
@@ -299,6 +300,8 @@ fn a_phase_other_than_the_default_watcher_also_makes_the_face_say_working() {
     h.born("Phase:FixBox", "Phase", props(json!({"factory": true, "kname": "FixBox"})), "person");
     h.write("Phase:FixBox", "parents", json!(["cls:fixbox", "cls:phase"]), "person");
     h.pump();
-    assert_eq!(h.get("FixBox:Box-1", "state"), json!("asking"));
+    assert_eq!(h.get("Phase:FixBox:Box-1", "state"), json!("asking"));
     assert_eq!(h.get("Face:main", "working"), json!(true));
 }
+
+

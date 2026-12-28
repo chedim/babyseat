@@ -169,34 +169,35 @@ fn a_value_of_the_wrong_type_is_refused_by_the_slot_and_a_call_of_no_slot_is_kep
 #[test]
 fn an_ask_whose_request_is_gone_is_lost_and_the_invocation_is_asked_again_by_its_factory() {
     let (h, c) = world();
-    h.load_pack("echo", "PACK echo 1\nIMPORT phase 1\nPROP Echo.said: text\nEcho.heard getter: str(this.args['k'])\nEcho.situations getter: [{'key': k, 'args': {'k': k}} for k in (this.keys or [])] if this.factory == True else []\n").unwrap();
+    h.load_pack("echo", "PACK echo 1\nIMPORT phase 1\nPROP Echo.said: text\nEcho.said on-setter echo-said:\n  WHEN this.said != None:\n    this.heard_it = True\nEcho.heard getter: str(this.args['k'])\nEcho.situations getter: [{'key': k, 'args': {'k': k}} for k in (this.keys or [])] if this.factory == True else []\n").unwrap();
     h.rebuild();
     h.born("Phase:echo", "Phase", props(json!({"factory": true, "kname": "Echo", "keys": ["a"]})), "person");
     h.write("Phase:echo", "parents", json!(["cls:echo", "cls:phase"]), "person");
     h.pump();
-    assert_eq!(h.get("Echo:a", "state"), json!("asking"), "the factory made the invocation and it was asked");
-    h.write(&req("ph-Echo-a"), "retire", json!(true), "person");   // the seat restarted: its reply died with it
+    assert_eq!(h.get("Phase:Echo:a", "state"), json!("asking"), "the factory made the invocation and it was asked");
+    h.write(&req("ph-Phase-Echo-a"), "retire", json!(true), "person");   // the seat restarted: its reply died with it
     go(&h, &c, T0 + 5.0);
-    assert!(h.exists(&req("ph-Echo-a")), "a new request is out");
-    assert_eq!(h.get("Echo:a", "state"), json!("asking"), "the situation is asked again, nothing waits for the dead request");
+    assert!(h.exists(&req("ph-Phase-Echo-a")), "a new request is out");
+    assert_eq!(h.get("Phase:Echo:a", "state"), json!("asking"), "the situation is asked again, nothing waits for the dead request");
 }
 
 #[test]
 fn a_factory_makes_one_invocation_for_each_situation_and_never_twice() {
     let (h, _c) = world();
-    h.load_pack("echo", "PACK echo 1\nIMPORT phase 1\nPROP Echo.said: text\nEcho.heard getter: str(this.args['k'])\nEcho.situations getter: [{'key': k, 'args': {'k': k}} for k in (this.keys or [])] if this.factory == True else []\n").unwrap();
+    h.load_pack("echo", "PACK echo 1\nIMPORT phase 1\nPROP Echo.said: text\nEcho.said on-setter echo-said:\n  WHEN this.said != None:\n    this.heard_it = True\nEcho.heard getter: str(this.args['k'])\nEcho.situations getter: [{'key': k, 'args': {'k': k}} for k in (this.keys or [])] if this.factory == True else []\n").unwrap();
     h.rebuild();
     h.born("Phase:echo", "Phase", props(json!({"factory": true, "kname": "Echo", "keys": ["a", "b"]})), "person");
     h.write("Phase:echo", "parents", json!(["cls:echo", "cls:phase"]), "person");
     h.pump();
-    assert_eq!(h.get("Echo:a", "parents"), json!(["cls:echo", "cls:phase"]), "the model's class in front, the base behind");
-    assert!(h.exists("Echo:b"));
-    answer(&h, "ph-Echo-a", vec![("said", json!("hi"))]);
-    assert_eq!(h.get("Echo:a", "state"), json!("answered"));
-    assert!(!h.exists(&req("ph-Echo-a")), "an answered invocation is not asked again");
+    assert_eq!(h.get("Phase:Echo:a", "parents"), json!(["cls:echo", "cls:phase"]), "the model's class in front, the base behind");
+    assert!(shown(&h, "ph-Phase-Echo-a").contains("heard = a"), "the constructor's arguments are in the first page: {}", shown(&h, "ph-Phase-Echo-a"));
+    assert!(h.exists("Phase:Echo:b"));
+    answer(&h, "ph-Phase-Echo-a", vec![("said", json!("hi"))]);
+    assert_eq!(h.get("Phase:Echo:a", "state"), json!("answered"));
+    assert!(!h.exists(&req("ph-Phase-Echo-a")), "an answered invocation is not asked again");
     h.write("Phase:echo", "keys", json!(["a", "b", "c"]), "person"); h.pump();
-    assert!(h.exists("Echo:c") && h.exists(&req("ph-Echo-c")), "only the new situation is made and asked");
-    assert!(!h.exists(&req("ph-Echo-a")), "the first is not made again");
+    assert!(h.exists("Phase:Echo:c") && h.exists(&req("ph-Phase-Echo-c")), "only the new situation is made and asked");
+    assert!(!h.exists(&req("ph-Phase-Echo-a")), "the first is not made again");
 }
 
 #[test]
@@ -204,8 +205,8 @@ fn a_setter_that_makes_an_entity_of_another_class_calls_that_phase() {
     let (h, _c) = world();
     h.load_pack("pair", "PACK pair 1\nIMPORT phase 1\nPROP Look.found: text\nPROP Speak.said: text\n\
 Look.seen getter: str(this.args['q'])\n\
-Look.found on-setter look-hand-on:\n  WHEN this.found != None:\n    ('Speak:' + this.args['q']) = Speak(args: {'text': this.found}, parents: ['cls:speak', 'cls:phase'])\n\
-Speak.told getter: str(this.args['text'])\n").unwrap();
+Look.found on-setter look-hand-on:\n  WHEN this.found != None:\n    ('Speak:' + this.args['q']) = Speak(args: {'text': this.found})\n    ('Speak:' + this.args['q']).parents = ['cls:speak', 'cls:phase']\n\
+Speak.said on-setter speak-said:\n  WHEN this.said != None:\n    this.ok = True\nSpeak.told getter: str(this.args['text'])\n").unwrap();
     h.rebuild();
     invoke(&h, "Look:u", "Look", json!({"q": "u"}));
     assert!(!h.exists("Speak:u"), "nothing is called yet");
@@ -218,14 +219,15 @@ Speak.told getter: str(this.args['text'])\n").unwrap();
 #[test]
 fn an_ask_out_to_a_model_the_chat_has_left_is_lost_and_asked_again_of_the_new_one() {
     let (h, c) = world();
-    h.load_pack("fixbox", FIXBOX).unwrap();
+    h.load_pack("echo", "PACK echo 1\nIMPORT phase 1\nPROP Echo.said: text\nEcho.said on-setter echo-said:\n  WHEN this.said != None:\n    this.heard_it = True\nEcho.heard getter: str(this.args['k'])\nEcho.situations getter: [{'key': k, 'args': {'k': k}} for k in (this.keys or [])] if this.factory == True else []\n").unwrap();
     h.rebuild();
-    failing_box(&h, "Box:1");
-    invoke(&h, "FixBox:1", "FixBox", json!({"box": "Box:1"}));
-    assert_eq!(h.get(&req("ph-FixBox-1"), "server"), json!("claude"));
+    h.born("Phase:echo", "Phase", props(json!({"factory": true, "kname": "Echo", "keys": ["a"]})), "person");
+    h.write("Phase:echo", "parents", json!(["cls:echo", "cls:phase"]), "person");
+    h.pump();
+    assert_eq!(h.get(&req("ph-Phase-Echo-a"), "server"), json!("claude"));
     h.write(CHAT, "server", json!("other"), "person");
     go(&h, &c, T0 + 2.0);
-    assert_eq!(h.get(&req("ph-FixBox-1"), "server"), json!("other"), "the request now out is to the model the chat has");
+    assert_eq!(h.get(&req("ph-Phase-Echo-a"), "server"), json!("other"), "the request now out is to the model the chat has");
 }
 
 #[test]
