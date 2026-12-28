@@ -99,7 +99,7 @@ Mind.first getter: (([q for q in this.queue if ${q}['kind'] == 'message'] or thi
 Mind.first_body getter: str(${this.first}['view']) if this.first != None else None
 Mind.first_body on-setter mind-first-body:
   WHEN this.first_body != None:
-    CaseBody:main = SemText(text: this.first_body, mention: True)
+    CaseBody:main = SemText(text: this.first_body)
 -- the pile as it is asked: the open cases and the views the model would be shown
 -- a class the engine refused is news too: its line (the reason) is part of what the model is shown, so the pile is asked again
 Mind.sig getter: str([[[q, ${q}['view']] for q in this.queue], [m.line for m in instances('Made') if '.error = ' in str(m.line) and m.taught == True]])
@@ -185,7 +185,7 @@ Teach.situations getter: concat([{'key': c.key, 'args': {'case': c.eid, 'key': c
 PROP Teach.lesson: text
 Teach.lesson on-setter teach-keep:
   WHEN this.lesson != None:
-    ('Lesson:' + this.args['key']) = SemText(text: this.lesson, mention: True)
+    ('Lesson:' + this.args['key']) = SemText(text: this.lesson)
 
 -- the state the mind writes (each property is written once at birth or by a setter of this pack)
 PROP Case.kind: text

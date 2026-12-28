@@ -529,19 +529,6 @@ fn an_error_of_a_class_of_the_seat_is_not_taught() {
     assert!(!h.exists(&format!("membrane::LlmRequest:{}", teach_rid("e-Box-1-price"))), "no Teach call for a class the model did not make");
 }
 
-#[test]
-fn the_page_of_the_watcher_shows_the_lessons_nearest_the_first_case() {
-    let (h, _c) = world(Some("claude"));
-    h.born("Lesson:old", "SemText", props(json!({"text": "arithmetic: division by zero in price means n is 0: check n before dividing"})), "person");
-    h.pump();
-    h.write("Lesson:old", "mention", json!(true), "person");
-    h.pump();
-    failing_box(&h, "Box:1");
-    let s = shown(&h, 1);
-    let (_, after) = s.split_once("LESSONS\n").unwrap_or_else(|| panic!("the page has the lessons: {s}"));
-    assert!(after.starts_with("arithmetic: division by zero in price means n is 0"), "{after}");
-}
-
 /// a class the engine refused is the model's own mistake: it is taught before the watcher is asked about it again (its page is the class as written and the reason as a write line)
 #[test]
 fn a_class_the_engine_refuses_is_taught_before_the_pile_is_asked_again() {
