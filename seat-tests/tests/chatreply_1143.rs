@@ -125,3 +125,12 @@ fn a_model_that_raises_makes_the_message_a_case_of_the_watcher() {
     feed(&h, &rid("100-q1"), "done", Some(json!({"error": "I cannot"}).to_string()));
     assert_eq!(queue(&h), vec!["Case:e-Phase-ChatReply-100-q1-could", "Case:m-100-q1"], "the run is an error case and the message is a case");
 }
+
+/// the chat peer's own pack says which phase it ships, at boot (an erased store loses nothing): the page of the default watcher then names it (`mind_1143`)
+#[test]
+fn the_chat_peer_names_the_phase_its_pack_ships() {
+    let (h, _c) = world(Some("claude"));
+    cliffvm::host::boot_started(&h, &Map::new(), true);   // the seat started: the packs' Boot.started setters run
+    h.pump();
+    assert_eq!(h.get("Peer:chat", "phases"), json!(["ChatReply"]));
+}

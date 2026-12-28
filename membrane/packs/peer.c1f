@@ -42,6 +42,9 @@ Peer.phrase getter: replace(this.eid, 'Peer:', '') + ((' (reads ' + before(str(t
 -- what the peer offers (docs/phase.md, "The peers are the index"): one short sentence
 PROP Peer.purpose: text
 
+-- the phases the peer ships (the class names): its line on the page of the default watcher ends with them
+PROP Peer.phases: any
+
 -- the settings the launcher knows about a peer it started with a model (the wizard writes them from the launch facts `staged_peers` and `peer_contexts`; docs/reactor.md)
 PROP Peer.staged: bool
 PROP Peer.continuous: bool

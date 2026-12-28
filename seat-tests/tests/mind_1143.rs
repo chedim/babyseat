@@ -310,14 +310,6 @@ fn a_peer_that_ships_phases_names_them_on_its_line_of_the_page() {
     assert!(page.lines().any(|l| l == "plain: says hello"), "a peer with none has no ending: {page}");
 }
 
-/// the chat peer's own pack says which phase it ships, at boot (an erased store loses nothing)
-#[test]
-fn the_chat_peer_names_the_phase_its_pack_ships() {
-    let (h, _c) = world(Some("claude"));
-    h.pump();
-    assert_eq!(h.get("Peer:chat", "phases"), json!(["ChatReply"]));
-}
-
 /// the default watcher has no reply exit (operator, 12-27): a person's message is in the pile, and an answer that names `reply` writes nothing to the chat
 #[test]
 fn a_persons_message_is_in_the_pile_and_the_default_watcher_has_no_reply_exit() {

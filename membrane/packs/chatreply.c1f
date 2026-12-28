@@ -2,6 +2,7 @@ PACK chatreply 1
 IMPORT boot 1
 IMPORT phase 1
 IMPORT chat 1
+IMPORT peer 1
 RESIDENT ChatReply
 -- THE CHAT'S OWN PHASE (docs/messenger.md, "The chat answers its own messages", #1143). The chat is a peer, and a peer ships the phase for its own situations: `ChatReply`, a phase of the phase pack. Its situation is the newest message the chat has not answered; one run is one model call whose page is that message and the last turns, and whose one slot is `text`.
 -- the message the run is for: what the person wrote
@@ -19,3 +20,4 @@ Boot.started on-setter chatreply-boot:
   ALWAYS:
     Phase:chatreply = Phase(kname: 'ChatReply', factory: True)
     Phase:chatreply.parents = ['cls:chatreply', 'cls:phase']
+    ('Peer:chat').phases = ['ChatReply']

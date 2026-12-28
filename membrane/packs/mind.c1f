@@ -154,7 +154,7 @@ Default.first getter: ${'Mind:main'}['first']
 Default.lessons getter: [str(r['text']) for r in (${'CaseBody:main'}['recall'] or []) if startswith(str(r['semtext']), 'Lesson:')]
 
 -- every peer, always: the map of what the graph offers (a peer that wrote a purpose says it)
-Default.peers getter: [replace(p.eid, 'Peer:', '') + ((': ' + str(p.purpose)) if p.purpose != None else '') for p in instances('Peer')]
+Default.peers getter: [replace(p.eid, 'Peer:', '') + ((': ' + str(p.purpose)) if p.purpose != None else '') + ((' [phases: ' + join(p.phases, ', ') + ']') if (p.phases or []) != [] else '') for p in instances('Peer')]
 Default.made_lines getter: [m.line for m in instances('Made')]
 -- THE PAGE FITS THE MODEL: the room is the limit of the model asked (`Peer:<server>.limit`, characters; none when the peer announces none, then nothing is cut). What stays whole is the fixed part (purpose, peers, made classes, the slot); what varies (the first case, the pile, what is new) shares the rest equally, and a line over its share is cut at it, its start (kind, target) kept. A refusal's chain is read by reference (`ChatRefusal:<id>`, its `summary`), not carried whole. The room and the share are written inside `page`: a getter in between was read stale at the ask.
 Default.fixed_lines getter: concat([this.purpose], this.peers, this.made_lines, this.slotdoc)
