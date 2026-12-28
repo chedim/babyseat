@@ -2,6 +2,7 @@ PACK phase 1
 IMPORT boot 1
 IMPORT llm_peer 1
 RESIDENT Phase
+RESIDENT Beacon
 -- THE PHASE PACK (docs/phase.md, #1143; the name `phase` is a proposal, not approved). The base class `Phase`: a class the model writes extends it (its class stands in front of `Phase` in the entity's class list, `parents: ['cls:<class>', 'cls:phase']`).
 -- The GETTERS of the model's class are what the model is shown (IN); its SETTERS are what the model writes (OUT: one slot for each property a setter of the class reacts to, its type from the `PROP` line). EVERY ENTITY of the class is ONE invocation: one page, one model call, one set of writes, and it stays as the record. To call a phase, make an entity of its class (the constructor's `args` are the arguments); a setter of one phase making an entity of another class is the hand-off, and nothing else routes.
 -- A FACTORY entity (`factory: True`, named by `kname`) makes the invocations: its `situations` getter lists what needs a run, `{key, args}` each, and the make setter makes `Phase:<kname>:<key>` (the id's first word names the pack that may write it, so a factory's invocations are `Phase:` entities) for the ones that have none yet.
@@ -89,3 +90,6 @@ Phase.fresh_s on-setter phase-make:
       ('Phase:' + this.kname + ':' + str(s['key'])) = Phase(args: s['args'])
       ('Phase:' + this.kname + ':' + str(s['key'])).parents = ['cls:' + this.klass, 'cls:phase']
     this.made = (this.made or 0) + len(this.fresh_s)
+
+-- a beacon: one line of what something offers and where to read more; the default watcher always lists every one (docs/phase.md, "Beacons")
+PROP Beacon.line: text

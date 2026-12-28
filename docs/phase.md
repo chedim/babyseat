@@ -67,3 +67,7 @@ A phase that has to wait writes a `Future` (docs/time.md) from a setter; the `Fu
 
 ## Tests
 `seat-tests/tests/phase_1143.rs`: the two engine facts the design stands on (a getter lists the slots and types of a class; one getter reads a whole class and a snapshot says what moved); an invocation is asked once with its page and one tool per slot; the answer writes the slots and the class's setter runs; a wrong type is refused; a factory makes one invocation per situation and not twice; a lost invocation is made again; the default watcher shows the pile, new lines, and writes a class from the slot `phase` and a reply from `reply`; a phase the model wrote takes its kind and the pile no longer shows it; no tool is offered; a hand-off makes an entity of the next class.
+
+## Beacons: the index of what the graph offers (operator, 2026-12-27)
+A `Beacon:<name>` is an entity of the class `Beacon` with one property, `line`: one plain line saying what something offers and where to read more (for the os peer: runs commands: write a `Process` with `argv`, see `Help:os`). A peer or a pack writes one per thing it offers. The page of the default watcher lists EVERY beacon, always, under `BEACONS`, whatever reads them: they are permanent because the list is always shown, not through the uncovered machinery (the engine counts a getter as covered once anything reads it, so a getter cannot be made uncoverable). A beacon is the index the model writes a phase from. No beacon is written by this change.
+

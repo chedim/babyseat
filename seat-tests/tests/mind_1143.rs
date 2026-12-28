@@ -305,3 +305,18 @@ fn a_phase_other_than_the_default_watcher_also_makes_the_face_say_working() {
 }
 
 
+
+
+/// the beacons are the index of what the graph offers: one entity of class Beacon per thing, one line each; the page of the default watcher lists every beacon, always (operator, 12-27)
+#[test]
+fn the_page_of_the_default_watcher_lists_every_beacon_with_its_line() {
+    let (h, _c) = world(Some("claude"));
+    h.born("Beacon:os", "Beacon", props(json!({"line": "os: runs commands: write a Process with argv, see Help:os"})), "person");
+    h.born("Beacon:fs", "Beacon", props(json!({"line": "fs: reads and writes files"})), "person");
+    h.pump();
+    failing_box(&h, "Box:1");
+    let page = shown(&h, 1);
+    assert!(page.contains("BEACONS"), "the page has the beacons: {page}");
+    assert!(page.contains("os: runs commands: write a Process with argv, see Help:os"), "{page}");
+    assert!(page.contains("fs: reads and writes files"), "{page}");
+}
