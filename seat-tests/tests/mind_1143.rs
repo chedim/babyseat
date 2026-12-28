@@ -52,9 +52,17 @@ fn feed(h: &Host, rid: &str, state: &str, text: Option<String>) {
     h.pump();
 }
 /// the fake model returns the values of the slots, one JSON object: [(slot, value)]
-fn answer(h: &Host, rid: &str, cs: Vec<(&str, J)>) {
+fn answer_raw(h: &Host, rid: &str, cs: Vec<(&str, J)>) {
     let obj: Map<String, J> = cs.into_iter().map(|(n, v)| (n.to_string(), v)).collect();
     feed(h, rid, "done", Some(J::Object(obj).to_string()));
+}
+/// an answer that defines a class carries its prediction (docs/mind.md, "Predictions"): the helper gives one that holds, for the tests that are about something else
+fn answer(h: &Host, rid: &str, mut cs: Vec<(&str, J)>) {
+    if cs.iter().any(|(n, _)| *n == "phase") && !cs.iter().any(|(n, _)| *n == "expect" || *n == "within") {
+        cs.push(("expect", json!("True")));
+        cs.push(("within", json!(3600)));
+    }
+    answer_raw(h, rid, cs)
 }
 /// the c1f the transpiler makes of the model's Python (what the seat loads behind its own header)
 fn c1f_of(py: &str) -> String { cliffvm::pyc1f::python_to_c1f(py, &Default::default()).unwrap_or_else(|d| panic!("{}", d.iter().map(cliffvm::pyc1f::render).collect::<Vec<_>>().join(" | "))).c1f }
@@ -692,4 +700,97 @@ fn a_name_the_class_does_not_define_is_refused_with_the_nearest_name_and_told_to
     let key = format!("x-ChatMessageAnswer-{}", (h.get("Made:ChatMessageAnswer", "at").as_f64().unwrap() * 1000.0) as i64);
     answer(&h, &teach_rid(&key), vec![("lesson", json!("write the property you define"))]);
     assert!(shown(&h, 2).contains("Did you mean chat?"), "the next page carries the refusal: {}", shown(&h, 2));
+}
+
+// ---- the prediction every class the model defines carries (docs/mind.md, "Predictions") --------------------------------------------------
+
+const WORKS: &str = "class Works(Phase):\n    reply: str\n\n    @property\n    def situations(self):\n        return []\n";
+
+/// no default: an answer that defines a class and does not say what it expects, or in how many seconds, is refused with the reason, and nothing is loaded
+#[test]
+fn an_answer_with_a_class_and_no_prediction_is_refused_with_the_reason() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer_raw(&h, &rid(1), vec![("phase", json!({"class": "Works", "text": WORKS}))]);
+    let why = h.get("Made:Works", "problem").as_str().unwrap_or("").to_string();
+    assert!(why.contains("expect"), "no expect: {why}");
+    assert!(!h.exists("Pack:Works") && !h.exists("Prediction:w1"), "nothing was loaded and no prediction was made");
+    answer_raw(&h, &rid(2), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!("entity('Box:1').n == 0"))]);
+    let why = h.get("Made:Works", "problem").as_str().unwrap_or("").to_string();
+    assert!(why.contains("within"), "no within: {why}");
+    assert!(!h.exists("Pack:Works") && !h.exists("Prediction:w2"));
+}
+
+/// `within` is a whole number of seconds; `expect` is a Python expression the transpiler takes, in its own words and not those of the wrapper's lines
+#[test]
+fn a_prediction_that_is_not_a_whole_number_of_seconds_or_not_an_expression_is_refused() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    for (n, within) in [(1u32, json!("30")), (2, json!(1.5)), (3, json!(-1))] {
+        answer_raw(&h, &rid(n), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!("True")), ("within", within.clone())]);
+        let why = h.get("Made:Works", "problem").as_str().unwrap_or("").to_string();
+        assert!(why.contains("within") && why.contains("whole"), "{within}: {why}");
+        assert!(!h.exists("Pack:Works"), "{within}: refused, nothing loaded");
+    }
+    answer_raw(&h, &rid(4), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!("entity('Box:1'.n ==")), ("within", json!(30))]);
+    let why = h.get("Made:Works", "problem").as_str().unwrap_or("").to_string();
+    assert!(why.starts_with("expect") && why.contains("not valid Python") && !why.contains("line 4"), "the transpiler's words for the expression, not the wrapper's line: {why}");
+    answer_raw(&h, &rid(5), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!("self.nosuch == 1")), ("within", json!(30))]);
+    let why = h.get("Made:Works", "problem").as_str().unwrap_or("").to_string();
+    assert!(why.contains("no property nosuch"), "a name nothing defines is refused in the expression too: {why}");
+    assert!(!h.exists("Prediction:w4") && !h.exists("Prediction:w5"));
+}
+
+/// a prediction that holds at its deadline is a record and wakes nothing
+#[test]
+fn a_prediction_that_holds_wakes_nothing() {
+    let (h, c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer(&h, &rid(1), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!("entity('Box:1').n == 0")), ("within", json!(30))]);
+    assert_eq!(h.get("Prediction:w1", "klass"), json!("Works"));
+    assert_eq!(h.get("Prediction:w1", "within"), json!(30));
+    assert_eq!(h.get("Prediction:w1", "state"), json!("pending"), "its time has not come");
+    go(&h, &c, T0 + 29.0);
+    assert_eq!(h.get("Prediction:w1", "state"), json!("pending"), "not before its second");
+    let before = queue(&h);
+    go(&h, &c, T0 + 30.0);
+    assert_eq!(h.get("Prediction:w1", "state"), json!("holds"), "it came true");
+    assert!(!h.exists("Case:p-Prediction-w1"), "a prediction that holds is no case");
+    assert_eq!(queue(&h), before, "the pile did not move");
+}
+
+/// a class that loads and does nothing: the prediction fails at its deadline, it is a case of the model's own (taught first), and the pile is asked again with the prediction on its page
+#[test]
+fn a_prediction_that_fails_opens_a_case_and_the_watcher_is_asked_again() {
+    let (h, c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer(&h, &rid(1), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!("entity('Box:1').n == 5")), ("within", json!(30))]);
+    assert_eq!(h.get("Prediction:w1", "state"), json!("pending"));
+    go(&h, &c, T0 + 29.0);
+    assert!(!h.exists("Case:p-Prediction-w1"), "not before its second");
+    go(&h, &c, T0 + 30.0);
+    assert_eq!(h.get("Prediction:w1", "state"), json!("failed"));
+    assert_eq!(h.get("Case:p-Prediction-w1", "kind"), json!("prediction"));
+    assert_eq!(h.get("Case:p-Prediction-w1", "open"), json!(true));
+    let page = shown_of(&h, &teach_rid("p-Prediction-w1"));
+    assert!(page.contains("class Works(Phase):") && page.contains("Prediction:w1 = Prediction(") && page.contains("Prediction:w1.reason = \""), "the Teach call is shown the class, the prediction and the reason: {page}");
+    assert!(!h.exists(&req(2)), "the model's own case is taught before the watcher sees it");
+    answer(&h, &teach_rid("p-Prediction-w1"), vec![("lesson", json!("a class that waits for nothing does nothing"))]);
+    assert!(h.exists(&req(2)), "the pile is asked again");
+    let next = shown(&h, 2);
+    assert!(next.contains("Prediction:w1.reason = \"") && next.contains("n == 5"), "the page says what was expected and what was seen: {next}");
+}
+
+/// the case closes when the world becomes what the model expected
+#[test]
+fn a_failed_prediction_closes_when_it_comes_true() {
+    let (h, c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer(&h, &rid(1), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!("entity('Box:1').n == 5")), ("within", json!(30))]);
+    go(&h, &c, T0 + 30.0);
+    assert_eq!(h.get("Case:p-Prediction-w1", "open"), json!(true));
+    h.write("Box:1", "n", json!(5), "person");
+    h.pump();
+    assert_eq!(h.get("Prediction:w1", "state"), json!("holds"));
+    assert_eq!(h.get("Case:p-Prediction-w1", "open"), json!(false), "it came true");
 }
