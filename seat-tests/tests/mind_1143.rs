@@ -303,3 +303,29 @@ fn a_persons_message_is_in_the_pile_and_the_default_watcher_has_no_reply_exit() 
     assert!(h.get(CHAT, "unanswered") != J::Null, "no exit answered the message: it is still unanswered");
     assert!(h.get(CHAT, "members").as_array().map(|a| a.is_empty()).unwrap_or(true), "nothing was written to the chat");
 }
+
+/// the page fits the model (operator, 12-28): with a limit on the peer, a long case and a long pile are cut to their shares, each keeps its kind and target; with none, nothing is cut
+#[test]
+fn the_page_of_the_default_watcher_fits_the_limit_of_the_model() {
+    let (h, _c) = world(Some("claude"));
+    h.born("Peer:claude", "Peer", props(json!({"context": 700})), "person");   // 2800 characters
+    h.pump();
+    message(&h, "100-q1", &"x".repeat(20000), T0 - 1.0);
+    for i in 1..6 { failing_box(&h, &format!("Box:{i}")); }
+    answer(&h, &rid(1), vec![]);
+    let page = shown(&h, 2);
+    assert!(!page.is_empty(), "the pile is asked again");
+    assert!(page.len() <= 2800, "the page ({} characters) is within the model's limit: {}", page.len(), &page[..400.min(page.len())]);
+    assert!(page.contains("...") && page.contains("Box:5"), "a long line is cut and every case stays in the pile: {page}");
+}
+
+#[test]
+fn a_peer_with_no_limit_gets_the_page_whole() {
+    let (h, _c) = world(Some("claude"));
+    let long = "y".repeat(5000);
+    message(&h, "100-q1", &long, T0 - 1.0);
+    assert!(shown(&h, 1).contains(&long) && !shown(&h, 1).contains("..."));
+}
+
+
+
