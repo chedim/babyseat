@@ -619,6 +619,7 @@ fn the_page_names_the_technology_the_python_may_use() {
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");
     assert!(shown(&h, 1).contains("Pydantic, Django ORM, APScheduler"), "{}", shown(&h, 1));
+    assert!(shown(&h, 1).contains("The Python here is the seat's own, with quirks of its own: learn them from what it answers."), "{}", shown(&h, 1));
 }
 
 #[test]
@@ -662,4 +663,33 @@ fn an_engine_refusal_of_a_python_class_names_the_line_of_the_python() {
     let line = h.get("Phase:default", "made_lines").as_array().unwrap().iter().filter_map(|l| l.as_str()).find(|l| l.contains("Bad")).unwrap().to_string();
     assert!(line.contains("line 3: PROP Bad.reply is declared twice"), "{line}");
     assert!(!line.contains("IMPORT"), "{line}");
+}
+
+/// the live text of 12-28 (Haiku on Memo, 13:54): the chat is an id text, `chat_ref` is defined nowhere, so the class loaded and never ran
+const CHAT_REF: &str = "from pydantic import BaseModel\n\nclass ChatMessageAnswer(Phase, BaseModel):\n    @property\n    def chat(self):\n        return 'membrane::Chat:main'\n\n    @property\n    def situations(self):\n        return [m for m in self.chat_ref.unanswered if not m.answered]\n\n    @on_set('situations')\n    def run(self, message):\n        self.chat_ref.report = {'text': 'Yes', 'since': message.at}\n";
+
+/// the names a class the model writes may use of its bases are the engine's own definitions of Phase and Entity (nothing is listed by hand)
+#[test]
+fn the_known_names_are_the_engines_own_definitions_of_phase_and_entity() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    let k = h.get("Phase:default", "known");
+    let k: Vec<&str> = k.as_array().unwrap().iter().filter_map(|x| x.as_str()).collect();
+    for n in ["args", "state", "factory", "situations", "page", "answered", "summary"] { assert!(k.contains(&n), "{n} is a name of Phase or Entity: {k:?}"); }
+    assert!(!k.contains(&"job") && !k.contains(&"problem"), "the default watcher's own getters are not the model's bases: {k:?}");
+}
+
+/// a name nothing defines is refused through the real default watcher, in the model's own line, and the refusal is what the page says next
+#[test]
+fn a_name_the_class_does_not_define_is_refused_with_the_nearest_name_and_told_to_the_model() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer(&h, &rid(1), vec![("phase", json!({"class": "ChatMessageAnswer", "text": CHAT_REF}))]);
+    let problem = h.get("Made:ChatMessageAnswer", "problem").to_string();
+    assert!(problem.contains("no property chat_ref: nothing in this class or its bases defines it. Did you mean chat?"), "{problem}");
+    assert!(problem.contains("line 10, col 28"), "the line and column of the model's own Python: {problem}");
+    assert!(!h.exists("Pack:ChatMessageAnswer"), "a refused class is not loaded");
+    let key = format!("x-ChatMessageAnswer-{}", (h.get("Made:ChatMessageAnswer", "at").as_f64().unwrap() * 1000.0) as i64);
+    answer(&h, &teach_rid(&key), vec![("lesson", json!("write the property you define"))]);
+    assert!(shown(&h, 2).contains("Did you mean chat?"), "the next page carries the refusal: {}", shown(&h, 2));
 }
