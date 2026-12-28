@@ -854,6 +854,20 @@ fn the_one_chat_has_no_second_person_a_message_of_bobs_is_the_chats_and_the_door
 }
 
 #[test]
+fn the_pause_post_sets_the_flag_the_seat_reads() {
+    // a write lands on a declared property (cliffvm 0.8.6): `Pause.paused` is declared, so the page's pause button works and the same post unpauses
+    let s = seat("pause-flag");
+    let own = admin_token(&s.dir);
+    let read = || mcp_call(&s, &own, "run_cliff", json!({"code": "Pause:main.paused"})).body;
+    let r = send(&s, "POST", "/membrane/seat/pause", Some(&own), &json!({"paused": true}).to_string());
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert!(read().contains("true") || read().contains("True"), "paused: {}", read());
+    let r = send(&s, "POST", "/membrane/seat/pause", Some(&own), &json!({"paused": false}).to_string());
+    assert_eq!(r.status, 200, "{}", r.body);
+    assert!(read().contains("false") || read().contains("False"), "unpaused: {}", read());
+}
+
+#[test]
 fn an_open_connection_of_the_admin_does_not_hand_its_credentials_to_a_person_who_reads_the_entities() {
     // the page holds `GET /event` open all the time; its Request entity is alive while it is held, and `entity_read` is any verified person's tool
     let s = seat("held-request");

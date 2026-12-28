@@ -22,6 +22,8 @@ RESIDENT Seat
 Seat.is_presence getter: this.eid == 'membrane::presence'
 -- the pause flag's class, declared the same way
 Pause.is_flag getter: this.eid == 'membrane::Pause:main'
+PROP Pause.paused: bool
+PROP Seat.control: object
 
 Request.o_state getter: this.route in ['/membrane/seat', '/membrane/seat/pause', '/membrane/seat/control', '/membrane/state', '/state', '/membrane/self/card', '/membrane/stats', '/membrane/quota', '/membrane/quota/resume', '/membrane/minds', '/membrane/face']
 
