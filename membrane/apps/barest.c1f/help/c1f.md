@@ -1,6 +1,6 @@
 # Help:c1f - the language of the field (cliffhanger, c1f)
 
-> You work through eight tools: `edit`, `examine`, `recall`, `return`, `hold`, `release`, `think` and `fork` (the doctrine in your first message). `examine <id>` shows you an entity: its text, its getters and its stored values (for a `Help:<topic>` its page is the `text`); you return what you found. `edit <id>` opens a frame on it to change it, and the frame ends with `return {slot: value, ...}`: each slot is a property written on that entity. `recall(query)` asks the graph what it remembers (what the person told you before, your own notes); the answer is shown to you as `RECALL`. `hold` keeps an entity in front of you while a value of it is still pending. Nothing else is a tool: the rest of this page is the language the packs are written in.
+> This page is the language the packs are written in (c1f). You use it in the `text` of a class you write: the getters and setters of a class that extends `Phase` (`Help:phase`). Every example here is run as a test, so what it shows is what the seat does.
 
 A pack is a text of getters and setters over entities. A getter is a cached value that recomputes when what it read changes. A
 setter runs when its property is written. Acting is writing. Every code block below is loaded and run by a test, so it is real.
@@ -12,6 +12,8 @@ The help is a set of entities, one per topic: examine `Help:<topic>.text` to rea
 ```c1f
 -- given Box:a {"w": 2, "h": 5}
 -- reads Box:a.area = 10
+PROP Box.w: number
+PROP Box.h: number
 Box.area getter: this.w * this.h
 ```
 
@@ -23,6 +25,8 @@ Box.area getter: this.w * this.h
 -- reads Box:a.size = "small"
 -- write Box:a.w = 9
 -- reads Box:a.size = "big"
+PROP Box.w: number
+PROP Box.h: number
 Box.size getter:
   WHEN this.w * this.h > 20: 'big'
   ELSE: 'small'
@@ -34,6 +38,8 @@ and the last line is the value:
 ```c1f
 -- given Box:a {"w": 2, "h": 5}
 -- reads Box:a.total = 11
+PROP Box.w: number
+PROP Box.h: number
 Box.total getter:
   base = this.w * this.h
   tax = base / 10
@@ -52,6 +58,8 @@ A default is `or`: `x or d` is `d` when `x` is null, False, 0, empty text or an 
 -- reads Box:b.label = "hi"
 -- reads Box:b.n_or_seven = 7
 -- reads Box:b.n_or_seven_if_null = 0
+PROP Box.note: text
+PROP Box.n: number
 Box.label getter: this.note or 'none yet'
 Box.n_or_seven getter: this.n or 7
 Box.n_or_seven_if_null getter: 7 if this.n == None else this.n
@@ -101,6 +109,9 @@ Constants are `True False None`; `clock` is the time in epoch seconds.
 -- reads N:a.first = "ada"
 -- reads N:a.count = 2
 -- reads N:a.largest = 7
+PROP N.a: number
+PROP N.b: number
+PROP N.name: text
 N.sum getter: this.a + this.b
 N.quo getter: this.a / this.b
 N.big getter: this.a > this.b
@@ -127,6 +138,7 @@ list or a number stretches to the other operand's length, so `[1] * 5` is the ve
 -- reads V:a.stretched = [6.0]
 -- reads V:a.summed = [4.0, 6.0]
 -- reads V:a.joined = [1, 2, 3]
+PROP V.n: number
 V.scaled getter: [1, 2] * this.n
 V.stretched getter: [x + 1 for x in [1] * this.n]
 V.summed getter: [1, 2] + [3, 4]
@@ -143,6 +155,7 @@ list of `{eid, score}` (ties by eid). The results are stable on one device (the 
 -- given Vector:c {"v": [0.9, 0.1, 0.0]}
 -- given Probe:q {"want": [1.0, 0.0, 0.0]}
 -- reads Probe:q.closest = ["Vector:a", "Vector:c"]
+PROP Probe.want: list of number
 Probe.closest getter: pluck(near(this.want, 'Vector', 2), 'eid')
 ```
 
@@ -154,6 +167,8 @@ then each step's value (an `if` after the list may skip an item; it sees `acc` t
 -- reads V:a.total = [2.0, 0.5]
 -- reads V:a.sum = 6
 -- reads V:a.spread = [1, 3]
+PROP V.vs: any
+PROP V.xs: list of number
 V.total getter: vsum(this.vs, [2, 0.5])
 V.sum getter: fold(0, [acc + x for x in this.xs])
 V.spread getter: fold([], [concat(acc, [x]) for x in this.xs if len([k for k in acc if abs(k - x) <= 1]) == 0])
@@ -173,6 +188,12 @@ An entity whose id is data (a value you hold, not a name you write) is read with
 -- reads P:q.all = [40, 60]
 -- reads P:q.picked = ["y", "p"]
 -- reads P:q.names = ["tags", "watts"]
+PROP Lamp.watts: number
+PROP Lamp.tags: list of text
+PROP P.target: text
+PROP P.prop: text
+PROP P.ids: list of text
+PROP P.at: list of number
 P.one getter: ${this.target}[this.prop]
 P.all getter: ${this.ids}['watts']
 P.picked getter: ${this.ids}.tags[this.at]
@@ -191,6 +212,8 @@ of a list of entities (an id with no vector is skipped), and `group_by(rows, key
 -- reads P:q.dims = [2, 2, null]
 -- reads P:q.mid = [0.30000001192092896, 0.8999999761581421]
 -- reads P:q.tot = [3, 5]
+PROP P.ids: list of text
+PROP P.rows: any
 P.dims getter: [${i}['dim'] for i in this.ids]
 P.mid getter: vmean(this.ids)
 P.tot getter: pluck(group_by(this.rows, 'k', ['n']), 'n')
@@ -215,6 +238,7 @@ Box.rest getter: this.a % 2
 -- given Tally:t {}
 -- reads Tally:t.biggest = 4
 -- reads Tally:t.count = 2
+PROP Box.w: number
 Tally.biggest getter: max([b.w for b in instances('Box')])
 Tally.count getter: len(instances('Box'))
 ```
@@ -242,6 +266,7 @@ lines are writes (`target.prop = value`), locals, and `FOR x IN list:` loops ove
 -- reads Lamp:a.lit = true
 -- write Lamp:a.power = "off"
 -- reads Lamp:a.lit = false
+PROP Lamp.lit: bool
 Lamp.power on-setter light:
   WHEN this.power == 'on':
     this.lit = True
@@ -303,6 +328,10 @@ When a look or an action will happen twice, make it a verb: an entity of a class
 Keep a getter that reads a file or a program's output uncached: a `lazy cached` getter keeps its value until a cell it read changes, and a file or an output is not a cell.
 
 ```c1f
+PROP Verb.name: text
+PROP Verb.doc: text
+PROP Idea.text: text
+PROP Idea.status: text
 RESIDENT Verb
 Verb.help getter: this.name + ': ' + this.doc
 Verb.out getter: join([i.text for i in instances('Idea') if i.status == 'open'], '; ')
@@ -413,6 +442,7 @@ Casts `Int Float Num Text Bool List Dict` check a type (`Int('a')` is an Error s
 -- reads Box:a.why = null
 -- reads Box:a.gone = "absent: Box:a.price"
 -- reads Box:a.row_gone = "absent: Box:a.price"
+PROP Box.raw: text
 Box.n getter: this.raw if this.raw is Int else 0
 Box.gone getter: why(this.price)
 Box.row getter: [this.raw, this.price]
@@ -439,6 +469,7 @@ refused, so a failure is never stored as if it were a value. In a list or dict a
 -- reads Box:a.is_null = false
 -- reads Box:a.after = true
 -- reads Box:a.kind = "text"
+PROP Box.raw: text
 Box.bad getter: Int(this.raw)
 Box.n getter: 0 if this.bad is Error else this.bad
 Box.broke getter: this.bad is Error
@@ -539,6 +570,8 @@ Each is also described in its place above:
 -- reads P:q.dims = [2, 2]
 -- reads P:q.mid = [0.30000001192092896, 0.8999999761581421]
 -- reads P:q.per_key = [3, 5]
+PROP P.ids: list of text
+PROP P.rows: any
 P.nearest getter: pluck(near([0.0, 1.0], 'Vector', 1), 'eid')
 P.added getter: vsum([[1, 0], [0, 1]], [2, 0.5])
 P.total getter: fold(0, [acc + x for x in [1, 2, 3]])
@@ -558,6 +591,7 @@ A write of `retire = True` removes the entity from the field and the store (any 
 -- given Box:b {}
 -- write Box:a.done = true
 -- reads Box:a.done = null
+PROP Box.retire: bool
 Box.size getter: 1
 Box.done on-setter bye:
   WHEN this.done == True:
