@@ -295,6 +295,29 @@ fn the_page_of_the_default_watcher_lists_every_peer() {
 }
 
 
+/// a peer that ships phases names them on its line of the page: `Peer.phases` (operator, 12-28: "link the Peer entities to peer-provided stages using a Peer entity field so that the model knows about those stages")
+#[test]
+fn a_peer_that_ships_phases_names_them_on_its_line_of_the_page() {
+    let (h, _c) = world(Some("claude"));
+    h.born("Peer:os", "Peer", props(json!({"purpose": "runs commands", "phases": ["RunCheck", "RunFix"]})), "person");
+    h.born("Peer:bare", "Peer", props(json!({"phases": ["Solo"]})), "person");
+    h.born("Peer:plain", "Peer", props(json!({"purpose": "says hello"})), "person");
+    h.pump();
+    failing_box(&h, "Box:1");
+    let page = shown(&h, 1);
+    assert!(page.contains("os: runs commands [phases: RunCheck, RunFix]"), "{page}");
+    assert!(page.lines().any(|l| l == "bare [phases: Solo]"), "a peer with no purpose and phases: {page}");
+    assert!(page.lines().any(|l| l == "plain: says hello"), "a peer with none has no ending: {page}");
+}
+
+/// the chat peer's own pack says which phase it ships, at boot (an erased store loses nothing)
+#[test]
+fn the_chat_peer_names_the_phase_its_pack_ships() {
+    let (h, _c) = world(Some("claude"));
+    h.pump();
+    assert_eq!(h.get("Peer:chat", "phases"), json!(["ChatReply"]));
+}
+
 /// the default watcher has no reply exit (operator, 12-27): a person's message is in the pile, and an answer that names `reply` writes nothing to the chat
 #[test]
 fn a_persons_message_is_in_the_pile_and_the_default_watcher_has_no_reply_exit() {
