@@ -51,8 +51,8 @@ Case.rprops getter: [p for p in (meta(this.target)['properties'] if meta(this.ta
 -- the pack of the failing getter, when it is the model's own: its text is what the model fixes
 Case.pack_text getter: str(${'Pack:' + str(${this.gid}['pack'])}['text']) if (this.gid != None and ${'Pack:' + str(${this.gid}['pack'])}['text'] != None) else None
 -- THE CASE AS SOURCE (docs/mind.md): the model reads cliffhanger, no prose. A reason is a quoted text; the target is its constructor line; what is true now is a write line
-Case.qr getter: '"' + replace(replace(str(this.reason), '\\', '\\\\'), '"', '\\"') + '"'
-Case.ctor getter: this.target + ' = ' + str(${this.target}['cls']) + '(' + join([p + ': ' + (('"' + replace(replace(str(${this.target}[p]), '\\', '\\\\'), '"', '\\"') + '"') if ${this.target}[p] is Text else str(${this.target}[p])) for p in this.rprops], ', ') + ')'
+Case.qr getter: '"' + replace(replace(replace(str(this.reason), '\\', '\\\\'), '"', '\\"'), '\n', '\\n') + '"'
+Case.ctor getter: this.target + ' = ' + str(${this.target}['cls']) + '(' + join([p + ': ' + (('"' + replace(replace(replace(str(${this.target}[p]), '\\', '\\\\'), '"', '\\"'), '\n', '\\n') + '"') if ${this.target}[p] is Text else str(${this.target}[p])) for p in this.rprops], ', ') + ')'
 Case.state getter:
   WHEN this.kind == 'error': this.target + '.failed = {"' + str(this.prop) + '": ' + this.qr + '}'
   ELSE WHEN this.kind == 'refused': this.target + '.refused = ' + this.qr
@@ -74,11 +74,17 @@ Made.klass getter: replace(this.eid, 'Made:', '')
 Made.text getter: after(str(${'Pack:' + this.klass}['good_text']), '\n') if ${'Pack:' + this.klass}['good_text'] != None else None
 
 -- what the engine said of a class the model wrote, as source: a refused text is the class as written, then the engine's reason as a write line; a class that loaded is `Pack:<class>.loaded = True`
-Made.qe getter: '"' + replace(replace(str(this.problem or ${'Pack:' + this.klass}['error']), '\\', '\\\\'), '"', '\\"') + '"'
+Made.qe getter: '"' + replace(replace(replace(str(this.problem or ${'Pack:' + this.klass}['error']), '\\', '\\\\'), '"', '\\"'), '\n', '\\n') + '"'
 Made.line getter:
   WHEN this.problem != None: 'Pack:' + this.klass + '.error = ' + this.qe
   ELSE WHEN ${'Pack:' + this.klass}['error'] != None: join(concat([str(this.full)] if this.full != None else [], ['Pack:' + this.klass + '.error = ' + this.qe], ['Pack:' + this.klass + '.loaded = True'] if ${'Pack:' + this.klass}['good_text'] != None else []), '\n')
   ELSE: 'Pack:' + this.klass + '.loaded = ' + ('True' if ${'Pack:' + this.klass}['good_text'] != None else 'False')
+
+-- A CLASS THE ENGINE REFUSED IS TAUGHT TOO (docs/mind.md): the refusal is the model's own mistake; its page is `line` (the class as written, then the reason as a write line), its run is keyed by the class and the time it was made, so a new refusal of the class is a new run
+Made.view getter: this.line
+Made.refused getter: this.problem != None or ${'Pack:' + this.klass}['error'] != None
+Made.key getter: 'x-' + this.klass + '-' + words(replace(str(this.at * 1000), '.', ' '))[0]
+Made.taught getter: this.refused != True or ${'Lesson:' + this.key}['text'] != None or ${'Phase:Teach:' + this.key}['answered'] == True
 
 -- ---- the pile and the default watcher -----------------------------------------------------------------------------------------------------
 Mind.server getter: ${'membrane::Chat:main'}['server']
@@ -96,7 +102,7 @@ Mind.first_body on-setter mind-first-body:
     CaseBody:main.mention = True
 -- the pile as it is asked: the open cases and the views the model would be shown
 -- a class the engine refused is news too: its line (the reason) is part of what the model is shown, so the pile is asked again
-Mind.sig getter: str([[[q, ${q}['view']] for q in this.queue], [m.line for m in instances('Made') if '.error = ' in str(m.line)]])
+Mind.sig getter: str([[[q, ${q}['view']] for q in this.queue], [m.line for m in instances('Made') if '.error = ' in str(m.line) and m.taught == True]])
 -- the invocations of the default watcher, the one that is out, and the ones that were asked about this very pile
 Mind.runs getter: [e for e in instances('Phase') if e.klass == 'default' and e.factory != True]
 Mind.open getter: ([e.rid for e in this.runs if e.state == 'asking'] or [None])[0]
@@ -173,9 +179,9 @@ Boot.started on-setter mind-boot:
     Phase:teach = Phase(kname: 'Teach', factory: True)
     Phase:teach.parents = ['cls:teach', 'cls:phase']
 
--- THE TEACH CALL: one phase for the model's own failed cases; its page is the case as source, its one slot is `lesson`
+-- THE TEACH CALL: one phase for the model's own failed cases and refused classes; its page is the case as source, its one slot is `lesson`
 Teach.view getter: str(${this.args['case']}['view'])
-Teach.situations getter: [{'key': c.key, 'args': {'case': c.eid, 'key': c.key}} for c in instances('Case') if c.open == True and c.mine == True and c.taught != True] if this.factory == True else []
+Teach.situations getter: concat([{'key': c.key, 'args': {'case': c.eid, 'key': c.key}} for c in instances('Case') if c.open == True and c.mine == True and c.taught != True], [{'key': m.key, 'args': {'case': m.eid, 'key': m.key}} for m in instances('Made') if m.refused == True and m.taught != True]) if this.factory == True else []
 PROP Teach.lesson: text
 Teach.lesson on-setter teach-keep:
   WHEN this.lesson != None:

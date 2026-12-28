@@ -385,6 +385,8 @@ fn a_class_the_engine_refuses_is_asked_again_with_its_reason() {
     failing_box(&h, "Box:1");
     let bad = "IMPORT phase 1\nPROP Bad.reply: text\nBad.situations getter: [{'key': 'a', 'args': {'id': m.eid.split(':')[-1]}} for m in ${'membrane::Chat:main'}['unanswered']] if this.factory == True else []\n";
     answer(&h, &rid(1), vec![("phase", json!({"class": "Bad", "text": bad}))]);
+    let key = format!("x-Bad-{}", (h.get("Made:Bad", "at").as_f64().unwrap() * 1000.0) as i64);
+    answer(&h, &teach_rid(&key), vec![("lesson", json!("a class has no methods"))]);
     assert!(h.exists(&req(2)), "the refusal is news: the pile is asked again");
     assert!(shown(&h, 2).contains("no methods"), "and the page says why: {}", shown(&h, 2));
 }
@@ -538,4 +540,45 @@ fn the_page_of_the_watcher_shows_the_lessons_nearest_the_first_case() {
     let s = shown(&h, 1);
     let (_, after) = s.split_once("LESSONS\n").unwrap_or_else(|| panic!("the page has the lessons: {s}"));
     assert!(after.starts_with("arithmetic: division by zero in price means n is 0"), "{after}");
+}
+
+/// a class the engine refused is the model's own mistake: it is taught before the watcher is asked about it again (its page is the class as written and the reason as a write line)
+#[test]
+fn a_class_the_engine_refuses_is_taught_before_the_pile_is_asked_again() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    let bad = "IMPORT phase 1\nPROP Bad.reply: text\nBad.situations getter: [{'key': 'a', 'args': {'id': m.eid.split(':')[-1]}} for m in ${'membrane::Chat:main'}['unanswered']] if this.factory == True else []\n";
+    answer(&h, &rid(1), vec![("phase", json!({"class": "Bad", "text": bad}))]);
+    let made = h.get("Made:Bad", "at").as_f64().unwrap();
+    let key = format!("x-Bad-{}", (made * 1000.0) as i64);
+    let page = h.get(&format!("membrane::LlmMsg:{}:0", teach_rid(&key)), "content").as_str().unwrap_or("").to_string();
+    assert_eq!(page.lines().next(), Some("PHASE teach"), "the refusal is taught: {page}");
+    assert!(page.contains("PACK Bad 1") && page.contains("Pack:Bad.error = \"") && page.contains("no methods"), "the class as written, then the reason: {page}");
+    assert!(!h.exists(&req(2)), "the pile is not asked again before the lesson");
+    answer(&h, &teach_rid(&key), vec![("lesson", json!("a class has no methods: write getters and setters"))]);
+    assert_eq!(h.get(&format!("Lesson:{key}"), "text"), json!("a class has no methods: write getters and setters"));
+    assert!(h.exists(&req(2)), "now the refusal is news");
+    assert!(shown(&h, 2).contains("no methods"), "{}", shown(&h, 2));
+}
+
+/// a Teach call that fails does not hold a refused class back either
+#[test]
+fn a_teach_call_that_fails_does_not_hold_a_refused_class_back() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    let bad = "IMPORT phase 1\nPROP Bad.reply: text\nBad.situations getter: [{'key': 'a', 'args': {'id': m.eid.split(':')[-1]}} for m in ${'membrane::Chat:main'}['unanswered']] if this.factory == True else []\n";
+    answer(&h, &rid(1), vec![("phase", json!({"class": "Bad", "text": bad}))]);
+    let made = h.get("Made:Bad", "at").as_f64().unwrap();
+    let key = format!("x-Bad-{}", (made * 1000.0) as i64);
+    answer(&h, &teach_rid(&key), vec![("error", json!("no lesson from me"))]);
+    assert!(h.exists(&req(2)), "the refusal reaches the watcher");
+}
+
+/// a text with a newline in it stays one valid quoted text in the case source
+#[test]
+fn a_newline_in_a_message_is_escaped_in_the_case_source() {
+    let (h, _c) = world(Some("claude"));
+    let m = message(&h, "200-q2", "line one\nline two", 1799999999.0);
+    let v = h.get(&format!("Case:m-{}", "200-q2"), "view").as_str().unwrap_or("").to_string();
+    assert!(v.contains("line one\\nline two") && !v.contains("line one\nline two"), "{m}: {v}");
 }
