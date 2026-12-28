@@ -265,9 +265,9 @@ fn a_phase_other_than_the_default_watcher_also_makes_the_face_say_working() {
 
 
 
-/// the peers are the index of what the graph offers: `Peer:<name>` has a `purpose` and a `help`; the page of the default watcher lists every peer that has a purpose, always (operator, 12-27: "use Peer entities as beacons")
+/// the peers are the index of what the graph offers: `Peer:<name>` has a `purpose` and a `help`; the page of the default watcher lists every peer, always (operator, 12-27: "use Peer entities as beacons")
 #[test]
-fn the_page_of_the_default_watcher_lists_every_peer_that_has_a_purpose() {
+fn the_page_of_the_default_watcher_lists_every_peer() {
     let (h, _c) = world(Some("claude"));
     h.born("Peer:os", "Peer", props(json!({"purpose": "runs commands: write a Process with argv", "help": "Help:os"})), "person");
     h.born("Peer:quiet", "Peer", props(json!({})), "person");
@@ -276,7 +276,7 @@ fn the_page_of_the_default_watcher_lists_every_peer_that_has_a_purpose() {
     let page = shown(&h, 1);
     assert!(page.contains("PEERS"), "the page has the peers: {page}");
     assert!(page.contains("os: runs commands: write a Process with argv, see Help:os"), "{page}");
-    assert!(!page.contains("quiet:"), "a peer with no purpose is not listed: {page}");
+    assert!(page.lines().any(|l| l == "quiet"), "a peer with no purpose is listed by its name: {page}");
 }
 
 
