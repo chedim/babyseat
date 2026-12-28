@@ -183,7 +183,7 @@ Mind.made getter: [lower(replace(m.eid, 'Made:', '')) for m in instances('Made')
 Mind.base_packs getter: [p for p in distinct(concat([lower(str(g.pack)) for g in instances('Getter')], [lower(str(s.pack)) for s in instances('Setter')])) if not (p in this.made)]
 Mind.rid getter: 'mind-' + str(this.n)
 Mind.nextrid getter: 'mind-' + str((this.n or 0) + 1)
-Mind.open getter: this.rid if (this.n != None and this.fin != this.n and ${'membrane::LlmRequest:' + this.rid}['server'] != None) else None
+Mind.open getter: this.rid if (this.n != None and this.fin != this.n and ${'membrane::LlmRequest:' + this.rid}['server'] == this.server) else None
 -- the case asked fewest times goes first, among equals a person's message, then the oldest (`queue` is by age and the sort keeps it): a case the model keeps failing does not hold the others back
 Mind.fresh_q getter: [q for q in this.queue if len([s for s in (this.sent or []) if s['c'] == q and s['v'] == ${q}['view']]) == 0]
 Mind.cand getter: ([d['k'] for d in sort_by([{'k': q, 'n': 2 * len([s for s in (this.sent or []) if s['c'] == q]) + (0 if ${q}['kind'] == 'message' else 1)} for q in this.fresh_q], 'n', False)] or [None])[0]

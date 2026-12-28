@@ -31,6 +31,8 @@ fn world(server: Option<&str>) -> (Host, Time) {
     }
     // a pack of a class the model may fix: `Box.price` fails while `n` is 0
     h.load_pack("shop", "PACK shop 1\nPROP Lamp.power: number\nBox.price getter: 100 / this.n\nBox.other getter: 7\n").unwrap();
+    h.load_pack("mood", "PACK mood 1\n").unwrap();   // the face reads the mood by name only here: a stub keeps the vector and embedding packs out of this test
+    h.load_pack("face", &pack("face")).unwrap_or_else(|e| panic!("pack face: {e}"));
     h.rebuild();
     let mut chat = props(json!({"name": "main"}));
     if let Some(s) = server { chat.insert("server".into(), json!(s)); chat.insert("settings".into(), json!({"max_new": 7})); }
@@ -62,6 +64,8 @@ fn req(n: u32) -> String { format!("membrane::LlmRequest:mind-{n}") }
 fn system(h: &Host, n: u32) -> String { h.get(&format!("membrane::LlmMsg:mind-{n}:s"), "content").as_str().unwrap_or("").to_string() }
 fn shown(h: &Host, n: u32) -> String { h.get(&format!("membrane::LlmMsg:mind-{n}:0"), "content").as_str().unwrap_or("").to_string() }
 fn open_of(h: &Host) -> J { h.get("Mind:main", "open") }
+/// the rows of a `query` come from the store a moment later (an effect, not a getter): wait, pumping, until the ask the page leads to is out
+fn waits_for_ask(h: &Host, rid: &str) { for _ in 0..200 { if open_of(h) == json!(rid) { return; } std::thread::sleep(std::time::Duration::from_millis(25)); h.pump(); } }
 fn queue(h: &Host) -> Vec<String> { h.get("Mind:main", "queue").as_array().map(|a| a.iter().map(|x| x.as_str().unwrap().to_string()).collect()).unwrap_or_default() }
 fn first_class(h: &Host, id: &str) -> String { h.get(id, "parents").as_array().and_then(|a| a.iter().map(|x| x.as_str().unwrap().to_string()).find(|c| c != "cls:error")).unwrap_or_default() }
 const FIXED: &str = "Fixed.price getter:\n  WHEN this.n == 0: 0\n  ELSE: super.price\n";
@@ -361,13 +365,16 @@ fn query_lists_the_entities_of_a_kind_and_the_next_ask_shows_every_row() {
     h.born("Box:3", "Box", props(json!({"n": 2})), "person");
     h.pump();
     answer(&h, "mind-1", vec![("query", json!({"q": "kind:Box"}))]);
+    waits_for_ask(&h, "mind-2");
     assert_eq!(open_of(&h), json!("mind-2"), "the case is still open and the model is asked again");
     let s = shown(&h, 2);
     for want in ["query", "Box:1 (Box)", "Box:2 (Box)", "Box:3 (Box)"] { assert!(s.contains(want), "the page shows {want}: {s}"); }
     answer(&h, "mind-2", vec![("query", json!({"q": "name~:Box:2"}))]);
+    waits_for_ask(&h, "mind-3");
     let s = shown(&h, 3);
     assert!(s.contains("Box:2 (Box)") && !s.contains("name~:Box:2: Box:1"), "a name prefix narrows the rows: {s}");
     answer(&h, "mind-3", vec![("query", json!({"q": "kind:Box", "count": true}))]);
+    waits_for_ask(&h, "mind-4");
     assert!(shown(&h, 4).contains("3 entity(ies)"), "count says how many: {}", shown(&h, 4));
 }
 
@@ -460,4 +467,30 @@ fn an_ask_that_was_out_when_the_seat_restarted_is_given_up_and_the_case_is_asked
     h.pump(); go(&h, &c, T0 + 6.0);
     assert_eq!(open_of(&h), json!("mind-2"), "the case is asked again with a new request after the start");
     assert_eq!(h.get("Mind:main", "n"), json!(2), "the counters are kept: the ids of the earlier asks are not used again");
+}
+
+
+/// the page and the consoles say "working" from `Face:main.working`: while the mind has a request out to the model the seat is working, and idle when it is answered (Memo, 12-27: "it should say working when working"; the signal knew only the reactor's open turn)
+#[test]
+fn the_face_says_working_while_the_mind_has_a_request_out_and_idle_after_the_answer() {
+    let (h, _c) = world(Some("claude"));
+    assert_eq!(h.get("Face:main", "working"), json!(false), "nothing is asked: idle");
+    failing_box(&h, "Box:1");
+    assert_eq!(open_of(&h), json!("mind-1"));
+    assert_eq!(h.get("Face:main", "working"), json!(true), "a request is out to the model: working");
+    answer(&h, "mind-1", vec![("define", json!({"class": "Fixed", "text": "Fixed.price getter: 5", "adopt": ["Box:1"]}))]);
+    assert_eq!(h.get("Face:main", "working"), json!(false), "answered and nothing else open: idle");
+}
+
+/// the chat's model is changed while an ask is out (Memo, 12-27: the first ask went to the 4B that was off, the chat was then moved to Haiku, and the dead request stayed "out" for ever): the ask that was out to the old model is given up and the case is asked again of the new one; no timer
+#[test]
+fn an_ask_out_to_a_model_the_chat_no_longer_uses_is_given_up_and_asked_again_of_the_new_one() {
+    let (h, c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    assert_eq!(open_of(&h), json!("mind-1"));
+    assert_eq!(h.get(&req(1), "server"), json!("claude"));
+    h.write(CHAT, "server", json!("other"), "person");
+    h.pump(); go(&h, &c, T0 + 2.0);
+    assert_eq!(open_of(&h), json!("mind-2"), "the case is asked again");
+    assert_eq!(h.get(&req(2), "server"), json!("other"), "of the model the chat has now");
 }
