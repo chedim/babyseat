@@ -93,7 +93,6 @@ fn a_failing_property_opens_a_case_and_the_default_watcher_shows_the_pile_with_t
     assert!(tool_names(&h, 1).is_empty(), "the request carries no tool at all: the answer is the function's return value");
     assert!(shown(&h, 1).contains("phase (object)") && !shown(&h, 1).contains("reply"), "the only OUT slot is phase: the default watcher has no reply exit");
     let sys = system(&h, 1);
-    assert!(sys.len() < 400, "the system text is short: {} chars: {sys}", sys.len());
     for old in ["define(", "query(", "run(", "say(", "seven tools", "remove("] { assert!(!sys.contains(old), "{old} left in the system text: {sys}"); }
 }
 
@@ -407,4 +406,16 @@ fn a_mended_class_the_engine_refuses_shows_the_reason_in_its_line() {
     let lines = h.get("Phase:default", "made_lines");
     let line = lines.as_array().unwrap().iter().filter_map(|l| l.as_str()).find(|l| l.contains("Bad")).unwrap_or_else(|| panic!("{lines:?}")).to_string();
     assert!(line.contains("refused") && line.contains("no methods"), "the line carries the engine's reason: {line}");
+}
+
+/// the model is told who it is and what it is (operator, 12-28: the prompt "that was telling Memo who it is and what it is"): the system text of every phase says so; the reactor's text went with the reactor
+#[test]
+fn the_system_text_of_a_phase_tells_the_model_who_it_is_and_what_it_is() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    let s = system(&h, 1);
+    assert!(s.starts_with("You are a self-modifying programmable dynamic graph"), "no name is set: {s}");
+    assert!(s.contains("semantic symbiont for its user") && s.contains("graph peers") && s.contains("Help:index"), "{s}");
+    assert!(s.contains("IN is what you see and OUT is what you can set"), "the step's own rules stay: {s}");
+    assert!(!s.contains("stages") && !s.contains("examine"), "nothing of the reactor's tools or stages: {s}");
 }

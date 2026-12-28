@@ -118,7 +118,6 @@ fn an_invocation_is_asked_once_with_its_page_and_one_tool_per_slot() {
     assert!(!s.contains("hand ") && !s.contains("slots ") && !s.contains("state "), "the base's own getters are not shown: {s}");
     assert!(tool_names(&h, rid).is_empty(), "the request carries no tool at all: the answer is the function's return value");
     assert!(shown(&h, rid).contains("n"), "the page lists the OUT slot");
-    assert!(system(&h, rid).len() < 400, "the system text is short: {} chars", system(&h, rid).len());
 }
 
 #[test]

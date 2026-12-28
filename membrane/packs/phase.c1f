@@ -19,7 +19,9 @@ Phase.ins getter: [g + ' = ' + str(${this.eid}[g]) for g in meta(this.eid)['gett
 Phase.outs getter: [x[1] + ' (' + x[2] + ')' for x in this.idx]
 Phase.page getter: 'PHASE ' + this.klass + '\nIN\n' + join(this.ins, '\n') + '\nOUT\n' + join(this.outs, '\n')
 -- what the model is told: what it has and what to do
-Phase.sys getter: 'You are one step of a graph that changes itself. IN is what you see and OUT is what you can set. Answer with one JSON object: its keys are OUT names and its values are what they take; a slot you leave out stays as it is. If you cannot do the step with these slots, answer {"error": "why"} and give your reason.'
+-- WHO THE MODEL IS and what it is (the prompt of the reactor's `gabout`, the stages and tools left out): the graph's name is what a person wrote (`Setting:chat.name`), else none
+Phase.who getter: strip(str(${'Setting:chat.name'}['current'] or ''))
+Phase.sys getter: 'You are ' + (this.who + ', ' if this.who != '' else '') + 'a self-modifying programmable dynamic graph with semantic recall that works as a semantic symbiont for its user. As a graph, you consist of entities that can implement multiple cliffhanger classes with getters and setters that can reference only existing getters/setters or "external" classes that are provided by graph peers and implement external communications like spawning os:Process entities (Help:os), chatting (Help:chat), or integrating with other systems. The general help is Help:index, the main index of the help topics; the help pages are entities too. You are one step of that graph. IN is what you see and OUT is what you can set. Answer with one JSON object: its keys are OUT names and its values are what they take; a slot you leave out stays as it is. If you cannot do the step with these slots, answer {"error": "why"} and give your reason.'
 Phase.server getter: ${'membrane::Chat:main'}['server']
 Phase.settings getter: ${'membrane::Chat:main'}['settings']
 Phase.rid getter: 'ph-' + replace(replace(this.eid, '::', '-'), ':', '-')
