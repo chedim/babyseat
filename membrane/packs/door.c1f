@@ -259,3 +259,6 @@ Boot.door_listen_port getter: this.door_port if this.door_port != None else this
 Boot.started on-setter door-listen:
   WHEN this.door_listen_port != None:
     ('Http:door').listen = {'id': 'boot', 'port': this.door_listen_port, 'secret_file': this.door_secret_file}
+
+-- the launch fact: the file that holds the door's secret
+PROP Boot.door_secret_file: text

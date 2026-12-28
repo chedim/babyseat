@@ -28,3 +28,6 @@ Boot.started on-setter launcher-embed-model:
 Boot.started on-setter launcher-router:
   WHEN this.router_on == None:
     this.router_on = False
+
+-- the launch fact that says the router is on
+PROP Boot.router_on: bool

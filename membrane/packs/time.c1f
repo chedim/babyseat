@@ -96,3 +96,14 @@ Future.boot on-setter future-rearm:
   WHEN this.fired == None and this.cancelled != True and this.at != None:
     this.missed = clock if this.at <= clock else None
     (this.peer).at = (this.at if this.at > clock else None)
+
+-- when a run missed its time while the seat was down (written by the seat when it comes up)
+PROP Future.missed: number
+PROP Future.offset: text
+PROP Future.after: object
+PROP Future.do: object
+PROP Future.armed: number
+PROP Future.fired: object
+PROP Future.go: number
+PROP Future.ran: number
+

@@ -35,3 +35,6 @@ Boot.started on-setter seed-help:
     Help:voice.file = dir + '/help/voice.md'
     Help:phase.file = dir + '/help/phase.md'
     Help:index.file = dir + '/help/index.md'
+
+-- the launch fact: the folder of the help pages
+PROP Boot.help_dir: text

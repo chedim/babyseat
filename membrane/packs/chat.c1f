@@ -278,3 +278,31 @@ Chat.report on-setter chat-report:
 -- a chat finishes with a text: what the person reads (docs/reactor.md, "What the model answers")
 Chat.returns getter: 'text'
 Chat.about getter: 'This entity is the chat. IN has unanswered: when it holds messages, a person is waiting for you, and you answer them all by calling the return tool with your words as the value. When unanswered is empty nobody is waiting: return an empty text; you never comment on your own last message. The other values (title, last, post and so on) are the chat bookkeeping, not requests.\n\nExample. unanswered is [{"text": "say hello"}]: call the return tool with the value "Hello! How can I help?".'
+
+-- the settings of the model the chat asks (max_new, enable_thinking, ...)
+PROP Chat.settings: object
+PROP Chat.server: text
+
+-- the chat's own slots (written by the message setters of this pack)
+PROP Chat.waiting: list of text
+PROP Chat.last: text
+PROP Chat.last_person: text
+PROP Chat.last_reply_at: number
+PROP Chat.last_voice_at: number
+PROP Chat.last_voice_id: text
+PROP Chat.last_voice_text: text
+PROP Chat.input: text
+PROP Chat.lanes: list of text
+
+-- what a message carries: its place in the chain, who sent it and how, and the marks of a goal's lane
+PROP ChatMessage.prev: text
+PROP ChatMessage.next: text
+PROP ChatMessage.sent_by: text
+PROP ChatMessage.via: text
+PROP ChatMessage.link: bool
+PROP ChatMessage.queued: bool
+PROP ChatMessage.lane: bool
+PROP ChatMessage.role: text
+PROP ChatMessage.pick: text
+PROP ChatMessage.at: number
+

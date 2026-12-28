@@ -74,3 +74,9 @@ Form.answer on-setter wizard-save:
       ('membrane::Chat:main').settings = {'model': m}
     FOR n IN [${a}['value'] for a in this.answer if ${a}['name'] == 'name' and strip(str(${a}['value'])) != '']:
       ('Setting:chat.name').set = n
+
+-- the launch facts the wizard reads (declared where they are used)
+PROP Boot.staged_peers: list of text
+PROP Boot.peer_contexts: object
+PROP Boot.chat_server: text
+PROP Boot.chat_settings: object

@@ -49,3 +49,18 @@ Boot.old_llm on-setter sweep-old-llm:
     this.llm_swept = True
     FOR r IN this.old_llm:
       (${r}['k']).retire = True
+
+-- the start-up sweep of the old requests has run (written once by `Boot.old_llm`)
+PROP Boot.llm_swept: bool
+
+-- what a caller writes to ask a model (the reactor, the grammar, the voice presence and the phases all write these)
+PROP LlmRequest.server: text
+PROP LlmRequest.settings: object
+PROP LlmRequest.messages: list of text
+PROP LlmRequest.tools: list of text
+PROP LlmMsg.role: text
+PROP LlmMsg.content: text
+PROP LlmMsg.silent: bool
+PROP LlmMsg.tool_calls: list of object
+PROP LlmTool.spec: object
+

@@ -30,7 +30,7 @@ fn world(server: Option<&str>) -> (Host, Time) {
         h.load_pack(n, &pack(n)).unwrap_or_else(|e| panic!("pack {n}: {e}"));
     }
     // a pack of a class the model may fix: `Box.price` fails while `n` is 0
-    h.load_pack("shop", "PACK shop 1\nPROP Lamp.power: number\nBox.price getter: 100 / this.n\nBox.other getter: 7\n").unwrap();
+    h.load_pack("shop", "PACK shop 1\nPROP Lamp.power: number\nPROP Box.n: number\nBox.price getter: 100 / this.n\nBox.other getter: 7\n").unwrap();
     h.load_pack("mood", "PACK mood 1\n").unwrap();   // the face reads the mood by name only here: a stub keeps the vector and embedding packs out of this test
     h.load_pack("face", &pack("face")).unwrap_or_else(|e| panic!("pack face: {e}"));
     h.rebuild();
@@ -69,7 +69,7 @@ fn open_of(h: &Host) -> J { h.get("Mind:main", "open") }
 fn queue(h: &Host) -> Vec<String> { h.get("Mind:main", "queue").as_array().map(|a| a.iter().map(|x| x.as_str().unwrap().to_string()).collect()).unwrap_or_default() }
 fn message(h: &Host, id: &str, text: &str, at: f64) -> String {
     let m = format!("membrane::Chat:main:message:{id}");
-    h.born(&m, "ChatMessage", props(json!({"text": text, "at": at, "speaker": "person"})), "person");
+    h.born(&m, "ChatMessage", props(json!({"text": text, "at": at})), "person");
     h.write(CHAT, "waiting", json!([m]), "person");
     h.pump();
     m
@@ -158,8 +158,8 @@ fn a_message_case_does_not_show_the_neighbouring_messages_of_the_chat() {
     let (h, _c) = world(Some("claude"));
     let m1 = "membrane::Chat:main:message:100-q1";
     let m2 = "membrane::Chat:main:message:200-q2";
-    h.born(m1, "ChatMessage", props(json!({"text": "how are you doing", "at": T0 - 20.0, "speaker": "person", "next": m2})), "person");
-    h.born(m2, "ChatMessage", props(json!({"text": "boop", "at": T0 - 1.0, "speaker": "person", "prev": m1})), "person");
+    h.born(m1, "ChatMessage", props(json!({"text": "how are you doing", "at": T0 - 20.0, "next": m2})), "person");
+    h.born(m2, "ChatMessage", props(json!({"text": "boop", "at": T0 - 1.0, "prev": m1})), "person");
     h.write(CHAT, "waiting", json!([m2]), "person");
     h.pump();
     let s = shown(&h, 1);

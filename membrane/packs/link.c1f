@@ -119,3 +119,6 @@ LinkWrite.by_rule getter: len([r for r in this.rules if r['peer'] == this.peer a
 LinkWrite.by_grant getter: len([g for g in this.grant_list if str(g) == '*' or startswith(str(this.id), str(g))]) > 0
 LinkWrite.allowed getter: this.by_rule or this.by_grant
 LinkWrite.verdict getter: 'accept' if this.allowed else 'refused: no rule of the fact peer_writes lets ' + str(this.peer) + ' write ' + str(this.id) + ' and its grants (' + str(this.grant_list) + ') do not reach it'
+
+-- when the link first came up
+PROP Boot.lk_since: number

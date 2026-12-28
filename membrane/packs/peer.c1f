@@ -23,3 +23,9 @@ Peer.phrase getter: replace(this.eid, 'Peer:', '') + ((' (reads ' + before(str(t
 -- what the peer offers (docs/phase.md, "The peers are the index"): one short sentence, and the help entity to read
 PROP Peer.purpose: text
 PROP Peer.help: text
+
+-- the settings the launcher knows about a peer it started with a model (the wizard writes them from the launch facts `staged_peers` and `peer_contexts`; docs/reactor.md)
+PROP Peer.staged: bool
+PROP Peer.continuous: bool
+PROP Peer.context: number
+

@@ -155,3 +155,14 @@ Boot.started on-setter mind-boot:
     Mind:main = Mind(started: this.started)
     Phase:default = Phase(kname: 'Default', factory: True)
     Phase:default.parents = ['cls:default', 'cls:phase']
+
+-- the state the mind writes (each property is written once at birth or by a setter of this pack)
+PROP Case.kind: text
+PROP Case.target: text
+PROP Case.prop: text
+PROP Case.at: number
+PROP Made.klass: text
+PROP Made.full: text
+PROP Made.problem: text
+PROP Made.at: number
+PROP Mind.started: number
