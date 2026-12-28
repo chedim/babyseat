@@ -21,7 +21,9 @@ Mind.f_err getter: fold([], [concat(acc, [{'key': 'e-' + replace(replace(x.eid, 
 Mind.f_fut getter: [{'key': 'f-' + replace(replace(x.eid, '::', '-'), ':', '-'), 'kind': 'future', 'target': x.eid, 'prop': None} for x in instances('Future') if x.state == 'failed']
 -- a refused write: `refused` of every loaded entity. A receipt is written without waking its readers, so this is read again at every minute (`tick`)
 Mind.f_ref getter: [{'key': 'r-' + replace(replace(x.eid, '::', '-'), ':', '-'), 'kind': 'refused', 'target': x.eid, 'prop': None} for x in instances('Entity') if this.tick != None and x.refused != None and not (x is Error) and not startswith(x.eid, 'Case:') and not startswith(x.eid, 'Call:') and not startswith(x.eid, 'Future:') and not startswith(x.eid, 'Request:')]
-Mind.f_msg getter: [{'key': 'm-' + after(m['eid'], ':message:'), 'kind': 'message', 'target': m['eid'], 'prop': None} for m in (${'membrane::Chat:main'}['unanswered'] or [])]
+-- a person's message: when the chat has its own phase (`Phase:chatreply`, pack chatreply) only once that phase's run for it failed
+Mind.chat_phase getter: 'Phase:chatreply' in [e.eid for e in instances('Phase')]
+Mind.f_msg getter: [{'key': 'm-' + after(m['eid'], ':message:'), 'kind': 'message', 'target': m['eid'], 'prop': None} for m in (${'membrane::Chat:main'}['unanswered'] or []) if (not this.chat_phase) or ${'Phase:ChatReply:' + after(m['eid'], ':message:')}['err'] != None or ${'Phase:ChatReply:' + after(m['eid'], ':message:')}['raised'] != None]
 -- a prediction that failed: its time came and what the model expected of its class was not true
 Mind.f_pre getter: [{'key': 'p-' + replace(replace(x.eid, '::', '-'), ':', '-'), 'kind': 'prediction', 'target': x.eid, 'prop': None} for x in instances('Prediction') if x.klass != None and x.state == 'miss']
 Mind.found getter: concat(this.f_err, this.f_fut, this.f_ref, this.f_msg, this.f_pre)

@@ -1,0 +1,21 @@
+PACK chatreply 1
+IMPORT boot 1
+IMPORT phase 1
+IMPORT chat 1
+RESIDENT ChatReply
+-- THE CHAT'S OWN PHASE (docs/messenger.md, "The chat answers its own messages", #1143). The chat is a peer, and a peer ships the phase for its own situations: `ChatReply`, a phase of the phase pack. Its situation is the newest message the chat has not answered; one run is one model call whose page is that message and the last turns, and whose one slot is `text`.
+-- the message the run is for: what the person wrote
+ChatReply.message getter: str(${this.args['message']}['text'] or '')
+-- the last turns, oldest first (`Chat.recent`)
+ChatReply.recent getter: join(${'membrane::Chat:main'}['recent'] or [], '\n')
+ChatReply.situations getter: [{'key': after(m['eid'], ':message:'), 'args': {'message': m['eid'], 'at': m['at']}} for m in [${'membrane::Chat:main'}['newest_unanswered']] if m != None]
+-- the slot: what the person reads. It is the chat's words, named from the message it answers; a message that came after this one waits for its own run
+PROP ChatReply.text: text
+ChatReply.text on-setter chatreply-say:
+  WHEN this.text != None and ${'membrane::Chat:main'}['unanswered'] != None and ${${'membrane::Chat:main'}['newest_unanswered']}['at'] <= this.args['at']:
+    membrane::Chat:main.report = {'text': this.text, 'since': this.args['at']}
+
+Boot.started on-setter chatreply-boot:
+  ALWAYS:
+    Phase:chatreply = Phase(kname: 'ChatReply', factory: True)
+    Phase:chatreply.parents = ['cls:chatreply', 'cls:phase']
