@@ -226,3 +226,21 @@ Heard.outcome on-setter train:
 -- the microphone: muted by default (the peer starts muted); the seat only reads it. `listening` is what the face shows
 VoiceRoom.ns getter: str(([b.voice_ns for b in instances('Boot') if b.voice_ns != None] or [''])[0])
 VoiceRoom.listening getter: this.ns != '' and ${this.ns + '::Mic:main'}['muted'] == False
+
+-- state this pack writes
+PROP Heard.decided_by: text
+PROP Heard.trained: bool
+PROP Heard.speaker: text
+PROP Heard.open: text
+
+PROP VoiceHead.n: number
+PROP VoiceRoom.nstr: number
+PROP Voiceprint.centroid: list of number
+PROP Voiceprint.n: number
+PROP Voiceprint.trust: text
+PROP Voiceprint.admin: bool
+PROP Voiceprint.seen: number
+PROP Heard.at: number
+PROP Heard.novec: bool
+PROP Heard.vec: list of number
+PROP Heard.of: text

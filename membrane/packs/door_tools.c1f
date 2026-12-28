@@ -490,3 +490,14 @@ Request.r_tools getter:
   ELSE WHEN not this.mc_known_method: {'status': 200, 'body': {'jsonrpc': '2.0', 'id': this.mc_id, 'error': {'code': -32601, 'message': 'method not found: ' + this.mc_method}}}
   ELSE WHEN this.mc_result == None: None
   ELSE: {'status': 200, 'body': {'jsonrpc': '2.0', 'id': this.mc_id, 'result': this.mc_result}}
+
+-- the state of one door call (a tool run by `entity_write`, `run_cliff`, the entity tools, a batch): what was done and when
+PROP Request.mc_done: bool
+PROP Request.en_done: bool
+PROP Request.bc_done: bool
+PROP Request.mc_r_t0: number
+PROP Request.mc_w_returned: object
+PROP Return.tool: text
+PROP Return.target: text
+PROP Return.written: text
+PROP Return.reactions: list of object

@@ -84,3 +84,7 @@ Cron.rang on-setter cron-fire:
   WHEN this.rang is Num and this.enabled != False and this.problem == None:
     this.fired = {'id': this.wake['id'], 'at': this.wake['at']}
     this.base = this.wake['at']
+
+-- state this pack writes
+PROP Cron.base: number
+PROP Cron.dropped: number

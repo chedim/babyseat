@@ -262,3 +262,6 @@ Boot.started on-setter door-listen:
 
 -- the launch fact: the file that holds the door's secret
 PROP Boot.door_secret_file: text
+
+-- how many times a request was skipped
+PROP Request.skip: number

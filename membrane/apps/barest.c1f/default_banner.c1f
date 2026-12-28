@@ -21,3 +21,7 @@ Banner.text getter:
 Boot.started on-setter seed-banner:
   WHEN ${'membrane::Banner:admin:main'}['seeded'] != True:
     membrane::Banner:admin:main = Banner(chat: 'main', admin: 'admin', seeded: True)
+
+-- state this pack writes
+PROP Banner.admin: text
+PROP Banner.seeded: bool

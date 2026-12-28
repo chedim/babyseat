@@ -58,3 +58,6 @@ SqlQuery.status getter:
   WHEN this.seq == None: None(str(this.eid) + ' has not been run: write send = {id, args: []} (a run in flight reads status running)')
   ELSE WHEN this.run_result == None or ${this.run_result}['id'] != ${this.send}['id']: 'running'
   ELSE: ${this.run_result}['status']
+
+-- state this pack writes
+PROP SqlQuery.seq: number

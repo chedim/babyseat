@@ -161,3 +161,6 @@ Request.sf_ask on-setter settings-models-ask:
 Request.r_settings getter:
   WHEN this.models_asked == True and this.models_ready != True: None
   ELSE: {'status': 200, 'body': {'settings': this.st_rows}}
+
+-- state this pack writes
+PROP Setting.applied: number

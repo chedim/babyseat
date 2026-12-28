@@ -80,3 +80,7 @@ PROP Boot.staged_peers: list of text
 PROP Boot.peer_contexts: object
 PROP Boot.chat_server: text
 PROP Boot.chat_settings: object
+
+PROP Form.title: text
+PROP Form.fields: list of object
+PROP Form.submit: text

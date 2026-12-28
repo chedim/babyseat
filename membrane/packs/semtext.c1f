@@ -50,3 +50,11 @@ Span.lemma getter: lower(this.text)
 
 -- the term a text is the seed of (a mood phrase or a field term: the name of the seed it embeds to)
 PROP SemText.term: text
+
+-- state the semantic passes of a text write (mentions, field, spans)
+PROP SemText.mention_spans: list of object
+PROP SemText.mentioned: text
+PROP SemText.field_go: number
+PROP SemText.field_n: number
+PROP SemText.field_steps: list of text
+PROP SemText.attach_result: object

@@ -306,3 +306,5 @@ PROP ChatMessage.role: text
 PROP ChatMessage.pick: text
 PROP ChatMessage.at: number
 
+-- the id of the message a request made
+PROP Request.cm_id: text

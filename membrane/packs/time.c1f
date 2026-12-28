@@ -107,3 +107,5 @@ PROP Future.fired: object
 PROP Future.go: number
 PROP Future.ran: number
 
+-- state this pack writes
+PROP Future.cancelled: bool

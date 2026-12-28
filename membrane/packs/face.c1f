@@ -103,3 +103,7 @@ Face.mute_tap getter: this.tap['at'] if this.tap['kind'] == 'mute' else None
 Face.mute_tap on-setter face-mute-toggle:
   WHEN this.mute_tap != None and this.voice_ns != '' and clock - this.mute_tap < this.mute_fresh_s:
     (this.voice_ns + '::Mic:main').muted = not this.mic_muted
+
+-- state this pack writes
+PROP Face.cue_at: number
+PROP Face.age_top: number

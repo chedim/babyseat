@@ -195,3 +195,12 @@ SemText.ask_vecs on-setter embed-ask-vectors:
     FOR it IN [{'start': st, 'v': this.ask_vecs[len([y for y in sts if y < st])]} for st in sts]:
       ('Vector:of:' + this.skey + ':s:' + str(it['start'])) = Vector(of: this.eid, start: it['start'], v: it['v'])
     this.emb_n = max(this.emb_n or 0, len(sts))
+
+-- state this pack writes
+PROP EmbedQueue.inflight: object
+PROP EmbedQueue.made: number
+PROP EmbedQueue.seq: number
+PROP SemText.emb_n: number
+PROP EmbedAsk.of: text
+PROP EmbedAsk.state: text
+PROP EmbedAsk.at: number

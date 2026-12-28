@@ -22,3 +22,7 @@ Grammar.reply on-setter label-words:
     FOR m IN ['membrane::LlmMsg:' + this.open + ':s', 'membrane::LlmMsg:' + this.open + ':0', 'membrane::LlmRequest:' + this.open]:
       (m).retire = True
     this.open = None
+
+-- state this pack writes
+PROP Grammar.open: text
+PROP Grammar.asked: list of text

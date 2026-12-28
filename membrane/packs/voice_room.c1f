@@ -83,3 +83,6 @@ Request.vr_reply getter:
     'policy': {'mic': ([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main'] or [None])[0]['mic_map'] if len([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main']) > 0 else {'mac': 0, 'phone': 1, 'headset': 2, '': 9},
                'out': ([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main'] or [None])[0]['out_map'] if len([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main']) > 0 else {'headset': 0, 'mac': 1, 'phone': 2, '': 9},
                'client': ([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main'] or [None])[0]['client_map'] if len([p for p in instances('VoicePolicy') if p.eid == 'VoicePolicy:main']) > 0 else {'web': 0, 'android': 1, '': 9}}}}
+
+-- the voice client the request wrote
+PROP Request.vr_written: bool

@@ -28,3 +28,6 @@ Fetch.receipt on-setter fetch-landed:
 Fetch.retire on-setter fetch-forget:
   WHEN this.retire == True and this.hid != None:
     (this.hid) = None
+
+-- state this pack writes
+PROP Fetch.seq: number

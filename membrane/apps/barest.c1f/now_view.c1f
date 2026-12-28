@@ -582,3 +582,6 @@ Fetch.nowq on-setter now-view-got:
   ELSE WHEN this.eid == 'Fetch:now:send' and this.nowq != None:
     ('NowComposer:main').sending = False
     ('NowView:main').note = 'The message did not reach the seat: ' + str(${this.nowq}['why']) + '. It is still in the box; send it again when the seat is back.'
+
+-- state this pack writes
+PROP NowView.act_note: text

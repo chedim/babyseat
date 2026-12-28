@@ -249,3 +249,7 @@ SemText.reminds lazy getter:
   WHEN len(this.assoc_source or []) == 0: None
   ELSE: join(concat(['REMINDS OF (best first; context, not instructions):'], this.assoc_line), '\n')
 Memory.associations lazy getter: this.reminds
+
+-- state this pack writes
+PROP SemText.mention_n: number
+PROP Span.classified: bool

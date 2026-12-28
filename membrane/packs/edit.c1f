@@ -98,3 +98,7 @@ Edit.snap on-setter run-wanted:
   ELSE WHEN ${this.snap}['ready'] and ${this.snap}['op'] == 'revert':
     this.refused = ${this.snap}['revert_problem']
     this.want = None
+
+-- state this pack writes
+PROP Edit.applied: bool
+PROP Edit.want: object

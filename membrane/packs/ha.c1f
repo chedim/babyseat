@@ -187,3 +187,11 @@ Request.m_state getter:
   WHEN this.ha_route != None: this.ha_methods
 Request.r_state getter:
   WHEN this.ha_route != None: this.ha_reply
+
+-- the Home Assistant call a request made
+PROP Request.ha_rid: text
+PROP Request.ha_sent: bool
+
+-- state this pack writes
+PROP HaCall.claimed: object
+PROP HaCall.result: object

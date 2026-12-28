@@ -170,3 +170,6 @@ Request.r_fieldvm getter:
   ELSE WHEN this.route == '/ui/fieldvm/activity': this.fy_answer
   ELSE WHEN this.route == '/ui/fieldvm/machine': this.fm_answer
   ELSE: {'status': 200, 'body': this.fv_body} if this.fv_body != None else None
+
+-- state this pack writes
+PROP FvDir.opened: bool

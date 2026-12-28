@@ -11,3 +11,6 @@ Boot.old_requests on-setter sweep-old-requests:
     this.swept = True
     FOR r IN this.old_requests:
       (${r}['k']).retire = True
+
+-- state this pack writes
+PROP Boot.swept: bool

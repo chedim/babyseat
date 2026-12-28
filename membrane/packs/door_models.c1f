@@ -189,3 +189,8 @@ Request.opts_reply getter:
   ELSE: {'status': 200, 'body': this.op_body}
 
 Request.r_models getter: this.list_reply if this.m_list else (this.opts_reply if this.m_opts else this.minds_reply)
+
+-- what the models route has done for a request
+PROP Request.models_asked: bool
+PROP Request.minds_applied: bool
+PROP Request.opts_applied: bool
