@@ -410,6 +410,17 @@ fn a_mended_class_the_engine_refuses_shows_the_reason_in_its_line() {
 
 /// the model is told who it is and what it is (operator, 12-28: the prompt "that was telling Memo who it is and what it is"): the system text of every phase says so; the reactor's text went with the reactor
 #[test]
+fn the_launch_fact_seat_name_is_the_name_the_system_text_gives_the_model() {
+    let (h, _c) = world(Some("claude"));
+    let mut facts = serde_json::Map::new(); facts.insert("seat_name".into(), json!("Memo"));   // the launcher's fact
+    cliffvm::host::boot_started(&h, &facts, true);
+    h.pump();
+    failing_box(&h, "Box:1");
+    let s = system(&h, 1);
+    assert!(s.starts_with("You are Memo, a self-modifying programmable dynamic graph"), "the seat's name leads: {s}");
+}
+
+#[test]
 fn the_system_text_of_a_phase_tells_the_model_who_it_is_and_what_it_is() {
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");
