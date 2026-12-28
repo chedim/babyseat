@@ -342,7 +342,7 @@ fn a_class_the_model_writes_can_read_the_text_of_another_class_it_wrote() {
     failing_box(&h, "Box:2");
     answer(&h, &rid(1), vec![("phase", json!({"class": "FixBox", "text": FIXBOX}))]);
     h.pump();
-    let peek = "class Peek(Phase):\n    seen: str\n\n    @property\n    def src(self):\n        return str(entity('Pack:FixBox')['text'])\n";
+    let peek = "class Peek(Phase):\n    @property\n    def src(self):\n        return str(entity('Pack:FixBox')['text'])\n";
     answer(&h, &rid(2), vec![("phase", json!({"class": "Peek", "text": peek}))]);
     h.born("Peek:1", "Peek", props(json!({})), "person");
     h.pump();
@@ -371,7 +371,7 @@ fn a_mended_class_the_engine_refuses_shows_the_reason_in_its_line() {
     failing_box(&h, "Box:1");
     failing_box(&h, "Box:2");
     failing_box(&h, "Box:3");
-    let good = "class Bad(Phase):\n    reply: str\n\n    @property\n    def situations(self):\n        return []\n";
+    let good = "class Bad(Phase):\n    reply: str\n\n    @property\n    def situations(self):\n        return []\n\n    @property\n    def shown(self):\n        return self.reply\n";
     let bad = BAD;
     answer(&h, &rid(1), vec![("phase", json!({"class": "Bad", "text": good}))]);
     answer(&h, &rid(2), vec![("phase", json!({"class": "Bad", "text": bad}))]);
@@ -450,7 +450,7 @@ fn the_system_text_of_a_phase_tells_the_model_who_it_is_and_what_it_is() {
 
 /// a class of the model's whose `done` is an Error until its `reply` is written (what the seat showed as "it does not fail now" while the property did fail)
 /// a class the transpiler takes and the engine refuses: its property is declared twice (line 3 of the Python)
-const BAD: &str = "class Bad(Phase):\n    reply: str\n    reply: str\n";
+const BAD: &str = "class Bad(Phase):\n    reply: str\n    reply: str\n\n    @property\n    def shown(self):\n        return self.reply\n";
 
 const WAITS: &str = "PROP Waits.reply: text\nWaits.done getter: True if this.reply != None else Error('no reply yet')\n";
 
@@ -614,7 +614,7 @@ fn a_run_of_asks_with_refused_classes_makes_no_case_about_a_case_body() {
     let mut t = T0;
     for i in 1..=14u32 {
         failing_box(&h, &format!("Box:{i}"));
-        let bad = format!("class Bad{i}(Phase):\n    reply: str\n    reply: str\n");
+        let bad = format!("class Bad{i}(Phase):\n    reply: str\n    reply: str\n\n    @property\n    def shown(self):\n        return self.reply\n");
         t += 5.0; at_time(&c, t);
         answer(&h, &rid(i), vec![("phase", json!({"class": format!("Bad{i}"), "text": bad}))]);
         go(&h, &c, t + 1.0);
@@ -753,7 +753,7 @@ fn teach_refused(h: &Host, class: &str) {
     answer(h, &teach_rid(&key), vec![("lesson", json!("the answer carries its prediction"))]);
 }
 
-const WORKS: &str = "class Works(Phase):\n    reply: str\n\n    @property\n    def situations(self):\n        return []\n";
+const WORKS: &str = "class Works(Phase):\n    reply: str\n\n    @property\n    def situations(self):\n        return []\n\n    @property\n    def shown(self):\n        return self.reply\n";
 
 /// no default: an answer that defines a class and does not say what it expects, or in how many seconds, is refused with the reason, and nothing is loaded
 #[test]
@@ -906,4 +906,28 @@ fn the_mind_pack_loads_with_the_reactor_pack_of_the_seat() {
     let (h, _c) = world(Some("claude"));
     assert_eq!(h.get("Pack:reactor", "loaded"), json!(true), "the reactor is in the world");
     assert_eq!(h.get("Pack:mind", "loaded"), json!(true), "the mind loaded beside it");
+}
+
+/// the live texts of 12-28 18:02 (Haiku on Memo): a field the model is to fill in that nothing reads, and an entity id that is no id; both loaded and answered nobody
+const UNREAD_LIVE: &str = "class ChatAnswerFinal(Phase):\n    @property\n    def situations(self):\n        return [m for m in entity('membrane::Chat:main').unanswered]\n\n    # the model fills this in: the reply text for the chat report\n    text: str\n";
+const NOID_LIVE: &str = "class AnswerChat(Phase):\n    @property\n    def situations(self):\n        return [m for m in entity('Chat_main').unanswered]\n";
+
+#[test]
+fn a_field_nothing_reads_is_refused_through_the_default_watcher_with_the_rewrite() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer(&h, &rid(1), vec![("phase", json!({"class": "ChatAnswerFinal", "text": UNREAD_LIVE})), ("expect", json!("1 == 1")), ("within", json!(30))]);
+    let problem = h.get("Made:ChatAnswerFinal", "problem").to_string();
+    assert!(problem.contains("line 7, col 5: `text: str`: field text is never read: an @on_set('text') acts on what the model fills in, e.g. entity('membrane::Chat:main').<prop> = self.text"), "{problem}");
+    assert!(!h.exists("Pack:ChatAnswerFinal"), "a refused class is not loaded");
+}
+
+#[test]
+fn an_entity_text_that_is_no_id_is_refused_through_the_default_watcher() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer(&h, &rid(1), vec![("phase", json!({"class": "AnswerChat", "text": NOID_LIVE})), ("expect", json!("1 == 1")), ("within", json!(30))]);
+    let problem = h.get("Made:AnswerChat", "problem").to_string();
+    assert!(problem.contains("line 4, col 28: `entity('Chat_main')`: no such entity: an id is Class:key or ns::Class:key."), "{problem}");
+    assert!(!h.exists("Pack:AnswerChat"), "a refused class is not loaded");
 }
