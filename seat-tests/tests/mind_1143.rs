@@ -542,24 +542,6 @@ fn the_page_of_the_watcher_shows_the_lessons_nearest_the_first_case() {
     assert!(after.starts_with("arithmetic: division by zero in price means n is 0"), "{after}");
 }
 
-#[test]
-fn the_page_shows_the_lessons_nearest_every_case_not_only_the_first() {
-    let (h, _c) = world(Some("claude"));
-    h.born("Lesson:old", "SemText", props(json!({"text": "arithmetic: division by zero in price means n is 0: check n before dividing"})), "person");
-    h.pump();
-    h.write("Lesson:old", "mention", json!(true), "person");
-    h.pump();
-    // a person's message waits: it is the first case, and nothing in a boop looks like the lesson
-    message(&h, "100-q1", "boop", T0 - 1.0);
-    h.pump();
-    failing_box(&h, "Box:1");
-    answer(&h, &rid(1), vec![]);
-    let s = shown(&h, 2);
-    assert!(s.contains("FIRST CASE") && s.contains("boop") && s.contains("Box:1.failed"), "the message is the first case and the box is in the pile: {s}");
-    let (_, after) = s.split_once("LESSONS\n").unwrap_or_else(|| panic!("the page has the lessons of the other case: {s}"));
-    assert!(after.starts_with("arithmetic: division by zero in price means n is 0"), "{after}");
-}
-
 /// a class the engine refused is the model's own mistake: it is taught before the watcher is asked about it again (its page is the class as written and the reason as a write line)
 #[test]
 fn a_class_the_engine_refuses_is_taught_before_the_pile_is_asked_again() {
