@@ -18,6 +18,12 @@ It controls nothing. There is no turn, no response, no tool row, and nothing in 
 
 Tests: `seat-tests/tests/chat_messenger_1143.rs` (born pending and no turn entity; the reactor's mark; a reactor message joins the chat and babyseat marks it; the history is a flat list with no tool rows) and `loop_chat_1143.rs` (the runner a peer writes through). The code is `membrane/packs/chat.c1f`.
 
+## The chat answers its own messages: `ChatReply` (operator, 2026-12-28)
+
+The chat is a peer, and a peer ships the phase for its own situations (docs/phase.md, "The peers are the index"). The pack `chatreply` declares the class `ChatReply`, a phase of the phase pack: its factory `Phase:chatreply` is made at every start, like the default watcher's. Its `situations` are the newest person message in `Chat:main.unanswered` (a reply answers every message up to its `since`, so the newest is the one to answer; a message that comes while a run is out is answered by the next run). One run is one model call: its page is IN `message` (what the person wrote) and `recent` (the last turns, `Chat.recent`), OUT `text`; the setter on `text` writes `membrane::Chat:main.report = {text, since}` with the `at` of the message the run was made for (the chat names the reply `<since ms>-r`, as always), and writes nothing when a newer message waits (the next run answers it). The model the run is asked is the chat's (`Chat:main.server`).
+
+A run that fails (the model raised, the answer failed) is an `error` case on the run (`Phase:ChatReply:<key>`), and the person's message becomes a `message` case of the watcher's pile: the watcher is asked about a message only after the chat's own phase failed, or when no `chatreply` factory is loaded. Nothing is silent.
+
 ## The shell channel
 
 The model's shell is not a command per call. `os::Shell:main` is ONE long-lived bash owned by the `graphlink-os` peer (graphlink repository; released): the seat (or a clifflet the seat runs) writes `.cmd` (a text, or `{id, text}`), the shell keeps its state (working directory, variables) between lines, and the peer publishes the answer of the last line as ONE cell `.done` = `{id, seq, out, err, rc}` (also `.out`, `.err`, `.rc`; `.alive`). A shell that died answers its line and is opened again by the next write.
