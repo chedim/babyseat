@@ -1,5 +1,5 @@
 //! The seat with the REAL graphlink-os peer, the program of `CLIFFVM_DIST/bin/graphlink-os` (the one the pinned release ships): what the model's help says about running a program is run here as written
-//! `argv` of a new `os::Process:<key>`, then the KEY in `os::Processes:running.members`; the peer refuses the entity id there, as the help says (#1143).
+//! `argv` of a new `os::Process:<key>`, then the KEY in `os::Processes:running.members`; the peer refuses the entity id there (#1143).
 #![cfg(all(feature = "bin", unix))]
 mod common;
 

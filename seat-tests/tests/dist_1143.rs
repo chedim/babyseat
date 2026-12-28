@@ -46,13 +46,13 @@ fn the_build_makes_the_version_stamped_tree_with_a_manifest_that_lists_every_fil
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
     assert!(out.join("bin/cliffvm").is_file());
     assert_eq!(std::fs::read_to_string(out.join("VERSION")).unwrap().trim(), version(), "the stamp is the product's version");
-    // the packs of the barest seat, the barest app, the page, the help
+    // the packs of the barest seat, the barest app, the page
     let list = std::fs::read_to_string(repo().join("membrane/apps/barest.packs")).unwrap();
     for name in list.lines().map(|l| l.trim()).filter(|l| !l.is_empty() && !l.starts_with('#')) { assert!(out.join("packs").join(format!("{name}.c1f")).is_file(), "pack {name}"); }
-    assert!(out.join("packs/boot.json").is_file() && out.join("apps/barest.packs").is_file() && out.join("apps/barest.c1f/help.c1f").is_file());
+    assert!(out.join("packs/boot.json").is_file() && out.join("apps/barest.packs").is_file());
     assert!(out.join("apps/barest.c1f/ui/index.html").is_file() && out.join("apps/barest.c1f/ui/fieldvm_core_bg.wasm").is_file(), "the page (with its wasm)");
-    // ONLY what the barest seat loads: no Python-era pack, no help folder, and exactly the listed packs + launcher + boot.json
-    assert!(!out.join("help").exists() && !out.join("packs/banner.c1f").is_file() && !out.join("packs/door_voice.c1f").is_file() && !out.join("packs/facts.json").is_file());
+    // ONLY what the barest seat loads: no Python-era pack, and exactly the listed packs + launcher + boot.json
+    assert!(!out.join("packs/banner.c1f").is_file() && !out.join("packs/door_voice.c1f").is_file() && !out.join("packs/facts.json").is_file());
     let mut want: Vec<String> = list.lines().map(|l| l.trim()).filter(|l| !l.is_empty() && !l.starts_with('#')).map(|n| format!("{n}.c1f")).collect();
     want.push("launcher.c1f".into()); want.push("boot.json".into()); want.sort(); want.dedup();
     let mut have: Vec<String> = std::fs::read_dir(out.join("packs")).unwrap().map(|e| e.unwrap().file_name().to_string_lossy().to_string()).collect(); have.sort();
@@ -139,7 +139,7 @@ fn the_wheel_payload_is_the_dist_without_a_version_folder_and_names_its_interfac
     let payload = t.join("payload");
     let o = Command::new("sh").arg(repo().join("scripts/dist/assemble_wheel_payload.sh")).arg(&out).arg(&payload).output().unwrap();
     assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
-    // the wrapper packages `payload/` as `membrane/dist/` (package-data `dist/**`): bin/cliffvm, packs, apps, help at the top, executable bit kept, the stamp and manifest beside them
+    // the wrapper packages `payload/` as `membrane/dist/` (package-data `dist/**`): bin/cliffvm, packs, apps at the top, executable bit kept, the stamp and manifest beside them
     use std::os::unix::fs::PermissionsExt;
     assert!(std::fs::metadata(payload.join("dist/bin/cliffvm")).unwrap().permissions().mode() & 0o111 != 0);
     for d in ["packs", "apps"] { assert!(payload.join("dist").join(d).is_dir(), "{d}"); }
