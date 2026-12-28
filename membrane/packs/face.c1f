@@ -94,6 +94,10 @@ Face.touch_path getter: [this.dir + '/touch.json', this.beat] if this.up else No
 Face.touch_path on-setter face-touch-attach:
   WHEN this.touch_path != None:
     (this.ns + '::File:' + this.touch_path[0]) = File(path: this.touch_path[0])
+-- the retry landed (the file of the console's fs peer is there and the link is up): the refusal of the instant the link came up is over, so it is no case (a refusal stays an open case of the default watcher until it is cleared)
+Face.beat on-setter face-refusal-clear:
+  WHEN this.up and 'is not connected' in str(this.refused) and ${this.ns + '::File:' + this.dir + '/touch.json'}['content'] != None:
+    this.refused = None
 Face.touch getter: str(${this.ns + '::File:' + this.dir + '/touch.json'}['content'] or '') if this.ns != '' else ''
 -- a tap on the player's mic button is `kind: 'mute'` in touch.json; its `at` is `mute_tap`. A tap flips the voice peer's `muted` only while it is fresh (`mute_fresh_s`, 10 s, a proposal), so a touch.json left from before a restart never
 -- flips the microphone; the seat makes no other write to `muted`, and no voice peer means no write at all
