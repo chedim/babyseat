@@ -1,64 +1,61 @@
-# phase (the operator's "stage"): a step the model's intelligence moves into (first slice, #1143)
+# phase: a class the model writes; every entity of it is one model call (#1143)
 
-Built (this slice): the pack `membrane/packs/phase.c1f` (the name `phase` is a proposal, not approved), the hook in `mind` that lets a phase take a case, and `seat-tests/tests/phase_1143.rs` (in-process, FAKE model: nothing is inferred). The class is `Phase`, not `Stage`: `Stage:<name>` is the reactor's table of stages (docs/stage-machine.md), a different thing; the name `Phase` is a proposal, not approved. Design context: docs/mind.md and docs/time.md.
+Status: **design, being built on `main`** (operator, 2026-12-27: "a model should define a phase as a class that extends Phase: the getters of that class are what the watcher sees and the setters what the watcher writes; every entity of that class is one watcher invocation"; "the model calls phases by creating entities"; "the tools would go entirely in that mode"). Pack `membrane/packs/phase.c1f` (the base) and `membrane/packs/mind.c1f` (the default watcher); tests `seat-tests/tests/phase_1143.rs` (in-process, FAKE model: nothing is inferred). The names `phase` and `Default` are proposals, not approved. Context: docs/mind.md, docs/time.md, docs/stage-machine.md (the old stage table, which this replaces for the mind: routing is construction here).
 
-The idea (the operator's, 12-27): what the model needs to know about a process lives in the pipeline, not in the model. A **phase** is an ordinary class: a getter that looks back (what is in hand, what the model is shown), ONE model call, a setter that looks forward (what the answer does), and a getter that says whether the step worked. The strong model writes a phase once, after a case that no phase fits has woken it; a small model then runs it every time. Nothing here is a router or a registry: a phase is found the way every class is, and what one phase writes is what the next phase's `when` reads.
+## The idea
+A **phase** is a bridge across time between getters and setters. A class that extends `Phase`:
+- its **getters** are what the watcher sees: the past and the present; their values, printed, are the page (`IN`);
+- its **setters** are what the watcher writes: the future; each setter's property is a slot the model fills (`OUT`, with the type of its `PROP` line), and the model's answer is calls on them: one call per slot, the tool of that name, the argument `value`;
+- **one model call** sits between them.
 
-## Design, not built (operator, 2026-12-27): a phase is a temporal bridge from getters to setters
+**An entity of the class is one invocation**: one page, one ask, one set of writes. It stays afterwards as the record of that run. **To call a phase, make an entity of its class** (`Reply:<key> = Reply(args: {...})`); the constructor's `args` are the arguments and the class's getters read them (`this.args['text']`). Routing and hand-off ARE construction: a setter of one phase makes an entity of the next phase's class, and nothing is written for the seat to route (no `input`, no `exits`, no target argument). A file or a peer's entity is the same port seen from the other side: its getters are what comes in (world to model), its setters what goes out (model to world).
 
-Status: design, branch `main` (the routing paragraph was corrected 12-27: the first draft dropped the target argument by mistake). What is below this section is the first slice that IS built (a class with `when`, `page`, `answer`, `done`); this design replaces it, and the built slice goes when this one is built.
+## The base class `Phase` (what a model's class inherits)
+The model's class stands in front of `Phase` in the entity's class list (`parents: ['cls:<class>', 'cls:phase']`), so it overrides only what it names and `super.<prop>` reaches the base.
 
-A **phase** is a bridge across time between two sets:
-- **`reads`**: a set of getters. They are the past and the present; their current values are the page the model is shown.
-- **`writes`**: a set of setters. They are the future; their signatures are what the model fills in, and its answer is calls on them.
-- **The bridge**: ONE model call, from the values of `reads` to calls on `writes`.
+| property | kind | what it is |
+|---|---|---|
+| `slots` | getter | the setters of the entity's classes, less the base's own: the slots the model may set |
+| `ins`, `outs`, `page` | getters | `IN` (each getter of the model's class and its value), `OUT` (each slot and its type), and the page: `PHASE <class>` + `IN` + `OUT` |
+| `state` | getter | `idle` (not asked), `asking` (its request exists and is to the model the chat has now), `lost` (the request is gone: the seat restarted, or the chat's model changed), `answered` |
+| `want`, ask setter | getter, setter | an `idle` invocation of a seat that has a model, is not paused and whose peer is up makes ONE `LlmRequest`: the short system text, the page, one `LlmTool` per slot |
+| `got`, answer setter | getter, setter | the answer's calls: a call of a slot writes `this.<slot> = value` (the class's own setter on it is the phase's `apply`; a value of the wrong type is refused by the `PROP` check as any write); a call of no slot is kept in `bad`; the request, its messages and tools are retired; the invocation is `answered` (with `err` when the answer failed) |
+| `done` | getter | `True` once answered without error, else null; a phase says in its own `done` how its step is known to have worked: a `done` that falls through as an `Error` is an uncovered failure like any (it is in the pile, below) |
+| `situations`, make setter | getter, setter | on a FACTORY entity (`factory: True`, made when the class is defined): the situations that need a run, each `{key, args}`; the setter makes one invocation `<Class>:<key>` per situation that has none yet (as `Mind.fresh` does for cases) |
 
-A phase has no code of its own and no free `answer` text to parse: it says what is looked at and what may be done, and the page is rendered from those two lists. The model writes a phase by choosing the two lists (the index of what the graph can do is the list of its setters and getters, and a phase is made of them).
+A lost invocation is retired and the situation is constructed again: nothing is waiting on a request that died with the seat (the restart-tolerance of the mind, kept).
 
-**Routing is the old one, and delivery is free.** As in docs/stage-machine.md, every call of a phase carries its last argument: the phase that receives its result (empty = the phase's `default`), one of the phase's `exits`. What cliffhanger makes free is the delivery: the result is an ordinary write onto the target phase's `input`, a setter of the target runs on it, and that is all (no seat code that routes). A phase nothing was written to is not asked.
+## The default watcher (`Default`, in mind.c1f)
+The one phase the seat ships. `Phase:default` is its factory. Its invocation reads the PILE: the open cases (kinds `error`, `future`, `refused`, `message`: docs/mind.md) with a line for each (`kind target: reason`), the first one in full (its page, with the definition of the failing property), which lines are new since the last ask, the classes the model has made and what the engine said of each, and `Help:phase` (how a phase is written). Its slots:
+- `phase` (object): `{class, text}`: the model's class text. The class and its pack share the name; `text` holds its getters and setters (a `situations` getter among them); the seat writes `Pack:<class>.text` (`PACK <class> 1` then the text), the engine checks it, and makes the factory entity `Phase:<class>`. The classes of the seat's packs are not replaced.
+- `reply` (text): the answer to the person whose message is in the pile, in plain words (a `report` on `Chat:main`, its id named by the time of the ask, so the chat orders it between the messages). With no message open it is refused.
 
-**No tools.** In this mode the model has no `query`/`read`/`write`/`run`/`say`/`define`; it gets a page and answers with calls on the `writes` of the phase. Writing a new phase is itself a phase (its setter makes a phase), the first one the pack ships: it takes any case no phase takes. The reply to a person is a setter on the chat in some phase's `writes`, not a tool.
+**One ask at a time**: a new Default invocation is made when none is `asking` and the pile is not the one already asked (the pile's signature is kept in the invocation's `args`, so a case the model could not close is not asked again in the same view); while an ask is out the pile grows, and the next page shows everything that moved since. A failed answer is asked again after a pause of 1, 2, 4 ... 256 s, then 900 s (the reactor's numbers, copied: proposals, not approved).
 
-**Cases.** A case stays the entity that `mind` makes from a failed property (docs/mind.md); the open decisions are below.
+A phase the model wrote covers its kind from then on: its factory makes an invocation for each situation the class lists, and the pile no longer holds them (the case closes when its property stops failing), so the default watcher is asked only about what no phase covers.
 
-**Not decided** (each is the operator's): what `when` is (my lean: the getters of `reads` hold); what `done` is (a getter among the reads that the setters change); how a set of cases becomes one page (a phase reads all open cases its `when` holds for: one ask per wake, not per case); whether an unhandled kind wakes the strong model at all; the one model per phase.
+## No tools
+In this mode the model has no `query`, `read`, `write`, `run`, `say`, `define`, `remove`: it gets a page and answers with calls on the slots of that page. What a tool did is now a slot: `define` is the slot `phase` of the default watcher, `say` the slot `reply`, `write` the setter of any phase that writes a property, `read`/`query` a getter in the page of the phase that needs them (a phase that must see `Help:os` has a getter whose value is `${'Help:os'}['text']`). `remove` and the tombstones are gone (pruning is not decided).
 
-## The base class `Phase`
-`Phase:<name>` is an entity of class `Phase`; a phase is made by writing a class of its own (`define`, docs/mind.md) and adopting that entity. The model's class comes first in the entity's class list and `Phase` behind it, so the model overrides only what changes and `super.<prop>` reaches the base, as for every class it makes (docs/cliffvm.md, "multi-class": the class list is searched nearest first, the first `WHEN` that holds wins, an `ELSE` ends the search).
+## The model's prompts and help
+The system text of a phase says only what the model has and what to do; the page says what this phase is for. The rest is help: a phase shows the text of a `Help:<topic>` as one of its getters when it needs it. `Help:phase` (`membrane/apps/barest.c1f/help/phase.md`, listed in `Help:index`) says how a phase class is written, with one example whose code block is loaded and run by `help_1143`.
 
-| property | kind | the base gives | a phase overrides it to say |
-|---|---|---|---|
-| `hand` | getter | the case `mind` has chosen to ask next (`Mind:main.cand`) | (not overridden: the case in hand) |
-| `when` | getter | `False`: the base takes nothing | whether this phase takes the case in hand (read `hand`: `${this.hand}['kind']`, `['target']`, `['reason']`) |
-| `page` | getter | the plain case page of `mind` (`Case.view`) | what the model is shown for this step |
-| `answer` | property | written by `mind` with `{text, case}` when the model's answer arrives | (a phase's setter on `answer` is its `apply`) |
-| `apply` | setter on `answer` | none: a phase with no setter does nothing with the answer | the writes the answer makes |
-| `done` | getter | `None` until there is an answer, then an `Error` saying the phase has no check | `True` when the step worked, else `Error('<why>')` |
+## Time
+A phase that has to wait writes a `Future` (docs/time.md) from a setter; the `Future` fires and its write lands on a slot or makes an entity. `done` is a getter that can be an `Error` after a deadline.
 
-`done` is the check, written by the phase. A `done` that falls through is not a null: it is `Error(<reason>)`, so the phase entity carries the class `Error` and `failed['done']`, and `mind`'s own finder opens a case for it (docs/mind.md, "Cases": an entity of class `Error`) that wakes the strong model. Nothing new makes that case.
+## Decisions taken in the build (each is the operator's to change; nothing here is approved)
+1. **Who makes the first entity of a phase from the graph**: the factory's `situations` getter, written by the model in the class, and the make setter. (Lean taken: as `Mind.fresh` makes cases.)
+2. **One ask out per phase** (an invocation has at most one request); the default watcher is also one at a time, since it is one invocation at a time.
+3. **`when` is gone**: which situations a phase covers is its `situations` getter. **`done`** is a getter of the class, `True` once answered by default.
+4. **The pile keeps the finders** of docs/mind.md (`error`, `future`, `refused`, `message`) rather than a global scan of `meta(eid)['uncovered']`: `meta` is per entity, a scan of every entity of the seat on each change is not proven cheap, and the four finders already name the reason of each failure. A message is not a failed getter yet (the chat keeps `unanswered`, a list for the mind).
+5. **Help is a getter of the phase** (no tool reads it).
 
-## How `mind` uses it
-`Mind.phase` is the phase that takes the case in hand: among the `Phase` entities whose `when` holds, the first by entity id (a proposal, not approved: see "Not decided"). A phase whose `when` or `page` is an `Error` is skipped (it shows up as a case of its own; it never stops `mind` from asking). `Mind.want` carries the phase's `page` in place of the case's view (the case's view is still what `sent` compares, so a case is not asked twice in the same view). The ask is `mind`'s own: ONE `LlmRequest`, the server and settings of `Chat:main`, the same seven tool entities, so a phase's model can still `query`, `read`, `write` and `run`. When the answer arrives (and is not an error) `mind` writes `answer` of the phase that was asked, `{text, case}`, and the phase's setter on `answer` runs its writes. The calls the answer made (tool calls) go through `mind`'s `Call` entities as before.
-
-## An example (a class the model would define; c1f)
-```
-IMPORT phase 1
-IMPORT shop 1
-FixBox.when getter: ${this.hand}['kind'] == 'error' and ${this.hand}['target'] == 'Box:1'
-FixBox.page getter: 'Box:1 cannot price: its count n is 0. Answer with the count, a number, and nothing else.'
-FixBox.answer on-setter fixbox-apply:
-  WHEN this.answer != None:
-    Box:1.n = num(strip(str(this.answer['text'])))
-FixBox.done getter:
-  WHEN this.answer == None: None
-  ELSE WHEN ${'Box:1'}['price'] is Num: True
-  ELSE: Error('fixbox: Box:1 still has no price after the answer')
-```
-adopted by `Phase:fixbox`. The first time such a case came, the model had no phase and was woken with the plain page; after `define` the same kind of case is asked with this page, and a small model can answer it.
-
-## Not decided (nothing of it is built; the fork's views are in the report of the change)
-- **Routing**: which phase takes a case when several `when`s hold. The class-list rule orders the classes of ONE entity; it does not choose between two entities. `Mind.phase` takes the first by entity id: a tie-break, a proposal, not approved.
-- **The banner map** (standing capabilities text), **the model per phase** (a phase's own `server`; today every phase uses the chat's), **pruning unused phases**, and **what `page` shows for an unknown case beyond the plain page**.
+## Not built
+- The pile as the uncovered getters of every entity (any value that moved, not only failures): needs a cheap way to ask the engine for the uncovered set of all classes, and a size for the page.
+- The model of a phase (its own `server`: today every invocation uses the chat's).
+- Pruning phases that are never asked or whose `done` keeps failing.
+- Phases owned by a peer (docs: a peer's namespace may own a class; whether a class can cross is not checked).
+- The `Phase` page's `CHANGED` lines for a phase other than the default watcher.
 
 ## Tests
-`seat-tests/tests/phase_1143.rs`: a phase that holds takes the case and the model is asked with its page; the answer goes through `apply` and `done` closes the step; a `done` that falls through opens a case; a subclass made by `define` in a fake answer overrides only `page` and `apply` and runs; a phase that does not hold is not asked; a phase whose `when` fails does not stop `mind`.
+`seat-tests/tests/phase_1143.rs`: the two engine facts the design stands on (a getter lists the slots and types of a class; one getter reads a whole class and a snapshot says what moved); an invocation is asked once with its page and one tool per slot; the answer writes the slots and the class's setter runs; a wrong type is refused; a factory makes one invocation per situation and not twice; a lost invocation is made again; the default watcher shows the pile, new lines, and writes a class from the slot `phase` and a reply from `reply`; a phase the model wrote takes its kind and the pile no longer shows it; no tool is offered; a hand-off makes an entity of the next class.
