@@ -308,3 +308,6 @@ PROP ChatMessage.at: number
 
 -- the id of the message a request made
 PROP Request.cm_id: text
+
+-- the bell a message rings for the reactor (the time of the last ring)
+PROP Doorbell.at: number

@@ -100,7 +100,7 @@ Future.boot on-setter future-rearm:
 -- when a run missed its time while the seat was down (written by the seat when it comes up)
 PROP Future.missed: number
 PROP Future.offset: text
-PROP Future.after: object
+PROP Future.after: any
 PROP Future.do: object
 PROP Future.armed: number
 PROP Future.fired: object

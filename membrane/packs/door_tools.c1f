@@ -501,3 +501,10 @@ PROP Return.tool: text
 PROP Return.target: text
 PROP Return.written: text
 PROP Return.reactions: list of object
+PROP Request.cl_val: any
+PROP Cliff.val: any
+PROP Cliff.result: any
+PROP Cliff.fin: any
+PROP Cliff.mark: number
+PROP Cliff.error: text
+

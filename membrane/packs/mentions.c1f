@@ -253,3 +253,4 @@ Memory.associations lazy getter: this.reminds
 -- state this pack writes
 PROP SemText.mention_n: number
 PROP Span.classified: bool
+PROP Word.lemma: text

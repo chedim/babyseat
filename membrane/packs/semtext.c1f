@@ -53,7 +53,7 @@ PROP SemText.term: text
 
 -- state the semantic passes of a text write (mentions, field, spans)
 PROP SemText.mention_spans: list of object
-PROP SemText.mentioned: text
+PROP SemText.mentioned: any
 PROP SemText.field_go: number
 PROP SemText.field_n: number
 PROP SemText.field_steps: list of text

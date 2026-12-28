@@ -363,7 +363,7 @@ PROP Cron.schedule: text
 PROP Cron.enabled: bool
 ```
 
-- **A declaration** names the class and the property, then its type, written as a verb argument's: `text`, `number`, `bool`, `object`, `list of <type>`, `ref of <type>` (a reference to a property that holds that type; docs below), or a class name (an existing entity of that class: its id). One line per property, in a pack; a property is declared once.
+- **A declaration** names the class and the property, then its type, written as a verb argument's: `text`, `number`, `bool`, `object` (a dict), `any` (a value of any kind: a block's result, a text-or-number), `list of <type>`, `ref of <type>` (a reference to a property that holds that type; docs below), or a class name (an existing entity of that class: its id). One line per property, in a pack; a property is declared once.
 - **The check.** A write of a declared property whose value does not have the type is refused: the value is not applied and a receipt (`refused`) on the entity names the property and the type. A null write (clearing it) is always allowed. A property with no declaration is written as before. It binds every writer: a person, a setter, a peer.
 - **`meta(eid)['types']`** lists the declared properties of the entity's classes: `[{prop, type}]`, `type` being the words of the declaration. A reactor checks its answer against it before it writes (docs/reactor.md): the model gets the error in words and is asked again, since a refused write note is machinery that the model is not shown.
 
