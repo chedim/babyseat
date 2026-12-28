@@ -37,20 +37,19 @@ fn world() -> (Host, Time) {
 }
 fn at_time(c: &Time, t: f64) { c.store(t.to_bits(), Ordering::SeqCst); }
 fn go(h: &Host, c: &Time, t: f64) { at_time(c, t); h.tick(); h.pump(); }
-fn feed(h: &Host, rid: &str, state: &str, calls: Option<J>) {
+fn feed(h: &Host, rid: &str, state: &str, text: Option<String>) {
     let mut reply = Map::new();
-    reply.insert("state".into(), json!(state)); reply.insert("chunks".into(), json!(1)); reply.insert("finish".into(), json!("tool_calls"));
+    reply.insert("state".into(), json!(state)); reply.insert("chunks".into(), json!(1)); reply.insert("finish".into(), json!("stop"));
     if state == "error" { reply.insert("error".into(), json!("it broke")); }
-    if let Some(c) = calls { reply.insert("tool_calls".into(), c); }
     h.feed_val(&format!("claude::Reply:{rid}"), LinkVal::Props(reply), 1.0);
     h.pump();
-    h.feed_val(&format!("claude::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": ""}))), 1.0);
+    h.feed_val(&format!("claude::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": text.clone().unwrap_or_default()}))), 1.0);
     h.pump();
 }
-/// the fake model answers with calls on slots: [(slot, value)]
+/// the fake model returns the values of the slots, one JSON object: [(slot, value)]
 fn answer(h: &Host, rid: &str, cs: Vec<(&str, J)>) {
-    let calls: Vec<J> = cs.into_iter().map(|(n, v)| json!({"name": n, "arguments": {"value": v}})).collect();
-    feed(h, rid, "done", Some(J::Array(calls)));
+    let obj: Map<String, J> = cs.into_iter().map(|(n, v)| (n.to_string(), v)).collect();
+    feed(h, rid, "done", Some(J::Object(obj).to_string()));
 }
 fn req(rid: &str) -> String { format!("membrane::LlmRequest:{rid}") }
 fn shown(h: &Host, rid: &str) -> String { h.get(&format!("membrane::LlmMsg:{rid}:0"), "content").as_str().unwrap_or("").to_string() }
@@ -117,7 +116,8 @@ fn an_invocation_is_asked_once_with_its_page_and_one_tool_per_slot() {
     assert!(s.contains("box = 0"), "what the class's getters see is the IN: {s}");
     assert!(s.contains("n (number)"), "the slot and its type are the OUT: {s}");
     assert!(!s.contains("hand ") && !s.contains("slots ") && !s.contains("state "), "the base's own getters are not shown: {s}");
-    assert_eq!(tool_names(&h, rid), vec!["n"], "one tool per slot, named like the slot");
+    assert!(tool_names(&h, rid).is_empty(), "the request carries no tool at all: the answer is the function's return value");
+    assert!(shown(&h, rid).contains("n"), "the page lists the OUT slot");
     assert!(system(&h, rid).len() < 400, "the system text is short: {} chars", system(&h, rid).len());
 }
 
@@ -231,16 +231,15 @@ fn an_ask_out_to_a_model_the_chat_has_left_is_lost_and_asked_again_of_the_new_on
 }
 
 #[test]
-fn no_tool_of_the_old_design_is_offered_and_the_system_text_names_none() {
+fn no_tool_is_offered_and_the_system_text_names_none() {
     let (h, _c) = world();
     h.load_pack("fixbox", FIXBOX).unwrap();
     h.rebuild();
     failing_box(&h, "Box:1");
     invoke(&h, "FixBox:1", "FixBox", json!({"box": "Box:1"}));
     assert!(h.exists(&req("ph-FixBox-1")), "a request is out, so the check below looks at something");
-    let names = tool_names(&h, "ph-FixBox-1");
-    assert!(!names.is_empty(), "the slot is offered");
-    for old in ["define", "remove", "say", "query", "read", "write", "run"] { assert!(!names.contains(&old.to_string()), "{old} is not a tool of a phase: {names:?}"); }
+    assert!(tool_names(&h, "ph-FixBox-1").is_empty(), "the request carries no tool at all");
+    assert!(shown(&h, "ph-FixBox-1").contains("n"), "the slot is listed in the page");
     let sys = system(&h, "ph-FixBox-1");
     for old in ["define(", "query(", "run(", "say(", "seven tools"] { assert!(!sys.contains(old), "{old} left in the system text: {sys}"); }
 }

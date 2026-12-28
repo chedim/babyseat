@@ -42,20 +42,19 @@ fn world(server: Option<&str>) -> (Host, Time) {
     h.pump();
     (h, c)
 }
-fn feed(h: &Host, rid: &str, state: &str, calls: Option<J>) {
+fn feed(h: &Host, rid: &str, state: &str, text: Option<String>) {
     let mut reply = Map::new();
-    reply.insert("state".into(), json!(state)); reply.insert("chunks".into(), json!(1)); reply.insert("finish".into(), json!("tool_calls"));
+    reply.insert("state".into(), json!(state)); reply.insert("chunks".into(), json!(1)); reply.insert("finish".into(), json!("stop"));
     if state == "error" { reply.insert("error".into(), json!("it broke")); }
-    if let Some(c) = calls { reply.insert("tool_calls".into(), c); }
     h.feed_val(&format!("claude::Reply:{rid}"), LinkVal::Props(reply), 1.0);
     h.pump();
-    h.feed_val(&format!("claude::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": ""}))), 1.0);
+    h.feed_val(&format!("claude::Chunk:{rid}:0"), LinkVal::Props(props(json!({"text": text.clone().unwrap_or_default()}))), 1.0);
     h.pump();
 }
-/// the fake model answers with calls on slots: [(slot, value)]
+/// the fake model returns the values of the slots, one JSON object: [(slot, value)]
 fn answer(h: &Host, rid: &str, cs: Vec<(&str, J)>) {
-    let calls: Vec<J> = cs.into_iter().map(|(n, v)| json!({"name": n, "arguments": {"value": v}})).collect();
-    feed(h, rid, "done", Some(J::Array(calls)));
+    let obj: Map<String, J> = cs.into_iter().map(|(n, v)| (n.to_string(), v)).collect();
+    feed(h, rid, "done", Some(J::Object(obj).to_string()));
 }
 fn failing_box(h: &Host, id: &str) { h.born(id, "Box", props(json!({"n": 0})), "person"); h.pump(); }
 /// the request id of the n-th invocation of the default watcher
@@ -91,7 +90,8 @@ fn a_failing_property_opens_a_case_and_the_default_watcher_shows_the_pile_with_t
     assert!(s.contains("DEFAULT") && s.contains("error Box:1"), "the pile has a line for the case: {s}");
     assert!(s.contains("Box:1 needs you") && s.contains("Reason:"), "the first case in full: {s}");
     assert!(!s.contains("other"), "nothing else of the graph is shown: {s}");
-    assert_eq!(tool_names(&h, 1), vec!["phase", "reply"], "the slots are the only tools: no define, remove, say, query, read, write or run");
+    assert!(tool_names(&h, 1).is_empty(), "the request carries no tool at all: the answer is the function's return value");
+    assert!(shown(&h, 1).contains("reply") && shown(&h, 1).contains("phase"), "the page lists the OUT slots");
     let sys = system(&h, 1);
     assert!(sys.len() < 400, "the system text is short: {} chars: {sys}", sys.len());
     for old in ["define(", "query(", "run(", "say(", "seven tools", "remove("] { assert!(!sys.contains(old), "{old} left in the system text: {sys}"); }
