@@ -726,6 +726,24 @@ fn a_bare_name_nothing_defines_is_refused_and_told_to_the_model() {
     assert!(shown(&h, 2).contains("no name channel"), "the next page carries the refusal: {}", shown(&h, 2));
 }
 
+/// the live text of 12-28 15:44 (Haiku on Memo): the property is written inside the id, so the class read an entity that does not exist and answered nothing
+const ID_PROP: &str = "class UnansweredChatAnswer(Phase):\n    @property\n    def situations(self):\n        e = entity('membrane::Chat:main.unanswered')\n        return [e] if e and e.at else []\n\n    @on_set('membrane::Chat:main.unanswered')\n    def run(self, situation):\n        self.reply_text = 'Yes, I am here.'\n";
+
+/// a property written inside an id is refused through the real default watcher, at its line and column, with the rewrite, and the next page carries it
+#[test]
+fn a_property_written_inside_an_id_is_refused_and_told_to_the_model() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer(&h, &rid(1), vec![("phase", json!({"class": "UnansweredChatAnswer", "text": ID_PROP}))]);
+    let problem = h.get("Made:UnansweredChatAnswer", "problem").to_string();
+    assert!(problem.contains("line 4, col 13: `entity('membrane::Chat:main.unanswered')`: the property is not part of the id. entity('membrane::Chat:main').unanswered reads it, entity('membrane::Chat:main').unanswered = <value> writes it."), "{problem}");
+    assert!(problem.contains("@on_set names a property of this class, as in @on_set('situations')"), "{problem}");
+    assert!(!h.exists("Pack:UnansweredChatAnswer"), "a refused class is not loaded");
+    let key = format!("x-UnansweredChatAnswer-{}", (h.get("Made:UnansweredChatAnswer", "at").as_f64().unwrap() * 1000.0) as i64);
+    answer(&h, &teach_rid(&key), vec![("lesson", json!("the id ends where the property starts"))]);
+    assert!(shown(&h, 2).contains("the property is not part of the id"), "the next page carries the refusal: {}", shown(&h, 2));
+}
+
 // ---- the prediction every class the model defines carries (docs/mind.md, "Predictions") --------------------------------------------------
 
 /// the Teach call of the class the engine or the seat refused is answered, so the pile is asked again
