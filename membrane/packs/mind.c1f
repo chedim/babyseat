@@ -8,6 +8,7 @@ RESIDENT Mind
 RESIDENT Case
 RESIDENT Default
 RESIDENT Made
+RESIDENT Teach
 -- THE MIND PACK (docs/mind.md, docs/phase.md, #1143; the name `mind` is a proposal, not approved). The CASES are the pile of what needs the model; the DEFAULT WATCHER is one phase (`Default`, a class of the phase pack) whose invocation shows the pile to the model. The model has NO tools: it returns values for the slots of the page (`phase`: write a class that extends `Phase`; the default watcher only defines).
 -- `Case:<key>` is a thing that needs the model: an entity whose property failed (`error`), a Future that ended `failed` (`future`), a write that was refused and left `refused` on its target (`refused`), a person's message nobody has answered (`message`). `Made:<class>` is a class the model made.
 
@@ -26,7 +27,7 @@ Mind.fresh on-setter mind-open-cases:
     FOR f IN this.fresh:
       ('Case:' + f['key']) = Case(kind: f['kind'], target: f['target'], prop: f['prop'], at: clock)
 -- the open cases, the oldest first
-Mind.queue getter: [d['k'] for d in sort_by([{'k': c.eid, 'at': c.at} for c in instances('Case') if c.open == True], 'at', False)]
+Mind.queue getter: [d['k'] for d in sort_by([{'k': c.eid, 'at': c.at} for c in instances('Case') if c.open == True and c.taught == True], 'at', False)]
 
 Case.failed getter: ${this.target}['failed'] or {}
 Case.open getter:
@@ -58,6 +59,10 @@ Case.state getter:
   ELSE WHEN this.kind == 'future': this.target + '.reason = ' + this.qr
   ELSE: None
 Case.line getter: this.state if this.state != None else this.ctor
+-- WHAT A CASE TEACHES (docs/mind.md): an error of a class the model made goes through one `Teach` call before the watcher sees it; its lesson is the SemText `Lesson:<key>`. A call answered in any way lets the case through.
+Case.key getter: after(this.eid, 'Case:')
+Case.mine getter: this.kind == 'error' and len([c for c in this.classes if c in ${'Mind:main'}['made']]) > 0
+Case.taught getter: this.mine != True or ${'Lesson:' + this.key}['text'] != None or ${'Phase:Teach:' + this.key}['answered'] == True
 Case.view getter:
   WHEN this.kind == 'error': join(concat([this.pack_text] if this.pack_text != None else [], [this.state]), '\n')
   ELSE WHEN this.kind == 'refused' or this.kind == 'future': join([this.ctor, this.state], '\n')
@@ -83,6 +88,12 @@ Mind.base_packs getter: [p for p in distinct(concat([lower(str(g.pack)) for g in
 -- the pile: one line for each open case, the first case in full (a person's message first, else the oldest)
 Mind.lines getter: [str(${q}['line']) for q in this.queue]
 Mind.first getter: (([q for q in this.queue if ${q}['kind'] == 'message'] or this.queue) or [None])[0]
+-- the first case as source is the text of a SemText, so the recall can find the lessons nearest it
+Mind.first_body getter: str(${this.first}['view']) if this.first != None else None
+Mind.first_body on-setter mind-first-body:
+  WHEN this.first_body != None:
+    CaseBody:main = SemText(text: this.first_body)
+    CaseBody:main.mention = True
 -- the pile as it is asked: the open cases and the views the model would be shown
 -- a class the engine refused is news too: its line (the reason) is part of what the model is shown, so the pile is asked again
 Mind.sig getter: str([[[q, ${q}['view']] for q in this.queue], [m.line for m in instances('Made') if '.error = ' in str(m.line)]])
@@ -108,13 +119,15 @@ Default.slotdoc getter: ['phase (object): {"class": a name of letters, digits an
 -- the slots of the page: what the model may set
 Default.slots getter: ['phase']
 Default.first getter: ${'Mind:main'}['first']
+-- the lessons nearest the first case: the rows of its recall that are lessons
+Default.lessons getter: [str(r['text']) for r in (${'CaseBody:main'}['recall'] or []) if startswith(str(r['semtext']), 'Lesson:')]
 
 -- every peer, always: the map of what the graph offers (a peer that wrote a purpose says it)
 Default.peers getter: [replace(p.eid, 'Peer:', '') + ((': ' + str(p.purpose)) if p.purpose != None else '') for p in instances('Peer')]
 Default.made_lines getter: [m.line for m in instances('Made')]
 -- THE PAGE FITS THE MODEL: the room is the limit of the model asked (`Peer:<server>.limit`, characters; none when the peer announces none, then nothing is cut). What stays whole is the fixed part (purpose, peers, made classes, the slot); what varies (the first case, the pile, what is new) shares the rest equally, and a line over its share is cut at it, its start (kind, target) kept. A refusal's chain is read by reference (`ChatRefusal:<id>`, its `summary`), not carried whole. The room and the share are written inside `page`: a getter in between was read stale at the ask.
 Default.fixed_lines getter: concat([this.purpose], this.peers, this.made_lines, this.slotdoc)
-Default.page getter: join(concat(['DEFAULT', this.purpose, 'FIRST CASE', (clip(str(${this.first}['view']), max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) if ((${'Mind:main'}['server'] != None and ${'Peer:' + str(${'Mind:main'}['server'])}['limit'] != None) and len(str(${this.first}['view'])) > max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) else str(${this.first}['view']))], ['PILE'], [(clip(ln, max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) if ((${'Mind:main'}['server'] != None and ${'Peer:' + str(${'Mind:main'}['server'])}['limit'] != None) and len(ln) > max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) else ln) for ln in ${'Mind:main'}['lines']], ['PEERS'] if len(this.peers) > 0 else [], this.peers, ['MADE'] if len(this.made_lines) > 0 else [], this.made_lines, ['OUT'], this.slotdoc, ['NEW SINCE THE LAST ASK'] if len(this.args['new'] or []) > 0 else [], [(clip(ln, max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) if ((${'Mind:main'}['server'] != None and ${'Peer:' + str(${'Mind:main'}['server'])}['limit'] != None) and len(ln) > max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) else ln) for ln in [str(${q}['line']) for q in (this.args['new'] or [])]]), '\n')
+Default.page getter: join(concat(['DEFAULT', this.purpose, 'FIRST CASE', (clip(str(${this.first}['view']), max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) if ((${'Mind:main'}['server'] != None and ${'Peer:' + str(${'Mind:main'}['server'])}['limit'] != None) and len(str(${this.first}['view'])) > max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) else str(${this.first}['view']))], ['LESSONS'] if len(this.lessons) > 0 else [], this.lessons, ['PILE'], [(clip(ln, max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) if ((${'Mind:main'}['server'] != None and ${'Peer:' + str(${'Mind:main'}['server'])}['limit'] != None) and len(ln) > max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) else ln) for ln in ${'Mind:main'}['lines']], ['PEERS'] if len(this.peers) > 0 else [], this.peers, ['MADE'] if len(this.made_lines) > 0 else [], this.made_lines, ['OUT'], this.slotdoc, ['NEW SINCE THE LAST ASK'] if len(this.args['new'] or []) > 0 else [], [(clip(ln, max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) if ((${'Mind:main'}['server'] != None and ${'Peer:' + str(${'Mind:main'}['server'])}['limit'] != None) and len(ln) > max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12)) else ln) for ln in [str(${q}['line']) for q in (this.args['new'] or [])]]), '\n')
 -- the invocation to make: when the model is there, the pile is not empty and this pile was not asked
 Default.situations getter:
   WHEN this.factory != True: []
@@ -157,6 +170,17 @@ Boot.started on-setter mind-boot:
     Mind:main = Mind(started: this.started)
     Phase:default = Phase(kname: 'Default', factory: True)
     Phase:default.parents = ['cls:default', 'cls:phase']
+    Phase:teach = Phase(kname: 'Teach', factory: True)
+    Phase:teach.parents = ['cls:teach', 'cls:phase']
+
+-- THE TEACH CALL: one phase for the model's own failed cases; its page is the case as source, its one slot is `lesson`
+Teach.view getter: str(${this.args['case']}['view'])
+Teach.situations getter: [{'key': c.key, 'args': {'case': c.eid, 'key': c.key}} for c in instances('Case') if c.open == True and c.mine == True and c.taught != True] if this.factory == True else []
+PROP Teach.lesson: text
+Teach.lesson on-setter teach-keep:
+  WHEN this.lesson != None:
+    ('Lesson:' + this.args['key']) = SemText(text: this.lesson)
+    ('Lesson:' + this.args['key']).mention = True
 
 -- the state the mind writes (each property is written once at birth or by a setter of this pack)
 PROP Case.kind: text

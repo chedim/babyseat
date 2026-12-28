@@ -36,7 +36,7 @@ Phase.state getter:
 -- the step worked: true once it was answered without an error; a phase says in its own `done` how its step is known to have worked
 Phase.done getter: True if (this.answered == True and this.err == None) else None
 -- the model raised instead of answering: the step failed with the model's own reason; a failure on its own getter, so a phase's `done` of its own does not hide it, and the pile shows it. The default watcher's own `error` is the exception: it is the model saying a case is not its to fix, so the reason stays on the run (`raised`) and the pile gets no case of it (a case of it asked the watcher about its own refusal, again and again)
-Phase.could getter: Error('phase ' + this.eid + ' could not: ' + this.raised) if (this.raised != None and this.klass != 'default') else None
+Phase.could getter: Error('phase ' + this.eid + ' could not: ' + this.raised) if (this.raised != None and this.klass != 'default' and this.klass != 'teach') else None
 
 -- ---- the ask: one request for one invocation -----------------------------------------------------------------------------------------------
 Phase.want getter: {'page': this.page} if (this.state == 'idle' and this.factory != True and len(this.slots) > 0 and this.server != None and ${'membrane::Pause:main'}['paused'] != True and ${'Peer:' + str(this.server)}['up'] != False) else None

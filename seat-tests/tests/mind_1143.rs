@@ -484,3 +484,58 @@ fn a_refused_case_is_the_constructor_line_and_the_refusal_as_a_write_line() {
     go(&h, &c, T0 + 61.0);
     assert_eq!(h.get("Case:r-Lamp-1", "view"), json!("Lamp:1 = Lamp(power: 1)\nLamp:1.refused = \"Lamp:1.power is a number: \\\"text\\\" was refused\""));
 }
+
+// ---- what a case teaches (docs/mind.md): the model's own failed cases go through one `Teach` call before the watcher ----------------------------
+
+fn teach_rid(key: &str) -> String { format!("ph-Phase-Teach-{key}") }
+
+/// a class the model wrote (`Hold`) whose `done` fails: its case is the model's own, so it is taught before it is shown to the watcher
+fn holding(h: &Host) {
+    failing_box(h, "Box:1");
+    answer(h, &rid(1), vec![("phase", json!({"class": "Hold", "text": HOLD}))]);
+}
+
+#[test]
+fn a_case_of_a_class_the_model_made_is_taught_before_the_watcher_sees_it() {
+    let (h, _c) = world(Some("claude"));
+    holding(&h);
+    assert_eq!(h.get("Case:e-Phase-Hold-done", "open"), json!(true));
+    assert!(!queue(&h).contains(&"Case:e-Phase-Hold-done".to_string()), "not shown to the watcher yet: {:?}", queue(&h));
+    let page = h.get(&format!("membrane::LlmMsg:{}:0", teach_rid("e-Phase-Hold-done")), "content").as_str().unwrap_or("").to_string();
+    assert_eq!(page.lines().next(), Some("PHASE teach"), "the Teach phase is asked: {page}");
+    assert!(page.contains("Phase:Hold.failed = {\"done\": \"no reply yet\"}") && page.contains("lesson (text)"), "the page is the case as source and the one slot: {page}");
+    answer(&h, &teach_rid("e-Phase-Hold-done"), vec![("lesson", json!("a done that is an Error until the reply exists is a failure"))]);
+    assert_eq!(h.get("Lesson:e-Phase-Hold-done", "text"), json!("a done that is an Error until the reply exists is a failure"), "the lesson is a SemText");
+    assert!(queue(&h).contains(&"Case:e-Phase-Hold-done".to_string()), "now the watcher sees the case: {:?}", queue(&h));
+}
+
+#[test]
+fn a_teach_call_that_fails_does_not_hold_the_case_back() {
+    let (h, _c) = world(Some("claude"));
+    holding(&h);
+    answer(&h, &teach_rid("e-Phase-Hold-done"), vec![("error", json!("no lesson from me"))]);
+    assert!(queue(&h).contains(&"Case:e-Phase-Hold-done".to_string()), "{:?}", queue(&h));
+    assert!(h.get("Lesson:e-Phase-Hold-done", "text").is_null(), "no lesson was made");
+    assert!(!queue(&h).iter().any(|c| c.contains("Teach")), "the refusal of the Teach call makes no case: {:?}", queue(&h));
+}
+
+#[test]
+fn an_error_of_a_class_of_the_seat_is_not_taught() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    assert_eq!(queue(&h), vec!["Case:e-Box-1-price"]);
+    assert!(!h.exists(&format!("membrane::LlmRequest:{}", teach_rid("e-Box-1-price"))), "no Teach call for a class the model did not make");
+}
+
+#[test]
+fn the_page_of_the_watcher_shows_the_lessons_nearest_the_first_case() {
+    let (h, _c) = world(Some("claude"));
+    h.born("Lesson:old", "SemText", props(json!({"text": "arithmetic: division by zero in price means n is 0: check n before dividing"})), "person");
+    h.pump();
+    h.write("Lesson:old", "mention", json!(true), "person");
+    h.pump();
+    failing_box(&h, "Box:1");
+    let s = shown(&h, 1);
+    let (_, after) = s.split_once("LESSONS\n").unwrap_or_else(|| panic!("the page has the lessons: {s}"));
+    assert!(after.starts_with("arithmetic: division by zero in price means n is 0"), "{after}");
+}
