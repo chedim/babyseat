@@ -273,6 +273,12 @@ Chat.report on-setter chat-report:
     -- the reply is stamped with the time of the question it answers: a message that came after the question was composed stays unanswered
     membrane::Chat:main:message[rid] = ChatMessage(text: ${this.report}['text'], at: (${this.report}['since'] or clock), sent_by: 'reactor', via: ('account' if ${this.report}['back'] == True else 'reactor'), mood: ${'Mood:main'}['word'])
     this.members = concat(this.members or [], ['membrane::Chat:main:message:' + rid])
+  -- a reply the chat cannot post is REFUSED, and the reason holds the whole chain (the default watcher reads it in the pile): the reply, and the messages that wait
+  ELSE WHEN this.report != None and this.eid == 'membrane::Chat:main' and this.unanswered != None and ${this.report}['back'] != True and len((${this.sent}['h'] if this.sent != None else []) or []) == 0 and (${this.report}['since'] == None or ${this.newest_unanswered}['at'] > ${this.report}['since']):
+    rid = str(${this.report}['id'])
+    ('membrane::ChatRefusal:' + rid) = ChatRefusal(text: ${this.report}['text'], since: ${this.report}['since'], waiting: [m['eid'] for m in this.unanswered], at: clock, prev: this.last_refusal)
+    this.last_refusal = 'membrane::ChatRefusal:' + rid
+    this.refused = 'the reply ' + rid + ' was not posted: ' + ('it has no since (write since = the at of the newest message in unanswered, it is the time of your ask)' if ${this.report}['since'] == None else 'messages came in after its since ' + str(${this.report}['since']) + ', so it does not answer them') + '. Its words and the messages that wait are in membrane::ChatRefusal:' + rid
 
 -- THE CHAT'S PART OF THE REACTOR'S SYSTEM PROMPT (docs/reactor.md, "The prompt"): how this class works; the general text comes first
 -- a chat finishes with a text: what the person reads (docs/reactor.md, "What the model answers")
@@ -288,6 +294,14 @@ PROP Chat.waiting: list of text
 PROP Chat.last: text
 PROP Chat.last_person: text
 PROP Chat.last_reply_at: number
+PROP Chat.last_refusal: text
+-- a reply the chat refused, one link of a chain: its words, the `since` it carried, the messages that waited, when, and the link before it
+PROP ChatRefusal.text: text
+PROP ChatRefusal.since: number
+PROP ChatRefusal.waiting: list of text
+PROP ChatRefusal.at: number
+PROP ChatRefusal.prev: text
+ChatRefusal.summary getter: 'the reply "' + str(this.text) + '" was refused at ' + str(this.at) + ' while ' + str(len(this.waiting or [])) + ' message(s) waited' + ((', before it: ' + str(${this.prev}['summary'])) if this.prev != None else '')
 PROP Chat.last_voice_at: number
 PROP Chat.last_voice_id: text
 PROP Chat.last_voice_text: text
