@@ -129,7 +129,7 @@ Mind.note getter:
 
 -- the default watcher: a phase whose invocation shows the pile
 Default.purpose getter: 'The pile below is what no phase covers: failed properties, failed futures, refused writes and messages from people. Close it: write a phase for a kind of case (slot phase).'
-Default.slotdoc getter: ['phase (object): {"class": a name of letters, digits and _, "text": a Python class that extends Phase (Pydantic, Django ORM, APScheduler), with a situations property that lists what needs a run}']
+Default.slotdoc getter: ['phase (object): {"class": a name of letters, digits and _, "text": a Python class that extends Phase (Pydantic, Django ORM, APScheduler), with a situations property that lists what needs a run}. The Python here is the seat\'s own, with quirks of its own: learn them from what it answers.']
 -- the slots of the page: what the model may set
 Default.slots getter: ['phase']
 Default.first getter: ${'Mind:main'}['first']
@@ -155,7 +155,9 @@ PROP Default.phase: object
 Default.k getter: str(this.phase['class'] or '') if this.phase != None else ''
 -- the model writes PYTHON (cliffvm:docs/python-c1f.md); `py_to_c1f` makes the c1f of it, or an Error that says what it refused (line and column in the model's text). The refusal is read inside a comprehension, so it is a value of this getter and no failure of the entity
 Default.py getter: str(this.phase['text'] or '') if this.phase != None else ''
-Default.tr getter: [{'c1f': (None if r is Error else r), 'why': (str(why(r)) if r is Error else None)} for r in [py_to_c1f(this.py)]][0] if strip(this.py) != '' else {'c1f': '', 'why': None}
+-- the properties of the classes the model's class extends, from the engine's own definitions: the getters and setters of Phase and Entity, and the declared properties of the default watcher's class list (it adds its own `phase`); `self.<name>` of any other name is refused by the transpiler
+Default.known getter: distinct(concat(keys(structure('Phase')['getters']), keys(structure('Phase')['setters']), keys(structure('Entity')['getters']), keys(structure('Entity')['setters']), [t['prop'] for t in meta('Phase:default')['types']]))
+Default.tr getter: [{'c1f': (None if r is Error else r), 'why': (str(why(r)) if r is Error else None)} for r in [py_to_c1f(this.py, this.known)]][0] if strip(this.py) != '' else {'c1f': '', 'why': None}
 -- the seat writes the PACK line: a line of that kind in the c1f (in any case) is dropped
 Default.t getter: join([ln for ln in split(str(this.tr['c1f'] or ''), '\n') if not startswith(lower(ln), 'pack ')], '\n')
 -- the packs of the seat the model's class may name (it imports them all: the model writes no IMPORT)
