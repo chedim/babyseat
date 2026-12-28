@@ -119,6 +119,17 @@ fn the_slot_phase_writes_a_class_and_makes_its_factory() {
 }
 
 #[test]
+fn a_class_text_that_carries_its_own_pack_line_is_loaded_under_the_seats_pack_line() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    // the model writes a PACK line of its own (lower case, as the pack files are named): the seat's line is the one the pack has
+    let text = format!("PACK fixbox 1\n{FIXBOX}");
+    answer(&h, &rid(1), vec![("phase", json!({"class": "FixBox", "text": text}))]);
+    assert_eq!(h.get("Pack:FixBox", "good_text").is_string(), true, "the engine accepted it: {:?}", h.get("Pack:FixBox", "error"));
+    assert_eq!(h.get("Pack:FixBox", "text").as_str().unwrap_or("").matches("PACK ").count(), 1, "one PACK line, the seat's");
+}
+
+#[test]
 fn a_phase_the_model_wrote_takes_its_kind_and_the_pile_is_not_asked_again_about_it() {
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");

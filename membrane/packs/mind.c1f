@@ -125,7 +125,8 @@ PROP Default.phase: object
 
 -- the slot `phase`: a class of the model's own; the class and its pack share the name; the seat adds the `PACK` line, the engine checks the text and the factory `Phase:<class>` makes the invocations
 Default.k getter: str(this.phase['class'] or '') if this.phase != None else ''
-Default.t getter: str(this.phase['text'] or '') if this.phase != None else ''
+-- the seat writes the PACK line: a line of that kind in the model's text (in any case) is dropped
+Default.t getter: join([ln for ln in split(str(this.phase['text'] or ''), '\n') if not startswith(lower(ln), 'pack ')], '\n') if this.phase != None else ''
 -- the first word of every line of the text that starts a definition (a `PROP` line names its class by its second word)
 Default.heads getter: [words(ln)[1] if (words(ln)[0] == 'PROP' and len(words(ln)) > 1) else words(ln)[0] for ln in split(this.t, '\n') if len(words(ln)) > 0 and not startswith(ln, ' ') and not startswith(ln, '--')]
 Default.foreign getter: [x for x in this.heads if '.' in x and lower(before(x, '.')) != lower(this.k)]
