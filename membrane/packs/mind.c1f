@@ -85,7 +85,8 @@ Mind.base_packs getter: [p for p in distinct(concat([lower(str(g.pack)) for g in
 Mind.lines getter: [str(${q}['kind']) + ' ' + str(${q}['target']) + ': ' + str(${q}['reason']) for q in this.queue]
 Mind.first getter: (([q for q in this.queue if ${q}['kind'] == 'message'] or this.queue) or [None])[0]
 -- the pile as it is asked: the open cases and the views the model would be shown
-Mind.sig getter: str([[q, ${q}['view']] for q in this.queue])
+-- a class the engine refused is news too: its line (the reason) is part of what the model is shown, so the pile is asked again
+Mind.sig getter: str([[[q, ${q}['view']] for q in this.queue], [m.line for m in instances('Made') if startswith(str(m.line), 'phase ') and 'refused' in str(m.line)]])
 -- the invocations of the default watcher, the one that is out, and the ones that were asked about this very pile
 Mind.runs getter: [e for e in instances('Phase') if e.klass == 'default' and e.factory != True]
 Mind.open getter: ([e.rid for e in this.runs if e.state == 'asking'] or [None])[0]

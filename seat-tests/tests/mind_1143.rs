@@ -408,6 +408,17 @@ fn a_mended_class_the_engine_refuses_shows_the_reason_in_its_line() {
     assert!(line.contains("refused") && line.contains("no methods"), "the line carries the engine's reason: {line}");
 }
 
+/// a class the engine refuses changes what the model is shown (its line says the reason), so the pile is asked again; without it the watcher sat silent with a refused class and an unchanged pile
+#[test]
+fn a_class_the_engine_refuses_is_asked_again_with_its_reason() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    let bad = "IMPORT phase 1\nPROP Bad.reply: text\nBad.situations getter: [{'key': 'a', 'args': {'id': m.eid.split(':')[-1]}} for m in ${'membrane::Chat:main'}['unanswered']] if this.factory == True else []\n";
+    answer(&h, &rid(1), vec![("phase", json!({"class": "Bad", "text": bad}))]);
+    assert!(h.exists(&req(2)), "the refusal is news: the pile is asked again");
+    assert!(shown(&h, 2).contains("no methods"), "and the page says why: {}", shown(&h, 2));
+}
+
 /// the model is told who it is and what it is (operator, 12-28: the prompt "that was telling Memo who it is and what it is"): the system text of every phase says so; the reactor's text went with the reactor
 #[test]
 fn the_launch_fact_seat_name_is_the_name_the_system_text_gives_the_model() {
