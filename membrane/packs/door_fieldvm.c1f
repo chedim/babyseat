@@ -172,4 +172,8 @@ Request.r_fieldvm getter:
   ELSE: {'status': 200, 'body': this.fv_body} if this.fv_body != None else None
 
 -- state this pack writes
+PROP FieldVm.born: number
+PROP FvDir.path: text
+PROP FvFile.path: text
+PROP FvFile.file: text
 PROP FvDir.opened: bool
