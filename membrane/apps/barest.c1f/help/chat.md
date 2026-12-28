@@ -31,3 +31,22 @@ In `chat` you are also shown what you wrote this round (`What you wrote this rou
 ## Component chats (BabyCode)
 
 The person can also talk to you about one component of the project, in that component's own chat. These are separate chats: what is said there is never in the project chat, and the project chat's messages are never there. You see all of them. A message in a component chat is one of your `unanswered` rows like any other, and its row has `about`: the chat it came from, `ide-<component>` (for the component `boot`, `ide-boot`); a row of the project chat has an empty `about`. Your plain-words answer to a turn is posted into the chat of the NEWEST unanswered row, so answer that row's chat: if its `about` is `ide-boot`, your words go into the chat of `boot`. A component's messages are `Chat:session:ide-<component>:message:<id>` (the same kind of entity as the project chat's messages: `text`, `sent_by`, `at`; the id is the time, so the ids sort in time order), and you can read one by its id like any entity (`examine Chat:session:ide-boot:message:<id>`) or ask `examine` what a component's chat holds. Nothing from a component chat is in your context beyond its unanswered rows: read the rest only when you need it.
+
+## A class that answers the person
+
+This class answers whoever waits in the chat, with one reply to all they sent (a message that comes in after the ask makes the reply be refused, and the next run answers them together). `unanswered` is a list of `{eid, text, sent_by, at}`; `at` of the newest is the `since` of the reply. Write it under this name or another and give the same texts the same name when you mend it.
+
+```c1f
+PACK answerchat 1
+IMPORT phase 1
+IMPORT chat 1
+PROP AnswerChat.reply: text
+AnswerChat.situations getter: [{'key': 'a-' + str(${'membrane::Chat:main'}['newest_unanswered']['at']), 'args': {'since': ${'membrane::Chat:main'}['newest_unanswered']['at']}}] if (this.factory == True and ${'membrane::Chat:main'}['unanswered'] != None) else []
+AnswerChat.waiting getter: join([str(m['text']) for m in ${'membrane::Chat:main'}['unanswered']], '\n')
+AnswerChat.reply on-setter answerchat-send:
+  WHEN this.reply != None:
+    membrane::Chat:main.report = {'id': 'a-' + str(this.args['since']), 'text': this.reply, 'since': this.args['since']}
+-- given Phase:answerchat {"factory": true, "kname": "AnswerChat"}
+-- write Phase:answerchat.parents = ["cls:answerchat", "cls:phase"]
+-- reads Phase:answerchat.slots = ["reply"]
+```

@@ -345,3 +345,50 @@ fn a_class_the_model_writes_can_read_the_text_of_another_class_it_wrote() {
     let src = h.get("Peek:1", "src");
     assert!(src.as_str().unwrap_or("").contains("FixBox.n"), "the getter reads the text of the other class: {src:?}");
 }
+
+#[test]
+fn zz_time_long_reasons() {
+    let (h, _c) = world(Some("claude"));
+    let words: String = (0..400).map(|i| format!("Thing:{i}.x ")).collect();
+    h.load_pack("tt", &format!("PACK tt 1\nIMPORT shop 1\nPROP Box.junk: text\nBox.boom getter: error('{}')\n", words.trim())).unwrap();
+    h.rebuild();
+    let t0 = std::time::Instant::now();
+    for i in 0..20 { failing_box(&h, &format!("Box:{i}")); }
+    eprintln!("TIME 20 cases with long reasons {:?}", t0.elapsed());
+    let t1 = std::time::Instant::now();
+    let _ = h.get("Case:e-Box-1-price", "ids");
+    eprintln!("TIME ids {:?} queue {}", t1.elapsed(), queue(&h).len());
+}
+
+/// the answering class of `Help:chat` is true: loaded as written, it makes one run for what waits, and its reply is posted (the help is a test)
+#[test]
+fn the_answering_class_of_the_chat_help_posts_its_reply() {
+    let (h, _c) = world(Some("claude"));
+    let help = std::fs::read_to_string(repo().join("membrane/apps/barest.c1f/help/chat.md")).unwrap();
+    let a = help.rfind("```c1f\n").expect("the help has the class") + 7;
+    let body: String = help[a..].lines().take_while(|l| *l != "```").filter(|l| !l.starts_with("-- ")).collect::<Vec<_>>().join("\n");
+    h.load_pack("answerchat", &format!("{body}\n")).unwrap();
+    h.rebuild();
+    message(&h, "100-q1", "boop", T0 - 1.0);
+    h.born("Phase:AnswerChat", "AnswerChat", props(json!({})), "person");
+    h.write("Phase:AnswerChat", "parents", json!(["cls:answerchat", "cls:phase"]), "person");
+    h.pump();
+    h.write("Phase:AnswerChat", "factory", json!(true), "person");
+    h.write("Phase:AnswerChat", "kname", json!("AnswerChat"), "person");
+    h.pump();
+    let sits = h.get("Phase:AnswerChat", "situations");
+    assert_eq!(sits.as_array().map(|a| a.len()), Some(1), "one run for what waits: {sits:?}");
+    let key = sits[0]["key"].as_str().unwrap().to_string();
+    let run = format!("Phase:AnswerChat:{key}");
+    h.born(&run, "AnswerChat", props(json!({})), "person");
+    h.write(&run, "parents", json!(["cls:answerchat", "cls:phase"]), "person");
+    h.pump();
+    h.write(&run, "args", sits[0]["args"].clone(), "person");
+    h.pump();
+    assert!(h.get(&run, "waiting").as_str().unwrap_or("").contains("boop"), "the run reads what waits");
+    h.write(&run, "reply", json!("boop back"), "person");
+    for _ in 0..4 { h.pump(); }
+    let id = format!("membrane::Chat:main:message:{key}");
+    assert!(h.exists(&id), "the reply is posted: refused {:?}", h.get(CHAT, "refused"));
+    assert_eq!(h.get(&id, "text"), json!("boop back"));
+}
