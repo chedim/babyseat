@@ -634,6 +634,7 @@ fn the_page_names_the_technology_the_python_may_use() {
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");
     assert!(shown(&h, 1).contains("Pydantic, Django ORM, APScheduler"), "{}", shown(&h, 1));
+    assert!(shown(&h, 1).contains("a situations property lists what needs a run, and each annotated field is what the model fills in for a run"), "{}", shown(&h, 1));
     assert!(shown(&h, 1).contains("The Python here is the seat's own, with quirks of its own: learn them from what it answers."), "{}", shown(&h, 1));
 }
 
