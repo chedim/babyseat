@@ -719,7 +719,7 @@ fn a_bare_name_nothing_defines_is_refused_and_told_to_the_model() {
     failing_box(&h, "Box:1");
     answer(&h, &rid(1), vec![("phase", json!({"class": "AnswerUnansweredChat", "text": CHANNEL}))]);
     let problem = h.get("Made:AnswerUnansweredChat", "problem").to_string();
-    assert!(problem.contains("line 8, col 28: `channel`: no name channel: a name is a local, a parameter or a loop variable; the class's own properties are self.<name>."), "{problem}");
+    assert!(problem.contains("line 8, col 28: `channel`: no name channel: a name is a local, a parameter or a loop variable; the class's own properties are self.<name>; entity('<id>') reads any other entity."), "{problem}");
     assert!(!h.exists("Pack:AnswerUnansweredChat"), "a refused class is not loaded");
     let key = format!("x-AnswerUnansweredChat-{}", (h.get("Made:AnswerUnansweredChat", "at").as_f64().unwrap() * 1000.0) as i64);
     answer(&h, &teach_rid(&key), vec![("lesson", json!("a name is a local or self.<name>"))]);
