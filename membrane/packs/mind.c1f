@@ -144,7 +144,7 @@ Mind.note getter:
 
 -- the default watcher: a phase whose invocation shows the pile
 Default.purpose getter: 'The pile below is what no phase covers: failed properties, failed futures, refused writes and messages from people. Close it: write a phase for a kind of case (slot phase).'
-Default.slotdoc getter: ['phase (object): {"class": a name of letters, digits and _, "text": a Python class that extends Phase (Pydantic, Django ORM, APScheduler), with a situations property that lists what needs a run}. The Python here is the seat\'s own, with quirks of its own: learn them from what it answers.', 'expect (text): a Python expression over the graph that is true when the class works', 'within (number): the whole seconds in which it becomes true']
+Default.slotdoc getter: ['phase (object): {"class": a name of letters, digits and _, "text": a Python class that extends Phase (Pydantic, Django ORM, APScheduler): a situations property lists what needs a run, and each annotated field is what the model fills in for a run}. The Python here is the seat\'s own, with quirks of its own: learn them from what it answers.', 'expect (text): a Python expression over the graph that is true when the class works', 'within (number): the whole seconds in which it becomes true']
 -- the slots of the page: what the model may set
 Default.slots getter: ['phase', 'expect', 'within']
 Default.first getter: ${'Mind:main'}['first']
