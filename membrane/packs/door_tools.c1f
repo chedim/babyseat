@@ -508,3 +508,11 @@ PROP Cliff.fin: any
 PROP Cliff.mark: number
 PROP Cliff.error: text
 
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP IdeFocus.target: text
+PROP IdeModule.status: text
+PROP IdeModule.progress: number
+PROP IdeModule.activity: object
+PROP IdeModule.news: list of object
+PROP IdePlan.done: bool
+PROP IdePlan.done_at: number

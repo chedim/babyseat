@@ -104,3 +104,12 @@ Boot.minds on-setter router-minds-told:
     ('Minds:seat').workers_auth = ${this.minds}['workers_auth'] or 'chat'
     ('Minds:seat').think = ${this.minds}['think'] or 'auto'
     ('Minds:seat').chat = ${this.minds}['chat'] or ''
+
+-- the state this pack writes and no class of it declared before (a write lands on a declared property: docs/cliffvm.md; #1143)
+PROP Minds.loops: text
+PROP Minds.cortex: text
+PROP Minds.workers: text
+PROP Minds.loops_auth: text
+PROP Minds.cortex_auth: text
+PROP Minds.workers_auth: text
+PROP Minds.think: text
