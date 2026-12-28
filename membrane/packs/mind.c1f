@@ -5,25 +5,25 @@ IMPORT time 1
 IMPORT chat 1
 IMPORT semtext 1
 IMPORT phase 1
+IMPORT reactor 1
 RESIDENT Mind
 RESIDENT Case
 RESIDENT Default
 RESIDENT Made
-RESIDENT Expectation
 RESIDENT Teach
 -- THE MIND PACK (docs/mind.md, docs/phase.md, #1143; the name `mind` is a proposal, not approved). The CASES are the pile of what needs the model; the DEFAULT WATCHER is one phase (`Default`, a class of the phase pack) whose invocation shows the pile to the model. The model has NO tools: it returns values for the slots of the page (`phase`: write a class that extends `Phase`; the default watcher only defines).
--- `Case:<key>` is a thing that needs the model: an entity whose property failed (`error`), a Future that ended `failed` (`future`), a write that was refused and left `refused` on its target (`refused`), a person's message nobody has answered (`message`). `Made:<class>` is a class the model made. `Expectation:<run>` is what the model expects of a class it made (a failed one is a case of kind `prediction`).
+-- `Case:<key>` is a thing that needs the model: an entity whose property failed (`error`), a Future that ended `failed` (`future`), a write that was refused and left `refused` on its target (`refused`), a person's message nobody has answered (`message`). `Made:<class>` is a class the model made. `Prediction:<run>` is what the model expects of a class it made (a failed one is a case of kind `prediction`).
 
 -- ---- the cases --------------------------------------------------------------------------------------------------------------------------
 Mind.tick getter: num(words(replace(str(clock / 60), '.', ' '))[0])
 -- an entity whose property fails: one case per property of its `failed` (a prediction that failed is its own kind, below)
-Mind.f_err getter: fold([], [concat(acc, [{'key': 'e-' + replace(replace(x.eid, '::', '-'), ':', '-') + '-' + p, 'kind': 'error', 'target': x.eid, 'prop': p} for p in keys(x.failed or {})]) for x in instances('Error') if not startswith(x.eid, 'Case:') and not startswith(x.eid, 'Expectation:')])
+Mind.f_err getter: fold([], [concat(acc, [{'key': 'e-' + replace(replace(x.eid, '::', '-'), ':', '-') + '-' + p, 'kind': 'error', 'target': x.eid, 'prop': p} for p in keys(x.failed or {})]) for x in instances('Error') if not startswith(x.eid, 'Case:') and not startswith(x.eid, 'Prediction:')])
 Mind.f_fut getter: [{'key': 'f-' + replace(replace(x.eid, '::', '-'), ':', '-'), 'kind': 'future', 'target': x.eid, 'prop': None} for x in instances('Future') if x.state == 'failed']
 -- a refused write: `refused` of every loaded entity. A receipt is written without waking its readers, so this is read again at every minute (`tick`)
 Mind.f_ref getter: [{'key': 'r-' + replace(replace(x.eid, '::', '-'), ':', '-'), 'kind': 'refused', 'target': x.eid, 'prop': None} for x in instances('Entity') if this.tick != None and x.refused != None and not (x is Error) and not startswith(x.eid, 'Case:') and not startswith(x.eid, 'Call:') and not startswith(x.eid, 'Future:') and not startswith(x.eid, 'Request:')]
 Mind.f_msg getter: [{'key': 'm-' + after(m['eid'], ':message:'), 'kind': 'message', 'target': m['eid'], 'prop': None} for m in (${'membrane::Chat:main'}['unanswered'] or [])]
 -- a prediction that failed: its time came and what the model expected of its class was not true
-Mind.f_pre getter: [{'key': 'p-' + replace(replace(x.eid, '::', '-'), ':', '-'), 'kind': 'prediction', 'target': x.eid, 'prop': None} for x in instances('Expectation') if x.state == 'failed']
+Mind.f_pre getter: [{'key': 'p-' + replace(replace(x.eid, '::', '-'), ':', '-'), 'kind': 'prediction', 'target': x.eid, 'prop': None} for x in instances('Prediction') if x.klass != None and x.state == 'miss']
 Mind.found getter: concat(this.f_err, this.f_fut, this.f_ref, this.f_msg, this.f_pre)
 Mind.fresh getter: [f for f in this.found if startswith(str(why(meta('Case:' + f['key']))), 'absent')]
 Mind.fresh on-setter mind-open-cases:
@@ -37,7 +37,7 @@ Case.fails getter: ${this.target}['failed'] or {}
 Case.open getter:
   WHEN this.kind == 'error': this.prop in keys(this.fails)
   ELSE WHEN this.kind == 'future': ${this.target}['state'] == 'failed'
-  ELSE WHEN this.kind == 'prediction': ${this.target}['state'] == 'failed'
+  ELSE WHEN this.kind == 'prediction': ${this.target}['state'] == 'miss' and ${this.target}['holds'] != True
   ELSE WHEN this.kind == 'refused': ${this.target}['refused'] != None and ${'Mind:main'}['tick'] != None
   ELSE WHEN this.kind == 'message': this.target in [m['eid'] for m in (${'membrane::Chat:main'}['unanswered'] or [])]
   ELSE: False
@@ -101,25 +101,14 @@ Made.key getter: 'x-' + this.klass + '-' + words(replace(str(this.at * 1000), '.
 Made.taught getter: this.refused != True or ${'Lesson:' + this.key}['text'] != None or ${'Phase:Teach:' + this.key}['answered'] == True
 
 -- ---- what the model expects of a class it made -------------------------------------------------------------------------------------------
--- every answer that defines a class carries `expect` (a Python expression over the graph, true once the class works) and `within` (the whole seconds it is given): no default. The deadline is the engine's own schedule line, armed for the one second `at + within`; nothing polls
-Expectation.deadline getter: this.at + this.within
-Expectation.due getter:
-  this.fired_due != None
-  offset 0s after this.deadline
--- the expression read where it is read, when its time has come and not before; an Error is read inside a comprehension, so it is a value here and no failure of the entity
-Expectation.seen getter: [{'v': (None if r is Error else r), 'why': (str(why(r)) if r is Error else None)} for r in [eval(this.eid, this.src)]][0]
--- `due` fails when the engine could not run it: the seat was down when the deadline passed, and the engine runs no one-shot late (its reason is `failed['due']`): the prediction failed, nothing was observed by its time
-Expectation.state getter:
-  WHEN 'due' in keys(this.failed or {}): 'failed'
-  ELSE WHEN this.due != True: 'pending'
-  ELSE WHEN this.seen['v'] == True: 'holds'
-  ELSE: 'failed'
-Expectation.reason getter:
-  WHEN 'due' in keys(this.failed or {}): this.klass + ' expected ' + this.py + ' within ' + str(this.within) + ' s: ' + str(this.failed['due'])
-  ELSE WHEN this.seen['why'] != None: this.klass + ' expected ' + this.py + ' within ' + str(this.within) + ' s: it failed: ' + this.seen['why']
+-- every answer that defines a class carries `expect` (a Python expression over the graph, true once the class works) and `within` (the whole seconds it is given): no default. The prediction is the reactor's own class (`Prediction`, packs/reactor.c1f): `when` is the c1f of the expression, `by` is `clock + within`; the reactor's `holds`, `verdict` and `state` judge it (`hit`, `miss`, `open`)
+-- the expression read where it is read, now; an Error is read inside a comprehension, so it is a value here and no failure of the entity
+Prediction.seen getter: [{'v': (None if r is Error else r), 'why': (str(why(r)) if r is Error else None)} for r in [eval(this.eid, this.when)]][0]
+Prediction.reason getter:
+  WHEN this.seen['why'] != None: this.klass + ' expected ' + this.py + ' within ' + str(this.within) + ' s: it failed: ' + this.seen['why']
   ELSE: this.klass + ' expected ' + this.py + ' within ' + str(this.within) + ' s: it gave ' + str(this.seen['v'])
 -- the class it was about, as the model wrote it
-Expectation.pycls getter: ${'Made:' + this.klass}['full']
+Prediction.pycls getter: ${'Made:' + this.klass}['full']
 
 -- ---- the pile and the default watcher -----------------------------------------------------------------------------------------------------
 Mind.server getter: ${'membrane::Chat:main'}['server']
@@ -224,7 +213,7 @@ Default.job on-setter default-define:
     ('Made:' + ${this.job}['k']).head = 1 + len(this.imports)
     ('Made:' + ${this.job}['k']).problem = None
     ('Made:' + ${this.job}['k']).at = clock
-    ('Expectation:' + after(this.eid, 'Default:')) = Expectation(klass: ${this.job}['k'], py: ${this.job}['expect'], src: ${this.job}['src'], within: ${this.job}['within'], at: clock)
+    ('Prediction:' + after(this.eid, 'Default:')) = Prediction(owner: this.eid, when: ${this.job}['src'], by: clock + ${this.job}['within'], if_true: '', if_late: '', klass: ${this.job}['k'], py: ${this.job}['expect'], within: ${this.job}['within'])
 -- a text with a problem is told in the next page, as one line of the classes the model made; a class answered again under its name has its line written again (a constructor on an existing entity writes nothing)
 Default.problem on-setter default-refuse:
   WHEN this.problem != None and (this.tr['why'] != None or this.cproblem == None):
@@ -262,10 +251,7 @@ PROP Made.full: text
 PROP Made.head: number
 PROP Made.problem: text
 PROP Made.at: number
-PROP Expectation.klass: text
-PROP Expectation.py: text
-PROP Expectation.src: text
-PROP Expectation.within: number
-PROP Expectation.at: number
-PROP Expectation.fired_due: number
+PROP Prediction.klass: text
+PROP Prediction.py: text
+PROP Prediction.within: number
 PROP Mind.started: number

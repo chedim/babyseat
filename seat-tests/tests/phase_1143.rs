@@ -24,7 +24,7 @@ fn world() -> (Host, Time) {
     o.clock = Box::new(move || f64::from_bits(cc.load(Ordering::SeqCst)));
     let h = Host::open(o).unwrap();
     h.load_app(&repo().join("membrane/packs/boot.c1f"), true).unwrap();
-    for n in ["entity", "fs", "edit", "fetch", "sql", "store", "door", "door_tools", "semtext", "mentions", "router", "chat", "llm", "cron", "time", "peer", "llm_peer", "phase", "mind"] {
+    for n in ["entity", "fs", "edit", "fetch", "sql", "store", "door", "door_tools", "semtext", "mentions", "router", "chat", "llm", "cron", "time", "peer", "llm_peer", "phase", "link", "reactor", "mind"] {
         h.load_pack(n, &pack(n)).unwrap_or_else(|e| panic!("pack {n}: {e}"));
     }
     h.load_pack("shop", "PACK shop 1\nPROP Lamp.power: number\nPROP Box.n: number\nBox.price getter: 100 / this.n\nBox.other getter: 7\n").unwrap();

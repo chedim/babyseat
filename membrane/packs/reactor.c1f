@@ -656,11 +656,22 @@ Reactor.sact on-setter reactor-stage-got:
     this.sheard = (concat(this.sheard or [], this.sseenq or []) if sl_name == 'examine' else [m['eid'] for m in (${this.eid}['unanswered'] or []) if m['eid'] in (this.sheard or [])]) if (sl_taken and sl_name != 'chat') else this.sheard
     this.fin = this.n
     this.done = sl_id
+PROP Prediction.owner: text
+PROP Prediction.when: text
+PROP Prediction.by: number
+PROP Prediction.if_true: text
+PROP Prediction.if_late: text
+PROP Prediction.settled: text
+PROP Prediction.settled_at: number
+PROP Prediction.result: any
+PROP Prediction.acked: any
 -- a prediction (docs/reactor.md, `predict`): `holds` is its condition now; the verdict is latched once, by the condition or by the clock, and runs the branch that applies; `state` is open until then
-Prediction.holds getter: eval(this, this.when) == True
+-- the condition now; a condition that cannot be read is a null (read inside a comprehension, so it is a value here and the verdict below can see it)
+Prediction.holds getter: [(None if r is Error else r == True) for r in [eval(this, this.when)]][0]
 Prediction.late getter: 'miss' if clock > this.by else None
-Prediction.verdict getter: (None if this.settled != None else (this.late if this.holds is Error else ('hit' if this.holds else this.late)))
-Prediction.state getter: this.settled or 'open'
+Prediction.verdict getter: (None if this.settled != None else (this.late if this.holds == None else ('hit' if this.holds else this.late)))
+-- the verdict is read as well as the latch: after a restart the verdict is computed again and its setter does not run for a first value, so the latch (`settled`) may still be empty while the verdict stands
+Prediction.state getter: this.settled or this.verdict or 'open'
 Prediction.verdict on-setter prediction-settle:
   WHEN this.verdict != None:
     sp_code = this.if_true if this.verdict == 'hit' else this.if_late
