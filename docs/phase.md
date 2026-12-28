@@ -6,7 +6,7 @@ The idea (the operator's, 12-27): what the model needs to know about a process l
 
 ## Design, not built (operator, 2026-12-27): a phase is a temporal bridge from getters to setters
 
-Status: design, branch `main`. What is below this section is the first slice that IS built (a class with `when`, `page`, `answer`, `done`); this design replaces it, and the built slice goes when this one is built.
+Status: design, branch `main` (the routing paragraph was corrected 12-27: the first draft dropped the target argument by mistake). What is below this section is the first slice that IS built (a class with `when`, `page`, `answer`, `done`); this design replaces it, and the built slice goes when this one is built.
 
 A **phase** is a bridge across time between two sets:
 - **`reads`**: a set of getters. They are the past and the present; their current values are the page the model is shown.
@@ -15,7 +15,7 @@ A **phase** is a bridge across time between two sets:
 
 A phase has no code of its own and no free `answer` text to parse: it says what is looked at and what may be done, and the page is rendered from those two lists. The model writes a phase by choosing the two lists (the index of what the graph can do is the list of its setters and getters, and a phase is made of them).
 
-**Routing is free.** A setter in `writes` changes a property, which changes a getter that another phase has in its `reads`; chaining is two phases that share a value, and no phase names the next one. There is no `target` argument, no `exits`/`default` table, no `input` the seat writes and no reachability check: a setter nobody writes to never runs.
+**Routing is the old one, and delivery is free.** As in docs/stage-machine.md, every call of a phase carries its last argument: the phase that receives its result (empty = the phase's `default`), one of the phase's `exits`. What cliffhanger makes free is the delivery: the result is an ordinary write onto the target phase's `input`, a setter of the target runs on it, and that is all (no seat code that routes). A phase nothing was written to is not asked.
 
 **No tools.** In this mode the model has no `query`/`read`/`write`/`run`/`say`/`define`; it gets a page and answers with calls on the `writes` of the phase. Writing a new phase is itself a phase (its setter makes a phase), the first one the pack ships: it takes any case no phase takes. The reply to a person is a setter on the chat in some phase's `writes`, not a tool.
 
