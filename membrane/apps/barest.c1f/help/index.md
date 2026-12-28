@@ -35,3 +35,4 @@ If what you want is not in this table, it is an entity of a pack: read `Help:pac
 - `Help:staged` - how to answer when you are asked one small question at a time, one tool at a time
 - `Help:face` - the seat's face: make it react to a moment (done, error, question) with one write
 - `Help:voice` - people who speak through a microphone: who they are, strangers and introductions, what to answer
+- `Help:phase` - writing a phase: a class whose getters are what you see and whose setters are what you write, every entity of it one run

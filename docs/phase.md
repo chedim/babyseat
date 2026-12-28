@@ -1,6 +1,6 @@
 # phase: a class the model writes; every entity of it is one model call (#1143)
 
-Status: **design, being built on `main`** (operator, 2026-12-27: "a model should define a phase as a class that extends Phase: the getters of that class are what the watcher sees and the setters what the watcher writes; every entity of that class is one watcher invocation"; "the model calls phases by creating entities"; "the tools would go entirely in that mode"). Pack `membrane/packs/phase.c1f` (the base) and `membrane/packs/mind.c1f` (the default watcher); tests `seat-tests/tests/phase_1143.rs` (in-process, FAKE model: nothing is inferred). The names `phase` and `Default` are proposals, not approved. Context: docs/mind.md, docs/time.md, docs/stage-machine.md (the old stage table, which this replaces for the mind: routing is construction here).
+Status: **built on `main` (first slice)** (operator, 2026-12-27: "a model should define a phase as a class that extends Phase: the getters of that class are what the watcher sees and the setters what the watcher writes; every entity of that class is one watcher invocation"; "the model calls phases by creating entities"; "the tools would go entirely in that mode"). Pack `membrane/packs/phase.c1f` (the base) and `membrane/packs/mind.c1f` (the default watcher); tests `seat-tests/tests/phase_1143.rs` (in-process, FAKE model: nothing is inferred). The names `phase` and `Default` are proposals, not approved. Context: docs/mind.md, docs/time.md, docs/stage-machine.md (the old stage table, which this replaces for the mind: routing is construction here).
 
 ## The idea
 A **phase** is a bridge across time between getters and setters. A class that extends `Phase`:
@@ -42,6 +42,14 @@ The system text of a phase says only what the model has and what to do; the page
 
 ## Time
 A phase that has to wait writes a `Future` (docs/time.md) from a setter; the `Future` fires and its write lands on a slot or makes an entity. `done` is a getter that can be an `Error` after a deadline.
+
+## Facts of the engine this stands on (each has a test in phase_1143.rs or mind_1143.rs)
+- A getter lists the slots of an entity's classes and their types: `meta(this.eid)['setters']` (the `prop` of each) and `meta(this.eid)['types']`; no engine change.
+- One getter reads a whole class (`instances('Cls')`); the engine does not report "what changed since the last ask" (that is the head peer's `CHANGED`), so the page keeps a snapshot written at ask time and diffs it (the default watcher keeps the ids of its last pile in the invocation's `args`).
+- The first word of an entity's id names the pack that may write it: a factory (pack `phase`) makes `Phase:<class>:<key>`, never `<class>:<key>`; a model's own class makes its own entities (`('Next:' + k) = Next(...)`).
+- The class list of a new entity is set in a second statement (`<id>.parents = [...]`); `parents` in the constructor is not applied in the same run.
+- A setter sees the getters as they were before its own write, so an answer's work is done by a setter on a getter (`Default.job`, `Default.problem`), not on the slot itself; and the answer's calls are written one run after the record of the answer (`calls`), so a slot that refuses a value (a wrong type) undoes that run only.
+- A getter that a page builds on is written inline in the page where a separate getter showed a stale value at the moment of the ask (`Default.fresh_lines` was inlined): a quirk, not understood, so the tests read the text the model was shown.
 
 ## Decisions taken in the build (each is the operator's to change; nothing here is approved)
 1. **Who makes the first entity of a phase from the graph**: the factory's `situations` getter, written by the model in the class, and the make setter. (Lean taken: as `Mind.fresh` makes cases.)
