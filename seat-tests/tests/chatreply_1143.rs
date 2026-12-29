@@ -89,7 +89,8 @@ fn a_message_is_asked_once_through_chatreply_with_one_slot_and_the_watcher_is_no
 #[test]
 fn the_recent_turns_name_the_seats_own_replies_with_the_seats_name() {
     let (h, _c) = world(Some("claude"));
-    h.born("Setting:chat.name", "Setting", props(json!({"current": "Memo"})), "person");
+    let mut facts = Map::new(); facts.insert("seat_name".into(), json!("Memo"));   // the launcher's fact
+    cliffvm::host::boot_started(&h, &facts, true);
     h.pump();
     message(&h, "100-q1", "what is two plus two?", T0 - 5.0);
     answer(&h, "100-q1", "four");

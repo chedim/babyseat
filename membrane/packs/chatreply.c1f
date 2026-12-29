@@ -10,8 +10,8 @@ RESIDENT ChatReply
 ChatReply.message getter: str(${this.args['message']}['text'] or '')
 -- the time of that message: what a class's own report names as its `since`
 ChatReply.at getter: this.args['at']
--- the last turns, oldest first (`Chat.recent`)
-ChatReply.recent getter: join(${'membrane::Chat:main'}['recent'] or [], '\n')
+-- the last turns, oldest first, each `<speaker>: <text>` as `Chat.recent` has them; the seat's own replies (`sent_by` reactor) carry the seat's name (`Phase.who`) when it has one
+ChatReply.recent getter: join([(this.who if (${m}['sent_by'] == 'reactor' and this.who != '') else str(${m}['speaker'])) + ': ' + str(${m}['text'] or '') for m in tail([x for x in (${'membrane::Chat:main'}['members'] or []) if ${x}['via'] != 'account'], ${'membrane::Chat:main'}['recent_n'])], '\n')
 ChatReply.situations getter: [{'key': after(m['eid'], ':message:'), 'args': {'message': m['eid'], 'at': m['at']}} for m in [${'membrane::Chat:main'}['newest_unanswered']] if m != None]
 -- the slots are the watcher's own (`Define`, mind.c1f: `phase`, `expect`, `within`) and `text`; the page lists the peers and the slot lines of the watcher's page, one source (`Phase:default`)
 ChatReply.slots getter: ['text', 'phase', 'expect', 'within']
