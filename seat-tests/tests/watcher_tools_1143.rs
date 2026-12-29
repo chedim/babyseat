@@ -184,7 +184,7 @@ fn a_model_that_creates_an_entity_of_a_peer_writes_it_as_it_is() {
     let (h, _c) = world(Some("claude"));
     h.set_linked("os", true);
     message(&h, KEY, "run uname", T0 - 1.0);
-    feed_calls(&h, &rid0(), json!([call("c1", "create", json!({"id": "os::Process:u1", "props": {"argv": ["uname", "-a"]}}))]));
+    feed_calls(&h, &rid0(), json!([call("c1", "create", json!({"id": "os::Process:u1", "props": {"command": ["uname", "-a"]}}))]));
     let tools = answers(&h, &rid1());
     assert_eq!(tools.len(), 1, "{tools:?}");
     assert!(!tools[0].contains("refused") && !tools[0].contains("an id is"), "a peer's entity is written as it is, its owner answers (the write itself is the slow tier's, os_peer_1143): {:?}", tools[0]);

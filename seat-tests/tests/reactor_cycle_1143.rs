@@ -104,7 +104,7 @@ fn an_edit_that_left_something_pending_is_asked_to_hold_and_nothing_is_held_for_
     staged(&h);
     pending(&h);
     to_edit(&h);
-    say(&h, "Reactor-1-4", json!([["os::Process:u1", "argv", U, ""]]));
+    say(&h, "Reactor-1-4", json!([["os::Process:u1", "command", U, ""]]));
     say(&h, "Reactor-1-5", json!([]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("hold"), "what the edit left pending is asked to be held");
     assert_eq!(h.get("Reactor:1", "held"), json!([]), "the seat holds nothing on its own");
@@ -119,7 +119,7 @@ fn a_release_lets_go_of_what_is_held_and_one_that_is_not_held_is_refused() {
     staged(&h);
     pending(&h);
     to_edit(&h);
-    say(&h, "Reactor-1-4", json!([["os::Process:u1", "argv", U, ""]]));
+    say(&h, "Reactor-1-4", json!([["os::Process:u1", "command", U, ""]]));
     say(&h, "Reactor-1-5", json!([]));
     say(&h, "Reactor-1-6", json!([["os::Process:u1", "waiting"]]));
     say(&h, "Reactor-1-7", json!([["Thing:a", "no"]]));
@@ -134,7 +134,7 @@ fn a_release_of_what_is_held_lets_it_go() {
     staged(&h);
     pending(&h);
     to_edit(&h);
-    say(&h, "Reactor-1-4", json!([["os::Process:u1", "argv", U, ""]]));
+    say(&h, "Reactor-1-4", json!([["os::Process:u1", "command", U, ""]]));
     say(&h, "Reactor-1-5", json!([]));
     say(&h, "Reactor-1-6", json!([["os::Process:u1", "waiting"]]));
     say(&h, "Reactor-1-7", json!([["os::Process:u1", "not needed"]]));
@@ -148,7 +148,7 @@ fn a_hold_of_something_with_nothing_pending_is_refused() {
     staged(&h);
     pending(&h);
     to_edit(&h);
-    say(&h, "Reactor-1-4", json!([["os::Process:u1", "argv", U, ""]]));
+    say(&h, "Reactor-1-4", json!([["os::Process:u1", "command", U, ""]]));
     say(&h, "Reactor-1-5", json!([]));
     say(&h, "Reactor-1-6", json!([["Thing:a", "wait"]]));
     assert_eq!(h.get("Reactor:1", "sname"), json!("learn"), "a refused hold is not asked again");

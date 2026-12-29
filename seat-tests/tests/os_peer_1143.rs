@@ -1,5 +1,5 @@
 //! The seat with the REAL graphlink-os peer, the program of `CLIFFVM_DIST/bin/graphlink-os` (the one the pinned release ships): what the model's help says about running a program is run here as written
-//! `argv` of a new `os::Process:<key>`, then the KEY in `os::Processes:running.members`; the peer refuses the entity id there (#1143).
+//! `command` of a new `os::Process:<key>`, then the KEY in `os::Processes:running.members`; the peer refuses the entity id there (#1143).
 #![cfg(all(feature = "bin", unix))]
 mod common;
 
@@ -67,7 +67,7 @@ fn seat(dir: &std::path::Path, name: &str) -> Run {
 }
 
 
-/// the route of `help/os.md` and `help/staged.md`, as written: `argv` makes the Process, the KEY in `members` runs it, its `status` ends `exited` with the program's `output`
+/// the route of `help/os.md` and `help/staged.md`, as written: `command` makes the Process, the KEY in `members` runs it, its `status` ends `exited` with the program's `output`
 #[test]
 fn a_program_is_run_by_its_key_as_the_help_says() {
     let dir = tmp("seat");
@@ -75,7 +75,7 @@ fn a_program_is_run_by_its_key_as_the_help_says() {
     let _names = Names(name.clone());
     let run = seat(&dir, &name);
     until(120, "the os peer never came up", || probe(run.port, "Vm:os", "link").contains("up"));
-    let r = call(run.port, "entity_write", json!({"spec": "os::Process:k1", "prop": "argv", "value": ["echo", "from the help"]}));
+    let r = call(run.port, "entity_write", json!({"spec": "os::Process:k1", "prop": "command", "value": ["echo", "from the help"]}));
     assert!(!r.contains("refused"), "{r}");
     let r = call(run.port, "entity_write", json!({"spec": "os::Processes:running", "prop": "members", "value": ["k1"]}));
     assert!(!r.contains("refused"), "{r}");
@@ -91,7 +91,7 @@ fn the_entity_id_in_the_running_list_is_refused_as_the_help_says() {
     let _names = Names(name.clone());
     let run = seat(&dir, &name);
     until(120, "the os peer never came up", || probe(run.port, "Vm:os", "link").contains("up"));
-    call(run.port, "entity_write", json!({"spec": "os::Process:k2", "prop": "argv", "value": ["echo", "no"]}));
+    call(run.port, "entity_write", json!({"spec": "os::Process:k2", "prop": "command", "value": ["echo", "no"]}));
     let r = call(run.port, "entity_write", json!({"spec": "os::Processes:running", "prop": "members", "value": ["os::Process:k2"]}));
     assert!(r.contains("refused"), "{r}");
     assert!(!read(run.port, "os::Process:k2", "status").contains("exited"), "nothing ran");

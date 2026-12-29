@@ -708,8 +708,8 @@ fn a_write_to_another_entity_is_not_the_same_again_and_a_one_shot_repeat_names_t
     h.pump();
     to_edit(&h);
     let why = "refused: Process pwd1 has started: a Process is one-shot, its props are written before it runs";
-    let a = json!([["os::Process:pwd1", "argv", "[\"pwd\"]", ""]]);
-    let b = json!([["os::Process:pwd2", "argv", "[\"pwd\"]", ""]]);
+    let a = json!([["os::Process:pwd1", "command", "[\"pwd\"]", ""]]);
+    let b = json!([["os::Process:pwd2", "command", "[\"pwd\"]", ""]]);
     say(&h, "Reactor-1-4", a.clone());
     h.refuse("Reactor:1", why.to_string());
     h.pump();
@@ -1701,7 +1701,7 @@ fn an_edit_of_a_peer_that_is_not_linked_is_refused_in_words_that_say_what_to_do(
     let h = host();
     staged(&h);
     to_edit(&h);
-    say(&h, "Reactor-1-4", json!([["os::Process:u1", "argv", "[\"uname\"]", ""]]));
+    say(&h, "Reactor-1-4", json!([["os::Process:u1", "command", "[\"uname\"]", ""]]));
     let e = h.get("Reactor:1", "serr").as_str().unwrap_or("").to_string();
     assert!(e.contains("not linked at this moment") && e.contains("Vm:os") && e.contains("nothing was written now"), "{e}");
 }
@@ -1729,7 +1729,7 @@ fn a_write_of_the_round_that_is_not_there_now_is_shown_to_say_as_not_done() {
 fn a_program_that_is_created_and_not_attached_is_shown_to_say_as_not_running() {
     let h = host();
     staged(&h);
-    h.born("os::Process:uname-a", "Thing", props(json!({"argv": ["uname", "-a"], "status": "created"})), "person");
+    h.born("os::Process:uname-a", "Thing", props(json!({"command": ["uname", "-a"], "status": "created"})), "person");
     h.write("Reactor:1", "sedit", json!(["os::Process:uname-a"]), "person");
     h.pump();
     let t = h.get("Reactor:1", "swrotetext").as_str().unwrap_or("").to_string();
@@ -1772,7 +1772,7 @@ fn a_say_answer_that_writes_a_stage_call_as_markup_is_not_posted_and_the_next_qu
     answer(&h, json!([]));
     assert_eq!(sname(&h), json!("chat"));
     let before = replies(&h).len();
-    answer(&h, json!("I'll run it now. <edit> os::Process:u1.argv = [\"uname\"] </edit>"));
+    answer(&h, json!("I'll run it now. <edit> os::Process:u1.command = [\"uname\"] </edit>"));
     assert_eq!(replies(&h).len(), before, "nothing was posted to the person");
     let q = user(&h, open_of(&h).as_str().unwrap());
     assert!(q.contains("a stage call") && q.contains("<edit>"), "{q}");

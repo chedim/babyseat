@@ -72,18 +72,18 @@ IdeRepo.since_tag getter: distinct([nm for nm in [((split(after(f, 'membrane/pac
 -- the tag is known only when `git describe` has answered: then the diff against it is asked (once for a run)
 IdeRepo.tag_raw on-setter ide-rel-ask:
   WHEN this.tag_raw != '' and this.root != None and this.run != None and this.rel_text == None:
-    ('os::Process:ide-rel-' + str(this.run)).argv = ['git', 'diff', '--name-only', this.tag_raw]
+    ('os::Process:ide-rel-' + str(this.run)).command = ['git', 'diff', '--name-only', this.tag_raw]
     ('os::Process:ide-rel-' + str(this.run)).cwd = this.root
     ('os::Processes:running').members = concat(${'os::Processes:running'}['members'] or [], ['ide-rel-' + str(this.run)])
 
 IdeRepo.refresh on-setter ide-refresh:
   WHEN this.refresh != None and this.root != None:
     k = str(this.refresh)
-    ('os::Process:ide-log-' + k).argv = ['git', 'log', '--name-only', '-n', '300', '--format=@@@%h|%at|%s']
+    ('os::Process:ide-log-' + k).command = ['git', 'log', '--name-only', '-n', '300', '--format=@@@%h|%at|%s']
     ('os::Process:ide-log-' + k).cwd = this.root
-    ('os::Process:ide-st-' + k).argv = ['git', 'status', '--porcelain']
+    ('os::Process:ide-st-' + k).command = ['git', 'status', '--porcelain']
     ('os::Process:ide-st-' + k).cwd = this.root
-    ('os::Process:ide-tag-' + k).argv = ['git', 'describe', '--tags', '--abbrev=0']
+    ('os::Process:ide-tag-' + k).command = ['git', 'describe', '--tags', '--abbrev=0']
     ('os::Process:ide-tag-' + k).cwd = this.root
     ('os::Processes:running').members = concat(${'os::Processes:running'}['members'] or [], ['ide-log-' + k, 'ide-st-' + k, 'ide-tag-' + k])
     this.run = k
