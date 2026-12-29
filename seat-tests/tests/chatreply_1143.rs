@@ -209,10 +209,10 @@ fn a_run_that_answers_neither_text_nor_a_class_fails_like_any_other() {
 }
 
 #[test]
-fn a_class_without_its_prediction_is_refused_by_the_watchers_rule() {
+fn a_class_without_its_prediction_loads_by_the_watchers_rule() {
     let (h, _c) = world(Some("claude"));
     message(&h, "100-q1", "what is the uptime?", T0 - 1.0);
     answer_raw(&h, "100-q1", vec![("phase", json!({"class": "Uptime", "text": UPTIME}))]);
-    assert!(!h.exists("Pack:Uptime"), "no prediction, no class");
-    assert!(h.get("Made:Uptime", "problem").as_str().unwrap_or("").contains("expect"), "{:?}", h.get("Made:Uptime", "problem"));
+    assert!(h.exists("Pack:Uptime"), "no prediction is no problem: the class is loaded");
+    assert_eq!(h.get("Made:Uptime", "problem"), serde_json::Value::Null, "{:?}", h.get("Made:Uptime", "problem"));
 }

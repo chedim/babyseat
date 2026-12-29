@@ -94,6 +94,16 @@ fn message(h: &Host, id: &str, text: &str, at: f64) -> String {
 /// a phase written the way the model writes it (Python): it covers every box whose price fails, shows the count, and its slot `n` writes the count of the box
 const FIXBOX: &str = "class FixBox(Phase):\n    n: float\n\n    @property\n    def situations(self):\n        return [{'key': replace(x.eid, ':', '-'), 'args': {'box': x.eid}} for x in instances('Box') if 'price' in keys(x.failed or {})] if self.factory == True else []\n\n    @property\n    def count(self):\n        return entity(self.args['box'])['n']\n\n    @on_set('n')\n    def fixbox_apply(self):\n        if self.n != None:\n            entity(self.args['box']).n = self.n\n";
 
+/// what the page says the watcher is for: a case closes by writing its target right, a kind of case that comes back is covered by a phase (operator, 2026-12-28)
+#[test]
+fn the_page_of_the_default_watcher_says_a_case_closes_by_writing_its_target_right() {
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    let s = shown(&h, 1);
+    assert!(s.contains("The pile below is what no phase covers: failed properties, failed futures, refused writes and messages from people. A case closes when its target is written right: use your tools on the target. A kind of case that comes back is covered by a phase (slot phase)."), "{s}");
+    assert!(!s.contains("Close it: write a phase"), "the old purpose is gone: {s}");
+}
+
 #[test]
 fn a_failing_property_opens_a_case_and_the_default_watcher_shows_the_pile_with_two_slots_and_two_field_tools() {
     let (h, _c) = world(Some("claude"));
@@ -854,20 +864,25 @@ fn teach_refused(h: &Host, class: &str) {
 
 const WORKS: &str = "class Works(Phase):\n    reply: str\n\n    @property\n    def situations(self):\n        return []\n\n    @property\n    def shown(self):\n        return self.reply\n";
 
-/// no default: an answer that defines a class and does not say what it expects, or in how many seconds, is refused with the reason, and nothing is loaded
+/// the prediction is optional as a pair: a class answered without `expect` is loaded and makes no prediction (a `within` alone is ignored); an `expect` without its `within` is refused with the reason, and nothing is loaded
 #[test]
-fn an_answer_with_a_class_and_no_prediction_is_refused_with_the_reason() {
+fn an_answer_with_a_class_and_no_expect_loads_and_makes_no_prediction() {
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");
     answer_raw(&h, &rid(1), vec![("phase", json!({"class": "Works", "text": WORKS}))]);
+    assert_eq!(h.get("Made:Works", "problem"), serde_json::Value::Null, "no expect is no problem: {}", h.get("Made:Works", "problem"));
+    assert!(h.exists("Pack:Works"), "the class is loaded without a prediction");
+    assert!(!h.exists("Prediction:w1"), "nothing was expected, so nothing is predicted");
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer_raw(&h, &rid(1), vec![("phase", json!({"class": "Works", "text": WORKS})), ("within", json!(30))]);
+    assert!(h.exists("Pack:Works") && !h.exists("Prediction:w1"), "a within with no expect has nothing to bound: it is ignored");
+    let (h, _c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    answer_raw(&h, &rid(1), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!("entity('Box:1').n == 0"))]);
     let why = h.get("Made:Works", "problem").as_str().unwrap_or("").to_string();
-    assert!(why.contains("expect"), "no expect: {why}");
-    assert!(!h.exists("Pack:Works") && !h.exists("Prediction:w1"), "nothing was loaded and no prediction was made");
-    teach_refused(&h, "Works");
-    answer_raw(&h, &rid(2), vec![("phase", json!({"class": "Works", "text": WORKS})), ("expect", json!("entity('Box:1').n == 0"))]);
-    let why = h.get("Made:Works", "problem").as_str().unwrap_or("").to_string();
-    assert!(why.contains("within"), "no within: {why}");
-    assert!(!h.exists("Pack:Works") && !h.exists("Prediction:w2"));
+    assert!(why.contains("within"), "an expect with no within: {why}");
+    assert!(!h.exists("Pack:Works") && !h.exists("Prediction:w1"));
 }
 
 /// `within` is a whole number of seconds; `expect` is a Python expression the transpiler takes, in its own words and not those of the wrapper's lines
