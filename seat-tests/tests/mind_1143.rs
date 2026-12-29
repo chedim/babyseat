@@ -651,6 +651,40 @@ fn a_class_the_engine_refuses_is_taught_before_the_pile_is_asked_again() {
     assert!(shown(&h, 2).contains("declared twice"), "{}", shown(&h, 2));
 }
 
+/// a class the model made is no refused case (live, 12-28: every `Made` carries `refused` as a getter, so 66 classes opened 66 cases that nothing could close and each asked the watcher again): its refusal is taught and kept on `Made`; a write refused on any other entity is still a case
+#[test]
+fn a_class_the_model_made_is_no_refused_case_but_a_refused_write_of_another_entity_is() {
+    let (h, c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    let bad = BAD;
+    answer(&h, &rid(1), vec![("phase", json!({"class": "Bad", "text": bad}))]);
+    assert_eq!(h.get("Made:Bad", "refused"), json!(true), "the refusal is kept on Made");
+    let made = h.get("Made:Bad", "at").as_f64().unwrap();
+    let key = format!("x-Bad-{}", (made * 1000.0) as i64);
+    assert!(h.exists(&format!("membrane::LlmRequest:{}", teach_rid(&key))), "the refusal is still taught");
+    h.born("Lamp:1", "Lamp", props(json!({"power": 1})), "person");
+    h.pump();
+    h.write("Lamp:1", "power", json!("text"), "person");
+    h.pump();
+    go(&h, &c, T0 + 61.0);
+    let q = queue(&h);
+    assert!(q.contains(&"Case:r-Lamp-1".to_string()), "a refused write of another entity is a case: {q:?}");
+    assert!(!h.exists("Case:r-Made-Bad"), "a class the model made is no case: {q:?}");
+    assert!(q.iter().all(|k| !k.starts_with("Case:r-Made")), "{q:?}");
+}
+
+/// a class that LOADED is no refused case either (its `refused` getter reads false, and false is not nothing)
+#[test]
+fn a_class_that_loaded_is_no_refused_case() {
+    let (h, c) = world(Some("claude"));
+    failing_box(&h, "Box:1");
+    let good = "class Good(Phase):\n    note: str\n\n    @property\n    def situations(self):\n        return []\n\n    @on_set('note')\n    def keep(self, value):\n        entity('Box:1').n = len(value)\n";
+    answer(&h, &rid(1), vec![("phase", json!({"class": "Good", "text": good})), ("expect", json!("entity('Box:1').n == 0")), ("within", json!(30))]);
+    go(&h, &c, T0 + 61.0);
+    assert!(h.exists("Made:Good"), "the class is made");
+    assert!(queue(&h).iter().all(|k| !k.starts_with("Case:r-Made")), "{:?}", queue(&h));
+}
+
 /// a Teach call that fails does not hold a refused class back either
 #[test]
 fn a_teach_call_that_fails_does_not_hold_a_refused_class_back() {
