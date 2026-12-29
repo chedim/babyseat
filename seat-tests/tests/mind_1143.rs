@@ -291,7 +291,7 @@ fn the_page_of_the_default_watcher_lists_every_peer() {
     let page = shown(&h, 1);
     assert!(page.contains("PEERS"), "the page has the peers: {page}");
     assert!(page.contains("os: runs commands: write a Process with argv"), "{page}");
-    assert!(page.lines().any(|l| l == "quiet"), "a peer with no purpose is listed by its name: {page}");
+    assert!(page.lines().any(|l| l == "quiet [up]"), "a peer with no purpose is listed by its name: {page}");
 }
 
 
@@ -306,8 +306,8 @@ fn a_peer_that_ships_phases_names_them_on_its_line_of_the_page() {
     failing_box(&h, "Box:1");
     let page = shown(&h, 1);
     assert!(page.contains("os: runs commands [phases: RunCheck, RunFix]"), "{page}");
-    assert!(page.lines().any(|l| l == "bare [phases: Solo]"), "a peer with no purpose and phases: {page}");
-    assert!(page.lines().any(|l| l == "plain: says hello"), "a peer with none has no ending: {page}");
+    assert!(page.lines().any(|l| l == "bare [phases: Solo] [up]"), "a peer with no purpose and phases: {page}");
+    assert!(page.lines().any(|l| l == "plain: says hello [up]"), "a peer with none has only the state: {page}");
 }
 
 /// the peer's line ends with the id of its help entity, so the model reads it with `examine` (operator, 12-28: "ok" to the `help:` token); a peer with none keeps its line
@@ -321,10 +321,27 @@ fn a_peer_with_a_help_entity_ends_its_line_with_its_id() {
     h.pump();
     failing_box(&h, "Box:1");
     let page = shown(&h, 1);
-    assert!(page.lines().any(|l| l == "os: runs commands [phases: RunFix] help: os::About:main"), "{page}");
-    assert!(page.lines().any(|l| l == "fs: files help: fs::About:main"), "{page}");
-    assert!(page.lines().any(|l| l == "bare help: bare::About:main"), "a peer with no purpose: {page}");
-    assert!(page.lines().any(|l| l == "plain: says hello [phases: Solo]"), "a peer with no help keeps its line: {page}");
+    assert!(page.lines().any(|l| l == "os: runs commands [phases: RunFix] help: os::About:main [up]"), "{page}");
+    assert!(page.lines().any(|l| l == "fs: files help: fs::About:main [up]"), "{page}");
+    assert!(page.lines().any(|l| l == "bare help: bare::About:main [up]"), "a peer with no purpose: {page}");
+    assert!(page.lines().any(|l| l == "plain: says hello [phases: Solo] [up]"), "a peer with no help keeps its line: {page}");
+}
+
+/// every peer says its link state on the page (operator, 12-28: "go"): its line ends with ` [up]` or ` [down]`
+#[test]
+fn every_peer_ends_its_line_with_up_or_down() {
+    let (h, _c) = world(Some("claude"));
+    h.born("Vm:os", "Vm", props(json!({"kind": "peer", "link": "gone"})), "person");
+    h.born("Vm:fs", "Vm", props(json!({"kind": "peer", "link": "up"})), "person");
+    h.born("Peer:os", "Peer", props(json!({"purpose": "runs commands", "phases": ["RunFix"], "help": "os::About:main", "entry": "Entry:os"})), "person");
+    h.born("Peer:fs", "Peer", props(json!({"purpose": "files", "entry": "Entry:fs"})), "person");
+    h.born("Peer:plain", "Peer", props(json!({"purpose": "says hello"})), "person");
+    h.pump();
+    failing_box(&h, "Box:1");
+    let page = shown(&h, 1);
+    assert!(page.lines().any(|l| l == "os: runs commands [phases: RunFix] help: os::About:main [down]"), "{page}");
+    assert!(page.lines().any(|l| l == "fs: files [up]"), "a peer that is up says so: {page}");
+    assert!(page.lines().any(|l| l == "plain: says hello [up]"), "a peer with no link entry counts as up: {page}");
 }
 
 /// the default watcher has no reply exit (operator, 12-27): a person's message is in the pile, and an answer that names `reply` writes nothing to the chat

@@ -85,6 +85,22 @@ fn a_message_is_asked_once_through_chatreply_with_one_slot_and_the_watcher_is_no
     assert!(queue(&h).is_empty(), "no case: {:?}", queue(&h));
 }
 
+/// the model tells its own replies from the person's (operator, 12-28: "go"): the seat's reply is named with the seat's name (a person's line keeps the chat's own name for the speaker)
+#[test]
+fn the_recent_turns_name_the_seats_own_replies_with_the_seats_name() {
+    let (h, _c) = world(Some("claude"));
+    h.born("Setting:chat.name", "Setting", props(json!({"current": "Memo"})), "person");
+    h.pump();
+    message(&h, "100-q1", "what is two plus two?", T0 - 5.0);
+    answer(&h, "100-q1", "four");
+    message(&h, "200-q2", "and three plus three?", T0 - 1.0);
+    let s = shown(&h, "200-q2");
+    let recent: Vec<&str> = s.lines().skip_while(|l| !l.starts_with("recent = ")).take_while(|l| *l != "PEERS").collect();
+    let r = recent.join("\n");
+    assert!(r.contains("Memo: four"), "the seat's own reply carries the seat's name: {s}");
+    assert!(!r.contains("reactor"), "the internal sender name is not what the model reads: {s}");
+}
+
 #[test]
 fn the_answer_is_the_reply_named_from_the_message_and_the_chat_has_nothing_unanswered() {
     let (h, _c) = world(Some("claude"));
