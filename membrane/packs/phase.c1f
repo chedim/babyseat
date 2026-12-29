@@ -27,7 +27,7 @@ Phase.settings getter: ${'membrane::Chat:main'}['settings']
 Phase.rid getter: 'ph-' + replace(replace(this.eid, '::', '-'), ':', '-') + ('-t' + str(this.turn) if (this.turn or 0) > 0 else '')
 Phase.req getter: 'membrane::LlmRequest:' + this.rid
 Phase.ans getter: ${this.req}['answer']
--- the tools a phase offers (docs/phase.md, "Two field tools"): none in the base; `Define` lists two. Each is an OpenAI function spec; the request lists them as `LlmTool` entities
+-- the tools a phase offers (docs/phase.md, "Four field tools"): none in the base; `Define` lists four. Each is an OpenAI function spec; the request lists them as `LlmTool` entities
 Phase.tools getter: []
 Phase.tix getter: fold([], [concat(acc, [[len(acc), t]]) for t in this.tools])
 -- idle (not asked), asking (its request exists and is to the model the chat has now), lost (the request is gone: the seat restarted, or the chat's model changed), answered
@@ -141,7 +141,7 @@ PROP Phase.args: object
 PROP Phase.turn: number
 PROP Phase.talk: list of object
 PROP Phase.tcalls: object
--- a call of a tool (docs/phase.md, "Two field tools"): its name, its arguments, and its answer (`out`, or the receipt of a refused write, `refused`); the pack `mind` runs it
+-- a call of a tool (docs/phase.md, "Four field tools"): its name, its arguments, and its answer (`out`, or the receipt of a refused write, `refused`); the pack `mind` runs it
 PROP Tool.name: text
 PROP Tool.args: object
 PROP Tool.out: text

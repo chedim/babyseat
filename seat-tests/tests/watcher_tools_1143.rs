@@ -187,9 +187,10 @@ fn a_model_that_creates_an_entity_of_a_peer_writes_it_as_it_is() {
     feed_calls(&h, &rid0(), json!([call("c1", "create", json!({"id": "os::Process:u1", "props": {"argv": ["uname", "-a"]}}))]));
     let tools = answers(&h, &rid1());
     assert_eq!(tools.len(), 1, "{tools:?}");
-    assert!(!tools[0].contains("refused") && !tools[0].contains("an id is"), "a peer's entity is written as it is, its owner answers: {:?}", tools[0]);
-    let (writes, _gone, _t) = h.link_notices();
-    assert!(writes.iter().any(|w| w.to_string().contains("os::Process:u1") && w.to_string().contains("argv")), "the write to the peer left the seat: {writes:?}");
+    assert!(!tools[0].contains("refused") && !tools[0].contains("an id is"), "a peer's entity is written as it is, its owner answers (the write itself is the slow tier's, os_peer_1143): {:?}", tools[0]);
+    let (a, b, _t) = h.link_notices();
+    let asked: Vec<J> = a.into_iter().chain(b).collect();
+    assert!(asked.iter().any(|w| w.to_string().contains("os::#meta:Process:u1")), "the seat asks the peer, its owner, for the names of the entity: {asked:?}");
 }
 
 #[test]

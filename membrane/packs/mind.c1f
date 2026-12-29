@@ -171,42 +171,51 @@ PROP Define.expect: any
 PROP Define.within: any
 
 
--- THE TWO FIELD TOOLS of the watchers (docs/phase.md, "Two field tools"): `examine` reads an entity or lists a class, `edit` writes one property. Each call is a `Tool` entity of the pack `phase`; this pack is privileged, so its setter writes any class the way the door's field operations do, and a refusal is the receipt on the `Tool` (`refused`), which is the answer
-Define.tools getter: [{'type': 'function', 'function': {'name': 'examine', 'description': 'Read an entity (Class:key): its properties; a class name lists its entities.', 'parameters': {'type': 'object', 'properties': {'id': {'type': 'string'}}, 'required': ['id']}}}, {'type': 'function', 'function': {'name': 'edit', 'description': 'Write one property of an entity.', 'parameters': {'type': 'object', 'properties': {'id': {'type': 'string'}, 'prop': {'type': 'string'}, 'value': {}}, 'required': ['id', 'prop', 'value']}}}]
+-- THE FOUR GRAPH TOOLS of the watchers (docs/phase.md, "Four field tools"): `examine` reads an entity or lists a class, `create` makes one with properties, `edit` writes properties of one, `delete` removes one. Each call is a `Tool` entity of the pack `phase`; this pack is privileged, so its setter writes any class the way the door's field operations do (`entity_create`, `entity_update`, `entity_delete`), and a refusal is the receipt (on the `Tool`, or on the entity written), which is the answer
+Define.tools getter: [{'type': 'function', 'function': {'name': 'examine', 'description': 'Read an entity (Class:key): its properties; a class name lists its entities.', 'parameters': {'type': 'object', 'properties': {'id': {'type': 'string'}}, 'required': ['id']}}}, {'type': 'function', 'function': {'name': 'create', 'description': 'Make an entity of a class with properties.', 'parameters': {'type': 'object', 'properties': {'id': {'type': 'string'}, 'props': {'type': 'object'}}, 'required': ['id', 'props']}}}, {'type': 'function', 'function': {'name': 'edit', 'description': 'Write properties of an entity.', 'parameters': {'type': 'object', 'properties': {'id': {'type': 'string'}, 'props': {'type': 'object'}}, 'required': ['id', 'props']}}}, {'type': 'function', 'function': {'name': 'delete', 'description': 'Remove an entity.', 'parameters': {'type': 'object', 'properties': {'id': {'type': 'string'}}, 'required': ['id']}}}]
 Tool.aid getter: str(this.args['id'] or '') if this.args is Dict else ''
-Tool.aprop getter: str(this.args['prop'] or '') if this.args is Dict else ''
--- what the tool needs of its arguments: an id of the form `Class:key` (`ns::Class:key` of a peer's), an existing class for an entity that does not exist yet
+Tool.aprops getter: this.args['props'] if (this.args is Dict and this.args['props'] is Dict) else {}
+-- what the tool needs of its arguments: an id of the form `Class:key` (`ns::Class:key` of a peer's), a class for an entity that does not exist yet; an entity of a peer is its owner's to answer for (the write goes out as it is)
 Tool.acls getter: before(after(this.aid, '::') if '::' in this.aid else this.aid, ':')
-Tool.bad getter:
-  WHEN this.name == 'edit' and (this.aid == '' or this.aprop == ''): 'edit needs an id and a prop'
-  ELSE WHEN this.name == 'edit' and not (':' in this.aid): 'an id is Class:key or ns::Class:key'
-  ELSE: None
+Tool.foreign getter: '::' in this.aid and not startswith(this.aid, 'membrane::')
 Tool.found getter: not startswith(str(why(meta(this.aid))), 'absent') if this.aid != '' else False
-Tool.go getter: {'name': this.name, 'seen': this.seen, 'id': this.aid, 'prop': this.aprop, 'value': (this.args['value'] if this.args is Dict else None), 'bad': this.bad, 'found': this.found} if this.name != None else None
+Tool.bad getter:
+  WHEN this.name in ['create', 'edit', 'delete'] and (this.aid == '' or not (':' in this.aid)): 'an id is Class:key or ns::Class:key'
+  ELSE WHEN this.name in ['create', 'edit'] and len(keys(this.aprops)) == 0: this.name + ' needs props: at least one {name: value}'
+  ELSE WHEN this.name == 'create' and not this.foreign and this.found: 'exists'
+  ELSE WHEN this.name in ['edit', 'delete'] and not this.foreign and not this.found: 'absent'
+  ELSE: None
+Tool.go getter: {'name': this.name, 'seen': this.seen, 'id': this.aid, 'props': this.aprops, 'bad': this.bad, 'found': this.found, 'foreign': this.foreign, 'cls': this.acls} if this.name != None else None
 Tool.seen getter:
   WHEN this.name != 'examine': None
   ELSE WHEN this.aid == '': 'examine needs an id'
   ELSE WHEN not (':' in this.aid): join([e.eid for e in instances(this.aid)], '\n')
   ELSE WHEN not this.found: 'absent'
   ELSE: join([p + ' = ' + str(${this.aid}[p]) for p in meta(this.aid)['properties']], '\n')
--- the receipt of a refused write is on the entity written, so the stale one is cleared first and the write is a run of its own (`tried`, then `wgo`); an entity that does not exist is born first by a constructor, whose receipt is on the Tool
+-- the receipt of a refused write is on the entity written, so the stale one is cleared first and the write is a run of its own (`tried`, then `wgo`); a refused constructor leaves its receipt on the Tool and undoes the run, so `out` stays empty and the answer is the receipt; a write that names several properties is one run, which the engine undoes whole when one is refused
 Tool.go on-setter tool-run:
   WHEN this.go != None and this.name == 'examine':
     this.out = this.go['seen']
-  ELSE WHEN this.go != None and this.name == 'edit' and this.go['bad'] != None:
+  ELSE WHEN this.go != None and this.name in ['create', 'edit', 'delete'] and this.go['bad'] != None:
     this.out = this.go['bad']
-  ELSE WHEN this.go != None and this.name == 'edit' and this.go['found']:
+  ELSE WHEN this.go != None and this.name == 'delete':
+    (this.go['id']) = None
+    this.out = 'ok'
+  ELSE WHEN this.go != None and this.name == 'create' and not this.go['foreign']:
+    (this.go['id']) = make(this.go['cls'], this.go['props'])
+    this.out = 'ok'
+  ELSE WHEN this.go != None and this.name in ['create', 'edit'] and this.go['found'] and not this.go['foreign']:
     (this.go['id']).refused = None
     this.tried = True
-  ELSE WHEN this.go != None and this.name == 'edit':
-    (this.go['id']) = make(this.acls, {})
+  ELSE WHEN this.go != None and this.name in ['create', 'edit']:
     this.tried = True
   ELSE WHEN this.go != None:
     this.out = 'no tool ' + str(this.name)
-Tool.wgo getter: {'id': this.aid, 'prop': this.aprop, 'value': this.args['value']} if this.tried == True and this.out == None else None
+Tool.wgo getter: {'id': this.aid, 'props': this.aprops} if this.tried == True and this.out == None else None
 Tool.wgo on-setter tool-write:
   WHEN this.wgo != None:
-    (this.wgo['id']).[this.wgo['prop']] = this.wgo['value']
+    FOR k IN keys(this.wgo['props']):
+      (this.wgo['id']).[k] = this.wgo['props'][k]
     this.out = 'ok'
 
 -- the slot `phase`: a class of the model's own; the class and its pack share the name; the seat adds the `PACK` line, the engine checks the text and the factory `Phase:<class>` makes the invocations
