@@ -18,7 +18,7 @@ The model's class stands in front of `Phase` in the entity's class list (`parent
 | `slots` | getter | the setters of the entity's classes, less the base's own: the slots the model may set |
 | `ins`, `outs`, `page` | getters | `IN` (each getter of the model's class and its value), `OUT` (each slot and its type), and the page: `PHASE <class>` + `IN` + `OUT` |
 | `state` | getter | `idle` (not asked), `asking` (its request exists and is to the model the chat has now), `lost` (the request is gone: the seat restarted, or the chat's model changed), `answered` |
-| `want`, ask setter | getter, setter | an `idle` invocation of a seat that has a model, is not paused and whose peer is up makes ONE `LlmRequest`: the short system text and the page; no tools in the request |
+| `want`, ask setter | getter, setter | an `idle` invocation of a seat that has a model, is not paused and whose peer is up makes an `LlmRequest`: the short system text and the page; a phase that lists `tools` (`Define`: `examine`, `edit`) carries them in the request, any other carries none |
 | `got`, answer setter | getter, setter | the answer is the function's return value: ONE JSON object in the reply text whose keys are OUT names and whose values are the values (a key left out stays as it is); the seat writes `this.<slot> = value` for each key (the class's own setter on it is the phase's `apply`; a value of the wrong type is refused by the `PROP` check as any write); a key that is no slot is kept in `bad`; a reply `{"error": "<why>"}` RAISES: no slot is written and the step fails with that reason (the base getter `could` is `Error('<why>')`, a getter of its own that a phase's `done` does not hide, so it is an uncovered failure with the model's own words, in the pile); a reply that is no JSON object is an error on the invocation; the request and its messages are retired once the answer is read |
 | `done` | getter | `True` once answered without error, else null; a phase says in its own `done` how its step is known to have worked: a `done` that falls through as an `Error` is an uncovered failure like any (it is in the pile, below) |
 | `situations`, make setter | getter, setter | on a FACTORY entity (`factory: True`, made when the class is defined): the situations that need a run, each `{key, args}`; the setter makes one invocation `<Class>:<key>` per situation that has none yet (as `Mind.fresh` does for cases) |
@@ -39,10 +39,15 @@ The one phase the seat ships. `Phase:default` is its factory. Its invocation rea
 
 A phase the model wrote covers its kind from then on: its factory makes an invocation for each situation the class lists, and the pile no longer holds them (the case closes when its property stops failing), so the default watcher is asked only about what no phase covers.
 
-## No tools
-In this mode the model has no `query`, `read`, `write`, `run`, `say`, `define`, `remove`: it gets a page and returns values for the slots of that page: its answer is the return value of the function, one JSON object, and nothing in the request is a tool. What a tool did is now a slot: `define` is the slot `phase` of the default watcher, `write` the setter of any phase that writes a property, `read`/`query` a getter in the page of the phase that needs them. `remove` and the tombstones are gone (pruning is not decided).
+## Two field tools: examine and edit
+A phase's answer is still its return value, one JSON object whose keys are OUT names, and the base `Phase` offers no tool. A phase that lists `Phase.tools` offers them in its request: the watchers (`Define`, so `Default` and `ChatReply`) list two, both field operations and nothing else:
+- `examine {id}`: the properties of an entity, `<name> = <value>` a line each (`id` is `Class:key`); a bare class name lists the ids of its entities. An entity that does not exist answers `absent`.
+- `edit {id, prop, value}`: writes one property of an entity (a write to an entity that does not exist makes it). The write goes through the same checks as any write: a refusal is the tool's answer, in the words of the refusal (`refused: <entity>.<prop> is declared by no class of the entity ...`), and nothing is stored.
 
-## The model's prompts
+A model that calls them gets the answers and is asked again with the call and its answer after the page (`Phase.turn` counts the asks past the first, `Phase.talk` is what is added); the run ends when it answers with the JSON object. Each call is a `Tool:<ask>:<n>` entity of the phase pack that stays as the record, run by the setter `tool-run` of the pack `mind` (privileged, like the door's field operations: a model that writes `os::Process:<key>` starts a program, and the result is read back on that entity with `examine`). The tools have no limit of their own: the model's own context is the limit.
+
+What a tool did before the slots (`define`, `write`, `read`, `query`) is still a slot or a getter of a phase; `run`, `say` and `remove` are not tools.
+
 The system text of a phase (`Phase.sys`) says who the model is and what it is (the graph's name from `Setting:chat.name`, a self-modifying programmable dynamic graph that works as a symbiont for its user, with its peers) and what a step is (IN, OUT, one JSON object); the page says what this phase is for. It is the `gabout` text of the reactor, with the reactor's tools and stages left out. There are no help pages: the seat ships none (operator, 2026-12-28: "remove all help pages").
 
 ## Time
