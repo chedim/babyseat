@@ -310,6 +310,23 @@ fn a_peer_that_ships_phases_names_them_on_its_line_of_the_page() {
     assert!(page.lines().any(|l| l == "plain: says hello"), "a peer with none has no ending: {page}");
 }
 
+/// the peer's line ends with the id of its help entity, so the model reads it with `examine` (operator, 12-28: "ok" to the `help:` token); a peer with none keeps its line
+#[test]
+fn a_peer_with_a_help_entity_ends_its_line_with_its_id() {
+    let (h, _c) = world(Some("claude"));
+    h.born("Peer:os", "Peer", props(json!({"purpose": "runs commands", "phases": ["RunFix"], "help": "os::About:main"})), "person");
+    h.born("Peer:fs", "Peer", props(json!({"purpose": "files", "help": "fs::About:main"})), "person");
+    h.born("Peer:bare", "Peer", props(json!({"help": "bare::About:main"})), "person");
+    h.born("Peer:plain", "Peer", props(json!({"purpose": "says hello", "phases": ["Solo"]})), "person");
+    h.pump();
+    failing_box(&h, "Box:1");
+    let page = shown(&h, 1);
+    assert!(page.lines().any(|l| l == "os: runs commands [phases: RunFix] help: os::About:main"), "{page}");
+    assert!(page.lines().any(|l| l == "fs: files help: fs::About:main"), "{page}");
+    assert!(page.lines().any(|l| l == "bare help: bare::About:main"), "a peer with no purpose: {page}");
+    assert!(page.lines().any(|l| l == "plain: says hello [phases: Solo]"), "a peer with no help keeps its line: {page}");
+}
+
 /// the default watcher has no reply exit (operator, 12-27): a person's message is in the pile, and an answer that names `reply` writes nothing to the chat
 #[test]
 fn a_persons_message_is_in_the_pile_and_the_default_watcher_has_no_reply_exit() {
