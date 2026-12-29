@@ -145,7 +145,7 @@ Mind.note getter:
   ELSE: ''
 
 -- the default watcher: a phase whose invocation shows the pile
-Default.purpose getter: 'The pile below is what no phase covers: failed properties, failed futures, refused writes and messages from people. Close it: write a phase for a kind of case (slot phase).'
+Default.purpose getter: 'The pile below is what no phase covers: failed properties, failed futures, refused writes and messages from people. A case closes when its target is written right: use your tools on the target. A kind of case that comes back is covered by a phase (slot phase).'
 Default.slotdoc getter: ['phase (object): {"class": a name of letters, digits and _, "text": a Python class that extends Phase (Pydantic, Django ORM, APScheduler): a situations property lists what needs a run, and each annotated field is what the model fills in for a run}. The Python here is the seat\'s own, with quirks of its own: learn them from what it answers.', 'expect (text): a Python expression over the graph that is true when the class works', 'within (number): the whole seconds in which it becomes true']
 -- the slots of the page: what the model may set
 Default.slots getter: ['phase', 'expect', 'within']
@@ -238,7 +238,7 @@ Define.ecode getter: 'class Expect(Phase):\n    @property\n    def v(self):\n   
 Define.etr getter: [{'src': (None if r is Error else after(str(r), 'getter: ')), 'why': (join([after(ln, ': ') for ln in split(str(why(r)), '\n')], '\n') if r is Error else None)} for r in [py_to_c1f(this.ecode, [])]][0] if strip(str(this.expect or '')) != '' else {'src': None, 'why': None}
 Define.pproblem getter:
   WHEN this.phase == None: None
-  ELSE WHEN strip(str(this.expect or '')) == '': 'expect needs a Python expression over the graph that is true when the class works'
+  ELSE WHEN strip(str(this.expect or '')) == '': None
   ELSE WHEN (this.within is Int) != True or this.within < 0: 'within needs a whole number of seconds'
   ELSE WHEN this.etr['why'] != None: 'expect: ' + this.etr['why']
   ELSE: None
@@ -253,7 +253,7 @@ Define.cproblem getter:
 Define.problems getter: [x for x in [this.cproblem, this.pproblem] if x != None]
 Define.problem getter: join(this.problems, '\n') if len(this.problems) > 0 else None
 -- the class to write, once the text has no problem; the setters act on these getters (a setter sees the getters as they were before its own write)
-Define.job getter: {'k': this.k, 'py': this.py, 'c1f': this.t, 'expect': strip(str(this.expect)), 'within': this.within, 'src': this.etr['src']} if (this.phase != None and this.problem == None) else None
+Define.job getter: {'k': this.k, 'py': this.py, 'c1f': this.t, 'expect': strip(str(this.expect or '')), 'within': this.within, 'src': this.etr['src']} if (this.phase != None and this.problem == None) else None
 Define.job on-setter default-define:
   WHEN this.job != None:
     ('Pack:' + ${this.job}['k']).text = 'PACK ' + ${this.job}['k'] + ' 1\n' + join(concat(['IMPORT ' + p for p in this.imports], [${this.job}['c1f']]), '\n')
@@ -264,6 +264,9 @@ Define.job on-setter default-define:
     ('Made:' + ${this.job}['k']).head = 1 + len(this.imports)
     ('Made:' + ${this.job}['k']).problem = None
     ('Made:' + ${this.job}['k']).at = clock
+-- the prediction of an answer that carried an `expect`: a class answered without one is loaded and predicts nothing
+Define.job on-setter default-predict:
+  WHEN this.job != None and ${this.job}['expect'] != '':
     ('Prediction:' + after(replace(this.eid, 'Phase:', ''), ':')) = Prediction(owner: this.eid, when: ${this.job}['src'], by: clock + ${this.job}['within'], if_true: '', if_late: '', klass: ${this.job}['k'], py: ${this.job}['expect'], within: ${this.job}['within'])
 -- a text with a problem is told in the next page, as one line of the classes the model made; a class answered again under its name has its line written again (a constructor on an existing entity writes nothing)
 Define.problem on-setter default-refuse:
