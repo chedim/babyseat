@@ -449,7 +449,7 @@ fn the_launch_fact_seat_name_is_the_name_the_system_text_gives_the_model() {
     h.pump();
     failing_box(&h, "Box:1");
     let s = system(&h, 1);
-    assert!(s.starts_with("You are Memo, a self-modifying programmable dynamic graph"), "the seat's name leads: {s}");
+    assert!(s.starts_with("You are Memo, a self-programmable semantic graph with automatic recall."), "the seat's name leads: {s}");
 }
 
 #[test]
@@ -457,10 +457,25 @@ fn the_system_text_of_a_phase_tells_the_model_who_it_is_and_what_it_is() {
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");
     let s = system(&h, 1);
-    assert!(s.starts_with("You are a self-modifying programmable dynamic graph"), "no name is set: {s}");
-    assert!(s.contains("semantic symbiont for its user") && s.contains("graph peers"), "{s}");
-    assert!(s.contains("IN is what you see and OUT is what you can set"), "the step's own rules stay: {s}");
-    assert!(!s.contains("stages") && !s.contains("examine"), "nothing of the reactor's tools or stages: {s}");
+    assert!(s.starts_with("You are a self-programmable semantic graph with automatic recall. Every computer system attached to you is a peer"), "no name is set: {s}");
+    assert!(s.contains("the files, the processes, the chat, the clock are entities you can read and manipulate to perform actions on those systems"), "{s}");
+    assert!(s.contains("A peer's own page says what its entities mean."), "{s}");
+    assert!(s.contains("IN is what you see, OUT is what you set."), "the step's own rules stay: {s}");
+    assert!(!s.contains("self-modifying") && !s.contains("one step of that graph") && !s.contains("stages"), "nothing of the old text or the reactor's stages: {s}");
+}
+
+/// a phase that carries the four graph tools (the default watcher) says so; Teach carries none and does not
+#[test]
+fn the_system_text_names_the_four_tools_only_for_a_phase_that_has_them() {
+    let (h, _c) = world(Some("claude"));
+    holding(&h);
+    let tools = "Your tools are `examine`, `create`, `edit` and `delete`, and they work on any entity.";
+    let d = system(&h, 1);
+    assert!(d.contains(tools) && d.ends_with("If you cannot do the step, answer {\"error\": \"why\"}."), "the default watcher names its tools: {d}");
+    let t = h.get(&format!("membrane::LlmMsg:{}:s", teach_rid("e-Phase-Hold-done")), "content").as_str().unwrap_or("").to_string();
+    assert!(t.starts_with("You are a self-programmable semantic graph with automatic recall."), "Teach has the same opening: {t}");
+    assert!(!t.contains("Your tools are") && !t.contains("examine"), "Teach has no tools and does not say so: {t}");
+    assert!(t.ends_with("If you cannot do the step, answer {\"error\": \"why\"}."), "{t}");
 }
 
 /// a class of the model's whose `done` is an Error until its `reply` is written (what the seat showed as "it does not fail now" while the property did fail)
