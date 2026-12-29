@@ -32,3 +32,13 @@ fn a_peer_the_fact_does_not_declare_gets_no_words() {
     assert!(h.get("Peer:memo-os", "purpose").is_string());
     for ns in ["fs", "http", "sql"] { assert!(h.get(&format!("Peer:memo-{ns}"), "purpose").is_null(), "Peer:memo-{ns} is not declared"); }
 }
+
+/// `Peer.help` is the id of the peer's own About entity (`<ns>::About:main`, made by the peer program when it connects): the seat writes it for every peer the launch fact declares (operator, 12-28: "make those entities to be auto-created by peers when they connect")
+#[test]
+fn a_declared_peer_points_at_its_own_about_entity() {
+    let h = started(json!([decl("os"), decl("fs"), json!({"name": "memo-legion-fs", "ns": "legion-fs"}), json!({"name": "solo"})]));
+    assert_eq!(h.get("Peer:memo-os", "help"), json!("os::About:main"));
+    assert_eq!(h.get("Peer:memo-fs", "help"), json!("fs::About:main"));
+    assert_eq!(h.get("Peer:memo-legion-fs", "help"), json!("legion-fs::About:main"), "the namespace is the peer's `ns`, not its name");
+    assert_eq!(h.get("Peer:solo", "help"), json!("solo::About:main"), "a peer with no `ns` is its name");
+}
