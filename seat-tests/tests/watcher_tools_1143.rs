@@ -222,3 +222,18 @@ fn a_call_that_names_no_entity_or_no_class_is_answered_by_the_tool_in_its_own_wo
     assert_eq!(tools[4], "absent", "{:?}", tools[4]);
     assert!(!h.exists("Thing:b"), "a refused create leaves nothing");
 }
+
+/// the page has no history, so the run reads the thread with its own tool: an earlier message of the chat is an entity with its text, and the chat entity lists its members
+#[test]
+fn the_run_reads_the_thread_of_the_chat_with_examine() {
+    let (h, _c) = world(Some("claude"));
+    message(&h, KEY, "what is two plus two?", T0 - 5.0);
+    feed(&h, &rid0(), "done", Some(json!({"text": "four"}).to_string()));
+    message(&h, "200-q2", "and three plus three?", T0 - 1.0);
+    let r0 = "ph-Phase-ChatReply-200-q2";
+    feed_calls(&h, r0, json!([call("c1", "examine", json!({"id": "membrane::Chat:main"})), call("c2", "examine", json!({"id": "membrane::Chat:main:message:100-q1"}))]));
+    let tools = answers(&h, &format!("{r0}-t1"));
+    assert_eq!(tools.len(), 2, "one answer for each call: {tools:?}");
+    assert!(tools[0].contains("members = ") && tools[0].contains("message:1799999995000-r"), "the chat lists its members (the seat's reply is one; a message the person POSTs is one too): {:?}", tools[0]);
+    assert!(tools[1].contains("text = what is two plus two?"), "an earlier message is read with its text: {:?}", tools[1]);
+}

@@ -85,9 +85,9 @@ fn a_message_is_asked_once_through_chatreply_with_one_slot_and_the_watcher_is_no
     assert!(queue(&h).is_empty(), "no case: {:?}", queue(&h));
 }
 
-/// the model tells its own replies from the person's (operator, 12-28: "go"): the seat's reply is named with the seat's name (a person's line keeps the chat's own name for the speaker)
+/// the page is the message and its time (operator, 12-28: "I DID NOT DECIDE TO INSERT HISTORY INTO THE PAGE"): no earlier turn, no `recent`
 #[test]
-fn the_recent_turns_name_the_seats_own_replies_with_the_seats_name() {
+fn the_page_carries_the_message_and_its_time_and_no_earlier_turn() {
     let (h, _c) = world(Some("claude"));
     let mut facts = Map::new(); facts.insert("seat_name".into(), json!("Memo"));   // the launcher's fact
     cliffvm::host::boot_started(&h, &facts, true);
@@ -96,10 +96,10 @@ fn the_recent_turns_name_the_seats_own_replies_with_the_seats_name() {
     answer(&h, "100-q1", "four");
     message(&h, "200-q2", "and three plus three?", T0 - 1.0);
     let s = shown(&h, "200-q2");
-    let recent: Vec<&str> = s.lines().skip_while(|l| !l.starts_with("recent = ")).take_while(|l| *l != "PEERS").collect();
-    let r = recent.join("\n");
-    assert!(r.contains("Memo: four"), "the seat's own reply carries the seat's name: {s}");
-    assert!(!r.contains("reactor"), "the internal sender name is not what the model reads: {s}");
+    assert!(s.contains("message = and three plus three?") && s.contains("at = "), "the message and its time: {s}");
+    assert!(!s.contains("recent"), "no history line on the page: {s}");
+    assert!(!s.contains("what is two plus two?") && !s.contains("four"), "no earlier turn on the page: {s}");
+    assert!(!s.contains("Memo:") && !s.contains("reactor:") && !s.contains("person:"), "no speaker lines on the page: {s}");
 }
 
 #[test]
