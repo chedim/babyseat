@@ -9,7 +9,7 @@ A `Case:<key>` is an entity per thing that needs the model; its key is the kind'
 
 | kind | opened by | closed when |
 |---|---|---|
-| `error` | an entity of class `Error` (`instances('Error')`): one case per property in its `failed`, the reason is `failed[prop]`; the invocations of the seat's own phases (`Phase:Default:*`, `Phase:Teach:*`, `Phase:ChatReply:*`) are not looked at: their failure stays on the run as its record and asks nothing | that property is no longer in `failed` |
+| `error` | an entity of class `Error` (`instances('Error')`): one case per property in its `failed`, the reason is `failed[prop]`; the invocations of the watcher's own phases (`Phase:Default:*`, `Phase:Teach:*`) are not looked at: a getter of the ask that failed stays on the run as its record and asks nothing (a `ChatReply` run is a case: its model's answer is what the pile is for) | that property is no longer in `failed` |
 | `future` | a `Future` whose `state` is `failed` (the reason is its `reason`) | the Future is not `failed` (a Future never runs again once failed, so this case stays open; it is shown once and not asked again while its view is the same) |
 | `refused` | an entity that carries `refused` and is not itself an `Error` (an entity whose property failed carries a receipt too, and is the `error` case), a write that was refused (below) | `refused` is cleared |
 | `message` | a person's message in `Chat:main.unanswered` whose `ChatReply` run failed or answered nothing (docs/messenger.md), or any such message when no `chatreply` factory is loaded | it is no longer there (the chat answered it) |
