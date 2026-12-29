@@ -95,7 +95,7 @@ fn message(h: &Host, id: &str, text: &str, at: f64) -> String {
 const FIXBOX: &str = "class FixBox(Phase):\n    n: float\n\n    @property\n    def situations(self):\n        return [{'key': replace(x.eid, ':', '-'), 'args': {'box': x.eid}} for x in instances('Box') if 'price' in keys(x.failed or {})] if self.factory == True else []\n\n    @property\n    def count(self):\n        return entity(self.args['box'])['n']\n\n    @on_set('n')\n    def fixbox_apply(self):\n        if self.n != None:\n            entity(self.args['box']).n = self.n\n";
 
 #[test]
-fn a_failing_property_opens_a_case_and_the_default_watcher_shows_the_pile_with_two_slots_and_no_tool() {
+fn a_failing_property_opens_a_case_and_the_default_watcher_shows_the_pile_with_two_slots_and_two_field_tools() {
     let (h, _c) = world(Some("claude"));
     failing_box(&h, "Box:1");
     assert_eq!(queue(&h), vec!["Case:e-Box-1-price"]);
@@ -104,7 +104,7 @@ fn a_failing_property_opens_a_case_and_the_default_watcher_shows_the_pile_with_t
     assert!(s.contains("DEFAULT") && s.contains("Box:1.failed = {\"price\": \"arithmetic: division by zero\"}"), "the pile has the state line of the case: {s}");
     assert!(!s.contains("needs you") && !s.contains("Reason:"), "no prose: {s}");
     assert!(!s.contains("other"), "nothing else of the graph is shown: {s}");
-    assert!(tool_names(&h, 1).is_empty(), "the request carries no tool at all: the answer is the function's return value");
+    assert_eq!(tool_names(&h, 1), vec!["examine".to_string(), "edit".to_string()], "the watcher's request carries the two field tools (docs/phase.md); the answer is still the function's return value");
     assert!(shown(&h, 1).contains("phase (object)") && !shown(&h, 1).contains("reply"), "the only OUT slot is phase: the default watcher has no reply exit");
     let sys = system(&h, 1);
     for old in ["define(", "query(", "run(", "say(", "seven tools", "remove("] { assert!(!sys.contains(old), "{old} left in the system text: {sys}"); }

@@ -74,7 +74,8 @@ fn message(h: &Host, id: &str, text: &str, at: f64) {
 const KEY: &str = "100-q1";
 fn rid0() -> String { format!("ph-Phase-ChatReply-{KEY}") }
 fn rid1() -> String { format!("{}-t1", rid0()) }
-fn call(id: &str, name: &str, args: J) -> J { json!({"id": id, "type": "function", "function": {"name": name, "arguments": args}}) }
+/// a call as the claude peer publishes it (graphlink-claude `handler.rs`): `{name, arguments}`
+fn call(_id: &str, name: &str, args: J) -> J { json!({"name": name, "arguments": args}) }
 fn tool_names(h: &Host, rid: &str) -> Vec<String> {
     (0..8).filter_map(|i| { let id = format!("membrane::LlmTool:{rid}:{i}"); if h.exists(&id) { h.get(&id, "spec")["function"]["name"].as_str().map(|s| s.to_string()) } else { None } }).collect()
 }
@@ -86,7 +87,7 @@ fn thread(h: &Host, rid: &str) -> Vec<(String, String)> {
 fn thing(h: &Host) { h.born("Thing:a", "Thing", props(json!({"n": 3, "label": "hello"})), "person"); h.pump(); }
 
 #[test]
-fn a_run_of_a_watcher_offers_examine_and_edit_and_a_plain_phase_none() {
+fn a_run_of_a_watcher_offers_examine_and_edit() {
     let (h, _c) = world(Some("claude"));
     message(&h, KEY, "what is in Thing:a?", T0 - 1.0);
     assert!(h.exists(&format!("membrane::LlmRequest:{}", rid0())), "the chat's phase asks the model");
@@ -161,4 +162,18 @@ fn after_the_tools_the_run_ends_with_its_json_object_and_the_reply_reaches_the_p
     assert_eq!(h.get(m, "text"), json!("it is 3"));
     assert_eq!(h.get("Phase:ChatReply:100-q1", "answered"), json!(true));
     assert_eq!(h.get("Phase:ChatReply:100-q1", "err"), J::Null);
+}
+
+#[test]
+fn an_edit_that_names_no_entity_or_no_class_is_answered_by_the_tool_in_its_own_words() {
+    let (h, _c) = world(Some("claude"));
+    thing(&h);
+    message(&h, KEY, "set", T0 - 1.0);
+    feed_calls(&h, &rid0(), json!([call("c1", "edit", json!({"id": "garbage", "prop": "n", "value": 1})), call("c2", "edit", json!({"id": "Nope:x", "prop": "n", "value": 1})), call("c3", "edit", json!({"id": "Thing:b", "prop": "zzz", "value": 1}))]));
+    let t = thread(&h, &rid1());
+    let tools: Vec<&String> = t.iter().filter(|x| x.0 == "tool").map(|x| &x.1).collect();
+    assert_eq!(tools.len(), 3, "an answer for each call: {t:?}");
+    assert!(tools[0].contains("an id is Class:key"), "{:?}", tools[0]);
+    assert!(tools[1].contains("Nope"), "a class that does not exist: the refusal of the constructor: {:?}", tools[1]);
+    assert!(tools[2].contains("declared by no class"), "a new entity of a class that does not declare the prop: {:?}", tools[2]);
 }

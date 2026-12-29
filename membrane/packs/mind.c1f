@@ -158,7 +158,7 @@ Default.peers getter: [replace(p.eid, 'Peer:', '') + ((': ' + str(p.purpose)) if
 Default.made_lines getter: [m.line for m in instances('Made')]
 -- THE PAGE FITS THE MODEL: the room is the limit of the model asked (`Peer:<server>.limit`, characters; none when the peer announces none, then nothing is cut). What stays whole is the fixed part (purpose, peers, made classes, the slot); what varies (the first case, the pile, what is new) shares the rest equally, and a line over its share is cut at it, its start (kind, target) kept. A refusal's chain is read by reference (`ChatRefusal:<id>`, its `summary`), not carried whole. The room and the share are written inside `page`: a getter in between was read stale at the ask.
 Default.fixed_lines getter: concat([this.purpose], this.peers, this.made_lines, this.slotdoc)
-Default.page getter: [join(concat(['DEFAULT', this.purpose, 'FIRST CASE', (clip(str(${this.first}['view']), sh) if (sh != None and len(str(${this.first}['view'])) > sh) else str(${this.first}['view']))], ['LESSONS'] if len(this.lessons) > 0 else [], this.lessons, ['PILE'], [(clip(ln, sh) if (sh != None and len(ln) > sh) else ln) for ln in ${'Mind:main'}['lines']], ['PEERS'] if len(this.peers) > 0 else [], this.peers, ['MADE'] if len(this.made_lines) > 0 else [], this.made_lines, ['OUT'], this.slotdoc, ['NEW SINCE THE LAST ASK'] if len(this.args['new'] or []) > 0 else [], [(clip(ln, sh) if (sh != None and len(ln) > sh) else ln) for ln in [str(${q}['line']) for q in (this.args['new'] or [])]]), '\n') for sh in [(max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12) if (${'Mind:main'}['server'] != None and ${'Peer:' + str(${'Mind:main'}['server'])}['limit'] != None) else None)]][0]
+Default.page getter: [join(concat(['DEFAULT', this.purpose, 'FIRST CASE', (clip(str(${this.first}['view']), sh) if (sh != None and len(str(${this.first}['view'])) > sh) else str(${this.first}['view']))], ['LESSONS'] if len(this.lessons) > 0 else [], this.lessons, ['PILE'], [(clip(ln, sh) if (sh != None and len(ln) > sh) else ln) for ln in ${'Mind:main'}['lines']], ['PEERS'] if len(this.peers) > 0 else [], this.peers, ['MADE'] if len(this.made_lines) > 0 else [], this.made_lines, ['OUT'], this.slotdoc, ['NEW SINCE THE LAST ASK'] if len(this.args['new'] or []) > 0 else [], [(clip(ln, sh) if (sh != None and len(ln) > sh) else ln) for ln in [str(${q}['line']) for q in (this.args['new'] or [])]]), '\n') for sh in [(max(1, (${'Peer:' + str(${'Mind:main'}['server'])}['limit'] - fold(0, [acc + len(x) + 1 for x in this.fixed_lines]) - len(this.sys) - fold(0, [acc + len(str(t)) for t in this.tools]) - 60) / (2 * len(${'Mind:main'}['lines']) + 1) - 12) if (${'Mind:main'}['server'] != None and ${'Peer:' + str(${'Mind:main'}['server'])}['limit'] != None) else None)]][0]
 -- the invocation to make: when the model is there, the pile is not empty and this pile was not asked
 Default.situations getter:
   WHEN this.factory != True: []
@@ -170,6 +170,44 @@ PROP Define.phase: object
 PROP Define.expect: any
 PROP Define.within: any
 
+
+-- THE TWO FIELD TOOLS of the watchers (docs/phase.md, "Two field tools"): `examine` reads an entity or lists a class, `edit` writes one property. Each call is a `Tool` entity of the pack `phase`; this pack is privileged, so its setter writes any class the way the door's field operations do, and a refusal is the receipt on the `Tool` (`refused`), which is the answer
+Define.tools getter: [{'type': 'function', 'function': {'name': 'examine', 'description': 'Read an entity (Class:key): its properties; a class name lists its entities.', 'parameters': {'type': 'object', 'properties': {'id': {'type': 'string'}}, 'required': ['id']}}}, {'type': 'function', 'function': {'name': 'edit', 'description': 'Write one property of an entity.', 'parameters': {'type': 'object', 'properties': {'id': {'type': 'string'}, 'prop': {'type': 'string'}, 'value': {}}, 'required': ['id', 'prop', 'value']}}}]
+Tool.aid getter: str(this.args['id'] or '') if this.args is Dict else ''
+Tool.aprop getter: str(this.args['prop'] or '') if this.args is Dict else ''
+-- what the tool needs of its arguments: an id of the form `Class:key` (`ns::Class:key` of a peer's), an existing class for an entity that does not exist yet
+Tool.acls getter: before(after(this.aid, '::') if '::' in this.aid else this.aid, ':')
+Tool.bad getter:
+  WHEN this.name == 'edit' and (this.aid == '' or this.aprop == ''): 'edit needs an id and a prop'
+  ELSE WHEN this.name == 'edit' and not (':' in this.aid): 'an id is Class:key or ns::Class:key'
+  ELSE: None
+Tool.found getter: not startswith(str(why(meta(this.aid))), 'absent') if this.aid != '' else False
+Tool.go getter: {'name': this.name, 'seen': this.seen, 'id': this.aid, 'prop': this.aprop, 'value': (this.args['value'] if this.args is Dict else None), 'bad': this.bad, 'found': this.found} if this.name != None else None
+Tool.seen getter:
+  WHEN this.name != 'examine': None
+  ELSE WHEN this.aid == '': 'examine needs an id'
+  ELSE WHEN not (':' in this.aid): join([e.eid for e in instances(this.aid)], '\n')
+  ELSE WHEN not this.found: 'absent'
+  ELSE: join([p + ' = ' + str(${this.aid}[p]) for p in meta(this.aid)['properties']], '\n')
+-- the receipt of a refused write is on the entity written, so the stale one is cleared first and the write is a run of its own (`tried`, then `wgo`); an entity that does not exist is born first by a constructor, whose receipt is on the Tool
+Tool.go on-setter tool-run:
+  WHEN this.go != None and this.name == 'examine':
+    this.out = this.go['seen']
+  ELSE WHEN this.go != None and this.name == 'edit' and this.go['bad'] != None:
+    this.out = this.go['bad']
+  ELSE WHEN this.go != None and this.name == 'edit' and this.go['found']:
+    (this.go['id']).refused = None
+    this.tried = True
+  ELSE WHEN this.go != None and this.name == 'edit':
+    (this.go['id']) = make(this.acls, {})
+    this.tried = True
+  ELSE WHEN this.go != None:
+    this.out = 'no tool ' + str(this.name)
+Tool.wgo getter: {'id': this.aid, 'prop': this.aprop, 'value': this.args['value']} if this.tried == True and this.out == None else None
+Tool.wgo on-setter tool-write:
+  WHEN this.wgo != None:
+    (this.wgo['id']).[this.wgo['prop']] = this.wgo['value']
+    this.out = 'ok'
 
 -- the slot `phase`: a class of the model's own; the class and its pack share the name; the seat adds the `PACK` line, the engine checks the text and the factory `Phase:<class>` makes the invocations
 Define.k getter: str(this.phase['class'] or '') if this.phase != None else ''
