@@ -5,17 +5,15 @@ IMPORT chat 1
 IMPORT peer 1
 IMPORT mind 1
 RESIDENT ChatReply
--- THE CHAT'S OWN PHASE (docs/messenger.md, "The chat answers its own messages", #1143). The chat is a peer, and a peer ships the phase for its own situations: `ChatReply`, a phase of the phase pack. Its situation is the newest message the chat has not answered; one run is one model call whose page is that message and the last turns, and whose one slot is `text`.
+-- THE CHAT'S OWN PHASE (docs/messenger.md, "The chat answers its own messages", #1143). The chat is a peer, and a peer ships the phase for its own situations: `ChatReply`, a phase of the phase pack. Its situation is the newest message the chat has not answered; one run is one model call whose page is that message and its time, and whose one slot is `text`.
 -- the message the run is for: what the person wrote
 ChatReply.message getter: str(${this.args['message']}['text'] or '')
 -- the time of that message: what a class's own report names as its `since`
 ChatReply.at getter: this.args['at']
--- the last turns, oldest first, each `<speaker>: <text>` as `Chat.recent` has them; the seat's own replies (`sent_by` reactor) carry the seat's name (`Phase.who`) when it has one
-ChatReply.recent getter: join([(this.who if (${m}['sent_by'] == 'reactor' and this.who != '') else str(${m}['speaker'])) + ': ' + str(${m}['text'] or '') for m in tail([x for x in (${'membrane::Chat:main'}['members'] or []) if ${x}['via'] != 'account'], ${'membrane::Chat:main'}['recent_n'])], '\n')
 ChatReply.situations getter: [{'key': after(m['eid'], ':message:'), 'args': {'message': m['eid'], 'at': m['at']}} for m in [${'membrane::Chat:main'}['newest_unanswered']] if m != None]
 -- the slots are the watcher's own (`Define`, mind.c1f: `phase`, `expect`, `within`) and `text`; the page lists the peers and the slot lines of the watcher's page, one source (`Phase:default`)
 ChatReply.slots getter: ['text', 'phase', 'expect', 'within']
-ChatReply.page getter: join(concat(['PHASE chatreply', 'IN', 'message = ' + this.message, 'at = ' + str(this.at), 'recent = ' + this.recent, 'PEERS'], ${'Phase:default'}['peers'], ['OUT', 'text (text): what the person reads'], ${'Phase:default'}['slotdoc']), '\n')
+ChatReply.page getter: join(concat(['PHASE chatreply', 'IN', 'message = ' + this.message, 'at = ' + str(this.at), 'PEERS'], ${'Phase:default'}['peers'], ['OUT', 'text (text): what the person reads'], ${'Phase:default'}['slotdoc']), '\n')
 -- a run that answered neither words nor a class that stands (the watcher is asked about its message)
 ChatReply.void getter: this.calls != None and not ('text' in [c['name'] for c in this.calls]) and (not ('phase' in [c['name'] for c in this.calls]) or this.problem != None)
 -- the slot: what the person reads. It is the chat's words, named from the message it answers; a message that came after this one waits for its own run
