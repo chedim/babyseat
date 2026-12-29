@@ -98,9 +98,9 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 
 [[package]]
 name = "cliffvm"
-version = "0.8.9"
+version = "0.8.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "858fbe10e3af4c800e92632b8618b69b298d3ba0d9ba9fab2e25c45663eb8d3d"
+checksum = "e5fc3c613143adfa2bb4836f530cada46fec16412a4033ddbf3f0b893f28063b"
 dependencies = [
  "graphlink-auth",
  "graphlink-bridge",
@@ -194,9 +194,9 @@ dependencies = [
 
 [[package]]
 name = "graphlink-auth"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc33825e22647de5059fd18e7cc55dda44663edf0ea4aac5b5cb99e6393fe018"
+checksum = "7ad8296f2361d2761f57fe219abac5288e3d82036b189094b07afc3958a46229"
 dependencies = [
  "serde_json",
 ]
@@ -216,18 +216,18 @@ dependencies = [
 
 [[package]]
 name = "graphlink-core"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "20a92a7bd2f1bf68e2682f79dec0713555ee639da701c7509088b272a980db5b"
+checksum = "3186b46c5c138d470fe5a0382589563bb175f4826a2563ec964e64c516267498"
 dependencies = [
  "serde_json",
 ]
 
 [[package]]
 name = "graphlink-net"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e68cbe1d72f9124105722277d2c081810eaf4bb8715c9e22defa8531b8537d4d"
+checksum = "992f00cdfa0139006e0edfe40e9ef1a336a3391178c06e70f5a728bac7cd4102"
 dependencies = [
  "graphlink-core",
  "rcgen",
@@ -237,9 +237,9 @@ dependencies = [
 
 [[package]]
 name = "graphlink-shm"
-version = "0.4.0"
+version = "0.4.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "75c13c8ab2c07b32652f7d0d6a787fa9da8e5cefdd1aa726efafa1492a5e36bb"
+checksum = "19a70541e52720c7c542b94dfa55677bea264b297a4471cc59b49feb80249f74"
 dependencies = [
  "graphlink-core",
  "serde_json",
