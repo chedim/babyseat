@@ -21,9 +21,9 @@ Mind.f_err getter: fold([], [concat(acc, [{'key': 'e-' + replace(replace(x.eid, 
 Mind.f_fut getter: [{'key': 'f-' + replace(replace(x.eid, '::', '-'), ':', '-'), 'kind': 'future', 'target': x.eid, 'prop': None} for x in instances('Future') if x.state == 'failed']
 -- a refused write: `refused` of every loaded entity. A receipt is written without waking its readers, so this is read again at every minute (`tick`)
 Mind.f_ref getter: [{'key': 'r-' + replace(replace(x.eid, '::', '-'), ':', '-'), 'kind': 'refused', 'target': x.eid, 'prop': None} for x in instances('Entity') if this.tick != None and x.refused != None and not (x is Error) and not startswith(x.eid, 'Case:') and not startswith(x.eid, 'Call:') and not startswith(x.eid, 'Future:') and not startswith(x.eid, 'Request:')]
--- a person's message: when the chat has its own phase (`Phase:chatreply`, pack chatreply) only once that phase's run for it failed
+-- a person's message: when the chat has its own phase (`Phase:chatreply`, pack chatreply) only once that phase's run for it failed or answered nothing
 Mind.chat_phase getter: 'Phase:chatreply' in [e.eid for e in instances('Phase')]
-Mind.f_msg getter: [{'key': 'm-' + after(m['eid'], ':message:'), 'kind': 'message', 'target': m['eid'], 'prop': None} for m in (${'membrane::Chat:main'}['unanswered'] or []) if (not this.chat_phase) or ${'Phase:ChatReply:' + after(m['eid'], ':message:')}['err'] != None or ${'Phase:ChatReply:' + after(m['eid'], ':message:')}['raised'] != None]
+Mind.f_msg getter: [{'key': 'm-' + after(m['eid'], ':message:'), 'kind': 'message', 'target': m['eid'], 'prop': None} for m in (${'membrane::Chat:main'}['unanswered'] or []) if (not this.chat_phase) or ${'Phase:ChatReply:' + after(m['eid'], ':message:')}['err'] != None or ${'Phase:ChatReply:' + after(m['eid'], ':message:')}['raised'] != None or ${'Phase:ChatReply:' + after(m['eid'], ':message:')}['void'] == True]
 -- a prediction that failed: its time came and what the model expected of its class was not true
 Mind.f_pre getter: [{'key': 'p-' + replace(replace(x.eid, '::', '-'), ':', '-'), 'kind': 'prediction', 'target': x.eid, 'prop': None} for x in instances('Prediction') if x.klass != None and x.state == 'miss']
 Mind.found getter: concat(this.f_err, this.f_fut, this.f_ref, this.f_msg, this.f_pre)
@@ -165,35 +165,36 @@ Default.situations getter:
   ELSE WHEN len(${'Mind:main'}['queue']) == 0 or ${'Mind:main'}['server'] == None or ${'Mind:main'}['wait'] or ${'Mind:main'}['open'] != None or ${'membrane::Pause:main'}['paused'] == True: []
   ELSE: [{'key': 'w' + str((this.made or 0) + 1), 'args': {'sig': ${'Mind:main'}['sig'], 'no': (this.made or 0) + 1, 'ids': ${'Mind:main'}['queue'], 'new': [q for q in ${'Mind:main'}['queue'] if not (q in (head(sort_by([{'k': e.eid, 'no': e.args['no'], 'ids': e.args['ids']} for e in ${'Mind:main'}['runs']], 'no', True), 1)[0]['ids'] if len(${'Mind:main'}['runs']) > 0 else []))]}}]
 
-PROP Default.phase: object
-PROP Default.expect: any
-PROP Default.within: any
+-- THE SLOTS THAT DEFINE A CLASS (docs/phase.md): `phase`, `expect`, `within` and what the seat does with them, one mechanism for every phase whose model may answer with a class of its own: the default watcher and the chat's `ChatReply` (their invocations take it in their class list)
+PROP Define.phase: object
+PROP Define.expect: any
+PROP Define.within: any
 
 
 -- the slot `phase`: a class of the model's own; the class and its pack share the name; the seat adds the `PACK` line, the engine checks the text and the factory `Phase:<class>` makes the invocations
-Default.k getter: str(this.phase['class'] or '') if this.phase != None else ''
+Define.k getter: str(this.phase['class'] or '') if this.phase != None else ''
 -- the model writes PYTHON (cliffvm:docs/python-c1f.md); `py_to_c1f` makes the c1f of it, or an Error that says what it refused (line and column in the model's text). The refusal is read inside a comprehension, so it is a value of this getter and no failure of the entity
-Default.py getter: str(this.phase['text'] or '') if this.phase != None else ''
+Define.py getter: str(this.phase['text'] or '') if this.phase != None else ''
 -- the properties of the classes the model's class extends, from the engine's own definitions: the getters and setters of Phase and Entity, and the declared properties of the default watcher's class list (it adds its own `phase`); `self.<name>` of any other name is refused by the transpiler
-Default.known getter: distinct(concat(keys(structure('Phase')['getters']), keys(structure('Phase')['setters']), keys(structure('Entity')['getters']), keys(structure('Entity')['setters']), [t['prop'] for t in meta('Phase:default')['types']]))
-Default.tr getter: [{'c1f': (None if r is Error else r), 'why': (str(why(r)) if r is Error else None)} for r in [py_to_c1f(this.py, this.known)]][0] if strip(this.py) != '' else {'c1f': '', 'why': None}
+Define.known getter: distinct(concat(keys(structure('Phase')['getters']), keys(structure('Phase')['setters']), keys(structure('Entity')['getters']), keys(structure('Entity')['setters']), [t['prop'] for t in meta(this.eid)['types']]))
+Define.tr getter: [{'c1f': (None if r is Error else r), 'why': (str(why(r)) if r is Error else None)} for r in [py_to_c1f(this.py, this.known)]][0] if strip(this.py) != '' else {'c1f': '', 'why': None}
 -- the seat writes the PACK line: a line of that kind in the c1f (in any case) is dropped
-Default.t getter: join([ln for ln in split(str(this.tr['c1f'] or ''), '\n') if not startswith(lower(ln), 'pack ')], '\n')
+Define.t getter: join([ln for ln in split(str(this.tr['c1f'] or ''), '\n') if not startswith(lower(ln), 'pack ')], '\n')
 -- the packs of the seat the model's class may name (it imports them all: the model writes no IMPORT)
-Default.imports getter: [p for p in ${'Mind:main'}['base_packs']]
+Define.imports getter: [p for p in ${'Mind:main'}['base_packs']]
 -- the first word of every line of the text that starts a definition (a `PROP` line names its class by its second word)
-Default.heads getter: [words(ln)[1] if (words(ln)[0] == 'PROP' and len(words(ln)) > 1) else words(ln)[0] for ln in split(this.t, '\n') if len(words(ln)) > 0 and not startswith(ln, ' ') and not startswith(ln, '--')]
-Default.foreign getter: [x for x in this.heads if '.' in x and lower(before(x, '.')) != lower(this.k)]
+Define.heads getter: [words(ln)[1] if (words(ln)[0] == 'PROP' and len(words(ln)) > 1) else words(ln)[0] for ln in split(this.t, '\n') if len(words(ln)) > 0 and not startswith(ln, ' ') and not startswith(ln, '--')]
+Define.foreign getter: [x for x in this.heads if '.' in x and lower(before(x, '.')) != lower(this.k)]
 -- the prediction of the answer: `expect` is a Python expression the transpiler takes (it is wrapped as the one getter of a class; the lines it names are those of the wrapper, so the reason is told without them), `within` a whole number of seconds; neither has a default
-Default.ecode getter: 'class Expect(Phase):\n    @property\n    def v(self):\n        return (' + strip(str(this.expect or '')) + '\n)\n'
-Default.etr getter: [{'src': (None if r is Error else after(str(r), 'getter: ')), 'why': (join([after(ln, ': ') for ln in split(str(why(r)), '\n')], '\n') if r is Error else None)} for r in [py_to_c1f(this.ecode, [])]][0] if strip(str(this.expect or '')) != '' else {'src': None, 'why': None}
-Default.pproblem getter:
+Define.ecode getter: 'class Expect(Phase):\n    @property\n    def v(self):\n        return (' + strip(str(this.expect or '')) + '\n)\n'
+Define.etr getter: [{'src': (None if r is Error else after(str(r), 'getter: ')), 'why': (join([after(ln, ': ') for ln in split(str(why(r)), '\n')], '\n') if r is Error else None)} for r in [py_to_c1f(this.ecode, [])]][0] if strip(str(this.expect or '')) != '' else {'src': None, 'why': None}
+Define.pproblem getter:
   WHEN this.phase == None: None
   ELSE WHEN strip(str(this.expect or '')) == '': 'expect needs a Python expression over the graph that is true when the class works'
   ELSE WHEN (this.within is Int) != True or this.within < 0: 'within needs a whole number of seconds'
   ELSE WHEN this.etr['why'] != None: 'expect: ' + this.etr['why']
   ELSE: None
-Default.cproblem getter:
+Define.cproblem getter:
   WHEN this.phase == None: None
   ELSE WHEN this.k == '' or ' ' in this.k or ':' in this.k or '.' in this.k: 'phase needs class: one name of letters, digits and _'
   ELSE WHEN strip(this.py) == '': 'phase needs the text of the class'
@@ -201,11 +202,11 @@ Default.cproblem getter:
   ELSE WHEN this.tr['why'] != None: this.tr['why']
   ELSE WHEN len(this.foreign) > 0: 'the text defines ' + this.foreign[0] + ', a property of another class: one phase is one class, ' + this.k
   ELSE: None
-Default.problems getter: [x for x in [this.cproblem, this.pproblem] if x != None]
-Default.problem getter: join(this.problems, '\n') if len(this.problems) > 0 else None
+Define.problems getter: [x for x in [this.cproblem, this.pproblem] if x != None]
+Define.problem getter: join(this.problems, '\n') if len(this.problems) > 0 else None
 -- the class to write, once the text has no problem; the setters act on these getters (a setter sees the getters as they were before its own write)
-Default.job getter: {'k': this.k, 'py': this.py, 'c1f': this.t, 'expect': strip(str(this.expect)), 'within': this.within, 'src': this.etr['src']} if (this.phase != None and this.problem == None) else None
-Default.job on-setter default-define:
+Define.job getter: {'k': this.k, 'py': this.py, 'c1f': this.t, 'expect': strip(str(this.expect)), 'within': this.within, 'src': this.etr['src']} if (this.phase != None and this.problem == None) else None
+Define.job on-setter default-define:
   WHEN this.job != None:
     ('Pack:' + ${this.job}['k']).text = 'PACK ' + ${this.job}['k'] + ' 1\n' + join(concat(['IMPORT ' + p for p in this.imports], [${this.job}['c1f']]), '\n')
     ('Phase:' + ${this.job}['k']) = Phase(kname: ${this.job}['k'], factory: True)
@@ -215,9 +216,9 @@ Default.job on-setter default-define:
     ('Made:' + ${this.job}['k']).head = 1 + len(this.imports)
     ('Made:' + ${this.job}['k']).problem = None
     ('Made:' + ${this.job}['k']).at = clock
-    ('Prediction:' + after(this.eid, 'Default:')) = Prediction(owner: this.eid, when: ${this.job}['src'], by: clock + ${this.job}['within'], if_true: '', if_late: '', klass: ${this.job}['k'], py: ${this.job}['expect'], within: ${this.job}['within'])
+    ('Prediction:' + after(replace(this.eid, 'Phase:', ''), ':')) = Prediction(owner: this.eid, when: ${this.job}['src'], by: clock + ${this.job}['within'], if_true: '', if_late: '', klass: ${this.job}['k'], py: ${this.job}['expect'], within: ${this.job}['within'])
 -- a text with a problem is told in the next page, as one line of the classes the model made; a class answered again under its name has its line written again (a constructor on an existing entity writes nothing)
-Default.problem on-setter default-refuse:
+Define.problem on-setter default-refuse:
   WHEN this.problem != None and (this.tr['why'] != None or this.cproblem == None):
     ('Made:' + this.k) = Made(klass: this.k)
     ('Made:' + this.k).full = this.py
@@ -231,7 +232,7 @@ Boot.started on-setter mind-boot:
   ALWAYS:
     Mind:main = Mind(started: this.started)
     Phase:default = Phase(kname: 'Default', factory: True)
-    Phase:default.parents = ['cls:default', 'cls:phase']
+    Phase:default.parents = ['cls:default', 'cls:define', 'cls:phase']
     Phase:teach = Phase(kname: 'Teach', factory: True)
     Phase:teach.parents = ['cls:teach', 'cls:phase']
 

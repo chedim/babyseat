@@ -89,7 +89,7 @@ Phase.fresh_s on-setter phase-make:
   WHEN len(this.fresh_s) > 0:
     FOR s IN this.fresh_s:
       ('Phase:' + this.kname + ':' + str(s['key'])) = Phase(args: s['args'])
-      ('Phase:' + this.kname + ':' + str(s['key'])).parents = ['cls:' + this.klass, 'cls:phase']
+      ('Phase:' + this.kname + ':' + str(s['key'])).parents = this.parents
     this.made = (this.made or 0) + len(this.fresh_s)
 
 -- the state of an invocation and of a factory (written at birth and by the setters of this pack)
