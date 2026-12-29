@@ -104,7 +104,7 @@ fn a_failing_property_opens_a_case_and_the_default_watcher_shows_the_pile_with_t
     assert!(s.contains("DEFAULT") && s.contains("Box:1.failed = {\"price\": \"arithmetic: division by zero\"}"), "the pile has the state line of the case: {s}");
     assert!(!s.contains("needs you") && !s.contains("Reason:"), "no prose: {s}");
     assert!(!s.contains("other"), "nothing else of the graph is shown: {s}");
-    assert_eq!(tool_names(&h, 1), vec!["examine".to_string(), "edit".to_string()], "the watcher's request carries the two field tools (docs/phase.md); the answer is still the function's return value");
+    assert_eq!(tool_names(&h, 1), vec!["examine".to_string(), "create".to_string(), "edit".to_string(), "delete".to_string()], "the watcher's request carries the four field tools (docs/phase.md); the answer is still the function's return value");
     assert!(shown(&h, 1).contains("phase (object)") && !shown(&h, 1).contains("reply"), "the only OUT slot is phase: the default watcher has no reply exit");
     let sys = system(&h, 1);
     for old in ["define(", "query(", "run(", "say(", "seven tools", "remove("] { assert!(!sys.contains(old), "{old} left in the system text: {sys}"); }

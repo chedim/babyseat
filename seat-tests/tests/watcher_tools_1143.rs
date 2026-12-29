@@ -1,4 +1,4 @@
-//! The watchers' two field tools (#1143, docs/phase.md "Two field tools"): a run of `ChatReply` (a `Define` phase, as `Default`) offers `examine` and `edit`; a model that calls them gets the answers and is asked again, and the run ends with its JSON object. The model is FAKE (the claude peer's reply is fed by the test); every pack is the real one.
+//! The watchers' four field tools (#1143, docs/phase.md "Four field tools"): a run of `ChatReply` (a `Define` phase, as `Default`) offers `examine`, `create`, `edit` and `delete`; a model that calls them gets the answers and is asked again, and the run ends with its JSON object. The model is FAKE (the claude peer's reply is fed by the test); every pack is the real one.
 mod common;
 use cliffvm::fields::LinkVal;
 use cliffvm::host::{Host, Options};
@@ -86,16 +86,20 @@ fn thread(h: &Host, rid: &str) -> Vec<(String, String)> {
 }
 fn thing(h: &Host) { h.born("Thing:a", "Thing", props(json!({"n": 3, "label": "hello"})), "person"); h.pump(); }
 
+const FOUR: [&str; 4] = ["examine", "create", "edit", "delete"];
+/// the answers of a request's tool calls, in order
+fn answers(h: &Host, rid: &str) -> Vec<String> { thread(h, rid).into_iter().filter(|x| x.0 == "tool").map(|x| x.1).collect() }
+
 #[test]
-fn a_run_of_a_watcher_offers_examine_and_edit() {
+fn a_run_of_a_watcher_offers_the_four_graph_tools() {
     let (h, _c) = world(Some("claude"));
     message(&h, KEY, "what is in Thing:a?", T0 - 1.0);
     assert!(h.exists(&format!("membrane::LlmRequest:{}", rid0())), "the chat's phase asks the model");
-    assert_eq!(tool_names(&h, &rid0()), vec!["examine".to_string(), "edit".to_string()], "the two field tools and nothing else");
+    assert_eq!(tool_names(&h, &rid0()), FOUR.iter().map(|x| x.to_string()).collect::<Vec<_>>(), "the four graph tools and nothing else");
 }
 
 #[test]
-fn examine_answers_the_properties_of_an_entity_and_the_model_is_asked_again_with_the_call_and_its_answer() {
+fn examine_answers_every_property_of_an_entity_and_the_model_is_asked_again_with_the_call_and_its_answer() {
     let (h, _c) = world(Some("claude"));
     thing(&h);
     message(&h, KEY, "what is in Thing:a?", T0 - 1.0);
@@ -105,7 +109,7 @@ fn examine_answers_the_properties_of_an_entity_and_the_model_is_asked_again_with
     let roles: Vec<&str> = t.iter().map(|x| x.0.as_str()).collect();
     assert_eq!(roles, vec!["system", "user", "assistant", "tool"], "the page, the call, its answer: {t:?}");
     assert!(t[3].1.contains("n = 3") && t[3].1.contains("label = hello"), "the properties, a line each: {:?}", t[3].1);
-    assert_eq!(tool_names(&h, &rid1()), vec!["examine".to_string(), "edit".to_string()], "the tools stay");
+    assert_eq!(tool_names(&h, &rid1()), FOUR.iter().map(|x| x.to_string()).collect::<Vec<_>>(), "the tools stay");
     assert!(!h.get("Phase:ChatReply:100-q1", "answered").as_bool().unwrap_or(false), "the run goes on");
 }
 
@@ -115,39 +119,77 @@ fn a_bare_class_name_lists_the_ids_of_its_entities_and_an_entity_that_is_not_the
     thing(&h);
     message(&h, KEY, "what is there?", T0 - 1.0);
     feed_calls(&h, &rid0(), json!([call("c1", "examine", json!({"id": "Thing"})), call("c2", "examine", json!({"id": "Thing:zzz"}))]));
-    let t = thread(&h, &rid1());
-    let tools: Vec<&String> = t.iter().filter(|x| x.0 == "tool").map(|x| &x.1).collect();
-    assert_eq!(tools.len(), 2, "one answer for each call: {t:?}");
+    let tools = answers(&h, &rid1());
+    assert_eq!(tools.len(), 2, "one answer for each call: {tools:?}");
     assert!(tools[0].contains("Thing:a"), "{:?}", tools[0]);
     assert!(tools[1].starts_with("absent"), "{:?}", tools[1]);
 }
 
 #[test]
-fn edit_writes_one_property_and_answers_ok_and_a_write_to_a_new_entity_makes_it() {
+fn create_makes_an_entity_with_its_properties_in_one_call_and_an_entity_that_is_there_answers_exists() {
     let (h, _c) = world(Some("claude"));
     thing(&h);
-    message(&h, KEY, "set it", T0 - 1.0);
-    feed_calls(&h, &rid0(), json!([call("c1", "edit", json!({"id": "Thing:a", "prop": "n", "value": 7})), call("c2", "edit", json!({"id": "Thing:new", "prop": "label", "value": "made"}))]));
-    assert_eq!(h.get("Thing:a", "n"), json!(7), "written");
-    assert_eq!(h.get("Thing:new", "label"), json!("made"), "made by the write");
-    let t = thread(&h, &rid1());
-    let tools: Vec<&String> = t.iter().filter(|x| x.0 == "tool").map(|x| &x.1).collect();
-    assert_eq!(tools.len(), 2, "{t:?}");
-    assert!(tools.iter().all(|x| x.as_str() == "ok"), "{tools:?}");
+    message(&h, KEY, "make it", T0 - 1.0);
+    feed_calls(&h, &rid0(), json!([call("c1", "create", json!({"id": "Thing:new", "props": {"n": 5, "label": "made"}})), call("c2", "create", json!({"id": "Thing:a", "props": {"n": 9}}))]));
+    assert_eq!(h.get("Thing:new", "n"), json!(5), "made with its properties");
+    assert_eq!(h.get("Thing:new", "label"), json!("made"));
+    assert_eq!(h.get("Thing:a", "n"), json!(3), "an entity that is there is not touched");
+    let tools = answers(&h, &rid1());
+    assert_eq!(tools, vec!["ok".to_string(), "exists".to_string()], "{tools:?}");
 }
 
 #[test]
-fn a_refused_write_is_the_tools_answer_in_the_words_of_the_refusal_and_nothing_is_stored() {
+fn edit_writes_the_properties_of_an_entity_that_is_there_in_one_call_and_an_entity_that_is_not_answers_absent() {
     let (h, _c) = world(Some("claude"));
     thing(&h);
     message(&h, KEY, "set it", T0 - 1.0);
-    feed_calls(&h, &rid0(), json!([call("c1", "edit", json!({"id": "Thing:a", "prop": "nonesuch", "value": 1})), call("c2", "edit", json!({"id": "Thing:a", "prop": "n", "value": "not a number"}))]));
-    let t = thread(&h, &rid1());
-    let tools: Vec<&String> = t.iter().filter(|x| x.0 == "tool").map(|x| &x.1).collect();
-    assert_eq!(tools.len(), 2, "{t:?}");
+    feed_calls(&h, &rid0(), json!([call("c1", "edit", json!({"id": "Thing:a", "props": {"n": 7, "label": "changed"}})), call("c2", "edit", json!({"id": "Thing:none", "props": {"n": 1}}))]));
+    assert_eq!(h.get("Thing:a", "n"), json!(7), "written");
+    assert_eq!(h.get("Thing:a", "label"), json!("changed"), "both properties of the call");
+    assert!(!h.exists("Thing:none"), "edit makes nothing");
+    let tools = answers(&h, &rid1());
+    assert_eq!(tools, vec!["ok".to_string(), "absent".to_string()], "{tools:?}");
+}
+
+#[test]
+fn a_refused_write_is_the_tools_answer_in_the_words_of_the_refusal_and_the_engine_stores_none_of_that_call() {
+    let (h, _c) = world(Some("claude"));
+    thing(&h);
+    message(&h, KEY, "set it", T0 - 1.0);
+    feed_calls(&h, &rid0(), json!([call("c1", "edit", json!({"id": "Thing:a", "props": {"n": 8, "nonesuch": 1}})), call("c2", "edit", json!({"id": "Thing:a", "props": {"n": "not a number"}}))]));
+    let tools = answers(&h, &rid1());
+    assert_eq!(tools.len(), 2, "{tools:?}");
     assert!(tools[0].contains("is declared by no class of the entity"), "the declared-write refusal: {:?}", tools[0]);
     assert!(tools[1].contains("refused"), "a value of the wrong type is refused too: {:?}", tools[1]);
-    assert_eq!(h.get("Thing:a", "n"), json!(3), "nothing stored");
+    assert_eq!(h.get("Thing:a", "n"), json!(3), "the run is undone whole: the good property of the refused call is not stored either");
+}
+
+#[test]
+fn delete_removes_an_entity_and_a_later_examine_says_absent() {
+    let (h, _c) = world(Some("claude"));
+    thing(&h);
+    message(&h, KEY, "drop it", T0 - 1.0);
+    feed_calls(&h, &rid0(), json!([call("c1", "delete", json!({"id": "Thing:a"})), call("c2", "delete", json!({"id": "Thing:a"}))]));
+    assert!(!h.exists("Thing:a"), "removed");
+    let tools = answers(&h, &rid1());
+    assert_eq!(tools[0], "ok", "{tools:?}");
+    feed_calls(&h, &rid1(), json!([call("c3", "examine", json!({"id": "Thing:a"}))]));
+    let rid2 = format!("{}-t2", rid0());
+    let later = answers(&h, &rid2);
+    assert!(later.last().map_or(false, |x| x.starts_with("absent")), "a later examine says absent: {later:?}");
+}
+
+#[test]
+fn a_model_that_creates_an_entity_of_a_peer_writes_it_as_it_is() {
+    let (h, _c) = world(Some("claude"));
+    h.set_linked("os", true);
+    message(&h, KEY, "run uname", T0 - 1.0);
+    feed_calls(&h, &rid0(), json!([call("c1", "create", json!({"id": "os::Process:u1", "props": {"argv": ["uname", "-a"]}}))]));
+    let tools = answers(&h, &rid1());
+    assert_eq!(tools.len(), 1, "{tools:?}");
+    assert!(!tools[0].contains("refused") && !tools[0].contains("an id is"), "a peer's entity is written as it is, its owner answers: {:?}", tools[0]);
+    let (writes, _gone, _t) = h.link_notices();
+    assert!(writes.iter().any(|w| w.to_string().contains("os::Process:u1") && w.to_string().contains("argv")), "the write to the peer left the seat: {writes:?}");
 }
 
 #[test]
@@ -165,15 +207,17 @@ fn after_the_tools_the_run_ends_with_its_json_object_and_the_reply_reaches_the_p
 }
 
 #[test]
-fn an_edit_that_names_no_entity_or_no_class_is_answered_by_the_tool_in_its_own_words() {
+fn a_call_that_names_no_entity_or_no_class_is_answered_by_the_tool_in_its_own_words() {
     let (h, _c) = world(Some("claude"));
     thing(&h);
     message(&h, KEY, "set", T0 - 1.0);
-    feed_calls(&h, &rid0(), json!([call("c1", "edit", json!({"id": "garbage", "prop": "n", "value": 1})), call("c2", "edit", json!({"id": "Nope:x", "prop": "n", "value": 1})), call("c3", "edit", json!({"id": "Thing:b", "prop": "zzz", "value": 1}))]));
-    let t = thread(&h, &rid1());
-    let tools: Vec<&String> = t.iter().filter(|x| x.0 == "tool").map(|x| &x.1).collect();
-    assert_eq!(tools.len(), 3, "an answer for each call: {t:?}");
+    feed_calls(&h, &rid0(), json!([call("c1", "edit", json!({"id": "garbage", "props": {"n": 1}})), call("c2", "create", json!({"id": "Nope:x", "props": {"n": 1}})), call("c3", "create", json!({"id": "Thing:b", "props": {"zzz": 1}})), call("c4", "create", json!({"id": "Thing:c"})), call("c5", "delete", json!({"id": "Thing:gone"}))]));
+    let tools = answers(&h, &rid1());
+    assert_eq!(tools.len(), 5, "an answer for each call: {tools:?}");
     assert!(tools[0].contains("an id is Class:key"), "{:?}", tools[0]);
     assert!(tools[1].contains("Nope"), "a class that does not exist: the refusal of the constructor: {:?}", tools[1]);
-    assert!(tools[2].contains("declared by no class"), "a new entity of a class that does not declare the prop: {:?}", tools[2]);
+    assert!(tools[2].contains("declared by no class"), "a class that does not declare the prop: {:?}", tools[2]);
+    assert!(tools[3].contains("props"), "a create with no properties says what it needs: {:?}", tools[3]);
+    assert_eq!(tools[4], "absent", "{:?}", tools[4]);
+    assert!(!h.exists("Thing:b"), "a refused create leaves nothing");
 }
