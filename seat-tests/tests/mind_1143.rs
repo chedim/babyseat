@@ -946,3 +946,40 @@ fn an_entity_text_that_is_no_id_is_refused_through_the_default_watcher() {
     assert!(problem.contains("line 4, col 28: `entity('Chat_main')`: no such entity: an id is Class:key or ns::Class:key."), "{problem}");
     assert!(!h.exists("Pack:AnswerChat"), "a refused class is not loaded");
 }
+
+/// the page of the default watcher costs the same few steps for every line of the pile (live 12-28: 200 cases and 50 made classes made `page` exceed the engine's 100000 steps, each failure was a case, each case an ask)
+#[test]
+fn the_page_of_the_default_watcher_fits_the_engines_budget_at_the_size_of_a_grown_pile() {
+    cliffvm::expr::set_eval_budget(None);
+    let (h, _c) = world(None);
+    for i in 0..200 { failing_box(&h, &format!("Box:{i}")); }
+    for i in 0..50 {
+        let k = format!("RefusedWrite{i}");
+        h.born(&format!("Made:{k}"), "Made", props(json!({"klass": k, "full": "class X(Phase):\n    @property\n    def situations(self):\n        return [x for x in []]\n", "problem": "line 3: no name xx", "at": 5.0})), "person");
+        h.pump();
+    }
+    h.born("Peer:claude", "Peer", props(json!({"context": 200000})), "person"); h.pump();
+    h.write(CHAT, "server", json!("claude"), "person");
+    h.pump();
+    assert!(queue(&h).len() >= 200, "the pile");
+    assert_eq!(h.get("Phase:Default:w1", "failed"), json!(null), "the page of the first ask failed: {}", h.get("Phase:Default:w1", "failed"));
+    assert!(!shown(&h, 1).is_empty(), "the model is shown the page");
+}
+
+/// a Default run whose page fails: the failure stays on the run, it is no case and asks nothing (live 12-28: each failed page was a case, each case a new run whose page failed)
+#[test]
+fn a_default_run_whose_page_fails_is_no_case_and_asks_nothing() {
+    let (h, _c) = world(None);
+    for i in 0..5 { failing_box(&h, &format!("Box:{i}")); }
+    cliffvm::expr::set_eval_budget(Some(400));
+    h.write(CHAT, "server", json!("claude"), "person");
+    h.pump();
+    cliffvm::expr::set_eval_budget(None);
+    let failed = h.get("Phase:Default:w1", "failed");
+    assert!(failed.get("page").is_some(), "the page of the run failed (the test's own budget): {failed}");
+    h.pump();
+    let q = queue(&h);
+    assert!(q.iter().all(|c| !c.contains("Phase-")), "no case of a phase run: {q:?}");
+    assert!(!h.exists(&req(2)), "the failed run asks nothing more");
+    assert!(!h.exists("Phase:Default:w2"), "and makes no run");
+}
