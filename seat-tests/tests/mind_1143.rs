@@ -327,14 +327,14 @@ fn a_persons_message_is_in_the_pile_and_the_default_watcher_has_no_reply_exit() 
 #[test]
 fn the_page_of_the_default_watcher_fits_the_limit_of_the_model() {
     let (h, _c) = world(Some("claude"));
-    h.born("Peer:claude", "Peer", props(json!({"context": 700})), "person");   // 2800 characters
+    h.born("Peer:claude", "Peer", props(json!({"context": 800})), "person");   // 3200 characters
     h.pump();
     message(&h, "100-q1", &"x".repeat(20000), T0 - 1.0);
     for i in 1..6 { failing_box(&h, &format!("Box:{i}")); }
     answer(&h, &rid(1), vec![]);
     let page = shown(&h, 2);
     assert!(!page.is_empty(), "the pile is asked again");
-    assert!(page.len() <= 2800, "the page ({} characters) is within the model's limit: {}", page.len(), &page[..400.min(page.len())]);
+    assert!(page.len() <= 3200, "the page ({} characters) is within the model's limit: {}", page.len(), &page[..400.min(page.len())]);
     assert!(page.contains("...") && page.contains("Box:5"), "a long line is cut and every case stays in the pile: {page}");
 }
 
@@ -468,9 +468,10 @@ fn the_system_text_of_a_phase_tells_the_model_who_it_is_and_what_it_is() {
 #[test]
 fn the_system_text_names_the_four_tools_only_for_a_phase_that_has_them() {
     let (h, _c) = world(Some("claude"));
-    holding(&h);
+    failing_box(&h, "Box:1");
     let tools = "Your tools are `examine`, `create`, `edit` and `delete`, and they work on any entity.";
     let d = system(&h, 1);
+    answer(&h, &rid(1), vec![("phase", json!({"class": "Hold", "text": HOLD}))]);
     assert!(d.contains(tools) && d.ends_with("If you cannot do the step, answer {\"error\": \"why\"}."), "the default watcher names its tools: {d}");
     let t = h.get(&format!("membrane::LlmMsg:{}:s", teach_rid("e-Phase-Hold-done")), "content").as_str().unwrap_or("").to_string();
     assert!(t.starts_with("You are a self-programmable semantic graph with automatic recall."), "Teach has the same opening: {t}");
