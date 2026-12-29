@@ -42,3 +42,16 @@ fn a_declared_peer_points_at_its_own_about_entity() {
     assert_eq!(h.get("Peer:memo-legion-fs", "help"), json!("legion-fs::About:main"), "the namespace is the peer's `ns`, not its name");
     assert_eq!(h.get("Peer:solo", "help"), json!("solo::About:main"), "a peer with no `ns` is its name");
 }
+
+/// The os peer's Process names its program by `command` (a list of words, no shell); `argv` is no field of it, so no pack or app writes or names it. Only `wizard.c1f` keeps `argv`: it is the `run` of a peer's entry, the flags the seat starts a peer with, not a Process.
+#[test]
+fn no_pack_or_app_names_argv_as_a_field_of_a_process() {
+    fn walk(dir: &std::path::Path, out: &mut Vec<std::path::PathBuf>) {
+        for e in std::fs::read_dir(dir).unwrap() { let p = e.unwrap().path(); if p.is_dir() { walk(&p, out) } else if p.extension().map_or(false, |x| x == "c1f") { out.push(p) } }
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../membrane");
+    let mut files = Vec::new(); walk(&root.join("packs"), &mut files); walk(&root.join("apps"), &mut files);
+    let bad: Vec<String> = files.iter().filter(|p| p.file_name().unwrap() != "wizard.c1f")
+        .filter(|p| { let t = std::fs::read_to_string(p).unwrap(); t.contains("argv") && t.contains("Process") }).map(|p| p.strip_prefix(&root).unwrap().display().to_string()).collect();
+    assert!(bad.is_empty(), "these still name argv: {bad:?}");
+}
