@@ -28,9 +28,10 @@ fn open_world(store: &std::path::Path, c: &Time, server: Option<&str>, fresh: bo
     o.clock = Box::new(move || f64::from_bits(cc.load(Ordering::SeqCst)));
     let h = Host::open(o).unwrap();
     h.load_app(&repo().join("membrane/packs/boot.c1f"), true).unwrap();
-    for n in ["entity", "fs", "edit", "fetch", "sql", "store", "door", "door_tools", "semtext", "mentions", "router", "chat", "llm", "cron", "time", "peer", "llm_peer", "phase", "link", "reactor", "chatreply", "mind"] {
+    for n in ["entity", "fs", "edit", "fetch", "sql", "store", "door", "door_tools", "semtext", "mentions", "router", "chat", "llm", "cron", "time", "peer", "llm_peer", "phase", "link", "reactor", "mind", "chatreply"] {
         h.load_pack(n, &pack(n)).unwrap_or_else(|e| panic!("pack {n}: {e}"));
     }
+    h.load_pack("fakeos", FAKEOS).unwrap();
     h.load_pack("mood", "PACK mood 1\n").unwrap();   // the face reads the mood by name only here: a stub keeps the vector and embedding packs out of this test
     h.load_pack("face", &pack("face")).unwrap_or_else(|e| panic!("pack face: {e}"));
     if !fresh { h.load_stored_entities(); }
@@ -76,8 +77,10 @@ fn a_message_is_asked_once_through_chatreply_with_one_slot_and_the_watcher_is_no
     assert!(h.exists(&format!("membrane::LlmRequest:{}", rid("100-q1"))), "the chat's own phase asks the model");
     let s = shown(&h, "100-q1");
     assert!(s.starts_with("PHASE chatreply"), "{s}");
-    assert!(s.contains("what is two plus two?") && s.contains("text (text)"), "the page has the message and the one slot: {s}");
-    assert!(!s.contains("phase (object)"), "{s}");
+    assert!(s.contains("what is two plus two?") && s.contains("text (text)"), "the page has the message and its slot: {s}");
+    assert!(s.contains("phase (object)") && s.contains("expect (text)") && s.contains("within (number)"), "the watcher's own slots, one source: {s}");
+    assert!(s.contains("chat") && s.contains("[phases: ChatReply]"), "the peers line: {s}");
+    assert!(s.contains("at = 1799999999"), "the time of the message, the since of a later report: {s}");
     assert_eq!(h.get("Mind:main", "open"), J::Null, "the watcher is not asked about a message the chat's phase has in hand");
     assert!(queue(&h).is_empty(), "no case: {:?}", queue(&h));
 }
@@ -133,4 +136,66 @@ fn the_chat_peer_names_the_phase_its_pack_ships() {
     cliffvm::host::boot_started(&h, &Map::new(), true);   // the seat started: the packs' Boot.started setters run
     h.pump();
     assert_eq!(h.get("Peer:chat", "phases"), json!(["ChatReply"]));
+}
+
+/// a stand-in for the os peer: the class a process is, and a getter so the model's class may import the pack
+const FAKEOS: &str = "PACK fakeos 1\nPROP Proc.cmd: text\nPROP Proc.out: text\nProc.ran getter: this.out != None\n";
+/// what the model writes for "what is the uptime?": a class that runs a process and tells the person its output
+const UPTIME: &str = "class Uptime(Phase):\n    @property\n    def situations(self):\n        return [{'key': 'u', 'args': {}}] if self.factory == True else []\n\n    @property\n    def start(self):\n        return self.factory != True\n\n    @on_set('start')\n    def run_it(self):\n        if self.start == True:\n            Proc('Proc:u', cmd='uptime')\n\n    @property\n    def said(self):\n        return entity('Proc:u').out if self.factory != True else None\n\n    @on_set('said')\n    def speak(self):\n        if self.said != None:\n            entity('membrane::Chat:main').report = {'text': self.said, 'since': entity('membrane::Chat:main').newest_unanswered['at']}\n";
+fn answer_raw(h: &Host, key: &str, cs: Vec<(&str, J)>) {
+    let obj: Map<String, J> = cs.into_iter().map(|(n, v)| (n.to_string(), v)).collect();
+    feed(h, &rid(key), "done", Some(J::Object(obj).to_string()));
+}
+
+#[test]
+fn a_chat_run_answers_with_a_class_through_the_watchers_own_slots_and_the_message_stays_open() {
+    let (h, _c) = world(Some("claude"));
+    message(&h, "100-q1", "what is the uptime?", T0 - 1.0);
+    answer_raw(&h, "100-q1", vec![("phase", json!({"class": "Uptime", "text": UPTIME})), ("expect", json!("True")), ("within", json!(60))]);
+    assert!(h.get("Pack:Uptime", "text").as_str().unwrap_or("").starts_with("PACK Uptime 1\n"), "the seat wrote the pack: {:?} {:?}", h.get("Pack:Uptime", "text"), h.get("Made:Uptime", "problem"));
+    assert_eq!(h.get("Phase:Uptime", "factory"), json!(true));
+    assert_eq!(h.get("Made:Uptime", "klass"), json!("Uptime"));
+    assert_eq!(h.get("Prediction:u", "klass").is_null() && h.get("Prediction:100-q1", "klass").is_null(), false, "the class carries its prediction");
+    assert!(h.get(CHAT, "unanswered") != J::Null, "no words yet: the message waits for the class");
+    assert!(queue(&h).is_empty(), "the watcher is not asked: {:?}", queue(&h));
+}
+
+#[test]
+fn the_class_runs_a_process_and_its_result_is_the_reply_to_the_person() {
+    let (h, _c) = world(Some("claude"));
+    message(&h, "100-q1", "what is the uptime?", T0 - 1.0);
+    answer_raw(&h, "100-q1", vec![("phase", json!({"class": "Uptime", "text": UPTIME})), ("expect", json!("True")), ("within", json!(60))]);
+    assert_eq!(h.get("Proc:u", "cmd"), json!("uptime"), "the class made its process");
+    h.write("Proc:u", "out", json!("up 3 days"), "person");   // the (fake) os answers
+    h.pump();
+    assert!(h.get(CHAT, "refused") == J::Null, "{:?}", h.get(CHAT, "refused"));
+    assert_eq!(h.get("membrane::Chat:main:message:1799999999000-r", "text"), json!("up 3 days"));
+    assert_eq!(h.get(CHAT, "unanswered"), J::Null, "answered");
+}
+
+#[test]
+fn a_refused_class_text_is_told_like_the_watchers_and_the_message_is_a_case_of_the_watcher() {
+    let (h, _c) = world(Some("claude"));
+    message(&h, "100-q1", "what is the uptime?", T0 - 1.0);
+    answer_raw(&h, "100-q1", vec![("phase", json!({"class": "Bad", "text": "class Bad(Phase):\n    @property\n    def situations(self):\n        return list([])\n"})), ("expect", json!("True")), ("within", json!(60))]);
+    assert!(!h.exists("Pack:Bad"), "nothing loaded");
+    assert!(h.get("Made:Bad", "problem").is_string(), "the refusal is told: {:?}", h.get("Made:Bad", "problem"));
+    assert_eq!(queue(&h), vec!["Case:m-100-q1"], "the watcher sees the message: its chat run produced no words and no class");
+}
+
+#[test]
+fn a_run_that_answers_neither_text_nor_a_class_fails_like_any_other() {
+    let (h, _c) = world(Some("claude"));
+    message(&h, "100-q1", "hm?", T0 - 1.0);
+    answer_raw(&h, "100-q1", vec![("expect", json!("True"))]);
+    assert_eq!(queue(&h), vec!["Case:m-100-q1"]);
+}
+
+#[test]
+fn a_class_without_its_prediction_is_refused_by_the_watchers_rule() {
+    let (h, _c) = world(Some("claude"));
+    message(&h, "100-q1", "what is the uptime?", T0 - 1.0);
+    answer_raw(&h, "100-q1", vec![("phase", json!({"class": "Uptime", "text": UPTIME}))]);
+    assert!(!h.exists("Pack:Uptime"), "no prediction, no class");
+    assert!(h.get("Made:Uptime", "problem").as_str().unwrap_or("").contains("expect"), "{:?}", h.get("Made:Uptime", "problem"));
 }
